@@ -1,4 +1,4 @@
-// RUN: %check_clang_tidy -allow-stdinc %s cata-json-translation-input %t -- --load=%cata_plugin -- -isystem %cata_include -isystem %cata_third_party_include -DLOCALIZE
+// RUN: %check_clang_tidy -allow-stdinc %s cata-json-translation-input %t -- --load=%cata_plugin -- -isystem %cata_include -isystem %cata_systems_include -isystem %cata_third_party_include -DLOCALIZE
 
 #include "domains/systems/json.h"
 #include "domains/systems/translations.h"

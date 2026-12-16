@@ -1,4 +1,4 @@
-// RUN: %check_clang_tidy -allow-stdinc %s cata-translations-in-debug-messages %t -- --load=%cata_plugin -- -I %cata_include -isystem %cata_third_party_include -DLOCALIZE
+// RUN: %check_clang_tidy -allow-stdinc %s cata-translations-in-debug-messages %t -- --load=%cata_plugin -- -I %cata_include -isystem %cata_systems_include -isystem %cata_third_party_include -DLOCALIZE
 
 #include "domains/systems/calendar.h"
 #include "domains/creatures/creature.h"

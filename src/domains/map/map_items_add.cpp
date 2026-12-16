@@ -8,6 +8,13 @@ static const itype_id itype_salt_water( "salt_water" );
 static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
 
+bool ccb::domains::maps::is_safe_item_drop_tile( const map &here, const tripoint_bub_ms &tile )
+{
+    return here.inbounds( tile ) && here.has_loaded_submap( tile ) &&
+           here.can_put_items_ter_furn( tile ) &&
+           !here.has_flag( ter_furn_flag::TFLAG_PLANT, tile ) &&
+           !here.has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, tile );
+}
 
 namespace
 {
@@ -167,7 +174,8 @@ std::pair<item *, tripoint_bub_ms> add_discrete_copies_to_map(
 
     auto place_item = [&]( const tripoint_bub_ms & tile, int &copies ) -> item & {
         ccb::domains::maps::support_dirty( map_self, tile );
-        if( copies_remaining == 0 ) {
+        if( copies_remaining == 0 )
+        {
             return map_self.add_item( tile, std::move( obj ), copies );
         }
         return map_self.add_item( tile, obj, copies );
@@ -287,7 +295,8 @@ std::pair<item *, tripoint_bub_ms> ccb::domains::maps::_add_item_or_charges( map
 item &map::add_item_or_charges( const tripoint_bub_ms &pos, item obj, int &copies_remaining,
                                 bool overflow )
 {
-    return *ccb::domains::maps::_add_item_or_charges( *this,  pos, std::move( obj ), copies_remaining, overflow ).first;
+    return *ccb::domains::maps::_add_item_or_charges( *this,  pos, std::move( obj ), copies_remaining,
+            overflow ).first;
 }
 
 
@@ -313,7 +322,8 @@ item &map::add_item( const tripoint_bub_ms &p, item new_item, int copies )
 }
 
 
-item &ccb::domains::maps::add_item_unprocessed( map &map_self,  const tripoint_bub_ms &p, item new_item, bool retain_liquid )
+item &ccb::domains::maps::add_item_unprocessed( map &map_self,  const tripoint_bub_ms &p,
+        item new_item, bool retain_liquid )
 {
     return map_self.add_item_impl( p, std::move( new_item ), 1, retain_liquid, false );
 }
@@ -413,7 +423,8 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
 
 item ccb::domains::maps::liquid_from( map &map_self, const tripoint_bub_ms &p )
 {
-    weather_manager *const weather = map_self.world() != nullptr ? map_self.world()->weather() : nullptr;
+    weather_manager *const weather = map_self.world() != nullptr ? map_self.world()->weather() :
+                                     nullptr;
     const tripoint_abs_ms abs_p = map_self.get_abs( p );
     const bool managed_source = finite_water::manages_liquid_source( map_self, abs_p );
     ter_t source_terrain = map_self.ter( p ).obj();
@@ -433,7 +444,7 @@ item ccb::domains::maps::liquid_from( map &map_self, const tripoint_bub_ms &p )
                   item::INFINITE_CHARGES );
         const units::temperature temp = weather != nullptr ?
                                         std::max( weather->get_temperature( p ),
-                                                  units::from_celsius( source_terrain.liquid_source_min_temp ) ) :
+                                                units::from_celsius( source_terrain.liquid_source_min_temp ) ) :
                                         units::from_celsius( source_terrain.liquid_source_min_temp );
         ccb::domains::items::set_item_temperature( ret, temp );
         return ret;

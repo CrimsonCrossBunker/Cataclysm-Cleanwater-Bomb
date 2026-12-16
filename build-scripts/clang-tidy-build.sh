@@ -59,7 +59,10 @@ cd "$build_dir"
 cmake \
     ${COMPILER:+-DCMAKE_CXX_COMPILER=$COMPILER} \
     -DCMAKE_BUILD_TYPE="$build_type" \
+    -DTILES=OFF \
+    -DSOUND=OFF \
     -DLOCALIZE=OFF \
+    -DTESTS=OFF \
     "${cmake_extra_opts[@]}" \
     "$repo_root"
 

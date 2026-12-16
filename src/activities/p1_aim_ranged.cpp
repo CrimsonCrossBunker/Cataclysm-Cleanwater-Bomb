@@ -15,6 +15,7 @@
 #include "activities/activity_item_handling.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
+#include "domains/character/character_action_guard.h"
 #include "domains/character/bodypart.h"
 #include "domains/crafting/charcoal_kiln.h"
 #include "domains/crafting/smoking_rack.h"
@@ -36,6 +37,7 @@
 #include "domains/iuse/iuse_actor_transform_tools.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"
+#include "domains/items/item_uid.h"
 #include "domains/items/itype.h"
 #include "domains/systems/json.h"
 #include "domains/systems/magic_enchantment.h"
@@ -69,6 +71,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_items_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 
 static const flag_id json_flag_ALWAYS_AIMED( "ALWAYS_AIMED" );
@@ -580,97 +583,122 @@ void gunmod_remove_activity_actor::start( player_activity &act, Character & )
     act.moves_left = moves_total;
 }
 
-void gunmod_remove_activity_actor::finish( player_activity &act, Character &who )
+static bool transfer_gun_attachment( Character &who, const item_location &gun,
+                                     item_location attachment )
 {
-    const bool show_menu = reopen_menu;
-    const item_location gun_location = gun;
-    item *it_gun = gun.get_item();
-    if( !it_gun ) {
-        debugmsg( "ACT_GUNMOD_REMOVE lost target gun" );
-        act.set_to_null();
-        return;
+    if( !gun || !attachment ) {
+        return false;
     }
-    item *it_mod = nullptr;
-    std::vector<item *> mods = ccb::domains::items::gunmods( *(it_gun) );
-    if( gunmod_idx >= 0 && mods.size() > static_cast<size_t>( gunmod_idx ) ) {
-        it_mod = mods[gunmod_idx];
-    } else {
-        debugmsg( "ACT_GUNMOD_REMOVE lost target gunmod" );
-        act.set_to_null();
-        return;
+    const character_action_guard lifetime( who );
+    if( !lifetime ) {
+        return false;
     }
-    act.set_to_null();
-    gunmod_remove( who, *it_gun, *it_mod );
-    it_gun->on_contents_changed();
-    if( show_menu && who.world() != nullptr ) {
-        auto &ui = ccb::domains::character::world_ui_session( *who.world() );
-        ui.reopen_gunmod_loc = gun_location;
-        ui.reopen_gunmod_wait = true;
-    }
-}
-
-bool gunmod_remove_activity_actor::gunmod_unload( Character &who, item &gunmod )
-{
-    if( gunmod.has_flag( flag_BRASS_CATCHER ) ) {
-        // Exclude brass catchers so that removing them wouldn't spill the casings
+    if( ccb::domains::character::can_pickWeight( who, *attachment, false ) &&
+        ccb::domains::character::try_add_impl( who, *attachment, gun.get_item(),
+                attachment.get_item(), !who.has_wield_conflicts( *attachment ), false, &attachment ) ) {
         return true;
     }
-    // TODO: unloading gunmods happens instantaneously in some cases, but should take time
-    // Also note, gunmod_unload is called twice, once in
-    // gunmod_remove_activity_actor::gunmod_remove
-    // and once in
-    // Character::gunmod_remove
-    // Remove one of them before making gunmod_unload take time
-    item_location loc = form_loc_recursive<Character>( who, gunmod );
-    return !( gunmod.ammo_remaining( ) && !ccb::domains::character::unload( who,  loc, true ) );
+    if( !lifetime || !attachment ) {
+        return !attachment;
+    }
+    map &here = target_map( who );
+    const tripoint_bub_ms tile = who.pos_bub( here );
+    if( !ccb::domains::maps::is_safe_item_drop_tile( here, tile ) ) {
+        return false;
+    }
+    const int quantity = attachment->count();
+    return ccb::domains::maps::transfer_item_or_charges( here, tile, attachment, *attachment, who ) ==
+           quantity;
 }
 
-void gunmod_remove_activity_actor::gunmod_remove( Character &who, item &gun, item &mod )
+static std::vector<item_location> displaced_attachment_contents( item_location &gun,
+        const item &mod )
 {
-    if( !gunmod_unload( who, mod ) ) {
-        return;
+    std::vector<item_location> contents;
+    if( !mod.type->mod || mod.type->mod->add_pockets.empty() ) {
+        return contents;
     }
-
-    ccb::domains::items::gun_set_mode( gun,  gun_mode_DEFAULT );
-    const itype *modtype = mod.type;
-    std::set<const item *> mod_pocket_items;
-    if( modtype->mod ) {
-        const auto supplied_by_removed_mod = [modtype]( const item_pocket & pocket ) {
-            return std::any_of( modtype->mod->add_pockets.begin(), modtype->mod->add_pockets.end(),
-            [&pocket]( const pocket_data & data ) {
-                return pocket.get_pocket_data() == &data;
-            } );
-        };
-        for( item_pocket *pocket : ccb::domains::items::get_pockets( gun,  supplied_by_removed_mod ) ) {
-            for( item *it : pocket->all_items_top() ) {
-                mod_pocket_items.insert( it );
+    const std::vector<item *> mods = ccb::domains::items::gunmods( *gun );
+    const size_t remaining_copies = static_cast<size_t>( std::count_if( mods.begin(), mods.end(),
+    [&mod]( const item * installed ) {
+        return installed != &mod && installed->type == mod.type;
+    } ) );
+    for( const pocket_data &data : mod.type->mod->add_pockets ) {
+        const std::vector<item_pocket *> pockets = ccb::domains::items::get_pockets( *gun,
+        [&data]( const item_pocket & pocket ) {
+            return pocket.get_pocket_data() == &data;
+        } );
+        for( size_t index = remaining_copies; index < pockets.size(); ++index ) {
+            for( item *stored : pockets[index]->all_items_top() ) {
+                contents.emplace_back( gun, stored );
             }
         }
     }
+    return contents;
+}
 
-    who.i_add_or_drop( mod );
-    gun.remove_item( mod );
-
-    // update_modified_pockets moves contents only from pockets which actually disappeared into
-    // MIGRATION.  Return those items to the character; identical pockets supplied by another
-    // installed copy of the mod remain untouched.
-    std::set<const item *> displaced_items;
-    for( item *it : gun.all_items_top( pocket_type::MIGRATION ) ) {
-        if( mod_pocket_items.count( it ) > 0 ) {
-            displaced_items.insert( it );
+static void remove_gun_attachment( Character &who, item_location gun, item_location mod )
+{
+    const character_action_guard lifetime( who );
+    if( !lifetime ) {
+        return;
+    }
+    if( !mod->has_flag( flag_BRASS_CATCHER ) && mod->ammo_remaining() > 0 &&
+        ( !ccb::domains::character::unload( who, mod, true ) || !lifetime || !gun || !mod ||
+          mod->ammo_remaining() > 0 ) ) {
+        return;
+    }
+    for( const item_location &stored : displaced_attachment_contents( gun, *mod ) ) {
+        if( !transfer_gun_attachment( who, gun, stored ) || !lifetime || !gun || !mod ) {
+            return;
         }
     }
-    std::list<item> recovered_items = gun.remove_items_with(
-    [&displaced_items]( const item & it ) {
-        return displaced_items.count( &it ) > 0;
-    }, static_cast<int>( displaced_items.size() ) );
-    for( item &it : recovered_items ) {
-        who.i_add_or_drop( it );
+    const std::string mod_name = mod->tname();
+    if( !transfer_gun_attachment( who, gun, mod ) ) {
+        if( lifetime ) {
+            who.add_msg_if_player( m_warning, _( "There is no room for the removed %s." ), mod_name );
+        }
+        return;
     }
+    if( lifetime && gun ) {
+        ccb::domains::items::gun_set_mode( *gun, gun_mode_DEFAULT );
+        gun->on_contents_changed();
+        who.add_msg_if_player( _( "You remove your %1$s from your %2$s." ), mod_name, gun->tname() );
+    }
+}
 
-    //~ %1$s - gunmod, %2$s - gun.
-    who.add_msg_if_player( _( "You remove your %1$s from your %2$s." ), modtype->nname( 1 ),
-                           gun.tname() );
+void gunmod_remove_activity_actor::finish( player_activity &act, Character &who )
+{
+    const bool show_menu = reopen_menu;
+    const std::int64_t uid = gunmod_uid;
+    item_location gun_location = gun;
+    const character_action_guard lifetime( who );
+    act.set_to_null();
+    if( !lifetime || !gun_location ) {
+        return;
+    }
+    const std::vector<item *> mods = ccb::domains::items::gunmods( *gun_location );
+    const auto selected = std::find_if( mods.begin(), mods.end(), [uid]( const item * mod ) {
+        return uid > 0 && mod->uid().get_value() == uid;
+    } );
+    if( uid <= 0 ) {
+        who.add_msg_if_player( m_info, _( "Please select the gun modification to remove again." ) );
+    } else if( selected == mods.end() ) {
+        who.add_msg_if_player( m_info, _( "The selected gun modification is no longer available." ) );
+    } else {
+        const std::string denial = gunmod_ui::removal_denial( *gun_location, **selected );
+        if( denial.empty() ) {
+            remove_gun_attachment( who, gun_location, item_location( gun_location, *selected ) );
+        } else {
+            who.add_msg_if_player( m_info, "%s", denial );
+        }
+    }
+    if( lifetime && show_menu && gun_location && who.world() != nullptr ) {
+        ccb::domains::character::WorldUiSessionState &ui = ccb::domains::character::world_ui_session(
+                    *who.world() );
+        ui.reopen_gunmod_loc = gun_location;
+        ui.reopen_gunmod_wait = true;
+    }
 }
 
 void gunmod_remove_activity_actor::serialize( JsonOut &jsout ) const
@@ -679,7 +707,7 @@ void gunmod_remove_activity_actor::serialize( JsonOut &jsout ) const
 
     jsout.member( "moves_total", moves_total );
     jsout.member( "gun", gun );
-    jsout.member( "gunmod", gunmod_idx );
+    jsout.member( "gunmod_uid", gunmod_uid );
     jsout.member( "reopen_menu", reopen_menu );
 
     jsout.end_object();
@@ -687,13 +715,14 @@ void gunmod_remove_activity_actor::serialize( JsonOut &jsout ) const
 
 std::unique_ptr<activity_actor> gunmod_remove_activity_actor::deserialize( JsonValue &jsin )
 {
-    gunmod_remove_activity_actor actor( 0, item_location(), -1 );
+    gunmod_remove_activity_actor actor( 0, item_location(), 0 );
 
     JsonObject data = jsin.get_object();
 
     data.read( "moves_total", actor.moves_total );
     data.read( "gun", actor.gun );
-    data.read( "gunmod", actor.gunmod_idx );
+    data.read( "gunmod_uid", actor.gunmod_uid );
+    static_cast<void>( data.get_member_opt( "gunmod" ) );
     data.read( "reopen_menu", actor.reopen_menu );
 
     return actor.clone();

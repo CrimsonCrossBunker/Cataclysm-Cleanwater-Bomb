@@ -1,40 +1,66 @@
-#include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
-
-#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_components.h"
+#include "domains/character/character_id.h"
+#include "domains/creatures/creature.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_source.h"
+#include "domains/items/item_uid.h"
+#include "domains/map/line.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/point.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_part.h"
+#include "domains/vehicles/vehicle_types.h"
+#include "item.h"
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
 #include <stdexcept>
-#include "domains/vehicles/vehicle_uid.h"
+#include <string>
+#include <utility>
+#include <vector>
 
-#include "domains/character/bionics.h"
-#include "domains/character/character_action_guard.h"
-#include "domains/crafting/craft_reservation.h"
-#include "domains/systems/enums.h"
-#include "domains/items/flag.h"
-#include "domains/systems/json.h"
-#include "domains/map/map.h"
-#include "domains/map/map_selector.h"
-#include "domains/map/mapdata.h"
-#include "domains/systems/messages.h"
+#include "activities/activity_actor_definitions.h"
 #include "activities/player_activity.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/character/bionics.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/items/flag.h"
+#include "domains/items/item_thermal_ops.h"
+#include "domains/map/map.h"
+#include "domains/map/map_items_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/map/map_selector.h"
+#include "domains/map/map_vehicle_ops.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/json.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/safe_reference.h"
 #include "domains/systems/string_formatter.h"
-#include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/vehicles/vehicle_uid.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
-#include "domains/vehicles/vehicle_selector.h"
-#include "domains/vehicles/vehicle_control.h"
-#include "domains/character/char_movement_ops.h"
-#include "domains/character/char_progression_social_ops.h"
-#include "domains/items/item_thermal_ops.h"
-#include "domains/map/map_items_ops.h"
-#include "domains/map/map_pathfinding_ops.h"
-#include "domains/map/map_vehicle_ops.h"
-#include "domains/vehicles/vehicle_fuel_solver.h"
-#include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "sim/world/world_runtime.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units_literals_json.h"
+
+class activity_actor;
 
 namespace
 {
@@ -98,7 +124,7 @@ static void finish_folded_item_drop( Character &who, item_location result )
     const item_source source = capture_item_source( who, result );
     const int range = std::max( 1, rl_dist( who.pos_abs(), result.pos_abs() ) );
     ccb::domains::maps::update_lum( here,  result, false );
-    const bool consumed = ccb::domains::items::on_drop( *(result),  position, here, &who );
+    const bool consumed = ccb::domains::items::on_drop( *result,  position, here, &who );
     if( !context || !lifetime || !result ) {
         return;
     }
@@ -114,6 +140,23 @@ static void finish_folded_item_drop( Character &who, item_location result )
     }
 }
 
+static std::optional<tripoint_bub_ms> folded_vehicle_position( const map &here,
+        const tripoint_bub_ms &origin, const tripoint_bub_ms &operator_tile )
+{
+    if( ccb::domains::maps::is_safe_item_drop_tile( here, origin ) ) {
+        return origin;
+    }
+    if( ccb::domains::maps::is_safe_item_drop_tile( here, operator_tile ) ) {
+        return operator_tile;
+    }
+    for( const tripoint_bub_ms &tile : here.points_in_radius( operator_tile, 1, 0 ) ) {
+        if( ccb::domains::maps::is_safe_item_drop_tile( here, tile ) && here.passable( tile ) ) {
+            return tile;
+        }
+    }
+    return std::nullopt;
+}
+
 bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only ) const
 {
     map &here = target_map( p );
@@ -125,9 +168,18 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
     if( !target ) {
         return false;
     }
-    if( !ccb::domains::vehicles::topology::is_foldable( *(target) ) || target->is_towing() || target->is_towed() ||
-        ccb::domains::vehicles::topology::folding_time( *(target) ) != folding_time ) {
+    if( !ccb::domains::vehicles::topology::is_foldable( *target ) || target->is_towing() ||
+        target->is_towed() ||
+        ccb::domains::vehicles::topology::folding_time( *target ) != folding_time ) {
         p.add_msg_if_player( m_warning, _( "%s cannot be folded." ), target->name );
+        return false;
+    }
+    const tripoint_bub_ms origin = target->pos_bub( here );
+    const std::optional<tripoint_bub_ms> output = folded_vehicle_position( here, origin,
+            p.pos_bub( here ) );
+    if( !output ) {
+        p.add_msg_if_player( m_warning, _( "There is no room for the folded %s here.  Move it first." ),
+                             target->name );
         return false;
     }
     const temp_crafting_inventory &inv = p.crafting_inventory();
@@ -146,7 +198,6 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
     const auto context = here.get_context_reference();
     const auto target_ref = target->get_safe_reference();
     const std::uint64_t activity_identity = p.mind().activity.identity_generation();
-    const tripoint_bub_ms output = target->pos_bub( here );
     std::vector<item_location> cargo;
     for( const vpart_reference &part : target->get_any_parts( VPFLAG_CARGO ) ) {
         for( item &entry : part.items() ) {
@@ -154,15 +205,16 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
         }
     }
     for( item_location source : cargo ) {
-        if( !source ) {
+        if( !source || !ccb::domains::maps::is_safe_item_drop_tile( here, *output ) ) {
             return false;
         }
         const int count = source->count();
         const int range = std::max( 1, rl_dist( p.pos_abs(), source.pos_abs() ) );
-        const int dropped = ccb::domains::maps::transfer_item_or_charges( here,  output, source, *source, p, range );
+        const int dropped = ccb::domains::maps::transfer_item_or_charges( here, *output, source, *source,
+                            p, range );
         if( !lifetime || !context || !target_ref ||
             p.mind().activity.identity_generation() != activity_identity || resolve_target( p ) != target ||
-            dropped != count ) {
+            target->pos_bub( here ) != origin || dropped != count ) {
             return false;
         }
     }
@@ -173,19 +225,19 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
             return false;
         }
     }
-    if( !fold_vehicle( p, true ) ) {
+    if( !ccb::domains::maps::is_safe_item_drop_tile( here, *output ) || !fold_vehicle( p, true ) ) {
         return false;
     }
     target->unboard_all( here );
-    item folded = ccb::domains::vehicles::topology::get_folded_item( *(target),  here );
+    item folded = ccb::domains::vehicles::topology::get_folded_item( *target,  here );
     // Native insertion here is a source handoff, not a capacity-limited copy:
     // a full pile must not delete the whole vehicle. No drop callback runs
     // until the old vehicle has been removed.
-    item &placed = here.add_item( output, std::move( folded ) );
+    item &placed = here.add_item( *output, std::move( folded ) );
     if( placed.is_null() ) {
         return false;
     }
-    item_location result( map_cursor( here, output ), &placed );
+    item_location result( map_cursor( here, *output ), &placed );
     const std::string name = target->name;
     const std::unique_ptr<vehicle> removed = ccb::domains::maps::detach_vehicle( here,  target );
     if( !removed ) {
@@ -314,7 +366,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
             }
             const auto position = p.pos_bub() + part.part().precalc[0];
             const optional_vpart_position existing = here.inbounds( position ) ? here.veh_at( position ) :
-                optional_vpart_position( std::nullopt );
+                    optional_vpart_position( std::nullopt );
             if( !here.inbounds( position ) || ( existing && &existing->vehicle() != &candidate ) ||
                 ccb::domains::maps::impassable_ter_furn( here,  position ) ||
                 ( cant_float && here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, position ) ) ) {
@@ -335,7 +387,8 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
         // nor redistribute packed-item damage through gameplay RNG.
         const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( p.world() ) );
         vehicle preview{ vproto_id() };
-        if( !ccb::domains::vehicles::topology::restore_folded_parts( preview,  it, false ) || !layout_fits( preview ) ) {
+        if( !ccb::domains::vehicles::topology::restore_folded_parts( preview,  it, false ) ||
+            !layout_fits( preview ) ) {
             return false;
         }
     }
@@ -349,7 +402,8 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
     }
     // Damage may change buoyancy. Validate the actual result once before
     // publication, without rerolling damage during the earlier previews.
-    if( !ccb::domains::vehicles::topology::restore_folded_parts( *(veh),  it ) || !layout_fits( *veh ) ) {
+    if( !ccb::domains::vehicles::topology::restore_folded_parts( *veh,  it ) ||
+        !layout_fits( *veh ) ) {
         here.destroy_vehicle( veh );
         return false;
     }
@@ -569,16 +623,16 @@ void start_engines_activity_actor::finish( player_activity &act, Character &who 
 
     for( const int p : veh->engines ) {
         vehicle_part &vp = veh->part( p );
-        if( ccb::domains::vehicles::fuel::is_engine_on( *(veh),  vp ) ) {
+        if( ccb::domains::vehicles::fuel::is_engine_on( *veh,  vp ) ) {
             attempted++;
-            if( !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, itype_muscle ) &&
-                !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, itype_animal ) ) {
+            if( !ccb::domains::vehicles::fuel::is_engine_type( *veh,  vp, itype_muscle ) &&
+                !ccb::domains::vehicles::fuel::is_engine_type( *veh,  vp, itype_animal ) ) {
                 non_muscle_attempted++;
             }
             if( veh->start_engine( here, vp, who ) ) {
                 started++;
-                if( !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, itype_muscle ) &&
-                    !ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, itype_animal ) ) {
+                if( !ccb::domains::vehicles::fuel::is_engine_type( *veh,  vp, itype_muscle ) &&
+                    !ccb::domains::vehicles::fuel::is_engine_type( *veh,  vp, itype_animal ) ) {
                     non_muscle_started++;
                 } else {
                     non_combustion_started++;
@@ -598,17 +652,17 @@ void start_engines_activity_actor::finish( player_activity &act, Character &who 
     } else if( non_muscle_attempted > 0 ) {
         if( non_muscle_attempted == non_muscle_started ) {
             const std::string message = string_format( n_gettext( "The %s's engine starts up.",
-                "The %s's engines start up.", non_muscle_started ), veh_name );
+                                        "The %s's engines start up.", non_muscle_started ), veh_name );
             who.add_msg_player_or_npc( message, message );
         } else if( non_muscle_started > 0 ) {
             const std::string message = string_format( n_gettext( "One of the %s's engines start up.",
-                "Some of the %s's engines start up.", non_muscle_started ), veh_name );
+                                        "Some of the %s's engines start up.", non_muscle_started ), veh_name );
             who.add_msg_player_or_npc( message, message );
         } else if( non_combustion_started > 0 ) {
             who.add_msg_if_player( _( "The %s is ready for movement." ), veh_name );
         } else {
             const std::string message = string_format( n_gettext( "The %s's engine fails to start.",
-                "The %s's engines fail to start.", non_muscle_attempted ), veh_name );
+                                        "The %s's engines fail to start.", non_muscle_attempted ), veh_name );
             who.add_msg_player_or_npc( m_bad, message, message );
         }
     }
@@ -643,4 +697,3 @@ std::unique_ptr<activity_actor> start_engines_activity_actor::deserialize( JsonV
     data.read( "remote_bionic", actor.remote_bionic );
     return actor.clone();
 }
-

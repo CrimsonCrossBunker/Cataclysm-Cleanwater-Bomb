@@ -1,4 +1,4 @@
-// RUN: %check_clang_tidy -allow-stdinc %s cata-ot-match %t -- --load=%cata_plugin -- -isystem %cata_include -isystem %cata_third_party_include
+// RUN: %check_clang_tidy -allow-stdinc %s cata-ot-match %t -- --load=%cata_plugin -- -isystem %cata_include -isystem %cata_systems_include -isystem %cata_third_party_include
 
 #include "domains/systems/enums.h"
 #include "domains/worldgen/overmap.h"
