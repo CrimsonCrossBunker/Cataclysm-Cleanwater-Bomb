@@ -3,9 +3,12 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
 #include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
 #include "game.h"
+#include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
+#include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
 #include "domains/creatures/mattack_actors.h"
@@ -53,4 +56,48 @@ TEST_CASE( "ranged_pull_from_above_lands_on_ground_at_map_boundary", "[mattack][
     CHECK( you.posz() == 0 );
     CHECK( here.get_abs_sub().z() == you.posz() );
     CHECK( here.ter( you.pos_bub( here ) ) == ter_id( "t_dirt" ) );
+}
+
+TEST_CASE( "stacked_air_furniture_holds_items_until_support_removed", "[map][zlevel][falling]" )
+{
+    clear_map( -2, 2 );
+    clear_avatar();
+    map &here = get_map();
+    get_player_character().setpos( here, tripoint_bub_ms( 55, 55, 0 ), false );
+
+    const tripoint_bub_ms shelf_base( 60, 60, 0 );
+    const tripoint_bub_ms shelf_top( 60, 60, 1 );
+    const tripoint_bub_ms safe_base( 62, 60, 0 );
+    const tripoint_bub_ms safe_top( 62, 60, 1 );
+
+    here.ter_set( shelf_base, ter_id( "t_floor" ) );
+    here.ter_set( shelf_top, ter_id( "t_open_air" ) );
+    here.furn_set( shelf_base, furn_id( "f_warehouse_shelf" ) );
+    here.furn_set( shelf_top, furn_id( "f_warehouse_shelf" ), false, false, true );
+    here.add_item_or_charges( shelf_top, item( itype_id( "2x4" ) ) );
+
+    here.ter_set( safe_base, ter_id( "t_floor" ) );
+    here.ter_set( safe_top, ter_id( "t_open_air" ) );
+    here.furn_set( safe_base, furn_id( "f_warehouse_shelf" ) );
+    here.furn_set( safe_top, furn_id( "f_safe_c" ), false, false, true );
+    here.add_item_or_charges( safe_top, item( itype_id( "rock" ) ) );
+
+    ccb::domains::maps::process_falling( here );
+
+    CHECK( here.furn( shelf_top ) == furn_id( "f_warehouse_shelf" ) );
+    CHECK( here.i_at( shelf_top ).size() == 1 );
+    CHECK( here.i_at( shelf_base ).empty() );
+
+    CHECK( here.furn( safe_top ) == furn_id( "f_safe_c" ) );
+    CHECK( here.i_at( safe_top ).size() == 1 );
+    CHECK( here.i_at( safe_base ).empty() );
+
+    here.furn_set( shelf_base, furn_str_id::NULL_ID() );
+    here.furn_set( safe_base, furn_str_id::NULL_ID() );
+    ccb::domains::maps::process_falling( here );
+
+    CHECK( here.i_at( shelf_top ).empty() );
+    CHECK( here.i_at( shelf_base ).size() == 1 );
+    CHECK( here.i_at( safe_top ).empty() );
+    CHECK( here.i_at( safe_base ).size() == 1 );
 }
