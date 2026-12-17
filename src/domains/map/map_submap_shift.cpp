@@ -1,10 +1,13 @@
 #include "map_internal.h"
+#include <chrono>
+#include <cstdlib>
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
 static const ter_str_id ter_t_open_air( "t_open_air" );
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
+static const ter_str_id ter_t_tree_maple_tapped( "t_tree_maple_tapped" );
 
 
 void ccb::domains::maps::shift_traps( map &map_self,  const point_rel_sm &shift )
@@ -18,7 +21,8 @@ void ccb::domains::maps::shift_traps( map &map_self,  const point_rel_sm &shift 
         }
     }
     map_self.indices().crop_locs.swap( shifted_crops );
-    for( auto iter = map_self.indices().field_furn_locs.begin(); iter != map_self.indices().field_furn_locs.end(); ) {
+    for( auto iter = map_self.indices().field_furn_locs.begin();
+         iter != map_self.indices().field_furn_locs.end(); ) {
         tripoint_bub_ms &pos = *iter;
         pos += offset;
         if( map_self.inbounds( pos ) ) {
@@ -27,7 +31,8 @@ void ccb::domains::maps::shift_traps( map &map_self,  const point_rel_sm &shift 
             iter = map_self.indices().field_furn_locs.erase( iter );
         }
     }
-    for( auto iter = map_self.indices().field_ter_locs.begin(); iter != map_self.indices().field_ter_locs.end(); ) {
+    for( auto iter = map_self.indices().field_ter_locs.begin();
+         iter != map_self.indices().field_ter_locs.end(); ) {
         tripoint_bub_ms &pos = *iter;
         pos += offset;
         if( map_self.inbounds( pos ) ) {
@@ -105,6 +110,74 @@ void reset_caches_for_shift( map &map_self, const int zmin, const int zmax, cons
         }
     }
 }
+
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct ShiftProfiler {
+    double slow_ms = slow_turn_threshold_ms();
+    std::chrono::steady_clock::time_point started;
+    std::chrono::steady_clock::time_point stage_start;
+    double unload_ms = 0.0;
+    double copy_ms = 0.0;
+    double loadn_ms = 0.0;
+    int loadn_cols = 0;
+    double veh_cache_ms = 0.0;
+    double actualize_ms = 0.0;
+    double reconcile_ms = 0.0;
+
+    ShiftProfiler() {
+        if( slow_ms > 0.0 ) {
+            started = std::chrono::steady_clock::now();
+            stage_start = started;
+        }
+    }
+    void mark( double &slot ) {
+        if( slow_ms > 0.0 ) {
+            const auto now = std::chrono::steady_clock::now();
+            slot += std::chrono::duration<double, std::milli>( now - stage_start ).count();
+            stage_start = now;
+        }
+    }
+    ~ShiftProfiler() {
+        if( slow_ms <= 0.0 ) {
+            return;
+        }
+        const double total_ms = std::chrono::duration<double, std::milli>(
+                                    std::chrono::steady_clock::now() - started ).count();
+        if( total_ms < slow_ms ) {
+            return;
+        }
+        DebugLog( D_WARNING, D_MAIN )
+                << "slow shift_detail: total_ms=" << total_ms
+                << " unload_ms=" << unload_ms
+                << " copy_ms=" << copy_ms
+                << " loadn_ms=" << loadn_ms
+                << " loadn_cols=" << loadn_cols
+                << " veh_cache_ms=" << veh_cache_ms
+                << " actualize_ms=" << actualize_ms
+                << " reconcile_ms=" << reconcile_ms;
+    }
+};
+bool can_skip_uniform_actualize( const submap &tmpsub )
+{
+    if( !tmpsub.is_uniform() || !tmpsub.vehicles.empty() ||
+        tmpsub.field_count != 0 || !tmpsub.active_items.empty() ) {
+        return false;
+    }
+    const ter_t &ter = tmpsub.get_ter( point_sm_ms::zero ).obj();
+    return ter.emissions.empty() && ter.trap == tr_null &&
+           !ter.has_flag( ter_furn_flag::TFLAG_HARVESTED ) &&
+           ter.id != ter_t_tree_maple_tapped && !ter.terrain_growth;
+}
 } // namespace
 
 void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
@@ -124,6 +197,7 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
         return;
     }
 
+    ShiftProfiler prof;
     const tripoint_abs_sm abs = get_abs_sub();
     std::vector<tripoint_rel_sm> loaded_grids;
 
@@ -142,15 +216,16 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     const bool replica = ccb::internal::map_split::is_replica_window( *this );
     for( int gridx = x_start; gridx != x_stop; gridx += x_step ) {
         for( int gridy = y_start; gridy != y_stop; gridy += y_step ) {
-            if( !replica && ( ( sp.x() && gridx == x_start ) || ( sp.y() && gridy == y_start ) ) ) {
-                for( int gridz = zmin; gridz <= zmax; gridz++ ) {
-                    const tripoint_rel_sm grid( gridx, gridy, gridz );
-                    if( !regions || !regions->loaded_elsewhere( *this, abs.xy() + grid ) ) {
-                        if( regions && get_submap_at_grid( grid ) ) {
-                            saven( rebase_bub( grid ) );
-                        } else {
-                            on_unload( grid );
-                        }
+            if( replica || ( ( !sp.x() || gridx != x_start ) && ( !sp.y() || gridy != y_start ) ) ) {
+                continue;
+            }
+            for( int gridz = zmin; gridz <= zmax; gridz++ ) {
+                const tripoint_rel_sm grid( gridx, gridy, gridz );
+                if( !regions || !regions->loaded_elsewhere( *this, abs.xy() + grid ) ) {
+                    if( regions && get_submap_at_grid( grid ) ) {
+                        saven( rebase_bub( grid ) );
+                    } else {
+                        on_unload( grid );
                     }
                 }
             }
@@ -164,13 +239,13 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
 
     ccb::domains::maps::shift_traps( *this,  sp );
     reset_caches_for_shift( *this, zmin, zmax, sp );
+    prof.mark( prof.unload_ms );
 
     for( int gridx = x_start; gridx != x_stop; gridx += x_step ) {
         for( int gridy = y_start; gridy != y_stop; gridy += y_step ) {
             if( gridx + sp.x() != x_stop && gridy + sp.y() != y_stop ) {
                 for( int gridz = zmin; gridz <= zmax; gridz++ ) {
                     const tripoint_rel_sm grid( gridx, gridy, gridz );
-
                     copy_grid( grid, grid + sp );
                     submap *const cur_submap = get_submap_at_grid( grid );
                     if( cur_submap == nullptr ) {
@@ -180,16 +255,20 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
                     ccb::domains::maps::update_vehicle_list( *this,  cur_submap, gridz );
                 }
             } else {
+                prof.mark( prof.copy_ms );
                 loadn( { gridx, gridy }, true, regions );
-
+                ++prof.loadn_cols;
+                prof.mark( prof.loadn_ms );
                 for( int gridz = zmin; gridz <= zmax; gridz++ ) {
                     loaded_grids.emplace_back( gridx, gridy, gridz );
                 }
             }
         }
     }
+    prof.mark( prof.copy_ms );
 
     ccb::domains::maps::rebuild_vehicle_level_caches( *this );
+    prof.mark( prof.veh_cache_ms );
 
     if( !support_cache_dirty.empty() ) {
         std::set<tripoint_bub_ms> old_cache = std::move( support_cache_dirty );
@@ -203,11 +282,14 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     for( tripoint_rel_sm loaded_grid : loaded_grids ) {
         actualize( loaded_grid, regions );
     }
+    prof.mark( prof.actualize_ms );
     if( !replica && !loaded_grids.empty() ) {
         // A shift walks the bubble it now has, so the crafts it scrolled away from are
-        // not seen and must keep the claims their leases still cover.
-        reconcile_loaded_items( reconcile_scope::additive );
+        // not seen and must keep the claims their leases still cover. Only newly scrolled-in
+        // submaps need reconciliation during shifts.
+        ccb::internal::map_split::reconcile_loaded_submaps( *this, loaded_grids );
     }
+    prof.mark( prof.reconcile_ms );
 }
 
 
@@ -262,6 +344,12 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     const bool already_active = regions && regions->loaded_elsewhere( *this, abs_sub.xy() + grid );
     const tripoint_bub_ms origin = rebase_bub( project_to<coords::ms>( grid ) );
     if( already_active || ccb::internal::map_split::is_replica_window( *this ) ) {
+        if( tmpsub->is_uniform() ) {
+            const ter_t &ter = tmpsub->get_ter( point_sm_ms::zero ).obj();
+            if( ter.emissions.empty() && ter.trap == tr_null ) {
+                return;
+            }
+        }
         // Only the authoritative simulation owner catches up a submap.
         for( int x = 0; x < SEEX; ++x ) {
             for( int y = 0; y < SEEY; ++y ) {
@@ -269,6 +357,11 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
                 index_submap_location( *tmpsub, local, origin + local.raw() );
             }
         }
+        return;
+    }
+
+    if( can_skip_uniform_actualize( *tmpsub ) ) {
+        tmpsub->last_touched = calendar::now( world() );
         return;
     }
 
@@ -285,35 +378,51 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     const bool do_funnels = grid.z() >= 0;
 
     // check spoiled stuff, and fill up funnels while we're at it
-    ccb::domains::maps::process_items_in_vehicles( *this, *tmpsub, true );
-    ccb::domains::maps::process_items_in_submap( *this, *tmpsub, grid, true );
-    if( world() != nullptr ) {
+    if( !tmpsub->vehicles.empty() ) {
+        ccb::domains::maps::process_items_in_vehicles( *this, *tmpsub, true );
+    }
+    if( !tmpsub->active_items.empty() ) {
+        ccb::domains::maps::process_items_in_submap( *this, *tmpsub, grid, true );
+    }
+    if( world() != nullptr && ( !tmpsub->vehicles.empty() || !tmpsub->active_items.empty() ) ) {
         explosion_handler::process_explosions( *world() );
     }
+    const bool has_elapsed = time_since_last_actualize > 0_turns;
+    const bool has_fields = tmpsub->field_count > 0;
     for( int x = 0; x < SEEX; x++ ) {
         for( int y = 0; y < SEEY; y++ ) {
             const point_sm_ms local( x, y );
             const tripoint_bub_ms pnt = origin + local.raw();
-            smoking_rack::reconcile( *this, pnt );
+            const ter_id tid = tmpsub->get_ter( local );
+            const ter_t &ter = tid.obj();
+            const furn_id fid = tmpsub->get_furn( local );
+            const furn_t &furn = *fid;
+            if( fid != furn_str_id::NULL_ID() ) {
+                smoking_rack::reconcile( *this, pnt );
+            }
             index_submap_location( *tmpsub, local, pnt );
-            const furn_t &furn = *this->furn( pnt );
-
-            if( do_funnels ) {
+            if( do_funnels && ( ter.trap != tr_null || tmpsub->get_trap( local ) != tr_null ) ) {
                 ccb::domains::maps::fill_funnels( *this,  pnt, tmpsub->last_touched );
             }
-
             if( furn.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
                 ccb::domains::maps::grow_plant( *this,  pnt );
             }
-            ccb::domains::maps::grow_terrain_plant( *this,  pnt );
-
-            ccb::domains::maps::restock_fruits( *this,  pnt, time_since_last_actualize );
-
-            ccb::domains::maps::produce_sap( *this,  pnt, time_since_last_actualize );
-
-            ccb::domains::maps::rad_scorch( *this,  pnt, time_since_last_actualize );
-
-            ccb::domains::maps::decay_cosmetic_fields( *this,  pnt, time_since_last_actualize );
+            if( ter.terrain_growth ) {
+                ccb::domains::maps::grow_terrain_plant( *this,  pnt );
+            }
+            if( ter.has_flag( ter_furn_flag::TFLAG_HARVESTED ) ) {
+                ccb::domains::maps::restock_fruits( *this,  pnt, time_since_last_actualize );
+            }
+            if( has_elapsed && tid == ter_t_tree_maple_tapped ) {
+                ccb::domains::maps::produce_sap( *this,  pnt, time_since_last_actualize );
+            }
+            if( has_elapsed && tmpsub->get_radiation( local ) > 0 ) {
+                ccb::domains::maps::rad_scorch( *this,  pnt, time_since_last_actualize );
+            }
+            if( has_elapsed && has_fields &&
+                std::as_const( *tmpsub ).get_field( local ).field_count() > 0 ) {
+                ccb::domains::maps::decay_cosmetic_fields( *this,  pnt, time_since_last_actualize );
+            }
         }
     }
 
@@ -338,13 +447,30 @@ void ccb::domains::maps::add_tree_tops( map &map_self,  const tripoint_rel_sm &g
 
     bool check_tree_tops = grid.z() > map_self.min_z();
 
-    submap *const sub_below = check_tree_tops ? map_self.get_submap_at_grid( grid + tripoint_rel_sm::below ) :
+    submap *const sub_below = check_tree_tops ? map_self.get_submap_at_grid(
+                                  grid + tripoint_rel_sm::below ) :
                               nullptr;
 
     if( check_tree_tops && sub_below == nullptr ) {
         debugmsg( "Tried to add tree tops to sm at %d,%d,%d, but sm below doesn't exist",
                   grid.x(), grid.y(), grid.z() );
         return;
+    }
+
+    if( sub_here->is_uniform() ) {
+        const ter_id &ter_here = sub_here->get_ter( point_sm_ms::zero );
+        if( !ter_here.id()->has_flag( "EMPTY_SPACE" ) ) {
+            return;
+        }
+        if( check_tree_tops && sub_below->is_uniform() ) {
+            const ter_t &ter_below = sub_below->get_ter( point_sm_ms::zero ).obj();
+            const bool has_tree_roof = ter_below.has_flag( "TREE" ) && ter_below.roof;
+            const bool has_ug_roof = ter_here.id() == ter_t_open_air &&
+                                     ter_below.has_flag( "NATURAL_UNDERGROUND" );
+            if( !has_tree_roof && !has_ug_roof ) {
+                return;
+            }
+        }
     }
 
     for( int x = 0; x < SEEX; x++ ) {

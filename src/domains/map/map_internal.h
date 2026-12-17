@@ -174,6 +174,10 @@ void memorize_part_con_at( map &here, Character &you, const tripoint_bub_ms &p,
                            const std::array<bool, 5> &invisible );
 void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
                         const std::array<bool, 5> &invisible );
+void reconcile_loaded_submaps( map &map_self, const std::vector<tripoint_rel_sm> &loaded_grids );
+bool omt_submaps_complete( mapbuffer &mb, const tripoint_abs_sm &grid_sm_base );
+bool generate_incomplete_omt( map &here, mapbuffer &mb, const tripoint_abs_omt &grid_abs_omt,
+                              bool main_inbounds, bool &main_requires_cleanup );
 
 } // namespace ccb::internal::map_split
 
