@@ -12,7 +12,7 @@ import re
 import sys
 
 try:
-    from check_arch_boundaries_scan import (
+    from check_arch_boundaries_scan import (  # noqa: F401
         CPP_TOKEN_RE,  # noqa: F401
         FUNCTION_SUFFIX_RE,
         INCLUDE_RE,
@@ -28,7 +28,7 @@ try:
         strip_preproc_directives,
     )
 except ImportError:  # pragma: no cover
-    from tools.agent.check_arch_boundaries_scan import (
+    from tools.agent.check_arch_boundaries_scan import (  # noqa: F401
         CPP_TOKEN_RE,  # noqa: F401
         FUNCTION_SUFFIX_RE,
         INCLUDE_RE,

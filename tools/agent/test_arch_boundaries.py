@@ -447,7 +447,8 @@ class ArchBoundariesTests(unittest.TestCase):
             write_fixture(
                 base,
                 "src/sim/scripting/domain_script_types.h",
-                "struct NativeObjectIdentity { inline static int next = 1; };\n",
+                "struct NativeObjectIdentity { inline static int next = 1; "
+                "};\n",
             )
             self.assertEqual(
                 check_repository(base, strict_target=True).errors, []
@@ -509,7 +510,9 @@ class ArchBoundariesTests(unittest.TestCase):
                 "'src/sim/scripting/domain_script_types.h'",
                 joined,
             )
-            self.assertIn("thread_local count 2 exceeds audited cap 1", joined)
+            self.assertIn(
+                "thread_local count 2 exceeds audited cap 1", joined
+            )
             self.assertIn(
                 "src/domains/missions/mission_util.cpp:1: mutable static "
                 "declaration forbidden",

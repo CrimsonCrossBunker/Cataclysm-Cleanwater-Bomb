@@ -43,7 +43,9 @@ LEGACY_EOC_RE = re.compile(
     r"""(?:\b(?:H\.(?:run_eoc|test_eoc|schedule_eoc)|ctx\.vars)\b"""
     r"""|\b(?:E\.(?:run|cond)|COND|EOC)\s*\["""
     r"""|\bH\.set_var\s*\(\s*["']context["']"""
-    r"""|\b(?:call_eoc(?:_in_mod)?|schedule_eoc_in_mod|register_transition_alias|resolve_transition_target|ccb_hooks_transition)\b"""
+    r"""|\b(?:call_eoc(?:_in_mod)?|schedule_eoc_in_mod|"""
+    r"""register_transition_alias|resolve_transition_target|"""
+    r"""ccb_hooks_transition)\b"""
     r"""|\btransition\.(?:call_eoc|test_eoc|schedule_eoc)\b"""
     r"""|["'](?:eoc|eoc_glob):)"""
 )
@@ -51,7 +53,9 @@ LEGACY_EOC_RE = re.compile(
 MIGRATION_FORBIDDEN_EOC_RE = re.compile(
     r"""(?:\b(?:H\.(?:run_eoc|test_eoc|schedule_eoc|set_var)|ctx\.vars)\b"""
     r"""|\b(?:E\.(?:run|cond)|COND|EOC)\s*\["""
-    r"""|\b(?:call_eoc(?:_in_mod)?|schedule_eoc_in_mod|register_transition_alias|resolve_transition_target|ccb_hooks_transition)\b"""
+    r"""|\b(?:call_eoc(?:_in_mod)?|schedule_eoc_in_mod|"""
+    r"""register_transition_alias|resolve_transition_target|"""
+    r"""ccb_hooks_transition)\b"""
     r"""|\btransition\.(?:call_eoc|test_eoc|schedule_eoc)\b)"""
 )
 
@@ -60,7 +64,8 @@ RETIRED_MATH_FUNCTION_RE = re.compile(
 )
 
 RETIRED_CONTENT_EOC_RE = re.compile(
-    r"""(?:\b(?:EffectOnCondition|define_effect_on_condition|edit_effect_on_condition)\b"""
+    r"""(?:\b(?:EffectOnCondition|define_effect_on_condition|"""
+    r"""edit_effect_on_condition)\b"""
     r"""|[.:]\s*effect_on_condition\b"""
     r"""|\b(?:type|effect)\s*=\s*["']effect_on_condition["']"""
     r"""|\[\s*["']type["']\s*\]\s*=\s*["']effect_on_condition["']"""
@@ -129,11 +134,11 @@ def is_std_task_migrations(rel: str) -> bool:
 def is_migration_task_handlers(rel: str) -> bool:
     parts = Path(rel).parts
     return (
-        len(parts) == 5
-        and parts[0] == "data"
-        and parts[1] == "mods"
-        and parts[3] == "migrations"
-        and parts[4] == "task_handlers.lua"
+        len(parts) == 5 and
+        parts[0] == "data" and
+        parts[1] == "mods" and
+        parts[3] == "migrations" and
+        parts[4] == "task_handlers.lua"
     )
 
 
@@ -160,9 +165,9 @@ def _validate_hook_id(
         )
         return
     if (
-        method == "define"
-        and owning_prefix is not None
-        and prefix != owning_prefix
+        method == "define" and
+        owning_prefix is not None and
+        prefix != owning_prefix
     ):
         errors.append(
             f"{rel}:{line}: hooks.define '{hook_id}' must use owning mod "
@@ -190,10 +195,10 @@ def _validate_hook_call_args(
             if method == "define":
                 params = fields.get("params")
                 is_nil = (
-                    params is not None
-                    and len(params) == 1
-                    and params[0].kind == "IDENT"
-                    and params[0].value == "nil"
+                    params is not None and
+                    len(params) == 1 and
+                    params[0].kind == "IDENT" and
+                    params[0].value == "nil"
                 )
                 if params is None or is_nil:
                     errors.append(
@@ -258,26 +263,26 @@ def check_hook_calls(
     while i + 3 < n:
         tok = tokens[i]
         is_hook_attr = (
-            tok.kind == "IDENT"
-            and tok.value in aliases
-            and tokens[i + 1].kind == "PUNCT"
-            and tokens[i + 1].value == "."
-            and tokens[i + 2].kind == "IDENT"
-            and tokens[i + 2].value in HOOK_METHODS
+            tok.kind == "IDENT" and
+            tok.value in aliases and
+            tokens[i + 1].kind == "PUNCT" and
+            tokens[i + 1].value == "." and
+            tokens[i + 2].kind == "IDENT" and
+            tokens[i + 2].value in HOOK_METHODS
         )
         if not is_hook_attr:
             i += 1
             continue
         prev = tokens[i - 1] if i > 0 else None
         is_decl_or_attr = prev is not None and (
-            (prev.kind == "IDENT" and prev.value == "function")
-            or (prev.kind == "PUNCT" and prev.value in (".", ":"))
+            (prev.kind == "IDENT" and prev.value == "function") or
+            (prev.kind == "PUNCT" and prev.value in (".", ":"))
         )
         call_tok = tokens[i + 3]
         if (
-            is_decl_or_attr
-            or call_tok.kind != "PUNCT"
-            or call_tok.value not in ("(", "{")
+            is_decl_or_attr or
+            call_tok.kind != "PUNCT" or
+            call_tok.value not in ("(", "{")
         ):
             i += 1
             continue
@@ -304,10 +309,10 @@ def _collect_dotted_chain(tokens: list[LuaToken], end_idx: int) -> str:
     parts = [tokens[end_idx].value]
     idx = end_idx
     while (
-        idx >= 2
-        and tokens[idx - 1].kind == "PUNCT"
-        and tokens[idx - 1].value == "."
-        and tokens[idx - 2].kind == "IDENT"
+        idx >= 2 and
+        tokens[idx - 1].kind == "PUNCT" and
+        tokens[idx - 1].value == "." and
+        tokens[idx - 2].kind == "IDENT"
     ):
         parts.append(tokens[idx - 2].value)
         idx -= 2
@@ -355,17 +360,18 @@ def check_migration_task_handlers_file(
             task_migration_aliases.add(tokens[i + 1].value)
         elif req_target == "ccb_hooks_transition":
             errors.append(
-                f"{rel}:{tok.line}: obsolete 'ccb_hooks_transition' forbidden; "
+                f"{rel}:{tok.line}: obsolete 'ccb_hooks_transition' "
+                "forbidden; "
                 "use 'std.task_migrations'"
             )
         elif (
-            i + 5 < n
-            and tok.kind == "IDENT"
-            and tok.value == "local"
-            and tokens[i + 1].kind == "IDENT"
-            and tokens[i + 2].kind == "PUNCT"
-            and tokens[i + 2].value == "="
-            and tokens[i + 3].kind == "IDENT"
+            i + 5 < n and
+            tok.kind == "IDENT" and
+            tok.value == "local" and
+            tokens[i + 1].kind == "IDENT" and
+            tokens[i + 2].kind == "PUNCT" and
+            tokens[i + 2].value == "=" and
+            tokens[i + 3].kind == "IDENT"
         ):
             target = tokens[i + 1].value
             rhs = tokens[i + 3].value
@@ -376,19 +382,19 @@ def check_migration_task_handlers_file(
             if has_dot and rhs in ccb_aliases and attr == "runtime":
                 runtime_aliases.add(target)
                 if (
-                    i + 7 < n
-                    and tokens[i + 6].kind == "PUNCT"
-                    and tokens[i + 6].value == "."
-                    and tokens[i + 7].kind == "IDENT"
-                    and tokens[i + 7].value in fn_aliases
+                    i + 7 < n and
+                    tokens[i + 6].kind == "PUNCT" and
+                    tokens[i + 6].value == "." and
+                    tokens[i + 7].kind == "IDENT" and
+                    tokens[i + 7].value in fn_aliases
                 ):
                     fn_aliases.add(target)
             elif has_dot and rhs in runtime_aliases and attr in fn_aliases:
                 fn_aliases.add(target)
             elif (
-                has_dot
-                and rhs in task_migration_aliases
-                and attr in MIGRATION_ALLOWED_TASK_METHODS
+                has_dot and
+                rhs in task_migration_aliases and
+                attr in MIGRATION_ALLOWED_TASK_METHODS
             ):
                 fn_aliases.add(target)
 
@@ -399,18 +405,18 @@ def check_migration_task_handlers_file(
             nxt.kind == "STRING"
         )
         is_fn_decl = (
-            i > 0
-            and tokens[i - 1].kind == "IDENT"
-            and tokens[i - 1].value == "function"
+            i > 0 and
+            tokens[i - 1].kind == "IDENT" and
+            tokens[i - 1].value == "function"
         )
         if not is_call or is_fn_decl:
             continue
         chain = _collect_dotted_chain(tokens, i)
         parts = chain.split(".")
         if (
-            parts[0] in hook_aliases
-            and len(parts) >= 2
-            and parts[1] in HOOK_METHODS
+            parts[0] in hook_aliases and
+            len(parts) >= 2 and
+            parts[1] in HOOK_METHODS
         ):
             errors.append(
                 f"{rel}:{tok.line}: hooks.{parts[1]} forbidden in "
@@ -462,19 +468,19 @@ def count_legacy_eoc_in_mod(mod_dir: Path) -> int:
     total = 0
     for lua_file in sorted(mod_dir.rglob("*.lua")):
         if (
-            lua_file.name == "task_handlers.lua"
-            and lua_file.parent.name == "migrations"
+            lua_file.name == "task_handlers.lua" and
+            lua_file.parent.name == "migrations"
         ):
             continue
         raw = lua_file.read_bytes()
         if (
-            b"H." not in raw
-            and b"E." not in raw
-            and b"COND" not in raw
-            and b"EOC" not in raw
-            and b"ctx." not in raw
-            and b"eoc:" not in raw
-            and b"eoc_glob:" not in raw
+            b"H." not in raw and
+            b"E." not in raw and
+            b"COND" not in raw and
+            b"EOC" not in raw and
+            b"ctx." not in raw and
+            b"eoc:" not in raw and
+            b"eoc_glob:" not in raw
         ):
             continue
         total += count_legacy_eoc_in_text(
@@ -529,10 +535,10 @@ def check_lua_eoc_ratchet(
     for rel in targets:
         parts = Path(rel).parts
         if (
-            len(parts) >= 4
-            and parts[0] == "data"
-            and parts[1] == "mods"
-            and rel.endswith(".lua")
+            len(parts) >= 4 and
+            parts[0] == "data" and
+            parts[1] == "mods" and
+            rel.endswith(".lua")
         ):
             touched_mods.add(parts[2])
         if rel in helper_caps:
@@ -576,7 +582,8 @@ def _check_retired_stage5_lua(
             )
         if RETIRED_CONTENT_EOC_RE.search(clean_line):
             errors.append(
-                f"{rel}:{lineno}: content effect_on_condition definition is forbidden in Lua"
+                f"{rel}:{lineno}: content effect_on_condition definition "
+                "is forbidden in Lua"
             )
 
 

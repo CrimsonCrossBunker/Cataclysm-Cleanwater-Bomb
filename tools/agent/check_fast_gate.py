@@ -517,11 +517,11 @@ def _allows_ordered_lua_json_mod(root: Path, rel: str) -> bool:
     mod_id = definition.get("id")
     lua_entry = definition.get("lua_entry")
     if (
-        not isinstance(mod_id, str)
-        or not mod_id.strip()
-        or definition.get("ordered_data_files") is not True
-        or not isinstance(lua_entry, str)
-        or not lua_entry.strip()
+        not isinstance(mod_id, str) or
+        not mod_id.strip() or
+        definition.get("ordered_data_files") is not True or
+        not isinstance(lua_entry, str) or
+        not lua_entry.strip()
     ):
         return False
     mod_root = modinfo_path.parent
