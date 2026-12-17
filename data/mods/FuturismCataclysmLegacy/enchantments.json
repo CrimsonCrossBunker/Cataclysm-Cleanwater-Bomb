@@ -16,50 +16,6 @@
     "type": "enchantment",
     "id": "fcl_melee_optimization",
     "condition": "ACTIVE",
-    "hit_you_effect": [
-      {
-        "id": "fcl_generic_speed_bonus",
-        "hit_self": true
-      }
-    ]
-  },
-  {
-    "type": "enchantment",
-    "id": "BIONIC_ENCH_fcl_bio_linguistic_coprocessor_0",
-    "condition": "ALWAYS",
-    "native_modifier_order": true,
-    "values": [
-      {
-        "value": "READING_SPEED_MULTIPLIER",
-        "multiply": -0.15
-      }
-    ]
-  },
-  {
-    "type": "enchantment",
-    "id": "BIONIC_ENCH_fcl_bio_blood_brain_0",
-    "native_modifier_order": true,
-    "values": [
-      {
-        "value": "INTELLIGENCE",
-        "add": 4
-      },
-      {
-        "value": "PERCEPTION",
-        "add": 4
-      },
-      {
-        "value": "DEXTERITY",
-        "add": 4
-      },
-      {
-        "value": "PAIN",
-        "multiply": -0.33
-      },
-      {
-        "value": "PAIN_PENALTY_MOD_INT",
-        "add": -4
-      }
-    ]
+    "hit_you_effect": [ { "id": "fcl_generic_speed_bonus", "hit_self": true } ]
   }
 ]
