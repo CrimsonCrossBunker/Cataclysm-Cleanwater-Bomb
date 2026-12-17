@@ -209,7 +209,7 @@ monster::monster( const mtype_id &id ) : monster()
                           ? &world()->current_map()
                           : nullptr;
         ccb::domains::items::ammo_consume( mech_bat_item, ccb::sim::random::range( world(), 0,
-                                           max_charge ), here, tripoint_bub_ms::zero, nullptr );
+                max_charge ), here, tripoint_bub_ms::zero, nullptr );
         battery_item = cata::make_value<item>( mech_bat_item );
     }
     if( monster::has_flag( mon_flag_PET_MOUNTABLE ) ) {
@@ -285,10 +285,13 @@ void monster::on_move( const tripoint_abs_ms &old_pos )
     }
 }
 
-void monster::on_effect_int_change( const efftype_id &/*eid*/, int /*intensity*/,
+void monster::on_effect_int_change( const efftype_id &eid, int /*intensity*/,
                                     const bodypart_id &/*bp*/ )
 {
     if( world() == nullptr || world()->active_map_context() == nullptr ) {
+        return;
+    }
+    if( eid != effect_onfire && !( eid.is_valid() && !eid->enchantments.empty() ) ) {
         return;
     }
     map &here = target_map( *this );
@@ -533,8 +536,8 @@ void monster::try_reproduce()
             }
             if( !type->baby_type.baby_monster_group.is_null() ) {
                 std::vector<MonsterGroupResult> babies = MonsterGroupManager::GetResultFromGroup(
-                            type->baby_type.baby_monster_group, &spawn_cnt,
-                            nullptr, false, nullptr, true, here.world() );
+                        type->baby_type.baby_monster_group, &spawn_cnt,
+                        nullptr, false, nullptr, true, here.world() );
                 for( const MonsterGroupResult &mgr : babies ) {
                     here.add_spawn( mgr.id, std::max( 1, spawn_cnt * mgr.pack_size ), pos_bub(), friendly );
                 }
@@ -547,7 +550,7 @@ void monster::try_reproduce()
             }
             if( !type->baby_type.baby_egg_group.is_null() ) {
                 here.spawn_items( pos_bub(), item_group::items_from( type->baby_type.baby_egg_group,
-                                  here.world() ) );
+                        here.world() ) );
             }
         }
         *baby_timer += reproduction_interval( *type, world() );

@@ -1,8 +1,10 @@
 #include "domains/movement/movement_system.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <optional>
 #include <string>
@@ -57,6 +59,67 @@ namespace ccb::domains::movement
 {
 namespace
 {
+
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct WalkStepProfiler {
+    double slow_ms = slow_turn_threshold_ms();
+    std::chrono::steady_clock::time_point started;
+    std::chrono::steady_clock::time_point stage_start;
+    double checks_ms = 0.0;
+    double hooks_ms = 0.0;
+    double cost_noise_ms = 0.0;
+    double place_ms = 0.0;
+    double move_event_ms = 0.0;
+    double misc_ms = 0.0;
+    double on_move_ms = 0.0;
+
+    WalkStepProfiler() {
+        if( slow_ms > 0.0 ) {
+            started = std::chrono::steady_clock::now();
+            stage_start = started;
+        }
+    }
+    void mark( double &slot ) {
+        if( slow_ms > 0.0 ) {
+            const auto now = std::chrono::steady_clock::now();
+            slot += std::chrono::duration<double, std::milli>( now - stage_start ).count();
+            stage_start = now;
+        }
+    }
+    ~WalkStepProfiler() {
+        if( slow_ms <= 0.0 ) {
+            return;
+        }
+        const double total_ms = std::chrono::duration<double, std::milli>(
+                                    std::chrono::steady_clock::now() - started ).count();
+        if( total_ms < slow_ms ) {
+            return;
+        }
+        if( checks_ms == 0.0 && hooks_ms == 0.0 && cost_noise_ms == 0.0 &&
+            place_ms == 0.0 && move_event_ms == 0.0 && on_move_ms == 0.0 ) {
+            checks_ms = total_ms;
+        }
+        DebugLog( D_WARNING, D_MAIN )
+                << "slow walk_detail: total_ms=" << total_ms
+                << " checks_ms=" << checks_ms
+                << " hooks_ms=" << hooks_ms
+                << " cost_noise_ms=" << cost_noise_ms
+                << " place_ms=" << place_ms
+                << " move_event_ms=" << move_event_ms
+                << " misc_ms=" << misc_ms
+                << " on_move_ms=" << on_move_ms;
+    }
+};
 
 const efftype_id effect_cramped_space( "cramped_space" );
 const efftype_id effect_took_xanax( "took_xanax" );
@@ -198,7 +261,8 @@ bool dispatch_lua_try_move_hooks( Character &who, const tripoint_bub_ms &pos,
     if( !has_player && !has_char ) {
         return true;
     }
-    const auto mount = who.is_mounted() ? who.body_state().mounted_creature : shared_ptr_fast<monster>();
+    const auto mount = who.is_mounted() ? who.body_state().mounted_creature :
+                       shared_ptr_fast<monster>();
     ccb::sim::scripting::DomainCallbackArgs payload = {
         { "player", static_cast<const Character *>( &who ) },
         { "from", ccb::sim::scripting::DomainCallbackPoint{ "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() ) } },
@@ -251,7 +315,7 @@ bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_
         return true;
     }
     const std::string policy = options_manager::get_option<std::string>( who.world()->options(),
-                               "DANGEROUS_TERRAIN_WARNING_PROMPT" );
+        "DANGEROUS_TERRAIN_WARNING_PROMPT" );
     if( policy == "ALWAYS" &&
         !ccb::internal::game_split::prompt_dangerous_tile( who, dest_loc, &harmful_stuff ) ) {
         out_handled_without_move = true;
@@ -294,7 +358,7 @@ void report_slow_walk( Character &who, map &here, const tripoint_bub_ms &pos,
     const bool fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos ) ||
                         here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, dest_loc );
     const bool slowed = ( ( !who.has_proficiency( proficiency_prof_parkour ) && ( mcost_to > 2 ||
-                            mcost_from > 2 ) ) ||
+        mcost_from > 2 ) ) ||
                           mcost_to > 4 || mcost_from > 4 ) ||
                         ( !who.has_trait( trait_M_IMMUNE ) && fungus );
     if( !slowed || who.is_mounted() ) {
@@ -408,14 +472,15 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
             return false;
         }
         const double crit_speed = ccb::domains::character::mount_speed( who );
-        const double base_moves = ccb::domains::character::run_cost( who,  mcost, diag, dest_loc ) * 100.0 / crit_speed;
+        const double base_moves = ccb::domains::character::run_cost( who,  mcost, diag,
+            dest_loc ) * 100.0 / crit_speed;
         const double encumb_moves = who.get_weight() / 4800.0_gram;
         who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
         crit->use_mech_power( who.current_movement_mode()->mech_power_use() );
     } else {
         who.mod_moves( -ccb::domains::character::run_cost( who,  mcost, diag, dest_loc ) - climb_cost );
-        ccb::domains::character::burn_move_stamina( who,  ( grabbed_has_wheels ? 0.50 : 1.0 ) *
-                               ( previous_moves - who.get_moves() ) );
+        ccb::domains::character::burn_move_stamina( who, ( grabbed_has_wheels ? 0.50 : 1.0 ) *
+                ( previous_moves - who.get_moves() ) );
     }
     if( !still_at_origin() ) {
         return true;
@@ -424,7 +489,8 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
     who.body_state().recoil = MAX_RECOIL;
     who.mind().last_target_pos = std::nullopt;
     report_slow_walk( who, here, pos, dest_loc, mcost_from );
-    if( !who.is_mounted() && who.has_trait( trait_LEG_TENT_BRACE ) && ccb::domains::character::is_barefoot( who ) &&
+    if( !who.is_mounted() && who.has_trait( trait_LEG_TENT_BRACE ) &&
+        ccb::domains::character::is_barefoot( who ) &&
         !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, dest_loc ) &&
         ccb::sim::random::chance( who.world(),  80 + who.get_dex() + who.get_int() ) ) {
         who.add_msg_if_player( _( "Your tentacles stick to the ground, but you pull them free." ) );
@@ -447,12 +513,13 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
                            const tripoint_bub_ms &dest_loc, const tripoint_abs_ms &dest_loc_abs,
                            const bool furniture_move, const WalkGrabState &grab_st,
                            const character_action_guard &lifetime,
-                           ccb::sim::WorldMutationLog *const log )
+                           ccb::sim::WorldMutationLog *const log, WalkStepProfiler &prof )
 {
     tripoint_bub_ms oldpos = pos;
     const tripoint_abs_ms old_abs_pos = here.get_abs( oldpos );
     const bool moving = dest_loc != oldpos;
     const point_rel_sm submap_shift = ccb::internal::game_split::place_character( who, dest_loc );
+    prof.mark( prof.place_ms );
     const point_rel_ms ms_shift = coords::project_to<coords::ms>( submap_shift );
     oldpos = oldpos - ms_shift.raw();
     if( !lifetime ) {
@@ -460,6 +527,7 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
     }
     if( moving && who.pos_abs() != old_abs_pos ) {
         cata_event_dispatch::character_moves( old_abs_pos, who, here );
+        prof.mark( prof.move_event_ms );
         if( !lifetime ) {
             return;
         }
@@ -509,7 +577,9 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
         }
         who.add_effect( effect_cramped_space, 2_turns, true );
     }
+    prof.mark( prof.misc_ms );
     ccb::internal::game_split::on_move_effects( who );
+    prof.mark( prof.on_move_ms );
 }
 
 bool check_walk_destination_passable( Character &who, map &here, const tripoint_bub_ms &pos,
@@ -531,7 +601,8 @@ bool check_walk_destination_passable( Character &who, map &here, const tripoint_
             who.body_state().mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
         } else if( who.world() != nullptr && who.world()->primary_avatar() == &who &&
                    vp_there &&
-                   ccb::domains::vehicles::interaction::part_has_lock( vp_there->vehicle(), vp_there->part_index() ) ) {
+                   ccb::domains::vehicles::interaction::part_has_lock( vp_there->vehicle(),
+                           vp_there->part_index() ) ) {
             if( doors::can_unlock_door( here, who, dest_loc ) ) {
                 doors::unlock_door( here, who, dest_loc );
             } else {
@@ -586,7 +657,8 @@ bool verify_walk_state_after_hooks( Character &who, map &here, const tripoint_bu
             ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) ) ) {
         return false;
     }
-    if( grab_st.grabbed && ( ( !furniture_move && !ccb::domains::character::grab_matches( who, here ) ) ||
+    if( grab_st.grabbed && ( ( !furniture_move &&
+                               !ccb::domains::character::grab_matches( who, here ) ) ||
                              ccb::domains::character::grab_generation( who ) != grab_st.expected_grab_generation ||
                              who.get_grab_type() != grab_st.expected_grab_type ||
                              who.body_state().grab_point != grab_st.expected_grab_point ||
@@ -595,6 +667,52 @@ bool verify_walk_state_after_hooks( Character &who, map &here, const tripoint_bu
                                  grabbed_vehicle->uid().get_value() != grab_st.expected_grab_vehicle ) ) ||
                              ( grab_st.expected_grab_type == object_type::FURNITURE &&
                                here.furn( pos + who.body_state().grab_point ) != grab_st.expected_grab_furniture ) ) ) {
+        return false;
+    }
+    return true;
+}
+
+bool resolve_walk_cost_and_grab( Character &who, map &here, const tripoint_bub_ms &pos,
+                                 const tripoint_bub_ms &dest_loc, const WalkGrabState &grab_st,
+                                 const vehicle *const grabbed_vehicle,
+                                 const std::vector<field_type_id> &impassable_field_ids,
+                                 const bool via_ramp, const bool furniture_move,
+                                 const int climb_cost, const tripoint_abs_ms &original_position,
+                                 const walk_move_choices *const choices,
+                                 const std::function<bool()> &still_at_origin,
+                                 ccb::sim::WorldMutationLog *const log, bool &out_result )
+{
+    const int mcost_from = here.move_cost( pos );
+    int modifier = 0;
+    if( grab_st.grabbed && who.get_grab_type() == object_type::FURNITURE &&
+        ( pos + who.body_state().grab_point ) == dest_loc ) {
+        modifier = -here.furn( dest_loc ).obj().movecost;
+    }
+    const int mcost = ccb::domains::maps::combined_movecost( here, pos, dest_loc,
+        grab_st.grabbed ? grabbed_vehicle : nullptr, modifier, via_ramp, false,
+        !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
+    if( !furniture_move &&
+        ccb::internal::game_split::dispatch_grabbed_move( who, dest_loc - pos, via_ramp, false,
+                choices ) ) {
+        detail::record_move_mutation( log, who, original_position, who.pos_abs() );
+        out_result = true;
+        return false;
+    }
+    if( mcost == 0 ) {
+        out_result = false;
+        return false;
+    }
+    if( !still_at_origin() ) {
+        out_result = true;
+        return false;
+    }
+    if( !apply_walk_cost_and_noise( who, here, pos, dest_loc, mcost, mcost_from, climb_cost,
+                                    grab_st.grabbed_has_wheels, still_at_origin ) ) {
+        out_result = false;
+        return false;
+    }
+    if( !still_at_origin() ) {
+        out_result = true;
         return false;
     }
     return true;
@@ -636,6 +754,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
                                    ccb::sim::WorldMutationLog *const log,
                                    const bool climb_slope ) const
 {
+    WalkStepProfiler prof;
     map &here = who.active_map();
     creature_tracker *const creatures = who.world() != nullptr ? who.world()->creatures() : nullptr;
     const character_action_guard lifetime( who );
@@ -649,7 +768,8 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         !ccb::domains::character::validate_grab( who, here ) ) {
         who.grab( object_type::NONE );
     }
-    if( const Character *occupant = creatures != nullptr ? creatures->creature_at<Character>( dest_loc ) : nullptr ) {
+    if( const Character *occupant = creatures != nullptr ? creatures->creature_at<Character>
+                                    ( dest_loc ) : nullptr ) {
         if( occupant != &who ) {
             return false;
         }
@@ -690,6 +810,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
                                          still_at_origin, permitted_vehicle ) ) {
         return false;
     }
+    prof.mark( prof.checks_ms );
     ccb::domains::character::set_underwater( who, false );
     if( !dispatch_lua_try_move_hooks( who, pos, dest_loc, via_ramp, still_at_origin ) ) {
         return false;
@@ -701,6 +822,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
                                         still_at_origin, grabbed_vehicle, impassable_field_ids ) ) {
         return false;
     }
+    prof.mark( prof.hooks_ms );
 
     bool danger_handled = false;
     if( !check_walk_dangers( who, here, dest_loc, choices, grab_st.shifting_furniture,
@@ -713,43 +835,23 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     if( !still_at_origin() ) {
         return false;
     }
-    if( const Character *occupant = creatures != nullptr ? creatures->creature_at<Character>( dest_loc ) : nullptr ) {
+    if( const Character *occupant = creatures != nullptr ? creatures->creature_at<Character>
+                                    ( dest_loc ) : nullptr ) {
         if( occupant != &who ) {
             return false;
         }
     }
 
-    const int mcost_from = here.move_cost( pos );
-    int modifier = 0;
-    if( grab_st.grabbed && who.get_grab_type() == object_type::FURNITURE &&
-        ( pos + who.body_state().grab_point ) == dest_loc ) {
-        modifier = -here.furn( dest_loc ).obj().movecost;
+    bool resolved_result = false;
+    if( !resolve_walk_cost_and_grab(
+            who, here, pos, dest_loc, grab_st, grabbed_vehicle, impassable_field_ids,
+            via_ramp, furniture_move, climb_cost, original_position, choices,
+            still_at_origin, log, resolved_result ) ) {
+        return resolved_result;
     }
-    const int mcost = ccb::domains::maps::combined_movecost( here, pos, dest_loc,
-                      grab_st.grabbed ? grabbed_vehicle : nullptr, modifier, via_ramp, false,
-                      !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
-
-    if( !furniture_move &&
-        ccb::internal::game_split::dispatch_grabbed_move( who, dest_loc - pos, via_ramp, false,
-                choices ) ) {
-        detail::record_move_mutation( log, who, original_position, who.pos_abs() );
-        return true;
-    }
-    if( mcost == 0 ) {
-        return false;
-    }
-    if( !still_at_origin() ) {
-        return true;
-    }
-    if( !apply_walk_cost_and_noise( who, here, pos, dest_loc, mcost, mcost_from, climb_cost,
-                                    grab_st.grabbed_has_wheels, still_at_origin ) ) {
-        return false;
-    }
-    if( !still_at_origin() ) {
-        return true;
-    }
+    prof.mark( prof.cost_noise_ms );
     commit_walk_position( who, here, pos, dest_loc, dest_loc_abs, furniture_move, grab_st, lifetime,
-                          log );
+                          log, prof );
     return true;
 }
 

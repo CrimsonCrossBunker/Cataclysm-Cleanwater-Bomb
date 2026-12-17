@@ -1,4 +1,7 @@
 #include "map_internal.h"
+
+#include <chrono>
+
 #include "sim/world/world_session_hooks.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/event_bus.h"
@@ -48,7 +51,7 @@ void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,
 
     std::vector<vehicle *> ordered_in_bubble( in_bubble.begin(), in_bubble.end() );
     std::sort( ordered_in_bubble.begin(), ordered_in_bubble.end(),
-    []( const vehicle * a, const vehicle * b ) {
+               []( const vehicle * a, const vehicle * b ) {
         return a->pos_abs() < b->pos_abs();
     } );
     for( vehicle *veh : ordered_in_bubble ) {
@@ -56,7 +59,7 @@ void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,
             continue;
         }
         std::map<vehicle *, float> grid = ccb::domains::vehicles::power_grid::search_connected_vehicles( *
-                                          ( veh ),  map_self );
+            ( veh ),  map_self );
         bool has_off_map_renewables = false;
         for( const auto &[grid_veh, loss] : grid ) {
             resolved.insert( grid_veh );
@@ -81,7 +84,7 @@ void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,
                 continue;
             }
             int energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *( grid_veh ),
-                         calendar::now( map_self.world() ) );
+                calendar::now( map_self.world() ) );
             if( energy > 0 ) {
                 ccb::domains::vehicles::power_grid::charge_battery( *( grid_veh ),  map_self, energy );
             }
@@ -218,6 +221,8 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
 
     // 15 equals 3 >50mph vehicles, or up to 15 slow (1 square move) ones
     // But 15 is too low for V12 death-bikes, let's put 100 here
+    auto last_mid_redraw = std::chrono::steady_clock::now();
+    int paced_step = 0;
     for( int count = 0; count < 100; count++ ) {
         ccb::sim::WorldMutationLog step_log;
         if( !ccb::domains::maps::vehproceed( map_self,  vehicle_list, advanced ? &assigned : nullptr,
@@ -229,6 +234,26 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
         }
         if( map_self.world() != nullptr && map_self.world()->mp_hooks() != nullptr ) {
             map_self.world()->mp_hooks()->host_broadcast_vehicle_step( *map_self.world() );
+        }
+        Character *const u =
+            map_self.world() != nullptr ? map_self.world()->primary_character() : nullptr;
+        if( !advanced && u != nullptr && !u->mind().activity ) {
+            const bool more = std::any_of( vehicle_list.begin(), vehicle_list.end(),
+                                           [&]( const safe_reference<vehicle> &cand ) {
+                const vehicle *const v = cand.get();
+                return v != nullptr && v->of_turn > 0.0f &&
+                       ( u->body_state().in_vehicle ||
+                         rl_dist( u->pos_bub( map_self ), v->pos_bub( map_self ) ) <= 70 );
+            } );
+            if( ccb::sim::session::present_vehicle_substep( paced_step++, more ) ) {
+                last_mid_redraw = std::chrono::steady_clock::now();
+            } else if( count > 0 &&
+                       std::chrono::steady_clock::now() - last_mid_redraw >= std::chrono::milliseconds( 40 ) ) {
+                ccb::sim::session::invalidate_main_ui();
+                ccb::sim::session::redraw_viewport();
+                handle_key_blocking_activity();
+                last_mid_redraw = std::chrono::steady_clock::now();
+            }
         }
     }
     if( !advanced ) {
@@ -278,7 +303,7 @@ void ccb::domains::maps::idle_vehicles( map &map_self,  std::unordered_set<int64
     }
     std::vector<vehicle *> ordered_connected( connected_vehs.begin(), connected_vehs.end() );
     std::sort( ordered_connected.begin(), ordered_connected.end(),
-    []( const vehicle * a, const vehicle * b ) {
+               []( const vehicle * a, const vehicle * b ) {
         return a->pos_abs() < b->pos_abs();
     } );
     for( vehicle *connected_veh : ordered_connected ) {
@@ -364,7 +389,7 @@ bool ccb::domains::maps::vehproceed( map &map_self,
     }
 
     vehicle *const moved = ccb::domains::vehicles::kinematics::act_on_map( *( ( *cur_veh ) ),
-                           map_self );
+        map_self );
     if( moved ) {
         *cur_veh = moved->get_safe_reference();
         if( mutation_log ) {
@@ -411,7 +436,7 @@ static bool sees_veh( const Creature &c, vehicle &veh, bool force_recalc )
 
     const std::set<tripoint_abs_ms> &veh_points = veh.get_points( force_recalc );
     return std::any_of( veh_points.begin(), veh_points.end(), [&c,
-    &here]( const tripoint_abs_ms & pt ) {
+            &here]( const tripoint_abs_ms & pt ) {
         return c.sees( here, here.get_bub( pt ) );
     } );
 }
@@ -535,7 +560,7 @@ void apply_vehicle_wheel_ground_effects( map &map_self, vehicle &veh )
     // Values to deal with crushing items.
     // The math needs to be floating-point to work, so the values might as well be.
     const float vehicle_grounded_wheel_area = static_cast<int>(
-                ccb::domains::maps::vehicle_wheel_traction( map_self, veh, true ) );
+            ccb::domains::maps::vehicle_wheel_traction( map_self, veh, true ) );
     const float weight_to_damage_factor = 0.05f; // Nobody likes a magic number.
     const float vehicle_mass_kg = to_kilogram( veh.total_mass( map_self ) );
     const bool can_bump_on_rails = !veh.is_flying_in_air() && !veh.can_use_rails( map_self );
@@ -605,6 +630,7 @@ units::angle handle_vehicle_move_impulse_and_turn( map &map_self, vehicle &veh,
     }
     units::angle coll_turn = 0_degrees;
     if( impulse > 0 ) {
+        ccb::sim::session::snap_smooth_motion();
         coll_turn = ccb::domains::maps::shake_vehicle( map_self, veh, velocity_before, facing_dir );
         ccb::domains::vehicles::autopilot::stop_autodriving( veh );
         const int volume = std::min<int>( 100, std::sqrt( impulse ) );
@@ -651,12 +677,11 @@ void finalize_vehicle_move( map &map_self, vehicle &veh, Character *player_chara
             ccb::domains::vehicles::kinematics::invalidate_towing( *veh.tow_data.get_towed(), map_self, true );
         }
     }
-    // Redraw scene, but only if the player is not engaged in an activity and
-    // the vehicle was seen before or after the move.
+    // Mark UI dirty and poll interrupts once per vehicle step; actual present
+    // happens at end of turn or on the 40ms safety throttle in move_vehicles().
     if( player_character != nullptr && !player_character->mind().activity &&
         ( seen || sees_veh( *player_character, veh, true ) ) ) {
         ccb::sim::session::invalidate_main_ui();
-        ccb::sim::session::redraw_viewport();
         handle_key_blocking_activity();
     }
 }
@@ -676,14 +701,14 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tr
     // Split the movement into horizontal and vertical for easier processing
     if( !cleared_flight_path && dp.xy() != point_rel_ms::zero && dp.z() != 0 ) {
         vehicle *const new_pointer = ccb::domains::maps::move_vehicle( map_self, veh,
-                                     tripoint_rel_ms( dp.xy(), 0 ), facing );
+            tripoint_rel_ms( dp.xy(), 0 ), facing );
         if( !new_pointer ) {
             return nullptr;
         }
 
         const bool falling = dp.z() < 0 && new_pointer->vertical_velocity < 0;
         vehicle *const result = ccb::domains::maps::move_vehicle( map_self, *new_pointer,
-                                tripoint_rel_ms( 0, 0, dp.z() ), facing );
+            tripoint_rel_ms( 0, 0, dp.z() ), facing );
         if( !result ) {
             return nullptr;
         }
