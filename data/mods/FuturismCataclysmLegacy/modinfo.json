@@ -9,6 +9,7 @@
     "category": "content",
     "dependencies": [ "ccb" ],
     "conflicts": [ "aftershock_exoplanet" ],
-    "ordered_data_files": true
+    "ordered_data_files": true,
+    "lua_entry": "lua/main.lua"
   }
 ]
