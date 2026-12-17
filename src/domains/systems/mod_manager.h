@@ -38,6 +38,9 @@ struct MOD_INFORMATION {
         friend mod_manager;
         translation name_;
 
+        /** Optional Lua-first entry requested by the legacy MOD_INFO. */
+        std::optional<std::string> configured_lua_entry;
+
     public:
         std::string name() const;
 
@@ -206,8 +209,9 @@ class mod_manager
          * (@see load_modfile)
          */
         void load_mod_info( const cata_path &info_file_path );
-        /** Discover and merge a root main.lua or optional mod.lua definition. */
-        void load_lua_platform_mod( const cata_path &root );
+        /** Discover and merge a root Lua entry or an explicit MOD_INFO lua_entry. */
+        void load_lua_platform_mod( const cata_path &root,
+                                    const std::optional<std::string> &configured_entry = std::nullopt );
         /**
          * Load mod info from a json object. Put the loaded modinfo
          * directly into @ref mod_map.

@@ -141,8 +141,36 @@ void mod_manager::load_mods_from( const cata_path &path )
     for( const cata_path &root : get_directories( path, false ) ) {
         if( file_exist( root / "main.lua" ) || file_exist( root / "mod.lua" ) ) {
             load_lua_platform_mod( root );
+            continue;
+        }
+
+        std::optional<std::string> configured_entry;
+        for( const auto &known : mod_map ) {
+            if( known.second.mod_root_path == root && known.second.configured_lua_entry ) {
+                configured_entry = known.second.configured_lua_entry;
+                break;
+            }
+        }
+        if( configured_entry ) {
+            load_lua_platform_mod( root, configured_entry );
         }
     }
+}
+
+static void read_mod_lua_entry( const JsonObject &jo,
+                                std::optional<std::string> &configured_entry )
+{
+    if( !jo.has_member( "lua_entry" ) ) {
+        return;
+    }
+    if( !jo.has_string( "lua_entry" ) ) {
+        jo.throw_error_at( "lua_entry", "expected a string" );
+    }
+    const std::string entry = jo.get_string( "lua_entry" );
+    if( entry.empty() || entry.size() > 4096 || entry.find( '\0' ) != std::string::npos ) {
+        jo.throw_error_at( "lua_entry", "expected a non-empty path of at most 4096 bytes" );
+    }
+    configured_entry = entry;
 }
 
 void mod_manager::load_modfile( const JsonObject &jo, const cata_path &path )
@@ -217,6 +245,7 @@ void mod_manager::load_modfile( const JsonObject &jo, const cata_path &path )
     optional( jo, false, "disable_other_loading_screens", modfile.disable_other_loading_screens,
               false );
     optional( jo, false, "ordered_data_files", modfile.lua_ordered_data_files, false );
+    read_mod_lua_entry( jo, modfile.configured_lua_entry );
 
     if( std::find( modfile.dependencies.begin(), modfile.dependencies.end(),
                    modfile.ident ) != modfile.dependencies.end() ) {

@@ -100,7 +100,8 @@ std::string get_mod_error_source( std::string_view src, const mod_manager *const
     }
 
     const mod_id base_mod = get_mod_base_id_from_src( mod_id( std::string( src ) ) );
-    const MOD_INFORMATION *const mod_ptr = mman->has_mod( base_mod ) ? mman->find_mod( base_mod ) : nullptr;
+    const MOD_INFORMATION *const mod_ptr = mman->has_mod( base_mod ) ? mman->find_mod(
+            base_mod ) : nullptr;
     if( mod_ptr == nullptr ) {
         return {};
     }
@@ -268,7 +269,7 @@ void mod_manager::write_catalog( JsonOut &out ) const
         if( dir_exist( interaction_root.get_unrelative_path() ) ) {
             for( const cata_path &folder : get_directories( interaction_root, false ) ) {
                 interactions.insert( canonical_mod_id( mod_id(
-                                         folder.get_relative_path().filename().u8string() ) ) );
+                        folder.get_relative_path().filename().u8string() ) ) );
             }
         }
         out.member( "interactions", interactions );
@@ -556,15 +557,9 @@ void apply_lua_mod_public_metadata( MOD_INFORMATION &mod, const cata_path &root,
     mod.lua_platform_error = std::move( platform_error );
 }
 
-} // namespace
-
-void mod_manager::load_lua_platform_mod( const cata_path &root )
+std::vector<MOD_INFORMATION *> find_legacy_mods_for_root(
+    const cata_path &root, std::map<mod_id, MOD_INFORMATION> &mod_map )
 {
-    const std::string default_id = root.get_relative_path().filename().u8string();
-    ccb::sim::scripting::ModDefinition definition;
-    const bool has_metadata = file_exist( root / "mod.lua" );
-    std::string platform_error;
-
     std::vector<MOD_INFORMATION *> legacy_mods;
     for( auto &known : mod_map ) {
         const cata_path &known_root = known.second.mod_root_path.empty() ?
@@ -574,6 +569,25 @@ void mod_manager::load_lua_platform_mod( const cata_path &root )
             legacy_mods.push_back( &known.second );
         }
     }
+    return legacy_mods;
+}
+
+} // namespace
+
+void mod_manager::load_lua_platform_mod( const cata_path &root,
+        const std::optional<std::string> &configured_entry )
+{
+    const std::string default_id = root.get_relative_path().filename().u8string();
+    ccb::sim::scripting::ModDefinition definition;
+    const bool has_metadata = file_exist( root / "mod.lua" );
+    std::string platform_error;
+
+    if( !has_metadata && configured_entry ) {
+        definition.entry = *configured_entry;
+        definition.entry_set = true;
+    }
+
+    std::vector<MOD_INFORMATION *> legacy_mods = find_legacy_mods_for_root( root, mod_map );
 
     const auto record_rejection = [&]( const std::string & unbounded_reason ) {
         MOD_INFORMATION diagnostic;
