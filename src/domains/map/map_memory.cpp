@@ -288,7 +288,12 @@ void map_memory::set_tile_terrain( const tripoint_abs_ms &pos, std::string_view 
     if( !sm.is_valid() ) {
         return;
     }
-    memorized_tile mt = sm.get_tile( p.loc );
+    const memorized_tile &existing = sm.get_tile( p.loc );
+    if( existing.get_ter_id() == id && existing.get_ter_subtile() == subtile &&
+        existing.get_ter_rotation() == rotation ) {
+        return;
+    }
+    memorized_tile mt = existing;
     mt.set_ter_id( id );
     mt.set_ter_subtile( subtile );
     mt.set_ter_rotation( rotation );
@@ -475,7 +480,7 @@ shared_ptr_fast<mm_submap> map_memory::load_submap( const tripoint_abs_sm &sm_po
                 return nullptr;
             }
             if( !read_from_zzip_optional( reader, mm_filename, [&]( std::string_view sv ) {
-            JsonValue jsin = json_loader::from_string( std::string( sv ) );
+                JsonValue jsin = json_loader::from_string( std::string( sv ) );
                 loader( jsin );
             } ) ) {
                 return nullptr;
