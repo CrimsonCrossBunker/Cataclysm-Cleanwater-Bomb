@@ -6,6 +6,7 @@
 #include "domains/creatures/monster_uid.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -57,6 +58,20 @@ overmapbuffer::overmapbuffer()
 }
 
 const city_reference city_reference::invalid{ nullptr, tripoint_abs_sm(), -1 };
+
+namespace
+{
+double overmap_get_slow_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+} // namespace
 
 int city_reference::get_distance_from_bounds() const
 {
@@ -116,9 +131,20 @@ overmap &overmapbuffer::get( const point_abs_om &p )
         last_requested_overmap = &new_om;
     }
 
+    const double slow_ms = overmap_get_slow_threshold_ms();
+    const std::chrono::steady_clock::time_point t0 =
+        slow_ms > 0.0 ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     new_om_ptr->populate();
     fix_mongroups( *new_om_ptr );
     fix_npcs( *new_om_ptr );
+    if( slow_ms > 0.0 ) {
+        const double ms = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - t0 ).count();
+        if( ms >= slow_ms ) {
+            DebugLog( D_WARNING, D_MAIN )
+                    << "slow overmap_get: om=" << p.to_string() << " ms=" << ms;
+        }
+    }
     return *new_om_ptr;
 }
 
@@ -295,7 +321,7 @@ void overmapbuffer::update_tracked_pet( monster &pet, const Character &observer,
     }
     std::vector<overmap_tracked_pet> &pets = global_state.tracked_pets;
     const auto found = std::find_if( pets.begin(), pets.end(),
-    [uid]( const overmap_tracked_pet & entry ) {
+                                     [uid]( const overmap_tracked_pet & entry ) {
         return entry.uid == uid;
     } );
     if( found == pets.end() ) {
@@ -325,7 +351,7 @@ bool overmapbuffer::has_tracked_pet( const tripoint_abs_omt &p ) const
     }
     const character_id owner = rt->primary_character()->getID();
     return std::any_of( global_state.tracked_pets.begin(), global_state.tracked_pets.end(),
-    [&p, owner]( const overmap_tracked_pet & entry ) {
+                        [&p, owner]( const overmap_tracked_pet & entry ) {
         return entry.owner == owner && entry.position == p;
     } );
 }

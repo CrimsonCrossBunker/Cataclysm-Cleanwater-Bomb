@@ -110,7 +110,8 @@ bool ccb::domains::maps::memory_cache_dec_is_dirty( const map &map_self,  const 
 }
 
 
-void ccb::domains::maps::memory_cache_dec_set_dirty( const map &map_self,  const tripoint_bub_ms &p, bool value )
+void ccb::domains::maps::memory_cache_dec_set_dirty( const map &map_self,  const tripoint_bub_ms &p,
+        bool value )
 {
     if( !map_self.inbounds( p ) ) {
         debugmsg( "memory_cache_dec_set_dirty called on out of bounds position" );
@@ -130,7 +131,8 @@ bool ccb::domains::maps::memory_cache_ter_is_dirty( const map &map_self,  const 
 }
 
 
-void ccb::domains::maps::memory_cache_ter_set_dirty( const map &map_self,  const tripoint_bub_ms &p, bool value )
+void ccb::domains::maps::memory_cache_ter_set_dirty( const map &map_self,  const tripoint_bub_ms &p,
+        bool value )
 {
     if( !map_self.inbounds( p ) ) {
         debugmsg( "memory_cache_ter_set_dirty called on out of bounds position" );
@@ -142,7 +144,8 @@ void ccb::domains::maps::memory_cache_ter_set_dirty( const map &map_self,  const
 
 void ccb::domains::maps::memory_clear_vehicle_points( const map &map_self,  const vehicle &veh )
 {
-    Character *const player_character = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
+    Character *const player_character = map_self.world() != nullptr ? map_self.world()->primary_avatar()
+                                        : nullptr;
     if( player_character == nullptr ) {
         return;
     }
@@ -190,7 +193,8 @@ maptile map::maptile_at( const tripoint_bub_ms &p )
 }
 
 
-const_maptile ccb::domains::maps::maptile_at_internal( const map &map_self,  const tripoint_bub_ms &p )
+const_maptile ccb::domains::maps::maptile_at_internal( const map &map_self,
+        const tripoint_bub_ms &p )
 {
     point_sm_ms l;
     const submap *const sm = map_self.get_submap_at( p, l );
@@ -207,6 +211,46 @@ maptile ccb::domains::maps::maptile_at_internal( map &map_self,  const tripoint_
     return maptile( sm, l );
 }
 
+
+namespace
+{
+bool is_open_floor_terrain( const ter_t &terrain )
+{
+    return terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
+           terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER ) ||
+           terrain.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ||
+           terrain.has_flag( ter_furn_flag::TFLAG_TRANSPARENT_FLOOR );
+}
+
+template<typename PaddedMdArray>
+void mark_uniform_indoors_padded( PaddedMdArray &padded_cache, const int smx, const int smy )
+{
+    for( int px = smx * SEEX; px < smx * SEEX + SEEX + 2; ++px ) {
+        std::fill_n( &padded_cache[px][smy * SEEY], SEEY + 2, false );
+    }
+}
+
+void mark_nonuniform_floor_gaps( const submap &cur_submap, const submap *const below_submap,
+                                 const int smx, const int smy,
+                                 cata::mdarray<bool, point_bub_ms> &floor_cache,
+                                 bool &no_floor_gaps )
+{
+    for( int sx = 0; sx < SEEX; ++sx ) {
+        for( int sy = 0; sy < SEEY; ++sy ) {
+            const point_sm_ms sp( sx, sy );
+            if( !is_open_floor_terrain( cur_submap.get_ter( sp ).obj() ) ) {
+                continue;
+            }
+            if( below_submap != nullptr &&
+                below_submap->get_furn( sp ).obj().has_flag( ter_furn_flag::TFLAG_SUN_ROOF_ABOVE ) ) {
+                continue;
+            }
+            floor_cache[sx + smx * SEEX][sy + smy * SEEY] = false;
+            no_floor_gaps = false;
+        }
+    }
+}
+} // namespace
 
 void ccb::domains::maps::build_outside_cache( map &map_self,  const int zlev )
 {
@@ -241,6 +285,12 @@ void ccb::domains::maps::build_outside_cache( map &map_self,  const int zlev )
                           zlev );
                 continue;
             }
+            if( cur_submap->is_uniform() ) {
+                if( cur_submap->get_ter( point_sm_ms::zero ).obj().has_flag( ter_furn_flag::TFLAG_INDOORS ) ) {
+                    mark_uniform_indoors_padded( padded_cache, smx, smy );
+                }
+                continue;
+            }
 
             for( int sx = 0; sx < SEEX; ++sx ) {
                 for( int sy = 0; sy < SEEY; ++sy ) {
@@ -269,9 +319,9 @@ void ccb::domains::maps::build_outside_cache( map &map_self,  const int zlev )
 }
 
 
-void ccb::domains::maps::build_obstacle_cache( map &map_self, 
-    const tripoint_bub_ms &start, const tripoint_bub_ms &end,
-    cata::mdarray<fragment_cloud, point_bub_ms> &obstacle_cache )
+void ccb::domains::maps::build_obstacle_cache( map &map_self,
+        const tripoint_bub_ms &start, const tripoint_bub_ms &end,
+        cata::mdarray<fragment_cloud, point_bub_ms> &obstacle_cache )
 {
     const point_sm_ms min_submap{ std::max( 0, start.x() / SEEX ), std::max( 0, start.y() / SEEY ) };
     const point_sm_ms max_submap{
@@ -332,7 +382,8 @@ void ccb::domains::maps::build_obstacle_cache( map &map_self,
         }
     }
     // Iterate over creatures and set them to block their squares relative to their size.
-    if( creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr ) {
+    if( creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures()
+                                            : nullptr ) {
         for( Creature &critter : creatures->all_creatures() ) {
             const tripoint_bub_ms loc = critter.pos_bub( map_self );
             if( loc.z() != start.z() || !map_self.inbounds( loc ) ) {
@@ -349,7 +400,8 @@ void ccb::domains::maps::build_obstacle_cache( map &map_self,
 
 
 // If this ever shows up on profiling, maybe prepopulate one of these in the map cache for each level.
-std::bitset<OVERMAP_LAYERS> ccb::domains::maps::get_inter_level_visibility( const map &map_self,  const int origin_zlevel )
+std::bitset<OVERMAP_LAYERS> ccb::domains::maps::get_inter_level_visibility( const map &map_self,
+        const int origin_zlevel )
 {
     std::bitset<OVERMAP_LAYERS> seen_levels;
     if( !map_self.inbounds_z( origin_zlevel ) ) {
@@ -407,25 +459,20 @@ bool ccb::domains::maps::build_floor_cache( map &map_self,  const int zlev )
                           zlev - 1 );
                 continue;
             }
-
-            for( int sx = 0; sx < SEEX; ++sx ) {
-                for( int sy = 0; sy < SEEY; ++sy ) {
-                    point_sm_ms sp( sx, sy );
-                    const ter_t &terrain = cur_submap->get_ter( sp ).obj();
-                    if( terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
-                        terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER ) ||
-                        terrain.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ||
-                        terrain.has_flag( ter_furn_flag::TFLAG_TRANSPARENT_FLOOR ) ) {
-                        if( below_submap &&
-                            below_submap->get_furn( sp ).obj().has_flag( ter_furn_flag::TFLAG_SUN_ROOF_ABOVE ) ) {
-                            continue;
-                        }
-                        const point p( sx + smx * SEEX, sy + smy * SEEY );
-                        floor_cache[p.x][p.y] = false;
-                        no_floor_gaps = false;
+            if( cur_submap->is_uniform() ) {
+                if( !is_open_floor_terrain( cur_submap->get_ter( point_sm_ms::zero ).obj() ) ) {
+                    continue;
+                }
+                if( lowest_z_lev || below_submap->is_uniform() ) {
+                    for( int sx = 0; sx < SEEX; ++sx ) {
+                        std::fill_n( &floor_cache[smx * SEEX + sx][smy * SEEY], SEEY, false );
                     }
+                    no_floor_gaps = false;
+                    continue;
                 }
             }
+            mark_nonuniform_floor_gaps( *cur_submap, below_submap, smx, smy, floor_cache,
+                                        no_floor_gaps );
         }
     }
 
@@ -537,6 +584,43 @@ bool collect_vehicle_overlay_dirty( map &map_self, const int minz, const int max
     }
     return dirty;
 }
+
+void update_character_light_cache( map &map_self, const Character &player_character )
+{
+    CATA_PROFILE_SCOPE_NAMED( "map.character_light_cache" );
+    map_self.cache_state().current_char_lights.clear();
+    const auto record_light = [&map_self]( const Character & ch ) {
+        float light = ccb::domains::character::active_light( ch );
+        if( ch.has_effect( effect_onfire ) ) {
+            light += 8.0f;
+        } else if( ch.has_effect( effect_haslight ) ) {
+            light += 4.0f;
+        }
+        // A non-emitting character cannot change the lightmap by moving.
+        // Still track all emitting characters so movement and extinction invalidate it.
+        if( light != 0.0f ) {
+            map_self.cache_state().current_char_lights.push_back( { light, ch.pos_bub() } );
+        }
+    };
+
+    record_light( player_character );
+    if( creature_tracker *const creatures = map_self.world()->creatures() ) {
+        for( const npc &guy : creatures->all_npcs() ) {
+            record_light( guy );
+        }
+    }
+    if( map_self.cache_state().current_char_lights != map_self.cache_state().cached_char_lights ) {
+        for( const ccb::domains::maps::MapCacheState::char_light_state &s :
+             map_self.cache_state().cached_char_lights ) {
+            ccb::domains::maps::set_lightmap_cache_dirty( map_self, s.pos.z() );
+        }
+        for( const ccb::domains::maps::MapCacheState::char_light_state &s :
+             map_self.cache_state().current_char_lights ) {
+            ccb::domains::maps::set_lightmap_cache_dirty( map_self, s.pos.z() );
+        }
+        map_self.cache_state().cached_char_lights.swap( map_self.cache_state().current_char_lights );
+    }
+}
 } // namespace
 
 void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool skip_lightmap )
@@ -590,7 +674,8 @@ void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool sk
     Character &u = map_self.world()->u();
     Character::moncam_cache_t mcache = ccb::domains::character::get_active_moncams( u );
     Character::moncam_cache_t diff;
-    std::set_symmetric_difference( u.body_state().moncam_cache.begin(), u.body_state().moncam_cache.end(), mcache.begin(),
+    std::set_symmetric_difference( u.body_state().moncam_cache.begin(),
+                                   u.body_state().moncam_cache.end(), mcache.begin(),
                                    mcache.end(), std::inserter( diff, diff.end() ) );
     camera_cache_dirty |= !diff.empty();
     const Character &player_character = map_self.world()->player();
@@ -614,47 +699,16 @@ void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool sk
         for( Character::cached_moncam const &mon : u.body_state().moncam_cache ) {
             if( map_self.inbounds( mon.second ) ) {
                 int const range = mon.first->type->vision_day;
-                ccb::domains::maps::build_seen_cache( map_self,  map_self.get_bub( mon.second ), mon.second.z(), range, cumulative,
-                                  true, std::max( MAX_VIEW_DISTANCE - range, 0 ) );
+                ccb::domains::maps::build_seen_cache( map_self,  map_self.get_bub( mon.second ), mon.second.z(),
+                                                      range, cumulative,
+                                                      true, std::max( MAX_VIEW_DISTANCE - range, 0 ) );
                 cumulative = true;
             }
         }
     }
     // Detect character/NPC light changes reactively.
     // Covers equipment, effects, trade/dialogue mutations, and position changes.
-    {
-        CATA_PROFILE_SCOPE_NAMED( "map.character_light_cache" );
-        map_self.cache_state().current_char_lights.clear();
-        auto record_light = [&map_self]( const Character & ch ) {
-            float light = ccb::domains::character::active_light( ch );
-            if( ch.has_effect( effect_onfire ) ) {
-                light += 8.0f;
-            } else if( ch.has_effect( effect_haslight ) ) {
-                light += 4.0f;
-            }
-            // A non-emitting character cannot change the lightmap by moving.
-            // Still track all emitting characters so movement and extinction invalidate it.
-            if( light != 0.0f ) {
-                map_self.cache_state().current_char_lights.push_back( { light, ch.pos_bub() } );
-            }
-        };
-
-        record_light( player_character );
-        if( creature_tracker *const creatures = map_self.world()->creatures() ) {
-            for( const npc &guy : creatures->all_npcs() ) {
-                record_light( guy );
-            }
-        }
-        if( map_self.cache_state().current_char_lights != map_self.cache_state().cached_char_lights ) {
-            for( const ccb::domains::maps::MapCacheState::char_light_state &s : map_self.cache_state().cached_char_lights ) {
-                ccb::domains::maps::set_lightmap_cache_dirty( map_self,  s.pos.z() );
-            }
-            for( const ccb::domains::maps::MapCacheState::char_light_state &s : map_self.cache_state().current_char_lights ) {
-                ccb::domains::maps::set_lightmap_cache_dirty( map_self,  s.pos.z() );
-            }
-            map_self.cache_state().cached_char_lights.swap( map_self.cache_state().current_char_lights );
-        }
-    }
+    update_character_light_cache( map_self, player_character );
 
     if( !skip_lightmap ) {
         ccb::domains::maps::generate_lightmap( map_self,  zlev );

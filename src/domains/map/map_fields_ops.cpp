@@ -43,22 +43,25 @@ field &map::field_at( const tripoint_bub_ms &p )
 }
 
 
-time_duration ccb::domains::maps::mod_field_age( map &map_self,  const tripoint_bub_ms &p, const field_type_id &type,
-                                  const time_duration &offset )
+time_duration ccb::domains::maps::mod_field_age( map &map_self,  const tripoint_bub_ms &p,
+        const field_type_id &type,
+        const time_duration &offset )
 {
     return ccb::domains::maps::set_field_age( map_self,  p, type, offset, true );
 }
 
 
-int ccb::domains::maps::mod_field_intensity( map &map_self,  const tripoint_bub_ms &p, const field_type_id &type,
-                              const int offset )
+int ccb::domains::maps::mod_field_intensity( map &map_self,  const tripoint_bub_ms &p,
+        const field_type_id &type,
+        const int offset )
 {
     return ccb::domains::maps::set_field_intensity( map_self,  p, type, offset, true );
 }
 
 
-time_duration ccb::domains::maps::set_field_age( map &map_self,  const tripoint_bub_ms &p, const field_type_id &type,
-                                  const time_duration &age, const bool isoffset )
+time_duration ccb::domains::maps::set_field_age( map &map_self,  const tripoint_bub_ms &p,
+        const field_type_id &type,
+        const time_duration &age, const bool isoffset )
 {
     if( field_entry *const field_ptr = map_self.get_field( p, type ) ) {
         return field_ptr->set_field_age( ( isoffset ? field_ptr->get_field_age() : 0_turns ) + age );
@@ -71,9 +74,10 @@ time_duration ccb::domains::maps::set_field_age( map &map_self,  const tripoint_
  * set intensity of field type at point, creating if not present, removing if intensity is 0
  * returns resulting intensity, or 0 for not present
  */
-int ccb::domains::maps::set_field_intensity( map &map_self,  const tripoint_bub_ms &p, const field_type_id &type,
-                              const int new_intensity,
-                              bool isoffset )
+int ccb::domains::maps::set_field_intensity( map &map_self,  const tripoint_bub_ms &p,
+        const field_type_id &type,
+        const int new_intensity,
+        bool isoffset )
 {
     field_entry *field_ptr = map_self.get_field( p, type );
     if( field_ptr != nullptr ) {
@@ -104,9 +108,11 @@ int map::get_field_intensity( const tripoint_bub_ms &p, const field_type_id &typ
 }
 
 
-bool ccb::domains::maps::has_field_at( const map &map_self,  const tripoint_bub_ms &p, bool check_bounds )
+bool ccb::domains::maps::has_field_at( const map &map_self,  const tripoint_bub_ms &p,
+                                       bool check_bounds )
 {
-    if( ( check_bounds && !map_self.inbounds( p ) ) || ( !map_self.supports_zlevels() && p.z() != map_self.abs_sub.z() ) ) {
+    if( ( check_bounds && !map_self.inbounds( p ) ) || ( !map_self.supports_zlevels() &&
+            p.z() != map_self.abs_sub.z() ) ) {
         return false;
     }
     const submap *const sm = map_self.unsafe_get_submap_at( p );
@@ -114,7 +120,8 @@ bool ccb::domains::maps::has_field_at( const map &map_self,  const tripoint_bub_
 }
 
 
-bool ccb::domains::maps::has_field_at( const map &map_self,  const tripoint_bub_ms &p, const field_type_id &type )
+bool ccb::domains::maps::has_field_at( const map &map_self,  const tripoint_bub_ms &p,
+                                       const field_type_id &type )
 {
     return map_self.get_field( p, type ) != nullptr;
 }
@@ -150,7 +157,8 @@ const field_entry *map::get_field( const tripoint_bub_ms &p, const field_type_id
 }
 
 
-std::optional<field_entry> ccb::domains::maps::get_impassable_field_at( map &map_self,  const tripoint_bub_ms &p )
+std::optional<field_entry> ccb::domains::maps::get_impassable_field_at( map &map_self,
+        const tripoint_bub_ms &p )
 {
     std::optional<field_entry> potential_field;
     for( auto &pr : map_self.field_at( p ) ) {
@@ -175,7 +183,8 @@ bool ccb::domains::maps::impassable_field_at( map &map_self,  const tripoint_bub
 }
 
 
-std::vector<field_type_id> ccb::domains::maps::get_impassable_field_type_ids_at( map &map_self,  const tripoint_bub_ms &p )
+std::vector<field_type_id> ccb::domains::maps::get_impassable_field_type_ids_at( map &map_self,
+        const tripoint_bub_ms &p )
 {
     std::vector<field_type_id> fields;
     for( auto &fa : map_self.field_at( p ) ) {
@@ -234,7 +243,8 @@ bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int
 
     // Hacky way to force electricity fields to become unlit electricity fields
     const field_type_id &converted_type_id = ( type_id == fd_electricity ||
-        type_id == fd_electricity_unlit ) ? ccb::domains::maps::get_applicable_electricity_field( *this,  p ) : type_id;
+        type_id == fd_electricity_unlit ) ? ccb::domains::maps::get_applicable_electricity_field( *this,
+            p ) : type_id;
     const field_type &fd_type = *converted_type_id;
 
     intensity = std::min( intensity, fd_type.get_max_intensity() );
@@ -320,13 +330,28 @@ void map::clear_fields( const tripoint_bub_ms &p )
 }
 
 
-void ccb::domains::maps::on_field_modified( map &map_self,  const tripoint_bub_ms &p, const field_type &fd_type )
+void ccb::domains::maps::on_field_modified( map &map_self,  const tripoint_bub_ms &p,
+        const field_type &fd_type )
 {
-    ccb::internal::map_split::visit_tile_views( map_self, p, [&]( map & view, const tripoint_bub_ms & local ) {
-        ccb::domains::maps::invalidate_max_populated_zlev( view,  local.z() );
-        ccb::domains::maps::set_lightmap_cache_dirty( view,  local.z() );
+    const bool affects_transparency = fd_type.dirty_transparency_cache || !fd_type.is_transparent();
+    bool affects_light = affects_transparency;
+    if( !affects_light ) {
+        for( const field_intensity_level &lvl : fd_type.intensity_levels ) {
+            if( lvl.light_emitted > 0.0f || lvl.local_light_override >= 0.0f ) {
+                affects_light = true;
+                break;
+            }
+        }
+    }
 
-        if( fd_type.dirty_transparency_cache || !fd_type.is_transparent() ) {
+    ccb::internal::map_split::visit_tile_views( map_self, p, [&]( map & view,
+            const tripoint_bub_ms & local ) {
+        ccb::domains::maps::invalidate_max_populated_zlev( view,  local.z() );
+        if( affects_light ) {
+            ccb::domains::maps::set_lightmap_cache_dirty( view,  local.z() );
+        }
+
+        if( affects_transparency ) {
             view.set_transparency_cache_dirty( local, true );
             view.set_seen_cache_dirty( local );
         }
@@ -343,7 +368,8 @@ void ccb::domains::maps::on_field_modified( map &map_self,  const tripoint_bub_m
 }
 
 
-void ccb::domains::maps::add_splatter( map &map_self,  const field_type_id &type, const tripoint_bub_ms &where, int intensity )
+void ccb::domains::maps::add_splatter( map &map_self,  const field_type_id &type,
+                                       const tripoint_bub_ms &where, int intensity )
 {
     if( intensity <= 0 ) {
         return;
@@ -365,8 +391,9 @@ void ccb::domains::maps::add_splatter( map &map_self,  const field_type_id &type
 }
 
 
-void ccb::domains::maps::add_splatter_trail( map &map_self,  const field_type_id &type, const tripoint_bub_ms &from,
-                              const tripoint_bub_ms &to )
+void ccb::domains::maps::add_splatter_trail( map &map_self,  const field_type_id &type,
+        const tripoint_bub_ms &from,
+        const tripoint_bub_ms &to )
 {
     if( !type.id() ) {
         return;
@@ -384,8 +411,9 @@ void ccb::domains::maps::add_splatter_trail( map &map_self,  const field_type_id
 }
 
 
-void ccb::domains::maps::add_splash( map &map_self,  const field_type_id &type, const tripoint_bub_ms &center, int radius,
-                      int intensity )
+void ccb::domains::maps::add_splash( map &map_self,  const field_type_id &type,
+                                     const tripoint_bub_ms &center, int radius,
+                                     int intensity )
 {
     if( !type.id() ) {
         return;

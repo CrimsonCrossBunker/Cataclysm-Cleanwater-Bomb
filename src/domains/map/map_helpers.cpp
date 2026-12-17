@@ -1,4 +1,6 @@
 #include "map_internal.h"
+#include <chrono>
+#include <cstdlib>
 #include "domains/character/player_session_state.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
@@ -57,9 +59,13 @@ void memorize_terrain_at( map &here, Character &you, const tripoint_bub_ms &p,
         return;
     }
     const std::bitset<NUM_TERCONN> &connect_group = t.obj().connect_to_groups;
-    // Connecting terrain must still learn newly visible neighbours.  Other
-    // clean terrain cannot write memory, so its orientation work is unused.
-    if( connect_group.none() && !ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) ) {
+    const bool ter_dirty = ccb::domains::maps::memory_cache_ter_is_dirty( here, p );
+    const bool opaque_connector =
+        connect_group.any() &&
+        here.access_cache( p.z() ).transparency_cache[p.x()][p.y()] <= LIGHT_TRANSPARENCY_SOLID;
+    // Connecting opaque tiles (e.g., walls) can change orientation as hidden neighbors enter sight;
+    // transparent connecting tiles and non-connecting tiles only need updates when dirtied.
+    if( !ter_dirty && !opaque_connector ) {
         return;
     }
     const std::string &tname = t.id().str();
@@ -68,14 +74,11 @@ void memorize_terrain_at( map &here, Character &you, const tripoint_bub_ms &p,
     const std::bitset<NUM_TERCONN> &rotate_group = t.obj().rotate_to_groups;
     if( connect_group.any() ) {
         ccb::domains::maps::get_connect_values( here, p, subtile, rotation, connect_group, rotate_group, {} );
-        // re-memorize previously seen terrain in case new connections have been seen
-        ccb::domains::maps::memory_cache_ter_set_dirty( here,  p, true );
     } else {
-        ccb::domains::maps::get_terrain_orientation( here, p, rotation, subtile, {}, invisible, rotate_group );
+        ccb::domains::maps::get_terrain_orientation( here, p, rotation, subtile, {}, invisible,
+                rotate_group );
     }
-    if( ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) ) {
-        ccb::domains::character::memorize_terrain( you, here.get_abs( p ), tname, subtile, rotation );
-    }
+    ccb::domains::character::memorize_terrain( you, here.get_abs( p ), tname, subtile, rotation );
 }
 
 void memorize_furniture_at( map &here, Character &you, const tripoint_bub_ms &p,
@@ -96,12 +99,15 @@ void memorize_furniture_at( map &here, Character &you, const tripoint_bub_ms &p,
     const std::bitset<NUM_TERCONN> &connect_group = f.obj().connect_to_groups;
     const std::bitset<NUM_TERCONN> &rotate_group = f.obj().rotate_to_groups;
     if( connect_group.any() ) {
-        ccb::domains::maps::get_furn_connect_values( here, p, subtile, rotation, connect_group, rotate_group, {} );
+        ccb::domains::maps::get_furn_connect_values( here, p, subtile, rotation, connect_group,
+                rotate_group, {} );
     } else {
-        ccb::domains::maps::get_tile_values_with_ter( here, p, f.to_i(), neighborhood, subtile, rotation, rotate_group );
+        ccb::domains::maps::get_tile_values_with_ter( here, p, f.to_i(), neighborhood, subtile, rotation,
+                rotate_group );
     }
     const std::string &fname = f.id().str();
-    if( !( you.get_grab_type() == object_type::FURNITURE && p == you.pos_bub() + you.body_state().grab_point )
+    if( !( you.get_grab_type() == object_type::FURNITURE &&
+           p == you.pos_bub() + you.body_state().grab_point )
         && ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
         ccb::domains::character::memorize_decoration( you, here.get_abs( p ), fname, subtile, rotation );
     }
@@ -162,8 +168,8 @@ void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
               && veh.get_points().count( ( you.pos_abs() + you.body_state().grab_point ) ) )
         && ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
         const std::vector<vehicle_part_sprite> parts = veh.is_subtile() ?
-                veh.get_subtile_sprites( veh.part( ovp->part_index() ).precalc[0], !veh.is_passenger( you ) ) :
-                std::vector<vehicle_part_sprite> {};
+            veh.get_subtile_sprites( veh.part( ovp->part_index() ).precalc[0], !veh.is_passenger( you ) ) :
+            std::vector<vehicle_part_sprite> {};
         ccb::domains::character::memorize_decoration(
             you, here.get_abs( p ), vd.get_tileset_id(), subtile, rotation, parts );
     }
@@ -255,6 +261,30 @@ bool any_cache_visibility( const cata::mdarray<float, point_bub_ms> &values )
     return false;
 }
 
+bool needs_legacy_subtile_vpart_refresh( const map &here, const Character &you,
+        const tripoint_bub_ms &p )
+{
+    const optional_vpart_position part = here.veh_at( p );
+    if( !part || !part->vehicle().is_subtile() ) {
+        return false;
+    }
+    const memorized_tile &memory =
+        ccb::domains::character::get_memorized_tile( you, here.get_abs( p ) );
+    return memory.get_vehicle_parts().empty() &&
+           string_starts_with( memory.get_dec_id(), "vp_" );
+}
+
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
 void memorize_level_memory( map &here, Character &you, const visibility_variables &cache,
                             const int z, const int mem_z,
                             const point &min_visible, const point &max_visible )
@@ -267,15 +297,22 @@ void memorize_level_memory( map &here, Character &you, const visibility_variable
         return;
     }
 
+    const bool draw_tiles = is_draw_tiles_mode();
+    const bool has_vehicles = !ch.vehicle_list.empty();
+    const bool show_ascii_memory = !draw_tiles &&
+                                   ccb::domains::character::should_show_map_memory( you );
+
     const auto lighting_at = [&]( const tripoint_bub_ms & p ) -> lit_level {
-        if( mem_z <= z ) {
+        if( mem_z <= z )
+        {
             return ch.visibility_cache[p.x()][p.y()];
         }
         // Upper levels have no freshly rebuilt visibility_cache. Match the
         // 3D renderer: cheap sight rejection, then apparent light on demand.
         if( ch.seen_cache[p.x()][p.y()] <= 0.0f &&
             ch.camera_cache[p.x()][p.y()] <= 0.0f &&
-            cache.u_clairvoyance <= 0 && !cache.clairvoyance_field ) {
+            cache.u_clairvoyance <= 0 && !cache.clairvoyance_field )
+        {
             return lit_level::BLANK;
         }
         return ccb::domains::maps::apparent_light_at( here, p, cache );
@@ -291,28 +328,33 @@ void memorize_level_memory( map &here, Character &you, const visibility_variable
         if( ccb::domains::maps::get_visibility( here, lighting, cache ) != visibility_type::CLEAR ) {
             return;
         }
+        const bool ter_dirty = ccb::domains::maps::memory_cache_ter_is_dirty( here, p );
+        bool dec_dirty = ccb::domains::maps::memory_cache_dec_is_dirty( here, p );
+        if( has_vehicles && !dec_dirty && needs_legacy_subtile_vpart_refresh( here, you, p ) ) {
+            ccb::domains::maps::memory_cache_dec_set_dirty( here, p, true );
+            dec_dirty = true;
+        }
+        if( draw_tiles && !ter_dirty && !dec_dirty ) {
+            const ter_id &t = here.ter( p );
+            if( !t || t.obj().connect_to_groups.none() ||
+                ch.transparency_cache[p.x()][p.y()] > LIGHT_TRANSPARENCY_SOLID ) {
+                return;
+            }
+        }
         std::array<bool, 5> invisible;
         invisible[0] = false;
         for( int i = 0; i < 4; i++ ) {
             invisible[1 + i] = neighbour_invisible( p + neighborhood[i] );
         }
-        if( !is_draw_tiles_mode() &&
-            ( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ||
-              ( ccb::domains::character::should_show_map_memory( you ) &&
+        if( !draw_tiles &&
+            ( dec_dirty ||
+              ( show_ascii_memory &&
                 ccb::domains::character::get_memorized_tile(
                     you, here.get_abs( p ) ).symbol == 0 ) ) ) {
             ccb::domains::maps::memory_cache_ter_set_dirty( here, p, true );
         }
         memorize_terrain_at( here, you, p, invisible );
-        const memorized_tile &memory = ccb::domains::character::get_memorized_tile( you, here.get_abs( p ) );
-        if( memory.get_vehicle_parts().empty() &&
-            string_starts_with( memory.get_dec_id(), "vp_" ) ) {
-            const optional_vpart_position part = here.veh_at( p );
-            if( part && part->vehicle().is_subtile() ) {
-                ccb::domains::maps::memory_cache_dec_set_dirty( here, p, true );
-            }
-        }
-        if( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ) {
+        if( dec_dirty ) {
             ccb::domains::character::memorize_clear_decoration( you, here.get_abs( p ), "" );
             memorize_furniture_at( here, you, p, invisible );
             memorize_trap_at( here, you, p, invisible );
@@ -320,7 +362,7 @@ void memorize_level_memory( map &here, Character &you, const visibility_variable
             memorize_vpart_at( here, you, p, invisible );
             ccb::domains::maps::memory_cache_dec_set_dirty( here, p, false );
         }
-        if( is_draw_tiles_mode() ) {
+        if( draw_tiles ) {
             ccb::domains::maps::memory_cache_ter_set_dirty( here, p, false );
         } else if( ccb::domains::maps::memory_cache_ter_is_dirty( here, p ) ) {
             const const_maptile tile = ccb::domains::maps::maptile_at_internal( here, p );
@@ -342,6 +384,15 @@ void memorize_level_memory( map &here, Character &you, const visibility_variable
 void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
 {
     CATA_PROFILE_SCOPE();
+    const double slow_ms = ccb::internal::map_split::slow_turn_threshold_ms();
+    const auto mem_t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
+                        : std::chrono::steady_clock::time_point{};
+    auto elapsed_from = [slow_ms]( const std::chrono::steady_clock::time_point start ) -> double {
+        return slow_ms > 0.0
+               ? std::chrono::duration<double, std::milli>(
+                   std::chrono::steady_clock::now() - start ).count()
+               : 0.0;
+    };
     map &here = map_self;
     const int z = you.posz();
     const bool cross_level_memory = is_draw_tiles_mode() &&
@@ -351,9 +402,15 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
                                         "RENDER3D_EXPERIMENTAL" ) &&
                                     here.supports_zlevels();
 
+    auto stage_t0 = mem_t0;
     ccb::domains::maps::build_map_cache( here, z );
+    const double build_cache_ms = elapsed_from( stage_t0 );
+    if( slow_ms > 0.0 ) {
+        stage_t0 = std::chrono::steady_clock::now();
+    }
     here.update_visibility_cache( z );
     here.set_draw_points_cache_dirty();
+    const double vis_cache_ms = elapsed_from( stage_t0 );
 
     const visibility_variables &cache = here.get_visibility_variables_cache();
     const tripoint_bub_ms you_pos = you.pos_bub( here );
@@ -362,19 +419,38 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
                              ( you_pos.y() % SEEY ) + ( MAPSIZE - 1 ) * SEEY );
     const int lowest_vis_z = cross_level_memory ?
                              std::max( std::min( z, ccb::domains::maps::observer_position( here, you ).z() -
-                                       ccb::domains::maps::observer_z_range( here, you ) ), here.min_z() ) :
+                                 ccb::domains::maps::observer_z_range( here, you ) ), here.min_z() ) :
                              z;
     const int highest_mem_z = cross_level_memory ? here.max_z() : z;
     const int memory_region_z = cross_level_memory ? 0 : z;
 
+    if( slow_ms > 0.0 ) {
+        stage_t0 = std::chrono::steady_clock::now();
+    }
     ccb::domains::character::prepare_map_memory_region(
         you,
         here.get_abs( tripoint_bub_ms( min_visible.x, min_visible.y, memory_region_z ) ),
         here.get_abs( tripoint_bub_ms( max_visible.x, max_visible.y, memory_region_z ) ) );
+    const double prep_ms = elapsed_from( stage_t0 );
 
+    if( slow_ms > 0.0 ) {
+        stage_t0 = std::chrono::steady_clock::now();
+    }
     for( int mem_z = lowest_vis_z; mem_z <= highest_mem_z; mem_z++ ) {
         ccb::internal::map_split::memorize_level_memory(
             here, you, cache, z, mem_z, min_visible, max_visible );
+    }
+    const double loop_ms = elapsed_from( stage_t0 );
+    if( slow_ms > 0.0 ) {
+        const double total_ms = elapsed_from( mem_t0 );
+        if( total_ms >= slow_ms * 0.5 ) {
+            DebugLog( D_WARNING, D_MAIN )
+                    << "slow memory_detail: total_ms=" << total_ms
+                    << " build_cache_ms=" << build_cache_ms
+                    << " vis_cache_ms=" << vis_cache_ms
+                    << " prep_ms=" << prep_ms
+                    << " loop_ms=" << loop_ms;
+        }
     }
 }
 

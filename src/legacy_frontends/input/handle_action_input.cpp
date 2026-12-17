@@ -24,6 +24,7 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/map.h"
+#include "domains/map/map_frontier_pregen.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/point.h"
@@ -42,6 +43,7 @@
 #include "legacy_frontends/menus/live_view.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/tileset_bridge.h"
+#include "session/input_replay.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 
 #define MP_ENABLED
@@ -51,6 +53,68 @@
 
 namespace
 {
+
+struct idle_frontier_state {
+    tripoint_abs_ms last_avatar_pos = tripoint_abs_ms::invalid;
+    int hint_dx = 0;
+    int hint_dy = 0;
+    std::optional<point_abs_sm> completed_abs_sub;
+    std::chrono::steady_clock::time_point last_step_at;
+    bool has_stepped = false;
+
+    void observe_position( const game &g_inst ) {
+        const tripoint_abs_ms cur_pos = g_inst.sim_world().u.pos_abs();
+        if( last_avatar_pos != tripoint_abs_ms::invalid && cur_pos != last_avatar_pos &&
+            cur_pos.z() == last_avatar_pos.z() ) {
+            const int dx = cur_pos.x() - last_avatar_pos.x();
+            const int dy = cur_pos.y() - last_avatar_pos.y();
+            if( std::max( std::abs( dx ), std::abs( dy ) ) <= 12 ) {
+                hint_dx = dx;
+                hint_dy = dy;
+            }
+        }
+        last_avatar_pos = cur_pos;
+    }
+
+    void maybe_pregen_idle( game &g_inst, const bool is_gliding ) {
+        observe_position( g_inst );
+        if( is_gliding || test_mode || g_inst.sim_world().uquit != QUIT_NO ||
+            input_replay::is_recording() || input_replay::is_replaying() ) {
+            return;
+        }
+#ifdef MP_ENABLED
+        if( cata_mp::is_client_mode() || cata_mp::is_host_mode() ||
+            cata_mp::is_session_active( g_inst.multiplayer_session() ) ) {
+            return;
+        }
+#endif
+        map &here = g_inst.runtime().current_map();
+        if( !here.is_reality_bubble() ) {
+            return;
+        }
+        const point_abs_sm cur_sub = here.get_abs_sub().xy();
+        if( completed_abs_sub && *completed_abs_sub == cur_sub ) {
+            return;
+        }
+        const auto now = std::chrono::steady_clock::now();
+        if( has_stepped &&
+            std::chrono::duration_cast<std::chrono::milliseconds>( now - last_step_at ).count() < 110 ) {
+            return;
+        }
+        last_step_at = now;
+        has_stepped = true;
+        const int generated = ccb::domains::maps::pregenerate_frontier_omts(
+                                  g_inst.runtime(), hint_dx, hint_dy,
+                                  /*leading_edge_only=*/false, 1, 22.0 );
+        if( generated == 0 ) {
+            completed_abs_sub = cur_sub;
+        } else {
+            completed_abs_sub.reset();
+        }
+    }
+};
+
+idle_frontier_state g_idle_frontier;
 
 void register_deathcam_actions( input_context &ctxt )
 {
@@ -186,7 +250,8 @@ void step_input_frame_animations( game &g_inst, map &here, const tripoint_bub_ms
     bool do_discrete_step = true;
     if( gliding ) {
         const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-        if( std::chrono::duration_cast<std::chrono::milliseconds>( now - last_discrete_step ).count() >= 125 ) {
+        if( std::chrono::duration_cast<std::chrono::milliseconds>( now - last_discrete_step ).count() >=
+            125 ) {
             last_discrete_step = now;
         } else {
             do_discrete_step = false;
@@ -276,7 +341,7 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
     ctxt.set_timeout( 125 );
 #endif
     shared_ptr_fast<game::draw_callback_t> animation_cb =
-    make_shared_fast<game::draw_callback_t>( [&]() {
+        make_shared_fast<game::draw_callback_t>( [&]() {
         g_inst.draw_weather( b.wPrint );
         if( g_inst.sim_world().uquit != QUIT_WATCH ) {
             g_inst.draw_sct();
@@ -286,6 +351,7 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
 
     creature_tracker &creatures = get_creature_tracker();
     std::chrono::steady_clock::time_point last_discrete_step = std::chrono::steady_clock::now();
+    g_idle_frontier.observe_position( g_inst );
     do {
         step_input_frame_animations( g_inst, here, pos, cache, map_cache, creatures,
                                      ctxt, current_turn, b, last_discrete_step );
@@ -297,8 +363,17 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
         if( pump_mp_input_poll( g_inst, action, true ) ) {
             break;
         }
-    } while( g_inst.handle_mouseview( ctxt, action ) && g_inst.sim_world().uquit != QUIT_WATCH &&
-             ( action != "TIMEOUT" || !current_turn.has_timeout_elapsed() ) );
+        if( !g_inst.handle_mouseview( ctxt, action ) || g_inst.sim_world().uquit == QUIT_WATCH ) {
+            break;
+        }
+        if( action == "TIMEOUT" ) {
+            if( current_turn.has_timeout_elapsed() ) {
+                break;
+            }
+            g_idle_frontier.maybe_pregen_idle(
+                g_inst, ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() );
+        }
+    } while( true );
     ctxt.reset_timeout();
 }
 
@@ -310,11 +385,14 @@ void run_plain_input_loop( game &g_inst, input_context &ctxt, std::string &actio
 #else
     ctxt.set_timeout( 125 );
 #endif
+    g_idle_frontier.observe_position( g_inst );
     while( g_inst.handle_mouseview( ctxt, action ) ) {
         if( action == "TIMEOUT" ) {
             if( current_turn.has_timeout_elapsed() || pump_mp_input_poll( g_inst, action, false ) ) {
                 break;
             }
+            g_idle_frontier.maybe_pregen_idle(
+                g_inst, ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() );
         }
     }
     ctxt.reset_timeout();

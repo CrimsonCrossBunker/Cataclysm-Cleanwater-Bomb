@@ -15,6 +15,7 @@
 #include "domains/game/action.h"
 #include "activities/activity_type.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/cached_options.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/debug_capture.h"
 #include "domains/systems/distraction_manager.h"
@@ -23,6 +24,7 @@
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_frontier_pregen.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/character/effect.h"
 #include "domains/combat/explosion.h"
@@ -107,6 +109,49 @@ void end_client_activity_turn( ccb::sim::WorldRuntime &rt, const std::string &en
         cata_mp::client_dispatch_wait_for_activity( rt, activity_id(), /*force_idle=*/true );
     }
 }
+
+struct frontier_motion_tracker {
+    tripoint_abs_ms prev_pos = tripoint_abs_ms::invalid;
+    tripoint_abs_sm prev_sub = tripoint_abs_sm::invalid;
+    int move_streak = 0;
+
+    void after_turn( game &g_inst ) {
+        if( test_mode || g_inst.sim_world().uquit != QUIT_NO ||
+            cata_mp::is_session_active( g_inst.multiplayer_session() ) ||
+            input_replay::is_recording() || input_replay::is_replaying() ) {
+            move_streak = 0;
+            prev_pos = tripoint_abs_ms::invalid;
+            prev_sub = tripoint_abs_sm::invalid;
+            return;
+        }
+        const tripoint_abs_ms cur_pos = g_inst.sim_world().u.pos_abs();
+        const tripoint_abs_sm cur_sub = g_inst.runtime().current_map().get_abs_sub();
+        const int dx = cur_pos.x() - prev_pos.x();
+        const int dy = cur_pos.y() - prev_pos.y();
+        const int max_step = std::max( std::abs( dx ), std::abs( dy ) );
+        const bool continuous_move = prev_pos != tripoint_abs_ms::invalid &&
+                                     cur_pos.z() == prev_pos.z() &&
+                                     max_step > 0 && max_step <= 12;
+        if( continuous_move ) {
+            ++move_streak;
+            // Pace leading-edge OMT generation only on steady non-shift movement
+            // turns so single-tap steps keep 60fps camera glide uninterrupted.
+            if( move_streak >= 2 && prev_sub != tripoint_abs_sm::invalid &&
+                cur_sub.xy() == prev_sub.xy() ) {
+                const int max_omts = max_step >= 3 ? 2 : 1;
+                ccb::domains::maps::pregenerate_frontier_omts(
+                    g_inst.runtime(), dx, dy, /*leading_edge_only=*/true,
+                    max_omts, 18.0 );
+            }
+        } else if( cur_pos != prev_pos ) {
+            move_streak = 0;
+        }
+        prev_pos = cur_pos;
+        prev_sub = cur_sub;
+    }
+};
+
+frontier_motion_tracker g_frontier_motion;
 
 } // namespace
 
@@ -273,6 +318,7 @@ bool game::do_turn()
     run_timed_turn_ui( "slow present_turn", [&]() {
         present_turn();
     } );
+    g_frontier_motion.after_turn( *this );
 
     return false;
 }

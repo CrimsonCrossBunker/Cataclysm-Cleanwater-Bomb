@@ -1,4 +1,6 @@
 #include "map_internal.h"
+#include <chrono>
+#include <cstdlib>
 #include "domains/map/tinymap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/worldgen/north_america_elevation.h"
@@ -77,32 +79,6 @@ map &map::operator=( map && ) = default;
 
 namespace
 {
-template<typename WalkFn>
-void reconcile_grid_submap_items( map &m, const int mapsize,
-                                  const int zmin, const int zmax, WalkFn &&walk_recursive )
-{
-    for( int gridx = 0; gridx < mapsize; gridx++ ) {
-        for( int gridy = 0; gridy < mapsize; gridy++ ) {
-            for( int gridz = zmin; gridz <= zmax; gridz++ ) {
-                submap *const sm = m.get_submap_at_grid( tripoint_rel_sm{ gridx, gridy, gridz } );
-                if( sm == nullptr || sm->is_uniform() ) {
-                    continue;
-                }
-                for( int sx = 0; sx < SEEX; ++sx ) {
-                    for( int sy = 0; sy < SEEY; ++sy ) {
-                        for( item &it : sm->get_items( { sx, sy } ) ) {
-                            const tripoint_bub_ms p( sx + gridx * SEEX,
-                                                     sy + gridy * SEEY, gridz );
-                            item_location loc( map_cursor( m, m.get_abs( p ) ), &it );
-                            walk_recursive( walk_recursive, loc );
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 void cleanup_loaded_submap_vehicles(
     map &m, submap &sm, const tripoint_abs_sm &abs_sub, const point_bub_sm &grid,
     const int z, const bool main_inbounds, bool &main_requires_cleanup )
@@ -340,7 +316,126 @@ void reconcile_loaded_craft_location( item_location &loc,
     }
 }
 
-bool omt_submaps_complete( mapbuffer &mb, const tripoint_abs_sm &grid_sm_base )
+void apply_loaded_submap_phase_changes( map &here, const submap &sm, const tripoint_abs_sm &pos_sm )
+{
+    if( sm.is_uniform() && sm.get_ter( point_sm_ms::zero ).obj().phase_method.empty() ) {
+        return;
+    }
+    if( here.world() == nullptr || here.world()->weather() == nullptr ) {
+        return;
+    }
+    const weather_generator &wgen = here.world()->weather()->get_cur_weather_gen();
+    const tripoint_abs_ms sm_abs_ms = project_to<coords::ms>( pos_sm );
+    const tripoint_bub_ms sm_origin = here.get_bub( sm_abs_ms );
+    for( int sx = 0; sx < SEEX; ++sx ) {
+        for( int sy = 0; sy < SEEY; ++sy ) {
+            ccb::domains::maps::temp_based_phase_change_at( here, sm_origin + point( sx, sy ), wgen );
+        }
+    }
+}
+
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct LoadedItemReconciler {
+    ccb::sim::WorldRuntime *wr = nullptr;
+    item_wakeup_manager *wakeups = nullptr;
+    craft_reservation_index *index = nullptr;
+    std::vector<int64_t> seen;
+
+    explicit LoadedItemReconciler( map &m, const bool full_rebuild = false )
+        : wr( m.world() ),
+          wakeups( wr != nullptr ? wr->item_wakeups() : nullptr ),
+          index( wr != nullptr ? & get_craft_reservations( *wr ) : nullptr ) {
+        if( full_rebuild && index != nullptr ) {
+            index->clear();
+        }
+    }
+
+    void walk_item( item_location loc ) {
+        if( !loc || loc.get_item() == nullptr ) {
+            return;
+        }
+        reconcile_loaded_craft_location( loc, wr, index, seen );
+        if( wakeups != nullptr ) {
+            wakeups->rebuild_for_item( loc );
+        }
+        for( item *child : loc.get_item()->all_items_top() ) {
+            walk_item( item_location( loc, child ) );
+        }
+    }
+
+    void walk_submap_ground( map &m, submap &sm, const tripoint_rel_sm &grid ) {
+        if( sm.is_uniform() ) {
+            return;
+        }
+        for( int sx = 0; sx < SEEX; ++sx ) {
+            for( int sy = 0; sy < SEEY; ++sy ) {
+                for( item &it : sm.get_items( { sx, sy } ) ) {
+                    const tripoint_bub_ms p( sx + grid.x() * SEEX,
+                                             sy + grid.y() * SEEY, grid.z() );
+                    walk_item( item_location( map_cursor( m, m.get_abs( p ) ), &it ) );
+                }
+            }
+        }
+    }
+
+    void walk_grid_xy( map &m, const int gridx, const int gridy,
+                       const int zmin, const int zmax ) {
+        for( int gridz = zmin; gridz <= zmax; ++gridz ) {
+            const tripoint_rel_sm grid{ gridx, gridy, gridz };
+            if( submap *const sm = m.get_submap_at_grid( grid ) ) {
+                walk_submap_ground( m, *sm, grid );
+            }
+        }
+    }
+
+    void walk_vehicle( vehicle &veh ) {
+        for( const vpart_reference &vpr : veh.get_all_parts() ) {
+            vehicle_part &vp = veh.part( vpr.part_index() );
+            for( item &it : veh.get_items( vp ) ) {
+                walk_item( item_location( vehicle_cursor( veh, vpr.part_index() ), &it ) );
+            }
+        }
+    }
+
+    void walk_character( Character &c ) {
+        // all_items_loc() is already recursive; reconcile per location directly.
+        for( item_location &loc : c.all_items_loc() ) {
+            if( loc && loc.get_item() != nullptr ) {
+                reconcile_loaded_craft_location( loc, wr, index, seen );
+                if( wakeups != nullptr ) {
+                    wakeups->rebuild_for_item( loc );
+                }
+            }
+        }
+    }
+
+    void finish() const {
+        if( index == nullptr ) {
+            return;
+        }
+        // Crafts this pass did not walk are left alone: the index retains earlier entries.
+        for( const int64_t token : seen ) {
+            const craft_reservation_index::record *rec = index->find( token );
+            if( rec != nullptr && rec->empty() ) {
+                index->erase( token );
+            }
+        }
+    }
+};
+} // namespace
+
+bool ccb::internal::map_split::omt_submaps_complete(
+    mapbuffer &mb, const tripoint_abs_sm &grid_sm_base )
 {
     // It might be possible to just check the (0, 0) submap as we should never have
     // a case where only one submap is missing from an OMT level.
@@ -357,103 +452,97 @@ bool omt_submaps_complete( mapbuffer &mb, const tripoint_abs_sm &grid_sm_base )
     return true;
 }
 
-void apply_loaded_submap_phase_changes( map &here, const tripoint_abs_sm &pos_sm )
+bool ccb::internal::map_split::generate_incomplete_omt(
+    map &here, mapbuffer &mb, const tripoint_abs_omt &grid_abs_omt,
+    const bool main_inbounds, bool &main_requires_cleanup )
 {
-    if( here.world() == nullptr || here.world()->weather() == nullptr ) {
-        return;
-    }
-    const weather_generator &wgen = here.world()->weather()->get_cur_weather_gen();
-    const tripoint_abs_ms sm_abs_ms = project_to<coords::ms>( pos_sm );
-    const tripoint_bub_ms sm_origin = here.get_bub( sm_abs_ms );
-    for( int sx = 0; sx < SEEX; ++sx ) {
-        for( int sy = 0; sy < SEEX; ++sy ) {
-            ccb::domains::maps::temp_based_phase_change_at( here, sm_origin + point( sx, sy ), wgen );
+    smallmap tmp_map( here.world() );
+    swap_map swap( *tmp_map.cast_to_map() );
+    tmp_map.main_cleanup_override( false );
+    const tripoint_abs_omt generation_point( grid_abs_omt.xy(),
+            std::clamp( grid_abs_omt.z(), -OVERMAP_DEPTH, OVERMAP_HEIGHT ) );
+    const double slow_ms = slow_turn_threshold_ms();
+    const auto gen_t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
+                        : std::chrono::steady_clock::time_point{};
+    tmp_map.generate( generation_point, calendar::now( here.world() ), true );
+    if( slow_ms > 0.0 ) {
+        const double gen_ms = std::chrono::duration<double, std::milli>(
+                                  std::chrono::steady_clock::now() - gen_t0 ).count();
+        if( gen_ms >= 5.0 ) {
+            DebugLog( D_WARNING, D_MAIN )
+                    << "slow loadn_gen: omt=" << generation_point.to_string()
+                    << " ter=" << here.overmaps().ter_existing( generation_point ).id().str()
+                    << " ms=" << gen_ms;
         }
     }
+    main_requires_cleanup |= main_inbounds && tmp_map.is_main_cleanup_queued();
+
+    const tripoint_abs_sm grid_sm_base = project_to<coords::sm>( grid_abs_omt );
+    for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
+        const tripoint_abs_sm pos = { grid_sm_base.xy(), gridz };
+        if( !mb.submap_exists( pos ) ) {
+            dbg( D_ERROR ) << "failed to generate a submap at " << pos;
+            debugmsg( "failed to generate a submap at %s", pos.to_string() );
+            return false;
+        }
+    }
+    return true;
 }
-} // namespace
+
+void ccb::internal::map_split::reconcile_loaded_submaps(
+    map &map_self, const std::vector<tripoint_rel_sm> &loaded_grids )
+{
+    LoadedItemReconciler reconciler( map_self, /*full_rebuild=*/false );
+    for( const tripoint_rel_sm &grid : loaded_grids ) {
+        submap *const sm = map_self.get_submap_at_grid( grid );
+        if( sm == nullptr ) {
+            continue;
+        }
+        reconciler.walk_submap_ground( map_self, *sm, grid );
+        for( const std::unique_ptr<vehicle> &veh_ptr : sm->vehicles ) {
+            if( veh_ptr != nullptr ) {
+                reconciler.walk_vehicle( *veh_ptr );
+            }
+        }
+    }
+    reconciler.finish();
+}
 
 void map::reconcile_loaded_items( const reconcile_scope scope )
 {
-    item_wakeup_manager *const wakeups = world() != nullptr ? world()->item_wakeups() : nullptr;
-    craft_reservation_index *const index = world() != nullptr ? &get_craft_reservations( *world() )
-                                           : nullptr;
-    if( scope == reconcile_scope::full_rebuild && index != nullptr ) {
-        index->clear();
-    }
-
-    std::vector<int64_t> seen;
-    ccb::sim::WorldRuntime *const wr = world();
-    auto reconcile_one = [wr, wakeups, index, &seen]( item_location loc ) {
-        if( loc.get_item() == nullptr ) {
-            return;
-        }
-        reconcile_loaded_craft_location( loc, wr, index, seen );
-        if( wakeups != nullptr ) {
-            wakeups->rebuild_for_item( loc );
-        }
-    };
-
-    auto walk_recursive = [&reconcile_one]( auto & self, item_location loc ) -> void {
-        if( !loc || loc.get_item() == nullptr )
-        {
-            return;
-        }
-        reconcile_one( loc );
-        for( item *child : loc.get_item()->all_items_top() )
-        {
-            self( self, item_location( loc, child ) );
-        }
-    };
+    LoadedItemReconciler reconciler( *this, scope == reconcile_scope::full_rebuild );
 
     // Submaps rather than tiles, and the z range guarded by zlevels: get_nonant drops the z
     // index on a map that does not support z levels, so every level would alias the one the
     // map holds and the walk would repeat itself once per level.
     const int zmin = grid_view_.zlevels() ? min_z() : abs_sub.z();
     const int zmax = grid_view_.zlevels() ? max_z() : abs_sub.z();
-    reconcile_grid_submap_items( *this, grid_view_.mapsize(), zmin, zmax, walk_recursive );
+    for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
+        for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
+            reconciler.walk_grid_xy( *this, gridx, gridy, zmin, zmax );
+        }
+    }
 
     // Every part that holds items, not only the cargo part a tile resolves to, or a second
     // cargo part at the same mount is never walked.
     for( wrapped_vehicle &wv : get_vehicles() ) {
-        if( wv.v == nullptr ) {
-            continue;
-        }
-        for( const vpart_reference &vpr : wv.v->get_all_parts() ) {
-            vehicle_part &vp = wv.v->part( vpr.part_index() );
-            for( item &it : wv.v->get_items( vp ) ) {
-                item_location loc( vehicle_cursor( *wv.v, vpr.part_index() ), &it );
-                walk_recursive( walk_recursive, loc );
-            }
+        if( wv.v != nullptr ) {
+            reconciler.walk_vehicle( *wv.v );
         }
     }
 
-    auto walk_character = [&reconcile_one]( Character & c ) {
-        // all_items_loc() is already recursive; reconcile per location directly.
-        for( item_location &loc : c.all_items_loc() ) {
-            if( loc && loc.get_item() != nullptr ) {
-                reconcile_one( loc );
-            }
-        }
-    };
     if( world() != nullptr ) {
         if( Character *const u = world()->primary_avatar() ) {
-            walk_character( *u );
+            reconciler.walk_character( *u );
         }
         if( creature_tracker *const creatures = world()->creatures() ) {
             for( npc &n : creatures->all_npcs() ) {
-                walk_character( n );
+                reconciler.walk_character( n );
             }
         }
     }
 
-    // Crafts this pass did not walk are left alone: the index retains earlier entries.
-    for( const int64_t token : seen ) {
-        const craft_reservation_index::record *rec = index->find( token );
-        if( rec != nullptr && rec->empty() ) {
-            index->erase( token );
-        }
-    }
+    reconciler.finish();
 }
 
 
@@ -522,24 +611,12 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
     mapbuffer &mb = submaps();
     const bool replica = ccb::internal::map_split::is_replica_window( *this );
     const bool intersects_original_levels = start_z <= OVERMAP_HEIGHT && stop_z >= -OVERMAP_DEPTH;
-    const bool map_incomplete = intersects_original_levels && !omt_submaps_complete( mb, grid_sm_base );
-    if( map_incomplete ) {
-        smallmap tmp_map( world() );
-        swap_map swap( *tmp_map.cast_to_map() );
-        tmp_map.main_cleanup_override( false );
-        const tripoint_abs_omt generation_point( grid_abs_omt.xy(),
-                std::clamp( grid_abs_omt.z(), -OVERMAP_DEPTH, OVERMAP_HEIGHT ) );
-        tmp_map.generate( generation_point, calendar::now( world() ), true );
-        cache_state_._main_requires_cleanup |= main_inbounds && tmp_map.is_main_cleanup_queued();
-
-        for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
-            const tripoint_abs_sm pos = {grid_sm_base.xy(), gridz };
-            if( !mb.submap_exists( pos ) ) {
-                dbg( D_ERROR ) << "failed to generate a submap at " << pos;
-                debugmsg( "failed to generate a submap at %s", pos.to_string() );
-                return;
-            }
-        }
+    const bool map_incomplete = intersects_original_levels &&
+                                !ccb::internal::map_split::omt_submaps_complete( mb, grid_sm_base );
+    if( map_incomplete &&
+        !ccb::internal::map_split::generate_incomplete_omt( *this, mb, grid_abs_omt, main_inbounds,
+                cache_state_._main_requires_cleanup ) ) {
+        return;
     }
 
     for( int z = start_z; z <= stop_z; z++ ) {
@@ -597,7 +674,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         }
         // When a submap is loaded into the reality bubble, apply
         // temperature-based phase changes
-        apply_loaded_submap_phase_changes( *this, { grid_abs_sub.xy(), z } );
+        apply_loaded_submap_phase_changes( *this, *tmpsub, { grid_abs_sub.xy(), z } );
     }
 }
 

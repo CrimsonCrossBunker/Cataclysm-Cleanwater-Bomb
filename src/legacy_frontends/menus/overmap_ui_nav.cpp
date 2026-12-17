@@ -55,6 +55,7 @@
     #include "domains/systems/cached_options.h"
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdltiles.h"
+    #include "legacy_frontends/sdl/smooth_camera.h"
 #endif
 
 namespace
@@ -307,7 +308,7 @@ bool overmap_tiles_animated()
 {
 #if defined(TILES)
     return use_tiles && use_tiles_overmap && overmap_tilecontext &&
-           overmap_tilecontext->has_animated_tiles();
+           ( overmap_tilecontext->has_animated_tiles() || smooth_overmap_camera_active() );
 #else
     return false;
 #endif

@@ -166,8 +166,11 @@ std::vector<std::unordered_map<tripoint_abs_ms, horde_entity>*> overmapbuffer::h
     point_abs_om omp;
     tripoint_om_omt omt;
     std::tie( omp, omt ) = project_remain<coords::om>( p );
-    overmap &om = get( omp );
-    return om.hordes_at( omt, filter );
+    overmap *om = get_existing( omp );
+    if( om == nullptr ) {
+        return {};
+    }
+    return om->hordes_at( omt, filter );
 }
 
 horde_entity &overmapbuffer::spawn_monster( const tripoint_abs_ms &p, mtype_id id )

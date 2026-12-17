@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <stack>
@@ -40,6 +42,7 @@
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/smooth_camera.h"
 #include "legacy_frontends/uistate.h"
 #include "sim/world/world_runtime.h"
 
@@ -47,6 +50,49 @@ using namespace sdltiles_shared;
 
 namespace
 {
+
+double om_slow_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+class DrawOmProfiler
+{
+    public:
+        DrawOmProfiler()
+            : threshold_ms( om_slow_threshold_ms() ),
+              started( threshold_ms > 0.0 ? std::chrono::steady_clock::now() :
+                       std::chrono::steady_clock::time_point{} ) {}
+
+        ~DrawOmProfiler() {
+            if( threshold_ms <= 0.0 ) {
+                return;
+            }
+            const double elapsed_ms =
+                std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - started ).count();
+            if( elapsed_ms >= threshold_ms ) {
+                DebugLog( D_WARNING, D_MAIN )
+                        << "slow draw_om: total_ms=" << elapsed_ms
+                        << " tiles=" << tile_count;
+            }
+        }
+
+        void count_tile() noexcept {
+            ++tile_count;
+        }
+
+    private:
+        double threshold_ms;
+        std::chrono::steady_clock::time_point started;
+        int tile_count = 0;
+};
 
 const oter_type_str_id oter_type_forest_trail( "forest_trail" );
 const trait_id trait_DEBUG_CLAIRVOYANCE( "DEBUG_CLAIRVOYANCE" );
@@ -58,8 +104,8 @@ tripoint_abs_omt global_omt_to_draw_position( const tripoint_abs_omt &omp )
 }
 
 std::optional<std::pair<tripoint_abs_omt, std::string>> get_mission_arrow(
-            const inclusive_cuboid<tripoint_abs_omt> &overmap_area,
-            const tripoint_abs_omt &center )
+    const inclusive_cuboid<tripoint_abs_omt> &overmap_area,
+    const tripoint_abs_omt &center )
 {
     const tripoint_abs_omt mission_target =
         ccb::domains::character::get_active_mission_target( get_avatar() );
@@ -138,9 +184,9 @@ struct om_tile_draw_info {
 };
 
 std::vector<std::pair<nc_color, std::string>> collect_om_center_notes(
-            const tripoint_abs_omt &center_pos, const bool overmap_only_auto_travel,
-            const bool viewing_weather, const bool has_debug_vision,
-            const std::vector<shared_ptr_fast<npc>> &npcs_near_player )
+    const tripoint_abs_omt &center_pos, const bool overmap_only_auto_travel,
+    const bool viewing_weather, const bool has_debug_vision,
+    const std::vector<shared_ptr_fast<npc>> &npcs_near_player )
 {
     std::vector<std::pair<nc_color, std::string>> notes_window_text;
     if( overmap_only_auto_travel ) {
@@ -185,7 +231,7 @@ void draw_om_notes_panel( cata_tiles &tiles, const tripoint_abs_omt &center_pos,
     }
     constexpr int padding = 2;
     const auto draw_note_text = [&]( const point & draw_pos, const std::string & name,
-    const nc_color & color ) {
+                                     const nc_color & color ) {
         const char note_fg_color = color == c_yellow ? 11 :
                                    cata_cursesport::colorpairs[color.to_color_pair_index()].FG;
         return draw_string( *font, renderer, name, draw_pos, note_fg_color );
@@ -200,7 +246,7 @@ void draw_om_notes_panel( cata_tiles &tiles, const tripoint_abs_omt &center_pos,
     const std::string header_string = _( "-- Notes: --" );
     SDL_Rect header_bg = {
         draw_point.x - padding, draw_point.y - padding,
-        fontwidth *utf8_width( header_string ) + padding * 2, fontheight + padding * 2
+        fontwidth * utf8_width( header_string ) + padding * 2, fontheight + padding * 2
     };
     geometry->rect( renderer, header_bg, SDL_Color{ 0, 0, 0, 175 } );
     draw_note_text( draw_point, header_string, c_white );
@@ -259,7 +305,9 @@ void draw_om_city_and_camp_labels( cata_tiles &tiles, const tripoint_abs_omt &ce
         draw_string( *font, renderer, name, draw_pos, 11 );
     };
 
-    const int radius = project_to<coords::sm>( tripoint_abs_omt( std::max( s.x, s.y ),
+    const int span_x = std::max( s.x, overmap_area.p_max.x() - overmap_area.p_min.x() + 1 );
+    const int span_y = std::max( s.y, overmap_area.p_max.y() - overmap_area.p_min.y() + 1 );
+    const int radius = project_to<coords::sm>( tripoint_abs_omt( std::max( span_x, span_y ),
         0, 0 ) ).x() / 2;
     for( const city_reference &city : overmap_buffer.get_cities_near(
              project_to<coords::sm>( center_pos ), radius ) ) {
@@ -290,6 +338,50 @@ void draw_om_city_and_camp_labels( cata_tiles &tiles, const tripoint_abs_omt &ce
 } // namespace
 
 struct cata_tiles_om_drawer {
+    static void prepare_smooth_view( cata_tiles &tiles, const point &base_op,
+                                     const int width, const int height,
+                                     const tripoint_abs_omt &center_pos, point &s,
+                                     half_open_rectangle<point> &any_tile_range ) {
+        tiles.op = base_op;
+        bool zoom_animating = false;
+        if( tiles.tileset_ptr ) {
+            const int base_tw = tiles.tileset_ptr->get_tile_width();
+            const int base_th = tiles.tileset_ptr->get_tile_height();
+            const int pixelscale = tiles.tileset_ptr->get_tile_pixelscale();
+            const smooth_zoom_step zoom_step = advance_smooth_overmap_zoom(
+                                                   base_tw, base_th, pixelscale );
+            zoom_animating = zoom_step.animating;
+            if( zoom_step.just_finished ) {
+                tiles.set_draw_scale( zoom_step.target_scale );
+            } else if( zoom_step.animating ) {
+                tiles.set_draw_scale_exact( zoom_step.scale );
+            }
+            s = tiles.get_window_base_tile_counts( { width, height } );
+            any_tile_range = tiles.get_window_any_tile_range( { width, height }, 0 );
+            if( zoom_step.animating ) {
+                const int final_tw = std::max( 1, base_tw * pixelscale * zoom_step.target_scale / 16 );
+                const int final_th = std::max( 1, base_th * pixelscale * zoom_step.target_scale / 16 );
+                const point final_s = cata_tiles::get_window_base_tile_counts(
+                { width, height }, { final_tw, final_th }, false );
+                const point cur_c( ( s.x / 2 ) * tiles.tile_width + tiles.tile_width / 2,
+                                   ( s.y / 2 ) * tiles.tile_height + tiles.tile_height / 2 );
+                const point final_c( ( final_s.x / 2 ) * final_tw + final_tw / 2,
+                                     ( final_s.y / 2 ) * final_th + final_th / 2 );
+                tiles.op += compute_smooth_overmap_zoom_center_offset( zoom_step, cur_c, final_c );
+            }
+            tiles.op += advance_smooth_overmap_pan( center_pos, tiles.tile_width, tiles.tile_height );
+        } else {
+            s = tiles.get_window_base_tile_counts( { width, height } );
+            any_tile_range = tiles.get_window_any_tile_range( { width, height }, 0 );
+        }
+        point min_pad;
+        point max_pad;
+        compute_camera_overscan_pad( tiles.op - base_op, tiles.tile_width, tiles.tile_height,
+                                     false, zoom_animating, 24, min_pad, max_pad );
+        any_tile_range.p_min -= min_pad;
+        any_tile_range.p_max += max_pad;
+    }
+
     static om_tile_draw_info resolve_omt_draw_tile( cata_tiles &tiles, avatar &you,
             const tripoint_abs_omt &omp, const om_vision_level vision,
             const bool viewing_weather, const int sight_points ) {
@@ -310,12 +402,13 @@ struct cata_tiles_om_drawer {
             return out;
         }
         bool is_omt = false;
-        std::tie( out.id, is_omt ) = tiles.get_omt_id_rotation_and_subtile( omp, out.rotation, out.subtile );
+        std::tie( out.id, is_omt ) = tiles.get_omt_id_rotation_and_subtile( omp, out.rotation,
+            out.subtile );
         out.mx = overmap_buffer.extra( omp );
         if( !is_omt ) {
             out.category = TILE_CATEGORY::OVERMAP_VISION_LEVEL;
         }
-        if( !overmap_buffer.ter( omp )->can_see_down_through() ) {
+        if( !overmap_buffer.ter_existing( omp )->can_see_down_through() ) {
             return out;
         }
         for( int z = std::min( omp.z() - 1, OVERMAP_HEIGHT ); z >= -OVERMAP_DEPTH; --z ) {
@@ -323,7 +416,7 @@ struct cata_tiles_om_drawer {
             if( overmap_buffer.seen( lower ) == om_vision_level::unseen ) {
                 break;
             }
-            if( !overmap_buffer.ter( lower )->can_see_down_through() ) {
+            if( !overmap_buffer.ter_existing( lower )->can_see_down_through() ) {
                 const std::pair<std::string, bool> lower_info =
                     tiles.get_omt_id_rotation_and_subtile( lower, out.rotation, out.subtile );
                 out.id = lower_info.first;
@@ -520,9 +613,9 @@ std::pair<std::string, bool> cata_tiles::get_omt_id_rotation_and_subtile(
     const tripoint_abs_omt &omp, int &rota, int &subtile )
 {
     auto oter_at = []( const tripoint_abs_omt & p ) {
-        oter_id cur_ter = overmap_buffer.ter( p );
+        oter_id cur_ter = overmap_buffer.ter_existing( p );
         om_vision_level vision = overmap_buffer.seen( p );
-        if( cur_ter->blends_adjacent( vision ) ) {
+        if( vision != om_vision_level::unseen && cur_ter->blends_adjacent( vision ) ) {
             overmapbuffer &omb = ( g != nullptr && g->runtime().overmaps() != nullptr ) ?
                                  *g->runtime().overmaps() : overmap_buffer;
             oter_vision::blended_omt info = oter_vision::get_blended_omt_info( omb, p, vision );
@@ -538,14 +631,17 @@ std::pair<std::string, bool> cata_tiles::get_omt_id_rotation_and_subtile(
     oter_id ot_id = oter_at( omp );
     const oter_t &ot = *ot_id;
     const oter_type_t &ot_type = *ot.get_type_id();
-    const std::array<oter_type_id, 4> neighborhood = {
-        oter_at( omp + point::south )->get_type_id(),
-        oter_at( omp + point::east )->get_type_id(),
-        oter_at( omp + point::west )->get_type_id(),
-        oter_at( omp + point::north )->get_type_id()
+    auto get_neighborhood = [&oter_at, &omp]() -> std::array<oter_type_id, 4> {
+        return {
+            oter_at( omp + point::south )->get_type_id(),
+            oter_at( omp + point::east )->get_type_id(),
+            oter_at( omp + point::west )->get_type_id(),
+            oter_at( omp + point::north )->get_type_id()
+        };
     };
 
     if( ot_type.has_connections() ) {
+        const std::array<oter_type_id, 4> neighborhood = get_neighborhood();
         char val = 0;
         for( int i = 0; i < 4; ++i ) {
             if( ot_type.connects_to( neighborhood[i] ) ) {
@@ -555,6 +651,7 @@ std::pair<std::string, bool> cata_tiles::get_omt_id_rotation_and_subtile(
         ccb::domains::maps::get_rotation_and_subtile( val, -1, rota, subtile );
     } else if( ot_type.has_flag( oter_flags::water ) &&
                !ot_type.has_flag( oter_flags::river_tile ) ) {
+        const std::array<oter_type_id, 4> neighborhood = get_neighborhood();
         char val = 0;
         for( int i = 0; i < 4; ++i ) {
             if( neighborhood[i]->has_flag( oter_flags::water ) ) {
@@ -575,6 +672,7 @@ std::pair<std::string, bool> cata_tiles::get_omt_id_rotation_and_subtile(
 void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_omt, bool blink )
 {
     display_buffer_draw_scope draw_scope;
+    DrawOmProfiler draw_prof;
     if( display_buffer_scope_is_invalid() || !g ) {
         return;
     }
@@ -592,18 +690,19 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
         geometry->rect( renderer, clipRect, SDL_Color() );
     }
 
-    const point s = get_window_base_tile_counts( { width, height } );
-    const half_open_rectangle<point> full_base_range = get_window_full_base_tile_range( { width, height } );
-    op = point( dest.x * fontwidth, dest.y * fontheight );
-    screentile_width = s.x;
-    screentile_height = s.y;
-
-    const half_open_rectangle<point> any_tile_range = get_window_any_tile_range( { width, height }, 0 );
-    int height_3d = 0;
     avatar &you = get_avatar();
     const tripoint_abs_omt avatar_pos = you.pos_abs_omt();
     const bool overmap_only_auto_travel = g->overmap_data.overmap_only_auto_travel;
     const tripoint_abs_omt center_pos = overmap_only_auto_travel ? avatar_pos : center_abs_omt;
+    const point base_op( dest.x * fontwidth, dest.y * fontheight );
+    point s;
+    half_open_rectangle<point> any_tile_range;
+    cata_tiles_om_drawer::prepare_smooth_view( *this, base_op, width, height, center_pos,
+            s, any_tile_range );
+    const half_open_rectangle<point> full_base_range = get_window_full_base_tile_range( { width, height } );
+    screentile_width = s.x;
+    screentile_height = s.y;
+    int height_3d = 0;
     const tripoint_abs_omt origin = center_pos - point( s.x / 2, s.y / 2 );
     const inclusive_cuboid<tripoint_abs_omt> overmap_area(
         origin + any_tile_range.p_min, origin + any_tile_range.p_max + point::north_west );
@@ -614,7 +713,8 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
                              ccb::domains::character::overmap_modified_sight_range( you, g->light_level( you.posz() ) );
     const bool showhordes = uistate.overmap_show_hordes;
     const bool show_map_revealed = uistate.overmap_show_revealed_omts;
-    std::unordered_set<tripoint_abs_omt> &revealed_highlights = get_avatar().progression().map_revealed_omts;
+    std::unordered_set<tripoint_abs_omt> &revealed_highlights =
+        get_avatar().progression().map_revealed_omts;
     const bool viewing_weather = uistate.overmap_debug_weather || uistate.overmap_visible_weather;
     const bool draw_overlays = blink || overmap_only_auto_travel;
     o = origin.xy().raw();
@@ -624,6 +724,7 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
             break;
         }
         for( int col = any_tile_range.p_min.x; col < any_tile_range.p_max.x; col++ ) {
+            draw_prof.count_tile();
             const tripoint_abs_omt omp = origin + point( col, row );
             const om_vision_level vision = overmap_buffer.seen( omp );
             const tripoint_abs_omt ground_omp( omp.xy(), std::min( omp.z(), 0 ) );
@@ -660,11 +761,11 @@ void cata_tiles::draw_om( const point &dest, const tripoint_abs_omt &center_abs_
         draw_om_city_and_camp_labels( *this, center_pos, overmap_area, s, tile_width, tile_height );
     }
     const std::vector<std::pair<nc_color, std::string>> notes_window_text =
-                collect_om_center_notes( center_pos, overmap_only_auto_travel, viewing_weather,
-                                         has_debug_vision, npcs_near_player );
+        collect_om_center_notes( center_pos, overmap_only_auto_travel, viewing_weather,
+                                 has_debug_vision, npcs_near_player );
     if( !g->overmap_data.message.empty() ) {
         constexpr int padding = 2;
-        SDL_Rect msg_bg = { 0, 0, fontwidth *utf8_width( g->overmap_data.message ) + padding * 2,
+        SDL_Rect msg_bg = { 0, 0, fontwidth * utf8_width( g->overmap_data.message ) + padding * 2,
                             fontheight + padding * 2
                           };
         geometry->rect( renderer, msg_bg, SDL_Color{ 0, 0, 0, 175 } );

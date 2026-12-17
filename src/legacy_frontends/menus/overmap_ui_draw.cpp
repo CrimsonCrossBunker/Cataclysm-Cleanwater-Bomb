@@ -135,7 +135,7 @@ void populate_special_preview_cache(
         const point_rel_omt rp( om_direction::rotate( s_ter.p.xy(), uistate.omedit_rotation ) );
         const oter_id oter = s_ter.terrain->get_rotated( uistate.omedit_rotation );
         special_cache.insert( std::make_pair( rp, std::make_pair( oter->get_symbol( om_vision_level::full ),
-                                              oter->get_color( om_vision_level::full ) ) ) );
+                oter->get_color( om_vision_level::full ) ) ) );
         s_begin.x() = std::min( s_begin.x(), rp.x() );
         s_begin.y() = std::min( s_begin.y(), rp.y() );
         s_end.x() = std::max( s_end.x(), rp.x() );
@@ -143,7 +143,8 @@ void populate_special_preview_cache(
     }
 }
 
-void add_npc_marker( std::unordered_map<tripoint_abs_omt, oter_display_options::npc_coloring> &npc_color,
+void add_npc_marker( std::unordered_map<tripoint_abs_omt, oter_display_options::npc_coloring>
+                     &npc_color,
                      const tripoint_abs_omt &pos, nc_color color )
 {
     auto iter = npc_color.find( pos );
@@ -230,10 +231,8 @@ void render_overmap_ascii_cell(
     const std::unordered_map<point_rel_omt, std::pair<std::string, nc_color>> &special_cache,
     const point_rel_omt &s_begin, const point_rel_omt &s_end )
 {
-    const om_vision_level vision = has_debug_vision ? om_vision_level::full : overmap_buffer.seen( omp );
-    if( vision == om_vision_level::unseen ) {
-        overmap_buffer.ter( omp );
-    }
+    const om_vision_level vision = has_debug_vision ? om_vision_level::full : overmap_buffer.seen(
+                                       omp );
     oter_display_args oter_args( vision );
     auto [ter_sym, ter_color] = ::oter_symbol_and_color(
                                     omp, oter_args, oter_opts, &lru_cache );
@@ -345,7 +344,7 @@ void draw_corner_overlay_box(
     }
     for( const overmap_tracked_pet &pet : overmap_buffer.get_tracked_pets( cursor_pos ) ) {
         corner_text.emplace_back( c_light_green, string_format( _( "%s (last known position)" ),
-                                  pet.name ) );
+                pet.name ) );
     }
     if( corner_text.empty() ) {
         return;
@@ -481,7 +480,7 @@ void draw_ascii( const catacurses::window &w, overmap_ui::overmap_draw_data_t &d
 namespace overmap_ui
 {
 #if defined(TILES)
-tiles_redraw_info redraw_info;
+    tiles_redraw_info redraw_info;
 #endif
 
 void clear_generated_omts()
@@ -503,7 +502,7 @@ std::array<std::pair<nc_color, std::string>, npm_width *npm_height> get_overmap_
         const om_vision_level vision = has_debug_vision ? om_vision_level::full :
                                        overmap_buffer.seen( dest );
         if( vision != om_vision_level::unseen ) {
-            const oter_id cur_ter = overmap_buffer.ter( dest );
+            const oter_id cur_ter = overmap_buffer.ter_existing( dest );
             ter_color = cur_ter->get_color( vision );
             ter_sym = cur_ter->get_symbol( vision );
         } else {
@@ -518,7 +517,8 @@ std::array<std::pair<nc_color, std::string>, npm_width *npm_height> get_overmap_
 void update_note_preview(
     std::string_view note,
     const std::array<std::pair<nc_color, std::string>, npm_width *npm_height> &map_around,
-    const std::tuple<catacurses::window *, catacurses::window *, catacurses::window *> &preview_windows )
+    const std::tuple<catacurses::window *, catacurses::window *, catacurses::window *>
+    &preview_windows )
 {
     const auto om_symbol = get_note_display_info( note );
     const nc_color note_color = std::get<1>( om_symbol );

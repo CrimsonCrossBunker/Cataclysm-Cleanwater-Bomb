@@ -25,6 +25,7 @@
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/sprite_command_frame.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
 #include "legacy_frontends/sdl/tile_preparation.h"
@@ -44,7 +45,8 @@ tile_preparation::input capture_tile_prep_input(
     const std::map<tripoint_bub_ms, trap_id> &trap_ov,
     const std::map<tripoint_bub_ms, field_type_id> &field_ov,
     const std::map<tripoint_bub_ms, std::tuple<itype_id, mtype_id, bool>> &item_ov,
-    const std::map<tripoint_bub_ms, std::tuple<vpart_id, int, units::angle, bool, point_rel_ms>> &vpart_ov,
+    const std::map<tripoint_bub_ms, std::tuple<vpart_id, int, units::angle, bool, point_rel_ms>>
+    &vpart_ov,
     const std::map<tripoint_bub_ms, std::tuple<mtype_id, int, bool, Creature::Attitude>> &monster_ov,
     const std::unordered_set<tripoint_bub_ms> &creature_positions,
     const std::unordered_set<point_bub_ms> &creature_columns,
@@ -291,8 +293,10 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
     CATA_PROFILE_SCOPE_NAMED( "tiles.layer_loop" );
     const bool do_draw_shadow = find_tile_looks_like( "shadow", TILE_CATEGORY::NONE, "" ).has_value();
     m_deferred_glide_critters.clear();
+    m_deferred_glide_vparts_no_roof.clear();
+    m_deferred_glide_vparts_roof.clear();
     m_collecting_glide_critters = !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
-                                  !m_creature_attack_anims.empty();
+                                  !m_creature_attack_anims.empty() || smooth_entities_enabled();
     m_deferred_subtile_tiles.clear();
     m_deferred_subtile_critters.clear();
     m_deferring_subtile_pass = true;
@@ -308,7 +312,7 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
     } );
 
     tile_preparation::frame::lease preparation_lease = acquire_and_run_tile_preparation(
-                here, center, cur_zlevel, top_any_tile_range, z_any_tile_range, tint_overlay );
+            here, center, cur_zlevel, top_any_tile_range, z_any_tile_range, tint_overlay );
     const bool captured_frame = static_cast<bool>( preparation_lease );
     std::size_t preparation_index = 0;
     std::vector<row_sprite_entry> row_sprites;
@@ -318,7 +322,7 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
 
     while( cur_zlevel <= center.z() && !draw_aborted ) {
         const half_open_rectangle<point> &cur_any_tile_range = iso
-                ? z_any_tile_range[center.z() - cur_zlevel] : top_any_tile_range;
+            ? z_any_tile_range[center.z() - cur_zlevel] : top_any_tile_range;
         const level_cache &zlev_cache = here.access_cache( cur_zlevel );
         const bool zlev_has_color = zlev_cache.has_colored_lights && tint_overlay;
         m_zlev_tint_bound = shader_tint && zlev_has_color;
@@ -330,7 +334,9 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
                           row_sprites, row_tinted, snow_cover_for_cell, command_frame, draw_aborted,
                           invalid_silhouette_sprite );
         flush_subtile_pass_for_z();
+        draw_deferred_glide_vparts_for_z( false );
         draw_deferred_glide_critters_for_z();
+        draw_deferred_glide_vparts_for_z( true );
         m_deferring_subtile_pass = true;
         cur_zlevel += 1;
     }
@@ -338,6 +344,8 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
                                  command_frame, draw_aborted );
     m_collecting_glide_critters = false;
     m_deferred_glide_critters.clear();
+    m_deferred_glide_vparts_no_roof.clear();
+    m_deferred_glide_vparts_roof.clear();
     m_deferring_subtile_pass = false;
     m_deferred_subtile_tiles.clear();
     m_deferred_subtile_critters.clear();
@@ -355,13 +363,13 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
 }
 
 void cata_tiles::draw_zlevel_rows( map &here, const tripoint_bub_ms &center, const int cur_zlevel,
-        const half_open_rectangle<point> &cur_any_tile_range, const level_cache &zlev_cache,
-        const bool zlev_has_color, const bool iso, const bool shader_tint,
-        const bool captured_frame, const bool do_draw_shadow, std::size_t &preparation_index,
-        std::vector<row_sprite_entry> &row_sprites, std::vector<tinted_tile_scratch> &row_tinted,
-        std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell,
-        sprite_command_frame &command_frame, bool &draw_aborted,
-        std::optional<int> &invalid_silhouette_sprite )
+                                   const half_open_rectangle<point> &cur_any_tile_range, const level_cache &zlev_cache,
+                                   const bool zlev_has_color, const bool iso, const bool shader_tint,
+                                   const bool captured_frame, const bool do_draw_shadow, std::size_t &preparation_index,
+                                   std::vector<row_sprite_entry> &row_sprites, std::vector<tinted_tile_scratch> &row_tinted,
+                                   std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell,
+                                   sprite_command_frame &command_frame, bool &draw_aborted,
+                                   std::optional<int> &invalid_silhouette_sprite )
 {
     for( int row = cur_any_tile_range.p_min.y; row < cur_any_tile_range.p_max.y; ++row ) {
         if( renderer_should_abort_frame() || command_frame.order().cancelled() ) {
@@ -398,7 +406,7 @@ void cata_tiles::draw_single_row_layers( map &here, const tripoint_bub_ms &cente
 {
     const auto drawing_layers = build_drawing_layers( tileset_ptr );
     auto draw_one_sprite = [&]( row_sprite_entry & entry, const tile_render_info::sprite & var,
-    auto f, const bool track_bounds ) {
+                                auto f, const bool track_bounds ) {
         tile_render_info &p = *entry.tile;
         const bool ortho_tint = track_bounds && entry.tint && !shader_tint && !iso;
         m_cur_tint = track_bounds && entry.tint && shader_tint ? &entry.tint->color : nullptr;
@@ -425,7 +433,7 @@ void cata_tiles::draw_single_row_layers( map &here, const tripoint_bub_ms &cente
         const unsigned required_layer = sparse_layer_for( f );
         if( f == &cata_tiles::draw_furniture && cur_zlevel >= 0 ) {
             draw_ground_snow_row( here, cur_zlevel, center.z(), iso, row_sprites,
-                                 snow_cover_for_cell );
+                                  snow_cover_for_cell );
         }
         const bool track_bounds = !iso && f != &cata_tiles::draw_zone_mark &&
                                   f != &cata_tiles::draw_zombie_revival_indicators;
@@ -472,13 +480,13 @@ void cata_tiles::prepare_row_sprites_and_tints( draw_points_cache_t::row_vec &ro
         tile_render_info &p = row_points[index];
         p.scratch.height_3d = ( cur_zlevel - center_z ) * zlevel_height;
         const tile_preparation::result prepared = captured_frame ?
-                preparation_->results()[preparation_index + index] :
-                tile_preparation::prepare( capture_tile_prep_input(
-                                               p, zlev_cache, zlev_has_color, graffiti_override,
-                                               trap_override, field_override, item_override,
-                                               vpart_override, monster_override,
-                                               m_creature_positions, m_creature_columns,
-                                               shadow_available ) );
+            preparation_->results()[preparation_index + index] :
+            tile_preparation::prepare( capture_tile_prep_input(
+                                           p, zlev_cache, zlev_has_color, graffiti_override,
+                                           trap_override, field_override, item_override,
+                                           vpart_override, monster_override,
+                                           m_creature_positions, m_creature_columns,
+                                           shadow_available ) );
         row_sprites.push_back( { &p, nullptr, prepared.layers } );
         if( prepared.tint[3] == 0 ) {
             continue;
@@ -493,9 +501,9 @@ void cata_tiles::prepare_row_sprites_and_tints( draw_points_cache_t::row_vec &ro
 }
 
 void cata_tiles::draw_row_tint_overlay( const int cur_zlevel, const int center_z, const bool iso,
-        const std::vector<tinted_tile_scratch> &row_tinted,
-        sprite_command_frame &command_frame, bool &draw_aborted,
-        std::optional<int> &invalid_silhouette_sprite )
+                                        const std::vector<tinted_tile_scratch> &row_tinted,
+                                        sprite_command_frame &command_frame, bool &draw_aborted,
+                                        std::optional<int> &invalid_silhouette_sprite )
 {
     if( !command_frame.valid( tileset_ptr ) ) {
         draw_aborted = true;
@@ -529,9 +537,9 @@ void cata_tiles::draw_row_tint_overlay( const int cur_zlevel, const int center_z
 }
 
 void cata_tiles::draw_ortho_tint_row( const int cur_zlevel, const int center_z,
-        const std::vector<tinted_tile_scratch> &row_tinted,
-        sprite_command_frame &command_frame, bool &draw_aborted,
-        std::optional<int> &invalid_silhouette_sprite )
+                                      const std::vector<tinted_tile_scratch> &row_tinted,
+                                      sprite_command_frame &command_frame, bool &draw_aborted,
+                                      std::optional<int> &invalid_silhouette_sprite )
 {
     const int zlev_base = ( cur_zlevel - center_z ) * zlevel_height;
     std::vector<const tinted_tile_scratch *> batch_tiles;
@@ -633,6 +641,33 @@ void cata_tiles::draw_deferred_glide_critters_for_z()
         draw_critter_at( c.pos, c.ll, c.height_3d, c.invisible );
     }
     m_deferred_glide_critters.clear();
+    m_collecting_glide_critters = true;
+}
+
+void cata_tiles::draw_deferred_glide_vparts_for_z( const bool roof )
+{
+    std::vector<deferred_glide_vpart> &deferred =
+        roof ? m_deferred_glide_vparts_roof : m_deferred_glide_vparts_no_roof;
+    if( !m_collecting_glide_critters || deferred.empty() ) {
+        return;
+    }
+    const tile_render_info *const saved_tile = m_cur_tile;
+    sprite_screen_bounds *const saved_bounds = m_cur_bounds;
+    auto *const saved_tints = m_cur_tint_sprites;
+    const tile_tint *const saved_tint = m_cur_tint;
+    m_collecting_glide_critters = false;
+    m_cur_bounds = nullptr;
+    m_cur_tint_sprites = nullptr;
+    m_cur_tint = nullptr;
+    for( deferred_glide_vpart &v : deferred ) {
+        m_cur_tile = v.tile;
+        draw_vpart( v.pos, v.ll, v.height_3d, v.invisible, v.roof );
+    }
+    deferred.clear();
+    m_cur_tile = saved_tile;
+    m_cur_bounds = saved_bounds;
+    m_cur_tint_sprites = saved_tints;
+    m_cur_tint = saved_tint;
     m_collecting_glide_critters = true;
 }
 

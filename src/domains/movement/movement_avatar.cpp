@@ -1,9 +1,11 @@
 #include "domains/movement/movement_system.h"
 
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <optional>
 #include <string>
@@ -55,6 +57,60 @@ namespace ccb::domains::movement
 namespace
 {
 
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct AvatarStepProfiler {
+    double slow_ms = slow_turn_threshold_ms();
+    std::chrono::steady_clock::time_point started;
+    std::chrono::steady_clock::time_point stage_start;
+    double pre_ms = 0.0;
+    double walk_ms = 0.0;
+    double autopeek_ms = 0.0;
+    double tail_ms = 0.0;
+
+    AvatarStepProfiler() {
+        if( slow_ms > 0.0 ) {
+            started = std::chrono::steady_clock::now();
+            stage_start = started;
+        }
+    }
+    void mark( double &slot ) {
+        if( slow_ms > 0.0 ) {
+            const auto now = std::chrono::steady_clock::now();
+            slot += std::chrono::duration<double, std::milli>( now - stage_start ).count();
+            stage_start = now;
+        }
+    }
+    ~AvatarStepProfiler() {
+        if( slow_ms <= 0.0 ) {
+            return;
+        }
+        const double total_ms = std::chrono::duration<double, std::milli>(
+                                    std::chrono::steady_clock::now() - started ).count();
+        if( total_ms < slow_ms ) {
+            return;
+        }
+        if( pre_ms == 0.0 && walk_ms == 0.0 && autopeek_ms == 0.0 && tail_ms == 0.0 ) {
+            pre_ms = total_ms;
+        }
+        DebugLog( D_WARNING, D_MAIN )
+                << "slow avatar_step_detail: total_ms=" << total_ms
+                << " pre_ms=" << pre_ms
+                << " walk_ms=" << walk_ms
+                << " autopeek_ms=" << autopeek_ms
+                << " tail_ms=" << tail_ms;
+    }
+};
+
 const efftype_id effect_amigara( "amigara" );
 const efftype_id effect_berserk( "berserk" );
 const efftype_id effect_harnessed( "harnessed" );
@@ -94,7 +150,8 @@ bool prepare_avatar_step_dest( Character &you, map &m, creature_tracker &creatur
     const bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
                           you.has_active_mutation( trait_SHELL3 );
     ccb::sim::WorldRuntime *const wr = m.world() != nullptr ? m.world() : you.world();
-    if( ( local_input && !( wr != nullptr && ccb::internal::game_split::check_safe_mode_allowed( *wr ) ) ) ||
+    if( ( local_input && !( wr != nullptr &&
+                            ccb::internal::game_split::check_safe_mode_allowed( *wr ) ) ) ||
         in_shell ) {
         if( in_shell ) {
             you.add_msg_if_player( m_warning,
@@ -116,7 +173,7 @@ bool prepare_avatar_step_dest( Character &you, map &m, creature_tracker &creatur
     const tripoint_bub_ms you_pos = you.pos_bub( m );
     if( d.z() == 0 && ( you.has_effect( effect_stunned ) || you.has_effect( effect_psi_stunned ) ) ) {
         dest_loc = tripoint_bub_ms( ccb::sim::random::range( you.world(),  you_pos.x() - 1,
-                                    you_pos.x() + 1 ),
+            you_pos.x() + 1 ),
                                     ccb::sim::random::range( you.world(),  you_pos.y() - 1, you_pos.y() + 1 ), you.posz() );
     } else {
         dest_loc = you_pos + d;
@@ -165,12 +222,12 @@ void update_avatar_facing_and_exertion( Character &you, const tripoint_bub_ms &y
     const bool is_riding = you.is_mounted();
     if( !is_riding ) {
         ccb::domains::character::set_activity_level( you,  you.enchantment_cache->modify_value(
-                                    enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER,
-                                    you.current_movement_mode()->exertion_level() ) );
+                    enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER,
+                    you.current_movement_mode()->exertion_level() ) );
     } else if( you.get_steed_type() == steed_type::ANIMAL ) {
         ccb::domains::character::set_activity_level( you,  you.enchantment_cache->modify_value(
-                                    enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER,
-                                    you.current_movement_mode()->exertion_level_animal_riding() ) );
+                    enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER,
+                    you.current_movement_mode()->exertion_level_animal_riding() ) );
     }
     const point_rel_ms new_d = dest_loc.xy() - you_pos.xy();
     if( !ccb::internal::game_split::is_tileset_isometric() ) {
@@ -247,13 +304,14 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
                 m.world()->mp_hooks()->is_client_mode( *m.world() ) ) {
                 if( avatar_action::confirm_non_hostile_melee_attack( you, critter ) ) {
                     m.world()->mp_hooks()->client_request_melee(
-                        *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
-                        ccb::protocol::MeleeActionKind::strike );
+                         *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
+                         ccb::protocol::MeleeActionKind::strike );
                 }
                 return false;
             }
-            if( !ccb::domains::character::try_break_relax_gas( you,  _( "Your willpower asserts itself, and so do you!" ),
-                                          _( "You're too pacified to strike anything…" ) ) ) {
+            if( !ccb::domains::character::try_break_relax_gas( you,
+                    _( "Your willpower asserts itself, and so do you!" ),
+                    _( "You're too pacified to strike anything…" ) ) ) {
                 return false;
             }
             if( !avatar_action::confirm_non_hostile_melee_attack( you, critter ) ) {
@@ -294,8 +352,8 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
         if( m.world() != nullptr && m.world()->mp_hooks() != nullptr &&
             m.world()->mp_hooks()->is_client_mode( *m.world() ) ) {
             m.world()->mp_hooks()->client_request_melee(
-                *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
-                ccb::protocol::MeleeActionKind::strike );
+                 *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
+                 ccb::protocol::MeleeActionKind::strike );
             return false;
         }
         you.melee_attack( np, true );
@@ -329,8 +387,8 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
             } else if( local_input ) {
                 const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
                         you.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "move::dismount", _( "Dive from moving vehicle?" ) ) );
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "move::dismount", _( "Dive from moving vehicle?" ) ) );
                 dismount_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
             }
             if( dismount_ok && at_origin() ) {
@@ -484,7 +542,8 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
 
     const bool waste_moves = you.is_blind() || you.has_effect( effect_stunned );
     if( waste_moves || dest_loc.z() != you.posz() ) {
-        you.add_msg_if_player( _( "You bump into the %s!" ), ccb::domains::maps::obstacle_name( m,  dest_loc ) );
+        you.add_msg_if_player( _( "You bump into the %s!" ), ccb::domains::maps::obstacle_name( m,
+                dest_loc ) );
         if( waste_moves ) {
             you.mod_moves( -you.get_speed() );
         }
@@ -561,6 +620,33 @@ bool try_avatar_open_step_door( Character &you, map &m, const tripoint_bub_ms &d
     return false;
 }
 
+bool run_phasing_or_bump_tail( Character &you, map &m, const tripoint_bub_ms &dest_loc,
+                               const walk_move_choices *const choices, const bool local_input,
+                               const std::function<bool()> &at_origin,
+                               const tripoint_abs_ms &old_abs_pos, const bool via_ramp,
+                               const std::string &door_name, ccb::sim::WorldMutationLog *const log )
+{
+    if( !at_origin() ) {
+        return false;
+    }
+    if( ccb::internal::game_split::phasing_move_enchant(
+            you, dest_loc, you.calculate_by_enchantment( 0, enchant_vals::mod::PHASE_DISTANCE ) ) ) {
+        detail::record_move_mutation( log, you, old_abs_pos, you.pos_abs() );
+        return true;
+    }
+    if( !at_origin() ) {
+        return false;
+    }
+    if( ccb::internal::game_split::phasing_move( you, dest_loc, via_ramp ) ) {
+        detail::record_move_mutation( log, you, old_abs_pos, you.pos_abs() );
+        return true;
+    }
+    if( !at_origin() ) {
+        return false;
+    }
+    return try_avatar_door_or_bump( you, m, dest_loc, choices, local_input, at_origin, door_name );
+}
+
 } // namespace
 
 bool confirm_water_affect_items_for( Character &you )
@@ -593,7 +679,7 @@ bool confirm_water_affect_items_for( Character &you )
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
             you.world(),
-        ccb::protocol::ChoiceSpec::confirm( "move::water_affect_items", std::move( prompt ) ) );
+            ccb::protocol::ChoiceSpec::confirm( "move::water_affect_items", std::move( prompt ) ) );
     if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
         if( ans != nullptr ) {
             you.add_msg_if_player( _( "You back away from the water." ) );
@@ -628,19 +714,22 @@ protocol::CommandResult MovementSystem::execute( const protocol::WorldCommand &c
 bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint_rel_ms &d,
         const walk_move_choices *const choices, ccb::sim::WorldMutationLog *const log ) const
 {
+    AvatarStepProfiler prof;
     const character_action_guard lifetime( you );
     if( !lifetime || ( choices && ( d.z() != 0 || std::abs( d.x() ) > 1 ||
                                     std::abs( d.y() ) > 1 || d == tripoint_rel_ms::zero ) ) ) {
         return false;
     }
-    const bool local_input = !choices && you.world() != nullptr && you.world()->primary_avatar() == &you;
+    const bool local_input = !choices && you.world() != nullptr &&
+                             you.world()->primary_avatar() == &you;
     const tripoint_abs_ms origin = you.pos_abs();
     const uint64_t route_generation = ccb::domains::character::destination_generation( you );
     const auto movement_context = m.get_context_reference();
     const auto mount = you.body_state().mounted_creature;
     const auto at_origin = [&]() {
         return lifetime && movement_context && you.pos_abs() == origin &&
-               you.body_state().mounted_creature == mount && ccb::domains::character::destination_generation( you ) == route_generation;
+               you.body_state().mounted_creature == mount &&
+               ccb::domains::character::destination_generation( you ) == route_generation;
     };
     if( m.world() == nullptr || m.world()->creatures() == nullptr ) {
         return false;
@@ -713,32 +802,24 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
 
     const tripoint_abs_ms old_abs_pos = you.pos_abs();
     const tripoint_abs_ms abs_dest_loc = m.get_abs( dest_loc );
+    prof.mark( prof.pre_ms );
     if( execute_walk( you, dest_loc, via_ramp, false, choices, log ) ) {
+        prof.mark( prof.walk_ms );
         if( !lifetime ) {
             return false;
         }
-        return handle_avatar_autopeek( *this, you, m, dest_loc, old_abs_pos, abs_dest_loc,
-                                       via_ramp, local_input, log );
+        const bool peek_ok = handle_avatar_autopeek(
+                                 *this, you, m, dest_loc, old_abs_pos, abs_dest_loc,
+                                 via_ramp, local_input, log );
+        prof.mark( prof.autopeek_ms );
+        return peek_ok;
     }
-    if( !at_origin() ) {
-        return false;
-    }
-    if( ccb::internal::game_split::phasing_move_enchant(
-            you, dest_loc, you.calculate_by_enchantment( 0, enchant_vals::mod::PHASE_DISTANCE ) ) ) {
-        detail::record_move_mutation( log, you, old_abs_pos, you.pos_abs() );
-        return true;
-    }
-    if( !at_origin() ) {
-        return false;
-    }
-    if( ccb::internal::game_split::phasing_move( you, dest_loc, via_ramp ) ) {
-        detail::record_move_mutation( log, you, old_abs_pos, you.pos_abs() );
-        return true;
-    }
-    if( !at_origin() ) {
-        return false;
-    }
-    return try_avatar_door_or_bump( you, m, dest_loc, choices, local_input, at_origin, door_name );
+    prof.mark( prof.walk_ms );
+    const bool tail_ok = run_phasing_or_bump_tail(
+                             you, m, dest_loc, choices, local_input, at_origin,
+                             old_abs_pos, via_ramp, door_name, log );
+    prof.mark( prof.tail_ms );
+    return tail_ok;
 }
 
 } // namespace ccb::domains::movement

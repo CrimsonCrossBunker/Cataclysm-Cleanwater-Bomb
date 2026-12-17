@@ -114,7 +114,8 @@ ter_id ccb::domains::maps::get_original_terrain_at( const map &map_self,  const 
 }
 
 
-void ccb::domains::maps::set_original_terrain_at( map &map_self,  const tripoint_bub_ms &p, const ter_id &t )
+void ccb::domains::maps::set_original_terrain_at( map &map_self,  const tripoint_bub_ms &p,
+        const ter_id &t )
 {
     if( !map_self.inbounds( p ) ) {
         return;
@@ -160,7 +161,8 @@ void ccb::domains::maps::set_map_damage( map &map_self,  const tripoint_bub_ms &
 }
 
 
-const terrain_growth_state *ccb::domains::maps::get_terrain_growth( const map &map_self,  const tripoint_bub_ms &p )
+const terrain_growth_state *ccb::domains::maps::get_terrain_growth( const map &map_self,
+        const tripoint_bub_ms &p )
 {
     if( !map_self.inbounds( p ) ) {
         return nullptr;
@@ -171,7 +173,8 @@ const terrain_growth_state *ccb::domains::maps::get_terrain_growth( const map &m
 }
 
 
-void ccb::domains::maps::set_terrain_growth( map &map_self,  const tripoint_bub_ms &p, const terrain_growth_state &state )
+void ccb::domains::maps::set_terrain_growth( map &map_self,  const tripoint_bub_ms &p,
+        const terrain_growth_state &state )
 {
     if( !map_self.inbounds( p ) ) {
         return;
@@ -227,7 +230,7 @@ const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,
         const tripoint_bub_ms &pos )
 {
     const harvest_id &furn_harvest = map_self.furn( pos )->get_harvest( calendar::now(
-                                         map_self.world() ), map_self.world() );
+            map_self.world() ), map_self.world() );
     if( !furn_harvest.is_null() ) {
         return furn_harvest;
     }
@@ -245,7 +248,8 @@ const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,
 }
 
 
-const std::set<std::string> &ccb::domains::maps::get_harvest_names( const map &map_self,  const tripoint_bub_ms &pos )
+const std::set<std::string> &ccb::domains::maps::get_harvest_names( const map &map_self,
+        const tripoint_bub_ms &pos )
 {
     const furn_id &furn_here = map_self.furn( pos );
     if( furn_here->can_examine( map_self, pos ) ) {
@@ -296,9 +300,9 @@ namespace
 {
 template<typename AddWaterFn>
 void update_finite_liquid_on_ter_set( submap *current_submap, const point_sm_ms &l,
-                                       const ter_t &old_t, const ter_t &new_t,
-                                       const ccb::sim::WorldRuntime *world,
-                                       AddWaterFn &&add_water )
+                                      const ter_t &old_t, const ter_t &new_t,
+                                      const ccb::sim::WorldRuntime *world,
+                                      AddWaterFn &&add_water )
 {
     const bool hidden_finite_source = !new_t.liquid_source_item_id.is_null() &&
                                       new_t.liquid_source_count != std::make_pair( 0, 0 ) &&
@@ -331,7 +335,7 @@ void update_finite_liquid_on_ter_set( submap *current_submap, const point_sm_ms 
             const int initial = legacy_charges > 0 ?
                                 std::min( legacy_charges, new_t.liquid_source_count.second ) :
                                 ccb::sim::random::range( world, new_t.liquid_source_count.first,
-                                        new_t.liquid_source_count.second );
+                                    new_t.liquid_source_count.second );
             current_submap->set_finite_liquid( l, initial );
         }
     } else if( !new_t.liquid_source_item_id.is_null() &&
@@ -352,7 +356,7 @@ void update_finite_liquid_on_ter_set( submap *current_submap, const point_sm_ms 
         if( !has_liquid ) {
             item water( new_t.liquid_source_item_id, calendar::start_of_cataclysm_for( world ) );
             water.charges = ccb::sim::random::range( world, new_t.liquid_source_count.first,
-                            new_t.liquid_source_count.second );
+                new_t.liquid_source_count.second );
             add_water( std::move( water ) );
         }
     }
@@ -410,7 +414,8 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
     }
 
     const trap_id placed_trap = current_submap->get_trap( l );
-    ccb::internal::map_split::visit_tile_views( *this, p, [&]( map & view, const tripoint_bub_ms & local ) {
+    ccb::internal::map_split::visit_tile_views( *this, p, [&]( map & view,
+            const tripoint_bub_ms & local ) {
         ccb::domains::maps::refresh_terrain_cache( view,  local, old_t, new_t, placed_trap );
     } );
     if( new_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) !=
@@ -438,8 +443,9 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
 }
 
 
-void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_bub_ms &p, const ter_t &old_t,
-                                 const ter_t &new_t, const trap_id &placed_trap )
+void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_bub_ms &p,
+        const ter_t &old_t,
+        const ter_t &new_t, const trap_id &placed_trap )
 {
     const trap_id old_trap = old_t.trap == tr_null ? placed_trap : old_t.trap;
     const trap_id new_trap = new_t.trap == tr_null ? placed_trap : new_t.trap;
@@ -447,7 +453,8 @@ void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_b
         ccb::domains::maps::refresh_trap_cache( map_self,  p, old_trap, new_trap );
     }
     if( !old_t.emissions.empty() || !new_t.emissions.empty() ) {
-        ccb::internal::map_split::update_tile_index( map_self.indices().field_ter_locs, p, !new_t.emissions.empty() );
+        ccb::internal::map_split::update_tile_index( map_self.indices().field_ter_locs, p,
+                !new_t.emissions.empty() );
     }
     if( old_t.transparent != new_t.transparent ||
         old_t.has_flag( ter_furn_flag::TFLAG_TRANSLUCENT ) != new_t.has_flag(
@@ -475,6 +482,16 @@ void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_b
     ccb::domains::maps::invalidate_max_populated_zlev( map_self,  p.z() );
     ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  p, true );
     ccb::domains::maps::memory_cache_ter_set_dirty( map_self,  p, true );
+    if( old_t.connect_groups != new_t.connect_groups ||
+        old_t.connect_to_groups != new_t.connect_to_groups ||
+        old_t.rotate_to_groups != new_t.rotate_to_groups ) {
+        for( const point &dir : four_cardinal_directions ) {
+            const tripoint_bub_ms np = p + dir;
+            if( map_self.inbounds( np ) ) {
+                ccb::domains::maps::memory_cache_ter_set_dirty( map_self, np, true );
+            }
+        }
+    }
     map_self.set_pathfinding_cache_dirty( p );
     map_self.set_draw_points_cache_dirty();
 }
@@ -483,11 +500,13 @@ void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_b
 void ccb::domains::maps::kill_creature( map &map_self,  const tripoint_bub_ms &p,
                                         bool remove_corpse )
 {
-    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
-    Creature *tmp_critter = creatures != nullptr ? creatures->creature_at( map_self.get_abs( p ), true ) : nullptr;
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                        nullptr;
+    Creature *tmp_critter = creatures != nullptr ? creatures->creature_at( map_self.get_abs( p ),
+        true ) : nullptr;
     if( tmp_critter != nullptr ) {
         const ccb::sim::WorldRuntime *const rt = tmp_critter->world() != nullptr ? tmp_critter->world() :
-                                                 map_self.world();
+            map_self.world();
         const bool controlled = rt != nullptr && rt->controls() != nullptr ?
                                 rt->controls()->controlled( *tmp_critter ) :
                                 ( rt != nullptr && rt->primary_avatar() == tmp_critter );
@@ -495,7 +514,7 @@ void ccb::domains::maps::kill_creature( map &map_self,  const tripoint_bub_ms &p
             if( remove_corpse ) {
                 tmp_critter->suppress_corpse_and_death_message();
             }
-            tmp_critter->die( (&map_self), nullptr );
+            tmp_critter->die( ( &map_self ), nullptr );
         }
     }
 }
@@ -559,9 +578,10 @@ void ccb::domains::maps::translate( map &map_self,  const ter_id &from, const te
 
 
 //This function performs the translate function within a given radius of the player.
-void ccb::domains::maps::translate_radius( map &map_self,  const ter_id &from, const ter_id &to, float radi,
-                            const tripoint_bub_ms &p,
-                            const bool same_submap, const bool toggle_between )
+void ccb::domains::maps::translate_radius( map &map_self,  const ter_id &from, const ter_id &to,
+        float radi,
+        const tripoint_bub_ms &p,
+        const bool same_submap, const bool toggle_between )
 {
     if( from == to ) {
         debugmsg( "map::translate %s => %s", from.obj().name(), to.obj().name() );

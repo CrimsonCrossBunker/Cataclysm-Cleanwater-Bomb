@@ -580,6 +580,7 @@
     <ClInclude Include="..\src\domains\map\map_field.h" />
     <ClInclude Include="..\src\domains\map\map_field_internal.h" />
     <ClInclude Include="..\src\domains\map\map_fields_scent_ops.h" />
+    <ClInclude Include="..\src\domains\map\map_frontier_pregen.h" />
     <ClInclude Include="..\src\domains\map\map_helpers.h" />
     <ClInclude Include="..\src\domains\map\map_internal.h" />
     <ClInclude Include="..\src\domains\map\map_items_ops.h" />
@@ -1918,6 +1919,7 @@
     <ClCompile Include="..\src\domains\map\map_field_process.cpp" />
     <ClCompile Include="..\src\domains\map\map_fields_ops.cpp" />
     <ClCompile Include="..\src\domains\map\map_fields_scent.cpp" />
+    <ClCompile Include="..\src\domains\map\map_frontier_pregen.cpp" />
     <ClCompile Include="..\src\domains\map\map_furniture.cpp" />
     <ClCompile Include="..\src\domains\map\map_helpers.cpp" />
     <ClCompile Include="..\src\domains\map\map_helpers_core.cpp" />

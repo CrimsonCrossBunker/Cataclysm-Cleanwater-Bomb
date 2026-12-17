@@ -3,6 +3,7 @@
 #include "domains/character/player_session_state.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <exception>
@@ -143,7 +144,8 @@ bool prepare_source_dimension_for_shift( ccb::sim::WorldRuntime &wr,
     if( !npc_travellers.empty() ) {
         int traveller_count = npc_travellers.size();
         overmap &old_om = omb.get( project_to<coords::om>( player.pos_abs().xy() ) );
-        for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end(); ) {
+        for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end();
+           ) {
             // skip unloading a traveller
             bool skip = false;
             if( traveller_count > 0 ) {
@@ -491,6 +493,64 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
     // }
 }
 
+namespace
+{
+
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct UpdateMapProfiler {
+    double slow_ms = slow_turn_threshold_ms();
+    std::chrono::steady_clock::time_point started;
+    std::chrono::steady_clock::time_point stage_start;
+    double shift_ms = 0.0;
+    double entities_ms = 0.0;
+    double cache_ms = 0.0;
+    double spawn_ms = 0.0;
+    double om_seen_ms = 0.0;
+
+    UpdateMapProfiler() {
+        if( slow_ms > 0.0 ) {
+            started = std::chrono::steady_clock::now();
+            stage_start = started;
+        }
+    }
+    void mark( double &slot ) {
+        if( slow_ms > 0.0 ) {
+            const auto now = std::chrono::steady_clock::now();
+            slot += std::chrono::duration<double, std::milli>( now - stage_start ).count();
+            stage_start = now;
+        }
+    }
+    ~UpdateMapProfiler() {
+        if( slow_ms <= 0.0 ) {
+            return;
+        }
+        const double total_ms = std::chrono::duration<double, std::milli>(
+                                    std::chrono::steady_clock::now() - started ).count();
+        if( total_ms < slow_ms ) {
+            return;
+        }
+        DebugLog( D_WARNING, D_MAIN )
+                << "slow update_map_detail: total_ms=" << total_ms
+                << " shift_ms=" << shift_ms
+                << " entities_ms=" << entities_ms
+                << " cache_ms=" << cache_ms
+                << " spawn_ms=" << spawn_ms
+                << " om_seen_ms=" << om_seen_ms;
+    }
+};
+
+} // namespace
+
 namespace ccb::domains::game
 {
 
@@ -554,9 +614,11 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     }
 
     // this handles loading/unloading submaps that have scrolled on or off the viewport
+    UpdateMapProfiler prof;
     const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
     const bool has_regions = hooks != nullptr && hooks->has_regions( wr ) && here.is_reality_bubble();
     shift_map_submaps( wr, here, hooks, shift );
+    prof.mark( prof.shift_ms );
 
     // Shift monsters
     shift_monsters( wr, { shift, 0 } );
@@ -564,13 +626,14 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     ccb::domains::character::shift_destination( sw.u,  -shift_ms );
 
     // Shift NPCs
-    for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end(); ) {
+    for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end();
+       ) {
         npc &actor = **it;
         if( has_regions ) {
             const tripoint_abs_sm sm_pos = actor.pos_abs_sm();
             if( map *const owner = hooks->loaded_map_at_sm(
-                    wr, here,
-                    ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) ) {
+                                       wr, here,
+                                       ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) ) {
                 actor.update_ai_map_origin( *owner );
                 ++it;
                 continue;
@@ -603,12 +666,14 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     // Check for overmap saved npcs that should now come into view.
     // Put those in the active list.
     load_npcs( wr );
+    prof.mark( prof.entities_ms );
 
     // Make sure map cache is consistent since it may have shifted.
     for( int zlev = here.min_z(); zlev <= here.max_z(); ++zlev ) {
         here.invalidate_map_cache( zlev );
     }
     ccb::domains::maps::build_map_cache( here,  here.get_abs_sub().z() );
+    prof.mark( prof.cache_ms );
 
     // Spawn monsters if appropriate
     // This call will generate new monsters in addition to loading, so it's placed after NPC loading
@@ -622,9 +687,11 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     } else {
         here.spawn_monsters( false, false, nullptr ); // Static monsters
     }
+    prof.mark( prof.spawn_ms );
 
     // Update what parts of the world map we can see
     update_overmap_seen( wr );
+    prof.mark( prof.om_seen_ms );
 
     return shift;
 }
@@ -633,7 +700,8 @@ void update_overmap_seen( ccb::sim::WorldRuntime &wr )
 {
     const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const tripoint_abs_omt ompos = sw.u.pos_abs_omt();
-    const int dist = ccb::domains::character::overmap_modified_sight_range( sw.u,  light_level( wr, sw.u.posz() ) );
+    const int dist = ccb::domains::character::overmap_modified_sight_range( sw.u,  light_level( wr,
+        sw.u.posz() ) );
     const int dist_squared = dist * dist;
     overmapbuffer &omb = *wr.overmaps();
     // We can always see where we're standing

@@ -4,6 +4,8 @@
 #include "sim/world/choice_session.h"
 
 #include <array>
+#include <chrono>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <vector>
@@ -156,16 +158,17 @@ void autopulp_or_butcher( Character &u )
         AUTO_WHO who;
     };
     static constexpr std::array<auto_mode, 9> modes = { {
-        { "butcher", AUTO_AREA::CENTER, AUTO_TYPE::BUTCHER_QUICK, AUTO_WHO::ALL },
-        { "pulp", AUTO_AREA::CENTER, AUTO_TYPE::PULP, AUTO_WHO::ALL },
-        { "pulp_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP, AUTO_WHO::ALL },
-        { "pulp_zombie_only", AUTO_AREA::CENTER, AUTO_TYPE::PULP, AUTO_WHO::ZOMBIES },
-        { "pulp_adjacent_zombie_only", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP, AUTO_WHO::ZOMBIES },
-        { "pulp_or_dismember", AUTO_AREA::CENTER, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ALL },
-        { "pulp_or_dismember_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ALL },
-        { "pulp_or_dismember_zombies_only", AUTO_AREA::CENTER, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ZOMBIES },
-        { "pulp_or_dismember_zombies_only_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ZOMBIES },
-    } };
+            { "butcher", AUTO_AREA::CENTER, AUTO_TYPE::BUTCHER_QUICK, AUTO_WHO::ALL },
+            { "pulp", AUTO_AREA::CENTER, AUTO_TYPE::PULP, AUTO_WHO::ALL },
+            { "pulp_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP, AUTO_WHO::ALL },
+            { "pulp_zombie_only", AUTO_AREA::CENTER, AUTO_TYPE::PULP, AUTO_WHO::ZOMBIES },
+            { "pulp_adjacent_zombie_only", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP, AUTO_WHO::ZOMBIES },
+            { "pulp_or_dismember", AUTO_AREA::CENTER, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ALL },
+            { "pulp_or_dismember_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ALL },
+            { "pulp_or_dismember_zombies_only", AUTO_AREA::CENTER, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ZOMBIES },
+            { "pulp_or_dismember_zombies_only_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ZOMBIES },
+        }
+    };
 
     map &here = world->active_map_context() != nullptr ? world->current_map() : *world->primary_map();
     AUTO_AREA area{};
@@ -199,7 +202,8 @@ void autopulp_or_butcher( Character &u )
             if( !ccb::domains::items::can_revive( it ) ) {
                 continue;
             }
-            if( who == AUTO_WHO::ZOMBIES && !ccb::domains::items::get_mtype( it )->has_flag( mon_flag_REVIVES ) ) {
+            if( who == AUTO_WHO::ZOMBIES &&
+                !ccb::domains::items::get_mtype( it )->has_flag( mon_flag_REVIVES ) ) {
                 continue;
             }
             corpses.emplace_back( map_cursor( here, pos ), &it );
@@ -261,13 +265,15 @@ bool apply_sharp_terrain_hazard( map &here, Character &who, const tripoint_bub_m
         who.has_flag( json_flag_ALL_TERRAIN_NAVIGATION ) ||
         ccb::sim::random::ratio( who.world(), 1 + who.get_dex() / 2.0, 40 ) ||
         who.body_state().in_vehicle || here.veh_at( dest_loc ) ||
-        ( who.has_proficiency( proficiency_prof_parkour ) && !ccb::sim::random::chance( who.world(), 4 ) ) ||
+        ( who.has_proficiency( proficiency_prof_parkour ) &&
+          !ccb::sim::random::chance( who.world(), 4 ) ) ||
         ( who.has_trait( trait_THICKSKIN ) && ccb::sim::random::chance( who.world(), 8 ) ) ) {
         return still_at_origin();
     }
     const int sharp_damage = ccb::sim::random::range( who.world(), 1, 10 );
     if( who.is_mounted() ) {
-        if( who.body_state().mounted_creature->get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage &&
+        if( who.body_state().mounted_creature->get_armor_type( damage_cut,
+                bodypart_id( "torso" ) ) < sharp_damage &&
             who.body_state().mounted_creature->get_hp() > sharp_damage ) {
             who.add_msg_if_player( _( "Your %s gets cut!" ), who.body_state().mounted_creature->get_name() );
             who.body_state().mounted_creature->apply_damage( nullptr, bodypart_id( "torso" ), sharp_damage );
@@ -276,7 +282,8 @@ bool apply_sharp_terrain_hazard( map &here, Character &who, const tripoint_bub_m
     }
     if( who.get_hp() > sharp_damage ) {
         const bodypart_id bp = who.get_random_body_part();
-        if( who.deal_damage( nullptr, bp, damage_instance( damage_cut, sharp_damage ) ).total_damage() > 0 ) {
+        if( who.deal_damage( nullptr, bp, damage_instance( damage_cut,
+                sharp_damage ) ).total_damage() > 0 ) {
             if( !still_at_origin() ) {
                 return false;
             }
@@ -317,7 +324,8 @@ bool apply_destination_markings_and_hazards( map &here, Character &who,
     }
     if( ccb::domains::maps::has_graffiti_at( here, dest_loc ) ) {
         if( !who.has_trait( trait_ILLITERATE ) ) {
-            who.add_msg_if_player( m_info, _( "Written here: %s" ), ccb::domains::maps::graffiti_at( here, dest_loc ) );
+            who.add_msg_if_player( m_info, _( "Written here: %s" ), ccb::domains::maps::graffiti_at( here,
+                    dest_loc ) );
         } else {
             who.add_msg_if_player( m_info, _( "Something is written here, but you are unable to read it." ) );
         }
@@ -588,6 +596,65 @@ bool apply_post_place_effects( const ccb::sim::WorldRuntime &wr, map &here, Char
     return true;
 }
 
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct PlaceStepProfiler {
+    double slow_ms = slow_turn_threshold_ms();
+    std::chrono::steady_clock::time_point started;
+    std::chrono::steady_clock::time_point stage_start;
+    double pre_ms = 0.0;
+    double setpos_ms = 0.0;
+    double update_map_ms = 0.0;
+    double auto_ms = 0.0;
+    double post_place_ms = 0.0;
+    bool shifted = false;
+
+    PlaceStepProfiler() {
+        if( slow_ms > 0.0 ) {
+            started = std::chrono::steady_clock::now();
+            stage_start = started;
+        }
+    }
+    void mark( double &slot ) {
+        if( slow_ms > 0.0 ) {
+            const auto now = std::chrono::steady_clock::now();
+            slot += std::chrono::duration<double, std::milli>( now - stage_start ).count();
+            stage_start = now;
+        }
+    }
+    ~PlaceStepProfiler() {
+        if( slow_ms <= 0.0 ) {
+            return;
+        }
+        const double total_ms = std::chrono::duration<double, std::milli>(
+                                    std::chrono::steady_clock::now() - started ).count();
+        if( total_ms < slow_ms ) {
+            return;
+        }
+        if( pre_ms == 0.0 && setpos_ms == 0.0 && update_map_ms == 0.0 &&
+            auto_ms == 0.0 && post_place_ms == 0.0 ) {
+            pre_ms = total_ms;
+        }
+        DebugLog( D_WARNING, D_MAIN )
+                << "slow place_detail: total_ms=" << total_ms
+                << " shifted=" << shifted
+                << " pre_ms=" << pre_ms
+                << " setpos_ms=" << setpos_ms
+                << " update_map_ms=" << update_map_ms
+                << " auto_ms=" << auto_ms
+                << " post_place_ms=" << post_place_ms;
+    }
+};
+
 } // namespace
 
 namespace ccb::domains::game
@@ -601,6 +668,7 @@ point_rel_sm place_player( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &de
 point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
                               const tripoint_bub_ms &dest_loc, bool quick )
 {
+    PlaceStepProfiler prof;
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     map &here = wr.current_map();
     const character_action_guard lifetime( who );
@@ -625,7 +693,8 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
             return point_rel_sm::zero;
         }
     }
-    if( !apply_destination_markings_and_hazards( here, who, dest_loc, vp1, lifetime, original_position ) ) {
+    if( !apply_destination_markings_and_hazards( here, who, dest_loc, vp1, lifetime,
+            original_position ) ) {
         return point_rel_sm::zero;
     }
     if( !displace_monster_at_dest( wr, here, who, dest_loc ) ||
@@ -651,6 +720,7 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
                               here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, dest_loc ) || vp1 ) ) {
         ccb::domains::character::stop_hauling( who );
     }
+    prof.mark( prof.pre_ms );
     who.setpos( here, dest_loc );
     if( !lifetime ) {
         return point_rel_sm::zero;
@@ -664,8 +734,11 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
+    prof.mark( prof.setpos_ms );
     const point_rel_sm submap_shift = &who == &sw.u ?
                                       update_map( wr, who, z_level_changed ) : point_rel_sm::zero;
+    prof.shifted = submap_shift != point_rel_sm::zero;
+    prof.mark( prof.update_map_ms );
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
@@ -688,9 +761,12 @@ point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
           options_manager::get_option<bool>( wr.options(), "AUTO_PICKUP_ADJACENT" ) ) ) {
         Pickup::autopickup( wr, who.pos_bub() );
     }
-    if( !lifetime || !apply_post_place_effects( wr, here, who, lifetime, quick, was_in_control_same_pos ) ) {
+    prof.mark( prof.auto_ms );
+    if( !lifetime ||
+        !apply_post_place_effects( wr, here, who, lifetime, quick, was_in_control_same_pos ) ) {
         return point_rel_sm::zero;
     }
+    prof.mark( prof.post_place_ms );
     return submap_shift;
 }
 
@@ -763,7 +839,8 @@ void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &o
             here.ter_set( player_pos, ter_t_rock_floor.id() );
         }
         if( debug_landing ) {
-            if( const shared_ptr_fast<monster> blocker = sw.critter_tracker->find( here.get_abs( player_pos ) ) ) {
+            if( const shared_ptr_fast<monster> blocker = sw.critter_tracker->find( here.get_abs(
+                    player_pos ) ) ) {
                 remove_zombie( wr, *blocker );
             }
         }

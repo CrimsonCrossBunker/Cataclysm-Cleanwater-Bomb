@@ -49,6 +49,8 @@
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/smooth_camera.h"
+#include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/sprite_command_frame.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
 
@@ -289,6 +291,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
 
     o = is_isometric() ? center.xy().raw() : center.xy().raw() - point( POSX, POSY );
     op = dest;
+    apply_smooth_terrain_camera( here.get_abs( center ), width, height, dest );
     const point s = get_window_base_tile_counts( point( width, height ) );
     screentile_width = s.x;
     screentile_height = s.y;
@@ -309,7 +312,8 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     point screen_min = min_visible;
     point screen_max = max_visible;
     setup_draw_viewport_and_memory( center, width, height, z_any_tile_range, min_visible,
-                                    max_visible, screen_min, screen_max, underwater_view );
+                                    max_visible, screen_min, screen_max, underwater_view,
+                                    op - dest );
 
     auto vision_cache = ccb::domains::character::get_vision_modes( you );
     nv_goggles_activated = vision_cache[NV_GOGGLES];
@@ -331,9 +335,9 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     populate_creature_sets( m_creature_positions, m_creature_columns );
 
     const half_open_rectangle<point> light_fill_area = smooth_lighting::lightmap_fill_area(
-                min_visible, max_visible, screen_min, screen_max );
+            min_visible, max_visible, screen_min, screen_max );
     const bool lit_this_frame = begin_smooth_lighting( cache, light_fill_area, draw_min_z,
-                                center.z() );
+        center.z() );
     on_out_of_scope end_smooth_lighting( [this, lit_this_frame]() {
         smooth_lighting_active = false;
         lit_ground_dy = 0;
@@ -365,10 +369,59 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     }
 }
 
+void cata_tiles::apply_smooth_terrain_camera(
+    const tripoint_abs_ms &center_abs, const int width, const int height, const point &dest )
+{
+    ( void )dest;
+    if( !tileset_ptr ) {
+        return;
+    }
+    const int base_tw = tileset_ptr->get_tile_width();
+    const int base_th = tileset_ptr->get_tile_height();
+    const int pixelscale = tileset_ptr->get_tile_pixelscale();
+    const smooth_zoom_step zoom_step = advance_smooth_terrain_zoom( base_tw, base_th, pixelscale );
+    if( zoom_step.just_finished ) {
+        set_draw_scale( zoom_step.target_scale );
+        if( g ) {
+            g->mark_main_ui_adaptor_resize();
+            g->invalidate_main_ui_adaptor();
+        }
+    } else if( zoom_step.animating ) {
+        set_draw_scale_exact( zoom_step.scale );
+    }
+
+    if( zoom_step.animating || zoom_step.just_finished ) {
+        const bool iso = is_isometric();
+        const int final_tw = std::max( 1, base_tw * pixelscale * zoom_step.target_scale / 16 );
+        const int final_th = std::max( 1, base_th * pixelscale * zoom_step.target_scale / 16 );
+        const point cur_s = get_window_base_tile_counts( point( width, height ) );
+        const point final_s = get_window_base_tile_counts(
+                                  point( width, height ), point( final_tw, final_th ), iso );
+        const point cur_c = iso
+                            ? point( divide_round_down( ( cur_s.x / 2 - 1 ) * tile_width, 2 ) + tile_width / 2,
+                                     divide_round_down( ( cur_s.y / 2 + 1 ) * tile_width, 4 ) - tile_height / 2 )
+                            : point( POSX * tile_width + tile_width / 2, POSY * tile_height + tile_height / 2 );
+        const int final_posx = ( width / std::max( 1, final_tw ) ) / 2;
+        const int final_posy = ( height / std::max( 1, final_th ) ) / 2;
+        const point final_c = iso
+                              ? point( divide_round_down( ( final_s.x / 2 - 1 ) * final_tw, 2 ) + final_tw / 2,
+                                       divide_round_down( ( final_s.y / 2 + 1 ) * final_tw, 4 ) - final_th / 2 )
+                              : point( final_posx * final_tw + final_tw / 2, final_posy * final_th + final_th / 2 );
+        if( zoom_step.animating ) {
+            op += compute_smooth_terrain_zoom_center_offset( zoom_step, cur_c, final_c );
+        } else {
+            op += final_c - cur_c;
+        }
+    }
+    op += advance_smooth_terrain_pan( center_abs, tile_width, tile_height, is_isometric() );
+    smooth_entities_begin_frame( smooth_terrain_last_frame_info(),
+                                 tile_width, tile_height, is_isometric() );
+}
+
 void cata_tiles::setup_draw_viewport_and_memory( const tripoint_bub_ms &center,
         const int width, const int height, std::vector<half_open_rectangle<point>> &z_any_tile_range,
         const point &min_visible, const point &max_visible,
-        point &screen_min, point &screen_max, const bool underwater_view )
+        point &screen_min, point &screen_max, const bool underwater_view, const point &op_shift )
 {
     map &here = get_map();
     avatar &you = get_avatar();
@@ -376,6 +429,19 @@ void cata_tiles::setup_draw_viewport_and_memory( const tripoint_bub_ms &center,
     z_any_tile_range.resize( num_ranges );
     for( int z = 0; z < num_ranges; ++z ) {
         z_any_tile_range[z] = get_window_any_tile_range( { width, height }, -z );
+    }
+    const bool smooth_enabled = !test_mode && get_option<bool>( "ANIMATIONS" ) &&
+                                ( get_option<bool>( "SMOOTH_CAMERA" ) || get_option<bool>( "SMOOTH_ZOOM" ) ||
+                                  get_option<bool>( "SMOOTH_ENTITIES" ) );
+    point min_pad;
+    point max_pad;
+    compute_camera_overscan_pad( op_shift, tile_width, tile_height, is_isometric(),
+                                 smooth_enabled, 64, min_pad, max_pad );
+    if( min_pad != point::zero || max_pad != point::zero ) {
+        for( half_open_rectangle<point> &range : z_any_tile_range ) {
+            range.p_min -= min_pad;
+            range.p_max += max_pad;
+        }
     }
     const half_open_rectangle<point> &top_any_tile_range = z_any_tile_range.front();
     const half_open_rectangle<point> &bottom_any_tile_range = z_any_tile_range.back();
@@ -445,8 +511,8 @@ void cata_tiles::setup_draw_viewport_and_memory( const tripoint_bub_ms &center,
         g->displaying_visibility_creature ) {
         const Creature *creature = g->displaying_visibility_creature;
         if( g->get_creature_if( [creature]( const Creature & c ) {
-        return creature == &c;
-    } ) == nullptr ) {
+            return creature == &c;
+        } ) == nullptr ) {
             g->displaying_visibility_creature = nullptr;
         }
     }
@@ -564,7 +630,7 @@ void cata_tiles::rebuild_draw_cache_column( map &here, avatar &you,
                              np.x() < min_visible.x || np.x() > max_visible.x;
             invisible[1 + i] = out ||
                                would_apply_vision_effects( ccb::domains::maps::get_visibility(
-                                           here, ch2.visibility_cache[np.x()][np.y()], cache ) );
+                                       here, ch2.visibility_cache[np.x()][np.y()], cache ) );
         }
 
         tile_render_info entry{ tile_render_info::tile_view_data{ pos },
