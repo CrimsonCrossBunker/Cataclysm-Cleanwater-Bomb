@@ -16,10 +16,12 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/worldgen/omdata.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/render3d/render3d_far_sidecar.h"
 #include "legacy_frontends/render3d/render3d_math_geometry.h"
 #include "legacy_frontends/render3d/render3d_scene_uploads.h"
+#include "sim/world/world_runtime.h"
 
 namespace render3d::detail
 {
@@ -226,7 +228,14 @@ void generate_far_omt_column( far_terrain_store &st, const map &here,
                               const tripoint_abs_omt &om_addr,
                               std::unordered_set<tripoint_abs_omt> &dirty_columns )
 {
-    smallmap tmp_map;
+    ccb::sim::WorldRuntime *runtime = here.world();
+    if( runtime == nullptr && g ) {
+        runtime = &g->runtime();
+    }
+    if( runtime == nullptr || runtime->active_map_context() == nullptr ) {
+        return;
+    }
+    smallmap tmp_map( runtime );
     {
         swap_map swap( *tmp_map.cast_to_map() );
         tmp_map.main_cleanup_override( false );

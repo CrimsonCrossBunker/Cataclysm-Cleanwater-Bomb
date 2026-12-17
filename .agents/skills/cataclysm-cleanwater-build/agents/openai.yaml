@@ -1,0 +1,4 @@
+interface:
+  display_name: "CCB Build"
+  short_description: "Build, package, or localize CCB on request"
+  default_prompt: "Use $cataclysm-cleanwater-build when the user asks to build, package, localize, or fix build failures in CCB."

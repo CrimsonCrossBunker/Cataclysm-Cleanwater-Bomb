@@ -178,6 +178,9 @@ namespace
 #endif
 [[noreturn]] void close_game( int exit_status )
 {
+#if !defined(_WIN32)
+    std::signal( SIGINT, SIG_DFL );
+#endif
     if( g ) {
         cata_mp::mp_on_world_exit();
     }
@@ -1068,6 +1071,9 @@ void install_signal_handlers()
     sigemptyset( &sigIntHandler.sa_mask );
     sigIntHandler.sa_flags = 0;
     sigaction( SIGINT, &sigIntHandler, nullptr );
+    std::atexit( []() {
+        std::signal( SIGINT, SIG_DFL );
+    } );
 #endif
 }
 

@@ -16,30 +16,35 @@ class monster_friendliness
             : revision_sink_( revision_sink ) {}
         monster_friendliness( const monster_friendliness &other ) noexcept
             : value_( other.value_ ) {}
+        monster_friendliness( monster_friendliness &&other ) noexcept
+            : value_( other.value_ ) {}
         // NOLINTNEXTLINE(google-explicit-constructor)
-        operator int() const {
+        operator int() const noexcept {
             return value_;
         }
         void bind_revision_sink( std::uint64_t *revision_sink ) noexcept {
             revision_sink_ = revision_sink;
         }
-        monster_friendliness &operator=( int value ) {
+        monster_friendliness &operator=( int value ) noexcept {
             if( ( value_ == 0 ) != ( value == 0 ) && revision_sink_ != nullptr ) {
                 ++( *revision_sink_ );
             }
             value_ = value;
             return *this;
         }
-        monster_friendliness &operator=( const monster_friendliness &other ) {
+        monster_friendliness &operator=( const monster_friendliness &other ) noexcept {
             return *this = other.value_;
         }
-        monster_friendliness &operator+=( int value ) {
+        monster_friendliness &operator=( monster_friendliness &&other ) noexcept {
+            return *this = other.value_;
+        }
+        monster_friendliness &operator+=( int value ) noexcept {
             return *this = value_ + value;
         }
-        monster_friendliness &operator--() {
+        monster_friendliness &operator--() noexcept {
             return *this = value_ - 1;
         }
-        int operator--( int ) {
+        int operator--( int ) noexcept {
             const int previous = value_;
             --*this;
             return previous;
@@ -55,19 +60,24 @@ class monster_faction : public mfaction_id
         monster_faction() = default;
         explicit monster_faction( std::uint64_t *revision_sink ) noexcept
             : revision_sink_( revision_sink ) {}
-        monster_faction( const monster_faction &other )
+        monster_faction( const monster_faction &other ) noexcept
+            : mfaction_id( static_cast<const mfaction_id &>( other ) ) {}
+        monster_faction( monster_faction &&other ) noexcept
             : mfaction_id( static_cast<const mfaction_id &>( other ) ) {}
         void bind_revision_sink( std::uint64_t *revision_sink ) noexcept {
             revision_sink_ = revision_sink;
         }
-        monster_faction &operator=( const mfaction_id &value ) {
+        monster_faction &operator=( const mfaction_id &value ) noexcept {
             if( static_cast<const mfaction_id &>( *this ) != value && revision_sink_ != nullptr ) {
                 ++( *revision_sink_ );
             }
             mfaction_id::operator=( value );
             return *this;
         }
-        monster_faction &operator=( const monster_faction &other ) {
+        monster_faction &operator=( const monster_faction &other ) noexcept {
+            return *this = static_cast<const mfaction_id &>( other );
+        }
+        monster_faction &operator=( monster_faction &&other ) noexcept {
             return *this = static_cast<const mfaction_id &>( other );
         }
     private:

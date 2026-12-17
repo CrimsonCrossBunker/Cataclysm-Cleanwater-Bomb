@@ -1,6 +1,9 @@
 # Ignore all dotfiles and dot-directories at the repo root by default,
 # then explicitly keep the ones that are part of the tree.
 /.*
+!/.agents/
+!/.agents/skills/
+!/.agents/skills/**
 !/.astylerc
 !/.clang-tidy
 !/.cmake-format.yml

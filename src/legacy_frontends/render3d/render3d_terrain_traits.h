@@ -40,7 +40,6 @@ bool building_wall_assembly( const ter_t &t );
 bool flat_utility_terrain( const ter_t &t, int z );
 bool upright_equipment_terrain( const ter_t &t );
 bool skip_untextured_terrain_surface( const ter_t &t );
-terrain_class make_terrain_class( const ter_t &t );
 const terrain_class &terrain_class_of( const ter_t &t );
 bool flat_furniture( const furn_t &f );
 bool wants_layered_face( const map_data_common_t &d );

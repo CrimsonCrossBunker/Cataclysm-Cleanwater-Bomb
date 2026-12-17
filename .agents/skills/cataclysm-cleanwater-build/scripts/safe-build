@@ -1,0 +1,228 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -eq 0 ]; then
+  echo "Usage: $0 <make|cmake|gradle|command> [args...]" >&2
+  exit 2
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MEM_GATE="$SCRIPT_DIR/mem-gate"
+
+MEM_AVAIL_MIB=$(awk '/MemAvailable:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 8192)
+NPROC=$(nproc 2>/dev/null || echo 4)
+
+DEFAULT_MAX=$(( NPROC * 3 / 4 ))
+[ "$DEFAULT_MAX" -gt $(( NPROC - 2 )) ] && DEFAULT_MAX=$(( NPROC - 2 ))
+[ "$DEFAULT_MAX" -lt 2 ] && DEFAULT_MAX=2
+MAX_JOBS="${CCB_MAX_JOBS:-$DEFAULT_MAX}"
+LOAD_LIMIT="${CCB_LOAD_LIMIT:-$(( NPROC > 1 ? NPROC - 1 : 1 ))}"
+
+CARGO_J=$(( (MEM_AVAIL_MIB - 3072) / 1536 ))
+[ "$CARGO_J" -lt 1 ] && CARGO_J=1
+[ "$CARGO_J" -gt "$MAX_JOBS" ] && CARGO_J="$MAX_JOBS"
+
+export CCACHE_PREFIX="$MEM_GATE"
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$CARGO_J}"
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-$MAX_JOBS}"
+export CCB_SAFE_JOBS="$MAX_JOBS"
+export CCB_SAFE_LOAD="$LOAD_LIMIT"
+
+CMD="$1"
+BASE_CMD="$(basename "$CMD")"
+
+derive_lock_key() {
+  local cwd_real
+  cwd_real=$(realpath -m "$(pwd)")
+  if [ "$BASE_CMD" = "cmake" ] && [ "${2:-}" = "--build" ]; then
+    local args=("${@:3}")
+    local i=0
+    local n=${#args[@]}
+    local build_dir=""
+    while [ "$i" -lt "$n" ]; do
+      local a="${args[$i]}"
+      case "$a" in
+        --preset)
+          if [ $((i + 1)) -lt "$n" ]; then
+            printf '%s::preset::%s\n' "$cwd_real" "${args[$((i + 1))]}"
+            return 0
+          fi
+          ;;
+        --preset=*)
+          printf '%s::preset::%s\n' "$cwd_real" "${a#--preset=}"
+          return 0
+          ;;
+        -t|--target|--config|-C)
+          i=$((i + 2))
+          continue
+          ;;
+        -j|--parallel)
+          if [ $((i + 1)) -lt "$n" ] && [[ "${args[$((i + 1))]}" =~ ^[0-9]+$ ]]; then
+            i=$((i + 2))
+          else
+            i=$((i + 1))
+          fi
+          continue
+          ;;
+        -*)
+          ;;
+        *)
+          if [ -z "$build_dir" ]; then
+            build_dir="$a"
+          fi
+          ;;
+      esac
+      i=$((i + 1))
+    done
+    if [ -n "$build_dir" ]; then
+      realpath -m "$build_dir"
+    else
+      printf '%s\n' "$cwd_real"
+    fi
+    return 0
+  elif [ "$BASE_CMD" = "make" ]; then
+    local args=("${@:2}")
+    local i=0
+    local n=${#args[@]}
+    local make_dir=""
+    while [ "$i" -lt "$n" ]; do
+      local a="${args[$i]}"
+      case "$a" in
+        -C|--directory)
+          if [ $((i + 1)) -lt "$n" ]; then
+            make_dir="${args[$((i + 1))]}"
+            i=$((i + 2))
+            continue
+          fi
+          ;;
+        -C*)
+          make_dir="${a#-C}"
+          ;;
+        --directory=*)
+          make_dir="${a#--directory=}"
+          ;;
+      esac
+      i=$((i + 1))
+    done
+    if [ -n "$make_dir" ]; then
+      realpath -m "$make_dir"
+    else
+      printf '%s\n' "$cwd_real"
+    fi
+    return 0
+  fi
+  printf '%s\n' "$cwd_real"
+}
+
+LOCK_STATE="off"
+if [ "${CCB_BUILD_LOCK_DISABLE:-0}" != "1" ]; then
+  LOCK_KEY=$(derive_lock_key "$@")
+  STATE_DIR="${CCB_MEM_GATE_DIR:-/tmp/ccb-mem-gate-$(id -u)}"
+  mkdir -p "$STATE_DIR"
+  chmod 700 "$STATE_DIR" 2>/dev/null || true
+  LOCK_HASH=$(printf '%s' "$LOCK_KEY" | sha256sum | awk '{print substr($1,1,16)}')
+  BUILD_LOCK="$STATE_DIR/build-dir-${LOCK_HASH}.lock"
+
+  exec 9<>"$BUILD_LOCK"
+  if ! flock -n 9; then
+    HOLDER=$(tr '\n' ' ' <"$BUILD_LOCK" 2>/dev/null | sed 's/  */ /g; s/^ *//; s/ *$//' || true)
+    if [ "${CCB_BUILD_LOCK_WAIT:-0}" = "1" ]; then
+      echo "[safe-build] Waiting for active build on '${LOCK_KEY}' (${HOLDER:-unknown holder})..." >&2
+      flock 9
+    else
+      echo "[safe-build] ERROR: another build is already active for '${LOCK_KEY}' (${HOLDER:-unknown holder}). Refusing duplicate concurrent build (set CCB_BUILD_LOCK_WAIT=1 to queue)." >&2
+      exec 9>&-
+      exit 75
+    fi
+  fi
+  printf 'pid=%s cwd=%s cmd=%s\n' "$$" "$(pwd)" "$*" >"$BUILD_LOCK" 2>/dev/null || true
+  LOCK_STATE="on"
+fi
+
+LLD_STATE="off"
+if [ "${CCB_USE_LLD:-1}" != "0" ] && command -v ld.lld >/dev/null 2>&1 && { [ "$BASE_CMD" = "make" ] || [ "$BASE_CMD" = "cmake" ]; }; then
+  case " ${LDFLAGS:-} $* " in
+    *-fuse-ld=*) ;;
+    *)
+      export LDFLAGS="-fuse-ld=lld${LDFLAGS:+ $LDFLAGS}"
+      LLD_STATE="on"
+      ;;
+  esac
+fi
+
+if [ "$BASE_CMD" = "make" ]; then
+  HAS_J=0
+  for a in "${@:2}"; do
+    case "$a" in
+      -j|-j*) HAS_J=1; break ;;
+    esac
+  done
+  if [ "$HAS_J" -eq 0 ]; then
+    set -- "$CMD" "-j$MAX_JOBS" "-l$LOAD_LIMIT" "${@:2}"
+  fi
+elif [ "$BASE_CMD" = "cmake" ] && [ "${2:-}" = "--build" ]; then
+  HAS_PAR=0
+  for a in "${@:3}"; do
+    case "$a" in
+      --parallel|--parallel=*|-j|-j*) HAS_PAR=1; break ;;
+    esac
+  done
+  if [ "$HAS_PAR" -eq 0 ]; then
+    set -- "$CMD" "--build" "${@:3}" "--parallel" "$MAX_JOBS"
+  fi
+fi
+
+# Prefer sacrificing build workers over IDE/desktop if memory is ever exhausted.
+printf '800\n' >/proc/self/oom_score_adj 2>/dev/null || true
+
+PRIO_PREFIX=()
+command -v nice >/dev/null 2>&1 && PRIO_PREFIX+=(nice -n 15)
+command -v ionice >/dev/null 2>&1 && PRIO_PREFIX+=(ionice -c 3)
+
+CGROUP_STATE="none"
+if command -v systemd-run >/dev/null 2>&1 && \
+   systemd-run --user --scope --quiet \
+     -p MemoryHigh=75% -p MemoryMax=85% \
+     -p CPUWeight=20 -p IOWeight=10 \
+     -p OOMPolicy=continue true 2>/dev/null; then
+  CGROUP_STATE="systemd"
+fi
+
+echo "[safe-build] MemAvailable=${MEM_AVAIL_MIB}MiB MAX_JOBS=${MAX_JOBS} LOAD=${LOAD_LIMIT} CARGO_JOBS=${CARGO_BUILD_JOBS} cgroup=${CGROUP_STATE} lld=${LLD_STATE} lock=${LOCK_STATE}" >&2
+
+CHILD_PID=0
+forward_signal() {
+  local sig="$1"
+  if [ "$CHILD_PID" -gt 0 ] 2>/dev/null; then
+    kill "-$sig" "$CHILD_PID" 2>/dev/null || true
+  fi
+}
+trap 'forward_signal INT' INT
+trap 'forward_signal TERM' TERM
+trap 'forward_signal HUP' HUP
+
+if [ "$CGROUP_STATE" = "systemd" ]; then
+  systemd-run --user --scope --quiet \
+    -p MemoryHigh=75% -p MemoryMax=85% \
+    -p CPUWeight=20 -p IOWeight=10 \
+    -p OOMPolicy=continue -- "${PRIO_PREFIX[@]}" "$@" 9>&- &
+  CHILD_PID=$!
+else
+  "${PRIO_PREFIX[@]}" "$@" 9>&- &
+  CHILD_PID=$!
+fi
+
+RC=0
+while :; do
+  if wait "$CHILD_PID"; then
+    RC=0
+    break
+  else
+    RC=$?
+    if kill -0 "$CHILD_PID" 2>/dev/null; then
+      continue
+    fi
+    break
+  fi
+done
+exit "$RC"
