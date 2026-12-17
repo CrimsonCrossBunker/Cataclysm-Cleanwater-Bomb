@@ -112,13 +112,27 @@ my_mod/
 
 An optional root-level `mod.lua` may return `ccb.ModDefinition { ... }` for
 explicit metadata and dependencies. The directory name and `main.lua` are the
-defaults. `content/`, `runtime/`, `lib/`, and `tests/` are author choices;
-templates may recommend them but the loader never requires them. A Platform
-Mod does not require a `lua/` directory, `manifest.json`, `modinfo.json`, or
-JSON/EOC author files.
+defaults. A legacy Mod may declare `lua_entry` in its `MOD_INFO` to opt into the
+same Platform entry loading with a root-relative Lua path, for example
+`"lua_entry": "lua/main.lua"`. The explicit entry is used when the Mod has no
+root-level `main.lua` or `mod.lua`.
+
+`ordered_data_files` controls whether ordered `.data.lua` files are loaded;
+`lua_entry` only selects the runtime entry. They can be used independently.
+The explicit path is checked as a regular file inside the Mod root. It is not
+resolved relative to a `MOD_INFO` `path` data directory.
+
+`content/`, `runtime/`, `lib/`, and `tests/` are author choices; templates may
+recommend them but the loader never requires them. A Platform Mod does not
+require a `lua/` directory, `manifest.json`, `modinfo.json`, or JSON/EOC author
+files.
 
 最小 Mod 只需要根目录的 `main.lua`。可选的根目录 `mod.lua` 可以返回
 `ccb.ModDefinition { ... }`，用于显式元数据和依赖；目录名和 `main.lua` 是默认值。
+使用 `MOD_INFO` 的 Mod 可以分别配置 `ordered_data_files` 和 `lua_entry`：前者控制有序
+`.data.lua` 数据，后者只选择运行时入口。`lua_entry` 必须是 Mod 根目录内的普通文件，路径不
+相对于 `MOD_INFO` 的 `path` 数据目录解析。只有根目录没有 `main.lua` 或 `mod.lua` 时才使用
+显式入口。
 `content/`、`runtime/`、`lib/`、`tests/` 只是作者的组织选择，模板可以推荐但加载器不
 强制。Platform Mod 不需要 `lua/`、`manifest.json`、`modinfo.json` 或 JSON/EOC 作者文件。
 
