@@ -66,7 +66,7 @@ bool map::has_wall_surface( const tripoint_bub_ms &p ) const
         const bool flat = std::find( thin_ground_ids.begin(), thin_ground_ids.end(),
                                      terrain_id ) != thin_ground_ids.end() ||
                           ( p.z() > 0 && std::find( thin_roof_ids.begin(), thin_roof_ids.end(),
-                                  terrain_id ) != thin_roof_ids.end() );
+                              terrain_id ) != thin_roof_ids.end() );
         return !flat;
     }
     return std::find( upright_equipment_ids.begin(), upright_equipment_ids.end(),
@@ -75,9 +75,9 @@ bool map::has_wall_surface( const tripoint_bub_ms &p ) const
 
 
 uint8_t ccb::domains::maps::get_known_connections( const map &map_self, const tripoint_bub_ms &p,
-                                    const std::bitset<NUM_TERCONN> &connect_group,
-                                    const std::map<tripoint_bub_ms, ter_id> &override,
-                                    const bool include_wall_surfaces )
+        const std::bitset<NUM_TERCONN> &connect_group,
+        const std::map<tripoint_bub_ms, ter_id> &override,
+        const bool include_wall_surfaces )
 {
     if( connect_group.none() ) {
         return 0;
@@ -85,28 +85,23 @@ uint8_t ccb::domains::maps::get_known_connections( const map &map_self, const tr
 
     const level_cache &ch = map_self.access_cache( p.z() );
     uint8_t val = 0;
-    std::function<bool( const tripoint_bub_ms & )> is_memorized;
     Character *const player_character = map_self.world() != nullptr ?
-                                          map_self.world()->primary_avatar() : nullptr;
+                                        map_self.world()->primary_avatar() : nullptr;
+    const auto is_memorized = [&]( const tripoint_bub_ms & q ) -> bool {
+        if( player_character == nullptr )
+        {
+            return false;
+        }
+        const memorized_tile &mt =
+            ccb::domains::character::get_memorized_tile( *player_character, map_self.get_abs( q ) );
 #ifdef TILES
-    if( use_tiles ) {
-        is_memorized =
-        [&]( const tripoint_bub_ms & q ) {
-            return player_character != nullptr &&
-                   !ccb::domains::character::get_memorized_tile(
-                       *player_character, map_self.get_abs( q ) ).get_ter_id().empty();
-        };
-    } else {
+        if( use_tiles )
+        {
+            return !mt.get_ter_id().empty();
+        }
 #endif
-        is_memorized =
-        [&]( const tripoint_bub_ms & q ) {
-            return player_character != nullptr &&
-                   ccb::domains::character::get_memorized_tile(
-                       *player_character, map_self.get_abs( q ) ).symbol != 0;
-        };
-#ifdef TILES
-    }
-#endif
+        return mt.symbol != 0;
+    };
 
     const bool overridden = override.find( p ) != override.end();
     const bool is_transparent = ch.transparency_cache[p.x()][p.y()] > LIGHT_TRANSPARENCY_SOLID;
@@ -142,8 +137,8 @@ uint8_t ccb::domains::maps::get_known_connections( const map &map_self, const tr
 
 
 uint8_t ccb::domains::maps::get_known_rotates_to( const map &map_self,  const tripoint_bub_ms &p,
-                                   const std::bitset<NUM_TERCONN> &rotate_to_group,
-                                   const std::map<tripoint_bub_ms, ter_id> &override )
+        const std::bitset<NUM_TERCONN> &rotate_to_group,
+        const std::map<tripoint_bub_ms, ter_id> &override )
 {
     if( rotate_to_group.none() ) {
         return CHAR_MAX;
@@ -172,8 +167,8 @@ uint8_t ccb::domains::maps::get_known_rotates_to( const map &map_self,  const tr
 
 
 uint8_t ccb::domains::maps::get_known_connections_f( const map &map_self,  const tripoint_bub_ms &p,
-                                      const std::bitset<NUM_TERCONN> &connect_group,
-                                      const std::map<tripoint_bub_ms, furn_id> &override )
+        const std::bitset<NUM_TERCONN> &connect_group,
+        const std::map<tripoint_bub_ms, furn_id> &override )
 {
     if( connect_group.none() ) {
         return 0;
@@ -181,26 +176,23 @@ uint8_t ccb::domains::maps::get_known_connections_f( const map &map_self,  const
 
     const level_cache &ch = map_self.access_cache( p.z() );
     uint8_t val = 0;
-    std::function<bool( const tripoint_bub_ms & )> is_memorized;
     Character *const player_character = map_self.world() != nullptr ?
-                                          map_self.world()->primary_avatar() : nullptr;
+                                        map_self.world()->primary_avatar() : nullptr;
+    const auto is_memorized = [&]( const tripoint_bub_ms & q ) -> bool {
+        if( player_character == nullptr )
+        {
+            return false;
+        }
+        const memorized_tile &mt =
+            ccb::domains::character::get_memorized_tile( *player_character, map_self.get_abs( q ) );
 #ifdef TILES
-    if( use_tiles ) {
-        is_memorized = [&]( const tripoint_bub_ms & q ) {
-            return player_character != nullptr &&
-                   !ccb::domains::character::get_memorized_tile(
-                       *player_character, map_self.get_abs( q ) ).get_dec_id().empty();
-        };
-    } else {
+        if( use_tiles )
+        {
+            return !mt.get_dec_id().empty();
+        }
 #endif
-        is_memorized = [&]( const tripoint_bub_ms & q ) {
-            return player_character != nullptr &&
-                   ccb::domains::character::get_memorized_tile(
-                       *player_character, map_self.get_abs( q ) ).symbol != 0;
-        };
-#ifdef TILES
-    }
-#endif
+        return mt.symbol != 0;
+    };
 
     const bool overridden = override.find( p ) != override.end();
     const bool is_transparent = ch.transparency_cache[p.x()][p.y()] > LIGHT_TRANSPARENCY_SOLID;
@@ -235,9 +227,9 @@ uint8_t ccb::domains::maps::get_known_connections_f( const map &map_self,  const
 
 
 uint8_t ccb::domains::maps::get_known_rotates_to_f( const map &map_self,  const tripoint_bub_ms &p,
-                                     const std::bitset<NUM_TERCONN> &rotate_to_group,
-                                     const std::map<tripoint_bub_ms, ter_id> &override,
-                                     const std::map<tripoint_bub_ms, furn_id> &override_f )
+        const std::bitset<NUM_TERCONN> &rotate_to_group,
+        const std::map<tripoint_bub_ms, ter_id> &override,
+        const std::map<tripoint_bub_ms, furn_id> &override_f )
 {
     if( rotate_to_group.none() ) {
         return CHAR_MAX;
@@ -284,8 +276,8 @@ uint8_t ccb::domains::maps::get_known_rotates_to_f( const map &map_self,  const 
 // only to give them a natural home without a new header.
 // ---------------------------------------------------------------------------
 
-void ccb::domains::maps::get_rotation_and_subtile(  const char val, const char rot_to, int &rotation,
-                                    int &subtile )
+void ccb::domains::maps::get_rotation_and_subtile( const char val, const char rot_to, int &rotation,
+        int &subtile )
 {
     const bool no_rotation = rot_to == CHAR_MAX;
     switch( val ) {
@@ -385,7 +377,7 @@ void ccb::domains::maps::get_rotation_and_subtile(  const char val, const char r
 }
 
 
-int ccb::domains::maps::get_rotation_edge_ns(  const char rot_to )
+int ccb::domains::maps::get_rotation_edge_ns( const char rot_to )
 {
     if( ( rot_to & static_cast<int>( NEIGHBOUR::EAST ) ) == static_cast<int>( NEIGHBOUR::EAST ) ) {
         if( ( rot_to & static_cast<int>( NEIGHBOUR::WEST ) ) == static_cast<int>( NEIGHBOUR::WEST ) ) {
@@ -403,7 +395,7 @@ int ccb::domains::maps::get_rotation_edge_ns(  const char rot_to )
 }
 
 
-int ccb::domains::maps::get_rotation_edge_ew(  const char rot_to )
+int ccb::domains::maps::get_rotation_edge_ew( const char rot_to )
 {
     if( ( rot_to & static_cast<int>( NEIGHBOUR::NORTH ) ) == static_cast<int>( NEIGHBOUR::NORTH ) ) {
         if( ( rot_to & static_cast<int>( NEIGHBOUR::SOUTH ) ) == static_cast<int>( NEIGHBOUR::SOUTH ) ) {
@@ -421,7 +413,7 @@ int ccb::domains::maps::get_rotation_edge_ew(  const char rot_to )
 }
 
 
-int ccb::domains::maps::get_rotation_unconnected(  const char rot_to )
+int ccb::domains::maps::get_rotation_unconnected( const char rot_to )
 {
     int rotation = 0;
     switch( rot_to ) {
@@ -478,7 +470,8 @@ int ccb::domains::maps::get_rotation_unconnected(  const char rot_to )
 }
 
 
-void ccb::domains::maps::get_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile,
+void ccb::domains::maps::get_connect_values( const map &here, const tripoint_bub_ms &p,
+        int &subtile,
         int &rotation,
         const std::bitset<NUM_TERCONN> &connect_group,
         const std::bitset<NUM_TERCONN> &rotate_to_group,
@@ -487,24 +480,28 @@ void ccb::domains::maps::get_connect_values( const map &here, const tripoint_bub
 {
     uint8_t connections = ccb::domains::maps::get_known_connections(
                               here, p, connect_group, ter_override, include_wall_surfaces );
-    uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to( here,  p, rotate_to_group, ter_override );
+    uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to( here,  p, rotate_to_group,
+        ter_override );
     ccb::domains::maps::get_rotation_and_subtile( connections, rotation_targets, rotation, subtile );
 }
 
 
-void ccb::domains::maps::get_furn_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile,
+void ccb::domains::maps::get_furn_connect_values( const map &here, const tripoint_bub_ms &p,
+        int &subtile,
         int &rotation,
         const std::bitset<NUM_TERCONN> &connect_group,
         const std::bitset<NUM_TERCONN> &rotate_to_group,
         const std::map<tripoint_bub_ms, furn_id> &furn_override )
 {
-    uint8_t connections = ccb::domains::maps::get_known_connections_f( here,  p, connect_group, furn_override );
+    uint8_t connections = ccb::domains::maps::get_known_connections_f( here,  p, connect_group,
+        furn_override );
     uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to_f( here,  p, rotate_to_group, {}, {} );
     ccb::domains::maps::get_rotation_and_subtile( connections, rotation_targets, rotation, subtile );
 }
 
 
-void ccb::domains::maps::get_terrain_orientation( const map &here, const tripoint_bub_ms &p, int &rota,
+void ccb::domains::maps::get_terrain_orientation( const map &here, const tripoint_bub_ms &p,
+        int &rota,
         int &subtile,
         const std::map<tripoint_bub_ms, ter_id> &ter_override,
         const std::array<bool, 5> &invisible,
@@ -514,7 +511,7 @@ void ccb::domains::maps::get_terrain_orientation( const map &here, const tripoin
     const auto ter = [&]( const tripoint_bub_ms & q, const bool invis ) -> ter_str_id {
         const auto override_it = ter_override.find( q );
         return override_it != ter_override.end() ? override_it->second.id() :
-                                          ( !overridden || !invis ) ? here.ter( q ).id() : ter_str_id::NULL_ID();
+               ( !overridden || !invis ) ? here.ter( q ).id() : ter_str_id::NULL_ID();
     };
 
     const ter_id &tid = ter( p, invisible[0] );
@@ -543,8 +540,8 @@ void ccb::domains::maps::get_terrain_orientation( const map &here, const tripoin
 }
 
 
-void ccb::domains::maps::get_tile_values(  const int t, const std::array<int, 4> &tn, int &subtile,
-                           int &rotation, const char rotation_targets )
+void ccb::domains::maps::get_tile_values( const int t, const std::array<int, 4> &tn, int &subtile,
+        int &rotation, const char rotation_targets )
 {
     std::array<bool, 4> connects;
     char val = 0;
