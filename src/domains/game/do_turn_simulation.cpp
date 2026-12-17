@@ -11,10 +11,12 @@
 #endif
 
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <exception>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -36,6 +38,7 @@
 #include "domains/systems/event_bus.h"
 #include "domains/combat/explosion.h"
 #include "domains/map/field.h"
+#include "domains/systems/filesystem.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
@@ -45,6 +48,7 @@
 #include "domains/items/item_wakeup.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "domains/systems/magic_enchantment.h"
+#include "domains/map/lightmap.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
@@ -54,6 +58,7 @@
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
+#include "domains/systems/path_info.h"
 #include "activities/player_activity.h"
 #include "domains/systems/profiling.h"
 #include "domains/systems/rng.h"
@@ -152,6 +157,29 @@ void autosave_on_schedule_or_pressure( ccb::sim::WorldRuntime &wr,
     }
 }
 
+bool ensure_world_metadata_before_trim( ccb::sim::WorldRuntime &wr )
+{
+    if( wr.transient_state().save_loading_failed ) {
+        return false;
+    }
+    if( wr.current_world() == nullptr ) {
+        return true;
+    }
+    const cata_path worldpath = PATH_INFO::world_base_save_path( &wr );
+    const cata_path dimpath = PATH_INFO::current_dimension_save_path( &wr );
+    if( !file_exist( worldpath / SAVE_MASTER ) &&
+        ( !assure_dir_exist( worldpath ) ||
+          !ccb::domains::game::save_factions_missions_npcs( wr ) ) ) {
+        return false;
+    }
+    if( !file_exist( dimpath / SAVE_DIMENSION_DATA ) &&
+        ( !assure_dir_exist( dimpath ) ||
+          !ccb::domains::game::save_dimension_data( wr ) ) ) {
+        return false;
+    }
+    return true;
+}
+
 void reclaim_nonresident_submaps( ccb::sim::WorldRuntime &wr,
                                   const ccb::sim::session::IMpSessionHooks *hooks, map &m )
 {
@@ -176,6 +204,10 @@ void reclaim_nonresident_submaps( ccb::sim::WorldRuntime &wr,
         collect_resident( m );
     }
     if( wr.submaps()->submap_count() <= resident_capacity + 512 ) {
+        return;
+    }
+    if( !ensure_world_metadata_before_trim( wr ) ) {
+        retry_after = now + std::chrono::seconds( 30 );
         return;
     }
     try {
@@ -349,6 +381,21 @@ double timed_phase_ms( const double slow_ms, Fn &&fn )
     return elapsed_ms_since( t0 );
 }
 
+struct VehFieldItemTimings {
+    double veh_ms = 0.0;
+    double fields_ms = 0.0;
+    double items_ms = 0.0;
+    double sounds_ms = 0.0;
+};
+
+struct PostSuffixTimings {
+    double emit_crops_ms = 0.0;
+    double mon_info_ms = 0.0;
+    double proc_turn_ms = 0.0;
+    double memory_ms = 0.0;
+    double env_ms = 0.0;
+};
+
 void emit_suffix_fields_and_crops( ccb::sim::WorldRuntime &wr,
                                    const ccb::sim::session::IMpSessionHooks *const hooks,
                                    map &m, const bool has_regions )
@@ -367,36 +414,75 @@ void emit_suffix_fields_and_crops( ccb::sim::WorldRuntime &wr,
     }
 }
 
+void run_suffix_veh_field_items( ccb::sim::WorldRuntime &wr, ccb::sim::SimWorld &sw,
+                                 const ccb::sim::session::IMpSessionHooks *const hooks,
+                                 map &m, scent_map &scent, overmapbuffer &omb,
+                                 const bool has_regions, const double slow_ms,
+                                 VehFieldItemTimings &timings )
+{
+    if( has_regions ) {
+        process_suffix_regions( wr, hooks, m, scent, omb );
+    } else {
+        timings.veh_ms = timed_phase_ms( slow_ms, [&]() {
+            ccb::domains::maps::vehmove( m );
+        } );
+        timings.fields_ms = timed_phase_ms( slow_ms, [&]() {
+            ccb::domains::maps::process_fields( m );
+        } );
+        timings.items_ms = timed_phase_ms( slow_ms, [&]() {
+            ccb::domains::maps::process_items( m );
+        } );
+    }
+    explosion_handler::process_explosions( wr );
+    wr.weather()->clear_local_temp_cache();
+    ccb::domains::maps::creature_in_field( m, sw.u );
+    timings.sounds_ms = timed_phase_ms( slow_ms, [&]() {
+        sounds::process_sounds( wr );
+    } );
+}
+
 void finish_suffix_world_and_avatar( ccb::sim::WorldRuntime &wr, ccb::sim::SimWorld &sw,
                                      const ccb::sim::session::IMpSessionHooks *const hooks,
-                                     map &m, const bool has_regions, const int levz )
+                                     map &m, const bool has_regions, const int levz,
+                                     const double slow_ms, PostSuffixTimings &timings )
 {
     if( calendar::once_every( wr, time_between_npc_OM_moves ) ) {
         overmap_npc_move( wr, sw.u );
     }
-    emit_suffix_fields_and_crops( wr, hooks, m, has_regions );
-    mon_info_update( wr );
-    if( !sw.local_player_control_ptr->process_turn() ) {
+    timings.emit_crops_ms = timed_phase_ms( slow_ms, [&]() {
+        emit_suffix_fields_and_crops( wr, hooks, m, has_regions );
+    } );
+    timings.mon_info_ms = timed_phase_ms( slow_ms, [&]() {
+        mon_info_update( wr );
+    } );
+    bool process_turn_ok = true;
+    timings.proc_turn_ms = timed_phase_ms( slow_ms, [&]() {
+        process_turn_ok = sw.local_player_control_ptr->process_turn();
+    } );
+    if( !process_turn_ok ) {
         return;
     }
-    update_avatar_memory( sw.u, wr );
+    timings.memory_ms = timed_phase_ms( slow_ms, [&]() {
+        update_avatar_memory( sw.u, wr );
+    } );
     if( has_regions || ( levz >= 0 && !sw.u.is_underwater() ) ) {
         handle_weather_effects( *wr.weather(), wr.weather()->weather_id );
     }
-    m.invalidate_visibility_cache();
-    const bool actor_valid = update_character_environment( sw.u, wr );
-    if( calendar::once_every( wr, 1_minutes ) ) {
-        for( npc &guy : all_npcs( wr ) ) {
-            if( !guy.has_native_player_control() ) {
-                ccb::domains::character::update_morale( guy );
-                guy.check_and_recover_morale();
+    timings.env_ms = timed_phase_ms( slow_ms, [&]() {
+        const bool actor_valid = update_character_environment( sw.u, wr );
+        if( calendar::once_every( wr, 1_minutes ) ) {
+            for( npc &guy : all_npcs( wr ) ) {
+                if( !guy.has_native_player_control() ) {
+                    ccb::domains::character::update_morale( guy );
+                    guy.check_and_recover_morale();
+                }
             }
         }
-    }
-    if( actor_valid ) {
-        finish_character_turn( sw.u );
-        update_avatar_power_display( sw.u );
-    }
+        if( actor_valid ) {
+            finish_character_turn( sw.u );
+            update_avatar_power_display( sw.u );
+        }
+    } );
 }
 
 void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
@@ -461,10 +547,27 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
         reclaim_nonresident_submaps( wr, hooks, m );
     } )
                               : 0.0;
+    const weather_type_id prev_weather = weather.weather_id;
+    const float prev_surface_light = sw.latest_lightlevels[0];
     weather.update_weather();
     reset_light_level( wr );
-    for( int z = m.min_z(); z <= m.max_z(); z++ ) {
-        ccb::domains::maps::set_lightmap_cache_dirty( m, z );
+    const float new_surface_light = natural_light_level( wr, 0 );
+    const time_point now = calendar::now( wr );
+    const auto surface_light_bucket = []( const float v ) -> int {
+        return v >= 20.0f ? static_cast<int>( std::floor( v * 2.0f ) )
+               : static_cast<int>( std::floor( v * 10.0f ) );
+    };
+    const bool natural_light_changed =
+        prev_surface_light <= std::numeric_limits<float>::lowest() ||
+        prev_weather != weather.weather_id ||
+        LIGHT_RANGE( new_surface_light ) != LIGHT_RANGE( prev_surface_light ) ||
+        surface_light_bucket( new_surface_light ) != surface_light_bucket( prev_surface_light ) ||
+        is_twilight( &wr, now ) ||
+        ( now > calendar::turn_zero && is_twilight( &wr, now - 1_turns ) );
+    if( natural_light_changed ) {
+        for( int z = m.min_z(); z <= m.max_z(); z++ ) {
+            ccb::domains::maps::set_lightmap_cache_dirty( m, z );
+        }
     }
     perhaps_add_random_npc( wr, /* ignore_spawn_timers_and_rates = */ false );
     if( hooks != nullptr && hooks->is_server_mode( wr ) ) {
@@ -526,18 +629,9 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
         ccb::domains::maps::process_falling( m );
     } );
     const bool has_regions = hooks != nullptr && hooks->has_regions( wr );
+    VehFieldItemTimings vfi;
     const double veh_field_item_ms = timed_phase_ms( slow_ms, [&]() {
-        if( has_regions ) {
-            process_suffix_regions( wr, hooks, m, scent, omb );
-        } else {
-            ccb::domains::maps::vehmove( m );
-            ccb::domains::maps::process_fields( m );
-            ccb::domains::maps::process_items( m );
-        }
-        explosion_handler::process_explosions( wr );
-        wr.weather()->clear_local_temp_cache();
-        ccb::domains::maps::creature_in_field( m, sw.u );
-        sounds::process_sounds( wr );
+        run_suffix_veh_field_items( wr, sw, hooks, m, scent, omb, has_regions, slow_ms, vfi );
     } );
     const int levz = m.get_abs_sub().z();
     const double map_cache_ms = timed_phase_ms( slow_ms, [&]() {
@@ -553,8 +647,9 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
         }
         monmove( wr, sw.u );
     } );
+    PostSuffixTimings post;
     const double post_ms = timed_phase_ms( slow_ms, [&]() {
-        finish_suffix_world_and_avatar( wr, sw, hooks, m, has_regions, levz );
+        finish_suffix_world_and_avatar( wr, sw, hooks, m, has_regions, levz, slow_ms, post );
     } );
     if( slow_ms > 0.0 ) {
         const double total_ms = elapsed_ms_since( suffix_t0 );
@@ -563,10 +658,19 @@ void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
                     << "slow turn_suffix: total_ms=" << total_ms
                     << " scent_floor_ms=" << scent_floor_ms
                     << " veh_field_item_ms=" << veh_field_item_ms
+                    << " veh_ms=" << vfi.veh_ms
+                    << " fields_ms=" << vfi.fields_ms
+                    << " items_ms=" << vfi.items_ms
+                    << " sounds_ms=" << vfi.sounds_ms
                     << " map_cache_ms=" << map_cache_ms
                     << " room_heat_ms=" << room_heat_ms
                     << " monmove_ms=" << monmove_ms
-                    << " post_ms=" << post_ms;
+                    << " post_ms=" << post_ms
+                    << " emit_crops_ms=" << post.emit_crops_ms
+                    << " mon_info_ms=" << post.mon_info_ms
+                    << " proc_turn_ms=" << post.proc_turn_ms
+                    << " memory_ms=" << post.memory_ms
+                    << " env_ms=" << post.env_ms;
         }
     }
 }
