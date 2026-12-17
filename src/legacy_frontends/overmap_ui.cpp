@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <optional>
@@ -55,6 +56,9 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
+#if defined(TILES)
+    #include "legacy_frontends/sdl/smooth_camera.h"
+#endif
 #include "legacy_frontends/uistate.h"
 #include "sim/world/world_runtime.h"
 #include "session/multiplayer/mp_gamestate.h"
@@ -65,6 +69,50 @@
 
 namespace
 {
+double overmap_open_slow_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct OvermapOpenProbe {
+    double threshold_ms = overmap_open_slow_threshold_ms();
+    std::chrono::steady_clock::time_point open_started =
+        threshold_ms > 0.0 ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    std::chrono::steady_clock::time_point draw_started{};
+    bool active = threshold_ms > 0.0;
+
+    void before_redraw() {
+        if( active ) {
+            draw_started = std::chrono::steady_clock::now();
+        }
+    }
+
+    void after_redraw() {
+        if( !active ) {
+            return;
+        }
+        active = false;
+        const auto done = std::chrono::steady_clock::now();
+        const double total_ms = std::chrono::duration<double, std::milli>( done - open_started ).count();
+        const double setup_ms = std::chrono::duration<double, std::milli>( draw_started -
+            open_started ).count();
+        const double first_redraw_ms = std::chrono::duration<double, std::milli>
+                                       ( done - draw_started ).count();
+        if( total_ms >= threshold_ms ) {
+            DebugLog( D_WARNING, D_MAIN )
+                    << "slow overmap_open: total_ms=" << total_ms
+                    << " setup_ms=" << setup_ms
+                    << " first_redraw_ms=" << first_redraw_ms;
+        }
+    }
+};
+
 void update_tracked_pets_for_overmap()
 {
     for( const shared_ptr_fast<monster> &pet : get_creature_tracker().get_monsters_list() ) {
@@ -78,16 +126,16 @@ void update_tracked_pets_for_overmap()
 void register_overmap_display_context( input_context &ictxt, bool debug_editor )
 {
     for( const char *act : {
-             "ANY_INPUT", "CONFIRM", "LEVEL_UP", "LEVEL_DOWN", "zoom_in", "zoom_out",
-             "HELP_KEYBINDINGS", "MOUSE_MOVE", "SELECT", "CHOOSE_DESTINATION",
-             "CHOOSE_DESTINATION_DIRECT", "CENTER_ON_DESTINATION", "GO_TO_DESTINATION",
-             "look", "CENTER", "CREATE_NOTE", "DELETE_NOTE", "MARK_DANGER", "SEARCH",
-             "LIST_NOTES", "CREATE_POINT_OF_INTEREST", "TOGGLE_MAP_NOTES", "TOGGLE_BLINKING",
-             "TOGGLE_OVERLAYS", "TOGGLE_HORDES", "TOGGLE_LAND_USE_CODES", "TOGGLE_CITY_LABELS",
-             "TOGGLE_MAP_REVEALS", "TOGGLE_EXPLORED", "TOGGLE_FAST_SCROLL",
-             "TOGGLE_OVERMAP_WEATHER", "TOGGLE_FOREST_TRAILS", "TOGGLE_FAST_TRAVEL",
-             "COLLAPSE_OVERMAP_SIDEBAR_HEADERS", "EXPAND_OVERMAP_SIDEBAR_HEADERS", "MISSIONS"
-         } ) {
+        "ANY_INPUT", "CONFIRM", "LEVEL_UP", "LEVEL_DOWN", "zoom_in", "zoom_out",
+        "HELP_KEYBINDINGS", "MOUSE_MOVE", "SELECT", "CHOOSE_DESTINATION",
+        "CHOOSE_DESTINATION_DIRECT", "CENTER_ON_DESTINATION", "GO_TO_DESTINATION",
+        "look", "CENTER", "CREATE_NOTE", "DELETE_NOTE", "MARK_DANGER", "SEARCH",
+        "LIST_NOTES", "CREATE_POINT_OF_INTEREST", "TOGGLE_MAP_NOTES", "TOGGLE_BLINKING",
+        "TOGGLE_OVERLAYS", "TOGGLE_HORDES", "TOGGLE_LAND_USE_CODES", "TOGGLE_CITY_LABELS",
+        "TOGGLE_MAP_REVEALS", "TOGGLE_EXPLORED", "TOGGLE_FAST_SCROLL",
+        "TOGGLE_OVERMAP_WEATHER", "TOGGLE_FOREST_TRAILS", "TOGGLE_FAST_TRAVEL",
+        "COLLAPSE_OVERMAP_SIDEBAR_HEADERS", "EXPAND_OVERMAP_SIDEBAR_HEADERS", "MISSIONS"
+    } ) {
         ictxt.register_action( act );
     }
     ictxt.register_directions();
@@ -96,9 +144,9 @@ void register_overmap_display_context( input_context &ictxt, bool debug_editor )
     }
     if( debug_editor ) {
         for( const char *act : {
-                 "PLACE_TERRAIN", "PLACE_SPECIAL", "PRINT_NOISE_MAPS",
-                 "SET_SPECIAL_ARGS", "LONG_TELEPORT", "MODIFY_HORDE", "REVEAL_MAP"
-             } ) {
+            "PLACE_TERRAIN", "PLACE_SPECIAL", "PRINT_NOISE_MAPS",
+            "SET_SPECIAL_ARGS", "LONG_TELEPORT", "MODIFY_HORDE", "REVEAL_MAP"
+        } ) {
             ictxt.register_action( act );
         }
     }
@@ -289,7 +337,7 @@ void setup_overmap_display_ui( overmap_ui::overmap_draw_data_t &data, input_cont
         OVERMAP_WINDOW_TERM_HEIGHT = OVERMAP_WINDOW_HEIGHT;
         to_overmap_font_dimension( OVERMAP_WINDOW_WIDTH, OVERMAP_WINDOW_HEIGHT );
         game_windows( *g ).w_overmap = catacurses::newwin( OVERMAP_WINDOW_HEIGHT,
-                                       OVERMAP_WINDOW_WIDTH, point::zero );
+            OVERMAP_WINDOW_WIDTH, point::zero );
         ui.position_from_window( catacurses::stdscr );
     } );
     data.ui->mark_resize();
@@ -416,6 +464,10 @@ void sync_sim_overmap_nav()
 
 tripoint_abs_omt display()
 {
+    OvermapOpenProbe open_probe;
+#if defined(TILES)
+    reset_smooth_overmap_camera( /*reset_zoom=*/false );
+#endif
     update_tracked_pets_for_overmap();
     if( uistate.overmap_show_land_use_codes && !debug_mode ) {
         uistate.overmap_show_land_use_codes = !uistate.overmap_show_land_use_codes;
@@ -449,12 +501,20 @@ tripoint_abs_omt display()
         if( map_dirty ) {
             ui->invalidate_ui();
         }
+        open_probe.before_redraw();
         ui_manager::redraw();
+        open_probe.after_redraw();
         const map_view_state drawn{ curs, uistate.overmap_show_overlays };
         map_dirty = true;
 #if (defined TILES || defined _WIN32 || defined WINDOWS)
         int scroll_timeout = get_option<int>( "EDGE_SCROLL" );
-        action = ictxt.handle_input( scroll_timeout < 0 ? 33 : scroll_timeout );
+        int timeout_ms = scroll_timeout < 0 ? 33 : scroll_timeout;
+        if( overmap_tiles_animated() ) {
+            const int fps = std::clamp( get_option<int>( "CREATURE_MOVE_ANIM_FPS" ), 15, 144 );
+            const int frame_ms = std::max( 1, 1000 / fps );
+            timeout_ms = timeout_ms < 0 ? frame_ms : std::min( timeout_ms, frame_ms );
+        }
+        action = ictxt.handle_input( timeout_ms );
 #else
         action = ictxt.handle_input( get_option<int>( "BLINK_SPEED" ) );
 #endif
