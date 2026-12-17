@@ -237,6 +237,45 @@ class FastGateTest(unittest.TestCase):
             joined,
         )
 
+    def test_allows_json_for_explicit_ordered_lua_modinfo(self) -> None:
+        root = self.make_repo()
+        modinfo = self.write(
+            root,
+            "data/mods/hybrid/modinfo.json",
+            '[{"type":"MOD_INFO","id":"hybrid",'
+            '"ordered_data_files":true,"lua_entry":"lua/main.lua"}]\n',
+        )
+        self.write(root, "data/mods/hybrid/lua/main.lua", "return {}\n")
+        gameplay = self.write(
+            root, "data/mods/hybrid/items.json", '[{"type":"ITEM"}]\n'
+        )
+        report = run_fast_gate(
+            root,
+            files=[modinfo, gameplay],
+            added_files={modinfo, gameplay},
+        )
+        self.assertTrue(report.passed, report.errors)
+
+        invalid_modinfos = (
+            '[{"type":"MOD_INFO","id":"hybrid",'
+            '"ordered_data_files":false,"lua_entry":"lua/main.lua"}]\n',
+            '[{"type":"MOD_INFO","id":"hybrid",'
+            '"ordered_data_files":true,"lua_entry":"  "}]\n',
+            '[{"type":"MOD_INFO","id":"hybrid",'
+            '"ordered_data_files":true,"lua_entry":"lua/missing.lua"}]\n',
+            '[{"type":"MOD_INFO","id":"hybrid",'
+            '"ordered_data_files":true,"lua_entry":"lua/main.lua"},'
+            '{"type":"MOD_INFO","id":"duplicate"}]\n',
+        )
+        for invalid_modinfo in invalid_modinfos:
+            self.write(root, "data/mods/hybrid/modinfo.json", invalid_modinfo)
+            report = run_fast_gate(
+                root,
+                files=[gameplay],
+                added_files={gameplay},
+            )
+            self.assertFalse(report.passed, invalid_modinfo)
+
     def test_enforces_per_file_static_and_tl_caps_and_retired_mission_util(
         self,
     ) -> None:
@@ -261,6 +300,18 @@ class FastGateTest(unittest.TestCase):
         )
         self.assertEqual(
             AUDITED_PROCESS_STATIC_ALLOWLIST.get("src/domains/game/init.cpp"),
+            1,
+        )
+        self.assertEqual(
+            AUDITED_PROCESS_STATIC_ALLOWLIST.get(
+                "src/domains/systems/mod_manager.cpp"
+            ),
+            2,
+        )
+        self.assertEqual(
+            AUDITED_PROCESS_STATIC_ALLOWLIST.get(
+                "src/sim/scripting/domain_script_types.h"
+            ),
             1,
         )
 

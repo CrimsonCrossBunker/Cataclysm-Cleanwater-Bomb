@@ -206,6 +206,9 @@ AUDITED_PROCESS_STATIC_ALLOWLIST: dict[str, int] = {
     "src/domains/systems/debug_capture.cpp": 1,
     "src/domains/systems/debug_messages.cpp": 1,
     "src/domains/systems/hsv_color.cpp": 1,
+    # Mod migration maps and native object identities require process lifetime.
+    "src/domains/systems/mod_manager.cpp": 2,
+    "src/sim/scripting/domain_script_types.h": 1,
     "src/scripting/lua_platform/handle/handle_identity.cpp": 1,
     "src/scripting/lua_platform/rt_hooks/hook_dispatch.cpp": 1,
     "src/session/thread_pool_game.cpp": 2,

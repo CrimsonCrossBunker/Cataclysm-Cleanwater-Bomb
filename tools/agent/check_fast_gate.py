@@ -493,6 +493,47 @@ def _check_src_file(
                 errors.append(f"{rel}: missing ccb::core:: UI prompt hook")
 
 
+def _allows_ordered_lua_json_mod(root: Path, rel: str) -> bool:
+    parts = Path(rel).parts
+    if len(parts) < 4 or parts[:2] != ("data", "mods"):
+        return False
+
+    modinfo_path = root.joinpath(*parts[:3], "modinfo.json")
+    try:
+        entries = json.loads(modinfo_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    if not isinstance(entries, list):
+        return False
+
+    mod_info = [
+        entry
+        for entry in entries
+        if isinstance(entry, dict) and entry.get("type") == "MOD_INFO"
+    ]
+    if len(mod_info) != 1:
+        return False
+    definition = mod_info[0]
+    mod_id = definition.get("id")
+    lua_entry = definition.get("lua_entry")
+    if (
+        not isinstance(mod_id, str)
+        or not mod_id.strip()
+        or definition.get("ordered_data_files") is not True
+        or not isinstance(lua_entry, str)
+        or not lua_entry.strip()
+    ):
+        return False
+    mod_root = modinfo_path.parent
+    try:
+        resolved_root = mod_root.resolve(strict=True)
+        resolved_entry = (mod_root / lua_entry).resolve(strict=True)
+        resolved_entry.relative_to(resolved_root)
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return resolved_entry.is_file()
+
+
 def run_fast_gate(
     root: Path,
     files: list[str] | None = None,
@@ -550,7 +591,8 @@ def run_fast_gate(
             if (
                 p_rel.suffix == ".json" and
                 "TEST_DATA" not in p_rel.parts and
-                p_rel.name not in DATA_JSON_ALLOWED_NAMES
+                p_rel.name not in DATA_JSON_ALLOWED_NAMES and
+                not _allows_ordered_lua_json_mod(resolved, rel)
             ):
                 report.errors.append(
                     f"{rel}: adding new gameplay .json under data/json or "
