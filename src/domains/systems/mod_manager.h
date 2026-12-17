@@ -220,6 +220,7 @@ class mod_manager
         void load_modfile( const JsonObject &jo, const cata_path &path );
 
         bool set_default_mods( const mod_id &ident );
+        bool remove_misplaced_builtin_mods( WORLD *world, t_mod_list &active_mods ) const;
 
         std::function<void()> lua_execution_notice;
         bool lua_execution_notice_shown = false;

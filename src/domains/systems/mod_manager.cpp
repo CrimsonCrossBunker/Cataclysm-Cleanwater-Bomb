@@ -434,83 +434,8 @@ bool mod_manager::check_mods_list( WORLD *world ) const
     const auto original_mods = amo;
     canonicalize_mod_list( amo );
     bool changed = amo != original_mods;
-
-    const auto is_virtual_mod = []( const mod_id & mod ) {
-        return mod.str().find( '#' ) != std::string::npos;
-    };
-    std::set<std::string> mods_to_remove;
-    std::vector<mod_id> incorrectly_installed_mods;
-    for( const mod_id &mod : amo ) {
-        const MOD_INFORMATION *const info = has_mod( mod ) ? find_mod( mod ) : nullptr;
-        if( !is_virtual_mod( mod ) && info != nullptr && is_unexpected_builtin_mod( *info ) ) {
-            mods_to_remove.emplace( mod.str() );
-            incorrectly_installed_mods.emplace_back( mod );
-        }
-    }
-
-    if( !mods_to_remove.empty() ) {
-        bool added_dependent;
-        do {
-            added_dependent = false;
-            for( const mod_id &mod : amo ) {
-                const MOD_INFORMATION *const info = has_mod( mod ) ? find_mod( mod ) : nullptr;
-                if( is_virtual_mod( mod ) || info == nullptr || mods_to_remove.count( mod.str() ) > 0 ) {
-                    continue;
-                }
-                for( const mod_id &dependency : info->dependencies ) {
-                    if( mods_to_remove.count( get_mod_base_id_from_src( dependency ).str() ) > 0 ) {
-                        mods_to_remove.emplace( mod.str() );
-                        added_dependent = true;
-                        break;
-                    }
-                }
-            }
-        } while( added_dependent );
-
-#if defined(RELEASE)
-        std::vector<std::string> descriptions;
-        descriptions.reserve( incorrectly_installed_mods.size() );
-        for( const mod_id &mod : incorrectly_installed_mods ) {
-            const MOD_INFORMATION *const info = find_mod( mod );
-            if( info == nullptr ) {
-                continue;
-            }
-            std::string description = string_format( "%s [%s]", info->name(), mod.str() );
-            if( !info->version.empty() ) {
-                description += string_format( " (%s)", info->version );
-            }
-            description += string_format( "\n%s", info->path.generic_u8string() );
-            descriptions.emplace_back( std::move( description ) );
-        }
-        const std::string warning = string_format(
-                                        _( "<color_red>Third-party mods were installed in the built-in mod directory.</color>\n\n"
-                                           "The following mods are not distributed with this game:\n%s\n\n"
-                                           "Move them to %s and restart the game.\n\n"
-                                           "Some resources loaded from the built-in mod directory do not support "
-                                           "third-party mods.  This may cause parts of them to stop working.\n\n"
-                                           "Choose Yes only to ignore this warning, permanently remove the listed mods "
-                                           "and their dependents from this world's mod list, and continue loading." ),
-                                        string_join( descriptions, "\n\n" ), PATH_INFO::user_moddir() );
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "mod_manager::remove_misplaced_mods", warning ) ) {
-            return false;
-        }
-        amo.erase( std::remove_if( amo.begin(), amo.end(),
-        [&mods_to_remove, &is_virtual_mod]( const mod_id & mod ) {
-            return !is_virtual_mod( mod ) && mods_to_remove.count( mod.str() ) > 0;
-        } ), amo.end() );
-        save_mods_list( world );
-#else
-        for( const mod_id &mod : incorrectly_installed_mods ) {
-            const MOD_INFORMATION *const info = find_mod( mod );
-            if( info == nullptr ) {
-                continue;
-            }
-            DebugLog( D_WARNING, D_MAIN ) << "Third-party mod '" << mod.str()
-                                          << "' is installed in the built-in mod directory: "
-                                          << info->path.generic_u8string();
-        }
-#endif
+    if( !remove_misplaced_builtin_mods( world, amo ) ) {
+        return false;
     }
 
     for( auto check_it = amo.begin(); check_it != amo.end(); ) {
