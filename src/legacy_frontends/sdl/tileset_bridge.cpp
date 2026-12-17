@@ -4,6 +4,8 @@
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/screen_shake.h"
     #include "legacy_frontends/sdl/sdltiles.h"
+    #include "legacy_frontends/sdl/smooth_camera.h"
+    #include "legacy_frontends/sdl/smooth_entities.h"
     #include "legacy_frontends/sdl/tile_category.h"
 #elif !(defined(WIN32) || defined(CYGWIN)) && !defined(HEADLESS)
     #include <curses.h>
@@ -31,7 +33,9 @@ void load_tileset_bridge()
 void sync_tileset_zoom_bridge( const int tileset_zoom, const int overmap_zoom )
 {
 #if defined(TILES)
+    smooth_terrain_zoom_set_target( tileset_zoom, /*snap=*/true );
     rescale_tileset( tileset_zoom );
+    smooth_overmap_zoom_set_target( overmap_zoom, /*snap=*/true );
     if( overmap_tilecontext ) {
         overmap_tilecontext->set_draw_scale( overmap_zoom );
     }
@@ -90,10 +94,11 @@ void mark_tileset_draw_cache_dirty_bridge()
 bool has_gliding_or_shake_anim_bridge()
 {
 #if defined(TILES)
-    return tilecontext &&
-           ( tilecontext->has_creature_anim() ||
-             tilecontext->has_explosion_light_anim() ||
-             screen_shake_active() );
+    return ( tilecontext &&
+             ( tilecontext->has_creature_anim() ||
+               tilecontext->has_explosion_light_anim() ||
+               screen_shake_active() ) ) ||
+           smooth_terrain_camera_active() || smooth_entities_active();
 #else
     return false;
 #endif

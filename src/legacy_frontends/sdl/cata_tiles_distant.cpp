@@ -54,10 +54,10 @@ tile_render_info build_upper_wall_entry( const map &here, const visibility_varia
         const uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to(
                                              here, pos, rotate_group, {} );
         ccb::domains::maps::get_rotation_and_subtile( connections, rotation_targets, cap_rotation,
-                                                     cap_subtile );
+                cap_subtile );
     } else {
         ccb::domains::maps::get_terrain_orientation( here, pos, cap_rotation, cap_subtile, {},
-                                                     invisible, rotate_group );
+                invisible, rotate_group );
     }
     tile_render_info::sprite sprite_var{ ll, invisible };
     sprite_var.set_ter_content( cap_t, cap_subtile, cap_rotation );
@@ -67,9 +67,9 @@ tile_render_info build_upper_wall_entry( const map &here, const visibility_varia
 }
 
 bool should_capture_upper_wall( const map &here, const visibility_variables &cache,
-                              const level_cache &wall_cache, const tripoint_bub_ms &pos,
-                              const point &you_pos_xy, const point &min_visible,
-                              const point &max_visible, lit_level &out_ll )
+                                const level_cache &wall_cache, const tripoint_bub_ms &pos,
+                                const point &you_pos_xy, const point &min_visible,
+                                const point &max_visible, lit_level &out_ll )
 {
     if( !here.inbounds( pos ) || pos.y() < min_visible.y || pos.y() > max_visible.y ||
         pos.x() < min_visible.x || pos.x() > max_visible.x ) {
@@ -121,11 +121,14 @@ void cata_tiles::capture_upper_wall_points( map &here, const visibility_variable
     if( !is_isometric() ) {
         return;
     }
+    const half_open_rectangle<point> base_top = get_window_any_tile_range( { width, height }, 0 );
+    const point pad_min = base_top.p_min - top_any_tile_range.p_min;
+    const point pad_max = top_any_tile_range.p_max - base_top.p_max;
     for( int zlevel = center.z() + 1; zlevel <= here.max_z(); ++zlevel ) {
         const int dz = zlevel - center.z();
-        const half_open_rectangle<point> range = is_isometric()
-                ? get_window_any_tile_range( { width, height }, dz )
-                : top_any_tile_range;
+        half_open_rectangle<point> range = get_window_any_tile_range( { width, height }, dz );
+        range.p_min -= pad_min;
+        range.p_max += pad_max;
         capture_upper_wall_zlevel( here, cache, zlevel, range, you_pos_xy, min_visible, max_visible );
     }
 }
@@ -136,11 +139,16 @@ void cata_tiles::draw_upper_wall_points_pass( map &here, int &cur_zlevel,
         sprite_command_frame &command_frame, bool &draw_aborted )
 {
     m_zlev_tint_bound = false;
+    const half_open_rectangle<point> base_top = is_isometric()
+        ? get_window_any_tile_range( { width, height }, 0 )
+        : top_any_tile_range;
+    const point pad_min = base_top.p_min - top_any_tile_range.p_min;
+    const point pad_max = top_any_tile_range.p_max - base_top.p_max;
     for( ; is_isometric() && cur_zlevel <= here.max_z() && !draw_aborted; ++cur_zlevel ) {
         const int dz = cur_zlevel - center.z();
-        const half_open_rectangle<point> range = is_isometric()
-                ? get_window_any_tile_range( { width, height }, dz )
-                : top_any_tile_range;
+        half_open_rectangle<point> range = get_window_any_tile_range( { width, height }, dz );
+        range.p_min -= pad_min;
+        range.p_max += pad_max;
         lit_ground_dy = divide_round_down( -dz * zlevel_height * tile_width,
                                            tileset_ptr->get_tile_width() );
         lit_level_height_3d = dz * zlevel_height;

@@ -30,6 +30,8 @@
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/smooth_camera.h"
+#include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tileset_loader.h"
 #include "legacy_frontends/uistate.h"
 
@@ -57,7 +59,7 @@ void tileset::clear()
 
 uint64_t compute_tileset_filter_fingerprint( const std::string &memory_map_mode )
 {
-    auto mix = []( uint64_t & h, uint64_t v ) {
+    auto mix = []( uint64_t &h, uint64_t v ) {
         h ^= v + 0x9e3779b97f4a7c15ULL + ( h << 6 ) + ( h >> 2 );
     };
     uint64_t h = 0;
@@ -118,7 +120,7 @@ tile_type &tileset::create_tile_type( const std::string &id, tile_type &&new_til
         if( string_ends_with( id, season_suffix[i] ) ) {
             has_season_suffix = true;
             season_tile_value &value = tile_ids_by_season[i][id.substr( 0,
-                                       id.size() - strlen( season_suffix[i] ) )];
+                id.size() - strlen( season_suffix[i] ) )];
             value.season_tile = tile_lookup_res( inserted_id, inserted_tile );
             break;
         }
@@ -220,6 +222,9 @@ void cata_tiles::reinit()
     set_draw_scale( 16 );
     void_explosion_light();
     clear_screen_shake();
+    reset_smooth_terrain_camera();
+    reset_smooth_entities();
+    reset_smooth_overmap_camera();
     void_bullet_anim();
     display_buffer_draw_scope draw_scope;
     if( !draw_scope.should_draw() ) {
@@ -261,6 +266,26 @@ void cata_tiles::set_draw_scale( int scale )
     max_tile_extent.p_min.y = divide_round_down( max_tile_extent.p_min.y * mult, div );
     max_tile_extent.p_max.x = divide_round_down( max_tile_extent.p_max.x * mult, div );
     max_tile_extent.p_max.y = divide_round_down( max_tile_extent.p_max.y * mult, div );
+    zlevel_height = tileset_ptr->get_zlevel_height();
+}
+
+void cata_tiles::set_draw_scale_exact( double scale )
+{
+    if( !tileset_ptr ) {
+        return;
+    }
+    scale = std::max( 1.0, scale );
+    const double mult = static_cast<double>( tileset_ptr->get_tile_pixelscale() ) * scale;
+    const double div = 16.0;
+    tile_width = std::max( 1, static_cast<int>( std::lround(
+            static_cast<double>( tileset_ptr->get_tile_width() ) * mult / div ) ) );
+    tile_height = std::max( 1, static_cast<int>( std::lround(
+            static_cast<double>( tileset_ptr->get_tile_height() ) * mult / div ) ) );
+    max_tile_extent = tileset_ptr->get_max_tile_extent();
+    max_tile_extent.p_min.x = static_cast<int>( std::floor( max_tile_extent.p_min.x * mult / div ) );
+    max_tile_extent.p_min.y = static_cast<int>( std::floor( max_tile_extent.p_min.y * mult / div ) );
+    max_tile_extent.p_max.x = static_cast<int>( std::ceil( max_tile_extent.p_max.x * mult / div ) );
+    max_tile_extent.p_max.y = static_cast<int>( std::ceil( max_tile_extent.p_max.y * mult / div ) );
     zlevel_height = tileset_ptr->get_zlevel_height();
 }
 

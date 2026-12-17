@@ -78,6 +78,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
 
         /** Reload tileset, with the given scale (divided by 16 for scales < 1). */
         void set_draw_scale( int scale );
+        void set_draw_scale_exact( double scale );
         void on_options_changed();
 
         smooth_lighting::lighting_status effective_lighting() const {
@@ -322,7 +323,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         bool draw_vpart_roof( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                               const std::array<bool, 5> &invisible );
         std::optional<std::pair<std::string, std::string>> resolve_subtile_vpart_tile(
-                    const vehicle_part_sprite &entry ) const;
+            const vehicle_part_sprite &entry ) const;
         int subtile_vpart_z_order( const vehicle_part_sprite &entry ) const;
         bool draw_subtile_vpart_entry( const vehicle_part_sprite &entry,
                                        const tripoint_bub_ms &p, lit_level ll, int &height_3d,
@@ -422,11 +423,13 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         std::pair<std::string, bool> get_omt_id_rotation_and_subtile( const tripoint_abs_omt &omp,
                 int &rota, int &subtile );
 
+        void apply_smooth_terrain_camera( const tripoint_abs_ms &center_abs,
+                                          int width, int height, const point &dest );
         void setup_draw_viewport_and_memory( const tripoint_bub_ms &center, int width, int height,
                                              std::vector<half_open_rectangle<point>> &z_any_tile_range,
                                              const point &min_visible, const point &max_visible,
                                              point &screen_min, point &screen_max,
-                                             bool underwater_view );
+                                             bool underwater_view, const point &op_shift );
         void rebuild_draw_cache_grid( map &here, avatar &you, const visibility_variables &cache,
                                       const tripoint_bub_ms &center, int width, int height,
                                       int draw_min_z, const point &min_visible,
@@ -494,6 +497,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                   sprite_command_frame &command_frame, bool &draw_aborted,
                                   std::optional<int> &invalid_silhouette_sprite );
         void draw_deferred_glide_critters_for_z();
+        void draw_deferred_glide_vparts_for_z( bool roof );
         void draw_active_map_animations( const avatar &you, const tripoint_bub_ms &center,
                                          std::multimap<point, formatted_text> &overlay_strings );
         void draw_post_layer_animations( const avatar &you, const tripoint_bub_ms &center,

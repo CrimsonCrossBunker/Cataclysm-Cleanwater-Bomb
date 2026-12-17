@@ -112,7 +112,17 @@ struct cata_tiles_render_state {
         int height_3d = 0;
         std::array<bool, 5> invisible = {};
     };
+    struct deferred_glide_vpart {
+        const tile_render_info *tile = nullptr;
+        tripoint_bub_ms pos;
+        lit_level ll = lit_level::BLANK;
+        int height_3d = 0;
+        std::array<bool, 5> invisible = {};
+        bool roof = false;
+    };
     std::vector<deferred_glide_critter> m_deferred_glide_critters;
+    std::vector<deferred_glide_vpart> m_deferred_glide_vparts_no_roof;
+    std::vector<deferred_glide_vpart> m_deferred_glide_vparts_roof;
     bool m_collecting_glide_critters = false;
     std::vector<deferred_subtile_tile> m_deferred_subtile_tiles;
     std::vector<deferred_subtile_critter> m_deferred_subtile_critters;

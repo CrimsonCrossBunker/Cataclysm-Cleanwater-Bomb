@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -20,10 +21,40 @@
 #include "domains/systems/color.h"
 #include "domains/systems/color_grading_mask.h"
 #include "domains/systems/debug.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
+
+namespace
+{
+point resolve_continuous_critter_offset( const map &here, const tripoint_bub_ms &p )
+{
+    const Creature *const crit = get_creature_tracker().creature_at( p, true );
+    if( crit == nullptr ) {
+        return point::zero;
+    }
+    const bool is_avatar = crit == &get_avatar();
+    const optional_vpart_position ovp = here.veh_at( p );
+    const Character *const ch = crit->as_character();
+    if( ovp && ch != nullptr && ovp->vehicle().find_passenger_part( *ch ) >= 0 ) {
+        const vehicle &veh = ovp->vehicle();
+        const optional_vpart_position player_ovp = here.veh_at( get_avatar().pos_bub() );
+        const bool is_player_veh = player_ovp && &player_ovp->vehicle() == &veh;
+        const point veh_off = smooth_vehicle_offset_px(
+                                  reinterpret_cast<std::uintptr_t>( &veh ), veh.pos_abs(), is_player_veh );
+        if( veh_off != point::zero ) {
+            smooth_creature_snap_to( reinterpret_cast<std::uintptr_t>( crit ), crit->pos_abs() );
+            return veh_off;
+        }
+    }
+    return smooth_creature_offset_px(
+               reinterpret_cast<std::uintptr_t>( crit ), crit->pos_abs(), is_avatar );
+}
+} // namespace
 
 std::optional<creature_render_view> cata_tiles::capture_critter_view(
     const tripoint_bub_ms &p, bool invisible ) const
@@ -101,6 +132,9 @@ bool cata_tiles::apply_critter_animation_offset( const map &here, const tripoint
         point &off, bool &deferred )
 {
     deferred = false;
+    if( monster_override.empty() && smooth_entities_enabled() ) {
+        off += resolve_continuous_critter_offset( here, p );
+    }
     if( !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
         !m_creature_attack_anims.empty() ) {
         const tripoint_abs_ms abs = here.get_abs( p );

@@ -18,6 +18,7 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/type_id.h"
 #include "item.h"
+#include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
 
 point cata_tiles::get_window_base_tile_counts(
@@ -49,7 +50,7 @@ half_open_rectangle<point> cata_tiles::get_window_any_tile_range(
         const int col_end = divide_round_up( ( size.x - max_tile_extent.p_min.x ) * 2,
                                              tile_width ) + 1;
         const int row_beg = divide_round_down( ( z_height + tile_height
-                                               - max_tile_extent.p_max.y ) * 4,
+            - max_tile_extent.p_max.y ) * 4,
                                                tile_width );
         const int row_end = divide_round_up( ( size.y + z_height
                                                - max_tile_extent.p_min.y + tile_height ) * 4,
@@ -87,9 +88,9 @@ std::optional<point_bub_ms> cata_tiles::tile_to_player(
         }
         return o + point_rel_ms {
             divide_round_down( colrow.x - colrow.y - base_tile_cnt.x / 2
-            + base_tile_cnt.y / 2, 2 ),
+                               + base_tile_cnt.y / 2, 2 ),
             divide_round_down( colrow.y + colrow.x - base_tile_cnt.y / 2
-            - base_tile_cnt.x / 2, 2 ),
+                               - base_tile_cnt.x / 2, 2 ),
         };
     }
     return point_rel_ms( colrow ) + o;
@@ -119,7 +120,7 @@ point cata_tiles::player_to_tile( const point_bub_ms &pos ) const
 effect_handle cata_tiles_effects::start_creature_move_anim( const tripoint_abs_ms &from_abs,
         const tripoint_abs_ms &to_abs, bool is_player )
 {
-    if( !get_option<bool>( "CREATURE_MOVE_ANIM" ) ) {
+    if( !get_option<bool>( "CREATURE_MOVE_ANIM" ) || smooth_entities_enabled() ) {
         return 0;
     }
     if( is_player && !get_option<bool>( "PLAYER_MOVE_ANIM" ) ) {

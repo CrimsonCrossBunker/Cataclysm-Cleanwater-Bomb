@@ -24,6 +24,7 @@
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/font_loader.h"
+#include "legacy_frontends/sdl/smooth_camera.h"
 #if defined(SDL_SOUND)
     #include "legacy_frontends/audio/sdlsound.h"
 #endif
@@ -297,7 +298,8 @@ void resize_term( const int cell_w, const int cell_h )
     renderer_coordinator.notify_resize();
 #else
     const point logical = window_size_for_pixels( point { cell_w *fontwidth * scaling_factor,
-        cell_h *fontheight *scaling_factor } );
+        cell_h *fontheight * scaling_factor
+                                                        } );
     SetWindowSize( sdltiles_shared::window.get(), logical.x, logical.y );
     renderer_coordinator.notify_resize();
 #endif
@@ -308,9 +310,10 @@ void toggle_fullscreen_window()
 #if defined(EMSCRIPTEN)
     return;
 #endif
-    static point restore_size = window_size_for_pixels( point{
+    static point restore_size = window_size_for_pixels( point {
         get_option<int>( "TERMINAL_X" ) * fontwidth * scaling_factor,
-        get_option<int>( "TERMINAL_Y" ) * fontheight * scaling_factor } );
+        get_option<int>( "TERMINAL_Y" ) * fontheight * scaling_factor
+    } );
 
     if( fullscreen ) {
         if( !SetWindowFullscreen( sdltiles_shared::window.get(), FullscreenMode::windowed ) ) {
@@ -448,14 +451,27 @@ SDL_Color color_loader<SDL_Color>::from_rgb( const int r, const int g, const int
 
 void rescale_tileset( int size )
 {
+    const cata_tiles *const prev_ctx = tilecontext.get();
     if( size <= pow( 2, get_option<int>( "SWAP_ZOOM" ) + 1 ) && use_far_tiles ) {
         tilecontext = fartilecontext;
-        g->mark_main_ui_adaptor_resize();
     } else {
         tilecontext = closetilecontext;
+    }
+    const bool context_switched = prev_ctx != nullptr && tilecontext.get() != prev_ctx;
+    if( !context_switched && !test_mode && get_option<bool>( "ANIMATIONS" ) &&
+        get_option<bool>( "SMOOTH_ZOOM" ) && smooth_terrain_zoom_initialized() ) {
+        smooth_terrain_zoom_set_target( size, /*snap=*/false );
+        tilecontext->set_draw_scale_exact( smooth_terrain_zoom_current() );
+        if( g ) {
+            g->invalidate_main_ui_adaptor();
+        }
+        return;
+    }
+    smooth_terrain_zoom_set_target( size, /*snap=*/true );
+    tilecontext->set_draw_scale( size );
+    if( g ) {
         g->mark_main_ui_adaptor_resize();
     }
-    tilecontext->set_draw_scale( size );
 }
 
 int get_window_width()

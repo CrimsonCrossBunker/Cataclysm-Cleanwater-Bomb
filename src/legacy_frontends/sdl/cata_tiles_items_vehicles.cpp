@@ -4,12 +4,14 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
 
+#include "avatar.h"
 #include "domains/items/itype.h"
 #include "domains/map/field_type.h"
 #include "domains/map/map.h"
@@ -18,6 +20,7 @@
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vpart_position.h"
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/curses/cursesdef.h"
@@ -27,6 +30,7 @@
 #include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
+#include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tile_tint.h"
 
 namespace
@@ -132,7 +136,7 @@ bool cata_tiles::draw_contextual_item_layers( const tripoint_bub_ms &p, const li
 {
     std::optional<std::vector<item_layer_view>> layer_items;
     bool has_drawn_item = draw_contextual_item_key( tile.furniture, p, ll, height_3d,
-                          layer_items, drawtop );
+        layer_items, drawtop );
     if( has_drawn_item ) {
         return true;
     }
@@ -195,8 +199,8 @@ bool cata_tiles::draw_uppermost_item_at( const tripoint_bub_ms &p, const lit_lev
     restore_on_out_of_scope restore_mask( pending_color_grading_ );
     pending_color_grading_ = it_overridden ? it_type->color_grading : cap.item_color_grading;
     const bool ret_draw_items = draw_from_id_string( disp_id, TILE_CATEGORY::ITEM,
-                                it_type->get_item_type_string(), p, 0, 0, lit, nv, height_3d,
-                                0, variant );
+        it_type->get_item_type_string(), p, 0, 0, lit, nv, height_3d,
+        0, variant );
     if( ret_draw_items && hilite ) {
         draw_item_highlight( p, height_3d );
     }
@@ -221,10 +225,11 @@ bool cata_tiles::draw_field_or_item( const tripoint_bub_ms &p, const lit_level l
     }
 
     const std::vector<field_render_view> fields = capture_field_render_views(
-                get_map(), p, cached_fld, invisible, field_override );
+            get_map(), p, cached_fld, invisible, field_override );
     std::optional<dynamic_tile_context> context;
     const auto &get_context = [&]() -> const dynamic_tile_context & {
-        if( !context ) {
+        if( !context )
+        {
             context.emplace( capture_dynamic_tile_context( get_map(), p ) );
         }
         return *context;
@@ -240,10 +245,10 @@ bool cata_tiles::draw_field_or_item( const tripoint_bub_ms &p, const lit_level l
         }
         const dynamic_tile_context &tile = get_context();
         bool has_drawn_field = draw_contextual_field_layer( tile.furniture, p, ll, height_3d,
-                               fld, view );
+            fld, view );
         if( !has_drawn_field ) {
             has_drawn_field = draw_contextual_field_layer( tile.terrain, p, ll, height_3d,
-                              fld, view );
+                fld, view );
         }
         if( !has_drawn_field ) {
             draw_from_id_string( view.id, TILE_CATEGORY::FIELD, empty_string,
@@ -259,7 +264,7 @@ bool cata_tiles::draw_field_or_item( const tripoint_bub_ms &p, const lit_level l
             draw_contextual_item_layers( p, ll, height_3d, get_context(), drawtop );
         }
         ret_draw_items = draw_uppermost_item_at( p, ll, height_3d, invisible, it_overridden,
-                         it_override, drawtop );
+            it_override, drawtop );
     }
     return ret_draw_field && ret_draw_items;
 }
@@ -292,6 +297,25 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
     if( !cap.subtile_vparts.empty() ) {
         return draw_subtile_vparts_in_tile( cap, p, effective_ll, height_3d, invisible, roof );
     }
+    point smooth_veh_off;
+    if( !invisible[0] && vpart_override.find( p ) == vpart_override.end() &&
+        smooth_entities_enabled() ) {
+        const map &here = get_map();
+        if( const optional_vpart_position ovp = here.veh_at( p ) ) {
+            const vehicle &veh = ovp->vehicle();
+            const optional_vpart_position player_ovp = here.veh_at( get_avatar().pos_bub() );
+            const bool is_player_veh = player_ovp && &player_ovp->vehicle() == &veh;
+            smooth_veh_off = smooth_vehicle_offset_px(
+                                 reinterpret_cast<std::uintptr_t>( &veh ), veh.pos_abs(), is_player_veh );
+            if( m_collecting_glide_critters && smooth_veh_off.y > 0 ) {
+                ( roof ? m_deferred_glide_vparts_roof : m_deferred_glide_vparts_no_roof )
+                    .push_back( { m_cur_tile, p, ll, height_3d, invisible, roof } );
+                return false;
+            }
+        }
+    }
+    restore_on_out_of_scope restore_entity_offset( m_entity_draw_offset );
+    m_entity_draw_offset += smooth_veh_off;
     if( !invisible[0] ) {
         int height_3d_temp = height_3d;
         pending_part_tint_ = cap.vpart_tint;
