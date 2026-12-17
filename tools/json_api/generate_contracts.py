@@ -218,7 +218,8 @@ def handler_metadata(expression: str) -> tuple[str, str | None]:
 
 def parse_json_registrations(contents: str) -> list[dict[str, object]]:
     init_pattern = re.compile(
-        r"\bvoid\s+(DynamicDataLoader::initialize(?:_[A-Za-z0-9_]+)?)\s*\(\s*\)"
+        r"\bvoid\s+(DynamicDataLoader::initialize(?:_[A-Za-z0-9_]+)?)"
+        r"\s*\(\s*\)"
     )
     matches = list(init_pattern.finditer(contents))
     if not matches:
@@ -248,7 +249,9 @@ def parse_json_registrations(contents: str) -> list[dict[str, object]]:
                 )
             kind, symbol = handler_metadata(handler_expression)
             source_line = line_number(contents, absolute)
-            normalized_handler = re.sub(r"\s+", " ", handler_expression).strip()
+            normalized_handler = re.sub(
+                r"\s+", " ", handler_expression
+            ).strip()
             registrations.append(
                 {
                     "registration_order": len(registrations),
