@@ -295,7 +295,7 @@ namespace
 {
 void register_legacy_frontend_option_pages( options_manager &mgr )
 {
-#if defined(TILES) && defined(USE_SDL3) && defined(__linux__) && !defined(__ANDROID__)
+#if defined(TILES) && defined(USE_SDL3) && ( defined(__linux__) || defined(_WIN32) ) && !defined(__ANDROID__)
     if( std::thread::hardware_concurrency() >= 4 ) {
         mgr.set_int_option_default( "VISION_PREPARATION_WORKERS", 4 );
     }
