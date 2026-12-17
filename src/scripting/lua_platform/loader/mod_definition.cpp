@@ -266,7 +266,7 @@ void set_mod_text( const sol::object &value, const char *key, std::string &raw,
 namespace
 {
 std::optional<std::vector<std::string>> read_metadata_array( const sol::table &values,
-        const char *key )
+                                     const char *key )
 {
     const sol::object value = values.raw_get<sol::object>( key );
     if( !value.valid() || value.get_type() == sol::type::nil ) {
