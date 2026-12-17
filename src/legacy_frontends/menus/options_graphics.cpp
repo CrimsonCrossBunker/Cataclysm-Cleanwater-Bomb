@@ -77,7 +77,7 @@ void add_graphics_creature_anim_options( options_manager &mgr, const std::string
     mgr.get_option( "CREATURE_MOVE_ANIM_TIME" ).setPrerequisite( "CREATURE_MOVE_ANIM" );
 
     mgr.add( "CREATURE_MOVE_ANIM_CURVE", page_id, to_translation( "Creature movement animation curve" ),
-    to_translation( "Interpolation used for the glide.  Smooth eases in and out; parabola adds a symmetric vertical hop; leap hovers over the origin then drops quickly onto the destination." ), {
+             to_translation( "Interpolation used for the glide.  Smooth eases in and out; parabola adds a symmetric vertical hop; leap hovers over the origin then drops quickly onto the destination." ), {
         { "smooth", to_translation( "Smooth" ) },
         { "parabola", to_translation( "Parabola" ) },
         { "leap", to_translation( "Leap" ) }
@@ -99,7 +99,7 @@ void add_graphics_creature_anim_options( options_manager &mgr, const std::string
     mgr.get_option( "CREATURE_HIT_ANIM_TIME" ).setPrerequisite( "CREATURE_HIT_ANIM" );
 
     mgr.add( "CREATURE_HIT_ANIM_CURVE", page_id, to_translation( "Creature hit animation style" ),
-    to_translation( "Bounce pops the creature straight up and drops it back down.  Knockback shoves it away from the attacker and back.  Knockback falls back to bounce when the attacker's direction is unknown (traps, fire, etc.)." ), {
+             to_translation( "Bounce pops the creature straight up and drops it back down.  Knockback shoves it away from the attacker and back.  Knockback falls back to bounce when the attacker's direction is unknown (traps, fire, etc.)." ), {
         { "bounce", to_translation( "Bounce" ) },
         { "knockback", to_translation( "Knockback" ) }
     }, "bounce", options_manager::COPT_CURSES_HIDE );
@@ -130,6 +130,31 @@ void add_graphics_creature_anim_options( options_manager &mgr, const std::string
              0, 200, 100, options_manager::COPT_CURSES_HIDE, "%i%%" );
     mgr.get_option( "SCREEN_SHAKE_INTENSITY" ).setPrerequisite( "SCREEN_SHAKE" );
 
+    mgr.add( "SMOOTH_CAMERA", page_id, to_translation( "Smooth camera movement" ),
+             to_translation( "If true, smoothly glides the 2D map and overmap camera instead of snapping tile-by-tile." ),
+             true, options_manager::COPT_CURSES_HIDE );
+    mgr.get_option( "SMOOTH_CAMERA" ).setPrerequisite( "ANIMATIONS" );
+
+    mgr.add( "SMOOTH_CAMERA_TIME", page_id, to_translation( "Smooth camera damping time" ),
+             to_translation( "Damping time constant in milliseconds for smooth camera panning.  Lower is snappier; higher is softer." ),
+             15, 250, 55, options_manager::COPT_CURSES_HIDE );
+    mgr.get_option( "SMOOTH_CAMERA_TIME" ).setPrerequisite( "SMOOTH_CAMERA" );
+
+    mgr.add( "SMOOTH_ENTITIES", page_id, to_translation( "Smooth entity and vehicle movement" ),
+             to_translation( "If true, smoothly glides you, creatures, and vehicles at 60fps using continuous exponential motion synced with the camera (replaces hop-style creature movement while enabled)." ),
+             true, options_manager::COPT_CURSES_HIDE );
+    mgr.get_option( "SMOOTH_ENTITIES" ).setPrerequisite( "ANIMATIONS" );
+
+    mgr.add( "SMOOTH_ZOOM", page_id, to_translation( "Smooth zoom" ),
+             to_translation( "If true, uses finer zoom steps and smoothly animates zoom transitions on the map and overmap." ),
+             true, options_manager::COPT_CURSES_HIDE );
+    mgr.get_option( "SMOOTH_ZOOM" ).setPrerequisite( "ANIMATIONS" );
+
+    mgr.add( "SMOOTH_ZOOM_TIME", page_id, to_translation( "Smooth zoom damping time" ),
+             to_translation( "Damping time constant in milliseconds for smooth zoom transitions.  Lower is snappier; higher is softer." ),
+             20, 300, 75, options_manager::COPT_CURSES_HIDE );
+    mgr.get_option( "SMOOTH_ZOOM_TIME" ).setPrerequisite( "SMOOTH_ZOOM" );
+
     mgr.add( "BLINK_SPEED", page_id, to_translation( "Blinking effects speed" ),
              to_translation( "The speed of every blinking effects in ms." ), 100, 5000, 300 );
     mgr.add( "FORCE_REDRAW", page_id, to_translation( "Force redraw" ),
@@ -139,9 +164,9 @@ void add_graphics_creature_anim_options( options_manager &mgr, const std::string
 void add_graphics_anim_options( options_manager &mgr )
 {
     mgr.add_option_group( "graphics", options_manager::Group( "anim_opts",
-                          to_translation( "Animation options" ),
-                          to_translation( "Options regarding animations." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Animation options" ),
+            to_translation( "Options regarding animations." ) ),
+                          [&]( const std::string & page_id ) {
         add_graphics_core_anim_options( mgr, page_id );
         add_graphics_creature_anim_options( mgr, page_id );
     } );
@@ -150,9 +175,9 @@ void add_graphics_anim_options( options_manager &mgr )
 void add_graphics_ascii_and_term_options( options_manager &mgr )
 {
     mgr.add_option_group( "graphics", options_manager::Group( "ascii_opts",
-                          to_translation( "ASCII graphic options" ),
-                          to_translation( "Options regarding ASCII graphic." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "ASCII graphic options" ),
+            to_translation( "Options regarding ASCII graphic." ) ),
+                          [&]( const std::string & page_id ) {
         mgr.add( "ENABLE_ASCII_ART", page_id,
                  to_translation( "Enable ASCII art in item/monster descriptions" ),
                  to_translation( "If true, item and monster description will show a picture of the object in ASCII art when available." ),
@@ -173,9 +198,9 @@ void add_graphics_ascii_and_term_options( options_manager &mgr )
     mgr.add_empty_line( "graphics" );
 
     mgr.add_option_group( "graphics", options_manager::Group( "term_opts",
-                          to_translation( "Terminal display options" ),
-                          to_translation( "Options regarding terminal display." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Terminal display options" ),
+            to_translation( "Options regarding terminal display." ) ),
+                          [&]( const std::string & page_id ) {
 #if defined(__ANDROID__)
         mgr.add( "ANDROID_TERMINAL_SIZE", page_id, to_translation( "Terminal size" ),
                  to_translation( "Automatically match the terminal layout to the usable Android screen area.  Manual uses Terminal width and Terminal height instead." ),
@@ -201,9 +226,9 @@ void add_graphics_font_options( options_manager &mgr )
 {
 #if defined(TILES)
     mgr.add_option_group( "graphics", options_manager::Group( "font_params",
-                          to_translation( "Font settings" ),
-                          to_translation( "Font display settings.  To change font type or source file, edit fonts.json in config directory." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Font settings" ),
+            to_translation( "Font display settings.  To change font type or source file, edit fonts.json in config directory." ) ),
+                          [&]( const std::string & page_id ) {
         mgr.add( "FONT_BLENDING", page_id, to_translation( "Font blending" ),
                  to_translation( "If true, vector fonts may look better." ),
                  false, options_manager::COPT_CURSES_HIDE );
@@ -253,9 +278,9 @@ void add_graphics_tileset_options( options_manager &mgr,
                                    const std::vector<options_manager::id_and_option> &tilesets )
 {
     mgr.add_option_group( "graphics", options_manager::Group( "tileset_opts",
-                          to_translation( "Tileset options" ),
-                          to_translation( "Options regarding tileset." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Tileset options" ),
+            to_translation( "Options regarding tileset." ) ),
+                          [&]( const std::string & page_id ) {
         mgr.add( "USE_TILES", page_id, to_translation( "Use tiles" ),
                  to_translation( "If true, replaces some TTF rendered text with tiles." ),
                  true, options_manager::COPT_CURSES_HIDE );
@@ -315,9 +340,9 @@ void add_graphics_tileset_options( options_manager &mgr,
 void add_graphics_render3d_options( options_manager &mgr )
 {
     mgr.add_option_group( "graphics", options_manager::Group( "render3d_opts",
-                          to_translation( "3D renderer options" ),
-                          to_translation( "Display options for the experimental 3D renderer.  Advanced visual effect toggles are shown only in 3D debug mode." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "3D renderer options" ),
+            to_translation( "Display options for the experimental 3D renderer.  Advanced visual effect toggles are shown only in 3D debug mode." ) ),
+                          [&]( const std::string & page_id ) {
         mgr.add( "RENDER3D_EXPERIMENTAL", page_id, to_translation( "Experimental 3D renderer" ),
                  to_translation( "If true, renders the map with an experimental 3D backend instead of the 2D tileset.  Requires the GPU renderer and a restart; falls back to 2D tiles when unavailable." ),
                  false, options_manager::COPT_CURSES_HIDE );
@@ -337,7 +362,7 @@ void add_graphics_render3d_options( options_manager &mgr )
         mgr.get_option( "RENDER3D_DEBUG" ).setPrerequisite( "RENDER3D_EXPERIMENTAL" );
 
         const auto add_effect = [&]( const std::string & id, const translation & name,
-        const translation & tooltip ) {
+                                     const translation & tooltip ) {
             mgr.add( id, page_id, name, tooltip, true, options_manager::COPT_CURSES_HIDE );
             mgr.get_option( id ).setPrerequisite( "RENDER3D_DEBUG" );
             mgr.get_option( id ).setHiddenWhenPrerequisiteUnmet();
@@ -375,9 +400,9 @@ void add_graphics_render3d_options( options_manager &mgr )
 void add_graphics_overlay_and_minimap_options( options_manager &mgr )
 {
     mgr.add_option_group( "graphics", options_manager::Group( "color_ovl_opts",
-                          to_translation( "Color overlay options" ),
-                          to_translation( "Options regarding color overlay." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Color overlay options" ),
+            to_translation( "Options regarding color overlay." ) ),
+                          [&]( const std::string & page_id ) {
         mgr.add( "NV_GREEN_TOGGLE", page_id, to_translation( "Night vision color overlay" ),
                  to_translation( "If true, toggle the color overlay from night vision goggles and other similar tools." ),
                  true, options_manager::COPT_CURSES_HIDE );
@@ -385,13 +410,13 @@ void add_graphics_overlay_and_minimap_options( options_manager &mgr )
                  to_translation( "Tint map tiles with the color of light sources.  If disabled, lights still illuminate the same area, but do not recolor it.  Applies to Classic, Smooth and Smooth filtered lighting." ),
                  true, options_manager::COPT_CURSES_HIDE );
         mgr.add( "LIGHTING_MODE", page_id, to_translation( "Lighting" ),
-        to_translation( "How the map shows light levels.  Classic: lit or shadowed tiles.  Smooth: more shades of light per tile.  Smooth filtered: shades blend across tiles.  The smooth modes need the GPU renderer.  Without it the map uses Classic." ), {
+                 to_translation( "How the map shows light levels.  Classic: lit or shadowed tiles.  Smooth: more shades of light per tile.  Smooth filtered: shades blend across tiles.  The smooth modes need the GPU renderer.  Without it the map uses Classic." ), {
             { "classic", to_translation( "Classic" ) },
             { "smooth", to_translation( "Smooth" ) },
             { "smooth_filtered", to_translation( "Smooth filtered" ) },
         }, "smooth", options_manager::COPT_CURSES_HIDE );
         mgr.add( "MEMORY_MAP_MODE", page_id, to_translation( "Memory map overlay preset" ),
-        to_translation( "Specify the overlay in which the memory map is drawn.  For the custom overlay, define RGB values for dark and bright colors as well as gamma." ), {
+                 to_translation( "Specify the overlay in which the memory map is drawn.  For the custom overlay, define RGB values for dark and bright colors as well as gamma." ), {
             { "color_pixel_darken", to_translation( "Darkened" ) },
             { "color_pixel_sepia_light", to_translation( "Sepia" ) },
             { "color_pixel_sepia_dark", to_translation( "Sepia Dark" ) },
@@ -443,14 +468,14 @@ void add_graphics_overlay_and_minimap_options( options_manager &mgr )
     mgr.add_empty_line( "graphics" );
 
     mgr.add_option_group( "graphics", options_manager::Group( "pix_minimap_opts",
-                          to_translation( "Pixel minimap options" ),
-                          to_translation( "Options regarding pixel minimap." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Pixel minimap options" ),
+            to_translation( "Options regarding pixel minimap." ) ),
+                          [&]( const std::string & page_id ) {
         mgr.add( "PIXEL_MINIMAP", page_id, to_translation( "Pixel minimap" ),
                  to_translation( "If true, shows the pixel-detail minimap in game after the save is loaded.  Use the 'Toggle Pixel Minimap' action key to change its visibility during gameplay." ),
                  true, options_manager::COPT_CURSES_HIDE );
         mgr.add( "PIXEL_MINIMAP_MODE", page_id, to_translation( "Pixel minimap drawing mode" ),
-        to_translation( "Specified the mode in which the minimap drawn." ), {
+                 to_translation( "Specified the mode in which the minimap drawn." ), {
             { "solid", to_translation( "Solid" ) },
             { "squares", to_translation( "Squares" ) },
             { "dots", to_translation( "Dots" ) }
@@ -493,9 +518,9 @@ void add_graphics_overlay_and_minimap_options( options_manager &mgr )
 void add_graphics_display_options( options_manager &mgr )
 {
     mgr.add_option_group( "graphics", options_manager::Group( "graph_display_opts",
-                          to_translation( "Graphical display options" ),
-                          to_translation( "Options regarding graphical display." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Graphical display options" ),
+            to_translation( "Options regarding graphical display." ) ),
+                          [&]( const std::string & page_id ) {
 #if defined(TILES)
         std::vector<options_manager::id_and_option> display_list = cata_tiles::build_display_list();
         mgr.add( "DISPLAY", page_id, to_translation( "Display" ),
@@ -507,16 +532,16 @@ void add_graphics_display_options( options_manager &mgr )
                  to_translation( "Starts Cataclysm in one of the fullscreen modes.  Requires restart." ),
         { { "no", to_translation( "No" ) }, { "maximized", to_translation( "Maximized" ) }, { "fullscreen", to_translation( "Fullscreen" ) }, { "windowedbl", to_translation( "Windowed borderless" ) } },
 #if defined(_MSC_VER)
-        "maximized", options_manager::COPT_CURSES_HIDE );
+                 "maximized", options_manager::COPT_CURSES_HIDE );
 #else
-        "windowedbl", options_manager::COPT_CURSES_HIDE );
+                 "windowedbl", options_manager::COPT_CURSES_HIDE );
 #endif
 #endif
 #if !defined(__ANDROID__)
 #   if !defined(TILES)
         mgr.add( "RENDERER", page_id, to_translation( "Renderer" ),
-        to_translation( "Set which renderer to use.  Requires restart." ), { { "software", to_translation( "software" ) } },
-        "software", options_manager::COPT_CURSES_HIDE );
+                 to_translation( "Set which renderer to use.  Requires restart." ), { { "software", to_translation( "software" ) } },
+                 "software", options_manager::COPT_CURSES_HIDE );
 #   else
         std::vector<options_manager::id_and_option> renderer_list = cata_tiles::build_renderer_list();
         std::string default_renderer = renderer_list.front().first;
@@ -569,7 +594,7 @@ void add_graphics_display_options( options_manager &mgr )
         }, "none", options_manager::COPT_CURSES_HIDE );
 #if !defined(__ANDROID__)
         mgr.add( "SCALING_FACTOR", page_id, to_translation( "Scaling factor" ),
-        to_translation( "Factor by which to scale the display.  Requires restart." ), {
+                 to_translation( "Factor by which to scale the display.  Requires restart." ), {
             { "1", to_translation( "1x" ) },
             { "2", to_translation( "2x" ) },
             { "4", to_translation( "4x" ) }
