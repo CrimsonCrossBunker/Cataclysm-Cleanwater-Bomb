@@ -185,7 +185,8 @@ sol::table set_school_level_adjustment(
 }
 
 spellcasting_adjustment_options read_spellcasting_adjustment_options(
-    const sol::optional<sol::table> &requested )
+    const sol::optional<sol::table> &requested,
+    const ccb::sim::WorldRuntime *const world )
 {
     spellcasting_adjustment_options result;
     if( !requested ) {
@@ -216,9 +217,9 @@ spellcasting_adjustment_options read_spellcasting_adjustment_options(
                 result.scope = spell_filter_scope::school;
                 result.school_filter = trait_id( id.value() );
             } else {
-                require_mod_id( id, "services.spells.adjust_casting" );
+                require_mod_id( id, world, "services.spells.adjust_casting" );
                 result.scope = spell_filter_scope::mod;
-                result.mod_filter = mod_id( id.value() );
+                result.mod_filter = get_mod_base_id_from_src( mod_id( id.value() ) );
             }
             ++scope_filters;
         } else if( key == "flag_whitelist" ||
@@ -269,13 +270,17 @@ sol::table adjust_spellcasting(
             api_name + " received unknown property '" + property + "'" );
     }
     require_finite_spell_adjustment( amount, api_name );
-    const spellcasting_adjustment_options options =
-        read_spellcasting_adjustment_options( requested_options );
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *character = resolve_exact_character(
                                handle, runtime_generation,
                                world_generation, error );
+    const ccb::sim::WorldRuntime *const world =
+        ( character != nullptr && character->world() != nullptr )
+        ? character->world()
+        : runtime_generation.world_runtime();
+    const spellcasting_adjustment_options options =
+        read_spellcasting_adjustment_options( requested_options, world );
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
