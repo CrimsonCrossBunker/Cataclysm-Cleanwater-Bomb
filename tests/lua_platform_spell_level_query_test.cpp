@@ -27,6 +27,7 @@
 #include "domains/systems/type_id.h"
 
 static const spell_id spell_test_spell_pew( "test_spell_pew" );
+static const mod_id mod_test_data( "test_data" );
 
 TEST_CASE( "lua_platform_spell_level_query_matches_native_math_scope",
            "[lua][platform][spells][math][semantic]" )
@@ -63,7 +64,7 @@ TEST_CASE( "lua_platform_spell_level_query_matches_native_math_scope",
     lua.open_libraries( sol::lib::base, sol::lib::table, sol::lib::string );
     sol::table ccb = lua.create_table();
     const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
-            "spell_level_query_semantics", 6413, lua );
+                "spell_level_query_semantics", 6413, lua );
     platform::install_runtime_api( owner, lua, ccb );
     platform::set_active_runtimes( { owner } );
     const on_out_of_scope clear_runtimes( []() {
@@ -126,14 +127,14 @@ TEST_CASE( "lua_platform_adjust_casting_validates_and_filters_source_mod_id",
     alpha.progression().magic->set_spell_level( spell_test_spell_pew, 4, &alpha );
     REQUIRE( get_mod_base_id_from_src(
                  alpha.progression().magic->get_spell( spell_test_spell_pew ).get_src() ) ==
-             mod_id( "test_data" ) );
+             mod_test_data );
 
     {
         sol::state lua;
         lua.open_libraries( sol::lib::base, sol::lib::table, sol::lib::string );
         sol::table ccb = lua.create_table();
         const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
-                "spell_adjust_casting_mod_filter", 6414, lua, {}, &g->runtime() );
+                    "spell_adjust_casting_mod_filter", 6414, lua, {}, &g->runtime() );
         platform::install_runtime_api( owner, lua, ccb );
         platform::set_active_runtimes( { owner }, &g->runtime() );
         const on_out_of_scope clear_runtimes( []() {
@@ -235,7 +236,7 @@ TEST_CASE( "lua_platform_adjust_casting_validates_and_filters_source_mod_id",
         lua_fallback.open_libraries( sol::lib::base, sol::lib::table, sol::lib::string );
         sol::table ccb_fallback = lua_fallback.create_table();
         const std::shared_ptr<platform::runtime> owner_no_world = platform::make_runtime(
-                "spell_adjust_casting_char_world_fallback", 6415, lua_fallback, {}, nullptr );
+                    "spell_adjust_casting_char_world_fallback", 6415, lua_fallback, {}, nullptr );
         REQUIRE( owner_no_world->handle_runtime().world_runtime() == nullptr );
         platform::install_runtime_api( owner_no_world, lua_fallback, ccb_fallback );
         platform::set_active_runtimes( { owner_no_world }, nullptr );

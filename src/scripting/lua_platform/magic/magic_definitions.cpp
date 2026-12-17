@@ -34,7 +34,6 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_relation_page.h"
 #include "domains/systems/magic.h"
-#include "domains/systems/magic_enchantment.h"
 #include "domains/systems/mod_manager.h"
 #include "activities/player_activity.h"
 #include "domains/systems/type_id.h"
@@ -270,7 +269,7 @@ sol::table snapshot_spell_formulas(
     formulas["maximum_level"] = numeric_formula( lua, definition.max_level );
     formulas["base_casting_time_moves"] = numeric_formula( lua, definition.base_casting_time );
     formulas["casting_time_increment_moves"] = numeric_formula(
-            lua, definition.casting_time_increment );
+                lua, definition.casting_time_increment );
     formulas["final_casting_time_moves"] = numeric_formula( lua, definition.final_casting_time );
     return formulas;
 }
