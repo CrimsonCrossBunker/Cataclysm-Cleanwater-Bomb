@@ -86,22 +86,16 @@
   {
     "type": "snippet",
     "category": "<fcl_doctor_new_interface>",
-    "text": [
-      "What?!  Seriously?  New Cybernetics interface?  Tell me more!"
-    ]
+    "text": [ "What?!  Seriously?  New Cybernetics interface?  Tell me more!" ]
   },
   {
     "type": "snippet",
     "category": "<fcl_hub_has_interface>",
-    "text": [
-      "Actually, I already have one of the Exodii CBM interfaces installed."
-    ]
+    "text": [ "Actually, I already have one of the Exodii CBM interfaces installed." ]
   },
   {
     "type": "snippet",
     "category": "<fcl_hub_new_cybernetics>",
-    "text": [
-      "Cybernetics?  What exactly have you developed?"
-    ]
+    "text": [ "Cybernetics?  What exactly have you developed?" ]
   }
 ]
