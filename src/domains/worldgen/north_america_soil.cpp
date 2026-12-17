@@ -10,9 +10,11 @@
 #include <utility>
 #include <vector>
 
+#include "domains/map/map.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
+#include "domains/map/submap.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
@@ -207,20 +209,37 @@ bool place_native_underground_soil( mapgendata &dat, point_abs_ms center )
     static const ter_str_id sediment( "t_soil" );
     static const ter_str_id frozen_earth( "t_atlas_permafrost" );
     static const ter_str_id frozen_rock( "t_atlas_frozen_bedrock" );
-    for( int y = 0; y < 2 * SEEY; ++y ) {
-        for( int x = 0; x < 2 * SEEX; ++x ) {
-            const point_bub_ms pos( x, y );
-            const ter_id original = ccb::domains::maps::ter( dat.m, pos );
-            if( original != rock && original != sediment ) {
+    for( int smx = 0; smx < 2; ++smx ) {
+        for( int smy = 0; smy < 2; ++smy ) {
+            submap *const sm = dat.m.get_submap_at_grid( tripoint_rel_sm( smx, smy, dat.zlevel() ) );
+            if( sm != nullptr && sm->is_uniform() ) {
+                const ter_id original = sm->get_ter( point_sm_ms::zero );
+                if( original != rock && original != sediment ) {
+                    continue;
+                }
+                const bool solid_rock = ground.bedrock_depth_m >= 0 ? bedrock : original == rock;
+                const ter_id target = frozen ? ( solid_rock ? frozen_rock : frozen_earth ).id() :
+                                      ( ground.bedrock_depth_m >= 0 ? ( solid_rock ? rock : sediment ).id() : original );
+                if( target != original ) {
+                    sm->set_all_ter( target, true );
+                }
                 continue;
             }
-            // Convert only unexcavated substrate; rooms, tunnels and foundations survive.
-            const bool solid_rock = ground.bedrock_depth_m >= 0 ? bedrock : original == rock;
-            if( frozen ) {
-                ccb::domains::maps::ter_set( dat.m, pos,
-                                             ( solid_rock ? frozen_rock : frozen_earth ).id() );
-            } else if( ground.bedrock_depth_m >= 0 ) {
-                ccb::domains::maps::ter_set( dat.m, pos, ( solid_rock ? rock : sediment ).id() );
+            for( int sx = 0; sx < SEEX; ++sx ) {
+                for( int sy = 0; sy < SEEY; ++sy ) {
+                    const point_bub_ms pos( smx * SEEX + sx, smy * SEEY + sy );
+                    const ter_id original = ccb::domains::maps::ter( dat.m, pos );
+                    if( original != rock && original != sediment ) {
+                        continue;
+                    }
+                    // Convert only unexcavated substrate; rooms, tunnels and foundations survive.
+                    const bool solid_rock = ground.bedrock_depth_m >= 0 ? bedrock : original == rock;
+                    const ter_id target = frozen ? ( solid_rock ? frozen_rock : frozen_earth ).id() :
+                                          ( ground.bedrock_depth_m >= 0 ? ( solid_rock ? rock : sediment ).id() : original );
+                    if( target != original ) {
+                        ccb::domains::maps::ter_set( dat.m, pos, target );
+                    }
+                }
             }
         }
     }
@@ -329,14 +348,29 @@ void place_native_soil( mapgendata &dat )
         const ter_str_id local( soil.str() + std::string( suffix ) );
         variants[i] = { base.id(), local.is_valid() ? local.id() : base.id() };
     }
-    for( int y = 0; y < 2 * SEEY; ++y ) {
-        for( int x = 0; x < 2 * SEEX; ++x ) {
-            const point_bub_ms pos( x, y );
-            const ter_id terrain = ccb::domains::maps::ter( dat.m, pos );
-            for( const auto &[base, local] : variants ) {
-                if( terrain == base && local != base ) {
-                    ccb::domains::maps::ter_set( dat.m, pos, local );
-                    break;
+    for( int smx = 0; smx < 2; ++smx ) {
+        for( int smy = 0; smy < 2; ++smy ) {
+            submap *const sm = dat.m.get_submap_at_grid( tripoint_rel_sm( smx, smy, 0 ) );
+            if( sm != nullptr && sm->is_uniform() ) {
+                const ter_id terrain = sm->get_ter( point_sm_ms::zero );
+                for( const auto &[base, local] : variants ) {
+                    if( terrain == base && local != base ) {
+                        sm->set_all_ter( local, true );
+                        break;
+                    }
+                }
+                continue;
+            }
+            for( int sx = 0; sx < SEEX; ++sx ) {
+                for( int sy = 0; sy < SEEY; ++sy ) {
+                    const point_bub_ms pos( smx * SEEX + sx, smy * SEEY + sy );
+                    const ter_id terrain = ccb::domains::maps::ter( dat.m, pos );
+                    for( const auto &[base, local] : variants ) {
+                        if( terrain == base && local != base ) {
+                            ccb::domains::maps::ter_set( dat.m, pos, local );
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -368,7 +402,7 @@ crop_soil_properties crop_soil_at( ter_id terrain )
         }
     };
     const std::string_view texture = id.substr( soil_prefix.size(),
-                                     id.size() - soil_prefix.size() - form->first.size() );
+        id.size() - soil_prefix.size() - form->first.size() );
     for( const auto &[name, properties] : profiles ) {
         if( texture == name ) {
             return properties;

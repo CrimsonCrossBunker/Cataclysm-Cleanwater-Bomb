@@ -2,7 +2,9 @@
 #include "domains/worldgen/mapgen_internal.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
+#include <cstdlib>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -69,25 +71,150 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
                             std::vector<bool> &generated )
 {
     ccb::sim::WorldRuntime *const wr = m.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
+    const time_point now = calendar::now( wr );
+    for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
+        const std::optional<ter_str_id> ter = omb.ter( { p.xy(), gridz } )->get_uniform_terrain();
+        for( int gridx = 0; gridx < mapsize; gridx++ ) {
+            for( int gridy = 0; gridy < mapsize; gridy++ ) {
+                const tripoint_rel_sm pos( gridx, gridy, gridz );
+                const size_t grid_pos = m.get_nonant( pos );
+                const bool exists = m.submaps().submap_exists( p_sm_base.xy() + pos );
+                generated[grid_pos] = exists;
+
+                if( !exists || !save_results ) {
+                    submap *const sm = new submap();
+                    m.setsubmap( grid_pos, sm );
+                    if( ter ) {
+                        sm->set_all_ter( *ter, true );
+                        sm->last_touched = now;
+                    }
+                } else {
+                    m.setsubmap( grid_pos, m.submaps().lookup_submap( p_sm_base.xy() + pos ) );
+                }
+            }
+        }
+    }
+}
+
+double mapgen_slow_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct MapgenDetailProbe {
+    bool enabled = mapgen_slow_threshold_ms() > 0.0;
+    std::chrono::steady_clock::time_point started =
+        enabled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    double prep_ms = 0.0;
+    double z0_draw_ms = 0.0;
+    double z0_pp_ms = 0.0;
+    double other_z_ms = 0.0;
+    double save_ms = 0.0;
+
+    static std::chrono::steady_clock::time_point now_if( bool on ) {
+        return on ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    }
+
+    static double ms_since( std::chrono::steady_clock::time_point t0 ) {
+        return std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - t0 ).count();
+    }
+
+    void report( const ccb::sim::WorldRuntime *wr, const tripoint_abs_omt &p ) const {
+        if( !enabled ) {
+            return;
+        }
+        const double total_ms = ms_since( started );
+        if( total_ms < 5.0 ) {
+            return;
+        }
+        std::string ter_name = "unknown";
+        if( wr != nullptr && wr->overmaps() != nullptr ) {
+            ter_name = wr->overmaps()->ter_existing( { p.xy(), 0 } ).id().str();
+        }
+        DebugLog( D_WARNING, D_MAIN )
+                << "slow mapgen_detail: omt=" << p.to_string()
+                << " ter=" << ter_name
+                << " total_ms=" << total_ms
+                << " prep_ms=" << prep_ms
+                << " z0_draw_ms=" << z0_draw_ms
+                << " z0_pp_ms=" << z0_pp_ms
+                << " other_z_ms=" << other_z_ms
+                << " save_ms=" << save_ms;
+    }
+};
+
+float compute_level_monster_density( overmapbuffer &omb, const tripoint_abs_omt &p,
+                                     const int gridz, const oter_id &terrain_type )
+{
+    if( gridz != 0 && terrain_type->has_uniform_terrain() &&
+        terrain_type->get_static_spawns().chance <= 0 &&
+        ( terrain_type->get_extras().empty() || terrain_type->get_extras() == "none" ) ) {
+        return 0.0f;
+    }
+    float density = 0.0f;
+    for( int i = -MON_RADIUS; i <= MON_RADIUS; i++ ) {
+        for( int j = -MON_RADIUS; j <= MON_RADIUS; j++ ) {
+            density += omb.ter( { p.x() + i, p.y() + j, gridz } )->get_mondensity();
+        }
+    }
+    return density / 100.0f;
+}
+
+void save_mapgen_overlays( map &m, const int gridz, const bool save_results,
+                           const oter_id &terrain_type, const std::vector<bool> &generated,
+                           std::vector<submap *> &saved_overlay )
+{
+    if( terrain_type->has_uniform_terrain() ) {
+        return;
+    }
+    for( int gridx = 0; gridx <= 1; gridx++ ) {
+        for( int gridy = 0; gridy <= 1; gridy++ ) {
+            const size_t grid_pos = m.get_nonant( tripoint_rel_sm( gridx, gridy, gridz ) );
+            if( ( !generated.at( grid_pos ) || !save_results ) &&
+                !m.getsubmap( grid_pos )->is_uniform() ) {
+                saved_overlay[gridx + gridy * 2] = m.getsubmap( grid_pos );
+                m.setsubmap( grid_pos, new submap() );
+            }
+        }
+    }
+}
+
+void merge_mapgen_overlays( map &m, const int gridz, std::vector<submap *> &saved_overlay )
+{
+    for( int gridx = 0; gridx <= 1; gridx++ ) {
+        for( int gridy = 0; gridy <= 1; gridy++ ) {
+            const size_t index = gridx + gridy * 2;
+            if( saved_overlay.at( index ) != nullptr ) {
+                const size_t grid_pos = m.get_nonant( tripoint_rel_sm( gridx, gridy, gridz ) );
+                m.getsubmap( grid_pos )->merge_submaps( saved_overlay.at( index ), true );
+                delete saved_overlay.at( index );
+                saved_overlay[index] = nullptr;
+            }
+        }
+    }
+}
+
+void finalize_generated_submaps( map &m, const int mapsize, const std::vector<bool> &generated )
+{
     for( int gridx = 0; gridx < mapsize; gridx++ ) {
         for( int gridy = 0; gridy < mapsize; gridy++ ) {
             for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
                 const tripoint_rel_sm pos( gridx, gridy, gridz );
                 const size_t grid_pos = m.get_nonant( pos );
-                generated[grid_pos] = m.submaps().submap_exists( p_sm_base.xy() + pos );
-
-                if( !generated.at( grid_pos ) || !save_results ) {
-                    m.setsubmap( grid_pos, new submap() );
-
-                    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
-                    overmapbuffer &omb = *wr->overmaps();
-                    const std::optional<ter_str_id> ter = omb.ter( { p.xy(), gridz } )->get_uniform_terrain();
-                    if( ter ) {
-                        m.getsubmap( grid_pos )->set_all_ter( *ter, true );
-                        m.getsubmap( grid_pos )->last_touched = calendar::now( m.world() );
+                if( !generated.at( grid_pos ) ) {
+                    if( gridx <= 1 && gridy <= 1 ) {
+                        m.saven( { gridx, gridy, gridz } );
+                    } else {
+                        delete m.getsubmap( grid_pos );
                     }
-                } else {
-                    m.setsubmap( grid_pos, m.submaps().lookup_submap( p_sm_base.xy() + pos ) );
                 }
             }
         }
@@ -105,8 +232,8 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
     const bool highway = north_america::active( wr ) && gridz == 0 &&
                          !omb.overmap_special_at( dat.pos() ) &&
                          north_america::wide_highway_at( wr, dat.pos().xy(),
-                                 dat.region.place_roads || dat.region.overmap_highway.has_value(),
-                                 dat.region.city_spec && dat.region.get_settings_city().city_size > 0 );
+                             dat.region.place_roads || dat.region.overmap_highway.has_value(),
+                             dat.region.city_spec && dat.region.get_settings_city().city_size > 0 );
     const map_extra_collection_id extras( highway ? "road" : terrain_type->get_extras() );
     auto mx_iter = settings_mx.extras.find( extras );
     if( mx_iter != settings_mx.extras.end() ) {
@@ -114,9 +241,9 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
         map_extra_collection ex = this_ex.filtered_by( dat );
         if( this_ex.chance > 0 && ex.values.empty() && !this_ex.values.empty() ) {
             DebugLog( D_WARNING, D_MAP_GEN ) << "Overmap terrain " << terrain_type->get_type_id().str() <<
-                                                " (extra type \"" << terrain_type->get_extras() <<
-                                                "\") zlevel = " << p.z() <<
-                                                " is out of range of all assigned map extras.  Skipping map extra generation.";
+                                             " (extra type \"" << terrain_type->get_extras() <<
+                                             "\") zlevel = " << p.z() <<
+                                             " is out of range of all assigned map extras.  Skipping map extra generation.";
         } else if( ex.chance > 0 && ccb::sim::random::chance( m.world(),  ex.chance ) ) {
             map_extra_id *extra = ex.values.pick( ccb::sim::random::bits( m.world() ) );
             if( extra == nullptr ) {
@@ -151,18 +278,18 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
 
     if( spawns.group && ccb::sim::random::ratio( m.world(),  odds_after_density, 100 ) ) {
         int pop = spawn_count * ccb::sim::random::range( m.world(),  spawns.population.min,
-                  spawns.population.max );
+            spawns.population.max );
         for( ; pop > 0; pop-- ) {
             std::vector<MonsterGroupResult> spawn_details =
                 MonsterGroupManager::GetResultFromGroup( spawns.group, &pop, nullptr, false, nullptr, false,
-                        m.world() );
+                    m.world() );
             for( const MonsterGroupResult &mgr : spawn_details ) {
                 if( !mgr.id ) {
                     continue;
                 }
                 if( const std::optional<tripoint_bub_ms> pt =
-                random_point_on_level( m, gridz, [&m]( const tripoint_bub_ms & n ) {
-                return m.passable_through( n );
+                        random_point_on_level( m, gridz, [&m]( const tripoint_bub_ms & n ) {
+                    return m.passable_through( n );
                 } ) ) {
                     const tripoint_bub_ms pnt = pt.value();
                     m.add_spawn( mgr, pnt );
@@ -202,7 +329,7 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
     } else if( !omt->get_post_process_generators().empty() ) {
         for( const pp_generator_id &gen_id : omt->get_post_process_generators() ) {
             std::vector<pp_sub_decision> *gen_decisions = find_pp_gen_decisions(
-                        stored_decisions, gen_id );
+                    stored_decisions, gen_id );
             const bool affected = gen_id.obj().execute( m, omt_point, gen_decisions );
             if( gen_id == pp_generator_riot_damage || gen_id == pp_generator_riot_damage_road ) {
                 riot_damaged |= affected;
@@ -232,6 +359,7 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
 void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save_results,
                     bool run_post_process )
 {
+    MapgenDetailProbe probe;
     ccb::sim::WorldRuntime *const wr = world();
     const north_america::scoped_regional_loot loot( wr, project_to<coords::ms>( p.xy() ) +
             point( SEEX, SEEY ) );
@@ -244,7 +372,11 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
     std::vector<bool> generated;
     generated.resize( grid_view_.mapsize() * grid_view_.mapsize() * OVERMAP_LAYERS );
 
+    const auto prep_t0 = probe.now_if( probe.enabled );
     prepare_mapgen_canvas( *this, p, p_sm_base, grid_view_.mapsize(), save_results, generated );
+    if( probe.enabled ) {
+        probe.prep_ms = probe.ms_since( prep_t0 );
+    }
 
     std::vector<submap *> saved_overlay( 4, nullptr );
 
@@ -262,32 +394,14 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
             continue;
         }
 
+        const auto z_t0 = probe.now_if( probe.enabled );
         cata_assert( wr != nullptr && wr->overmaps() != nullptr );
         overmapbuffer &omb = *wr->overmaps();
         const oter_id &terrain_type = omb.ter( tripoint_abs_omt( p.xy(), gridz ) );
 
-        for( int gridx = 0; gridx <= 1; gridx++ ) {
-            for( int gridy = 0; gridy <= 1; gridy++ ) {
-                const tripoint_rel_sm pos( gridx, gridy, gridz );
-                const size_t grid_pos = get_nonant( pos );
+        save_mapgen_overlays( *this, gridz, save_results, terrain_type, generated, saved_overlay );
 
-                if( ( !generated.at( grid_pos ) || !save_results ) &&
-                    !getsubmap( grid_pos )->is_uniform() &&
-                    !terrain_type->has_uniform_terrain() ) {
-                    saved_overlay[gridx + gridy * 2] = getsubmap( grid_pos );
-                    setsubmap( grid_pos, new submap() );
-                }
-            }
-        }
-
-        float density = 0.0f;
-        for( int i = -MON_RADIUS; i <= MON_RADIUS; i++ ) {
-            for( int j = -MON_RADIUS; j <= MON_RADIUS; j++ ) {
-                density += omb.ter( { p.x() + i, p.y() + j, gridz } )->get_mondensity();
-            }
-        }
-        density = density / 100;
-
+        const float density = compute_level_monster_density( omb, p, gridz, terrain_type );
         mapgendata dat( { p.xy(), gridz}, *this, density, when, nullptr );
         if( any_missing || !save_results ) {
             if( !terrain_type->has_uniform_terrain() ) {
@@ -298,24 +412,24 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
                 north_america::grade_water_column( dat );
             }
         }
-
-        for( int gridx = 0; gridx <= 1; gridx++ ) {
-            for( int gridy = 0; gridy <= 1; gridy++ ) {
-                const tripoint_rel_sm pos( gridx, gridy, gridz );
-                const size_t index = gridx + gridy * 2;
-                if( saved_overlay.at( index ) != nullptr ) {
-                    const size_t grid_pos = get_nonant( pos );
-                    getsubmap( grid_pos )->merge_submaps( saved_overlay.at( index ), true );
-                    delete saved_overlay.at( index );
-                    saved_overlay[index] = nullptr;
-                }
-            }
+        if( probe.enabled && gridz == 0 ) {
+            probe.z0_draw_ms = probe.ms_since( z_t0 );
         }
 
+        merge_mapgen_overlays( *this, gridz, saved_overlay );
+
+        const auto pp_t0 = probe.now_if( probe.enabled && gridz == 0 );
         if( any_missing || !save_results ) {
             apply_mapgen_extras_and_spawns( *this, p, gridz, terrain_type, dat );
             if( run_post_process ) {
                 apply_mapgen_post_process( *this, p, gridz, dat, save_results );
+            }
+        }
+        if( probe.enabled ) {
+            if( gridz == 0 ) {
+                probe.z0_pp_ms = probe.ms_since( pp_t0 );
+            } else {
+                probe.other_z_ms += probe.ms_since( z_t0 );
             }
         }
     }
@@ -332,24 +446,15 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
     }
 
     if( save_results ) {
-        for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
-            for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
-                for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
-                    const tripoint_rel_sm pos( gridx, gridy, gridz );
-                    const size_t grid_pos = get_nonant( pos );
-                    if( !generated.at( grid_pos ) ) {
-                        if( gridx <= 1 && gridy <= 1 ) {
-                            saven( { gridx, gridy, gridz } );
-                        } else {
-                            delete getsubmap( grid_pos );
-                        }
-                    }
-                }
-            }
+        const auto save_t0 = probe.now_if( probe.enabled );
+        finalize_generated_submaps( *this, grid_view_.mapsize(), generated );
+        if( probe.enabled ) {
+            probe.save_ms = probe.ms_since( save_t0 );
         }
     }
 
     set_abs_sub( p_sm_base );
+    probe.report( wr, p );
 }
 
 namespace
@@ -414,7 +519,8 @@ void mapgen_function_builtin::generate( mapgendata &mgd )
     ( *fptr )( mgd );
 }
 
-void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripoint_bub_ms &p, const weather_generator &wgen )
+void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripoint_bub_ms &p,
+        const weather_generator &wgen )
 {
     const bool has_original = ccb::domains::maps::has_original_terrain_at( map_self,  p );
     if( has_original ) {
@@ -449,22 +555,22 @@ void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripo
 
     auto apply_phase_thresholds = [&]( const ter_t & tt, const ter_str_id & base_id ) -> ter_str_id {
         if( tt.phase_targets.empty() )
-    {
-        return ter_t_pseudo_phase;
-    }
-    const size_t targ_n = tt.phase_targets.size();
-    const size_t temp_n = tt.phase_temps.size();
-    if( temp_n + 1 != targ_n )
-    {
-        debugmsg( "ter %s: phase_targets and phase_temps length mismatch (expected temps == targets-1)",
-                  base_id.str() );
+        {
+            return ter_t_pseudo_phase;
+        }
+        const size_t targ_n = tt.phase_targets.size();
+        const size_t temp_n = tt.phase_temps.size();
+        if( temp_n + 1 != targ_n )
+        {
+            debugmsg( "ter %s: phase_targets and phase_temps length mismatch (expected temps == targets-1)",
+                      base_id.str() );
             return ter_t_pseudo_phase;
         }
         std::vector<ter_str_id> targets;
         targets.reserve( targ_n );
         for( size_t i = 0; i < targ_n; ++i )
-    {
-        ter_str_id target = tt.phase_targets[i];
+        {
+            ter_str_id target = tt.phase_targets[i];
             if( target == ter_t_pseudo_phase ) {
                 target = base_id;
             }
@@ -472,20 +578,20 @@ void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripo
         }
 
         if( standard < tt.phase_temps[0] )
-    {
-        return targets[0];
+        {
+            return targets[0];
         }
 
         for( size_t i = 0; i + 1 < temp_n; ++i )
-    {
-        if( standard >= tt.phase_temps[i] && standard <= tt.phase_temps[i + 1] ) {
+        {
+            if( standard >= tt.phase_temps[i] && standard <= tt.phase_temps[i + 1] ) {
                 return targets[i + 1];
             }
         }
 
         if( standard > tt.phase_temps.back() )
-    {
-        return targets.back();
+        {
+            return targets.back();
         }
 
         return ter_t_pseudo_phase;
@@ -511,9 +617,9 @@ void ccb::domains::maps::draw_map( map &map_self,  mapgendata &dat )
         debugmsg( "Error: tried to generate map for omtype %s, \"%s\" (id_mapgen %s)",
                   terrain_type.id().c_str(), terrain_type->get_name( om_vision_level::full ), function_key.c_str() );
         const oter_id &default_oter = dat.region.default_oter[OVERMAP_DEPTH +
-                                                    std::clamp( dat.zlevel(), -OVERMAP_DEPTH, OVERMAP_HEIGHT )].id();
+            std::clamp( dat.zlevel(), -OVERMAP_DEPTH, OVERMAP_HEIGHT )].id();
         if( terrain_type == default_oter || !run_mapgen_func( default_oter->get_mapgen_id(), dat ) ) {
-            fill_background( (&map_self), ccb::internal::mapgen_split::ter_t_grass );
+            fill_background( ( &map_self ), ccb::internal::mapgen_split::ter_t_grass );
         }
     }
 
@@ -538,7 +644,7 @@ void debug_palettes::debug_view_all_palettes()
     cfg.title = _( "Viewing all palettes" );
     std::vector<palette_id> all_palettes = ccb::internal::mapgen_split::get_all_palette_ids();
     std::sort( all_palettes.begin(), all_palettes.end(), [](
-    const palette_id & lhs, const palette_id & rhs ) {
+                   const palette_id & lhs, const palette_id & rhs ) {
         return localized_compare( lhs.str(), rhs.str() );
     } );
     std::vector<ccb::sim::prompts::PromptMenuOption> palette_opts;
@@ -561,7 +667,7 @@ void debug_palettes::debug_view_all_palettes()
     }
 
     std::sort( symbols_list.begin(), symbols_list.end(), [](
-    const map_key & lhs, const map_key & rhs ) {
+                   const map_key & lhs, const map_key & rhs ) {
         return localized_compare( lhs.str, rhs.str );
     } );
 
