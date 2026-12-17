@@ -1238,9 +1238,9 @@ int main( int argc, const char *argv[] )
 #endif
 
     on_out_of_scope json_member_reporting_guard{ [] {
-        // Disable reporting unvisited members if stack unwinding leaves main early.
-        Json::globally_report_unvisited_members( false );
-    } };
+            // Disable reporting unvisited members if stack unwinding leaves main early.
+            Json::globally_report_unvisited_members( false );
+        } };
 
     initialize_platform_output();
     initialize_default_paths();
@@ -1370,7 +1370,7 @@ int main( int argc, const char *argv[] )
     world_generator = std::make_unique<worldfactory>();
     world_generator->bind_options( &get_options() );
     std::unique_ptr<game> initial_game = std::make_unique<game>( &MAPBUFFER, &overmap_buffer,
-        world_generator.get(), &get_zone_manager(), &get_options() );
+                                         world_generator.get(), &get_zone_manager(), &get_options() );
     bind_legacy_world_clock( initial_game->runtime() );
     g = std::move( initial_game );
 
