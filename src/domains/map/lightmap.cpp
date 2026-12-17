@@ -59,7 +59,8 @@ std::string four_quadrants::to_string() const
 }
 
 
-void ccb::domains::maps::add_item_light_recursive( map &map_self,  const tripoint_bub_ms &p, const item &it )
+void ccb::domains::maps::add_item_light_recursive( map &map_self,  const tripoint_bub_ms &p,
+        const item &it )
 {
     float ilum = 0.0f; // brightness
     units::angle iwidth = 0_degrees; // 0-360 degrees. 0 is a circular light_source
@@ -81,7 +82,8 @@ void ccb::domains::maps::add_item_light_recursive( map &map_self,  const tripoin
     }
 }
 
-void ccb::domains::maps::add_light_from_items( map &map_self,  const tripoint_bub_ms &p, const item_stack &items )
+void ccb::domains::maps::add_light_from_items( map &map_self,  const tripoint_bub_ms &p,
+        const item_stack &items )
 {
     for( const item &it : items ) {
         ccb::domains::maps::add_item_light_recursive( map_self,  p, it );
@@ -114,7 +116,8 @@ bool ccb::domains::maps::build_transparency_cache( map &map_self,  const int zle
         }
     }
 
-    const float sight_penalty = ( map_self.world() != nullptr && map_self.world()->weather() != nullptr )
+    const float sight_penalty = ( map_self.world() != nullptr &&
+                                  map_self.world()->weather() != nullptr )
                                 ? map_self.world()->weather()->weather_id->sight_penalty : 1.0f;
 
     // Traverse the submaps in order
@@ -198,6 +201,30 @@ bool ccb::domains::maps::build_transparency_cache( map &map_self,  const int zle
     return true;
 }
 
+namespace
+{
+void copy_uniform_vision_transparency_submap(
+    const submap &cur_submap, const int smx, const int smy, const bool rebuild_all,
+    const cata::mdarray<float, point_bub_ms> &transparency_cache,
+    cata::mdarray<float, point_bub_ms> &vision_transparency_cache, bool &dirty )
+{
+    const bool is_translucent =
+        cur_submap.get_ter( point_sm_ms::zero ).obj().has_flag( ter_furn_flag::TFLAG_TRANSLUCENT );
+    for( int smi = 0; smi < SEEX; ++smi ) {
+        const int i = smi + smx * SEEX;
+        const int j0 = smy * SEEY;
+        if( is_translucent ) {
+            for( int smj = 0; smj < SEEY; ++smj ) {
+                dirty |= vision_transparency_cache[i][j0 + smj] != LIGHT_TRANSPARENCY_SOLID;
+                vision_transparency_cache[i][j0 + smj] = LIGHT_TRANSPARENCY_SOLID;
+            }
+        } else if( !rebuild_all ) {
+            std::copy_n( &transparency_cache[i][j0], SEEY, &vision_transparency_cache[i][j0] );
+        }
+    }
+}
+} // namespace
+
 bool ccb::domains::maps::build_vision_transparency_cache( map &map_self,  int zlev )
 {
     CATA_PROFILE_SCOPE();
@@ -208,13 +235,14 @@ bool ccb::domains::maps::build_vision_transparency_cache( map &map_self,  int zl
     const Character &player_character = map_self.world()->player();
     const tripoint_bub_ms p = ccb::domains::maps::observer_position( map_self,  player_character );
     const bool is_player_z = p.z() == zlev;
-    const bool low_profile = is_player_z && !ccb::domains::maps::observer_standing( map_self,  player_character ) &&
+    const bool low_profile = is_player_z &&
+                             !ccb::domains::maps::observer_standing( map_self,  player_character ) &&
                              ( player_character.is_crouching() ||
                                player_character.is_prone() ||
                                ( player_character.has_effect( effect_quadruped_full ) &&
                                  player_character.is_running() ) );
     const std::optional<tripoint_bub_ms> override_origin = is_player_z ?
-            std::make_optional( p ) : std::nullopt;
+        std::make_optional( p ) : std::nullopt;
     const bool observer_changed = override_origin != map_cache.vision_transparency_override_origin ||
                                   low_profile != map_cache.vision_transparency_low_profile;
     if( map_cache.transparency_cache_dirty.none() && !observer_changed ) {
@@ -240,6 +268,12 @@ bool ccb::domains::maps::build_vision_transparency_cache( map &map_self,  int zl
             if( cur_submap == nullptr ) {
                 debugmsg( "Tried to build transparency cache at (%d,%d,%d) but the submap is not loaded", smx, smy,
                           zlev );
+                continue;
+            }
+            if( cur_submap->is_uniform() ) {
+                copy_uniform_vision_transparency_submap(
+                    *cur_submap, smx, smy, rebuild_all, transparency_cache,
+                    vision_transparency_cache, dirty );
                 continue;
             }
             for( int smi = 0; smi < SEEX; ++smi ) {
@@ -366,14 +400,18 @@ void propagate_sunlight_cell( level_cache &map_cache, const level_cache &prev_ma
             continue;
         }
 
+        if( prev_floor_cache[prev.x][prev.y] || prev_vehicle_roof_cache[prev.x][prev.y] ) {
+            continue;
+        }
         float prev_transparency = prev_transparency_cache[prev.x][prev.y];
-        if( outside_cache[x][y] ) {
+        if( outside_cache[x][y] && sight_penalty != 1.0f ) {
             prev_transparency /= sight_penalty;
         }
+        if( prev_transparency <= LIGHT_TRANSPARENCY_SOLID ) {
+            continue;
+        }
         const float prev_light_max = prev_lm[prev.x][prev.y].max();
-        if( prev_transparency <= LIGHT_TRANSPARENCY_SOLID ||
-            prev_floor_cache[prev.x][prev.y] || prev_vehicle_roof_cache[prev.x][prev.y] ||
-            prev_light_max <= 0.0 ) {
+        if( prev_light_max <= 0.0 ) {
             continue;
         }
         const float light_level = clamp( prev_light_max * LIGHT_TRANSPARENCY_OPEN_AIR / prev_transparency,
@@ -402,7 +440,8 @@ void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
     bool fully_outside = true;
     bool fully_inside = false;
 
-    const Character *const u = map_self.world() != nullptr ? map_self.world()->primary_character() : nullptr;
+    const Character *const u = map_self.world() != nullptr ? map_self.world()->primary_character() :
+                               nullptr;
     for( int zlev = zlev_max; zlev >= zlev_min; zlev-- ) {
         if( u != nullptr && pzlev != u->posz() && zlev == u->posz() ) {
             continue;

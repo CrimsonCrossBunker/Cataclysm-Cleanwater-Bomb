@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -65,7 +67,7 @@ static LightColorCache &get_light_color_cache( const ccb::sim::WorldRuntime &wr 
     std::shared_ptr<LightColorCache> cache =
         std::static_pointer_cast<LightColorCache>(
             wr.get_or_init_cache_slot( ccb::sim::WorldDomainSlot::lightmap_cache,
-    []() -> std::shared_ptr<void> {
+                                       []() -> std::shared_ptr<void> {
         return std::make_shared<LightColorCache>();
     } ) );
     return *cache;
@@ -140,7 +142,7 @@ namespace
 {
 
 void apply_sunlight_tint( level_cache &map_cache, int zlev, const light_color_rgb &ddc,
-                         const float outside_light )
+                          const float outside_light )
 {
     if( !ddc.is_colored() ) {
         return;
@@ -175,7 +177,7 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
     auto &lm = map_cache.lm;
     auto &outside_cache = map_cache.outside_cache;
     const level_cache &prev_map_cache = map_self.get_cache( clamp( zlev + 1, map_self.min_z(),
-                                        map_self.max_z() ) );
+        map_self.max_z() ) );
     const auto &prev_floor_cache = prev_map_cache.floor_cache;
     const auto &prev_vehicle_roof_cache = prev_map_cache.vehicle_roof_cache;
     const bool top_floor = zlev == map_self.max_z();
@@ -197,6 +199,10 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
                 debugmsg( "Tried to generate lightmap at (%d,%d,%d) but the submap is not loaded", smx, smy, zlev );
                 continue;
             }
+            const bool is_uniform_sub = cur_submap->is_uniform();
+            const bool has_fields = cur_submap->field_count > 0;
+            const bool skip_tile_emitters = is_uniform_sub && !has_fields &&
+                                            cur_submap->get_ter( point_sm_ms::zero )->light_emitted <= 0.0f;
             for( int sx = 0; sx < SEEX; ++sx ) {
                 for( int sy = 0; sy < SEEY; ++sy ) {
                     const point_bub_ms p2( sx + smx * SEEX, sy + smy * SEEY );
@@ -231,6 +237,9 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
                         }
                     }
 
+                    if( skip_tile_emitters ) {
+                        continue;
+                    }
                     if( cur_submap->get_lum( { sx, sy } ) ) {
                         ccb::domains::maps::add_light_from_items( map_self, p, map_self.i_at( p ) );
                     }
@@ -243,14 +252,16 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
                         ccb::domains::maps::add_light_source( map_self, p, furniture->light_emitted,
                                                               furniture->light_color );
                     }
-                    for( const auto &fld : std::as_const( *cur_submap ).get_field( { sx, sy } ) ) {
-                        const field_entry *cur = &fld.second;
-                        const field_intensity_level &fil = cur->get_intensity_level();
-                        if( fil.light_emitted > 0 ) {
-                            ccb::domains::maps::add_light_source( map_self, p, fil.light_emitted, fil.light_color );
-                        }
-                        if( fil.local_light_override >= 0.0f ) {
-                            lm_override.emplace_back( p, fil.local_light_override );
+                    if( has_fields ) {
+                        for( const auto &fld : std::as_const( *cur_submap ).get_field( { sx, sy } ) ) {
+                            const field_entry *cur = &fld.second;
+                            const field_intensity_level &fil = cur->get_intensity_level();
+                            if( fil.light_emitted > 0 ) {
+                                ccb::domains::maps::add_light_source( map_self, p, fil.light_emitted, fil.light_color );
+                            }
+                            if( fil.local_light_override >= 0.0f ) {
+                                lm_override.emplace_back( p, fil.local_light_override );
+                            }
                         }
                     }
                 }
@@ -274,7 +285,7 @@ void apply_monster_and_mp_lights( map &map_self )
                 ccb::domains::maps::apply_light_source( map_self, mp, 8 );
             }
             float critter_luminance = critter.calculate_by_enchantment( critter.type->luminance,
-                                      enchant_vals::mod::LUMINATION, true );
+                enchant_vals::mod::LUMINATION, true );
             if( critter_luminance > 0 ) {
                 ccb::domains::maps::apply_light_source( map_self, mp, critter_luminance );
             }
@@ -359,7 +370,10 @@ void apply_vehicle_light_sources( map &map_self )
             if( !map_self.inbounds( pos ) || vpr.info().has_flag( "COVERED" ) ) {
                 continue;
             }
-            ccb::domains::maps::add_light_from_items( map_self, pos, vpr.items() );
+            const vehicle_stack items = vpr.items();
+            if( !items.empty() ) {
+                ccb::domains::maps::add_light_from_items( map_self, pos, items );
+            }
         }
     }
 }
@@ -398,6 +412,61 @@ void blur_light_color_cache( level_cache &map_cache )
     }
 }
 
+double lightmap_slow_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct LightmapDetailProbe {
+    bool enabled = lightmap_slow_threshold_ms() > 0.0;
+    std::chrono::steady_clock::time_point started =
+        enabled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    std::chrono::steady_clock::time_point stage = started;
+    double clear_ms = 0.0;
+    double sunlight_ms = 0.0;
+    double tint_ms = 0.0;
+    double submap_ms = 0.0;
+    double actors_veh_ms = 0.0;
+    double buf_ms = 0.0;
+    double blur_ms = 0.0;
+
+    void mark( double &dst ) {
+        if( !enabled ) {
+            return;
+        }
+        const auto now = std::chrono::steady_clock::now();
+        dst += std::chrono::duration<double, std::milli>( now - stage ).count();
+        stage = now;
+    }
+
+    void report( const int zlev ) const {
+        if( !enabled ) {
+            return;
+        }
+        const double total_ms =
+            std::chrono::duration<double, std::milli>( stage - started ).count();
+        if( total_ms < 5.0 ) {
+            return;
+        }
+        DebugLog( D_WARNING, D_MAIN )
+                << "slow lightmap_detail: z=" << zlev
+                << " total_ms=" << total_ms
+                << " clear_ms=" << clear_ms
+                << " sunlight_ms=" << sunlight_ms
+                << " tint_ms=" << tint_ms
+                << " submap_ms=" << submap_ms
+                << " actors_veh_ms=" << actors_veh_ms
+                << " buf_ms=" << buf_ms
+                << " blur_ms=" << blur_ms;
+    }
+};
+
 } // namespace
 
 void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
@@ -407,6 +476,7 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
     if( !map_cache.lightmap_dirty ) {
         return;
     }
+    LightmapDetailProbe probe;
     map_cache.lightmap_dirty = false;
     // Apparent visibility depends on the rebuilt lighting, even if sight is unchanged.
     map_self.invalidate_visibility_cache();
@@ -421,6 +491,7 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
 
     auto &light_source_buffer = map_cache.light_source_buffer;
     light_source_buffer.fill( level_cache::buffered_light_source{} );
+    probe.mark( probe.clear_ms );
 
     const float natural_light = map_self.world() != nullptr ?
                                 ccb::domains::game::natural_light_level( *map_self.world(), zlev ) :
@@ -429,6 +500,7 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
                                 ccb::domains::game::natural_light_level( *map_self.world(), 0 ) :
                                 LIGHT_AMBIENT_LIT;
     ccb::domains::maps::build_sunlight_cache( map_self, zlev );
+    probe.mark( probe.sunlight_ms );
 
     // Dawn/dusk & weather tint on sunlit tiles before artificial sources are applied.
     const time_point now = calendar::now( map_self.world() );
@@ -445,6 +517,7 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
         std::max( twilight_tint.b, weather_tint.b )
     };
     apply_sunlight_tint( map_cache, zlev, ddc, outside_light );
+    probe.mark( probe.tint_ms );
 
     if( map_self.world() != nullptr ) {
         ccb::domains::maps::apply_character_light( map_self, map_self.world()->player() );
@@ -454,11 +527,14 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
             }
         }
     }
+    probe.mark( probe.actors_veh_ms );
 
     std::vector<std::pair<tripoint_bub_ms, float>> lm_override;
     collect_submap_light_sources( map_self, map_cache, zlev, natural_light, ddc, lm_override );
+    probe.mark( probe.submap_ms );
     apply_monster_and_mp_lights( map_self );
     apply_vehicle_light_sources( map_self );
+    probe.mark( probe.actors_veh_ms );
 
     const tripoint_bub_ms cache_start( 0, 0, zlev );
     const tripoint_bub_ms cache_end( LIGHTMAP_CACHE_X, LIGHTMAP_CACHE_Y, zlev );
@@ -471,13 +547,17 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
     for( const std::pair<tripoint_bub_ms, float> &elem : lm_override ) {
         lm[elem.first.x()][elem.first.y()].fill( elem.second );
     }
+    probe.mark( probe.buf_ms );
 
     // 3x3 box blur on the color cache softens residual octant boundary seams.
     blur_light_color_cache( map_cache );
+    probe.mark( probe.blur_ms );
+    probe.report( zlev );
 }
 
-void ccb::domains::maps::add_light_source( map &map_self,  const tripoint_bub_ms &p, float luminance,
-                            const light_color_rgb &color )
+void ccb::domains::maps::add_light_source( map &map_self,  const tripoint_bub_ms &p,
+        float luminance,
+        const light_color_rgb &color )
 {
     auto &buf = map_self.get_cache( p.z() ).light_source_buffer[p.x()][p.y()];
     if( luminance > buf.luminance ) {
