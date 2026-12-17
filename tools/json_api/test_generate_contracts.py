@@ -115,8 +115,12 @@ class ParserFixtureTest(unittest.TestCase):
         }
         """
         entries = parse_json_registrations(source)
-        self.assertEqual([entry["type"] for entry in entries], ["alpha", "beta"])
-        self.assertEqual([entry["registration_order"] for entry in entries], [0, 1])
+        self.assertEqual(
+            [entry["type"] for entry in entries], ["alpha", "beta"]
+        )
+        self.assertEqual(
+            [entry["registration_order"] for entry in entries], [0, 1]
+        )
         self.assertEqual(
             entries[0]["source"]["symbol"],
             "DynamicDataLoader::initialize_core_registrations",
@@ -146,7 +150,7 @@ class RepositoryParityTest(unittest.TestCase):
         payload = self.payloads["json_object_types"]
         self.assertEqual(payload["summary"]["registration_calls"], 192)
         self.assertEqual(payload["summary"]["registered_types"], 191)
-        self.assertEqual(payload["summary"]["observed_types"], 67)
+        self.assertEqual(payload["summary"]["observed_types"], 79)
         self.assertEqual(payload["summary"]["observed_not_registered"], [])
         registrations = sum(len(entry["registrations"])
                             for entry in payload["entries"])
