@@ -37,7 +37,10 @@ local function add_effect(actor, effect, length, options)
 end
 
 local function has_effect(actor, effect, minimum)
-    return actor ~= nil and checked(effects.has(actor, effect, whole_body, minimum))
+    if actor == nil or effect == nil or not effect:is_valid() then
+        return false
+    end
+    return checked(effects.has(actor, effect, whole_body, minimum))
 end
 
 local function scaled_duration(spell, spell_id, minimum, maximum)

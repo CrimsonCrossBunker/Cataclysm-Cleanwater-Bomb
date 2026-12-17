@@ -31,7 +31,7 @@ local contraband_flag = id("json_flag", "CONTRABAND")
 local oneirosis_vit = id("vitamin", "oneirosis_vitamin")
 local eff_stim = id("effect", "stim")
 local eff_depressants = id("effect", "depressants")
-local eff_oneirosis = id("effect", "oneirosis")
+local eff_oneirosis = id("effect", "oneirosis_effect")
 local eff_invisibility = id("effect", "invisibility")
 local turn_1 = services.time.duration(1, "turn")
 
