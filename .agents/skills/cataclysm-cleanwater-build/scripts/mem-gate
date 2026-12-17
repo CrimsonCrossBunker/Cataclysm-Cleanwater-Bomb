@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""Real-time memory-aware admission gate for C/C++ compiler and linker jobs.
+
+Intended to be used as `CCACHE_PREFIX=/path/to/mem-gate` (or wrapping the
+compiler directly). Allows high `-j` CPU parallelism when compiling small files
+while reserving OS/IDE memory headroom and serializing template-heavy TUs/links.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+PASSTHROUGH_FLAGS = {
+    "--version",
+    "-v",
+    "-dumpmachine",
+    "-dumpversion",
+    "-E",
+    "-M",
+    "-MM",
+    "-print-search-dirs",
+    "-print-libgcc-file-name",
+}
+VALUE_FLAGS = {"-o", "-I", "-isystem", "-include", "-imacros", "-MF", "-MT", "-MQ", "-x", "-L", "-l"}
+SOURCE_EXTS = (".c", ".cc", ".cpp", ".cxx", ".c++", ".m", ".mm")
+DEFAULT_HEAVY_RE = (
+    r"(?:^|/)(?:lua_platform_world_services|lua_platform_creatures|"
+    r"lua_platform_content_items|lua_platform_content_creatures|"
+    r"lua_platform_content_character|mapgen|item_factory|savegame_json)\.cpp$"
+)
+DEFAULT_MEDIUM_RE = r"(?:^|/)(?:scripting/lua_platform/.*|legacy_frontends/imgui/.*|lua_platform[^/]*)\.cpp$"
+HEAVY_SIZE_BYTES = 200 * 1024   # >= 200 KiB fallback safety net for truly monolithic TUs
+MEDIUM_SIZE_BYTES = 60 * 1024   # >= 60 KiB large TUs (e.g. big Catch2 test files)
+MAX_SLOTS = 64
+
+
+def read_meminfo_mib() -> tuple[int, int]:
+    mem_total_kb = 0
+    mem_avail_kb = 0
+    try:
+        with open("/proc/meminfo", "r", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("MemTotal:"):
+                    mem_total_kb = int(line.split()[1])
+                elif line.startswith("MemAvailable:"):
+                    mem_avail_kb = int(line.split()[1])
+    except OSError:
+        return 16384, 8192
+    if mem_avail_kb == 0:
+        mem_avail_kb = mem_total_kb // 2
+    return mem_total_kb // 1024, mem_avail_kb // 1024
+
+
+def read_proc_tree_snapshot() -> tuple[dict[int, list[int]], dict[int, int]]:
+    children: dict[int, list[int]] = {}
+    rss_pages: dict[int, int] = {}
+    try:
+        entries = os.scandir("/proc")
+    except OSError:
+        return children, rss_pages
+    with entries:
+        for entry in entries:
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            try:
+                with open(f"/proc/{pid}/stat", "r", encoding="utf-8", errors="replace") as fh:
+                    raw = fh.read()
+            except OSError:
+                continue
+            rparen = raw.rfind(")")
+            if rparen < 0:
+                continue
+            fields = raw[rparen + 2 :].split()
+            if len(fields) <= 21:
+                continue
+            try:
+                ppid = int(fields[1])
+                rss = int(fields[21])
+            except ValueError:
+                continue
+            children.setdefault(ppid, []).append(pid)
+            rss_pages[pid] = rss
+    return children, rss_pages
+
+
+def tree_rss_mib(root_pid: int, children: dict[int, list[int]], rss_pages: dict[int, int], page_bytes: int) -> int:
+    total_pages = 0
+    stack = [root_pid]
+    seen = set()
+    while stack:
+        pid = stack.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        total_pages += rss_pages.get(pid, 0)
+        stack.extend(children.get(pid, ()))
+    return (total_pages * page_bytes) // (1024 * 1024)
+
+
+def extract_sources(args: list[str]) -> list[str]:
+    sources: list[str] = []
+    skip_next = False
+    for arg in args[1:]:
+        if skip_next:
+            skip_next = False
+            continue
+        if arg in VALUE_FLAGS:
+            skip_next = True
+            continue
+        if arg.startswith("-"):
+            continue
+        if arg.endswith(SOURCE_EXTS):
+            sources.append(arg)
+    return sources
+
+
+def source_size_bytes(path: str) -> int:
+    """Return source file size in bytes, or 0 if unreadable."""
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+def is_lock_held(path: Path) -> bool:
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+    except OSError:
+        return False
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            return False
+        except BlockingIOError:
+            return True
+    finally:
+        os.close(fd)
+
+
+def acquire_heavy_lock(state_dir: Path, limit: int) -> int | None:
+    for idx in range(limit):
+        path = state_dir / ("heavy.lock" if idx == 0 else f"heavy-{idx}.lock")
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            os.close(fd)
+    return None
+
+
+def probe_active_slots(state_dir: Path, page_bytes: int) -> tuple[int, int, list[int]]:
+    active_entries: list[tuple[int, int]] = []
+    free_indices: list[int] = []
+    for idx in range(MAX_SLOTS):
+        path = state_dir / f"slot-{idx}.lock"
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            free_indices.append(idx)
+        except BlockingIOError:
+            try:
+                content = os.pread(fd, 128, 0).decode("utf-8", errors="replace").strip().split()
+                if len(content) >= 2:
+                    active_entries.append((int(content[0]), int(content[1])))
+                else:
+                    active_entries.append((0, 0))
+            except (OSError, ValueError):
+                active_entries.append((0, 0))
+        finally:
+            os.close(fd)
+
+    pending_mib = 0
+    if active_entries:
+        children, rss_pages = read_proc_tree_snapshot()
+        for pid, slot_budget in active_entries:
+            used_mib = tree_rss_mib(pid, children, rss_pages, page_bytes) if pid > 0 else 0
+            pending_mib += max(0, slot_budget - used_mib)
+    return len(active_entries), pending_mib, free_indices
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if not args:
+        return 2
+    if os.environ.get("CCB_MEM_GATE_DISABLE") == "1":
+        os.execvp(args[0], args)
+
+    if any(
+        a in PASSTHROUGH_FLAGS or a.startswith("-print-file-name=") for a in args[1:]
+    ) or ("-c" not in args[1:] and "-o" not in args[1:]):
+        os.execvp(args[0], args)
+
+    mem_total_mib, _ = read_meminfo_mib()
+    default_reserve = min(3584, max(2048, mem_total_mib // 5))
+    reserve_mib = int(os.environ.get("CCB_MEM_GATE_RESERVE_MIB", str(default_reserve)))
+
+    is_link = "-c" not in args[1:] and "-o" in args[1:]
+    heavy_re = re.compile(os.environ.get("CCB_MEM_GATE_HEAVY_RE", DEFAULT_HEAVY_RE))
+    medium_re = re.compile(os.environ.get("CCB_MEM_GATE_MEDIUM_RE", DEFAULT_MEDIUM_RE))
+    sources = extract_sources(args)
+    max_src_bytes = max((source_size_bytes(src) for src in sources), default=0)
+    is_heavy = is_link or any(heavy_re.search(src) for src in sources) or max_src_bytes >= HEAVY_SIZE_BYTES
+    is_medium = (not is_heavy) and (
+        any(medium_re.search(src) for src in sources) or max_src_bytes >= MEDIUM_SIZE_BYTES
+    )
+    is_opt = any(a in ("-O2", "-O3", "-Ofast", "-Os") or a.startswith("-flto") for a in args[1:])
+
+    if is_opt:
+        heavy_budget = int(os.environ.get("CCB_MEM_GATE_HEAVY_MIB", "3600"))
+        medium_budget = int(os.environ.get("CCB_MEM_GATE_MEDIUM_MIB", "1500"))
+        normal_budget = int(os.environ.get("CCB_MEM_GATE_NORMAL_MIB", "950"))
+    else:
+        heavy_budget = int(os.environ.get("CCB_MEM_GATE_HEAVY_MIB", "2200"))
+        medium_budget = int(os.environ.get("CCB_MEM_GATE_MEDIUM_MIB", "950"))
+        normal_budget = int(os.environ.get("CCB_MEM_GATE_NORMAL_MIB", "650"))
+    budget_mib = heavy_budget if is_heavy else (medium_budget if is_medium else normal_budget)
+    heavy_limit = 1 if mem_total_mib <= 28672 else 2
+
+    state_dir = Path(os.environ.get("CCB_MEM_GATE_DIR", f"/tmp/ccb-mem-gate-{os.getuid()}"))
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        os.chmod(state_dir, 0o700)
+    except OSError:
+        pass
+
+    admit_path = state_dir / "admit.lock"
+    heavy_wait_path = state_dir / "heavy_wait.lock"
+    page_bytes = os.sysconf("SC_PAGESIZE")
+
+    try:
+        with open("/proc/self/oom_score_adj", "w", encoding="utf-8") as fh:
+            fh.write("800\n")
+    except OSError:
+        pass
+
+    slot_fd: int | None = None
+    heavy_fd: int | None = None
+    heavy_wait_fd: int | None = None
+    wait_iters = 0
+
+    try:
+        while True:
+            admit_fd = os.open(admit_path, os.O_CREAT | os.O_RDWR, 0o600)
+            try:
+                fcntl.flock(admit_fd, fcntl.LOCK_EX)
+                _, mem_avail_mib = read_meminfo_mib()
+                active_count, pending_mib, free_indices = probe_active_slots(state_dir, page_bytes)
+                effective_avail = mem_avail_mib - pending_mib
+                admitted = False
+                cand_heavy_fd: int | None = None
+                heavy_slot_saturated = False
+
+                if free_indices:
+                    if active_count == 0:
+                        if is_heavy:
+                            cand_heavy_fd = acquire_heavy_lock(state_dir, heavy_limit)
+                            if cand_heavy_fd is None:
+                                heavy_slot_saturated = True
+                            else:
+                                admitted = True
+                        else:
+                            # Brief yield if a heavy job is actively queued so it takes the empty system first.
+                            if wait_iters >= 2 or not is_lock_held(heavy_wait_path):
+                                admitted = True
+                    elif is_heavy:
+                        req_mib = reserve_mib + min(heavy_budget, int(mem_total_mib * 0.65))
+                        cand_heavy_fd = acquire_heavy_lock(state_dir, heavy_limit)
+                        if cand_heavy_fd is None:
+                            heavy_slot_saturated = True
+                        elif effective_avail >= req_mib:
+                            admitted = True
+                        else:
+                            os.close(cand_heavy_fd)
+                            cand_heavy_fd = None
+                    else:
+                        if not is_lock_held(heavy_wait_path) and effective_avail >= reserve_mib + budget_mib:
+                            admitted = True
+
+                if admitted:
+                    idx = free_indices[0]
+                    slot_path = state_dir / f"slot-{idx}.lock"
+                    sfd = os.open(slot_path, os.O_CREAT | os.O_RDWR, 0o600)
+                    try:
+                        fcntl.flock(sfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        os.close(sfd)
+                        if cand_heavy_fd is not None:
+                            os.close(cand_heavy_fd)
+                        admitted = False
+                    else:
+                        os.ftruncate(sfd, 0)
+                        os.pwrite(sfd, f"{os.getpid()} {budget_mib} {1 if is_heavy else 0}\n".encode("utf-8"), 0)
+                        slot_fd = sfd
+                        heavy_fd = cand_heavy_fd
+                        if heavy_wait_fd is not None:
+                            os.close(heavy_wait_fd)
+                            heavy_wait_fd = None
+                        if active_count > 0 or not is_heavy:
+                            time.sleep(0.06)
+                        break
+
+                if is_heavy and not heavy_slot_saturated and heavy_wait_fd is None:
+                    hwfd = os.open(heavy_wait_path, os.O_CREAT | os.O_RDWR, 0o600)
+                    try:
+                        fcntl.flock(hwfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        heavy_wait_fd = hwfd
+                    except BlockingIOError:
+                        os.close(hwfd)
+                elif heavy_slot_saturated and heavy_wait_fd is not None:
+                    os.close(heavy_wait_fd)
+                    heavy_wait_fd = None
+            finally:
+                try:
+                    fcntl.flock(admit_fd, fcntl.LOCK_UN)
+                except OSError:
+                    pass
+                os.close(admit_fd)
+
+            wait_iters += 1
+            time.sleep(0.15)
+
+        proc = subprocess.Popen(args)
+
+        def forward_signal(signum: int, _frame: object) -> None:
+            if proc.poll() is None:
+                try:
+                    proc.send_signal(signum)
+                except OSError:
+                    pass
+
+        signal.signal(signal.SIGINT, forward_signal)
+        signal.signal(signal.SIGTERM, forward_signal)
+        return proc.wait()
+    finally:
+        if heavy_wait_fd is not None:
+            os.close(heavy_wait_fd)
+        if heavy_fd is not None:
+            os.close(heavy_fd)
+        if slot_fd is not None:
+            os.close(slot_fd)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

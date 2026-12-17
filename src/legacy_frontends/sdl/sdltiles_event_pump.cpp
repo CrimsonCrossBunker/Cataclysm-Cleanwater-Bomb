@@ -2,6 +2,7 @@
 
 #if defined(TILES)
 
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -330,6 +331,9 @@ void dispatch_other_sdl_event( const SDL_Event &ev, const SDL_Event &ev_display,
 
 [[noreturn]] void handle_quit_cleanup()
 {
+#if !defined(_WIN32)
+    std::signal( SIGINT, SIG_DFL );
+#endif
     Json::globally_report_unvisited_members( false );
     input_replay::finish();
     g.reset();
