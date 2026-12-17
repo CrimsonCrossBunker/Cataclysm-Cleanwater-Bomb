@@ -15,7 +15,7 @@ final class StoragePaths {
 
     static boolean useLegacyStorage(Context context) {
         return PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext())
-            .getBoolean(PREF_USE_LEGACY_STORAGE, false);
+            .getBoolean(PREF_USE_LEGACY_STORAGE, true);
     }
 
     static File getUserDirectory(Context context) {

@@ -205,11 +205,13 @@ public class CataclysmDDA extends SDLActivity {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
         String mode;
         if (preferences.contains(PREF_SYSTEM_UI_MODE)) {
-            mode = normalizeSystemUiMode(preferences.getString(PREF_SYSTEM_UI_MODE, SYSTEM_UI_MODE_SYSTEM_BARS));
-        } else {
+            mode = normalizeSystemUiMode(preferences.getString(PREF_SYSTEM_UI_MODE, SYSTEM_UI_MODE_FULLSCREEN));
+        } else if (preferences.contains(PREF_FORCE_FULLSCREEN)) {
             mode = preferences.getBoolean(PREF_FORCE_FULLSCREEN, false)
                 ? SYSTEM_UI_MODE_EDGE_TO_EDGE
-                : SYSTEM_UI_MODE_SYSTEM_BARS;
+                : SYSTEM_UI_MODE_FULLSCREEN;
+        } else {
+            mode = SYSTEM_UI_MODE_FULLSCREEN;
         }
         preferences.edit().putString(PREF_SYSTEM_UI_MODE, mode).apply();
         return mode;
