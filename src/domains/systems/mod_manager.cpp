@@ -281,7 +281,7 @@ bool mod_manager::set_default_mods( const t_mod_list &mods )
 }
 
 bool mod_manager::copy_mod_contents( const t_mod_list &mods_to_copy,
-                                     const cata_path &output_base_path )
+                                     const cata_path &output_base_path ) const
 {
     if( mods_to_copy.empty() ) {
         // nothing to copy, so technically we succeeded already!

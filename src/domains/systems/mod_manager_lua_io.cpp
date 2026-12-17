@@ -12,6 +12,7 @@
 #include <functional>
 #include <iterator>
 #include <iostream>
+#include <string_view>
 #include <system_error>
 
 #include "domains/systems/builtin_mods.h" // IWYU pragma: keep
@@ -466,7 +467,7 @@ bool validate_lua_mod_extra_fields( const ccb::sim::scripting::ModDefinition &de
 
 bool resolve_lua_mod_entry( const cata_path &root,
                             const ccb::sim::scripting::ModDefinition &definition,
-                            const std::string &platform_error, cata_path &entry,
+                            const std::string_view platform_error, cata_path &entry,
                             std::string &rejection )
 {
     namespace fs = std::filesystem;
@@ -595,12 +596,13 @@ void mod_manager::load_lua_platform_mod( const cata_path &root,
         if( prepare_lua_mod_rejection( root, default_id, unbounded_reason, legacy_mods, mod_map,
                                        diagnostic, diagnostic_name ) ) {
             diagnostic.name_ = no_translation( diagnostic_name );
-            mod_id diagnostic_id = diagnostic.ident;
-            mod_map.emplace( std::move( diagnostic_id ), std::move( diagnostic ) );
+            const mod_id diagnostic_id = diagnostic.ident;
+            mod_map.emplace( diagnostic_id, std::move( diagnostic ) );
         }
     };
 
-    auto &script_port = ccb::sim::scripting::active_domain_script_port();
+    ccb::sim::scripting::IDomainScriptPort &script_port =
+        ccb::sim::scripting::active_domain_script_port();
     if( !script_port.is_enabled() ) {
         record_rejection( "Lua-first Platform is not enabled in this build" );
         return;
