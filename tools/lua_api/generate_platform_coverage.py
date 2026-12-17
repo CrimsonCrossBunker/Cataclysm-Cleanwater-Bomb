@@ -120,9 +120,9 @@ def build_coverage(
         else synthetic_method_parity(contract, native_inventory)
     )
     synchronized = (
-        not unmatched
-        and not missing_from_inventory
-        and bool(method_parity["synchronized"])
+        not unmatched and
+        not missing_from_inventory and
+        bool(method_parity["synchronized"])
     )
     coverage = {
         "schema_version": 1,
