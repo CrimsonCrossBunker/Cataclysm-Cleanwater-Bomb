@@ -144,6 +144,7 @@ struct ModDefinition {
     bool description_set = false;
     bool category_set = false;
     bool core_set = false;
+    bool ordered_data_files_set = false;
 };
 
 /** Pure L1 descriptor for a script-contributed interactive menu entry. */

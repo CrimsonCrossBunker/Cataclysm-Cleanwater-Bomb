@@ -547,7 +547,9 @@ void apply_lua_mod_public_metadata( MOD_INFORMATION &mod, const cata_path &root,
     mod.mod_root_path = root;
     mod.lua_platform_entry = std::move( entry );
     mod.lua_load_with_data = definition.load_with_data;
-    mod.lua_ordered_data_files = definition.ordered_data_files;
+    if( definition.ordered_data_files_set ) {
+        mod.lua_ordered_data_files = definition.ordered_data_files;
+    }
     mod.lua_world_options = std::move( definition.world_options );
     mod.lua_interaction_world_options = std::move( definition.interaction_world_options );
     mod.lua_platform_version = ccb::sim::scripting::active_domain_script_port().platform_version();

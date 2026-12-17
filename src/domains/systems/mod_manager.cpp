@@ -216,6 +216,7 @@ void mod_manager::load_modfile( const JsonObject &jo, const cata_path &path )
     optional( jo, false, "loading_images", modfile.loading_images );
     optional( jo, false, "disable_other_loading_screens", modfile.disable_other_loading_screens,
               false );
+    optional( jo, false, "ordered_data_files", modfile.lua_ordered_data_files, false );
 
     if( std::find( modfile.dependencies.begin(), modfile.dependencies.end(),
                    modfile.ident ) != modfile.dependencies.end() ) {

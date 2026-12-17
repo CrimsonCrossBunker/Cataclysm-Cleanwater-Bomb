@@ -295,7 +295,8 @@ mod_definition make_mod_definition( const sol::table &values )
     set_optional_field( values, "category", result.category, result.category_set );
     set_optional_field( values, "core", result.core, result.core_set );
     result.load_with_data = values.get_or( "load_with_data", false );
-    result.ordered_data_files = values.get_or( "ordered_data_files", false );
+    set_optional_field( values, "ordered_data_files", result.ordered_data_files,
+                        result.ordered_data_files_set );
     const sol::object world_options = values.raw_get<sol::object>( "world_options" );
     if( world_options.valid() && world_options.get_type() != sol::type::nil ) {
         if( world_options.get_type() != sol::type::table ) {

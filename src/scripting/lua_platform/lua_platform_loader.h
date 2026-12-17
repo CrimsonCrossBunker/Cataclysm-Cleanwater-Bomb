@@ -74,6 +74,7 @@ struct mod_definition {
     bool description_set = false;
     bool category_set = false;
     bool core_set = false;
+    bool ordered_data_files_set = false;
 };
 
 enum class mod_source_type : int {
