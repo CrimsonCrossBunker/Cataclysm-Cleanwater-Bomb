@@ -59,6 +59,9 @@
 #include "domains/iexamine/iexamine.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/game_windows.h"
+#if defined(TILES)
+    #include "legacy_frontends/sdl/smooth_camera.h"
+#endif
 #include "legacy_frontends/input/input_context.h"
 #include "item.h"
 #include "domains/items/item_factory.h"
@@ -371,10 +374,10 @@ void game::add_draw_callback( const shared_ptr_fast<draw_callback_t> &cb )
 {
     draw_callbacks.erase(
         std::remove_if( draw_callbacks.begin(), draw_callbacks.end(),
-    []( const weak_ptr_fast<draw_callback_t> &cbw ) {
+                        []( const weak_ptr_fast<draw_callback_t> &cbw ) {
         return cbw.expired();
     } ),
-    draw_callbacks.end()
+        draw_callbacks.end()
     );
     draw_callbacks.emplace_back( cb );
     cb->set_added( true );
@@ -399,7 +402,8 @@ void game::draw( ui_adaptor &ui )
     const ccb::domains::character::zone_sort_viewport_t &zone_viewport =
         ccb::domains::character::player_session( sim_world().u ).zone_sort_viewport;
     if( zone_viewport.active ) {
-        sim_world().u.mind().view_offset = here.get_bub( zone_viewport.center ) - sim_world().u.pos_bub( here );
+        sim_world().u.mind().view_offset = here.get_bub( zone_viewport.center ) - sim_world().u.pos_bub(
+                                               here );
     }
 
     ter_view_p.z() = ( sim_world().u.pos_bub() + sim_world().u.mind().view_offset ).z();
@@ -464,7 +468,9 @@ bool game::is_in_viewport( const tripoint_bub_ms &p, int margin ) const
 void game::zoom_out()
 {
 #if defined(TILES)
-    if( uistate.tileset_zoom > MAXIMUM_ZOOM_LEVEL ) {
+    if( !test_mode && get_option<bool>( "ANIMATIONS" ) && get_option<bool>( "SMOOTH_ZOOM" ) ) {
+        uistate.tileset_zoom = next_smooth_zoom_out( uistate.tileset_zoom );
+    } else if( uistate.tileset_zoom > MAXIMUM_ZOOM_LEVEL ) {
         uistate.tileset_zoom = uistate.tileset_zoom / 2;
     } else {
         uistate.tileset_zoom = 64;
@@ -476,19 +482,34 @@ void game::zoom_out()
 void game::zoom_out_overmap()
 {
 #if defined(TILES)
-    if( uistate.overmap_tileset_zoom > MAXIMUM_ZOOM_LEVEL ) {
+    const bool smooth = !test_mode && get_option<bool>( "ANIMATIONS" ) &&
+                        get_option<bool>( "SMOOTH_ZOOM" );
+    if( smooth ) {
+        uistate.overmap_tileset_zoom = next_smooth_zoom_out( uistate.overmap_tileset_zoom );
+    } else if( uistate.overmap_tileset_zoom > MAXIMUM_ZOOM_LEVEL ) {
         uistate.overmap_tileset_zoom /= 2;
     } else {
         uistate.overmap_tileset_zoom = 64;
     }
-    overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+    if( !overmap_tilecontext ) {
+        return;
+    }
+    if( smooth && smooth_overmap_zoom_initialized() ) {
+        smooth_overmap_zoom_set_target( uistate.overmap_tileset_zoom, /*snap=*/false );
+        overmap_tilecontext->set_draw_scale_exact( smooth_overmap_zoom_current() );
+    } else {
+        smooth_overmap_zoom_set_target( uistate.overmap_tileset_zoom, /*snap=*/true );
+        overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+    }
 #endif
 }
 
 void game::zoom_in()
 {
 #if defined(TILES)
-    if( uistate.tileset_zoom == 64 ) {
+    if( !test_mode && get_option<bool>( "ANIMATIONS" ) && get_option<bool>( "SMOOTH_ZOOM" ) ) {
+        uistate.tileset_zoom = next_smooth_zoom_in( uistate.tileset_zoom );
+    } else if( uistate.tileset_zoom == 64 ) {
         uistate.tileset_zoom = MAXIMUM_ZOOM_LEVEL;
     } else {
         uistate.tileset_zoom = uistate.tileset_zoom * 2;
@@ -500,12 +521,25 @@ void game::zoom_in()
 void game::zoom_in_overmap()
 {
 #if defined(TILES)
-    if( uistate.overmap_tileset_zoom == 64 ) {
+    const bool smooth = !test_mode && get_option<bool>( "ANIMATIONS" ) &&
+                        get_option<bool>( "SMOOTH_ZOOM" );
+    if( smooth ) {
+        uistate.overmap_tileset_zoom = next_smooth_zoom_in( uistate.overmap_tileset_zoom );
+    } else if( uistate.overmap_tileset_zoom == 64 ) {
         uistate.overmap_tileset_zoom = MAXIMUM_ZOOM_LEVEL;
     } else {
         uistate.overmap_tileset_zoom *= 2;
     }
-    overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+    if( !overmap_tilecontext ) {
+        return;
+    }
+    if( smooth && smooth_overmap_zoom_initialized() ) {
+        smooth_overmap_zoom_set_target( uistate.overmap_tileset_zoom, /*snap=*/false );
+        overmap_tilecontext->set_draw_scale_exact( smooth_overmap_zoom_current() );
+    } else {
+        smooth_overmap_zoom_set_target( uistate.overmap_tileset_zoom, /*snap=*/true );
+        overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+    }
 #endif
 }
 
@@ -536,7 +570,10 @@ void game::set_overmap_zoom( const int level )
     const int safe_level = level > 0 ? level : DEFAULT_TILESET_ZOOM;
     if( uistate.overmap_tileset_zoom != safe_level ) {
         uistate.overmap_tileset_zoom = safe_level;
-        overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+        smooth_overmap_zoom_set_target( uistate.overmap_tileset_zoom, /*snap=*/true );
+        if( overmap_tilecontext ) {
+            overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+        }
     }
 #else
     static_cast<void>( level );

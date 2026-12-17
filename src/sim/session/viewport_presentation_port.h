@@ -195,6 +195,10 @@ class IViewportPresentationPort
         virtual void omap_force_quit() = 0;
         virtual void redraw_viewport() = 0;
         virtual void trigger_screen_shake_from_sound( int /*heard_volume*/ ) {}
+        virtual void snap_smooth_motion() {}
+        virtual bool present_vehicle_substep( int /*step_index*/, bool /*has_more_steps*/ ) {
+            return false;
+        }
 };
 
 void register_viewport_presentation_port( IViewportPresentationPort *port ) noexcept;
@@ -314,6 +318,20 @@ void sync_music_volume();
 void omap_force_quit();
 void redraw_viewport();
 void trigger_screen_shake_from_sound( int heard_volume );
+inline void snap_smooth_motion()
+{
+    if( IViewportPresentationPort *const port = viewport_presentation_port() ) {
+        port->snap_smooth_motion();
+    }
+}
+
+inline bool present_vehicle_substep( const int step_index, const bool has_more_steps )
+{
+    if( IViewportPresentationPort *const port = viewport_presentation_port() ) {
+        return port->present_vehicle_substep( step_index, has_more_steps );
+    }
+    return false;
+}
 
 // Audio / SFX / music presentation sub-port (registered cleanly via audio frontend).
 enum class SoundMusicId : int { mp3 = 0, instrument = 1, sound = 2, title = 3, last = 4 };
@@ -421,7 +439,8 @@ void stop_music();
 void update_music_volume();
 bool has_variant_sound( std::string_view id, std::string_view variant, std::string_view season,
                         std::optional<bool> is_indoors, std::optional<bool> is_night );
-bool has_exact_variant_sound( std::string_view id, std::string_view variant, std::string_view season,
+bool has_exact_variant_sound( std::string_view id, std::string_view variant,
+                              std::string_view season,
                               std::optional<bool> is_indoors, std::optional<bool> is_night );
 void play_variant_sound( std::string_view id, std::string_view variant, std::string_view season,
                          std::optional<bool> is_indoors, std::optional<bool> is_night, int volume );

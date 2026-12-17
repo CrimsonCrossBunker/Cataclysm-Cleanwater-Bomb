@@ -1,5 +1,6 @@
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 
+#include <chrono>
 #include <map>
 #include <memory>
 #include <optional>
@@ -9,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "domains/systems/cached_options.h"
 #include "domains/game/action.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
@@ -34,6 +36,9 @@
 #include "domains/worldgen/overmap_ui.h"
 #include "legacy_frontends/audio/sdlsound.h"
 #include "legacy_frontends/sdl/screen_shake.h"
+#include "legacy_frontends/sdl/smooth_camera.h"
+#include "legacy_frontends/sdl/smooth_entities.h"
+#include "session/input_replay.h"
 #include "domains/systems/debug.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/string_formatter.h"
@@ -461,8 +466,8 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             return enumerate_as_string(
                        keys.begin(), keys.end(),
                        []( const input_event & k ) {
-                           return colorize( '\'' + k.long_description() + '\'', c_yellow );
-                       },
+                return colorize( '\'' + k.long_description() + '\'', c_yellow );
+            },
                        enumeration_conjunction::or_ );
         }
         bool is_key_bound_in_spell_menu( const char key ) override {
@@ -506,6 +511,44 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         void trigger_screen_shake_from_sound( const int heard_volume ) override {
             maybe_trigger_screen_shake_from_sound( heard_volume );
         }
+        void snap_smooth_motion() override {
+#if defined(TILES)
+            snap_smooth_terrain_camera();
+            smooth_entities_snap_all();
+#endif
+        }
+        bool present_vehicle_substep( const int step_index, const bool has_more_steps ) override {
+#if defined(TILES)
+            if( !has_more_steps || step_index < 0 || step_index >= 6 || g == nullptr ||
+                test_mode || input_replay::is_recording() || input_replay::is_replaying() ||
+                !get_option<bool>( "ANIMATIONS" ) || !get_option<bool>( "SMOOTH_CAMERA" ) ||
+                !get_option<bool>( "SMOOTH_ENTITIES" ) ) {
+                return false;
+            }
+            const auto now = std::chrono::steady_clock::now();
+            if( step_index == 0 ) {
+                substep_pacing_start_ = now;
+            } else if( now - substep_pacing_start_ >= std::chrono::milliseconds( 96 ) ) {
+                return false;
+            }
+            g->invalidate_main_ui_adaptor();
+            ui_manager::redraw();
+            inp_mngr.pump_events();
+            const auto spent_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                      std::chrono::steady_clock::now() - now ).count();
+            if( spent_ms < 16 ) {
+                SDL_Delay( static_cast<Uint32>( 16 - spent_ms ) );
+            }
+            return true;
+#else
+            ( void )step_index;
+            ( void )has_more_steps;
+            return false;
+#endif
+        }
+
+    private:
+        std::chrono::steady_clock::time_point substep_pacing_start_;
 };
 
 LegacyViewportPresentationAdapter viewport_presentation_adapter;
