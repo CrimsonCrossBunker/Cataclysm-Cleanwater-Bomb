@@ -315,7 +315,7 @@ hooks.define {
         local actor = helpers.resolve_actor(p.actor)
         helpers.add_effect(actor, "blind", 0)
         local arrival = helpers.var_tripoint(actor, "closetland_arrival_point")
-        local tr = helpers.safe_id("ter_furn_transform", "perk_closetland_regenerate_light_if_broken")
+        local tr = helpers.safe_id("terrain_furniture_transform", "perk_closetland_regenerate_light_if_broken")
         if arrival and tr then
             services.world.transform_radius(arrival, 0, tr)
         end

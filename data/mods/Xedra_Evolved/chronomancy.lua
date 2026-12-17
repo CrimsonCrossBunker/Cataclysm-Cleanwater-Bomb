@@ -444,7 +444,7 @@ hooks.define {
         local character = p.actor
         local insight = checked(services.needs.get_vitamin(character, id("vitamin", "xedra_chronomancer_insight")))
         checked(services.variables.set(character, "xedra_chronomancer_insight_count", insight, { include_before = false }))
-        checked(services.characters.open_topic(character, id("talk_topic", "TALK_CHRONOMANCER_INSIGHT_MENU_MAIN")))
+        checked(services.characters.open_topic(character, "TALK_CHRONOMANCER_INSIGHT_MENU_MAIN"))
     end,
 }
 
