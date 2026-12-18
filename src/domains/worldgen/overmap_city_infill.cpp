@@ -45,6 +45,21 @@ namespace ccb::internal::overmap_city
 namespace
 {
 
+bool touches_apartment_tower( const overmap &om, const tripoint_om_omt &tile )
+{
+    for( const om_direction::type dir : om_direction::all ) {
+        const tripoint_om_omt adjacent = tile + om_direction::displace( dir );
+        if( overmap::inbounds( adjacent ) ) {
+            const std::string &type = om.ter( adjacent )->get_type_id().str();
+            if( type.rfind( "apartments_con_tower_", 0 ) == 0 ||
+                type.rfind( "apartments_mod_tower_", 0 ) == 0 ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool try_place_atlas_special(
     overmap &om, const point_abs_omt &origin, const atlas_lot &lot, const overmap_special_id &id,
     om_direction::type direction,
@@ -84,12 +99,15 @@ bool try_place_atlas_special(
         return p.xy().raw() == point::zero;
     } );
     const int margin = single_column ? 0 : 1;
+    const bool apartment_tower = id.str() == "apartments_con_new" ||
+                                 id.str() == "apartments_mod_new";
     for( const tripoint_rel_omt &offset : footprint->second ) {
         const tripoint_om_omt tile = lot.pos + om_direction::rotate( offset, direction );
         if( !overmap::inbounds( tile, margin ) || special_placements.count( tile ) ||
             ( offset.z() == 0 && ( city_tiles.count( tile.xy() ) ||
                                    blocked_roads[tile.y() * OMAPX + tile.x()] != 0 ||
-                                   owners[urban_cell( tile.xy() )] != owners[urban_cell( lot.pos.xy() )] ) ) ) {
+                                   owners[urban_cell( tile.xy() )] != owners[urban_cell( lot.pos.xy() )] ||
+                                   ( apartment_tower && touches_apartment_tower( om, tile ) ) ) ) ) {
             return false;
         }
         if( use_elevation && offset.z() == 0 && tile != lot.pos ) {
