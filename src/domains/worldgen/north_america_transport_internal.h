@@ -327,6 +327,9 @@ const oter_id &road_neighbor( const mapgendata &dat, om_direction::type directio
 std::size_t service_lane_links( const mapgendata &dat );
 void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links );
 void paint_service_lane_edges( mapgendata &dat );
+point boundary_local( point outward, int across, int depth );
+bool is_paved_surface( ter_id ground );
+void connect_service_lane_walkways( mapgendata &dat );
 int driveway_road_probe_depth( const oter_id &terrain );
 void visit_mapped_narrow_routes( point_abs_omt origin, int width, int height,
                                  const std::function<void( const wide_route & )> &visit );

@@ -38,7 +38,6 @@ static const ter_str_id ter_t_pavement( "t_pavement" );
 static const ter_str_id ter_t_pavement_y( "t_pavement_y" );
 static const ter_str_id ter_t_railroad_rubble( "t_railroad_rubble" );
 static const ter_str_id ter_t_sidewalk( "t_sidewalk" );
-static const ter_str_id ter_t_zebra( "t_zebra" );
 
 namespace north_america
 {
@@ -47,12 +46,6 @@ using namespace transport_detail;
 
 namespace
 {
-
-bool is_paved_surface( ter_id ground )
-{
-    return ground == ter_t_pavement || ground == ter_t_pavement_y ||
-           ground == ter_t_atlas_pavement_white || ground == ter_t_zebra;
-}
 
 bool is_dirt_surface( ter_id ground )
 {
@@ -136,13 +129,6 @@ std::pair<submap *, point_sm_ms> submap_tile( mapbuffer *mb, const tripoint_abs_
     const tripoint_abs_sm sm_pos = project_to<coords::sm>( omt ) +
                                    point( local.x / SEEX, local.y / SEEY );
     return { mb->get_submap_if_loaded( sm_pos ), point_sm_ms( local.x % SEEX, local.y % SEEY ) };
-}
-
-point boundary_local( point outward, int across, int depth )
-{
-    return outward.x != 0 ?
-           point( outward.x < 0 ? depth : road_span - 1 - depth, across ) :
-           point( across, outward.y < 0 ? depth : road_span - 1 - depth );
 }
 
 std::vector<wide_route> load_driveway_streets( const mapgendata &dat, bool mapped, bool arterials )
@@ -753,6 +739,7 @@ void connect_wide_road_driveways( mapgendata &dat )
         terrain->has_flag( oter_flags::bridge ) ) {
         return;
     }
+    connect_service_lane_walkways( dat );
     if( connect_highway_service_mouths( dat ) ) {
         return;
     }
