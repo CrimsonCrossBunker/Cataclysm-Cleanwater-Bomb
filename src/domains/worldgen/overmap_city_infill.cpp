@@ -418,6 +418,37 @@ void place_atlas_small_fronts( atlas_lot_placer &placer, const region_settings_c
     }
 }
 
+void place_atlas_lane_homes( atlas_lot_placer &placer, const region_settings_city &city_spec,
+                             const std::vector<atlas_lot> &housing )
+{
+    static const oter_type_str_id service_lane( "atlas_service_lane" );
+    const auto &small = buildings_for( urban_zone::housing ).small;
+    for( const atlas_lot &lot : housing ) {
+        if( placer.city_tiles.count( lot.pos.xy() ) ||
+            placer.blocked_roads[urban_cell( lot.pos.xy() )] ) {
+            continue;
+        }
+        for( const om_direction::type dir : om_direction::all ) {
+            const tripoint_om_omt adjacent = lot.pos + om_direction::displace( dir );
+            if( !overmap::inbounds( adjacent ) ) {
+                continue;
+            }
+            const oter_id &lane = placer.om.ter( adjacent );
+            if( lane->get_type_id() != service_lane ||
+                lane->get_rotation() % 2 == static_cast<int>( dir ) % 2 ) {
+                continue;
+            }
+            const overmap_special_id home = pick_atlas_house(
+                                                placer.om.world(), placer.profile_for( lot ),
+                                                lot.regional_house, lot.dense, city_spec );
+            if( placer.try_place( lot, home, dir ) ||
+                placer.try_place( lot, random_entry( placer.om.world(), small ), dir ) ) {
+                break;
+            }
+        }
+    }
+}
+
 void place_atlas_interior_lot( atlas_lot_placer &placer, const region_settings_city &city_spec,
                                const atlas_lot &lot )
 {
@@ -535,6 +566,7 @@ void populate_atlas_neighborhood_lots(
     const std::vector<const north_america::place *> &owners,
     std::unordered_set<point_om_omt> &city_tiles,
     std::vector<atlas_lot> &fronts,
+    const std::vector<atlas_lot> &lane_housing,
     const std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors )
 {
     ( void )mapped_highways;
@@ -545,6 +577,7 @@ void populate_atlas_neighborhood_lots(
     std::shuffle( fronts.begin(), fronts.end(), ccb::sim::random::engine( om.world() ) );
     place_large_atlas_parks( placer, fronts );
     place_atlas_large_fronts( placer, fronts );
+    place_atlas_lane_homes( placer, city_spec, lane_housing );
     place_atlas_small_fronts( placer, city_spec, fronts );
     for( const auto &lots : interiors ) {
         for( const atlas_lot &lot : lots ) {

@@ -94,6 +94,7 @@ void populate_atlas_neighborhood_lots(
     const std::vector<const north_america::place *> &owners,
     std::unordered_set<point_om_omt> &city_tiles,
     std::vector<atlas_lot> &fronts,
+    const std::vector<atlas_lot> &lane_housing,
     const std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors );
 
 void trim_unbuilt_urban_stubs(

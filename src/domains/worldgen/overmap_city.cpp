@@ -514,6 +514,7 @@ void collect_atlas_district_lots(
     std::unordered_set<point_om_omt> &city_tiles,
     std::vector<const north_america::place *> &owners,
     std::vector<atlas_lot> &fronts,
+    std::vector<atlas_lot> &lane_housing,
     std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors )
 {
     const north_america::place &owner = north_america::cities()[district.city_index];
@@ -560,6 +561,9 @@ void collect_atlas_district_lots(
                 }
             }
             lot.zone = neighborhood_zone( owner, absolute, zoning, near_arterial, lot.dense );
+            if( lot.zone == urban_zone::housing ) {
+                lane_housing.push_back( lot );
+            }
             if( lot.frontage ) {
                 fronts.push_back( lot );
                 continue;
@@ -592,6 +596,7 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
     std::vector<const north_america::place *> owners( OMAPX * OMAPY );
     std::unordered_map<const north_america::place *, urban_region_profile> city_profiles;
     std::vector<atlas_lot> fronts;
+    std::vector<atlas_lot> lane_housing;
     std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > interiors;
     const int step = north_america::urban_district_size();
 
@@ -613,14 +618,14 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         collect_atlas_district_lots( *this, district, town, origin, start, stop, regional_house,
                                      road, streets, blocked_roads, mapped_highways,
                                      overmap_special_placements, city_tiles,
-                                     owners, fronts, interiors );
+                                     owners, fronts, lane_housing, interiors );
     }
 
     place_atlas_service_lanes( *this, origin, owners, fronts, blocked_roads );
     populate_atlas_neighborhood_lots( *this, settings->get_settings_city(), origin, mapped_highways,
                                       districts, city_profiles, blocked_roads,
                                       overmap_special_placements, owners, city_tiles,
-                                      fronts, interiors );
+                                      fronts, lane_housing, interiors );
     trim_unbuilt_urban_stubs( *this, origin, streets, overmap_special_placements, city_tiles,
                               settings->default_oter[OVERMAP_DEPTH], mapped_highways, city_streets );
 }

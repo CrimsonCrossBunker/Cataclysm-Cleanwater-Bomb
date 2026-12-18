@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <queue>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -61,6 +62,7 @@ static const oter_type_str_id oter_type_bridge( "bridge" );
 static const oter_type_str_id oter_type_road( "road" );
 
 static const ter_str_id ter_t_atlas_pavement_white( "t_atlas_pavement_white" );
+static const ter_str_id ter_t_concrete( "t_concrete" );
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_guardrail( "t_guardrail" );
 static const ter_str_id ter_t_pavement( "t_pavement" );
@@ -118,10 +120,124 @@ std::size_t service_lane_links( const mapgendata &dat )
 namespace
 {
 
+// The central six squares match the atlas_service_lane mapgen.
+constexpr int service_lane_half_width = 3;
+constexpr int service_lane_sidewalk_width = 2;
+
 point_bub_ms service_lane_mouth_cell( point outward, int across, int depth )
 {
     const int along = outward.x + outward.y < 0 ? depth : road_span - 1 - depth;
     return outward.x == 0 ? point_bub_ms( across, along ) : point_bub_ms( along, across );
+}
+
+bool lane_has_sidewalks( point_abs_omt pos, bool vertical )
+{
+    // Use the coordinate across the lane so adjoining tiles agree on the treatment.
+    const auto across = static_cast<std::uint32_t>( vertical ? pos.x() : pos.y() );
+    return street_hash( across ^ ( vertical ? 0x73F0425BU : 0xE45AE83FU ) ) % 2 == 0;
+}
+
+bool is_residential_front( const oter_id &terrain, om_direction::type facing )
+{
+    if( !terrain->is_rotatable() || terrain->get_rotation() != static_cast<int>( facing ) ) {
+        return false;
+    }
+    const std::string &type = terrain->get_type_id().str();
+    return terrain->get_land_use_code().str().rfind( "residential_", 0 ) == 0 ||
+           type.rfind( "house", 0 ) == 0 || type.rfind( "bungalow", 0 ) == 0 ||
+           type.rfind( "duplex", 0 ) == 0 || type.rfind( "s_apt", 0 ) == 0 ||
+           type.rfind( "multi_unit", 0 ) == 0 || type.rfind( "apartments_", 0 ) == 0;
+}
+
+bool is_lane_walk_destination( const map &here, point_bub_ms p )
+{
+    const ter_id ground = here.ter( p );
+    return !here.has_furn( p ) &&
+           ( ground == ter_t_sidewalk || ground == ter_t_concrete || ground == ter_t_pavement ||
+             ground->has_flag( ter_furn_flag::TFLAG_DOOR ) );
+}
+
+bool can_pave_lane_yard( const map &here, point_bub_ms p )
+{
+    const ter_id ground = here.ter( p );
+    return !here.has_furn( p ) && ground->movecost > 0 &&
+           ground->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) &&
+           !ground->has_flag( ter_furn_flag::TFLAG_TREE ) &&
+           !ground->has_flag( ter_furn_flag::TFLAG_SHRUB );
+}
+
+void connect_residential_front_walk( map &here, point outward )
+{
+    const auto index = []( point_bub_ms p ) {
+        return p.y() * road_span + p.x();
+    };
+    const auto cell = []( int i ) {
+        return point_bub_ms( i % road_span, i / road_span );
+    };
+    const point_bub_ms entrance = service_lane_mouth_cell( outward, SEEX, 0 );
+    if( !can_pave_lane_yard( here, entrance ) ) {
+        return;
+    }
+    const int start = index( entrance );
+    std::array<int, road_span * road_span> parent;
+    parent.fill( -1 );
+    parent[start] = start;
+    std::queue<int> pending;
+    pending.push( start );
+    while( !pending.empty() ) {
+        const int i = pending.front();
+        pending.pop();
+        const point_bub_ms p = cell( i );
+        if( is_lane_walk_destination( here, p ) ) {
+            for( int previous = parent[i]; previous != start; previous = parent[previous] ) {
+                here.ter_set( cell( previous ), ter_t_concrete.id() );
+            }
+            here.ter_set( entrance, ter_t_concrete.id() );
+            return;
+        }
+        for( const point &step : four_cardinal_directions ) {
+            const point_bub_ms next = p + step;
+            if( next.x() < 0 || next.x() >= road_span || next.y() < 0 || next.y() >= road_span ) {
+                continue;
+            }
+            const int j = index( next );
+            if( parent[j] == -1 &&
+                ( can_pave_lane_yard( here, next ) || is_lane_walk_destination( here, next ) ) ) {
+                parent[j] = i;
+                pending.push( j );
+            }
+        }
+    }
+}
+
+void paint_lane_verges( mapgendata &dat )
+{
+    const bool vertical = dat.terrain_type()->get_rotation() % 2 == 0;
+    const bool sidewalks = lane_has_sidewalks( dat.pos().xy(), vertical );
+    constexpr int pavement_start = SEEX - service_lane_half_width;
+    constexpr int pavement_end = SEEX + service_lane_half_width;
+    if( sidewalks ) {
+        for( int along = 0; along < road_span; ++along ) {
+            for( int offset = 0; offset < service_lane_sidewalk_width; ++offset ) {
+                const int low = pavement_start - 1 - offset;
+                const int high = pavement_end + offset;
+                dat.m.ter_set( vertical ? point_bub_ms( low, along ) : point_bub_ms( along, low ),
+                               ter_t_sidewalk.id() );
+                dat.m.ter_set( vertical ? point_bub_ms( high, along ) : point_bub_ms( along, high ),
+                               ter_t_sidewalk.id() );
+            }
+        }
+    }
+    const auto side = vertical ? om_direction::type::west : om_direction::type::north;
+    for( const om_direction::type dir : { side, om_direction::opposite( side ) } ) {
+        if( is_residential_front( road_neighbor( dat, dir ), om_direction::opposite( dir ) ) ) {
+            const point outward = om_direction::displace( dir ).raw();
+            const int verge = pavement_start - ( sidewalks ? service_lane_sidewalk_width : 0 );
+            for( int depth = 0; depth < verge; ++depth ) {
+                dat.m.ter_set( service_lane_mouth_cell( outward, SEEX, depth ), ter_t_concrete.id() );
+            }
+        }
+    }
 }
 
 int service_lane_approach_depth( const mapgendata &dat, point outward, int across, bool sidewalk )
@@ -144,10 +260,12 @@ int service_lane_approach_depth( const mapgendata &dat, point outward, int acros
 
 void paint_service_lane_mouth( mapgendata &dat, point outward )
 {
-    // Keep the apron aligned with the six central tiles in atlas_service_lane's mapgen.
-    constexpr int half_width = 3;
-    for( int across = SEEX - half_width - 1; across <= SEEX + half_width; ++across ) {
-        const bool sidewalk = across < SEEX - half_width || across >= SEEX + half_width;
+    const bool sidewalks = lane_has_sidewalks( dat.pos().xy() + outward, outward.x == 0 );
+    const int sidewalk_width = sidewalks ? service_lane_sidewalk_width : 1;
+    constexpr int pavement_start = SEEX - service_lane_half_width;
+    constexpr int pavement_end = SEEX + service_lane_half_width;
+    for( int across = pavement_start - sidewalk_width; across < pavement_end + sidewalk_width; ++across ) {
+        const bool sidewalk = across < pavement_start || across >= pavement_end;
         const int length = service_lane_approach_depth( dat, outward, across, sidewalk );
         for( int depth = 0; depth < length; ++depth ) {
             const point_bub_ms pos = service_lane_mouth_cell( outward, across, depth );
@@ -422,6 +540,24 @@ void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links )
         if( om_lines::has_segment( lane_links, dir ) ) {
             paint_service_lane_mouth( dat, om_direction::displace( dir ).raw() );
         }
+    }
+}
+
+void paint_service_lane_frontages( mapgendata &dat )
+{
+    const oter_id &terrain = dat.terrain_type();
+    if( terrain->get_type_id() == oter_type_atlas_service_lane ) {
+        paint_lane_verges( dat );
+        return;
+    }
+    const auto facing = static_cast<om_direction::type>( terrain->get_rotation() );
+    if( !is_residential_front( terrain, facing ) ) {
+        return;
+    }
+    const oter_id &lane = road_neighbor( dat, facing );
+    if( lane->get_type_id() == oter_type_atlas_service_lane &&
+        lane->get_rotation() % 2 != static_cast<int>( facing ) % 2 ) {
+        connect_residential_front_walk( dat.m, om_direction::displace( facing ).raw() );
     }
 }
 
