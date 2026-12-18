@@ -227,6 +227,10 @@ six metres of clear frontage to an adjoining wide city road. Connections
 are three to six metres wide, preserve building walls and furniture, and
 blend the driveway height into the street approach.
 
+Water bridge ramps reserve the lot beside their graded shoulders from
+building placement. Atlas city infill also keeps the lots touching a
+bridgehead clear and omits the bridgehead when picking street entrances.
+
 Generation changes apply to new areas. Existing saved bridge layouts and
 stored surface grades are not rewritten.
 

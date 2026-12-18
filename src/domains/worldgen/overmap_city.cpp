@@ -401,6 +401,31 @@ int compute_lot_infill_depth( const overmap &om, const tripoint_om_omt &p,
     return depth;
 }
 
+bool is_bridgehead_ground( const oter_id &terrain )
+{
+    static const oter_type_str_id bridgehead( "bridgehead_ground" );
+    return terrain->get_type_id() == bridgehead;
+}
+
+void reserve_atlas_bridgehead_lots( const overmap &om, std::vector<unsigned char> &blocked_roads )
+{
+    // The fallback crossing generator can place bridgeheads without a mapped span.
+    for( int y = 0; y < OMAPY; ++y ) {
+        for( int x = 0; x < OMAPX; ++x ) {
+            const tripoint_om_omt bridgehead( x, y, 0 );
+            if( !is_bridgehead_ground( om.ter( bridgehead ) ) ) {
+                continue;
+            }
+            for( const om_direction::type dir : om_direction::all ) {
+                const tripoint_om_omt lot = bridgehead + om_direction::displace( dir );
+                if( overmap::inbounds( lot ) ) {
+                    blocked_roads[urban_cell( lot.xy() )] = 1;
+                }
+            }
+        }
+    }
+}
+
 void collect_atlas_district_lots(
     const overmap &om, const north_america::urban_district &district, const city &town,
     const point_abs_omt &origin, const point &start, const point &stop,
@@ -416,7 +441,7 @@ void collect_atlas_district_lots(
     const north_america::place &owner = north_america::cities()[district.city_index];
     const auto &zoning = north_america::city_zone_centers( district.city_index );
     const auto near_street = [&]( const tripoint_om_omt & p ) {
-        return overmap::inbounds( p ) &&
+        return overmap::inbounds( p ) && !is_bridgehead_ground( om.ter( p ) ) &&
                ( road.has( om.ter( p ) ) || north_america::is_avenue_flank( om.ter( p ) ) ) &&
                ( !mapped_highways || om.ter( p )->has_flag( oter_flags::bridge ) ||
                  !north_america::controlled_highway_at( om.world(), origin + p.xy().raw(), true ) );
@@ -481,9 +506,10 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
 
     const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
-    const std::vector<unsigned char> blocked_roads =
+    std::vector<unsigned char> blocked_roads =
         north_america::building_blocked_road_footprint( world(), origin, OMAPX, OMAPY,
                 mapped_highways, city_streets );
+    reserve_atlas_bridgehead_lots( *this, blocked_roads );
 
     std::vector<const north_america::place *> owners( OMAPX * OMAPY );
     std::unordered_map<const north_america::place *, urban_region_profile> city_profiles;
