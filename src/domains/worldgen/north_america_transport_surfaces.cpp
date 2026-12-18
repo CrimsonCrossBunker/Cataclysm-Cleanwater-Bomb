@@ -686,7 +686,7 @@ void place_wide_highway_surface( mapgendata &dat )
     if( lane_links != 0 ) {
         transport_detail::paint_service_lane_mouths( dat, lane_links );
     }
-    transport_detail::paint_service_lane_frontages( dat );
+    transport_detail::paint_service_lane_edges( dat );
 }
 
 } // namespace north_america

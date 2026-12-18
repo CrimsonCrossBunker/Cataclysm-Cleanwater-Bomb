@@ -441,16 +441,60 @@ bool can_join_atlas_lane( const overmap &om, const tripoint_om_omt &p,
            street->get_line() == perpendicular;
 }
 
+constexpr int max_service_lane_length = 10;
+
+struct service_lane_run {
+    int length = 0;
+    int residential_length = 0;
+    int paired_lots = 0;
+};
+
+service_lane_run trace_atlas_service_lane( const overmap &om, const point_abs_omt &origin,
+        tripoint_om_omt first, om_direction::type arm,
+        const std::vector<const north_america::place *> &owners,
+        const std::vector<unsigned char> &blocked_roads, const std::vector<bool> &housing )
+{
+    static const oter_type_str_id lane( "atlas_service_lane" );
+    const auto *owner = owners[urban_cell( first.xy() )];
+    const point_rel_omt step = om_direction::displace( arm );
+    const point_rel_omt side = om_direction::displace( om_direction::turn_right( arm ) );
+    service_lane_run run;
+    for( tripoint_om_omt p = first; run.length < max_service_lane_length && overmap::inbounds( p, 2 );
+         p = p + step ) {
+        const int index = urban_cell( p.xy() );
+        if( owners[index] != owner || blocked_roads[index] || om.is_atlas_road_reserved( p ) ||
+            om.ter( p )->is_road() || om.ter( p + side )->is_road() || om.ter( p - side )->is_road() ||
+            om.ter( p + side * 2 )->get_type_id() == lane ||
+            om.ter( p - side * 2 )->get_type_id() == lane ||
+            north_america::road_edge_grade( om.world(), origin + ( p - step ).xy().raw(),
+                                            origin + p.xy().raw() ) > 0.10 ) {
+            break;
+        }
+        const int left = urban_cell( ( p - side ).xy() );
+        const int right = urban_cell( ( p + side ).xy() );
+        if( housing[left] && housing[right] && owners[left] == owner && owners[right] == owner ) {
+            run.residential_length = run.length + 1;
+            ++run.paired_lots;
+        }
+        ++run.length;
+    }
+    return run;
+}
+
 void place_atlas_service_lanes( overmap &om, const point_abs_omt &origin,
                                 const std::vector<const north_america::place *> &owners,
                                 const std::vector<atlas_lot> &fronts,
+                                const std::vector<atlas_lot> &lane_housing,
                                 std::vector<unsigned char> &blocked_roads )
 {
     static const oter_type_str_id lane( "atlas_service_lane" );
     if( !lane.is_valid() ) {
         return;
     }
-    constexpr int max_length = 10;
+    std::vector<bool> housing( OMAPX * OMAPY, false );
+    for( const atlas_lot &lot : lane_housing ) {
+        housing[urban_cell( lot.pos.xy() )] = true;
+    }
     std::vector<bool> eligible( OMAPX * OMAPY, false );
     for( const atlas_lot &lot : fronts ) {
         eligible[urban_cell( lot.pos.xy() )] = lot.dense &&
@@ -461,36 +505,31 @@ void place_atlas_service_lanes( overmap &om, const point_abs_omt &origin,
         if( !eligible[urban_cell( first.xy() )] ) {
             continue;
         }
-        const north_america::place *owner = owners[urban_cell( first.xy() )];
-        for( const om_direction::type arm : { om_direction::type::south, om_direction::type::east } ) {
+        for( const om_direction::type arm : om_direction::all ) {
             const point_rel_omt step = om_direction::displace( arm );
             const om_direction::type opposite = om_direction::opposite( arm );
-            const point_rel_omt side = om_direction::displace( om_direction::turn_right( arm ) );
             const tripoint_om_omt start = first - step;
             if( !overmap::inbounds( first, 2 ) || !can_join_atlas_lane( om, start, blocked_roads, arm ) ) {
                 continue;
             }
-            int length = 0;
-            for( tripoint_om_omt p = first; length < max_length && overmap::inbounds( p, 2 ); p = p + step ) {
-                const int index = urban_cell( p.xy() );
-                if( owners[index] != owner || blocked_roads[index] || om.is_atlas_road_reserved( p ) ||
-                    om.ter( p )->is_road() || om.ter( p + side )->is_road() ||
-                    om.ter( p - side )->is_road() ||
-                    om.ter( p + side * 2 )->get_type_id() == lane ||
-                    om.ter( p - side * 2 )->get_type_id() == lane ||
-                    north_america::road_edge_grade( om.world(), origin + ( p - step ).xy().raw(),
-                                                    origin + p.xy().raw() ) > 0.10 ) {
-                    break;
-                }
-                ++length;
-            }
-            const tripoint_om_omt end = first + step * length;
-            if( length < 2 || !overmap::inbounds( end ) || !eligible[urban_cell( ( end - step ).xy() )] ||
-                !can_join_atlas_lane( om, end, blocked_roads, opposite ) ||
-                north_america::road_edge_grade( om.world(), origin + ( end - step ).xy().raw(),
-                                                origin + end.xy().raw() ) > 0.10 ) {
+            const service_lane_run run = trace_atlas_service_lane( om, origin, first, arm, owners,
+                                         blocked_roads, housing );
+            const tripoint_om_omt next_street = first + step * run.length;
+            const bool through = run.length >= 2 && overmap::inbounds( next_street ) &&
+                                 eligible[urban_cell( ( next_street - step ).xy() )] &&
+                                 can_join_atlas_lane( om, next_street, blocked_roads, opposite ) &&
+                                 north_america::road_edge_grade( om.world(),
+                                         origin + ( next_street - step ).xy().raw(),
+                                         origin + next_street.xy().raw() ) <= 0.10;
+            // Interior lanes can end after their two rows of lots instead of
+            // needing a second street. A fixed length limit is not a block edge.
+            const bool residential_end = run.residential_length >= 3 &&
+                                         run.residential_length < max_service_lane_length &&
+                                         run.paired_lots * 3 >= run.residential_length * 2;
+            if( !through && !residential_end ) {
                 continue;
             }
+            const tripoint_om_omt end = through ? next_street : first + step * run.residential_length;
             const oter_id surface = lane->get_rotated( arm );
             for( tripoint_om_omt p = first; p != end; p = p + step ) {
                 om.ter_set( p, surface );
@@ -498,8 +537,10 @@ void place_atlas_service_lanes( overmap &om, const point_abs_omt &origin,
             }
             om.ter_set( start, oter_type_road->get_linear( om_lines::set_segment( om.ter( start )->get_line(),
                         arm ) ) );
-            om.ter_set( end, oter_type_road->get_linear( om_lines::set_segment( om.ter( end )->get_line(),
-                        opposite ) ) );
+            if( through ) {
+                om.ter_set( end, oter_type_road->get_linear( om_lines::set_segment( om.ter( end )->get_line(),
+                            opposite ) ) );
+            }
         }
     }
 }
@@ -621,7 +662,7 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
                                      owners, fronts, lane_housing, interiors );
     }
 
-    place_atlas_service_lanes( *this, origin, owners, fronts, blocked_roads );
+    place_atlas_service_lanes( *this, origin, owners, fronts, lane_housing, blocked_roads );
     populate_atlas_neighborhood_lots( *this, settings->get_settings_city(), origin, mapped_highways,
                                       districts, city_profiles, blocked_roads,
                                       overmap_special_placements, owners, city_tiles,

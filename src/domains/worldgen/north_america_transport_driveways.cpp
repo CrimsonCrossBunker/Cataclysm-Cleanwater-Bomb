@@ -273,7 +273,8 @@ bool connect_highway_service_mouths( mapgendata &dat )
 
 int probe_road_apron( const map &m, const oter_id &terrain, point outward, int across )
 {
-    for( int depth = 0; depth <= 6; ++depth ) {
+    const int limit = driveway_road_probe_depth( terrain );
+    for( int depth = 0; depth <= limit; ++depth ) {
         const point p = boundary_local( outward, across, depth );
         const ter_id ground = m.ter( point_bub_ms( p ) );
         const furn_id furn = m.furn( point_bub_ms( p ) );
@@ -571,7 +572,8 @@ int probe_self_lot_apron( const map &m, point outward, int across, bool allow_di
 int probe_neighbor_road_apron( mapbuffer *mb, const tripoint_abs_omt &n_omt,
                                const oter_id &neighbor, point outward, int across )
 {
-    for( int rdepth = 0; rdepth <= 6; ++rdepth ) {
+    const int limit = driveway_road_probe_depth( neighbor );
+    for( int rdepth = 0; rdepth <= limit; ++rdepth ) {
         auto [sm, lp] = submap_tile( mb, n_omt, boundary_local( -outward, across, rdepth ) );
         if( sm == nullptr ) {
             return -1;
