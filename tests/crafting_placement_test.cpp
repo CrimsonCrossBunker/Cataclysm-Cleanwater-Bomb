@@ -2,35 +2,49 @@
 #include <string>
 #include <vector>
 
+#include "activities/player_activity.h"
 #include "avatar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
 #include "domains/crafting/craft_command.h"
 #include "domains/crafting/crafting.h"
+#include "game.h"
 #include "item.h"
 #include "domains/items/item_components.h"
+#include "domains/items/item_reload.h"
+#include "domains/items/item_types.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
-#include "domains/map/map_iterator.h"
+#include "map_helpers_tests.h"
 #include "player_helpers.h"
 #include "domains/map/point.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/worldgen/weather.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 
 class recipe;
 
+static const activity_id ACT_CRAFT( "ACT_CRAFT" );
+static const furn_str_id furn_f_cupboard( "f_cupboard" );
 static const furn_str_id furn_f_sample_freezer( "f_sample_freezer" );
 static const furn_str_id furn_f_workbench( "f_workbench" );
 static const itype_id itype_2x4( "2x4" );
 static const itype_id itype_soldering_iron_portable( "soldering_iron_portable" );
+static const itype_id itype_test_rot_a( "test_rot_a" );
+static const itype_id itype_test_rot_b( "test_rot_b" );
+static const itype_id itype_test_rot_result_short( "test_rot_result_short" );
 static const recipe_id recipe_cudgel_test_charged_fast_stepless(
     "cudgel_test_charged_fast_stepless" );
+static const recipe_id recipe_test_rot_result_short_rot_auto_gate(
+    "test_rot_result_short_rot_auto_gate" );
 static const skill_id skill_fabrication( "fabrication" );
 static const ter_str_id ter_t_pavement( "t_pavement" );
 static const ter_str_id ter_t_rock( "t_rock" );
@@ -195,4 +209,69 @@ TEST_CASE( "craft_placement_uses_destination_capacity_instead_of_a_fixed_volume_
     REQUIRE( ccb::domains::maps::free_volume( here,  origin ) > craft.volume() );
     CHECK( can_place_craft( you, craft, origin, false ) );
     CHECK_FALSE( here.add_item_or_charges( origin, craft, false ).is_null() );
+}
+
+TEST_CASE( "perishable_craft_on_workbench_uses_current_world_time",
+           "[crafting][placement][rot]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+
+    const time_point old_calendar = calendar::turn;
+    const time_point old_runtime_now = calendar::now( g->runtime() );
+    const on_out_of_scope restore_time( [&]() {
+        calendar::set_now( g->runtime(), old_runtime_now );
+        set_time( old_calendar );
+    } );
+    const restore_on_out_of_scope restore_temp( get_weather().forced_temperature );
+
+    const time_point day61 = calendar::turn_zero + 60_days + 12_hours;
+    calendar::set_now( g->runtime(), day61 );
+    set_time( day61 );
+    get_weather().forced_temperature = units::from_celsius( 21 );
+
+    map &here = get_map();
+    avatar &you = get_avatar();
+    const tripoint_bub_ms origin( 60, 60, 0 );
+    const tripoint_bub_ms bench = origin + tripoint::east;
+    here.ter_set( origin, ter_t_pavement );
+    here.ter_set( bench, ter_t_pavement );
+    here.furn_set( bench, furn_f_cupboard );
+    you.setpos( here, origin );
+    you.toggle_trait( trait_DEBUG_CNF );
+
+    you.i_add( item( itype_test_rot_a, day61, 1 ) );
+    you.i_add( item( itype_test_rot_b, day61, 1 ) );
+    you.learn_recipe( &recipe_test_rot_result_short_rot_auto_gate.obj() );
+
+    you.make_craft( recipe_test_rot_result_short_rot_auto_gate, 1 );
+    REQUIRE( you.mind().activity.id() == ACT_CRAFT );
+    REQUIRE( here.i_at( bench ).size() == 1 );
+    const item &placed_craft = here.i_at( bench ).only_item();
+    REQUIRE( placed_craft.is_craft() );
+    CHECK( ccb::domains::items::birthday( placed_craft ) == day61 );
+    CHECK( placed_craft.runtime_state().last_temp_check == day61 );
+    CHECK( ccb::domains::items::get_rot( placed_craft ) == 0_turns );
+
+    const time_point first_tick = day61 + 1_seconds;
+    calendar::set_now( g->runtime(), first_tick );
+    set_time( first_tick );
+    ccb::domains::maps::process_items( here );
+    REQUIRE( here.i_at( bench ).size() == 1 );
+    REQUIRE( here.i_at( bench ).only_item().is_craft() );
+
+    int turns = 0;
+    while( you.mind().activity.id() == ACT_CRAFT && turns < 200 ) {
+        ++turns;
+        const time_point step = first_tick + time_duration::from_seconds( turns );
+        calendar::set_now( g->runtime(), step );
+        set_time( step );
+        you.set_moves( 100 );
+        you.mind().activity.do_turn( you );
+        ccb::domains::maps::process_items( here );
+    }
+
+    CHECK_FALSE( you.mind().activity );
+    REQUIRE( here.i_at( bench ).size() == 1 );
+    CHECK( here.i_at( bench ).only_item().typeId() == itype_test_rot_result_short );
 }
