@@ -20,7 +20,10 @@ outcrops. In uncultivated, non-wetland R and veneer cells, shallow ground takes
 precedence over the regional depth model. Observed agricultural and wetland
 pockets retain that model's sediment thickness. Thus the Clay Belt and other
 thick-deposit agricultural islands are not converted to exposed Shield rock.
-Surface organic, clay and coarse substrates reuse the existing soil families.
+Mapped bogs and fens use organic topsoil. Other ground uses the North American
+soil atlas where it has coverage, including prairie black soil over former lake
+beds. Outside that coverage, organic deposits, offshore clay and silt, coarse
+sediment, and shallow bedrock can supply a surface soil type.
 
 CEC Level II codes 3.4 (Taiga Shield), 5.1 (Softwood Shield) and 5.2 (Mixed Wood
 Shield) restrict the six new habitat palettes. Mapped bog, fen, swamp and marsh
