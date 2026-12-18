@@ -55,6 +55,8 @@ std::optional<oter_id> underwater_terrain( const ccb::sim::WorldRuntime *world,
 void grade_water_column( mapgendata &dat );
 bool elevation_active( const ccb::sim::WorldRuntime *world );
 double surface_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position );
+double shore_bank_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position,
+                            double natural_height );
 double road_edge_grade( const ccb::sim::WorldRuntime *world,
                         point_abs_omt from, point_abs_omt to );
 double altitude_at( const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &position );

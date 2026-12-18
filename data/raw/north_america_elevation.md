@@ -36,9 +36,9 @@ tile's local surface datum. No surface overmap, building or bridge is moved
 to a different structural level. Existing chunks are not rewritten, and
 their ungraded terrain retains the legacy surface-height lookup.
 
-Natural shoreline squares are processed inside special sites as well as
-wilderness; structures, roads, furniture, vehicles and existing grades are
-protected. A five-square binomial filter rounds small polygon corners.
+Natural shoreline squares are processed inside special sites and wilderness.
+Structures, roads, vehicle squares and existing land grades are protected.
+A five-square binomial filter rounds small polygon corners.
 An exact Euclidean distance field follows that shoreline into the land, so
 the natural bank forms a continuous shore-parallel band. Its width varies
 from 24 to 96 metres using the height difference to an inland sample and a
@@ -57,10 +57,10 @@ cleans newly generated water again after queued changes and Lua callbacks;
 saved submaps remain excluded. Source coastlines, lake outlines and river
 alignments are retained; the filter cannot restore missing vector detail.
 
-Natural furniture does not shield an underlying land square from shoreline
-classification. Wild flowers, organic vegetation and natural boulder/rock
-mounds are removed from newly generated water; constructed furniture remains
-protected. Fresh shallow-water vegetation is selected from the region's
+Furniture on dry natural ground follows the bank elevation. When a square
+becomes water, the shoreline pass clears wild flowers, organic vegetation and
+natural boulder or rock mounds. Constructed furniture remains protected from
+that replacement. Fresh shallow-water vegetation is selected from the region's
 existing water-plant mapping using absolute coordinates and smooth patches,
 so its distribution follows the final shallow band rather than original
 overmap rectangles. Deep water and salt water do not receive freshwater
@@ -234,8 +234,10 @@ Natural embankment skirts include trees and shrubs as well as diggable soil.
 Vegetation therefore shares the neighboring ground profile instead of staying
 on an isolated high column when the surrounding soil is graded. Natural trees
 and shrubs are excluded from foundation detection and from neighboring pad
-sources. Generation reads adjoining stored grades but does not backfill or
-reshape an already generated neighbor. The transition to an older area can
+sources. At a shoreline, skirts blend into the same bank profile used by
+adjacent natural ground. Bridge tiles can grade their existing natural land
+without changing the deck, pavement, supports, or water.
+Generation reads adjoining stored grades. The transition to an older area can
 therefore retain that area's original seam.
 
 Natural shore tiles sample the existing atlas polygons and river corridors at

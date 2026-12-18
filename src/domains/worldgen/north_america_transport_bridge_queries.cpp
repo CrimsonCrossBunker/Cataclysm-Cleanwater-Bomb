@@ -146,7 +146,8 @@ bool embankment_sample::accumulate( const ccb::sim::WorldRuntime *const world, p
 double embankment_sample::blended_elevation( const ccb::sim::WorldRuntime *const world,
         point absolute ) const
 {
-    const double ground_h = surface_elevation( world, point_abs_ms( absolute ) );
+    const point_abs_ms position( absolute );
+    const double ground_h = shore_bank_elevation( world, position, surface_elevation( world, position ) );
     return ground_h + max_inf * ( sum / weight - ground_h );
 }
 

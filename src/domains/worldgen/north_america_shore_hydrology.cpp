@@ -358,6 +358,30 @@ const weighted_int_list<furn_id> *find_water_plants( const mapgendata &dat )
     return nullptr;
 }
 
+double bank_elevation( const ccb::sim::WorldRuntime *world, const shore_square &square,
+                       point_abs_ms absolute, double natural_height )
+{
+    if( square.kind != terrain::land || square.distance > bank_radius || square.distance <= 0 ) {
+        return natural_height;
+    }
+    const auto level = shore_water_level( world, square.nearest_water, square.water_kind );
+    if( !level ) {
+        return natural_height;
+    }
+    const point normal = absolute.raw() - square.nearest_water.raw();
+    const point inland( std::lround( normal.x * bank_radius / square.distance ),
+                        std::lround( normal.y * bank_radius / square.distance ) );
+    const double reference = surface_elevation( world, square.nearest_water + inland );
+    const double bank_width = std::clamp( 1.5 * std::abs( reference - level->metres ) / 0.15,
+                                          24.0, static_cast<double>( bank_radius ) );
+    if( square.distance >= bank_width ) {
+        return natural_height;
+    }
+    double blend = std::clamp( ( square.distance - 1.0 ) / ( bank_width - 1.0 ), 0.0, 1.0 );
+    blend = blend * blend * ( 3.0 - 2.0 * blend );
+    return level->metres + 0.25 + blend * ( natural_height - level->metres - 0.25 );
+}
+
 void shape_shore_land_tile( mapgendata &dat, const shore_square &square,
                             const point_abs_ms &origin, const tripoint_bub_ms &p, bool water )
 {
@@ -366,27 +390,12 @@ void shape_shore_land_tile( mapgendata &dat, const shore_square &square,
         dat.m.furn_set( p, furn_str_id::NULL_ID() );
     }
     const ccb::sim::WorldRuntime *const world = dat.m.world();
-    if( !elevation_active( world ) || square.distance > bank_radius || square.distance <= 0 ) {
-        return;
-    }
-    const auto level = shore_water_level( world, square.nearest_water, square.water_kind );
-    if( !level ) {
+    if( square.distance > bank_radius || !elevation_active( world ) ) {
         return;
     }
     const point_abs_ms absolute = origin + p.xy().raw();
-    const point normal = absolute.raw() - square.nearest_water.raw();
-    const point inland( std::lround( normal.x * bank_radius / square.distance ),
-                        std::lround( normal.y * bank_radius / square.distance ) );
-    const double reference = surface_elevation( world, square.nearest_water + inland );
-    const double bank_width = std::clamp( 1.5 * std::abs( reference - level->metres ) / 0.15,
-                                          24.0, static_cast<double>( bank_radius ) );
-    if( square.distance >= bank_width ) {
-        return;
-    }
     const double natural_height = surface_elevation( world, absolute );
-    double blend = std::clamp( ( square.distance - 1.0 ) / ( bank_width - 1.0 ), 0.0, 1.0 );
-    blend = blend * blend * ( 3.0 - 2.0 * blend );
-    const double height = level->metres + 0.25 + blend * ( natural_height - level->metres - 0.25 );
+    const double height = bank_elevation( world, square, absolute, natural_height );
     if( std::abs( height - natural_height ) >= 0.005 ) {
         dat.m.set_surface_grade( p, { static_cast<int>( std::lround( height * 100 ) ), 0 } );
     }
@@ -427,7 +436,8 @@ void shape_shore_water_tile( mapgendata &dat, const shore_square &square, const 
 
 void shape_shore_cell( mapgendata &dat, const shore_square &square,
                        const point_abs_ms &origin, const tripoint_bub_ms &p,
-                       bool bridgehead, const weighted_int_list<furn_id> *water_plants )
+                       bool bridgehead, bool bank_only,
+                       const weighted_int_list<furn_id> *water_plants )
 {
     const ter_id current = dat.m.ter( p );
     const bool water = current->has_flag( ter_furn_flag::TFLAG_SWIMMABLE );
@@ -443,8 +453,10 @@ void shape_shore_cell( mapgendata &dat, const shore_square &square,
     const furn_id furniture = dat.m.furn( p );
     const bool clear_furn = !furniture || natural_shore_furniture( furniture ) ||
                             ( road_apron && furniture == furn_f_street_light.id() );
-    const bool reclaim_water = target != terrain::land && ( natural || road_apron );
-    const bool shape_bank = target == terrain::land && natural;
+    const bool reclaim_water = !bank_only && target != terrain::land && ( natural || road_apron );
+    const bool shape_bank = target == terrain::land && natural && ( !bank_only || !water );
+    // Ground furniture follows a dry natural bank without being removed.
+    const bool changes_terrain = reclaim_water || ( shape_bank && water );
     if( ( !reclaim_water && !shape_bank ) ||
         ( !road_apron && current->has_flag( ter_furn_flag::TFLAG_ROAD ) ) ||
         current->has_flag( ter_furn_flag::TFLAG_RAMP ) ||
@@ -454,7 +466,7 @@ void shape_shore_cell( mapgendata &dat, const shore_square &square,
         current->has_flag( ter_furn_flag::TFLAG_INDOORS ) ||
         current->has_flag( ter_furn_flag::TFLAG_WALL ) ||
         ( grade && ( grade->built_at > 0 || target == terrain::land ) ) ||
-        dat.m.veh_at( p ) || !clear_furn ) {
+        dat.m.veh_at( p ) || ( changes_terrain && !clear_furn ) ) {
         return;
     }
     if( target == terrain::land ) {
@@ -465,6 +477,16 @@ void shape_shore_cell( mapgendata &dat, const shore_square &square,
 }
 
 } // namespace
+
+double shore_bank_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position,
+                            double natural_height )
+{
+    const point_abs_omt omt = project_to<coords::omt>( position );
+    const auto plan = shore_plan_at( world, omt );
+    const point local = position.raw() - project_to<coords::ms>( omt ).raw();
+    return bank_elevation( world, plan->squares[local.y * 2 * SEEX + local.x], position,
+                           natural_height );
+}
 
 bool dry_building_site( const ccb::sim::WorldRuntime *world, point_abs_omt position )
 {
@@ -522,19 +544,18 @@ void shape_shoreline( mapgendata &dat )
 {
     const bool bridgehead = dat.terrain_type()->get_type_id().str() == "bridgehead_ground";
     if( dat.zlevel() != 0 || !active( dat.m.world() ) ||
-        ( dat.terrain_type()->has_flag( oter_flags::bridge ) && !bridgehead ) ||
         dat.terrain_type()->is_highway_special() ) {
         return;
     }
+    const bool bank_only = dat.terrain_type()->has_flag( oter_flags::bridge ) && !bridgehead;
     const auto plan = shore_plan_at( dat.m.world(), dat.pos().xy() );
     if( !plan->near_water ) {
         return;
     }
     const auto saved = saved_submaps( dat );
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
-    const weighted_int_list<furn_id> *const water_plants = find_water_plants( dat );
-    if( !bridgehead && dat.terrain_type()->is_road() &&
-        !dat.terrain_type()->has_flag( oter_flags::bridge ) ) {
+    const weighted_int_list<furn_id> *const water_plants = bank_only ? nullptr : find_water_plants( dat );
+    if( !bank_only && !bridgehead && dat.terrain_type()->is_road() ) {
         // Road mapgen runs before shoreline smoothing and can spawn cars on tiles
         // whose bank is reclaimed as water; clear non-watercraft wrecks before flooding.
         clear_reclaimed_road_vehicles( dat, *plan, saved );
@@ -545,7 +566,7 @@ void shape_shoreline( mapgendata &dat )
                 continue;
             }
             shape_shore_cell( dat, plan->squares[y * 2 * SEEX + x], origin,
-                              tripoint_bub_ms( x, y, 0 ), bridgehead, water_plants );
+                              tripoint_bub_ms( x, y, 0 ), bridgehead, bank_only, water_plants );
         }
     }
 }
