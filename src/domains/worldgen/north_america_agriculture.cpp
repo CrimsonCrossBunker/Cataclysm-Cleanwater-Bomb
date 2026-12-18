@@ -454,53 +454,27 @@ bool is_regionalizable_farm_field_type( std::string_view type_id )
 }
 
 oter_id regional_rural_farm_terrain( const ccb::sim::WorldRuntime *const world, point_abs_omt pos,
-                                     const oter_id &original, std::string_view special_id,
+                                     const oter_id &original, const overmap_special_id &special,
                                      bool &release_special )
 {
     release_special = false;
-    if( special_id != "Farm Mutable" && special_id != "Isherwood Farm Mutable" &&
-        special_id != "Horse Farm Mutable" ) {
-        return original;
-    }
     const std::string &type = original->get_type_id().str();
     if( type == "farm_isherwood_1" || type == "farm_isherwood_6" ) {
         // Preserve quest/camp target OMT ids; mapgen still regionalizes the field surface.
         return original;
     }
-    if( type.rfind( "hayfield_", 0 ) == 0 ) {
+    const bool is_mutable_windbreak =
+        ( type == "special_forest_thick" || type == "special_forest_thick_isherwood" ) &&
+        ( special.str() == "Farm Mutable" || special.str() == "Isherwood Farm Mutable" );
+    if( !is_mutable_windbreak &&
+        ( !is_regionalizable_farm_field_type( type ) || !special.is_valid() ||
+          !special->has_flag( "FARM" ) ) ) {
         return original;
     }
-    if( type == "farm_isherwood_4" || type == "farm_isherwood_5" ||
-        type == "farm_isherwood_7" || type == "farm_isherwood_8" ||
-        type == "farm_isherwood_9" ) {
-        release_special = true;
-        if( const std::optional<oter_id> mapped =
-                detail::cropland_terrain_at( world, pos, oter_field.id() ) ) {
-            return *mapped;
-        }
-        const detail::farm_plot plot = detail::farm_plot_at(
-                                           detail::farm_style_at( pos ),
-                                           project_to<coords::ms>( pos ) + point( SEEX, SEEY ) );
-        const oter_str_id &fallback = detail::row_crop_terrain( plot );
-        return fallback.is_valid() ? fallback.id() : original;
-    }
-    if( type.rfind( "farmland_", 0 ) == 0 ) {
-        const point_abs_ms center = project_to<coords::ms>( pos ) + point( SEEX, SEEY );
-        const int coverage = cropland_coverage_at( center );
-        const detail::farm_style &style = detail::farm_style_at( pos );
-        if( coverage > 0 && cultivation_suitability( center, coverage, style ) > 0.0 ) {
-            const oter_str_id &crop = detail::row_crop_terrain( detail::farm_plot_at( style, center ) );
-            return crop.is_valid() ? crop.id() : original;
-        }
-    }
-    const bool is_mutable_windbreak =
-        ( special_id == "Farm Mutable" || special_id == "Isherwood Farm Mutable" ) &&
-        ( type == "special_forest_thick" || type == "special_forest_thick_isherwood" );
-    if( is_mutable_windbreak || is_regionalizable_farm_field_type( type ) ) {
-        release_special = true;
-        return wilderness_terrain( pos, oter_field.id(), world );
-    }
-    return original;
+    // Treat standalone fields as part of the same crop tracts as the surrounding land.
+    release_special = is_mutable_windbreak ||
+                      special->get_subtype() == overmap_special_subtype::mutable_;
+    return wilderness_terrain( pos, oter_field.id(), world );
 }
 
 bool farm_boundary_at( point_abs_omt pos )

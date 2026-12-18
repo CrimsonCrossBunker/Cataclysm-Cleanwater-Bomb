@@ -94,7 +94,7 @@ void overmap::finalize_generated_layers_and_spawns( bool atlas )
                     bool release_special = false;
                     const oter_id replaced = north_america::regional_rural_farm_terrain(
                                                  world(), origin + p.xy().raw(), original,
-                                                 special_it->second.str(), release_special );
+                                                 special_it->second, release_special );
                     if( replaced != original ) {
                         ter_set( p, replaced );
                     }

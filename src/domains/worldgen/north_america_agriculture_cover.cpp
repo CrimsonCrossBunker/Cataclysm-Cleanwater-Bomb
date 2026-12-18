@@ -29,8 +29,6 @@
 #include "item.h"
 #include "sim/world/world_runtime.h"
 
-static const oter_str_id oter_hayfield_straight_east( "hayfield_straight_east" );
-static const oter_str_id oter_hayfield_straight_north( "hayfield_straight_north" );
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_dirtmound( "t_dirtmound" );
 static const ter_str_id ter_t_grass( "t_grass" );
@@ -328,18 +326,13 @@ bool draw_regional_farm_field( mapgendata &dat )
         return false;
     }
     const std::string &type = dat.terrain_type()->get_type_id().str();
-    if( !is_regionalizable_farm_field_type( type ) ||
-        type == "farmland_straight" || type == "hayfield_straight" ) {
+    if( !is_regionalizable_farm_field_type( type ) || type == "farmland_straight" ) {
         return false;
     }
     const point_abs_omt field = dat.pos().xy();
     const point_abs_ms center = project_to<coords::ms>( field ) + point( SEEX, SEEY );
     const detail::farm_plot plot = detail::farm_plot_at( detail::farm_style_at( field ), center );
-    const bool force_hay = type.rfind( "hayfield_", 0 ) == 0;
-    const oter_str_id &target = force_hay
-                                ? ( plot.horizontal_rows ? oter_hayfield_straight_east
-                                    : oter_hayfield_straight_north )
-                                : detail::row_crop_terrain( plot );
+    const oter_str_id &target = detail::row_crop_terrain( plot );
     if( !target.is_valid() ) {
         return false;
     }
