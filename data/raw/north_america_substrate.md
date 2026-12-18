@@ -70,9 +70,10 @@ The Carrot River valley uses a more detailed crop classification in
 `north_america.crop_detail`. The atlas stores run-length encoded rows in
 absolute 24 m overmap cells. A detailed observation takes precedence over the
 coarse coverage fraction. Consecutive cells of distinct crop classes can meet
-along a narrow grass headland. These transitions approximate field edges.
-The regional profiles still supply row orientation and the coarse atlas serves
-areas outside the detail coverage.
+along a narrow grass headland. Regional parcel boundaries add headlands inside
+large patches of a single crop class. The Carrot River profiles distinguish
+the west and east grids with bearings measured in overmap coordinates.
+The coarse atlas serves areas outside the detail coverage.
 
 The Carrot River overlay was adapted from Agriculture and Agri-Food Canada's
 [Annual Crop Inventory 2025](https://open.canada.ca/data/en/dataset/89073037-d2fc-4a6d-9ce9-f0b1bcb48745).

@@ -329,7 +329,9 @@ farm_plot farm_plot_at( const farm_style &style, point_abs_ms pos )
                      hash2d_unit( kx, ky, 0x4F524945ULL ) < 0.5 };
         }
     }
-    if( std::abs( style.angle ) > 1e-4 ) {
+    const bool ribbon = std::min( style.parcel.x, style.parcel.y ) * 2 <
+                        std::max( style.parcel.x, style.parcel.y );
+    if( ribbon && std::abs( style.angle ) > 1e-4 ) {
         return rotated_ribbon_plot( style, x, y, c, s );
     }
     const int mw = std::clamp( style.parcel.x * 4 / 3, 6, 34 );
@@ -343,9 +345,10 @@ farm_plot farm_plot_at( const farm_style &style, point_abs_ms pos )
     const point pkey( mx * 4 + ( sp.sub_id & 3 ), my * 4 + ( h % 6 ) );
     const double cxs = mx * mw + ( lx - sp.rx + sp.sw * 0.5 );
     const double cys = my * mh + ( ly - sp.ry + sp.sh * 0.5 );
-    const bool horiz = ( sp.sw > sp.sh * 1.15 ) ||
-                       ( !( sp.sh > sp.sw * 1.15 ) &&
-                         hash2d_unit( pkey.x, pkey.y, 0x4F524945ULL ) < 0.5 );
+    const bool rows_along_x = ( sp.sw > sp.sh * 1.15 ) ||
+                              ( !( sp.sh > sp.sw * 1.15 ) &&
+                                hash2d_unit( pkey.x, pkey.y, 0x4F524945ULL ) < 0.5 );
+    const bool horiz = rows_along_x == ( std::abs( c ) >= std::abs( s ) );
     return { pkey, sp.rx, sp.ry, sp.sw, sp.sh,
              cxs * c - cys * s, cys * c + cxs * s,
              lx, ly, mw, mh, point( mx, my ), false, false, horiz };
@@ -397,6 +400,15 @@ std::optional<oter_id> cropland_terrain_at( const ccb::sim::WorldRuntime *const 
     const farm_plot plot = farm_plot_at( style, center );
     const oter_str_id &field = row_crop_terrain( plot );
     if( mapped_crop ) {
+        // A crop classification can merge several neighboring fields of the
+        // same crop. Add regional divides only inside such continuous patches.
+        if( oter_field.is_valid() && plot_has_headland( plot ) &&
+            std::all_of( four_cardinal_directions.begin(), four_cardinal_directions.end(),
+        [&]( point offset ) {
+            return detailed_cropland_class_at( pos + offset ) == observed;
+        } ) ) {
+            return oter_field.id();
+        }
         return field.is_valid() ? std::optional<oter_id>( field.id() ) : std::nullopt;
     }
     // First select tracts of open agricultural land, then reserve a portion
@@ -494,12 +506,13 @@ oter_id regional_rural_farm_terrain( const ccb::sim::WorldRuntime *const world, 
 bool farm_boundary_at( point_abs_omt pos )
 {
     const char observed = detailed_cropland_class_at( pos );
-    if( is_detailed_crop_class( observed ) ) {
-        return std::any_of( four_cardinal_directions.begin(), four_cardinal_directions.end(),
+    if( is_detailed_crop_class( observed ) &&
+        std::any_of( four_cardinal_directions.begin(), four_cardinal_directions.end(),
         [&]( point offset ) {
             const char next = detailed_cropland_class_at( pos + offset );
             return next != '.' && next != observed;
-        } );
+        } ) ) {
+        return true;
     }
     const detail::farm_style &style = detail::farm_style_at( pos );
     const detail::farm_plot plot =
