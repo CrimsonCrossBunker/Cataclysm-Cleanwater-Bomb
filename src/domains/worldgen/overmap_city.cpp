@@ -491,9 +491,9 @@ void place_atlas_service_lanes( overmap &om, const point_abs_omt &origin,
                                                 origin + end.xy().raw() ) > 0.10 ) {
                 continue;
             }
-            const std::size_t lane_links = om_lines::set_segment( om_lines::set_segment( 0, arm ), opposite );
+            const oter_id surface = lane->get_rotated( arm );
             for( tripoint_om_omt p = first; p != end; p = p + step ) {
-                om.ter_set( p, lane->get_linear( lane_links ) );
+                om.ter_set( p, surface );
                 blocked_roads[urban_cell( p.xy() )] = 1;
             }
             om.ter_set( start, oter_type_road->get_linear( om_lines::set_segment( om.ter( start )->get_line(),

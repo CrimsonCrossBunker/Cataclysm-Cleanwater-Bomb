@@ -32,12 +32,12 @@ ccb.content.define_overmap_terrain {
     id = "atlas_service_lane",
     copy_from = "road_abstract",
     name = ccb.content.text("service lane"),
-    flags = { "LINEAR", "ROAD" },
-    directional_mapgen = {
-        straight = {
-            {
-                layout = {
-                    rows = {
+    symbol = "│",
+    flags = { "ROAD" },
+    mapgen = {
+        {
+            layout = {
+                rows = {
                     ".........######.........",
                     ".........######.........",
                     ".........######.........",
@@ -62,10 +62,9 @@ ccb.content.define_overmap_terrain {
                     ".........######.........",
                     ".........######.........",
                     ".........######.........",
-                    },
-                    fill_terrain = "t_grass",
-                    terrain = { ["."] = "t_grass", ["#"] = "t_pavement" },
                 },
+                fill_terrain = "t_grass",
+                terrain = { ["."] = "t_grass", ["#"] = "t_pavement" },
             },
         },
     },
