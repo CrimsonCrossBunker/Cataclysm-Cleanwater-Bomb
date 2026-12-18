@@ -228,6 +228,43 @@ double cultivation_suitability( point_abs_ms center, int coverage, const detail:
     return frozen;
 }
 
+double agricultural_tract_rank( const detail::farm_plot &plot )
+{
+    // Adjacent parcels share a smoothly varying selection rank on the scale of
+    // several fields. Normalize the blend so the rank keeps a similar spread
+    // near lattice corners and between them.
+    constexpr double spacing = 64;
+    const double x = plot.center_omt_x / spacing;
+    const double y = plot.center_omt_y / spacing;
+    const int ix = static_cast<int>( std::floor( x ) );
+    const int iy = static_cast<int>( std::floor( y ) );
+    const double fx = x - ix;
+    const double fy = y - iy;
+    const double sx = fx * fx * ( 3 - 2 * fx );
+    const double sy = fy * fy * ( 3 - 2 * fy );
+    const std::array<double, 4> weights = {
+        ( 1 - sx ) * ( 1 - sy ), sx * ( 1 - sy ), ( 1 - sx ) * sy, sx * sy
+    };
+    double combined = 0.0;
+    double weight_squared = 0.0;
+    for( std::size_t i = 0; i < weights.size(); ++i ) {
+        const int corner = static_cast<int>( i );
+        const double sample = detail::hash2d_unit( ix + corner % 2, iy + corner / 2,
+                              0x43524F5054524143ULL );
+        combined += weights[i] * ( sample - 0.5 );
+        weight_squared += weights[i] * weights[i];
+    }
+    return 0.5 + combined / std::sqrt( weight_squared );
+}
+
+bool plot_has_headland( const detail::farm_plot &plot )
+{
+    // One overmap cell on just one side of a broad field divide. Keep narrow
+    // ribbon lots and circular pivot edges free of this rectangular margin.
+    return !plot.pivot && ( ( plot.width >= 12 && plot.x < 0.8 ) ||
+                            ( plot.height >= 12 && plot.y < 0.8 ) );
+}
+
 } // namespace
 
 namespace detail
@@ -339,8 +376,16 @@ double windbreak_probability( point_abs_omt pos )
 std::optional<oter_id> cropland_terrain_at( const ccb::sim::WorldRuntime *const /*world*/,
                                             point_abs_omt pos, const oter_id &/*original*/ )
 {
+    const char observed = detailed_cropland_class_at( pos );
+    if( observed == 'H' || observed == 'P' || observed == 'G' ) {
+        return oter_field.is_valid() ? std::optional<oter_id>( oter_field.id() ) : std::nullopt;
+    }
+    if( observed == 'N' ) {
+        return std::nullopt;
+    }
     const point_abs_ms center = project_to<coords::ms>( pos ) + point( SEEX, SEEY );
-    const int coverage = cropland_coverage_at( center );
+    const bool mapped_crop = is_detailed_crop_class( observed );
+    const int coverage = mapped_crop ? 100 : cropland_coverage_at( center );
     if( coverage <= 0 ) {
         return std::nullopt;
     }
@@ -350,19 +395,25 @@ std::optional<oter_id> cropland_terrain_at( const ccb::sim::WorldRuntime *const 
         return std::nullopt;
     }
     const farm_plot plot = farm_plot_at( style, center );
-    // Choose whole parcels inside the observed footprint, with a local suitability check
-    // for individual tiles along water, rocky ground and steep slopes.
+    const oter_str_id &field = row_crop_terrain( plot );
+    if( mapped_crop ) {
+        return field.is_valid() ? std::optional<oter_id>( field.id() ) : std::nullopt;
+    }
+    // First select tracts of open agricultural land, then reserve a portion
+    // inside the tract for fallow and headlands rather than native vegetation.
     const point_abs_ms parcel_center( static_cast<int>( std::lround( plot.center_omt_x * 2 * SEEX ) ),
                                       static_cast<int>( std::lround( plot.center_omt_y * 2 * SEEY ) ) );
     const double fraction = cropland_fraction_at( parcel_center );
     const double crops = ( fraction >= 0 ? fraction : coverage / 100.0 ) * suitability;
-    if( hash2d_unit( plot.key.x, plot.key.y, 0x5041524345ULL ) >= crops ) {
+    constexpr double planted_share = 0.88;
+    if( crops <= 0.0 || ( crops < planted_share &&
+                         agricultural_tract_rank( plot ) >= crops / planted_share ) ) {
         return std::nullopt;
     }
-    if( plot.pivot && plot.pivot_outer ) {
+    if( plot.pivot_outer || plot_has_headland( plot ) ||
+        hash2d_unit( plot.key.x, plot.key.y, 0x46414C4C4F57ULL ) >= planted_share ) {
         return oter_field.is_valid() ? std::optional<oter_id>( oter_field.id() ) : std::nullopt;
     }
-    const oter_str_id &field = row_crop_terrain( plot );
     if( field.is_valid() ) {
         return field.id();
     }
@@ -442,6 +493,14 @@ oter_id regional_rural_farm_terrain( const ccb::sim::WorldRuntime *const world, 
 
 bool farm_boundary_at( point_abs_omt pos )
 {
+    const char observed = detailed_cropland_class_at( pos );
+    if( is_detailed_crop_class( observed ) ) {
+        return std::any_of( four_cardinal_directions.begin(), four_cardinal_directions.end(),
+        [&]( point offset ) {
+            const char next = detailed_cropland_class_at( pos + offset );
+            return next != '.' && next != observed;
+        } );
+    }
     const detail::farm_style &style = detail::farm_style_at( pos );
     const detail::farm_plot plot =
         detail::farm_plot_at( style, project_to<coords::ms>( pos ) + point( SEEX, SEEY ) );

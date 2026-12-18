@@ -60,10 +60,35 @@ farms or orchards; observed northern agricultural pockets remain eligible.
 Additional crop fields fill only unclaimed natural terrain **after** special
 and town placement. The cropland grid gives the fraction and existing regional
 profiles give the parcel dimensions and alignment. Each parcel shares a
-deterministic selection roll, while individual tiles still respect mapped water
-and ground suitability. Strong cropland observations can support fields on
-drained wetlands, including the west and east polder layouts in the Carrot River
-valley. The parcel geometry is an approximation based on regional field patterns.
+deterministic selection rank correlated with neighboring parcels, while
+individual tiles still respect mapped water and ground suitability. The
+selected agricultural tracts contain crops, open fallow and narrow headlands
+on broad parcel edges. Strong cropland observations can support fields on
+drained wetlands.
+
+The Carrot River valley uses a more detailed crop classification in
+`north_america.crop_detail`. The atlas stores run-length encoded rows in
+absolute 24 m overmap cells. A detailed observation takes precedence over the
+coarse coverage fraction. Consecutive cells of distinct crop classes can meet
+along a narrow grass headland. These transitions approximate field edges.
+The regional profiles still supply row orientation and the coarse atlas serves
+areas outside the detail coverage.
+
+The Carrot River overlay was adapted from Agriculture and Agri-Food Canada's
+[Annual Crop Inventory 2025](https://open.canada.ca/data/en/dataset/89073037-d2fc-4a6d-9ce9-f0b1bcb48745).
+The ImageServer export used the WGS84 bounds `-102,53.63,-101.17,53.86`,
+1,750 by 850 pixels, unsigned class values, nearest-neighbor resampling,
+no rendering rule and no aspect-ratio adjustment. The game projection samples
+each overmap cell at its centre. The observed crop classes are barley (133),
+oats (136), spring wheat (146), canola (153), peas (162), lentils (174) and
+canary seed (196), encoded as `a` through `g`. A headland cell is marked on
+the lower class-number side of a cardinal crop transition supported by a
+parallel neighbour on each side. Pasture/forage and fallow map to `P`,
+grassland to `G`, other observations to `N`, and uncovered cells to `.`.
+
+Contains information licensed under the
+[Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada/).
+
 Generated cropland uses the existing farmland mapgen and `regional_crop`
 selection. Farm specials keep their dedicated hayfields and retain authored row
 crops on suitable mapped cropland. The withdrawn `na_cropland` IDs migrate to

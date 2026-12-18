@@ -212,6 +212,18 @@ void plant_perimeter_windbreak( mapgendata &dat, const point_bub_ms &p,
     }
 }
 
+void collect_farm_vegetation( point_abs_omt field, weighted_int_list<ter_id> &trees,
+                              weighted_int_list<ter_id> &shrubs )
+{
+    if( const detail::ecology_profile *ecology = detail::ecology_profile_at( field ) ) {
+        for( const detail::plant &species : ecology->plants ) {
+            if( species.weight > 0 && species.terrain.is_valid() ) {
+                ( species.shrub ? shrubs : trees ).add( species.terrain.id(), species.weight );
+            }
+        }
+    }
+}
+
 } // namespace
 
 void place_native_farm_cover( mapgendata &dat )
@@ -249,17 +261,11 @@ void place_native_farm_cover( mapgendata &dat )
     overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     const bool authored = omb != nullptr && omb->overmap_special_at( dat.pos() ).has_value() &&
                           !is_regionalizable_farm_field_type( type );
-    const bool generated = crops && !authored;
-    const detail::ecology_profile *ecology = detail::ecology_profile_at( field );
+    const bool generated = crops && !authored &&
+                           !is_detailed_crop_class( detailed_cropland_class_at( field ) );
     weighted_int_list<ter_id> trees;
     weighted_int_list<ter_id> shrubs;
-    if( ecology ) {
-        for( const detail::plant &species : ecology->plants ) {
-            if( species.weight > 0 && species.terrain.is_valid() ) {
-                ( species.shrub ? shrubs : trees ).add( species.terrain.id(), species.weight );
-            }
-        }
-    }
+    collect_farm_vegetation( field, trees, shrubs );
     const bool narrow_belt = horizontal_belt != vertical_belt;
     const double slope_x = road_edge_grade( world, field, field + point::east );
     const double slope_y = road_edge_grade( world, field, field + point::south );
