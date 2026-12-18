@@ -185,6 +185,54 @@ const soil_atlas &get_cropland_atlas()
     return atlas;
 }
 
+struct crop_detail_region {
+    point origin;
+    int width = 0;
+    std::vector<std::string> rows;
+
+    char sample( point_abs_omt position ) const {
+        const point local = position.raw() - origin;
+        return local.x >= 0 && local.x < width && local.y >= 0 &&
+               local.y < static_cast<int>( rows.size() ) ? rows[local.y][local.x] : '.';
+    }
+};
+
+const std::vector<crop_detail_region> &crop_detail_regions()
+{
+    static const std::vector<crop_detail_region> regions = [] {
+        std::vector<crop_detail_region> result;
+        read_from_file_optional_json( PATH_INFO::datadir_path() / "raw" / "north_america.crop_detail",
+        [&]( const JsonValue & value ) {
+            const JsonObject root = value.get_object();
+            if( root.get_int( "version" ) != 1 ) {
+                root.throw_error( "Unknown North America crop detail atlas version" );
+            }
+            for( const JsonObject region : root.get_array( "regions" ) ) {
+                region.allow_omitted_members();
+                const JsonArray origin = region.get_array( "origin" );
+                crop_detail_region grid;
+                grid.origin = point( origin.get_int( 0 ), origin.get_int( 1 ) );
+                grid.width = region.get_int( "width" );
+                for( const JsonArray row : region.get_array( "rows" ) ) {
+                    grid.rows.push_back( decode_rle_row( row, grid.width ) );
+                }
+                result.push_back( std::move( grid ) );
+            }
+        } );
+        return result;
+    }();
+    return regions;
+}
+
+int detailed_cropland_coverage( point_abs_ms position )
+{
+    const char detail = detailed_cropland_class_at( project_to<coords::omt>( position ) );
+    if( detail == '.' ) {
+        return -1;
+    }
+    return is_detailed_crop_class( detail ) || detail == 'P' || detail == 'H' ? 100 : 0;
+}
+
 bool place_native_underground_soil( mapgendata &dat, point_abs_ms center )
 {
     const ground_profile ground = mapped_ground_at( center );
@@ -294,8 +342,23 @@ std::array<ground_sample, 4> mapped_ground_samples_at( point_abs_ms position )
     return result;
 }
 
+char detailed_cropland_class_at( point_abs_omt position )
+{
+    for( const crop_detail_region &region : crop_detail_regions() ) {
+        const char value = region.sample( position );
+        if( value != '.' ) {
+            return value;
+        }
+    }
+    return '.';
+}
+
 int cropland_coverage_at( point_abs_ms position )
 {
+    const int detail = detailed_cropland_coverage( position );
+    if( detail >= 0 ) {
+        return detail;
+    }
     const soil_atlas &atlas = get_cropland_atlas();
     static constexpr std::array<int, 7> coverage = { 0, 3, 12, 30, 50, 70, 90 };
     const int index = atlas.sample( location( position ) ) - 'A';
@@ -304,14 +367,20 @@ int cropland_coverage_at( point_abs_ms position )
 
 double cropland_fraction_at( point_abs_ms position )
 {
+    const int detail = detailed_cropland_coverage( position );
+    if( detail >= 0 ) {
+        return detail / 100.0;
+    }
     const soil_atlas &atlas = get_cropland_atlas();
     static constexpr std::array<double, 7> coverage = { 0, 0.03, 0.12, 0.30, 0.50, 0.70, 0.90 };
-    if( cropland_coverage_at( position ) < 0 ) {
+    const regional_climate::coordinates geo = location( position );
+    const int observation = atlas.sample( geo ) - 'A';
+    if( observation < 0 || observation >= static_cast<int>( coverage.size() ) ) {
         return -1;
     }
     double sum = 0;
     double weight = 0;
-    for( const auto &sample : atlas.samples_at( location( position ) ) ) {
+    for( const auto &sample : atlas.samples_at( geo ) ) {
         const int value = atlas.sample( sample.location ) - 'A';
         if( value >= 0 && value < static_cast<int>( coverage.size() ) ) {
             sum += sample.weight * coverage[value];

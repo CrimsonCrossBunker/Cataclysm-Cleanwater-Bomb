@@ -38,7 +38,6 @@ static const ter_str_id ter_t_pavement( "t_pavement" );
 static const ter_str_id ter_t_pavement_y( "t_pavement_y" );
 static const ter_str_id ter_t_railroad_rubble( "t_railroad_rubble" );
 static const ter_str_id ter_t_sidewalk( "t_sidewalk" );
-static const ter_str_id ter_t_zebra( "t_zebra" );
 
 namespace north_america
 {
@@ -47,12 +46,6 @@ using namespace transport_detail;
 
 namespace
 {
-
-bool is_paved_surface( ter_id ground )
-{
-    return ground == ter_t_pavement || ground == ter_t_pavement_y ||
-           ground == ter_t_atlas_pavement_white || ground == ter_t_zebra;
-}
 
 bool is_dirt_surface( ter_id ground )
 {
@@ -136,13 +129,6 @@ std::pair<submap *, point_sm_ms> submap_tile( mapbuffer *mb, const tripoint_abs_
     const tripoint_abs_sm sm_pos = project_to<coords::sm>( omt ) +
                                    point( local.x / SEEX, local.y / SEEY );
     return { mb->get_submap_if_loaded( sm_pos ), point_sm_ms( local.x % SEEX, local.y % SEEY ) };
-}
-
-point boundary_local( point outward, int across, int depth )
-{
-    return outward.x != 0 ?
-           point( outward.x < 0 ? depth : road_span - 1 - depth, across ) :
-           point( across, outward.y < 0 ? depth : road_span - 1 - depth );
 }
 
 std::vector<wide_route> load_driveway_streets( const mapgendata &dat, bool mapped, bool arterials )
@@ -273,7 +259,8 @@ bool connect_highway_service_mouths( mapgendata &dat )
 
 int probe_road_apron( const map &m, const oter_id &terrain, point outward, int across )
 {
-    for( int depth = 0; depth <= 6; ++depth ) {
+    const int limit = driveway_road_probe_depth( terrain );
+    for( int depth = 0; depth <= limit; ++depth ) {
         const point p = boundary_local( outward, across, depth );
         const ter_id ground = m.ter( point_bub_ms( p ) );
         const furn_id furn = m.furn( point_bub_ms( p ) );
@@ -571,7 +558,8 @@ int probe_self_lot_apron( const map &m, point outward, int across, bool allow_di
 int probe_neighbor_road_apron( mapbuffer *mb, const tripoint_abs_omt &n_omt,
                                const oter_id &neighbor, point outward, int across )
 {
-    for( int rdepth = 0; rdepth <= 6; ++rdepth ) {
+    const int limit = driveway_road_probe_depth( neighbor );
+    for( int rdepth = 0; rdepth <= limit; ++rdepth ) {
         auto [sm, lp] = submap_tile( mb, n_omt, boundary_local( -outward, across, rdepth ) );
         if( sm == nullptr ) {
             return -1;
@@ -751,6 +739,7 @@ void connect_wide_road_driveways( mapgendata &dat )
         terrain->has_flag( oter_flags::bridge ) ) {
         return;
     }
+    connect_service_lane_walkways( dat );
     if( connect_highway_service_mouths( dat ) ) {
         return;
     }

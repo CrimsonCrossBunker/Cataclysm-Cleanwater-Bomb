@@ -27,6 +27,14 @@ struct ground_sample {
 };
 
 std::array<ground_sample, 4> mapped_ground_samples_at( point_abs_ms position );
+// Detail cells use lowercase letters for crop classes, P for pasture/fallow, H
+// for headlands, G for grassland, N for other land cover and '.' for no observation.
+char detailed_cropland_class_at( point_abs_omt position );
+inline bool is_detailed_crop_class( char cover )
+{
+    return cover >= 'a' && cover <= 'z';
+}
+
 // -1 means outside the agricultural atlas, zero is an observed non-crop cell.
 int cropland_coverage_at( point_abs_ms position );
 // Smooth visual density; the observed cell above remains the farm eligibility source.

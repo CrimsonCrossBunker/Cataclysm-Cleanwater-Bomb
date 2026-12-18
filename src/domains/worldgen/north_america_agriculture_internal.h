@@ -8,6 +8,7 @@
 
 #include "domains/map/point.h"
 #include "domains/systems/coordinates.h"
+#include "domains/systems/type_id.h"
 
 namespace north_america
 {
@@ -45,12 +46,12 @@ struct farm_plot {
     bool pivot = false;
     bool pivot_outer = false;
     bool horizontal_rows = false;
-    bool hayfield = false;
 };
 
 double hash2d_unit( int ix, int iy, unsigned long long seed );
 const farm_style &farm_style_at( point_abs_omt pos );
 farm_plot farm_plot_at( const farm_style &style, point_abs_ms pos );
+const oter_str_id &row_crop_terrain( const farm_plot &plot );
 double windbreak_probability( point_abs_omt pos );
 
 } // namespace detail

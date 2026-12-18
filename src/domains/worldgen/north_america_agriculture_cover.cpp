@@ -29,10 +29,6 @@
 #include "item.h"
 #include "sim/world/world_runtime.h"
 
-static const oter_str_id oter_farmland_straight_east( "farmland_straight_east" );
-static const oter_str_id oter_farmland_straight_north( "farmland_straight_north" );
-static const oter_str_id oter_hayfield_straight_east( "hayfield_straight_east" );
-static const oter_str_id oter_hayfield_straight_north( "hayfield_straight_north" );
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_dirtmound( "t_dirtmound" );
 static const ter_str_id ter_t_grass( "t_grass" );
@@ -119,7 +115,7 @@ bool should_convert_crop_tile_to_grass( const mapgendata &dat,
         // Keep internal parcel divides narrow (1-2 tiles across the seam) while leaving
         // slightly wider headlands on macro block borders for windbreaks and access lanes.
         const double internal_margin = 0.75 / omt_tiles;
-        const double macro_margin = std::clamp( style.margin * 0.45, 1.0, 2.0 ) / omt_tiles;
+        const double macro_margin = std::clamp( style.margin * 0.45, 1.0, 3.0 ) / omt_tiles;
         const bool on_internal_edge =
             std::min( plot.x, plot.width - plot.x ) < internal_margin ||
             std::min( plot.y, plot.height - plot.y ) < internal_margin;
@@ -214,6 +210,18 @@ void plant_perimeter_windbreak( mapgendata &dat, const point_bub_ms &p,
     }
 }
 
+void collect_farm_vegetation( point_abs_omt field, weighted_int_list<ter_id> &trees,
+                              weighted_int_list<ter_id> &shrubs )
+{
+    if( const detail::ecology_profile *ecology = detail::ecology_profile_at( field ) ) {
+        for( const detail::plant &species : ecology->plants ) {
+            if( species.weight > 0 && species.terrain.is_valid() ) {
+                ( species.shrub ? shrubs : trees ).add( species.terrain.id(), species.weight );
+            }
+        }
+    }
+}
+
 } // namespace
 
 void place_native_farm_cover( mapgendata &dat )
@@ -251,17 +259,11 @@ void place_native_farm_cover( mapgendata &dat )
     overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     const bool authored = omb != nullptr && omb->overmap_special_at( dat.pos() ).has_value() &&
                           !is_regionalizable_farm_field_type( type );
-    const bool generated = crops && !authored;
-    const detail::ecology_profile *ecology = detail::ecology_profile_at( field );
+    const bool generated = crops && !authored &&
+                           !is_detailed_crop_class( detailed_cropland_class_at( field ) );
     weighted_int_list<ter_id> trees;
     weighted_int_list<ter_id> shrubs;
-    if( ecology ) {
-        for( const detail::plant &species : ecology->plants ) {
-            if( species.weight > 0 && species.terrain.is_valid() ) {
-                ( species.shrub ? shrubs : trees ).add( species.terrain.id(), species.weight );
-            }
-        }
-    }
+    collect_farm_vegetation( field, trees, shrubs );
     const bool narrow_belt = horizontal_belt != vertical_belt;
     const double slope_x = road_edge_grade( world, field, field + point::east );
     const double slope_y = road_edge_grade( world, field, field + point::south );
@@ -324,19 +326,13 @@ bool draw_regional_farm_field( mapgendata &dat )
         return false;
     }
     const std::string &type = dat.terrain_type()->get_type_id().str();
-    if( !is_regionalizable_farm_field_type( type ) ||
-        type == "farmland_straight" || type == "hayfield_straight" ) {
+    if( !is_regionalizable_farm_field_type( type ) || type == "farmland_straight" ) {
         return false;
     }
     const point_abs_omt field = dat.pos().xy();
     const point_abs_ms center = project_to<coords::ms>( field ) + point( SEEX, SEEY );
     const detail::farm_plot plot = detail::farm_plot_at( detail::farm_style_at( field ), center );
-    const bool force_hay = type.rfind( "hayfield_", 0 ) == 0;
-    const oter_str_id &target = ( force_hay || plot.hayfield )
-                                ? ( plot.horizontal_rows ? oter_hayfield_straight_east
-                                    : oter_hayfield_straight_north )
-                                : ( plot.horizontal_rows ? oter_farmland_straight_east
-                                    : oter_farmland_straight_north );
+    const oter_str_id &target = detail::row_crop_terrain( plot );
     if( !target.is_valid() ) {
         return false;
     }

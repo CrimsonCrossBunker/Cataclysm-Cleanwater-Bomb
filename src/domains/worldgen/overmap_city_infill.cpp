@@ -45,6 +45,21 @@ namespace ccb::internal::overmap_city
 namespace
 {
 
+bool touches_apartment_tower( const overmap &om, const tripoint_om_omt &tile )
+{
+    for( const om_direction::type dir : om_direction::all ) {
+        const tripoint_om_omt adjacent = tile + om_direction::displace( dir );
+        if( overmap::inbounds( adjacent ) ) {
+            const std::string &type = om.ter( adjacent )->get_type_id().str();
+            if( type.rfind( "apartments_con_tower_", 0 ) == 0 ||
+                type.rfind( "apartments_mod_tower_", 0 ) == 0 ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool try_place_atlas_special(
     overmap &om, const point_abs_omt &origin, const atlas_lot &lot, const overmap_special_id &id,
     om_direction::type direction,
@@ -84,12 +99,15 @@ bool try_place_atlas_special(
         return p.xy().raw() == point::zero;
     } );
     const int margin = single_column ? 0 : 1;
+    const bool apartment_tower = id.str() == "apartments_con_new" ||
+                                 id.str() == "apartments_mod_new";
     for( const tripoint_rel_omt &offset : footprint->second ) {
         const tripoint_om_omt tile = lot.pos + om_direction::rotate( offset, direction );
         if( !overmap::inbounds( tile, margin ) || special_placements.count( tile ) ||
             ( offset.z() == 0 && ( city_tiles.count( tile.xy() ) ||
                                    blocked_roads[tile.y() * OMAPX + tile.x()] != 0 ||
-                                   owners[urban_cell( tile.xy() )] != owners[urban_cell( lot.pos.xy() )] ) ) ) {
+                                   owners[urban_cell( tile.xy() )] != owners[urban_cell( lot.pos.xy() )] ||
+                                   ( apartment_tower && touches_apartment_tower( om, tile ) ) ) ) ) {
             return false;
         }
         if( use_elevation && offset.z() == 0 && tile != lot.pos ) {
@@ -400,6 +418,37 @@ void place_atlas_small_fronts( atlas_lot_placer &placer, const region_settings_c
     }
 }
 
+void place_atlas_lane_homes( atlas_lot_placer &placer, const region_settings_city &city_spec,
+                             const std::vector<atlas_lot> &housing )
+{
+    static const oter_type_str_id service_lane( "atlas_service_lane" );
+    const auto &small = buildings_for( urban_zone::housing ).small;
+    for( const atlas_lot &lot : housing ) {
+        if( placer.city_tiles.count( lot.pos.xy() ) ||
+            placer.blocked_roads[urban_cell( lot.pos.xy() )] ) {
+            continue;
+        }
+        for( const om_direction::type dir : om_direction::all ) {
+            const tripoint_om_omt adjacent = lot.pos + om_direction::displace( dir );
+            if( !overmap::inbounds( adjacent ) ) {
+                continue;
+            }
+            const oter_id &lane = placer.om.ter( adjacent );
+            if( lane->get_type_id() != service_lane ||
+                lane->get_rotation() % 2 == static_cast<int>( dir ) % 2 ) {
+                continue;
+            }
+            const overmap_special_id home = pick_atlas_house(
+                                                placer.om.world(), placer.profile_for( lot ),
+                                                lot.regional_house, lot.dense, city_spec );
+            if( placer.try_place( lot, home, dir ) ||
+                placer.try_place( lot, random_entry( placer.om.world(), small ), dir ) ) {
+                break;
+            }
+        }
+    }
+}
+
 void place_atlas_interior_lot( atlas_lot_placer &placer, const region_settings_city &city_spec,
                                const atlas_lot &lot )
 {
@@ -517,6 +566,7 @@ void populate_atlas_neighborhood_lots(
     const std::vector<const north_america::place *> &owners,
     std::unordered_set<point_om_omt> &city_tiles,
     std::vector<atlas_lot> &fronts,
+    const std::vector<atlas_lot> &lane_housing,
     const std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors )
 {
     ( void )mapped_highways;
@@ -527,6 +577,7 @@ void populate_atlas_neighborhood_lots(
     std::shuffle( fronts.begin(), fronts.end(), ccb::sim::random::engine( om.world() ) );
     place_large_atlas_parks( placer, fronts );
     place_atlas_large_fronts( placer, fronts );
+    place_atlas_lane_homes( placer, city_spec, lane_housing );
     place_atlas_small_fronts( placer, city_spec, fronts );
     for( const auto &lots : interiors ) {
         for( const atlas_lot &lot : lots ) {
