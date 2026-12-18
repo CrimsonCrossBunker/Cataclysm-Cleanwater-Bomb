@@ -53,6 +53,17 @@ bool tile_intersects_rotated_box( point box_min, double east, double south,
            std::abs( dv ) <= hv + half_tile * ( ae + as );
 }
 
+bool intersects_approach_building_setback( const wide_bridge_span &span, point box_min )
+{
+    // Reserve one lot beside the ramp, including its graded shoulder.
+    const double left = span.across_low - road_span;
+    const double right = span.across_high + road_span;
+    return ( span.has_low_ramp && tile_intersects_rotated_box( box_min, span.east, span.south,
+             span.low - span.low_approach, span.low + 2.0, left, right ) ) ||
+           ( span.has_high_ramp && tile_intersects_rotated_box( box_min, span.east, span.south,
+             span.high - 2.0, span.high + span.high_approach, left, right ) );
+}
+
 bool has_steep_approach( const ccb::sim::WorldRuntime *const world, const wide_bridge_span &span,
                          double min_station, double max_station )
 {
@@ -395,8 +406,10 @@ std::vector<unsigned char> building_blocked_road_footprint(
                 const auto bounds = transport_detail::span_corner_bounds( span, box_min );
                 const double ext_lo = span.low - ( span.has_low_ramp ? span.low_approach : 0.0 );
                 const double ext_hi = span.high + ( span.has_high_ramp ? span.high_approach : 0.0 );
-                if( bounds[1] > ext_lo && bounds[0] < ext_hi &&
-                    bounds[3] > span.across_low && bounds[2] < span.across_high ) {
+                const bool overlaps_deck_or_ramp = bounds[1] > ext_lo && bounds[0] < ext_hi &&
+                                                   bounds[3] > span.across_low && bounds[2] < span.across_high;
+                if( overlaps_deck_or_ramp ||
+                    transport_detail::intersects_approach_building_setback( span, box_min ) ) {
                     result[y * width + x] = 1;
                     break;
                 }

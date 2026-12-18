@@ -250,8 +250,21 @@ bool place_native_underground_soil( mapgendata &dat, point_abs_ms center )
 
 ter_str_id mapped_soil_at( point_abs_ms position )
 {
-    const ground_profile ground = mapped_ground_at( position );
-    if( ground.deposit == 'O' || ground.wetland == 'B' || ground.wetland == 'F' ) {
+    const regional_climate::coordinates geo = location( position );
+    const ground_profile ground = get_ground_atlas().sample( geo );
+    if( ground.wetland == 'B' || ground.wetland == 'F' ) {
+        return ter_str_id( "t_atlas_soil_organic" );
+    }
+
+    // The local soil can develop over a different parent material.
+    static const soil_atlas atlas = load_grid( "north_america.soils" );
+    const int type = atlas.sample( geo ) - 'A';
+    if( type >= 0 && type < static_cast<int>( atlas.types.size() ) &&
+        atlas.types[type].is_valid() ) {
+        return atlas.types[type];
+    }
+
+    if( ground.deposit == 'O' ) {
         return ter_str_id( "t_atlas_soil_organic" );
     }
     if( ground.deposit == 'L' ) {
@@ -261,10 +274,7 @@ ter_str_id mapped_soil_at( point_abs_ms position )
         ( ground.bedrock_depth_m >= 0 && ground.bedrock_depth_m <= 2 ) ) {
         return ter_str_id( "t_atlas_soil_gravelly" );
     }
-    static const soil_atlas atlas = load_grid( "north_america.soils" );
-    const int type = atlas.sample( location( position ) ) - 'A';
-    return type >= 0 && type < static_cast<int>( atlas.types.size() ) &&
-           atlas.types[type].is_valid() ? atlas.types[type] : dirt;
+    return dirt;
 }
 
 ground_profile mapped_ground_at( point_abs_ms position )
