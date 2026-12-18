@@ -3,6 +3,26 @@ concurrency:
   group: release-${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'experimental' }}
   cancel-in-progress: false
 on:
+  push:
+    branches:
+      - master
+    paths:
+      - '.github/actions/setup-sdl3-stack-macos/**'
+      - '.github/workflows/build-translations.yml'
+      - '.github/workflows/compose-tilesets.yml'
+      - '.github/workflows/release.yml'
+      - 'android/**'
+      - 'build-data/**'
+      - 'build-scripts/generate-release-notes.js'
+      - 'cataclysm-launcher'
+      - 'data/**'
+      - 'doc/**'
+      - 'gfx/**'
+      - 'lang/po/*.po'
+      - 'LICENSE*'
+      - 'Makefile'
+      - 'README*'
+      - 'src/**'
   workflow_dispatch:
     inputs:
       channel:
