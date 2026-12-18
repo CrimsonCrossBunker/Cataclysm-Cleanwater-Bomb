@@ -555,14 +555,32 @@ void sample_ordinary_local_routes(
         }
     }
 }
-} // namespace
+void sample_local_surface_sources( mapgendata &dat, bool mapped, bool arterials,
+                                   bool grade_surface, const road_cell &road,
+                                   std::size_t local_links, bool had_mapped_narrow,
+                                   bool had_ramp_outlet, const std::optional<point> &mapped_junction,
+                                   const std::optional<transport_detail::wide_bridge_query> &bridge_grades,
+                                   transport_detail::surface_grid &grid )
+{
+    const auto sample_route = [&]( const transport_detail::wide_route & route ) {
+        transport_detail::sample_surface_route( dat.m.world(), dat.pos().xy(), grade_surface,
+                bridge_grades, route, grid );
+    };
+    const point halo( transport_detail::wide_highway_halo, transport_detail::wide_highway_halo );
+    transport_detail::visit_local_road_routes( dat.m.world(), dat.pos().xy() - halo, 2 * halo.x + 1,
+            2 * halo.y + 1, mapped, arterials, true, sample_route );
+    if( local_links != 0 ) {
+        const point center = project_to<coords::ms>( dat.pos().xy() ).raw() + point( SEEX, SEEY );
+        sample_ordinary_local_routes( center, had_mapped_narrow, local_links,
+                                      road.mapped_narrow_connections, road.arterial_connections,
+                                      had_ramp_outlet, mapped_junction ? &*mapped_junction : nullptr,
+                                      sample_route );
+    }
+}
 
-void place_wide_highway_surface( mapgendata &dat )
+void paint_highway_surface( mapgendata &dat, std::size_t lane_links )
 {
     const oter_id terrain = dat.terrain_type();
-    if( !active( dat.m.world() ) || dat.zlevel() != 0 ) {
-        return;
-    }
     overmapbuffer *const omb = dat.m.world() != nullptr ? dat.m.world()->overmaps() : nullptr;
     const bool ordinary_road = terrain->get_type_id() == oter_type_road;
     const oter_id above = ( ordinary_road && omb != nullptr ) ?
@@ -585,13 +603,13 @@ void place_wide_highway_surface( mapgendata &dat )
                 dat.region.place_roads ) ) {
         return;
     }
-    const point halo( transport_detail::wide_highway_halo, transport_detail::wide_highway_halo );
     const road_cell road = ordinary_road ?
                            road_network( dat.m.world(), dat.pos().xy(), 1, 1 ).front() : road_cell{};
     const bool mapped_narrow_road = mapped && road.mapped_narrow_connections != 0;
     const std::size_t wide_links = ( arterials ? road.arterial_connections : 0 ) |
                                    ( mapped ? road.mapped_wide_connections : 0 );
-    const bool only_wide_links = wide_links != 0 && ( terrain->get_line() & ~wide_links ) == 0;
+    const std::size_t street_links = terrain->get_line() & ~lane_links;
+    const bool only_wide_links = wide_links != 0 && ( street_links & ~wide_links ) == 0;
     const bool urban = terrain->has_flag( oter_flags::has_sidewalk ) ||
                        in_urban_footprint( dat.pos().xy() ) ||
                        ( omb != nullptr && omb->is_in_city( dat.pos() ) ) ||
@@ -613,7 +631,7 @@ void place_wide_highway_surface( mapgendata &dat )
     transport_detail::sample_wide_surface_sources(
         dat, origin, ordinary_road, mapped, arterials, grade_surface, bridge_grades,
         grid, had_wide_route, had_ramp_outlet );
-    const std::size_t raw_local_links = ordinary_road ? ( terrain->get_line() & ~wide_links ) : 0;
+    const std::size_t raw_local_links = ordinary_road ? ( street_links & ~wide_links ) : 0;
     const std::size_t local_links = ( ordinary_road && mapped && bridge_grades ) ?
                                     transport_detail::masked_diagonal_bridge_links(
                                         dat.pos().xy(), raw_local_links, road, bridge_grades->candidates ) :
@@ -642,19 +660,9 @@ void place_wide_highway_surface( mapgendata &dat )
         }
         return;
     }
-    const auto sample_route = [&]( const transport_detail::wide_route & route ) {
-        transport_detail::sample_surface_route(
-            dat.m.world(), dat.pos().xy(), grade_surface, bridge_grades, route, grid );
-    };
-    transport_detail::visit_local_road_routes( dat.m.world(), dat.pos().xy() - halo, 2 * halo.x + 1,
-            2 * halo.y + 1, mapped, arterials, true, sample_route );
-    if( !natural_corridor && ordinary_road ) {
-        const point center = dat.pos().xy().raw() * transport_detail::road_span + point( SEEX, SEEY );
-        sample_ordinary_local_routes(
-            center, had_mapped_narrow, local_links, road.mapped_narrow_connections,
-            road.arterial_connections, had_ramp_outlet,
-            mapped_junction ? &*mapped_junction : nullptr, sample_route );
-    }
+    sample_local_surface_sources( dat, mapped, arterials, grade_surface, road, local_links,
+                                  had_mapped_narrow, had_ramp_outlet, mapped_junction,
+                                  bridge_grades, grid );
     if( !grid.found && !grid.has_embankment && !superseded_corner ) {
         return;
     }
@@ -665,6 +673,19 @@ void place_wide_highway_surface( mapgendata &dat )
         dat, origin, mapped, arterials, urban, ordinary_road, mapped_narrow_road,
         had_mapped_narrow, natural_corridor, clean_vanilla_road, near_shore, shore_kinds,
         grade_surface, bridge_grades, grid );
+}
+} // namespace
+
+void place_wide_highway_surface( mapgendata &dat )
+{
+    if( !active( dat.m.world() ) || dat.zlevel() != 0 ) {
+        return;
+    }
+    const std::size_t lane_links = transport_detail::service_lane_links( dat );
+    paint_highway_surface( dat, lane_links );
+    if( lane_links != 0 ) {
+        transport_detail::paint_service_lane_mouths( dat, lane_links );
+    }
 }
 
 } // namespace north_america

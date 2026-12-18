@@ -28,6 +28,7 @@
 #include "domains/systems/rng.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/mapgen.h"
+#include "domains/worldgen/mapgen_functions.h"
 #include "domains/worldgen/mapgen_patches_helpers.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
@@ -55,7 +56,9 @@ static const oter_str_id oter_road_ns( "road_ns" );
 
 static const oter_type_str_id oter_type_atlas_raised_bridge_deck( "atlas_raised_bridge_deck" );
 static const oter_type_str_id oter_type_atlas_road_bridge( "atlas_road_bridge" );
+static const oter_type_str_id oter_type_atlas_service_lane( "atlas_service_lane" );
 static const oter_type_str_id oter_type_bridge( "bridge" );
+static const oter_type_str_id oter_type_road( "road" );
 
 static const ter_str_id ter_t_atlas_pavement_white( "t_atlas_pavement_white" );
 static const ter_str_id ter_t_grass( "t_grass" );
@@ -91,8 +94,70 @@ const oter_id &road_neighbor( const mapgendata &dat, om_direction::type directio
                                         dat.terrain_type()->get_rotation(), 4 ) ) );
 }
 
+std::size_t service_lane_links( const mapgendata &dat )
+{
+    const oter_id &road = dat.terrain_type();
+    if( road->get_type_id() != oter_type_road ) {
+        return 0;
+    }
+    const std::size_t links = road->get_line();
+    std::size_t lanes = 0;
+    for( const om_direction::type dir : om_direction::all ) {
+        if( !om_lines::has_segment( links, dir ) ) {
+            continue;
+        }
+        const oter_id &neighbor = road_neighbor( dat, dir );
+        if( neighbor->get_type_id() == oter_type_atlas_service_lane &&
+            neighbor->get_rotation() % 2 == static_cast<int>( dir ) % 2 ) {
+            lanes = om_lines::set_segment( lanes, dir );
+        }
+    }
+    return ( links & ~lanes ) != 0 ? lanes : 0;
+}
+
 namespace
 {
+
+point_bub_ms service_lane_mouth_cell( point outward, int across, int depth )
+{
+    const int along = outward.x + outward.y < 0 ? depth : road_span - 1 - depth;
+    return outward.x == 0 ? point_bub_ms( across, along ) : point_bub_ms( along, across );
+}
+
+int service_lane_approach_depth( const mapgendata &dat, point outward, int across, bool sidewalk )
+{
+    for( int depth = 0; depth < road_span / 2; ++depth ) {
+        const ter_id ground = dat.m.ter( service_lane_mouth_cell( outward, across, depth ) );
+        if( ground == ter_t_pavement || ground == ter_t_pavement_y ||
+            ground == ter_t_atlas_pavement_white || ground == ter_t_zebra ) {
+            return sidewalk ? 0 : depth;
+        }
+        if( ground == ter_t_sidewalk && sidewalk ) {
+            return depth;
+        }
+        if( ground != ter_t_sidewalk && !ground->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
+            break;
+        }
+    }
+    return 0;
+}
+
+void paint_service_lane_mouth( mapgendata &dat, point outward )
+{
+    // Keep the apron aligned with the six central tiles in atlas_service_lane's mapgen.
+    constexpr int half_width = 3;
+    for( int across = SEEX - half_width - 1; across <= SEEX + half_width; ++across ) {
+        const bool sidewalk = across < SEEX - half_width || across >= SEEX + half_width;
+        const int length = service_lane_approach_depth( dat, outward, across, sidewalk );
+        for( int depth = 0; depth < length; ++depth ) {
+            const point_bub_ms pos = service_lane_mouth_cell( outward, across, depth );
+            dat.m.ter_set( pos, ( sidewalk ? ter_t_sidewalk : ter_t_pavement ).id() );
+            if( !sidewalk && dat.m.has_furn( pos ) ) {
+                dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
+            }
+        }
+    }
+}
 
 int taper_width( int edge, int interior, int distance, int length )
 {
@@ -350,6 +415,16 @@ bool draw_atlas_road_bridge( mapgendata &dat )
     return true;
 }
 } // namespace
+
+void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links )
+{
+    for( const om_direction::type dir : om_direction::all ) {
+        if( om_lines::has_segment( lane_links, dir ) ) {
+            paint_service_lane_mouth( dat, om_direction::displace( dir ).raw() );
+        }
+    }
+}
+
 } // namespace transport_detail
 
 oter_id avenue_flank( bool north_south )
@@ -398,6 +473,14 @@ bool draw_mapped_road( mapgendata &dat )
     }
     if( transport_detail::draw_wide_avenue( dat ) ) {
         return true;
+    }
+    const std::size_t lane_links = transport_detail::service_lane_links( dat );
+    if( lane_links != 0 ) {
+        // Keep the overmap link for routing while drawing the through street's base template.
+        const std::size_t street_links = dat.terrain_type()->get_line() & ~lane_links;
+        const oter_id street = oter_type_road->get_linear( street_links );
+        mapgendata through_street( dat, street );
+        return run_mapgen_func( street->get_mapgen_id(), through_street );
     }
     if( type != oter_type_atlas_road_bridge ) {
         return false;

@@ -324,6 +324,8 @@ void visit_all_roads( const std::function<void( const road_segment & )> &visit )
 wide_route mapped_route_from_segment( const road_segment &road );
 double highway_tile_distance( const wide_route &route, const highway_stroke &stroke, point tile );
 const oter_id &road_neighbor( const mapgendata &dat, om_direction::type direction );
+std::size_t service_lane_links( const mapgendata &dat );
+void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links );
 void visit_mapped_narrow_routes( point_abs_omt origin, int width, int height,
                                  const std::function<void( const wide_route & )> &visit );
 void visit_wide_routes( const ccb::sim::WorldRuntime *world, point_abs_omt origin, int width,
