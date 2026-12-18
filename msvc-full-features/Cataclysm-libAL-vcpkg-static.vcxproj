@@ -2137,6 +2137,7 @@
     <ClCompile Include="..\src\domains\systems\magic_enchantment.cpp" />
     <ClCompile Include="..\src\domains\systems\magic_enchantment_cache_io.cpp" />
     <ClCompile Include="..\src\domains\systems\magic_enchantment_cache_ops.cpp" />
+    <ClCompile Include="..\src\domains\systems\magic_enchantment_load.cpp" />
     <ClCompile Include="..\src\domains\systems\magic_known_magic.cpp" />
     <ClCompile Include="..\src\domains\systems\magic_spell_cast.cpp" />
     <ClCompile Include="..\src\domains\systems\magic_spell_effect.cpp" />
