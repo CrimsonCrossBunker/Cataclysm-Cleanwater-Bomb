@@ -29,8 +29,6 @@
 #include "item.h"
 #include "sim/world/world_runtime.h"
 
-static const oter_str_id oter_farmland_straight_east( "farmland_straight_east" );
-static const oter_str_id oter_farmland_straight_north( "farmland_straight_north" );
 static const oter_str_id oter_hayfield_straight_east( "hayfield_straight_east" );
 static const oter_str_id oter_hayfield_straight_north( "hayfield_straight_north" );
 static const ter_str_id ter_t_dirt( "t_dirt" );
@@ -119,7 +117,7 @@ bool should_convert_crop_tile_to_grass( const mapgendata &dat,
         // Keep internal parcel divides narrow (1-2 tiles across the seam) while leaving
         // slightly wider headlands on macro block borders for windbreaks and access lanes.
         const double internal_margin = 0.75 / omt_tiles;
-        const double macro_margin = std::clamp( style.margin * 0.45, 1.0, 2.0 ) / omt_tiles;
+        const double macro_margin = std::clamp( style.margin * 0.45, 1.0, 3.0 ) / omt_tiles;
         const bool on_internal_edge =
             std::min( plot.x, plot.width - plot.x ) < internal_margin ||
             std::min( plot.y, plot.height - plot.y ) < internal_margin;
@@ -332,11 +330,10 @@ bool draw_regional_farm_field( mapgendata &dat )
     const point_abs_ms center = project_to<coords::ms>( field ) + point( SEEX, SEEY );
     const detail::farm_plot plot = detail::farm_plot_at( detail::farm_style_at( field ), center );
     const bool force_hay = type.rfind( "hayfield_", 0 ) == 0;
-    const oter_str_id &target = ( force_hay || plot.hayfield )
+    const oter_str_id &target = force_hay
                                 ? ( plot.horizontal_rows ? oter_hayfield_straight_east
                                     : oter_hayfield_straight_north )
-                                : ( plot.horizontal_rows ? oter_farmland_straight_east
-                                    : oter_farmland_straight_north );
+                                : detail::row_crop_terrain( plot );
     if( !target.is_valid() ) {
         return false;
     }

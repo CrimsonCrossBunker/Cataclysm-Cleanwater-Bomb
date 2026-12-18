@@ -41,8 +41,6 @@
 static const oter_str_id oter_farmland_straight_east( "farmland_straight_east" );
 static const oter_str_id oter_farmland_straight_north( "farmland_straight_north" );
 static const oter_str_id oter_field( "field" );
-static const oter_str_id oter_hayfield_straight_east( "hayfield_straight_east" );
-static const oter_str_id oter_hayfield_straight_north( "hayfield_straight_north" );
 
 namespace
 {
@@ -53,56 +51,6 @@ unsigned long long splitmix64_mix( unsigned long long x )
     x = ( x ^ ( x >> 30 ) ) * 0xBF58476D1CE4E5B9ULL;
     x = ( x ^ ( x >> 27 ) ) * 0x94D049BB133111EBULL;
     return x ^ ( x >> 31 );
-}
-
-double smooth_value_noise( double x, double y, unsigned long long seed )
-{
-    const int ix = static_cast<int>( std::floor( x ) );
-    const int iy = static_cast<int>( std::floor( y ) );
-    const double fx = x - ix;
-    const double fy = y - iy;
-    const double ux = fx * fx * ( 3.0 - 2.0 * fx );
-    const double uy = fy * fy * ( 3.0 - 2.0 * fy );
-    const double a = north_america::detail::hash2d_unit( ix, iy, seed ) * 2.0 - 1.0;
-    const double b = north_america::detail::hash2d_unit( ix + 1, iy, seed ) * 2.0 - 1.0;
-    const double c = north_america::detail::hash2d_unit( ix, iy + 1, seed ) * 2.0 - 1.0;
-    const double d = north_america::detail::hash2d_unit( ix + 1, iy + 1, seed ) * 2.0 - 1.0;
-    return ( a * ( 1.0 - ux ) + b * ux ) * ( 1.0 - uy ) +
-           ( c * ( 1.0 - ux ) + d * ux ) * uy;
-}
-
-double calibrated_clearing_score( double ocx, double ocy, point key )
-{
-    static constexpr std::array<double, 19> knots_p = {
-        0.0, 0.01, 0.03, 0.06, 0.10, 0.15, 0.22, 0.30, 0.40, 0.50,
-        0.60, 0.70, 0.78, 0.85, 0.90, 0.94, 0.97, 0.99, 1.0
-    };
-    static constexpr std::array<double, 19> knots_z = {
-        -0.98819, -0.69782, -0.60234, -0.51774, -0.44029, -0.36640, -0.27751, -0.19161,
-        -0.09356, -0.00318, 0.09070, 0.18996, 0.27806, 0.36661, 0.43964, 0.51661,
-        0.60152, 0.70267, 0.96993
-    };
-    const double wx = smooth_value_noise( ocx / 32.0, ocy / 32.0, 0x5741525031ULL ) * 8.0;
-    const double wy = smooth_value_noise( ocx / 32.0, ocy / 32.0, 0x5741525032ULL ) * 8.0;
-    const double sx = ocx + wx;
-    const double sy = ocy + wy;
-    const double n1 = smooth_value_noise( sx / 68.0, sy / 68.0, 0x4D4143524FULL );
-    const double n2 = smooth_value_noise( sx / 26.0, sy / 26.0, 0x4D45534F31ULL );
-    const double up = north_america::detail::hash2d_unit( key.x, key.y, 0x5041524345ULL ) * 2.0 - 1.0;
-    const double z = 0.72 * n1 + 0.24 * n2 + 0.10 * up;
-    if( z <= knots_z.front() ) {
-        return 0.0;
-    }
-    if( z >= knots_z.back() ) {
-        return 1.0;
-    }
-    for( std::size_t i = 0; i + 1 < knots_z.size(); ++i ) {
-        if( z <= knots_z[i + 1] ) {
-            const double t = ( z - knots_z[i] ) / ( knots_z[i + 1] - knots_z[i] );
-            return knots_p[i] + t * ( knots_p[i + 1] - knots_p[i] );
-        }
-    }
-    return 1.0;
 }
 
 double dem_slope_at( point_abs_ms center )
@@ -254,40 +202,19 @@ detail::farm_plot rotated_ribbon_plot( const detail::farm_style &style, double x
     const point pkey( kx * 2 + sub, ky );
     return { pkey, lx, ry, style.parcel.x, sh, cx * c - cy * s, cy * c + cx * s,
              lx, ly, style.parcel.x, style.parcel.y, point( kx, ky ),
-             false, false, false, detail::hash2d_unit( pkey.x, pkey.y, 0x48415946ULL ) < 0.22 };
+             false, false, false };
 }
 
-double effective_cropland_fraction( point_abs_omt pos, point_abs_ms center,
-                                    const detail::farm_style &style )
+double cultivation_suitability( point_abs_ms center, int coverage, const detail::farm_style &style )
 {
-    const double wx = smooth_value_noise( pos.x() / 28.0, pos.y() / 28.0, 0x43524F505731ULL ) * 168.0;
-    const double wy = smooth_value_noise( pos.x() / 28.0, pos.y() / 28.0, 0x43524F505732ULL ) * 168.0;
-    const point_abs_ms warped = center + point( static_cast<int>( std::lround( wx ) ),
-                                                static_cast<int>( std::lround( wy ) ) );
-    const int warped_cov = cropland_coverage_at( warped );
-    if( warped_cov <= 0 ) {
-        return 0.0;
-    }
-    const double smoothed = std::max( 0.0, cropland_fraction_at( warped ) );
-    double crops = warped_cov < 5
-                   ? std::min( 0.08, 0.5 * ( warped_cov / 100.0 ) + 0.5 * smoothed )
-                   : smoothed;
     const ground_profile ground = mapped_ground_at( center );
-    if( ground.wetland == 'W' ) {
+    // Agricultural observations can overlap drained wetlands such as the Carrot Valley.
+    if( ground.wetland == 'W' ||
+        ( coverage < 70 && std::string_view( "BFSM" ).find( ground.wetland ) != std::string_view::npos ) ||
+        ( coverage < 30 && ground.bedrock_depth_m == 1 ) ) {
         return 0.0;
     }
-    if( std::string_view( "BFSM" ).find( ground.wetland ) != std::string_view::npos ) {
-        if( cropland_coverage_at( center ) < 70 ) {
-            return 0.0;
-        }
-        crops *= 0.25;
-    }
-    if( ground.bedrock_depth_m == 1 && cropland_coverage_at( center ) < 30 ) {
-        return 0.0;
-    }
-    if( permafrost_coverage_at( center ) >= 40 ) {
-        crops *= 0.25;
-    }
+    const double frozen = permafrost_coverage_at( center ) >= 40 ? 0.25 : 1.0;
     const double slope = dem_slope_at( center );
     const double slope_lo = style.contour ? 0.030 : 0.020;
     const double slope_hi = style.contour ? 0.075 : 0.055;
@@ -296,9 +223,9 @@ double effective_cropland_fraction( point_abs_omt pos, point_abs_ms center,
     }
     if( slope > slope_lo ) {
         const double t = ( slope - slope_lo ) / ( slope_hi - slope_lo );
-        crops *= 1.0 - t * t * ( 3.0 - 2.0 * t );
+        return frozen * ( 1.0 - t * t * ( 3.0 - 2.0 * t ) );
     }
-    return crops;
+    return frozen;
 }
 
 } // namespace
@@ -362,16 +289,14 @@ farm_plot farm_plot_at( const farm_style &style, point_abs_ms pos )
                      cxs * c - cys * s, cys * c + cxs * s,
                      lx, ly, style.parcel.x, style.parcel.y, key,
                      true, dx * dx + dy * dy > r * r,
-                     hash2d_unit( kx, ky, 0x4F524945ULL ) < 0.5,
-                     hash2d_unit( kx, ky, 0x48415946ULL ) < 0.14 };
+                     hash2d_unit( kx, ky, 0x4F524945ULL ) < 0.5 };
         }
     }
     if( std::abs( style.angle ) > 1e-4 ) {
         return rotated_ribbon_plot( style, x, y, c, s );
     }
-    const int mw = std::clamp( static_cast<int>( std::lround(
-                                   std::max( style.parcel.x, style.parcel.y ) * 1.38 ) ), 12, 34 );
-    const int mh = mw;
+    const int mw = std::clamp( style.parcel.x * 4 / 3, 6, 34 );
+    const int mh = std::clamp( style.parcel.y * 4 / 3, 8, 34 );
     const int mx = static_cast<int>( std::floor( x / mw ) );
     const int my = static_cast<int>( std::floor( y / mh ) );
     const double lx = x - mx * mw;
@@ -384,11 +309,14 @@ farm_plot farm_plot_at( const farm_style &style, point_abs_ms pos )
     const bool horiz = ( sp.sw > sp.sh * 1.15 ) ||
                        ( !( sp.sh > sp.sw * 1.15 ) &&
                          hash2d_unit( pkey.x, pkey.y, 0x4F524945ULL ) < 0.5 );
-    const double hay_prob = mw <= 18 ? 0.25 : 0.16;
     return { pkey, sp.rx, sp.ry, sp.sw, sp.sh,
              cxs * c - cys * s, cys * c + cxs * s,
-             lx, ly, mw, mh, point( mx, my ), false, false, horiz,
-             hash2d_unit( pkey.x, pkey.y, 0x48415946ULL ) < hay_prob };
+             lx, ly, mw, mh, point( mx, my ), false, false, horiz };
+}
+
+const oter_str_id &row_crop_terrain( const farm_plot &plot )
+{
+    return plot.horizontal_rows ? oter_farmland_straight_east : oter_farmland_straight_north;
 }
 
 double windbreak_probability( point_abs_omt pos )
@@ -412,23 +340,29 @@ std::optional<oter_id> cropland_terrain_at( const ccb::sim::WorldRuntime *const 
                                             point_abs_omt pos, const oter_id &/*original*/ )
 {
     const point_abs_ms center = project_to<coords::ms>( pos ) + point( SEEX, SEEY );
+    const int coverage = cropland_coverage_at( center );
+    if( coverage <= 0 ) {
+        return std::nullopt;
+    }
     const farm_style &style = farm_style_at( pos );
-    const double crops = effective_cropland_fraction( pos, center, style );
-    if( crops <= 0.0 ) {
+    const double suitability = cultivation_suitability( center, coverage, style );
+    if( suitability <= 0.0 ) {
         return std::nullopt;
     }
     const farm_plot plot = farm_plot_at( style, center );
-    if( calibrated_clearing_score( plot.center_omt_x, plot.center_omt_y, plot.key ) >= crops ) {
+    // Choose whole parcels inside the observed footprint, with a local suitability check
+    // for individual tiles along water, rocky ground and steep slopes.
+    const point_abs_ms parcel_center( static_cast<int>( std::lround( plot.center_omt_x * 2 * SEEX ) ),
+                                      static_cast<int>( std::lround( plot.center_omt_y * 2 * SEEY ) ) );
+    const double fraction = cropland_fraction_at( parcel_center );
+    const double crops = ( fraction >= 0 ? fraction : coverage / 100.0 ) * suitability;
+    if( hash2d_unit( plot.key.x, plot.key.y, 0x5041524345ULL ) >= crops ) {
         return std::nullopt;
     }
     if( plot.pivot && plot.pivot_outer ) {
         return oter_field.is_valid() ? std::optional<oter_id>( oter_field.id() ) : std::nullopt;
     }
-    const oter_str_id &field = plot.hayfield
-                               ? ( plot.horizontal_rows ? oter_hayfield_straight_east
-                                   : oter_hayfield_straight_north )
-                               : ( plot.horizontal_rows ? oter_farmland_straight_east
-                                   : oter_farmland_straight_north );
+    const oter_str_id &field = row_crop_terrain( plot );
     if( field.is_valid() ) {
         return field.id();
     }
@@ -470,6 +404,9 @@ oter_id regional_rural_farm_terrain( const ccb::sim::WorldRuntime *const world, 
         // Preserve quest/camp target OMT ids; mapgen still regionalizes the field surface.
         return original;
     }
+    if( type.rfind( "hayfield_", 0 ) == 0 ) {
+        return original;
+    }
     if( type == "farm_isherwood_4" || type == "farm_isherwood_5" ||
         type == "farm_isherwood_7" || type == "farm_isherwood_8" ||
         type == "farm_isherwood_9" ) {
@@ -481,12 +418,17 @@ oter_id regional_rural_farm_terrain( const ccb::sim::WorldRuntime *const world, 
         const detail::farm_plot plot = detail::farm_plot_at(
                                            detail::farm_style_at( pos ),
                                            project_to<coords::ms>( pos ) + point( SEEX, SEEY ) );
-        const oter_str_id &fallback = plot.hayfield
-                                      ? ( plot.horizontal_rows ? oter_hayfield_straight_east
-                                          : oter_hayfield_straight_north )
-                                      : ( plot.horizontal_rows ? oter_farmland_straight_east
-                                          : oter_farmland_straight_north );
+        const oter_str_id &fallback = detail::row_crop_terrain( plot );
         return fallback.is_valid() ? fallback.id() : original;
+    }
+    if( type.rfind( "farmland_", 0 ) == 0 ) {
+        const point_abs_ms center = project_to<coords::ms>( pos ) + point( SEEX, SEEY );
+        const int coverage = cropland_coverage_at( center );
+        const detail::farm_style &style = detail::farm_style_at( pos );
+        if( coverage > 0 && cultivation_suitability( center, coverage, style ) > 0.0 ) {
+            const oter_str_id &crop = detail::row_crop_terrain( detail::farm_plot_at( style, center ) );
+            return crop.is_valid() ? crop.id() : original;
+        }
     }
     const bool is_mutable_windbreak =
         ( special_id == "Farm Mutable" || special_id == "Isherwood Farm Mutable" ) &&

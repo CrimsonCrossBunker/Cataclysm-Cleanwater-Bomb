@@ -58,13 +58,16 @@ species-specific orchard or cadastral parcel boundaries in these layers.
 available. Cold, rocky non-crop areas therefore do not receive random crop
 farms or orchards; observed northern agricultural pockets remain eligible.
 Additional crop fields fill only unclaimed natural terrain **after** special
-and town placement, in deterministic parcels scaled to the regional crop
-fraction. The fields reuse Farm Mutable's three-by-four arrangement of existing
-straight, turning and U-shaped farmland tiles and their existing mapgen/palettes.
-No separate crop-row template is added. The withdrawn `na_cropland` IDs migrate
-to existing farmland. No farm occurrence quota or building selection weight is raised.
-Mapped cropland excludes the new rocky/wetland habitat overrides. Regional crop
-selection uses the existing `regional_crop` mapgen contract.
+and town placement. The cropland grid gives the fraction and existing regional
+profiles give the parcel dimensions and alignment. Each parcel shares a
+deterministic selection roll, while individual tiles still respect mapped water
+and ground suitability. Strong cropland observations can support fields on
+drained wetlands, including the west and east polder layouts in the Carrot River
+valley. The parcel geometry is an approximation based on regional field patterns.
+Generated cropland uses the existing farmland mapgen and `regional_crop`
+selection. Farm specials keep their dedicated hayfields and retain authored row
+crops on suitable mapped cropland. The withdrawn `na_cropland` IDs migrate to
+existing farmland.
 
 Mapped road arms are retained during procedural street-stub cleanup. The atlas
 reserves the full mapped pavement and shoulder footprint before campuses or

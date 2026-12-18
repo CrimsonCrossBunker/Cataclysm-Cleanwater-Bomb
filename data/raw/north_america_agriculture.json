@@ -14,13 +14,17 @@
     "tamaulipas_rules": "https://tamaulipas.gob.mx/seduma/cortinas-rompevientos-ventajas-y-establecimiento/",
     "stripcropping": "https://www.nrcs.usda.gov/sites/default/files/2022-10/Stripcropping_585_CPS_Oct_2017.pdf",
     "pivots": "https://science.nasa.gov/missions/landsat/the-shifting-irrigation-patterns-of-the-us-high-plains-aquifer/",
-    "new_england": "https://home.nps.gov/articles/000/stone-walls-of-minute-man.htm"
+    "new_england": "https://home.nps.gov/articles/000/stone-walls-of-minute-man.htm",
+    "carrot_river_polders": "https://www.gov.mb.ca/sd/water/watershed/iwmp/carrot_saskatchewan/documentation/mit_technical_submission.pdf",
+    "carrot_river_imagery": "https://science.nasa.gov/earth/earth-observatory/an-agricultural-island-in-the-saskatchewan-river-delta/"
   },
   "canada_farms_with_windbreaks_percent": { "CA": 52.3, "CA-NL": 30, "CA-PE": 41, "CA-NS": 19, "CA-NB": 20, "CA-QC": 20, "CA-ON": 28, "CA-MB": 70.7, "CA-SK": 31, "CA-AB": 69.6, "CA-BC": 20 },
   "canada_observation_year": { "CA": 2020, "CA-NL": 2011, "CA-PE": 2011, "CA-NS": 2011, "CA-NB": 2011, "CA-QC": 2011, "CA-ON": 2011, "CA-MB": 2020, "CA-SK": 2011, "CA-AB": 2020, "CA-BC": 2011 },
   "us_farms_with_agroforestry_percent": { "US": 1.7, "US-AZ": 0.3, "US-UT": 0.4, "US-ND": 0.4, "US-VT": 7.8, "US-ME": 6.0, "US-NH": 5.6 },
   "us_windbreaks_among_agroforestry_percent": { "US": 67, "US-WA": 51, "US-OR": 48, "US-CA": 56, "US-NV": 0, "US-ID": 69, "US-MT": 70, "US-WY": 69, "US-UT": 68, "US-CO": 75, "US-NM": 71, "US-AK": 100, "US-HI": 95, "US-ND": 100, "US-SD": 92, "US-NE": 97, "US-KS": 83, "US-OK": 61, "US-TX": 58, "US-MN": 86, "US-IA": 80, "US-MO": 68, "US-AR": 52, "US-LA": 48, "US-WI": 80, "US-MI": 84, "US-IL": 67, "US-IN": 69, "US-OH": 78, "US-KY": 60, "US-TN": 66, "US-MS": 54, "US-AL": 45, "US-GA": 51, "US-FL": 61, "US-SC": 62, "US-NC": 66, "US-VA": 47, "US-WV": 74, "US-PA": 68, "US-NY": 80, "US-VT": 66, "US-NH": 65, "US-ME": 54, "US-MA": 61, "US-CT": 52, "US-NJ": 71, "US-MD": 66 },
   "profiles": [
+    { "id": "pasquia_east_polders", "jurisdictions": [ "CA-MB" ], "bounds": [ -101.48, 53.64, -101.20, 53.84 ], "parcel": [ 25, 19 ], "angle": 43, "margin": 6, "windward": [], "belt_rows": 1, "belt_spacing": 12 },
+    { "id": "carrot_river_west_polders", "jurisdictions": [ "CA-MB" ], "bounds": [ -102.00, 53.64, -101.48, 53.86 ], "parcel": [ 22, 19 ], "margin": 6, "windward": [], "belt_rows": 1, "belt_spacing": 12 },
     { "id": "red_river_lots", "jurisdictions": [ "CA-MB" ], "bounds": [ -97.3, 49.0, -96.8, 50.6 ], "parcel": [ 4, 24 ], "angle": 25, "margin": 4, "windward": [ "north", "west" ], "belt_rows": 2, "belt_spacing": 10 },
     { "id": "st_lawrence_ribbon", "jurisdictions": [ "CA-QC" ], "bounds": [ -76, 44, -67, 49 ], "parcel": [ 4, 20 ], "angle": 25, "margin": 5, "windward": [ "west" ], "belt_rows": 1, "belt_spacing": 12 },
     { "id": "high_plains_pivot_mosaic", "jurisdictions": [ "US" ], "bounds": [ -104, 31, -100, 43 ], "parcel": [ 28, 28 ], "shape": "pivot", "pivot_fraction": 0.5, "margin": 4, "windward": [ "north", "west" ], "belt_rows": 2, "belt_spacing": 12 },
