@@ -9,6 +9,7 @@ hooks.define {
     kind = "action",
     params = { actor = "character" },
     run = function(p)
+        if p.actor.subtype ~= "avatar" then return false end
         hooks.schedule(1, "skyisland:island_start.start_due", { actor = p.actor })
         return true
     end,
@@ -24,6 +25,7 @@ hooks.define {
     params = { actor = "character" },
     run = function(p)
         local character = p.actor
+        if character.subtype ~= "avatar" then return false end
         state.message(character, ccb.services.translate("Welcome to Sky Islands.\n\nSpeak to the Heart of the Island to get your bearings, accept missions, manage upgrades, change your difficulty settings, and more."), "neutral", true)
         state.set("OM_HQ_origin", state.position(character))
         difficulty.defaults(character)

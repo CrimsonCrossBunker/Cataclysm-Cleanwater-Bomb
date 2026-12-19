@@ -151,11 +151,13 @@ int ccb::domains::character::count_queued_effects( const Character &char_self,  
 
 void ccb::domains::character::init_new_character( Character &char_self )
 {
-    const scenario *scen = char_self.world() != nullptr ? char_self.world()->scenario() : nullptr;
-    if( scen && scen->has_platform_start_handler() ) {
-        ccb::sim::scripting::domain_script_port( char_self.world() ).invoke_character_start_handler(
-                    "scenario", scen->ident().str(), scen->platform_start_mod(),
-                    scen->platform_start_handler(), char_self );
+    if( char_self.script_actor_kind() == "avatar" ) {
+        const scenario *scen = char_self.world() != nullptr ? char_self.world()->scenario() : nullptr;
+        if( scen && scen->has_platform_start_handler() ) {
+            ccb::sim::scripting::domain_script_port( char_self.world() ).invoke_character_start_handler(
+                        "scenario", scen->ident().str(), scen->platform_start_mod(),
+                        scen->platform_start_handler(), char_self );
+        }
     }
 
     const profession *prof = char_self.get_profession();
