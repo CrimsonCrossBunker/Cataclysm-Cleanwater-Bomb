@@ -417,9 +417,14 @@ static void paint_junction_cell( map &here, point_bub_ms pos, crosswalk_tile mar
             here.furn_set( pos, furn_f_traffic_light.id() );
         }
     } else if( is_paved_surface( ground ) ) {
-        const ter_id marked_ground = mark == crosswalk_tile::zebra ? ter_t_zebra.id() :
-                                     mark == crosswalk_tile::stop_line ? ter_t_atlas_pavement_white.id() :
-                                     ter_t_pavement.id();
+        ter_id marked_ground = ter_t_pavement.id();
+        if( mark == crosswalk_tile::zebra ) {
+            marked_ground = ter_t_zebra.id();
+        } else if( mark == crosswalk_tile::stop_line ) {
+            marked_ground = ter_t_atlas_pavement_white.id();
+        } else if( mark == crosswalk_tile::yellow_line ) {
+            marked_ground = ter_t_pavement_y.id();
+        }
         here.ter_set( pos, marked_ground );
     }
 }

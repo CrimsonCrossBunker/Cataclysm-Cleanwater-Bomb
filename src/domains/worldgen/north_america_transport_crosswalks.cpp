@@ -421,6 +421,25 @@ std::optional<om_direction::type> arterial_side_street( std::size_t links, std::
     return std::nullopt;
 }
 
+constexpr int side_street_zebra_depth = 2;
+constexpr int side_street_stop_depth = side_street_zebra_depth + 1;
+constexpr int side_street_centerline_lead = 2;
+
+crosswalk_tile side_street_mark_at( int depth, int across )
+{
+    if( depth < side_street_zebra_depth ) {
+        const bool stripe = modulo( across + local_street_half_width, 2 ) != 0;
+        return stripe ? crosswalk_tile::zebra : crosswalk_tile::asphalt;
+    }
+    if( depth == side_street_stop_depth && across <= 0 ) {
+        return crosswalk_tile::stop_line;
+    }
+    if( depth > side_street_stop_depth && ( across == -1 || across == 0 ) ) {
+        return crosswalk_tile::yellow_line;
+    }
+    return crosswalk_tile::asphalt;
+}
+
 void stamp_side_street_controls( point center, om_direction::type branch, point origin,
                                  junction_markings &marks )
 {
@@ -430,19 +449,16 @@ void stamp_side_street_controls( point center, om_direction::type branch, point 
     // the branch side of the curb and keep both rows out of the through lanes.
     const point cell_corner( std::min( 0, outward.x + right.x ), std::min( 0, outward.y + right.y ) );
     const point mouth = center + outward * highway_half_width( 4 ) + cell_corner - origin;
-    constexpr int zebra_depth = 2;
-    for( int depth = 0; depth <= zebra_depth; ++depth ) {
+    // One clear row separates the zebra crossing from the stop bar, which
+    // reaches across the double centerline. Bring the yellow stripes up to it.
+    for( int depth = 0; depth <= side_street_stop_depth + side_street_centerline_lead; ++depth ) {
         for( int across = -local_street_half_width; across < local_street_half_width; ++across ) {
             const point pos = mouth + outward * depth + right * across;
             if( pos.x < 0 || pos.x >= road_span || pos.y < 0 || pos.y >= road_span ) {
                 continue;
             }
             crosswalk_tile &mark = marks[pos.y * road_span + pos.x];
-            const bool stripe = modulo( across + local_street_half_width, 2 ) != 0;
-            const auto paint = depth < zebra_depth ?
-                               ( stripe ? crosswalk_tile::zebra : crosswalk_tile::asphalt ) :
-                               ( across < -1 ? crosswalk_tile::stop_line : crosswalk_tile::asphalt );
-            mark = std::max( mark, paint );
+            mark = std::max( mark, side_street_mark_at( depth, across ) );
         }
     }
 }
