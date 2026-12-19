@@ -51,6 +51,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/npc/npc_class.h"
 
 class Creature;
 
@@ -1002,4 +1003,72 @@ TEST_CASE( "NPC_sparse_gun_candidates_preserve_occupied_tile_order_and_best_atta
     CHECK( selected.value() == best.value() );
     CHECK( selected.target() == best.target() );
     CHECK( gun->ammo_remaining() == 15 );
+}
+
+TEST_CASE( "npc_attack_activate_item_wields_before_activating", "[npc_attack][npc_explosive]" )
+{
+    clear_map_without_vision();
+    clear_avatar();
+    const on_out_of_scope cleanup( []() {
+        clear_map_without_vision();
+        clear_avatar();
+    } );
+
+    map &here = get_map();
+    for( const tripoint_bub_ms &p : here.points_on_zlevel( 6 ) ) {
+        here.ter_set( p, ter_id( "t_open_air" ) );
+    }
+    for( int x = 57; x <= 64; ++x ) {
+        for( int y = 57; y <= 62; ++y ) {
+            const bool edge = x == 57 || x == 64 || y == 57 || y == 62;
+            here.ter_set( tripoint_bub_ms( x, y, 6 ),
+                          ter_id( edge ? "t_railing" : "t_metal_floor_no_roof" ) );
+        }
+    }
+    get_avatar().setpos( here, tripoint_bub_ms( 58, 60, 6 ) );
+    here.set_abs_sub( tripoint_abs_sm( 0, 0, 6 ) );
+
+    const character_id merc_id = here.place_npc( point_bub_ms( 58, 61 ),
+                                 npc_template_id( "robofac_merc_1" ) );
+    npc *spawned = g->find_npc( merc_id );
+    REQUIRE( spawned != nullptr );
+    npc &merc = *spawned;
+    merc.setpos( here, tripoint_bub_ms( 58, 61, 6 ) );
+    merc.set_attitude( NPCATT_FOLLOW );
+    REQUIRE( merc.get_wielded_item() );
+    REQUIRE( merc.get_wielded_item()->typeId() != itype_id( "grenade_emp" ) );
+
+    std::vector<item *> emps = merc.items_with( []( const item & it ) {
+        return it.typeId() == itype_id( "grenade_emp" );
+    } );
+    REQUIRE_FALSE( emps.empty() );
+    REQUIRE( g->place_critter_at( mtype_id( "mon_leech_radio" ), tripoint_bub_ms( 62, 58, 6 ) ) != nullptr );
+    ccb::domains::maps::build_map_cache( here, 6 );
+    merc.regen_ai_cache();
+
+    // First use from inventory must only wield the grenade, leaving activation to a fresh turn.
+    merc.set_moves( 5 );
+    npc_attack_activate_item( *emps.front() ).use( merc, merc.pos_bub() );
+    item_location held = merc.get_wielded_item();
+    REQUIRE( held );
+    CHECK( held->typeId() == itype_id( "grenade_emp" ) );
+    CHECK_FALSE( held->active );
+
+    // Once already wielding, activating even with low starting moves still leaves time to throw.
+    merc.set_moves( 5 );
+    npc_attack_activate_item( *held ).use( merc, merc.pos_bub() );
+    held = merc.get_wielded_item();
+    REQUIRE( held );
+    CHECK( held->typeId() == itype_id( "grenade_emp_act" ) );
+    CHECK( held->active );
+
+    calendar::turn += 1_seconds;
+    merc.mod_moves( merc.get_speed() );
+    merc.regen_ai_cache();
+    int steps = 0;
+    while( merc.get_moves() > 0 && steps++ < 5 ) {
+        merc.move();
+    }
+    held = merc.get_wielded_item();
+    CHECK_FALSE( ( held && held->typeId() == itype_id( "grenade_emp_act" ) ) );
 }
