@@ -662,6 +662,90 @@ ccb.content.define_furniture {
 }
 
 ccb.content.define_furniture {
+    id = "f_grain_dryer",
+    name = ccb.content.text("grain dryer"),
+    looks_like = "f_metal_smoking_rack",
+    description = ccb.content.text("A hot-air box grain dryer fired by charcoal or coal, capable of drying up to 1000 L of grain, corn cobs, or other food at once."),
+    symbol = "=",
+    color = "light_gray",
+    move_cost_mod = 4,
+    required_strength = -1,
+    max_volume = "2000 L",
+    flags = {
+        "TRANSPARENT",
+        "SEALED",
+        "ALLOW_FIELD_EFFECT",
+        "CONTAINER",
+        "NOITEM",
+        "EASY_DECONSTRUCT",
+    },
+    crafting_pseudo_item = "fake_grain_dryer",
+    builtin_examine = "smoker_options",
+    deconstruct = {
+        drops = {
+            { item = "sheet_metal", count = { 6, 8 } },
+            { item = "sheet_metal_small", count = { 10, 20 } },
+            { item = "pipe", count = { 2, 4 } },
+            { item = "motor_small", count = 1 },
+            { item = "cable", count = { 4, 8 } },
+        },
+    },
+    bash = {
+        minimum_strength = 25,
+        maximum_strength = 80,
+        sound = ccb.content.text("metal screeching!"),
+        failure_sound = ccb.content.text("clang!"),
+        drops = {
+            { item = "sheet_metal", count = { 2, 5 } },
+            { item = "sheet_metal_small", count = { 12, 24 } },
+            { item = "pipe", count = { 1, 3 } },
+            { item = "scrap", count = { 8, 16 } },
+        },
+    },
+}
+
+ccb.content.define_furniture {
+    id = "f_industrial_grain_dryer",
+    name = ccb.content.text("industrial drum grain dryer"),
+    looks_like = "f_kiln_metal_empty",
+    description = ccb.content.text("A massive industrial rotary-drum grain dryer fueled by charcoal or coal, able to rapidly dehydrate up to 3000 L of harvest in half the usual time."),
+    symbol = "&",
+    color = "white",
+    move_cost_mod = -1,
+    required_strength = -1,
+    max_volume = "4000 L",
+    flags = {
+        "TRANSPARENT",
+        "SEALED",
+        "ALLOW_FIELD_EFFECT",
+        "CONTAINER",
+        "NOITEM",
+    },
+    crafting_pseudo_item = "fake_industrial_grain_dryer",
+    builtin_examine = "smoker_options",
+    deconstruct = {
+        drops = {
+            { item = "sheet_metal", count = { 12, 18 } },
+            { item = "lc_steel_chunk", count = { 8, 14 } },
+            { item = "pipe", count = { 6, 8 } },
+            { item = "motor_large", count = 1 },
+            { item = "cable", count = { 6, 12 } },
+        },
+    },
+    bash = {
+        minimum_strength = 40,
+        maximum_strength = 140,
+        sound = ccb.content.text("metal screeching!"),
+        failure_sound = ccb.content.text("clang!"),
+        drops = {
+            { item = "sheet_metal", count = { 4, 10 } },
+            { item = "lc_steel_chunk", count = { 6, 12 } },
+            { item = "scrap", count = { 16, 32 } },
+        },
+    },
+}
+
+ccb.content.define_furniture {
     id = "f_spinwheel",
     name = ccb.content.text("spinning wheel"),
     looks_like = "f_table",
@@ -809,6 +893,71 @@ ccb.content.define_furniture {
         sound = ccb.content.text("crunch!"),
         failure_sound = ccb.content.text("whump!"),
         drops = { { item = "rock", count = 8 }, { item = "stick", count = { 8, 12 } } },
+    },
+}
+
+ccb.content.define_furniture {
+    id = "f_grain_dryer_active",
+    name = ccb.content.text("active grain dryer"),
+    looks_like = "f_grain_dryer",
+    description = ccb.content.text("A hot-air box grain dryer fired by charcoal or coal.  It is lit and drying its load."),
+    symbol = "=",
+    color = "light_red",
+    move_cost_mod = 4,
+    required_strength = -1,
+    max_volume = "2000 L",
+    flags = {
+        "TRANSPARENT",
+        "SEALED",
+        "ALLOW_FIELD_EFFECT",
+        "CONTAINER",
+        "NOITEM",
+    },
+    crafting_pseudo_item = "fake_grain_dryer",
+    builtin_examine = "smoker_options",
+    bash = {
+        minimum_strength = 25,
+        maximum_strength = 80,
+        sound = ccb.content.text("metal screeching!"),
+        failure_sound = ccb.content.text("clang!"),
+        drops = {
+            { item = "sheet_metal", count = { 2, 5 } },
+            { item = "sheet_metal_small", count = { 12, 24 } },
+            { item = "pipe", count = { 1, 3 } },
+            { item = "scrap", count = { 8, 16 } },
+        },
+    },
+}
+
+ccb.content.define_furniture {
+    id = "f_industrial_grain_dryer_active",
+    name = ccb.content.text("active industrial drum grain dryer"),
+    looks_like = "f_industrial_grain_dryer",
+    description = ccb.content.text("A massive industrial rotary-drum grain dryer fueled by charcoal or coal.  The drum is hot and actively drying its load."),
+    symbol = "&",
+    color = "light_red",
+    move_cost_mod = -1,
+    required_strength = -1,
+    max_volume = "4000 L",
+    flags = {
+        "TRANSPARENT",
+        "SEALED",
+        "ALLOW_FIELD_EFFECT",
+        "CONTAINER",
+        "NOITEM",
+    },
+    crafting_pseudo_item = "fake_industrial_grain_dryer",
+    builtin_examine = "smoker_options",
+    bash = {
+        minimum_strength = 40,
+        maximum_strength = 140,
+        sound = ccb.content.text("metal screeching!"),
+        failure_sound = ccb.content.text("clang!"),
+        drops = {
+            { item = "sheet_metal", count = { 4, 10 } },
+            { item = "lc_steel_chunk", count = { 6, 12 } },
+            { item = "scrap", count = { 16, 32 } },
+        },
     },
 }
 

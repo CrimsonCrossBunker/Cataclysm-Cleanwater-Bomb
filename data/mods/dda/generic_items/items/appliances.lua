@@ -546,6 +546,24 @@ end
 
 do
     local item = content.Item {
+        id = "food_dryer_cabinet",
+        name = ccb.content.plural_text("disconnected food dryer cabinet", "disconnected food dryer cabinets"),
+        description = ccb.content.text("A commercial 20-tier stainless steel dehydrator cabinet with dual circulation blowers.  Needs to be placed and plugged into a power source."),
+        looks_like = "f_fridge",
+        symbol = "#",
+        color = "light_gray",
+        longest_side_mm = 840,
+        volume_ml = 120000,
+        mass_milligrams = 32000000,
+        price_cents = 88000,
+        price_postapoc_cents = 4000,
+    }
+    item:material("budget_steel", 1)
+    content.add(item)
+end
+
+do
+    local item = content.Item {
         id = "bulk_liquid_tank",
         category = "container",
         looks_like = "f_storage_tank",

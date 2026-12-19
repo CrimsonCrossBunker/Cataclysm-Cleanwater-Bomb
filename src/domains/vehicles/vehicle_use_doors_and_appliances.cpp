@@ -332,6 +332,13 @@ void ccb::domains::vehicles::interaction::use_auto_cooker( vehicle &veh_self,  m
     }
 }
 
+void ccb::domains::vehicles::interaction::use_auto_dryer( vehicle &veh_self, map &here, int p )
+{
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+        use_vehicle_appliance( wr->player(), here, veh_self, p );
+    }
+}
+
 void ccb::domains::vehicles::interaction::use_nl_boiler( vehicle &veh_self,  map &here, int p )
 {
     if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {

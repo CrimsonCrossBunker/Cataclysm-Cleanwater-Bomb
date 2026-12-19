@@ -99,6 +99,39 @@ content.add(content.Recipe {
 )
 
 content.add(content.Recipe {
+    id = "dry_corn_from_cob",
+    result = "dry_corn",
+    category = "CC_FOOD",
+    subcategory = "CSC_FOOD_OTHER",
+    duration_moves = 2000,
+    activity_level = LIGHT_EXERCISE,
+    autolearn = true,
+    skill = "cooking",
+}
+    :component("dry_corn_cob", 1)
+    :quality("CUT", 1, 1)
+    :byproduct("empty_corn_cob", 1)
+)
+
+-- qualities aren't inherited for some reason
+content.add(content.Recipe {
+    id = "dry_corn_from_cob_bulk",
+    result = "dry_corn",
+    category = "CC_FOOD",
+    subcategory = "CSC_FOOD_OTHER",
+    duration_moves = 20000,
+    activity_level = LIGHT_EXERCISE,
+    autolearn = true,
+    skill = "cooking",
+    result_multiplier = 10,
+    name = content.text("bulk %s"),
+}
+    :component("dry_corn_cob", 10)
+    :quality("CUT", 1, 1)
+    :byproduct("empty_corn_cob", 10)
+)
+
+content.add(content.Recipe {
     id = "popcorn_raw",
     result = "popcorn_raw",
     category = "CC_FOOD",

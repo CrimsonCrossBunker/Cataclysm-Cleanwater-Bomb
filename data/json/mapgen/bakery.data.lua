@@ -195,6 +195,7 @@ ccb.content.define_mapgen {
             { id = "baking_book", x = 3, y = 16, chance = 40 },
             { id = "chocolate", x = 2, y = 16, chance = 75, repetitions = { 3, 7 } },
         },
+        furniture_placements = { { id = "f_food_dryer_cabinet", x = 11, y = 15 } },
         fill_terrain = { parameter = "linoleum_color", fallback = "t_linoleum_gray" },
         palettes = { "parametrized_linoleum_palette", "parametrized_walls_palette" },
         terrain = {

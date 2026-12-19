@@ -1206,6 +1206,7 @@ ccb.content.define_mapgen {
         terrain = { _ = "t_metal_floor" },
         predecessor_mapgen = "field",
         flags = { "ERASE_ALL_BEFORE_PLACING_TERRAIN" },
+        furniture_placements = { { id = "f_grain_dryer", x = 10, y = 8 } },
         nested = {
             {
                 choices = { { id = "null", weight = 50 }, { id = "7x7_silo_straw", weight = 50 } },
