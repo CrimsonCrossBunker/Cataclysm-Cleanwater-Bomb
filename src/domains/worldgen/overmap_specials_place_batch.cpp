@@ -29,7 +29,7 @@ bool is_atlas_tower( const overmap_special &special )
            special.id == overmap_special_id( "Mi-Go Scout Tower" );
 }
 
-double tower_climate_weight( const ccb::sim::WorldRuntime *world, point_abs_omt center )
+double special_climate_weight( const ccb::sim::WorldRuntime *world, point_abs_omt center )
 {
     const point_abs_ms pos = project_to<coords::ms>( center );
     const bool elevation = north_america::elevation_active( world );
@@ -55,20 +55,19 @@ double tower_climate_weight( const ccb::sim::WorldRuntime *world, point_abs_omt 
     return std::min( { winter, summer, heat } );
 }
 
-double atlas_tower_weight( const overmap &om )
+double tower_density_weight( point_abs_omt origin )
 {
     static constexpr double density_weight[] = { 0.18, 0.27, 0.42, 0.60, 0.80, 1.0, 1.0, 1.0 };
-    const point_abs_omt origin = project_to<coords::omt>( om.pos() );
     double density = 0.0;
     for( const int y : { OMAPY / 6, OMAPY / 2, 5 * OMAPY / 6 } ) {
         for( const int x : { OMAPX / 6, OMAPX / 2, 5 * OMAPX / 6 } ) {
             density += density_weight[north_america::population_band( origin + point( x, y ) )];
         }
     }
-    return density / 9 * tower_climate_weight( om.world(), origin + point( OMAPX / 2, OMAPY / 2 ) );
+    return density / 9;
 }
 
-bool limit_atlas_tower_slots( const overmap &om, overmap_special_placement &placement, double weight )
+bool limit_atlas_special_slots( const overmap &om, overmap_special_placement &placement, double weight )
 {
     const overmap_special &special = *placement.special_details;
     const int maximum = special.get_constraints().occurrences.max;
@@ -88,6 +87,27 @@ bool limit_atlas_tower_slots( const overmap &om, overmap_special_placement &plac
     }
     return true;
 }
+
+struct atlas_special_weights {
+    std::optional<double> climate;
+    std::optional<double> tower_density;
+
+    bool apply( const overmap &om, overmap_special_placement &placement ) {
+        const bool tower = is_atlas_tower( *placement.special_details );
+        if( !tower && placement.special_details->id != overmap_special_id( "Triffid Grove" ) ) {
+            return false;
+        }
+        const point_abs_omt origin = project_to<coords::omt>( om.pos() );
+        if( !climate ) {
+            climate = special_climate_weight( om.world(), origin + point( OMAPX / 2, OMAPY / 2 ) );
+        }
+        if( tower && !tower_density ) {
+            tower_density = tower_density_weight( origin );
+        }
+        const double weight = *climate * ( tower ? *tower_density : 1.0 );
+        return weight < 1.0 && limit_atlas_special_slots( om, placement, weight );
+    }
+};
 
 void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &enabled_specials )
 {
@@ -109,7 +129,7 @@ void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &e
     }
 
     const bool atlas = north_america::active( om.world() );
-    std::optional<double> tower_weight;
+    atlas_special_weights special_weights;
     for( auto iter = enabled_specials.begin(); iter != enabled_specials.end(); ) {
         if( iter->special_details->has_flag( "LAKE" ) && !overmap_has_lake ) {
             iter = enabled_specials.erase( iter );
@@ -129,14 +149,9 @@ void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &e
             continue;
         }
 
-        if( atlas && is_atlas_tower( *iter->special_details ) ) {
-            if( !tower_weight ) {
-                tower_weight = atlas_tower_weight( om );
-            }
-            if( *tower_weight < 1.0 && limit_atlas_tower_slots( om, *iter, *tower_weight ) ) {
-                ++iter;
-                continue;
-            }
+        if( atlas && special_weights.apply( om, *iter ) ) {
+            ++iter;
+            continue;
         }
 
         const bool unique = iter->special_details->has_flag( "OVERMAP_UNIQUE" );
