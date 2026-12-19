@@ -291,9 +291,14 @@ marking_adjustment resolve_corridor_markings( const std::vector<active_corridor>
                                         absolute.x + 0.5 - other.route.begin.x,
                                         absolute.y + 0.5 - other.route.begin.y,
                                         other.route.square_begin, other.route.square_end );
-            // A surface street's round end cap fills pavement at a seam. Only
-            // the through footprint of another street should interrupt striping.
-            if( !chosen.route.controlled_access && !other.route.controlled_access && !op.on_segment ) {
+            // Round end caps fill pavement at seams. Keep arterial stripes
+            // across narrower ground-level approaches. The junction painter
+            // clears the through stripes at full intersections.
+            const bool wider_arterial = zlevel == 0 && chosen.route.lanes >= 4 &&
+                                       chosen.route.lanes > other.route.lanes &&
+                                       stroke.half_width > other.stroke.half_width;
+            if( !chosen.route.controlled_access && !other.route.controlled_access &&
+                ( !op.on_segment || wider_arterial ) ) {
                 continue;
             }
             if( op.distance >= other.stroke.half_width ||

@@ -49,6 +49,8 @@ bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt )
 namespace
 {
 
+constexpr int local_street_half_width = 8;
+
 bool signalized_crossroads( std::size_t links, bool urban )
 {
     return urban && links == om_direction::bits;
@@ -306,7 +308,8 @@ std::vector<crossing_arm> build_crosswalk_arms( const std::map<point, std::vecto
     }
     for( const om_direction::type direction : om_direction::all ) {
         if( om_lines::has_segment( links & ~represented, direction ) ) {
-            const int width = om_lines::has_segment( wide, direction ) ? highway_half_width( 4 ) : 8;
+            const int width = om_lines::has_segment( wide, direction ) ? highway_half_width( 4 ) :
+                              local_street_half_width;
             arms.push_back( { { center, center + om_direction::displace( direction ).raw() * 4 * road_span }, width } );
         }
     }
@@ -403,6 +406,47 @@ void stamp_approach( const crossing_arm &arm, const planned_crosswalk &crossing,
     }
 }
 
+std::optional<om_direction::type> arterial_side_street( std::size_t links, std::size_t wide )
+{
+    if( std::bitset<4>( links ).count() != 3 || std::bitset<4>( wide ).count() != 2 ) {
+        return std::nullopt;
+    }
+    for( const om_direction::type dir : om_direction::all ) {
+        if( om_lines::has_segment( links & ~wide, dir ) &&
+            om_lines::has_segment( wide, om_direction::turn_right( dir ) ) &&
+            om_lines::has_segment( wide, om_direction::turn_left( dir ) ) ) {
+            return dir;
+        }
+    }
+    return std::nullopt;
+}
+
+void stamp_side_street_controls( point center, om_direction::type branch, point origin,
+                                 junction_markings &marks )
+{
+    const point outward = om_direction::displace( branch ).raw();
+    const point right = om_direction::displace( om_direction::turn_right( branch ) ).raw();
+    // The centerline coordinates lie between cells. Select the first cell on
+    // the branch side of the curb and keep both rows out of the through lanes.
+    const point cell_corner( std::min( 0, outward.x + right.x ), std::min( 0, outward.y + right.y ) );
+    const point mouth = center + outward * highway_half_width( 4 ) + cell_corner - origin;
+    constexpr int zebra_depth = 2;
+    for( int depth = 0; depth <= zebra_depth; ++depth ) {
+        for( int across = -local_street_half_width; across < local_street_half_width; ++across ) {
+            const point pos = mouth + outward * depth + right * across;
+            if( pos.x < 0 || pos.x >= road_span || pos.y < 0 || pos.y >= road_span ) {
+                continue;
+            }
+            crosswalk_tile &mark = marks[pos.y * road_span + pos.x];
+            const bool stripe = modulo( across + local_street_half_width, 2 ) != 0;
+            const auto paint = depth < zebra_depth ?
+                               ( stripe ? crosswalk_tile::zebra : crosswalk_tile::asphalt ) :
+                               ( across < -1 ? crosswalk_tile::stop_line : crosswalk_tile::asphalt );
+            mark = std::max( mark, paint );
+        }
+    }
+}
+
 void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
                                 std::map<point, std::vector<point>> &paths, point_abs_omt junction,
                                 std::size_t links, std::size_t wide, bool marked, bool signalized,
@@ -414,6 +458,10 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
     const bool wide_ew = ( wide & ~north_south ) != 0;
     point center = project_to<coords::ms>( junction ).raw() +
                    point( wide_ns ? 2 * SEEX : SEEX, wide_ew ? 2 * SEEY : SEEY );
+    if( const auto branch = arterial_side_street( links, wide ) ) {
+        stamp_side_street_controls( center, *branch, local_origin, marks );
+        return;
+    }
     const std::vector<point> adjacent = wide ? junction_path_neighbors( paths, center ) :
                                         std::vector<point>{};
     const auto arms = build_crosswalk_arms( paths, center, adjacent, links, wide );
