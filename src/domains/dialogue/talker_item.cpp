@@ -30,12 +30,14 @@ ccb::sim::WorldRuntime *talker_item_const::world() const noexcept
 
 std::string talker_item_const::disp_name() const
 {
-    return me_it_const->get_item()->display_name();
+    const item *it = me_it_const != nullptr ? me_it_const->get_item() : nullptr;
+    return it != nullptr ? it->display_name() : std::string();
 }
 
 std::string talker_item_const::get_name() const
 {
-    return me_it_const->get_item()->type_name();
+    const item *it = me_it_const != nullptr ? me_it_const->get_item() : nullptr;
+    return it != nullptr ? it->type_name() : std::string();
 }
 
 int talker_item_const::posx( const map &here ) const

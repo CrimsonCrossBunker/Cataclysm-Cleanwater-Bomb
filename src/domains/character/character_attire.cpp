@@ -432,6 +432,7 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
     } else {
         // this is used for debug and putting on clothing in the wrong order
         worn.push_back( to_wear );
+        new_item_it = std::prev( worn.end() );
     }
 
     item_location loc = new_item_it != worn.end() ?
