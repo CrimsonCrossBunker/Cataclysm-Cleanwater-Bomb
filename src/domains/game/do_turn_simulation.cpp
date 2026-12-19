@@ -291,7 +291,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = std::strtod( raw, &end );
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -430,10 +431,10 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     ccb::sim::scripting::IDomainScriptPort &script_port =
         ccb::sim::scripting::active_domain_script_port( &wr );
     const double on_turn_ms = script_port.is_enabled()
-                              ? timed_phase_ms( slow_ms, [&]() {
+    ? timed_phase_ms( slow_ms, [&]() {
         script_port.on_turn();
     } )
-                              : 0.0;
+        : 0.0;
     if( sw.swapping_dimensions ) {
         sw.swapping_dimensions = false;
     }
@@ -470,10 +471,10 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     const double autosave_ms = ( !is_client &&
                                  options_manager::get_option<bool>( wr.options(), "AUTOSAVE" ) &&
                                  !sw.u.is_dead_state() )
-                               ? timed_phase_ms( slow_ms, [&]() {
+    ? timed_phase_ms( slow_ms, [&]() {
         autosave_on_schedule_or_pressure( wr, hooks, m );
     } )
-                               : 0.0;
+        : 0.0;
     const weather_type_id prev_weather = weather.weather_id;
     const float prev_surface_light = sw.latest_lightlevels[0];
     weather.update_weather();
@@ -482,7 +483,7 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     const time_point now = calendar::now( wr );
     const auto surface_light_bucket = []( const float v ) -> int {
         return v >= 20.0f ? static_cast<int>( std::floor( v * 2.0f ) )
-               : static_cast<int>( std::floor( v * 10.0f ) );
+        : static_cast<int>( std::floor( v * 10.0f ) );
     };
     const bool natural_light_changed =
         prev_surface_light <= std::numeric_limits<float>::lowest() ||
