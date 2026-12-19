@@ -35,7 +35,7 @@
 #include "player_helpers.h"
 #include "sim/world/world_runtime.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "scripting/lua_platform/lua_platform_runtime.h"
+    #include "scripting/lua_platform/lua_platform_runtime.h"
 #endif
 
 namespace
@@ -110,7 +110,7 @@ TEST_CASE( "sky_island_load_memory_and_north_america_guard", "[.][dimension][sky
     avatar &u = get_avatar();
     restore_alive_avatar( u );
     const tripoint_abs_omt island_omt = overmap_buffer.find_closest(
-        tripoint_abs_omt( 0, 0, 7 ), "sky_island_core", 200, false, ot_match_type::type );
+                                            tripoint_abs_omt( 0, 0, 7 ), "sky_island_core", 200, false, ot_match_type::type );
     REQUIRE_FALSE( island_omt.is_invalid() );
 
     // Generating a distant overmap in default_skyisland must not request missing lake/ocean settings.
@@ -140,7 +140,8 @@ TEST_CASE( "sky_island_load_memory_and_north_america_guard", "[.][dimension][sky
     const tripoint_abs_ms origin = u.pos_abs();
     REQUIRE( g->travel_to_dimension( dimension_id( "dimension_sky_island_region" ), {}, {},
                                      std::nullopt ) );
-    ccb::domains::game::place_player_overmap( wr, tripoint_abs_omt( island_omt.xy() + point( 100, 100 ), 0 ),
+    ccb::domains::game::place_player_overmap( wr, tripoint_abs_omt( island_omt.xy() + point( 100, 100 ),
+            0 ),
             true, true );
     restore_alive_avatar( u );
 
@@ -178,7 +179,7 @@ TEST_CASE( "npc_randomize_skips_scenario_start_handler", "[.][dimension][skyisla
     restore_alive_avatar( u );
     u.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ), false );
 
-    const scenario_id warper( "scenario_warper" );
+    const string_id<scenario> warper( "scenario_warper" );
     REQUIRE( warper.is_valid() );
     set_scenario( &warper.obj() );
     cata::lua_platform::runtime_world_ready( true );

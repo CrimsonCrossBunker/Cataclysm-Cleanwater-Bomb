@@ -1,111 +1,54 @@
-#include "activities/activity_tracker.h"
-#include "domains/character/body_part_set.h"
-#include "domains/character/bodypart.h"
-#include "domains/crafting/craft_command.h"
-#include "domains/creatures/creature.h"
-#include "domains/combat/damage.h"
-#include "domains/movement/grab.h"
-#include "domains/items/item_source.h"
-#include "sim/scripting/domain_script_port.h"
-#include "domains/systems/memory_fast.h"
-#include "activities/player_activity.h"
-#include "domains/combat/ranged.h"
-#include "domains/character/sleep.h"
-#include "activities/tool_activity_target.h"
-#include "domains/systems/type_id.h"
-#include "domains/items/visitable.h"
-
-#include "domains/character/character_action_guard.h"
-#include "domains/items/item_activation.h"
-#include "domains/items/item_consumption.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <initializer_list>
+#include <map>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
-#include "domains/game/action.h"
-#include "activities/activity_actor.h"
-#include "domains/character/addiction.h"
-#include "domains/character/anatomy.h"
-#include "domains/character/avatar_action.h"
-#include "domains/character/bionics.h"
-#include "domains/combat/bonuses.h"
-#include "domains/systems/calendar.h"
-#include "domains/systems/cata_utility.h"
-#include "domains/character/character_attire.h"
-#include "domains/character/character_martial_arts.h"
-#include "domains/worldgen/city.h"
-#include "domains/systems/color.h"
-#include "domains/crafting/craft_reservation.h"
-#include "domains/creatures/creature_tracker.h"
-#include "domains/map/current_map.h"
-#include "domains/systems/debug.h"
-#include "domains/systems/display.h"
-#include "domains/character/effect.h"
-#include "domains/character/effect_source.h"
-#include "domains/systems/event_bus.h"
-#include "domains/npc/faction.h"
-#include "domains/items/fault.h"
-#include "domains/map/field.h"
-#include "domains/items/flag.h"
-#include "domains/systems/game_constants.h"
-#include "domains/items/inventory.h"
-#include "domains/items/item_location.h"
-#include "domains/items/item_pocket.h"
-#include "domains/items/item_reload.h"
-#include "domains/items/item_repair.h"
-#include "domains/items/item_stack.h"
-#include "domains/items/itype.h"
-#include "domains/systems/magic.h"
-#include "domains/systems/magic_enchantment.h"
-#include "domains/map/map_selector.h"
-#include "domains/map/mapdata.h"
-#include "domains/character/martialarts.h"
-#include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
-#include "domains/character/morale.h"
-#include "domains/movement/move_mode.h"
-#include "domains/creatures/mtype.h"
-#include "domains/character/mutation.h"
-#include "domains/worldgen/omdata.h"
-#include "domains/systems/overmapbuffer.h"
-#include "domains/map/pathfinding.h"
-#include "domains/systems/profession.h"
-#include "domains/character/proficiency.h"
-#include "domains/crafting/recipe_dictionary.h"
-#include "domains/crafting/requirements.h"
-#include "domains/systems/rng.h"
-#include "domains/systems/scenario.h"
-#include "domains/creatures/scent_map.h"
-#include "domains/character/skill.h"
-#include "domains/systems/sounds.h"
-#include "domains/character/stomach.h"
-#include "domains/map/submap.h"  // IWYU pragma: keep
-#include "domains/crafting/temp_crafting_inventory.h"
-#include "domains/systems/translation.h"
-#include "domains/systems/translations.h"
-#include "domains/map/trap.h"
-#include "domains/systems/units.h"
-#include "domains/vehicles/veh_type.h"
-#include "domains/vehicles/vehicle_selector.h"
-#include "domains/game/viewer.h"
-#include "domains/vehicles/vpart_position.h"
-#include "domains/worldgen/weather.h"
-#include "domains/game/worldfactory.h"
+#include "activities/activity_tracker.h"
+#include "domains/character/body_part_set.h"
+#include "domains/character/bodypart.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/character/character_attire.h"
+#include "domains/character/character_components.h"
+#include "domains/character/character_martial_arts.h"
+#include "domains/character/character_types.h"
+#include "domains/character/effect.h"
+#include "domains/character/pimpl.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/monster.h"
+#include "domains/items/flag.h"
 #include "domains/items/item_combat_ops.h"
+#include "domains/map/submap.h"  // IWYU pragma: keep
+#include "domains/movement/move_mode.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/game_constants.h"
+#include "domains/systems/magic_enchantment.h"
+#include "domains/systems/profession.h"
+#include "domains/systems/scenario.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/vehicles/vehicle_kinematics.h"
-
-
+#include "domains/worldgen/weather.h"
+#include "item.h"
+#include "sim/scripting/domain_script_port.h"
+#include "sim/stats/modifier_stack.h"
 #include "sim/world/world_runtime.h"
+
+class map;
+class vehicle;
 static const character_modifier_id character_modifier_swim_mod( "swim_mod" );
 static const efftype_id effect_depressants( "depressants" );
 static const efftype_id effect_downed( "downed" );
@@ -133,18 +76,21 @@ static const trait_id trait_THICK_SCALES( "THICK_SCALES" );
 static const trait_id trait_WHISKERS( "WHISKERS" );
 static const trait_id trait_WHISKERS_RAT( "WHISKERS_RAT" );
 
-void ccb::domains::character::queue_effect( Character &char_self,  const std::string &name, const time_duration &delay,
-                              const time_duration &effect_duration )
+void ccb::domains::character::queue_effect( Character &char_self,  const std::string &name,
+        const time_duration &delay,
+        const time_duration &effect_duration )
 {
     char_self.metabolism().queued_effects.push_back( delayed_effect{
         name, calendar::now( char_self.world() ) + delay, effect_duration
     } );
 }
 
-int ccb::domains::character::count_queued_effects( const Character &char_self,  const std::string &effect )
+int ccb::domains::character::count_queued_effects( const Character &char_self,
+        const std::string &effect )
 {
-    return std::count_if( char_self.metabolism().queued_effects.begin(), char_self.metabolism().queued_effects.end(),
-    [&effect]( const delayed_effect & entry ) {
+    return std::count_if( char_self.metabolism().queued_effects.begin(),
+                          char_self.metabolism().queued_effects.end(),
+                          [&effect]( const delayed_effect & entry ) {
         return entry.effect == effect;
     } );
 }
@@ -155,21 +101,22 @@ void ccb::domains::character::init_new_character( Character &char_self )
         const scenario *scen = char_self.world() != nullptr ? char_self.world()->scenario() : nullptr;
         if( scen && scen->has_platform_start_handler() ) {
             ccb::sim::scripting::domain_script_port( char_self.world() ).invoke_character_start_handler(
-                        "scenario", scen->ident().str(), scen->platform_start_mod(),
-                        scen->platform_start_handler(), char_self );
+                "scenario", scen->ident().str(), scen->platform_start_mod(),
+                scen->platform_start_handler(), char_self );
         }
     }
 
     const profession *prof = char_self.get_profession();
     if( prof && prof->has_platform_start_handler() ) {
         ccb::sim::scripting::domain_script_port( char_self.world() ).invoke_character_start_handler(
-                    "profession", prof->ident().str(), prof->platform_start_mod(),
-                    prof->platform_start_handler(), char_self );
+            "profession", prof->ident().str(), prof->platform_start_mod(),
+            prof->platform_start_handler(), char_self );
     }
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     const character_action_guard lifetime( char_self );
-    ccb::sim::scripting::domain_script_port( char_self.world() ).notify_character_ready( char_self, true );
+    ccb::sim::scripting::domain_script_port( char_self.world() ).notify_character_ready( char_self,
+            true );
     if( !lifetime ) {
         return;
     }
@@ -180,14 +127,16 @@ void ccb::domains::character::init_new_character( Character &char_self )
 void ccb::domains::character::init_existing_character( Character &char_self )
 {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    ccb::sim::scripting::domain_script_port( char_self.world() ).notify_character_ready( char_self, false );
+    ccb::sim::scripting::domain_script_port( char_self.world() ).notify_character_ready( char_self,
+            false );
 #endif
 }
 
 void ccb::domains::character::notify_conditions_changed( Character &char_self )
 {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    ccb::sim::scripting::domain_script_port( char_self.world() ).notify_character_conditions_changed( char_self );
+    ccb::sim::scripting::domain_script_port( char_self.world() ).notify_character_conditions_changed(
+        char_self );
 #endif
 }
 
@@ -206,7 +155,7 @@ void ccb::domains::character::process_turn_tasks( Character &char_self )
     }
     char_self.metabolism().queued_effects = std::move( pending_effects );
     std::stable_sort( due_effects.begin(), due_effects.end(),
-    []( const delayed_effect & lhs, const delayed_effect & rhs ) {
+                      []( const delayed_effect & lhs, const delayed_effect & rhs ) {
         return lhs.due < rhs.due;
     } );
     for( const delayed_effect &entry : due_effects ) {
@@ -217,7 +166,8 @@ void ccb::domains::character::process_turn_tasks( Character &char_self )
         }
     }
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    ccb::sim::scripting::domain_script_port( char_self.world() ).process_character_turn_tasks( char_self );
+    ccb::sim::scripting::domain_script_port( char_self.world() ).process_character_turn_tasks(
+        char_self );
 #endif
 }
 
@@ -225,7 +175,8 @@ void ccb::domains::character::clear_turn_tasks( Character &char_self )
 {
     char_self.metabolism().queued_effects.clear();
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    ccb::sim::scripting::domain_script_port( char_self.world() ).clear_character_turn_tasks( char_self );
+    ccb::sim::scripting::domain_script_port( char_self.world() ).clear_character_turn_tasks(
+        char_self );
 #endif
 }
 
@@ -276,13 +227,15 @@ int ccb::domains::character::swim_speed( const Character &char_self )
             return ret;
         }
     }
-    const body_part_set usable = ccb::domains::character::exclusive_flag_coverage( char_self,  flag_ALLOWS_NATURAL_ATTACKS );
+    const body_part_set usable = ccb::domains::character::exclusive_flag_coverage( char_self,
+        flag_ALLOWS_NATURAL_ATTACKS );
     float hand_bonus_mult = ( usable.test( body_part_hand_l ) ? 0.5f : 0.0f ) +
                             ( usable.test( body_part_hand_r ) ? 0.5f : 0.0f );
 
     // base swim speed.
     int current_str = char_self.get_str();
-    float swim_speed_mult = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOVECOST_SWIM_MOD, 1 );
+    float swim_speed_mult = char_self.enchantment_cache->modify_value(
+                                enchant_vals::mod::MOVECOST_SWIM_MOD, 1 );
     ret = ( 440 * swim_speed_mult ) + char_self.weight_carried() /
           ( 60_gram / swim_speed_mult ) - 50 * char_self.get_skill_level( skill_swimming );
     /** @EFFECT_STR increases swim speed bonus from PAWS */
@@ -308,12 +261,14 @@ int ccb::domains::character::swim_speed( const Character &char_self )
     if( char_self.has_flag( json_flag_WEBBED_HANDS ) ) {
         ret -= hand_bonus_mult * webbing_factor * 0.5f;
     }
-    if( char_self.has_flag( json_flag_WEBBED_FEET ) && ccb::domains::character::is_barefoot( char_self ) ) {
+    if( char_self.has_flag( json_flag_WEBBED_FEET ) &&
+        ccb::domains::character::is_barefoot( char_self ) ) {
         ret -= webbing_factor * 0.5f;
     }
     /** @EFFECT_SWIMMING increases swim speed */
     ret *= ccb::domains::character::get_modifier( char_self,  character_modifier_swim_mod );
-    ret += char_self.inventory_state().worn.swim_modifier( round( char_self.get_skill_level( skill_swimming ) ) );
+    ret += char_self.inventory_state().worn.swim_modifier( round( char_self.get_skill_level(
+            skill_swimming ) ) );
     /** @EFFECT_STR increases swim speed */
 
     /** @EFFECT_DEX increases swim speed */
@@ -337,7 +292,8 @@ int ccb::domains::character::swim_speed( const Character &char_self )
 
 bool Character::is_on_ground() const
 {
-    return ( !ccb::domains::character::enough_working_legs( *this ) && !inventory_.weapon.has_flag( flag_CRUTCHES ) ) ||
+    return ( !ccb::domains::character::enough_working_legs( *this ) &&
+             !inventory_.weapon.has_flag( flag_CRUTCHES ) ) ||
            has_effect( effect_downed ) || is_prone();
 }
 
@@ -400,7 +356,8 @@ void apply_reset_stats_traits_and_conditions( Character &who )
             ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex,
                     "reset_stats:trait:insect_arms_ok", "Insect Arms", 1 );
         } else {
-            ccb::domains::character::add_miss_reason( who, _( "Your clothing restricts your insect arms." ), 1 );
+            ccb::domains::character::add_miss_reason( who, _( "Your clothing restricts your insect arms." ),
+                    1 );
         }
     }
     if( who.has_flag( json_flag_WEBBED_HANDS ) ) {
@@ -414,7 +371,8 @@ void apply_reset_stats_traits_and_conditions( Character &who )
             ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex,
                     "reset_stats:trait:arachnid_arms_ok", "Arachnid Arms", 2 );
         } else {
-            ccb::domains::character::add_miss_reason( who, _( "Your clothing constricts your arachnid limbs." ), 2 );
+            ccb::domains::character::add_miss_reason( who, _( "Your clothing constricts your arachnid limbs." ),
+                    2 );
         }
     }
 
@@ -428,10 +386,14 @@ void apply_reset_stats_traits_and_conditions( Character &who )
         body.ppen_int = ppen.intelligence;
         body.ppen_per = ppen.perception;
         body.ppen_spd = ppen.speed;
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::str, "reset_stats:pain", "Pain", -body.ppen_str );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex, "reset_stats:pain", "Pain", -body.ppen_dex );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::intel, "reset_stats:pain", "Pain", -body.ppen_int );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::per, "reset_stats:pain", "Pain", -body.ppen_per );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::str, "reset_stats:pain", "Pain",
+                -body.ppen_str );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex, "reset_stats:pain", "Pain",
+                -body.ppen_dex );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::intel, "reset_stats:pain",
+                "Pain", -body.ppen_int );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::per, "reset_stats:pain", "Pain",
+                -body.ppen_per );
         if( ppen.dexterity > 0 ) {
             ccb::domains::character::add_miss_reason( who, _( "Your pain distracts you!" ),
                     static_cast<unsigned>( ppen.dexterity ) );
@@ -459,18 +421,25 @@ void apply_reset_stats_traits_and_conditions( Character &who )
         const stat_mod wpen = ccb::domains::character::get_weight_penalty( who );
         ccb::domains::character::add_miss_reason( who, _( "You're weak from hunger." ),
                 static_cast<unsigned>( ( who.get_starvation() + 300 ) / 1000 ) );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::str, "reset_stats:starvation", "Hunger", -wpen.strength );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex, "reset_stats:starvation", "Hunger", -wpen.dexterity );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::intel, "reset_stats:starvation", "Hunger", -wpen.intelligence );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::str, "reset_stats:starvation",
+                "Hunger", -wpen.strength );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex, "reset_stats:starvation",
+                "Hunger", -wpen.dexterity );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::intel, "reset_stats:starvation",
+                "Hunger", -wpen.intelligence );
     }
     if( who.get_thirst() >= 200 ) {
         const int dex_mod = -who.get_thirst() / 200;
         ccb::domains::character::add_miss_reason( who, _( "You're weak from thirst." ),
                 static_cast<unsigned>( -dex_mod ) );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::str, "reset_stats:thirst", "Thirst", -who.get_thirst() / 200 );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex, "reset_stats:thirst", "Thirst", dex_mod );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::intel, "reset_stats:thirst", "Thirst", -who.get_thirst() / 200 );
-        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::per, "reset_stats:thirst", "Thirst", -who.get_thirst() / 200 );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::str, "reset_stats:thirst",
+                "Thirst", -who.get_thirst() / 200 );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex, "reset_stats:thirst",
+                "Thirst", dex_mod );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::intel, "reset_stats:thirst",
+                "Thirst", -who.get_thirst() / 200 );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::per, "reset_stats:thirst",
+                "Thirst", -who.get_thirst() / 200 );
     }
     if( who.get_sleep_deprivation() >= SLEEP_DEPRIVATION_HARMLESS ) {
         set_fake_effect_dur( who, effect_sleep_deprived, 1_turns * who.get_sleep_deprivation() );
@@ -514,9 +483,9 @@ void apply_reset_stats_dodge_modifiers( Character &who )
 void Character::reset_stats()
 {
     for( const ccb::sim::StatId stat : {
-             ccb::sim::StatId::str, ccb::sim::StatId::dex,
-             ccb::sim::StatId::per, ccb::sim::StatId::intel
-         } ) {
+        ccb::sim::StatId::str, ccb::sim::StatId::dex,
+        ccb::sim::StatId::per, ccb::sim::StatId::intel
+    } ) {
         body_state_.stat_modifiers.remove_sources_by_prefix( stat, "reset_stats:" );
     }
 
@@ -560,7 +529,7 @@ void Character::reset_stats()
     const ccb::sim::WorldRuntime *const rt = world();
     if( ccb::sim::scripting::domain_script_port( rt ).has_native_hook( "on_character_reset_stats" ) ) {
         ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook(
-        "on_character_reset_stats", {
+            "on_character_reset_stats", {
             { "character", static_cast<const Character *>( this ) }
         } );
     }
