@@ -137,7 +137,8 @@ std::optional<std::vector<std::vector<step_tool_alloc>>> debit_craft_probe_alloc
     // Run the start (bucket-0) tool debit on a probe before consuming components
     // so a charge shortfall aborts without losing them; the debited allocations
     // carry over to the real craft.
-    item probe( rec, batch_size, item_components{}, std::vector<item_comp> {} );
+    item probe( rec, batch_size, item_components{}, std::vector<item_comp> {}, false,
+                calendar::now( crafter.world() ) );
     ccb::domains::items::set_step_tool_allocs( probe, start_allocs );
     if( !ccb::domains::character::craft_consume_step_tools( crafter, probe ) ) {
         debugmsg( "start tool debit failed for craft %s", rec->ident().str() );
@@ -252,6 +253,7 @@ item craft_command::create_in_progress_craft()
 
     const auto filter = rec->get_component_filter( flags );
     ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
+    const time_point now = calendar::now( wr );
     const bool crafter_is_u = wr != nullptr && wr->primary_avatar() != nullptr &&
                               crafter == &wr->u();
     if( !placement && crafter_is_u && !continue_prompt_liquids( filter ) ) {
@@ -265,7 +267,7 @@ item craft_command::create_in_progress_craft()
         debugmsg( "Aborting crafting: couldn't preview selected components" );
         return item();
     }
-    const item preview( rec, batch_size, *preview_used, std::vector<item_comp> {}, false );
+    const item preview( rec, batch_size, *preview_used, std::vector<item_comp> {}, false, now );
     if( !validate_craft_preview_placement(
             *crafter, preview, loc, placement, always_start_on_ground(),
             crafter_is_u, allow_spoilage, spoilage_warning( preview ) ) ) {
@@ -286,7 +288,8 @@ item craft_command::create_in_progress_craft()
     consume_craft_components( crafter, here, batch_size, item_selections, filter, !is_owned_start(),
                               used, comps_used );
 
-    item new_craft( rec, batch_size, used, comps_used, should_add_crafting_faults( crafter, rec ) );
+    item new_craft( rec, batch_size, used, comps_used, should_add_crafting_faults( crafter, rec ),
+                    now );
     if( is_owned_start() ) {
         ccb::domains::items::get_craft_results( new_craft ).owner_selects_destination = true;
         ccb::domains::items::get_craft_results( new_craft ).components_pending = true;
