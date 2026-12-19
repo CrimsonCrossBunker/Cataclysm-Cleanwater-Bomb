@@ -1710,6 +1710,7 @@
     <ClCompile Include="..\src\domains\iexamine\iexamine_furniture.cpp" />
     <ClCompile Include="..\src\domains\iexamine\iexamine_gas.cpp" />
     <ClCompile Include="..\src\domains\iexamine\iexamine_helpers.cpp" />
+    <ClCompile Include="..\src\domains\iexamine\iexamine_menu_helpers.cpp" />
     <ClCompile Include="..\src\domains\iexamine\iexamine_nanofab_translocator.cpp" />
     <ClCompile Include="..\src\domains\iexamine\iexamine_plant_lifecycle.cpp" />
     <ClCompile Include="..\src\domains\iexamine\iexamine_plants_farming.cpp" />
