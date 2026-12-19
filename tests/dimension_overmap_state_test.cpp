@@ -12,11 +12,14 @@
 #include "cata_catch.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "domains/game/worldfactory.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/calendar.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/get_version.h"
@@ -24,12 +27,16 @@
 #include "domains/systems/magic.h"
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"
+#include "domains/systems/scenario.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/north_america.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "sim/world/world_runtime.h"
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#endif
 
 namespace
 {
@@ -143,3 +150,72 @@ TEST_CASE( "sky_island_load_memory_and_north_america_guard", "[.][dimension][sky
     CHECK( u.pos_abs() == origin );
     CHECK( get_map().ter( u.pos_bub() ) != ter_id( "t_open_air" ) );
 }
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+// Run with --mods=skyisland,test_data to guard against NPC spawns resetting Sky Island globals.
+TEST_CASE( "npc_randomize_skips_scenario_start_handler", "[.][dimension][skyisland][npc]" )
+{
+    if( !sky_island_mod_active() ) {
+        return;
+    }
+    auto &wr = g->runtime();
+    global_variables *const gvars = wr.global_vars();
+    REQUIRE( gvars != nullptr );
+    const restore_on_out_of_scope restore_time( calendar::turn );
+    const scenario *const orig_scen = get_scenario();
+    const global_variables::impl_t orig_globals = gvars->get_global_values();
+    const on_out_of_scope cleanup( [&]() {
+        gvars->set_global_values( orig_globals );
+        set_scenario( orig_scen );
+        clear_npcs();
+        clear_avatar();
+    } );
+
+    clear_map_without_vision();
+    clear_npcs();
+    clear_avatar();
+    avatar &u = get_avatar();
+    restore_alive_avatar( u );
+    u.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ), false );
+
+    const scenario_id warper( "scenario_warper" );
+    REQUIRE( warper.is_valid() );
+    set_scenario( &warper.obj() );
+    cata::lua_platform::runtime_world_ready( true );
+
+    const tripoint_abs_ms origin = u.pos_abs();
+    gvars->set_global_value( "OM_HQ_origin", origin );
+    gvars->set_global_value( "raidstotal", 7.0 );
+    gvars->set_global_value( "missionswon", 4.0 );
+
+    npc &bandit = spawn_npc( point_bub_ms( 50, 50 ), "bandit" );
+    REQUIRE( bandit.pos_abs() != origin );
+    bandit.randomize( npc_class_id( "NC_SCAVENGER" ) );
+
+    calendar::turn += 2_turns;
+    cata::lua_platform::runtime_process_tasks();
+    CHECK( gvars->get_global_value( "OM_HQ_origin" ).tripoint() == origin );
+    CHECK( gvars->get_global_value( "raidstotal" ).dbl() == 7.0 );
+    CHECK( gvars->get_global_value( "missionswon" ).dbl() == 4.0 );
+
+    // Also verify Lua-side defense-in-depth if an older save invokes or runs a queued task on an NPC.
+    cata::lua_platform::invoke_character_start_handler(
+        "scenario", "scenario_warper", "skyisland", "sky_island_start", bandit );
+    cata::lua_platform::invoke_character_start_handler(
+        "scenario", "scenario_warper", "skyisland", "sky_island_start_due", bandit );
+    calendar::turn += 2_turns;
+    cata::lua_platform::runtime_process_tasks();
+    CHECK( gvars->get_global_value( "OM_HQ_origin" ).tripoint() == origin );
+    CHECK( gvars->get_global_value( "raidstotal" ).dbl() == 7.0 );
+    CHECK( gvars->get_global_value( "missionswon" ).dbl() == 4.0 );
+
+    // Avatar scenario start must still initialize Sky Island globals.
+    const tripoint_bub_ms moved_bub( 62, 62, 0 );
+    u.setpos( get_map(), moved_bub, false );
+    ccb::domains::character::init_new_character( u );
+    calendar::turn += 2_turns;
+    cata::lua_platform::runtime_process_tasks();
+    CHECK( gvars->get_global_value( "OM_HQ_origin" ).tripoint() == u.pos_abs() );
+    CHECK( gvars->get_global_value( "raidstotal" ).dbl() == 0.0 );
+}
+#endif
