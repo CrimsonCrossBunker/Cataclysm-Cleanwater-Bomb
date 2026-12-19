@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -73,7 +75,8 @@ float effective_content_max_width( const std::optional<cataimgui::bounds> &desir
 }
 
 void assign_entry_hotkeys( std::vector<uilist_entry> &entries,
-                           std::map<input_event, int> &keymap,
+                           std::map<input_event, int, std::function<bool( const input_event &, const input_event & )>>
+                           &keymap,
                            const nc_color text_color,
                            input_context &ctxt )
 {

@@ -1,3 +1,5 @@
+#include <imgui/imgui.h>
+
 #include "catch/catch.hpp"
 
 #include "legacy_frontends/menus/uilist.h"
