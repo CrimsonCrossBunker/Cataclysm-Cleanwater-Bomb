@@ -44,7 +44,7 @@ function M.clear_missions(character)
             local page = services.missions.active(character, { offset = offset, limit = 256 })
             local removed = false
             for _, mission in ipairs(page.items) do
-                if mission.id.value == name then
+                if mission.id.value == name and mission.in_progress then
                     state.checked(services.missions.abandon(character, mission.token))
                     removed = true
                     break

@@ -31,7 +31,6 @@ local cleared_effects = {
     "poison",
     "venom_dmg",
     "venom_weaken",
-    "stung",
     "badpoison",
     "foodpoison",
     "paralyzepoison",
