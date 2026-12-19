@@ -269,4 +269,54 @@ TEST_CASE( "lua_platform_adjust_casting_validates_and_filters_source_mod_id",
     }
 }
 
+TEST_CASE( "magiclysm_spell_level_helper_passes_string_id_to_effective_level",
+           "[lua][platform][spells][magiclysm][regression]" )
+{
+    namespace platform = cata::lua_platform;
+    platform::clear_active_runtimes();
+
+    avatar alpha;
+    alpha.normalize();
+    ccb::domains::character::setID( alpha, character_id( 6421 ), true );
+    REQUIRE( spell_test_spell_pew.is_valid() );
+    alpha.progression().magic->learn_spell( spell_test_spell_pew, alpha, true );
+    alpha.progression().magic->set_spell_level( spell_test_spell_pew, 5, &alpha );
+
+    sol::state lua;
+    lua.open_libraries( sol::lib::base, sol::lib::package, sol::lib::table,
+                        sol::lib::string, sol::lib::math );
+    sol::table ccb = lua.create_table();
+    const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
+            "magiclysm_spell_level_helper_regression", 6421, lua );
+    platform::install_runtime_api( owner, lua, ccb );
+    platform::set_active_runtimes( { owner } );
+    const on_out_of_scope clear_runtimes( []() {
+        platform::clear_active_runtimes();
+    } );
+    owner->world_is_ready = true;
+
+    const std::size_t world_generation = platform::detail::runtime_world_generation_storage();
+    lua["ccb"] = ccb;
+    lua["package"]["loaded"]["ccb"] = ccb;
+    lua["alpha_owner"] = platform::game_handle::from_creature(
+                             alpha, { "avatar", 6421, 0, 0, 0, {} },
+                             owner->handle_runtime(), world_generation );
+
+    platform::detail::callback_scope active_callback( *owner );
+    const sol::protected_function_result result = lua.safe_script( R"(
+        package.loaded["logic.shared.magic_world"] = { attach = function() end }
+        local chunk, err = loadfile("data/mods/Magiclysm/logic/shared/magic_helpers.lua")
+        assert(chunk, err)
+        local MH = chunk()
+        assert(MH.spell_level(alpha_owner, "test_spell_pew") == 5)
+        assert(MH.spell_level(alpha_owner, "nonexistent_spell_id") == 0)
+        assert(MH.spell_level(alpha_owner, ccb.services.types.id("spell", "test_spell_pew")) == 0)
+    )", sol::script_pass_on_error );
+    if( !result.valid() ) {
+        const sol::error error = result;
+        FAIL( error.what() );
+    }
+    REQUIRE( result.valid() );
+}
+
 #endif // CATA_ENABLE_LUA_PLATFORM

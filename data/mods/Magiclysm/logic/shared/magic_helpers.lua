@@ -516,7 +516,7 @@ function M.spell_level(actor, spell_id)
     if not (actor and gid) then
         return 0
     end
-    local r = services.spells.effective_level(actor, gid)
+    local r = services.spells.effective_level(actor, spell_id)
     return (r and r.ok and r.value) or 0
 end
 
