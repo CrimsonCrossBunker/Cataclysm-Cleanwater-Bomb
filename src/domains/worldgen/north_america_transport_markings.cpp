@@ -29,7 +29,7 @@ static const ter_str_id ter_t_pavement_hw_air( "t_pavement_hw_air" );
 static const ter_str_id ter_t_pavement_y( "t_pavement_y" );
 static const ter_str_id ter_t_pavement_y_hw_air( "t_pavement_y_hw_air" );
 static const furn_str_id furn_f_traffic_light( "f_traffic_light" );
-static const furn_str_id furn_f_stop_sign( "f_stop_sign" );
+static const furn_str_id furn_f_sign_stop( "f_sign_stop" );
 static const furn_str_id furn_f_street_light( "f_street_light" );
 static const oter_type_str_id oter_type_road( "road" );
 static const oter_type_str_id oter_type_atlas_service_lane( "atlas_service_lane" );
@@ -112,7 +112,7 @@ bool service_lane_continues( const mapgendata &dat, om_direction::type dir )
 {
     const oter_id &next = road_neighbor( dat, dir );
     if( next->get_type_id() == oter_type_atlas_service_lane ) {
-        return is_service_lane_link( next, dir );
+        return true;
     }
     return ( next->get_type_id() == oter_type_road &&
              om_lines::has_segment( next->get_line(), om_direction::opposite( dir ) ) ) ||
@@ -153,6 +153,24 @@ void paint_lane_verges( mapgendata &dat )
                 if( slot == 4 || slot == 12 ) {
                     place( slot == 4 ? pavement_start - 3 : pavement_end + 2, along, tree );
                 }
+            }
+        }
+    }
+}
+
+void paint_lane_side_connections( mapgendata &dat )
+{
+    const oter_id &lane = dat.terrain_type();
+    constexpr int pavement_start = SEEX - service_lane_half_width;
+    constexpr int pavement_end = SEEX + service_lane_half_width;
+    for( const om_direction::type dir : om_direction::all ) {
+        if( is_service_lane_link( lane, dir ) || !is_service_lane_link( road_neighbor( dat, dir ), dir ) ) {
+            continue;
+        }
+        const point outward = om_direction::displace( dir ).raw();
+        for( int across = pavement_start; across < pavement_end; ++across ) {
+            for( int depth = 0; depth < pavement_start; ++depth ) {
+                dat.m.ter_set( service_lane_mouth_cell( outward, across, depth ), ter_t_pavement.id() );
             }
         }
     }
@@ -220,6 +238,7 @@ void paint_service_lane_edges( mapgendata &dat )
 {
     if( dat.terrain_type()->get_type_id() == oter_type_atlas_service_lane ) {
         paint_lane_verges( dat );
+        paint_lane_side_connections( dat );
     }
 }
 
@@ -406,7 +425,7 @@ void filter_local_road_controls( mapgendata &dat, std::size_t lane_links )
         for( int x = 0; x < road_span; ++x ) {
             const point_bub_ms pos( x, y );
             const furn_id furniture = dat.m.furn( pos );
-            if( furniture == furn_f_traffic_light || ( replace_stop_signs && furniture == furn_f_stop_sign ) ) {
+            if( furniture == furn_f_traffic_light || ( replace_stop_signs && furniture == furn_f_sign_stop ) ) {
                 dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
             }
             if( dat.m.ter( pos ) == ter_t_zebra ) {
@@ -426,7 +445,7 @@ static void paint_junction_cell( map &here, point_bub_ms pos, crosswalk_tile mar
         if( ground == ter_t_sidewalk &&
             ( !here.has_furn( pos ) || here.furn( pos ) == furn_f_street_light ) ) {
             here.furn_set( pos, mark == crosswalk_tile::signal ? furn_f_traffic_light.id() :
-                           furn_f_stop_sign.id() );
+                           furn_f_sign_stop.id() );
         }
     } else if( is_paved_surface( ground ) ) {
         ter_id marked_ground = ter_t_pavement.id();
