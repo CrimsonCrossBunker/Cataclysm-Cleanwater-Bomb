@@ -112,6 +112,9 @@ class veh_interact
         // see vehicle::build_interact_menu for initial assignment
         point_rel_ms cursor_vp_mount = point_rel_ms::zero;
         int cursor_level = 0;
+        bool coarse_preview = false;
+        bool handle_preview_input( map &here, const std::string &action );
+        void display_preview_grid_hint() const;
         void change_deck( map &here, int dz );
         bool handle_preview_click( map &here );
         /* starting offset for vehicle parts description display and max offset for scrolling */

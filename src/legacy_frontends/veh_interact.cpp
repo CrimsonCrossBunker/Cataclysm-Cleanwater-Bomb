@@ -271,6 +271,9 @@ std::optional<std::string> veh_interact::service_removal_denial( const vehicle &
 veh_interact::veh_interact( map &here, vehicle &veh, const point_rel_ms &p )
     : cursor_vp_mount( p ), veh( &veh ), main_context( "VEH_INTERACT", keyboard_mode::keycode )
 {
+    if( veh.is_subtile() ) {
+        main_context.register_action( "TOGGLE_VEHICLE_PREVIEW_GRID" );
+    }
     main_context.register_directions();
     main_context.register_action( "QUIT" );
     main_context.register_action( "INSTALL" );
@@ -470,11 +473,10 @@ void veh_interact::do_main_loop( map &here )
         const int description_scroll_lines = catacurses::getmaxy( w_parts ) - 4;
         const std::string action = main_context.handle_input();
         msg.reset();
-        if( const std::optional<tripoint_rel_ms> vec = main_context.get_direction_rel_ms( action ) ) {
-            move_cursor( here, vec->xy() );
-        } else if( action == "SELECT" ) {
-            handle_preview_click( here );
-        } else if( action == "QUIT" ) {
+        if( handle_preview_input( here, action ) ) {
+            continue;
+        }
+        if( action == "QUIT" ) {
             finish = true;
         } else if( action == "INSTALL" ) {
             if( cata_mp::is_client_mode() || veh->handle_potential_theft( player_character ) ) {

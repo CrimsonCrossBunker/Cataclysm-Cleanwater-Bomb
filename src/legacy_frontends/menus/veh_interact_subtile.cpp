@@ -12,6 +12,7 @@
 #include "avatar.h"
 #include "domains/character/pimpl.h"
 #include "domains/map/point.h"
+#include "domains/systems/cata_utility.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/string_formatter.h"
@@ -61,7 +62,7 @@ void record_ascii_cell( const catacurses::window &w_disp, std::map<point, ascii_
 void stamp_subtile_part_cells( const vehicle &veh, const catacurses::window &w_disp,
                                const point &h_size, const point_rel_ms &cursor_vp_mount,
                                const std::optional<std::pair<point_rel_ms, point_rel_ms>> &area,
-                               const int idx, const vehicle_part &vp,
+                               const int idx, const vehicle_part &vp, int grid_step,
                                std::map<point, ascii_cell> &grid )
 {
     const vpart_info &vpi = vp.info();
@@ -75,7 +76,8 @@ void stamp_subtile_part_cells( const vehicle &veh, const catacurses::window &w_d
     for( int lx = vp.mount.x() - half_size.x; lx <= vp.mount.x() + offset.x; ++lx ) {
         for( int ly = vp.mount.y() - half_size.y; ly <= vp.mount.y() + offset.y; ++ly ) {
             const point_rel_ms q = ( point_rel_ms( lx, ly ) + cursor_vp_mount ).rotate( 3 );
-            const point scr = h_size + q.raw();
+            const point scr = h_size + point( divide_round_down( q.x() + grid_step / 2, grid_step ),
+                                              divide_round_down( q.y() + grid_step / 2, grid_step ) );
             const bool is_ctr = lx == vp.mount.x() && ly == vp.mount.y();
             int cell_sym = vd.symbol_curses;
             if( !is_ctr && !vd.is_open && vpi.sub_size.x > 1 && vpi.sub_size.y > 1 &&
@@ -150,13 +152,40 @@ void orient_part( map &here, vehicle *veh, const vpart_info &vpinfo, int partnum
     veh->part( partnum ).direction = query_vehicle_part_direction( here, *veh, vpinfo, part_placement );
 }
 
+bool veh_interact::handle_preview_input( map &here, const std::string &action )
+{
+    if( action == "TOGGLE_VEHICLE_PREVIEW_GRID" ) {
+        coarse_preview = !coarse_preview;
+        move_cursor( here, point_rel_ms::zero );
+        return true;
+    }
+    if( const auto direction = main_context.get_direction_rel_ms( action ) ) {
+        move_cursor( here, direction->xy() * ( coarse_preview ? veh->grid_scale : 1 ) );
+        return true;
+    }
+    if( action == "SELECT" ) {
+        handle_preview_click( here );
+        return true;
+    }
+    return false;
+}
+
+void veh_interact::display_preview_grid_hint() const
+{
+    if( veh->is_subtile() ) {
+        const std::string key = main_context.get_desc( "TOGGLE_VEHICLE_PREVIEW_GRID", 1 );
+        mvwprintz( w_disp, point::zero, c_light_gray, "%s %s", key,
+                   coarse_preview ? _( "Full tile grid" ) : _( "Subtile grid" ) );
+    }
+}
+
 bool veh_interact::handle_preview_click( map &here )
 {
 #if defined( TILES )
     if( tilecontext != nullptr ) {
         if( const std::optional<point> coord = main_context.get_raw_coordinate() ) {
             if( const std::optional<point_rel_ms> delta =
-                    tilecontext->vehicle_preview_click_delta( w_disp, *veh, *coord ) ) {
+                    tilecontext->vehicle_preview_click_delta( w_disp, *veh, *coord, coarse_preview ) ) {
                 move_cursor( here, *delta );
                 return true;
             }
@@ -216,6 +245,35 @@ int veh_interact::part_at( const point_rel_ms &d )
     return part_at_mount( *veh, tripoint_rel_ms( vd, cursor_level ) );
 }
 
+bool veh_interact::is_in_service_area( const point_rel_ms &mount ) const
+{
+    if( !service_area_start ) {
+        return false;
+    }
+    const point_rel_ms end = service_area_end.value_or( -cursor_vp_mount );
+    return mount.x() >= std::min( service_area_start->x(), end.x() ) &&
+           mount.x() <= std::max( service_area_start->x(), end.x() ) &&
+           mount.y() >= std::min( service_area_start->y(), end.y() ) &&
+           mount.y() <= std::max( service_area_start->y(), end.y() );
+}
+
+void veh_interact::draw_service_area_background( const point &h_size ) const
+{
+    if( !service_area_start ) {
+        return;
+    }
+    const int step = coarse_preview ? veh->grid_scale : 1;
+    for( int x = 0; x < getmaxx( w_disp ); ++x ) {
+        for( int y = 0; y < getmaxy( w_disp ); ++y ) {
+            const point screen( x, y );
+            const point_rel_ms mount = point_rel_ms( ( screen - h_size ) * step ).rotate( 1 ) - cursor_vp_mount;
+            if( is_in_service_area( mount ) ) {
+                mvwputch( w_disp, screen, hilite( c_dark_gray ), ' ' );
+            }
+        }
+    }
+}
+
 void veh_interact::display_veh_subtile( const point &h_size, nc_color &col_at_cursor,
         int &sym_at_cursor )
 {
@@ -230,7 +288,8 @@ void veh_interact::display_veh_subtile( const point &h_size, nc_color &col_at_cu
         if( vp.removed || vp.is_fake || vp.hidden || vp.mount_level != cursor_level ) {
             continue;
         }
-        stamp_subtile_part_cells( *veh, w_disp, h_size, cursor_vp_mount, area, idx, vp, grid );
+        stamp_subtile_part_cells( *veh, w_disp, h_size, cursor_vp_mount, area, idx, vp,
+                                 coarse_preview ? veh->grid_scale : 1, grid );
         if( ( vp.mount + cursor_vp_mount ).rotate( 3 ) == point_rel_ms::zero ) {
             cpart = idx;
         }
@@ -240,7 +299,7 @@ void veh_interact::display_veh_subtile( const point &h_size, nc_color &col_at_cu
         if( scr == ctr_disp ) {
             col_at_cursor = cell.col;
             sym_at_cursor = cell.sym;
-            if( cpart < 0 ) {
+            if( cpart < 0 && !coarse_preview ) {
                 cpart = cell.part_idx;
             }
         } else {

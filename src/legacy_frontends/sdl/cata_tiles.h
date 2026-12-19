@@ -145,9 +145,10 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         bool draw_vehicle_preview( const catacurses::window &w_disp, const vehicle &veh,
                                    const point_rel_ms &cursor_vp_mount, int &cpart,
                                    const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection = std::nullopt,
-                                   int deck = 0 );
+                                   int deck = 0, bool coarse = false );
         std::optional<point_rel_ms> vehicle_preview_click_delta(
-            const catacurses::window &w_disp, const vehicle &veh, const point &coord_px );
+            const catacurses::window &w_disp, const vehicle &veh, const point &coord_px,
+            bool coarse = false );
         static SDL_Rect vehicle_preview_selection_rect( const point_rel_ms &first,
                 const point_rel_ms &second, const point_rel_ms &cursor_vp_mount,
                 const point &center_px, const point &tile_size );
@@ -339,7 +340,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
             const catacurses::window &w_disp, const vehicle &veh,
             const point_rel_ms &cursor_vp_mount, int &cpart,
             const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection, int deck,
-            const point &win_px_beg, const point &win_px_size );
+            const point &win_px_beg, const point &win_px_size, bool coarse );
         bool defer_or_offset_subtile_critter( const map &here, const tripoint_bub_ms &p,
                                               lit_level ll, int height_3d,
                                               const std::array<bool, 5> &invisible, point &off );
