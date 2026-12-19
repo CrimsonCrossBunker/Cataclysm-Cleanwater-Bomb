@@ -3,6 +3,7 @@
 #define CATA_SRC_UI_H
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <initializer_list>
 #include <map>
@@ -56,6 +57,31 @@ inline ImVec2 uilist_menu_size_for_available_region( const ImVec2 &available_siz
 {
     return ImVec2( std::max( 1.0F, available_size.x - extra_space_left - extra_space_right ),
                    std::max( 1.0F, available_size.y ) );
+}
+
+// Compute the widest inner content area allowed within 90% of the viewport width.
+// Returns 0 when viewport_width is non-positive (no clamp).
+inline float uilist_max_content_width( const float viewport_width, const float extra_space_left,
+                                       const float extra_space_right, const float window_padding_x,
+                                       const float window_border )
+{
+    if( viewport_width <= 0.0F ) {
+        return 0.0F;
+    }
+    const float viewport_limit = 0.9F * viewport_width;
+    return std::max( 0.0F, viewport_limit - extra_space_left - extra_space_right -
+                     window_padding_x - window_border );
+}
+
+// Convert a pixel wrap width to a character count matching cataimgui::draw_colored_text.
+// Returns 0 when wrap_width is non-positive (unwrapped).
+inline int uilist_wrap_chars_per_line( const float wrap_width, const float space_width )
+{
+    if( wrap_width <= 0.0F ) {
+        return 0;
+    }
+    const float cell_width = std::max( 1.0F, std::floor( space_width ) );
+    return std::max( 1, static_cast<int>( wrap_width / cell_width ) );
 }
 
 /**

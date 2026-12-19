@@ -1094,6 +1094,7 @@
     <ClCompile Include="..\src\legacy_frontends\menus\ui_profile.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\ui_style_picker.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\uilist.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\uilist_layout.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\veh_appliance_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\veh_interact_display.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\veh_interact_install.cpp" />

@@ -49,7 +49,7 @@ void uilist_impl::draw_controls()
     }
 #endif
     if( !parent.text.empty() ) {
-        cataimgui::draw_colored_text( parent.text );
+        cataimgui::draw_colored_text( parent.text, std::max( 0.0F, ImGui::GetContentRegionAvail().x ) );
         ImGui::Separator();
     }
 
@@ -210,7 +210,7 @@ void uilist_impl::draw_controls()
         } else {
             description = parent.entries[parent.previewing].desc;
         }
-        cataimgui::draw_colored_text( description );
+        cataimgui::draw_colored_text( description, std::max( 0.0F, ImGui::GetContentRegionAvail().x ) );
     }
 }
 
@@ -614,172 +614,6 @@ void uilist::inputfilter()
     }
     filterlist();
     filter_popup.reset();
-}
-
-static ImVec2 calc_size( std::string_view line )
-{
-    return ImGui::CalcTextSize( remove_color_tags( line ).c_str() );
-}
-
-void uilist::calc_data()
-{
-    ImGuiStyle s = ImGui::GetStyle();
-    const float frame_padding_y = s.FramePadding.y * 2.0;
-    const float window_border = s.WindowBorderSize * 2.0;
-    const float window_padding_x = s.WindowPadding.x * 2.0;
-    const float main_view_max_y = 0.9 * ImGui::GetMainViewport()->Size.y;
-    const float item_double_spacing_y = s.ItemSpacing.y * 2.0;
-
-    std::vector<int> autoassign;
-    for( size_t i = 0; i < entries.size(); i++ ) {
-        if( entries[ i ].enabled ) {
-            if( !entries[i].hotkey.has_value() ) {
-                autoassign.emplace_back( static_cast<int>( i ) );
-            } else if( entries[i].hotkey.value() != input_event() ) {
-                keymap[entries[i].hotkey.value()] = i;
-            }
-            if( entries[ i ].retval == -1 ) {
-                entries[ i ].retval = i;
-            }
-        }
-        if( entries[ i ].text_color == c_red_red ) {
-            entries[ i ].text_color = text_color;
-        }
-    }
-    input_context ctxt = create_main_input_context();
-    const hotkey_queue &hotkeys = hotkey_queue::alpha_digits();
-    input_event hotkey = ctxt.first_unassigned_hotkey( hotkeys );
-    for( auto it = autoassign.begin(); it != autoassign.end() &&
-         hotkey != input_event(); ++it ) {
-        bool assigned = false;
-        do {
-            if( keymap.count( hotkey ) == 0 ) {
-                entries[*it].hotkey = hotkey;
-                keymap[hotkey] = *it;
-                assigned = true;
-            }
-            hotkey = ctxt.next_unassigned_hotkey( hotkeys, hotkey );
-        } while( !assigned && hotkey != input_event() );
-    }
-
-    vmax = entries.size();
-
-    ImVec2 title_size = ImVec2();
-    bool has_titlebar = !title.empty();
-    if( has_titlebar ) {
-        title_size = calc_size( title );
-        float expected_num_lines = title_size.y / ImGui::GetTextLineHeight();
-        title_size.y += ( s.ItemSpacing.y * expected_num_lines ) + item_double_spacing_y;
-    }
-
-    ImVec2 text_size = ImVec2();
-    if( !text.empty() ) {
-        text_size = calc_size( text );
-        float expected_num_lines = text_size.y / ImGui::GetTextLineHeight();
-        text_size.y += ( s.ItemSpacing.y * expected_num_lines ) + item_double_spacing_y;
-    }
-
-    ImVec2 tabs_size = ImVec2();
-    if( !categories.empty() ) {
-        tabs_size.y = ImGui::GetTextLineHeightWithSpacing() + frame_padding_y;
-    }
-
-    ImVec2 desc_size = ImVec2();
-    if( desc_enabled ) {
-        desc_size = calc_size( footer_text );
-        for( const uilist_entry &ent : entries ) {
-            if( !ent.desc.empty() ) {
-                ImVec2 entry_size = calc_size( ent.desc );
-                desc_size.x = std::max( desc_size.x, entry_size.x );
-                desc_size.y = std::max( desc_size.y, entry_size.y );
-            }
-        }
-        if( desc_size.y <= 0.0 ) {
-            desc_enabled = false;
-        }
-        float expected_num_lines = desc_size.y / ImGui::GetTextLineHeight();
-        desc_size.y += ( s.ItemSpacing.y * expected_num_lines ) + item_double_spacing_y;
-    }
-    float additional_height = title_size.y + text_size.y + desc_size.y + tabs_size.y +
-                              window_border + frame_padding_y;
-
-    if( vmax * ImGui::GetTextLineHeightWithSpacing() + additional_height >
-        main_view_max_y ) {
-        vmax = floorf( ( main_view_max_y - additional_height +
-                         frame_padding_y ) /
-                       ImGui::GetTextLineHeightWithSpacing() );
-    }
-
-    float padding = 2.0f * s.CellPadding.x;
-    calculated_hotkey_width = 0.0;
-    calculated_label_width = 0.0;
-    calculated_secondary_width = 0.0;
-    for( const uilist_entry &entry : entries ) {
-        if( entry.hotkey.has_value() ) {
-            calculated_hotkey_width = std::max( calculated_hotkey_width,
-                                                calc_size( entry.hotkey.value().short_description() ).x );
-        }
-        calculated_label_width = std::max( calculated_label_width, calc_size( entry.txt ).x );
-        calculated_secondary_width = std::max( calculated_secondary_width,
-                                               calc_size( entry.ctxt ).x );
-    }
-    calculated_menu_size = { 0.0, 0.0 };
-    calculated_menu_size.x += calculated_hotkey_width + padding;
-    calculated_menu_size.x += calculated_label_width + padding;
-    calculated_menu_size.x += calculated_secondary_width + padding;
-
-    if( !categories.empty() && size_to_all_categories ) {
-        float category_total_width = s.ItemInnerSpacing.x * ( categories.size() - 1 );
-        for( const std::pair<std::string, std::string> &category_text : categories ) {
-            category_total_width += ImGui::TabItemCalcSize( category_text.second.c_str(), false ).x;
-        }
-        calculated_menu_size.x = std::max( calculated_menu_size.x, category_total_width );
-    }
-
-    float max_avail_height = main_view_max_y;
-    if( desired_bounds.has_value() ) {
-        float desired_height = desired_bounds.value().h;
-        if( desired_height != -1 ) {
-            max_avail_height = std::min( max_avail_height, desired_height );
-        }
-    }
-    calculated_menu_size.y = std::min(
-                                 max_avail_height - additional_height,
-                                 vmax * ImGui::GetTextLineHeightWithSpacing() ) + frame_padding_y;
-
-    extra_space_left = 0.0;
-    extra_space_right = 0.0;
-    if( callback != nullptr ) {
-        extra_space_left = callback->desired_extra_space_left( ) + s.FramePadding.x;
-        extra_space_right = callback->desired_extra_space_right( ) + s.FramePadding.x;
-    }
-
-    float longest_line_width = std::max( { title_size.x, text_size.x,
-                                           calculated_menu_size.x, desc_size.x } );
-    calculated_bounds.w = extra_space_left + extra_space_right + longest_line_width
-                          + window_padding_x + window_border;
-    calculated_bounds.h = calculated_menu_size.y + additional_height;
-
-    if( desired_bounds.has_value() ) {
-        cataimgui::bounds b = desired_bounds.value();
-        bool h_neg = b.h < 0.0f;
-        bool w_neg = b.w < 0.0f;
-        bool both_neg = h_neg && w_neg;
-        if( !both_neg ) {
-            if( h_neg ) {
-                desired_bounds->h = calculated_bounds.h;
-            }
-            if( w_neg ) {
-                desired_bounds->w = calculated_bounds.w;
-            }
-        }
-    }
-
-    if( longest_line_width > calculated_menu_size.x ) {
-        calculated_menu_size.x = longest_line_width;
-        calculated_label_width = calculated_menu_size.x - calculated_hotkey_width - padding -
-                                 calculated_secondary_width - padding - padding;
-    }
 }
 
 void uilist::setup()
