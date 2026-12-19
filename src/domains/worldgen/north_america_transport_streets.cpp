@@ -303,6 +303,8 @@ void set_road_link( std::vector<road_cell> &roads, int width, int height, point 
         cell.street = std::max( cell.street, street );
         if( street == urban_road::arterial ) {
             cell.arterial_connections = om_lines::set_segment( cell.arterial_connections, direction );
+        } else if( street == urban_road::collector ) {
+            cell.collector_connections = om_lines::set_segment( cell.collector_connections, direction );
         }
     }
 }

@@ -109,136 +109,8 @@ bool is_paved_surface( ter_id ground )
            ground == ter_t_atlas_pavement_white || ground == ter_t_zebra;
 }
 
-std::size_t service_lane_links( const mapgendata &dat )
-{
-    const oter_id &road = dat.terrain_type();
-    if( road->get_type_id() != oter_type_road ) {
-        return 0;
-    }
-    const std::size_t links = road->get_line();
-    std::size_t lanes = 0;
-    for( const om_direction::type dir : om_direction::all ) {
-        if( !om_lines::has_segment( links, dir ) ) {
-            continue;
-        }
-        const oter_id &neighbor = road_neighbor( dat, dir );
-        if( neighbor->get_type_id() == oter_type_atlas_service_lane &&
-            neighbor->get_rotation() % 2 == static_cast<int>( dir ) % 2 ) {
-            lanes = om_lines::set_segment( lanes, dir );
-        }
-    }
-    return ( links & ~lanes ) != 0 ? lanes : 0;
-}
-
 namespace
 {
-
-// The central six squares match the atlas_service_lane mapgen.
-constexpr int service_lane_half_width = 3;
-constexpr int service_lane_sidewalk_width = 2;
-
-point_bub_ms service_lane_mouth_cell( point outward, int across, int depth )
-{
-    return point_bub_ms( boundary_local( outward, across, depth ) );
-}
-
-bool lane_has_sidewalks( point_abs_omt pos, bool vertical )
-{
-    // Use the coordinate across the lane so adjoining tiles agree on the treatment.
-    const auto across = static_cast<std::uint32_t>( vertical ? pos.x() : pos.y() );
-    return street_hash( across ^ ( vertical ? 0x73F0425BU : 0xE45AE83FU ) ) % 2 == 0;
-}
-
-bool service_lane_continues( const mapgendata &dat, om_direction::type dir )
-{
-    const oter_id &next = road_neighbor( dat, dir );
-    if( next->get_type_id() == oter_type_atlas_service_lane ) {
-        return next->get_rotation() % 2 == static_cast<int>( dir ) % 2;
-    }
-    return next->get_type_id() == oter_type_road &&
-           om_lines::has_segment( next->get_line(), om_direction::opposite( dir ) );
-}
-
-void paint_lane_verges( mapgendata &dat )
-{
-    const bool vertical = dat.terrain_type()->get_rotation() % 2 == 0;
-    const bool sidewalks = lane_has_sidewalks( dat.pos().xy(), vertical );
-    const auto before = vertical ? om_direction::type::north : om_direction::type::west;
-    constexpr int end_setback = 4;
-    const int begin = service_lane_continues( dat, before ) ? 0 : end_setback;
-    const int end = service_lane_continues( dat, om_direction::opposite( before ) ) ?
-                    road_span : road_span - end_setback;
-    constexpr int pavement_start = SEEX - service_lane_half_width;
-    constexpr int pavement_end = SEEX + service_lane_half_width;
-    const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
-    const int along_origin = vertical ? origin.y() : origin.x();
-    const ter_id tree = sidewalks ? street_tree_at( dat.pos().xy() ) : ter_id();
-    const auto place = [&]( int across, int along, ter_id terrain ) {
-        dat.m.ter_set( vertical ? point_bub_ms( across, along ) : point_bub_ms( along, across ),
-                       terrain );
-    };
-    for( int along = 0; along < road_span; ++along ) {
-        if( along < begin || along >= end ) {
-            for( int across = pavement_start; across < pavement_end; ++across ) {
-                place( across, along, ter_t_grass.id() );
-            }
-        } else if( sidewalks ) {
-            // Front paths in residential templates reach the property line.
-            for( int offset = 0; offset < service_lane_sidewalk_width; ++offset ) {
-                place( offset, along, ter_t_sidewalk.id() );
-                place( road_span - 1 - offset, along, ter_t_sidewalk.id() );
-            }
-            if( tree != ter_str_id::NULL_ID().id() ) {
-                const int slot = modulo( along_origin + along, 16 );
-                if( slot == 4 || slot == 12 ) {
-                    place( slot == 4 ? pavement_start - 3 : pavement_end + 2, along, tree );
-                }
-            }
-        }
-    }
-}
-
-int service_lane_approach_depth( const mapgendata &dat, point outward, int across, bool sidewalk )
-{
-    for( int depth = 0; depth < road_span / 2; ++depth ) {
-        const ter_id ground = dat.m.ter( service_lane_mouth_cell( outward, across, depth ) );
-        if( ground == ter_t_pavement || ground == ter_t_pavement_y ||
-            ground == ter_t_atlas_pavement_white || ground == ter_t_zebra ) {
-            return sidewalk ? 0 : depth;
-        }
-        if( ground == ter_t_sidewalk && sidewalk ) {
-            return depth;
-        }
-        if( ground != ter_t_sidewalk && !ground->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
-            break;
-        }
-    }
-    return 0;
-}
-
-void paint_service_lane_mouth( mapgendata &dat, point outward )
-{
-    const bool sidewalks = lane_has_sidewalks( dat.pos().xy() + outward, outward.x == 0 );
-    constexpr int pavement_start = SEEX - service_lane_half_width;
-    constexpr int pavement_end = SEEX + service_lane_half_width;
-    for( int across = 0; across < road_span; ++across ) {
-        const bool sidewalk = across < pavement_start || across >= pavement_end;
-        const bool at_curb = across == pavement_start - 1 || across == pavement_end;
-        const bool at_sidewalk = sidewalks && ( across < service_lane_sidewalk_width ||
-                                 across >= road_span - service_lane_sidewalk_width );
-        if( sidewalk && !at_curb && !at_sidewalk ) {
-            continue;
-        }
-        const int length = service_lane_approach_depth( dat, outward, across, sidewalk );
-        for( int depth = 0; depth < length; ++depth ) {
-            const point_bub_ms pos = service_lane_mouth_cell( outward, across, depth );
-            dat.m.ter_set( pos, ( sidewalk ? ter_t_sidewalk : ter_t_pavement ).id() );
-            if( !sidewalk && dat.m.has_furn( pos ) ) {
-                dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
-            }
-        }
-    }
-}
 
 int taper_width( int edge, int interior, int distance, int length )
 {
@@ -496,22 +368,6 @@ bool draw_atlas_road_bridge( mapgendata &dat )
     return true;
 }
 } // namespace
-
-void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links )
-{
-    for( const om_direction::type dir : om_direction::all ) {
-        if( om_lines::has_segment( lane_links, dir ) ) {
-            paint_service_lane_mouth( dat, om_direction::displace( dir ).raw() );
-        }
-    }
-}
-
-void paint_service_lane_edges( mapgendata &dat )
-{
-    if( dat.terrain_type()->get_type_id() == oter_type_atlas_service_lane ) {
-        paint_lane_verges( dat );
-    }
-}
 
 namespace
 {

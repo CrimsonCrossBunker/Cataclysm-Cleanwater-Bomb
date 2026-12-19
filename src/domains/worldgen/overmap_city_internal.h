@@ -84,6 +84,12 @@ overmap_special_id pick_atlas_house( const ccb::sim::WorldRuntime *world,
 const urban_buildings &buildings_for( urban_zone zone );
 int regional_park_per_mille( const north_america::place &owner, point_abs_omt pos );
 
+void place_atlas_service_lanes( overmap &om, const point_abs_omt &origin,
+                                const std::vector<const north_america::place *> &owners,
+                                const std::vector<atlas_lot> &fronts,
+                                const std::vector<atlas_lot> &lane_housing,
+                                std::vector<unsigned char> &blocked_roads );
+
 void populate_atlas_neighborhood_lots(
     overmap &om, const region_settings_city &city_spec, const point_abs_omt &origin,
     bool mapped_highways,

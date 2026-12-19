@@ -149,6 +149,8 @@ std::size_t resolve_placed_local_links( const ccb::sim::WorldRuntime *const worl
     const oter_type_str_id type = terrain->get_type_id();
     if( type == oter_type_road || type == oter_type_atlas_road_bridge ) {
         links = terrain->get_line() & ~cell.arterial_connections;
+        // Service lanes join the curb rather than forming road-center arms.
+        links = without_service_lane_links( *omb, tripoint_abs_omt( tile, 0 ), links );
         if( !is_viaduct_underpass( world, tile, terrain ) ) {
             links &= ~cell.mapped_wide_connections;
         }

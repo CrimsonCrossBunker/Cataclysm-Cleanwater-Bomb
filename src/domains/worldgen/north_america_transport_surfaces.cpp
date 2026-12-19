@@ -393,7 +393,6 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
                                     bridge_grades ? &*bridge_grades : nullptr, 0 );
     const int paint_stripe = static_cast<int>( mark.stripe_distance );
     ter_id pavement = crossing == crosswalk_tile::zebra ? ter_t_zebra.id() :
-                      crossing == crosswalk_tile::stop_line ? ter_t_atlas_pavement_white.id() :
                       crossing != crosswalk_tile::none ? ter_t_pavement.id() :
                       highway_lane_surface( sample.lanes, paint_stripe, dashed,
                                             sample.controlled_access, false, sample.half_width,
@@ -682,6 +681,7 @@ void place_wide_highway_surface( mapgendata &dat )
         return;
     }
     const std::size_t lane_links = transport_detail::service_lane_links( dat );
+    transport_detail::filter_local_road_controls( dat, lane_links );
     paint_highway_surface( dat, lane_links );
     if( lane_links != 0 ) {
         transport_detail::paint_service_lane_mouths( dat, lane_links );
