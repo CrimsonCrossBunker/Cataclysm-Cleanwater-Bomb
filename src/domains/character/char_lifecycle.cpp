@@ -90,7 +90,7 @@ int ccb::domains::character::count_queued_effects( const Character &char_self,
 {
     return std::count_if( char_self.metabolism().queued_effects.begin(),
                           char_self.metabolism().queued_effects.end(),
-                          [&effect]( const delayed_effect & entry ) {
+    [&effect]( const delayed_effect & entry ) {
         return entry.effect == effect;
     } );
 }
@@ -155,7 +155,7 @@ void ccb::domains::character::process_turn_tasks( Character &char_self )
     }
     char_self.metabolism().queued_effects = std::move( pending_effects );
     std::stable_sort( due_effects.begin(), due_effects.end(),
-                      []( const delayed_effect & lhs, const delayed_effect & rhs ) {
+    []( const delayed_effect & lhs, const delayed_effect & rhs ) {
         return lhs.due < rhs.due;
     } );
     for( const delayed_effect &entry : due_effects ) {
@@ -228,7 +228,7 @@ int ccb::domains::character::swim_speed( const Character &char_self )
         }
     }
     const body_part_set usable = ccb::domains::character::exclusive_flag_coverage( char_self,
-        flag_ALLOWS_NATURAL_ATTACKS );
+                                 flag_ALLOWS_NATURAL_ATTACKS );
     float hand_bonus_mult = ( usable.test( body_part_hand_l ) ? 0.5f : 0.0f ) +
                             ( usable.test( body_part_hand_r ) ? 0.5f : 0.0f );
 
@@ -268,7 +268,7 @@ int ccb::domains::character::swim_speed( const Character &char_self )
     /** @EFFECT_SWIMMING increases swim speed */
     ret *= ccb::domains::character::get_modifier( char_self,  character_modifier_swim_mod );
     ret += char_self.inventory_state().worn.swim_modifier( round( char_self.get_skill_level(
-            skill_swimming ) ) );
+                skill_swimming ) ) );
     /** @EFFECT_STR increases swim speed */
 
     /** @EFFECT_DEX increases swim speed */
@@ -483,9 +483,9 @@ void apply_reset_stats_dodge_modifiers( Character &who )
 void Character::reset_stats()
 {
     for( const ccb::sim::StatId stat : {
-        ccb::sim::StatId::str, ccb::sim::StatId::dex,
-        ccb::sim::StatId::per, ccb::sim::StatId::intel
-    } ) {
+             ccb::sim::StatId::str, ccb::sim::StatId::dex,
+             ccb::sim::StatId::per, ccb::sim::StatId::intel
+         } ) {
         body_state_.stat_modifiers.remove_sources_by_prefix( stat, "reset_stats:" );
     }
 
@@ -529,7 +529,7 @@ void Character::reset_stats()
     const ccb::sim::WorldRuntime *const rt = world();
     if( ccb::sim::scripting::domain_script_port( rt ).has_native_hook( "on_character_reset_stats" ) ) {
         ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook(
-            "on_character_reset_stats", {
+        "on_character_reset_stats", {
             { "character", static_cast<const Character *>( this ) }
         } );
     }
