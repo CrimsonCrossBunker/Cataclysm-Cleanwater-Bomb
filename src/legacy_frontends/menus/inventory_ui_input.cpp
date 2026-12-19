@@ -250,8 +250,8 @@ inventory_input inventory_selector::process_input( const std::string &action, in
 
     if( ( res.action == "SELECT" || res.action == "COORDINATE" || res.action == "MOUSE_MOVE" ||
           res.action == "CLICK_AND_DRAG" ) &&
-        resolve_coordinate_entry( res, w_inv, ctxt, [this]( const point & pt ) {
-        return find_entry_by_coordinate( pt );
+    resolve_coordinate_entry( res, w_inv, ctxt, [this]( const point & pt ) {
+    return find_entry_by_coordinate( pt );
     } ) ) {
         return res;
     }
@@ -398,7 +398,7 @@ std::vector<inventory_column *> inventory_selector::get_visible_columns() const
 {
     std::vector<inventory_column *> res( columns.size() );
     const auto iter = std::copy_if( columns.begin(), columns.end(), res.begin(),
-                                    []( const inventory_column * e ) {
+    []( const inventory_column * e ) {
         return e->visible();
     } );
     res.resize( std::distance( res.begin(), iter ) );
@@ -434,7 +434,7 @@ void inventory_selector::toggle_skip_unselectable()
 size_t inventory_selector::get_columns_width( const std::vector<inventory_column *> &columns ) const
 {
     return std::accumulate( columns.begin(), columns.end(), static_cast< size_t >( 0 ),
-                            []( const size_t &lhs, const inventory_column * column ) {
+    []( const size_t &lhs, const inventory_column * column ) {
         return lhs + column->get_width();
     } );
 }
@@ -677,20 +677,20 @@ item_location inventory_pick_selector::execute()
             wear_highlighted();
         } else if( input.entry != nullptr ) {
             if( const std::optional<item_location> picked = handle_pick_entry_input(
-                    *this, input, u, drag_enabled, dragActive, startDragItem,
-                    [this]() {
-                clear_items();
+                        *this, input, u, drag_enabled, dragActive, startDragItem,
+            [this]() {
+            clear_items();
             },
-                    [this]( Character & ch ) {
+            [this]( Character & ch ) {
                 add_character_items( ch );
             },
-                    [this]( item * a, item * b ) {
+            [this]( item * a, item * b ) {
                 return drag_drop_item( a, b );
             },
-                    [this]( const item_location & loc ) {
+            [this]( const item_location & loc ) {
                 return highlight( loc );
             },
-                    [this]( const inventory_input & in ) {
+            [this]( const inventory_input & in ) {
                 on_input( in );
             } ) ) {
                 return *picked;
