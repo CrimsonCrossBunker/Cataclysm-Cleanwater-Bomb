@@ -152,11 +152,10 @@ std::optional<veh_interact::service_selection> veh_interact::do_vehicle_service_
         const int description_scroll_lines = catacurses::getmaxy( w_parts ) - 4;
         const std::string action = main_context.handle_input();
         msg.reset();
-        if( const std::optional<tripoint_rel_ms> vec = main_context.get_direction_rel_ms( action ) ) {
-            move_cursor( here, vec->xy() );
-        } else if( action == "SELECT" ) {
-            handle_preview_click( here );
-        } else if( action == "QUIT" ) {
+        if( handle_preview_input( here, action ) ) {
+            continue;
+        }
+        if( action == "QUIT" ) {
             return std::nullopt;
         } else if( action == "OVERVIEW_DOWN" ) {
             move_overview_line( 1 );
@@ -216,11 +215,10 @@ std::optional<veh_interact::service_selection> veh_interact::do_service_batch_in
         calc_overview( here );
         ui_manager::redraw();
         const std::string action = main_context.handle_input();
-        if( const std::optional<tripoint_rel_ms> vec = main_context.get_direction_rel_ms( action ) ) {
-            move_cursor( here, vec->xy() );
-        } else if( action == "SELECT" ) {
-            handle_preview_click( here );
-        } else if( action == "VEHICLE_DECK_UP" || action == "VEHICLE_DECK_DOWN" ) {
+        if( handle_preview_input( here, action ) ) {
+            continue;
+        }
+        if( action == "VEHICLE_DECK_UP" || action == "VEHICLE_DECK_DOWN" ) {
             const int previous_level = cursor_level;
             change_deck( here, action == "VEHICLE_DECK_UP" ? 1 : -1 );
             if( cursor_level != previous_level ) {
@@ -287,11 +285,10 @@ std::optional<int> veh_interact::do_part_selection_loop( map &here )
         const int description_scroll_lines = catacurses::getmaxy( w_parts ) - 4;
         const std::string action = main_context.handle_input();
         msg.reset();
-        if( const std::optional<tripoint_rel_ms> vec = main_context.get_direction_rel_ms( action ) ) {
-            move_cursor( here, vec->xy() );
-        } else if( action == "SELECT" ) {
-            handle_preview_click( here );
-        } else if( action == "VEHICLE_DECK_UP" || action == "VEHICLE_DECK_DOWN" ) {
+        if( handle_preview_input( here, action ) ) {
+            continue;
+        }
+        if( action == "VEHICLE_DECK_UP" || action == "VEHICLE_DECK_DOWN" ) {
             change_deck( here, action == "VEHICLE_DECK_UP" ? 1 : -1 );
         } else if( action == "CONFIRM" ) {
             if( const std::optional<int> selected = select_part_at_cursor( here ) ) {

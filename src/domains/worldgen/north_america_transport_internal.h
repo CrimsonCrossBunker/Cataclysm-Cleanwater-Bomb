@@ -25,6 +25,7 @@
 #include "domains/worldgen/overmap_structures.h"
 
 class mapgendata;
+class overmapbuffer;
 
 namespace ccb::sim
 {
@@ -36,6 +37,7 @@ namespace north_america::transport_detail
 
 inline constexpr int bucket_width = 256;
 inline constexpr int road_span = 2 * SEEX;
+inline constexpr int service_lane_half_width = 3;
 inline constexpr int wide_highway_halo = 4;
 inline constexpr int highway_shoulder = 2;
 inline constexpr double embankment_skirt_width = 16.0;
@@ -266,7 +268,9 @@ struct embankment_sample {
     double lift_offset() const;
 };
 
-enum class crosswalk_tile : unsigned char { none, asphalt, stop_line, zebra, junction };
+enum class crosswalk_tile : unsigned char { none, junction, asphalt, yellow_line, stop_line, zebra, stop_sign, signal };
+
+using junction_markings = std::array<crosswalk_tile, road_span * road_span>;
 
 struct crossing_arm {
     std::vector<point> path;
@@ -324,7 +328,18 @@ void visit_all_roads( const std::function<void( const road_segment & )> &visit )
 wide_route mapped_route_from_segment( const road_segment &road );
 double highway_tile_distance( const wide_route &route, const highway_stroke &stroke, point tile );
 const oter_id &road_neighbor( const mapgendata &dat, om_direction::type direction );
+bool is_service_lane_link( const oter_id &lane, om_direction::type direction );
+std::size_t without_service_lane_links( overmapbuffer &omb, const tripoint_abs_omt &omt,
+                                        std::size_t links );
 std::size_t service_lane_links( const mapgendata &dat );
+bool is_junction_road( const oter_id &terrain );
+std::size_t road_links_at( const oter_id &terrain );
+bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt );
+junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
+                                       overmapbuffer &omb, const tripoint_abs_omt &omt,
+                                       bool mapped, bool arterials );
+void filter_local_road_controls( mapgendata &dat, std::size_t lane_links );
+void paint_junction_controls( mapgendata &dat );
 void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links );
 void paint_service_lane_edges( mapgendata &dat );
 point boundary_local( point outward, int across, int depth );
@@ -418,8 +433,6 @@ bool draw_wide_bridge( mapgendata &dat );
 void draw_bridge_water( mapgendata &dat );
 void draw_curve_support( mapgendata &dat, const oter_id &deck );
 void draw_raised_deck( mapgendata &dat );
-std::array<crosswalk_tile, road_span *road_span> wide_urban_crosswalks(
-    const ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omt, bool mapped, bool arterials );
 marking_adjustment resolve_corridor_markings( const std::vector<active_corridor> &corridors,
         std::size_t chosen_idx, point absolute, const route_projection &chosen_proj,
         const wide_bridge_query *bridges, int zlevel );

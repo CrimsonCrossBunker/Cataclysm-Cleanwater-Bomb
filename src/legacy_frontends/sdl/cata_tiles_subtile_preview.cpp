@@ -46,10 +46,12 @@ void draw_subtile_preview_overlays(
     const SDL_Renderer_Ptr &renderer, const GeometryRenderer_Ptr &geometry,
     const vehicle &veh, const point_rel_ms &cursor_vp_mount, const int cpart,
     const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection,
-    const point &center_px, const int tile_width, const int tile_height )
+    const point &center_px, const int tile_width, const int tile_height,
+    const int mounts_per_tile, bool coarse )
 {
     if( selection ) {
-        const point sel_cell( std::max( 1, tile_width / 4 ), std::max( 1, tile_height / 4 ) );
+        const point sel_cell( std::max( 1, tile_width / mounts_per_tile ),
+                              std::max( 1, tile_height / mounts_per_tile ) );
         const point sel_origin = center_px + point( tile_width / 2, tile_height / 2 ) - sel_cell / 2;
         const SDL_Rect area = cata_tiles::vehicle_preview_selection_rect(
                                   selection->first, selection->second, cursor_vp_mount,
@@ -70,8 +72,8 @@ void draw_subtile_preview_overlays(
         RenderDrawRect( renderer, &area );
     }
 
-    const int cell_w = std::max( 4, tile_width / 4 );
-    const int cell_h = std::max( 4, tile_height / 4 );
+    const int cell_w = coarse ? tile_width : std::max( 4, tile_width / mounts_per_tile );
+    const int cell_h = coarse ? tile_height : std::max( 4, tile_height / mounts_per_tile );
     const point ctr = center_px + point( tile_width / 2, tile_height / 2 );
     const SDL_Rect cell_rect{ ctr.x - cell_w / 2, ctr.y - cell_h / 2, cell_w, cell_h };
     SDL_BlendMode saved_blend = SDL_BLENDMODE_NONE;
@@ -84,7 +86,7 @@ void draw_subtile_preview_overlays(
         SetRenderDrawColor( renderer, saved_color.r, saved_color.g, saved_color.b, saved_color.a );
     } );
     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
-    if( cpart >= 0 && cpart < veh.part_count() ) {
+    if( !coarse && cpart >= 0 && cpart < veh.part_count() ) {
         const point esz = veh.effective_sub_size( veh.part( cpart ) );
         const int fp_w = std::max( cell_w, esz.y * cell_w );
         const int fp_h = std::max( cell_h, esz.x * cell_h );
@@ -124,14 +126,14 @@ void sort_preview_items( std::vector<preview_subtile_item> &items )
 }
 
 preview_subtile_item make_preview_item( const vehicle &veh, const int part_idx,
-                                        const point_rel_ms &q_sub, const bool use_tint )
+                                        const point_rel_ms &q_sub, const bool use_tint,
+                                        const int mounts_per_tile )
 {
-    constexpr int subtile_step = 4; // 1 mount step = 1/8 tile = tw / 4 px at zoomed preview
     const vehicle_part &vp = veh.part( part_idx );
     const vpart_info &vpi = vp.info();
-    const point cell( divide_round_down( q_sub.x(), subtile_step ),
-                      divide_round_down( q_sub.y(), subtile_step ) );
-    const point remainder = q_sub.raw() - cell * subtile_step;
+    const point cell( divide_round_down( q_sub.x(), mounts_per_tile ),
+                      divide_round_down( q_sub.y(), mounts_per_tile ) );
+    const point remainder = q_sub.raw() - cell * mounts_per_tile;
     const units::angle orientation = vpi.has_flag( "SELECTABLE_ORIENTATION" ) ?
                                      vp.direction : 0_degrees;
     const point eff_sz = vpi.has_flag( "SELECTABLE_ORIENTATION" ) ? vpi.sub_size :
@@ -145,11 +147,12 @@ preview_subtile_item make_preview_item( const vehicle &veh, const int part_idx,
     entry.z_order = vpi.has_flag( VPFLAG_LIGHT ) ? std::max( vpi.location->z_order, 6 ) :
                     vpi.location->z_order;
     entry.exact_angle_deg = units::to_degrees( orientation );
-    entry.offset_x = static_cast<float>( remainder.x ) / static_cast<float>( subtile_step );
-    entry.offset_y = static_cast<float>( remainder.y ) / static_cast<float>( subtile_step );
+    const float mount_width = 1.0f / mounts_per_tile;
+    entry.offset_x = remainder.x * mount_width;
+    entry.offset_y = remainder.y * mount_width;
     entry.sort_y = static_cast<float>( q_sub.y() );
-    entry.scale_x = std::clamp( static_cast<float>( eff_sz.y ) / 4.0f, 0.25f, 2.5f );
-    entry.scale_y = std::clamp( static_cast<float>( eff_sz.x ) / 4.0f, 0.25f, 2.5f );
+    entry.scale_x = std::clamp( eff_sz.y, 1, 10 ) * mount_width;
+    entry.scale_y = std::clamp( eff_sz.x, 1, 10 ) * mount_width;
     entry.is_roof = vpi.location->z_order >= vpart_location_on_roof->z_order;
     entry.has_cargo = vpi.has_flag( VPFLAG_CARGO ) && !veh.get_items( vp ).empty() &&
                       ( !vpi.has_flag( "ENGINE_HOOD" ) || vp.open || vp.is_broken() );
@@ -170,7 +173,7 @@ preview_subtile_item make_preview_item( const vehicle &veh, const int part_idx,
 } // namespace
 
 std::optional<point_rel_ms> cata_tiles::vehicle_preview_click_delta(
-    const catacurses::window &w_disp, const vehicle &veh, const point &coord_px )
+    const catacurses::window &w_disp, const vehicle &veh, const point &coord_px, bool coarse )
 {
     if( is_isometric() ) {
         return std::nullopt;
@@ -186,27 +189,29 @@ std::optional<point_rel_ms> cata_tiles::vehicle_preview_click_delta(
     on_out_of_scope restore_scale( [this, saved_zoom]() {
         set_draw_scale( saved_zoom );
     } );
-    set_draw_scale( veh.is_subtile() ? 24 : 16 );
-    const point step_px = veh.is_subtile()
+    const bool fine = veh.is_subtile() && !coarse;
+    set_draw_scale( fine ? 24 : 16 );
+    const point step_px = fine
                           ? point( std::max( 1, tile_width / 4 ), std::max( 1, tile_height / 4 ) )
                           : point( std::max( 1, tile_width ), std::max( 1, tile_height ) );
     const point win_center = win_px_beg + win_px_size / 2;
     const point diff = coord_px - win_center;
     return point_rel_ms(
                divide_round_down( diff.x + step_px.x / 2, step_px.x ),
-               divide_round_down( diff.y + step_px.y / 2, step_px.y ) );
+               divide_round_down( diff.y + step_px.y / 2, step_px.y ) ) *
+           ( coarse && veh.is_subtile() ? veh.grid_scale : 1 );
 }
 
 bool cata_tiles::draw_subtile_vehicle_preview(
     const catacurses::window &w_disp, const vehicle &veh,
     const point_rel_ms &cursor_vp_mount, int &cpart,
     const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection, const int deck,
-    const point &win_px_beg, const point &win_px_size )
+    const point &win_px_beg, const point &win_px_size, bool coarse )
 {
     ( void )w_disp;
-    // Scale preview up slightly so 0.125m parts are clear in the workshop pane
-    const int subtile_preview_scale = 24;
-    set_draw_scale( subtile_preview_scale );
+    // Magnify the fine preview so individual 0.125 m parts are clear.
+    const int mounts_per_tile = coarse ? veh.grid_scale : 4;
+    set_draw_scale( coarse ? 16 : 24 );
     const point center_px = win_px_beg + ( win_px_size - point( tile_width, tile_height ) ) / 2;
     op = center_px;
 
@@ -232,7 +237,8 @@ bool cata_tiles::draw_subtile_vehicle_preview(
               mount_covered_by_board( veh, deck, vp.mount ) ) ) {
             continue;
         }
-        preview_subtile_item item = make_preview_item( veh, part_idx, q_sub, use_tint );
+        preview_subtile_item item = make_preview_item( veh, part_idx, q_sub, use_tint,
+                                    mounts_per_tile );
         item.z_order = subtile_vpart_z_order( item.entry );
         ( item.entry.is_roof ? roof_items : non_roof_items ).push_back( std::move( item ) );
     }
@@ -283,7 +289,7 @@ bool cata_tiles::draw_subtile_vehicle_preview(
 
     flush_sprite_shader_for_untextured_draw();
     draw_subtile_preview_overlays( renderer, geometry, veh, cursor_vp_mount, cpart, selection,
-                                   center_px, tile_width, tile_height );
+                                   center_px, tile_width, tile_height, mounts_per_tile, coarse );
     return true;
 }
 

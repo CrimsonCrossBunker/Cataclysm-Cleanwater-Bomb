@@ -1,8 +1,11 @@
 #include "domains/worldgen/overmap_internal.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <initializer_list>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -10,12 +13,101 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/worldgen/north_america_ecology.h"
+#include "domains/worldgen/north_america_elevation.h"
+#include "domains/worldgen/regional_climate.h"
 #include "sim/world/world_runtime.h"
 
 namespace
 {
 
 using ccb::internal::overmap_split::allows_atlas_military_base;
+
+bool is_atlas_tower( const overmap_special &special )
+{
+    return special.id == overmap_special_id( "Fungal Tower" ) ||
+           special.id == overmap_special_id( "Mi-Go Scout Tower" );
+}
+
+double special_climate_weight( const ccb::sim::WorldRuntime *world, point_abs_omt center )
+{
+    const point_abs_ms pos = project_to<coords::ms>( center );
+    const bool elevation = north_america::elevation_active( world );
+    const auto climate = regional_climate::at( north_america::location( pos ), elevation );
+    if( !climate ) {
+        return 1.0;
+    }
+    double offset = 0.0;
+    if( elevation && climate->reference_elevation_m ) {
+        offset = north_america::temperature_delta_at_height( north_america::surface_elevation( world, pos ),
+                 *climate->reference_elevation_m );
+    }
+    double coldest_night = climate->months.front().low_c;
+    double hottest_day = climate->months.front().high_c;
+    for( const auto &month : climate->months ) {
+        coldest_night = std::min( coldest_night, month.low_c );
+        hottest_day = std::max( hottest_day, month.high_c );
+    }
+    // Long-term normal temperatures, independent of when the player explores the area.
+    const double winter = std::clamp( ( coldest_night + offset + 36.0 ) / 24.0, 0.10, 1.0 );
+    const double summer = std::clamp( ( hottest_day + offset - 3.0 ) / 16.0, 0.10, 1.0 );
+    const double heat = std::clamp( ( 46.0 - hottest_day - offset ) / 11.0, 0.10, 1.0 );
+    return std::min( { winter, summer, heat } );
+}
+
+double tower_density_weight( point_abs_omt origin )
+{
+    static constexpr double density_weight[] = { 0.18, 0.27, 0.42, 0.60, 0.80, 1.0, 1.0, 1.0 };
+    double density = 0.0;
+    for( const int y : { OMAPY / 6, OMAPY / 2, 5 * OMAPY / 6 } ) {
+        for( const int x : { OMAPX / 6, OMAPX / 2, 5 * OMAPX / 6 } ) {
+            density += density_weight[north_america::population_band( origin + point( x, y ) )];
+        }
+    }
+    return density / 9;
+}
+
+bool limit_atlas_special_slots( const overmap &om, overmap_special_placement &placement, double weight )
+{
+    const overmap_special &special = *placement.special_details;
+    const int maximum = special.get_constraints().occurrences.max;
+    if( special.has_flag( "OVERMAP_UNIQUE" ) ) {
+        // Decline this overmap before drawing from the deck, so the next sector or
+        // overmap cannot make up the shortfall by retrying the rejected placement.
+        if( ccb::sim::random::ratio( om.world(), static_cast<int>( std::lround( weight * 1000 ) ),
+                                    1000 ) ) {
+            return false;
+        }
+        placement.instances_placed = maximum;
+    } else {
+        const int remaining = std::max( 0, maximum - placement.instances_placed );
+        const int expected = static_cast<int>( std::lround( remaining * weight * 1000 ) );
+        const int allowed = expected / 1000 + ccb::sim::random::ratio( om.world(), expected % 1000, 1000 );
+        placement.instances_placed = maximum - allowed;
+    }
+    return true;
+}
+
+struct atlas_special_weights {
+    std::optional<double> climate;
+    std::optional<double> tower_density;
+
+    bool apply( const overmap &om, overmap_special_placement &placement ) {
+        const bool tower = is_atlas_tower( *placement.special_details );
+        if( !tower && placement.special_details->id != overmap_special_id( "Triffid Grove" ) ) {
+            return false;
+        }
+        const point_abs_omt origin = project_to<coords::omt>( om.pos() );
+        if( !climate ) {
+            climate = special_climate_weight( om.world(), origin + point( OMAPX / 2, OMAPY / 2 ) );
+        }
+        if( tower && !tower_density ) {
+            tower_density = tower_density_weight( origin );
+        }
+        const double weight = *climate * ( tower ? *tower_density : 1.0 );
+        return weight < 1.0 && limit_atlas_special_slots( om, placement, weight );
+    }
+};
 
 void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &enabled_specials )
 {
@@ -36,6 +128,8 @@ void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &e
         }
     }
 
+    const bool atlas = north_america::active( om.world() );
+    atlas_special_weights special_weights;
     for( auto iter = enabled_specials.begin(); iter != enabled_specials.end(); ) {
         if( iter->special_details->has_flag( "LAKE" ) && !overmap_has_lake ) {
             iter = enabled_specials.erase( iter );
@@ -51,6 +145,11 @@ void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &e
             const bool eligible = north_america::military_base_region( om.pos(),
                 om.world() != nullptr ? ccb::domains::game::get_seed( *om.world() ) : 0U );
             iter->instances_placed = eligible ? std::max( 0, maximum - 1 ) : maximum;
+            ++iter;
+            continue;
+        }
+
+        if( atlas && special_weights.apply( om, *iter ) ) {
             ++iter;
             continue;
         }

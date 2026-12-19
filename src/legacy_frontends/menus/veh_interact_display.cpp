@@ -166,34 +166,6 @@ void veh_interact::display_grid()
     wnoutrefresh( w_border );
 }
 
-bool veh_interact::is_in_service_area( const point_rel_ms &mount ) const
-{
-    if( !service_area_start ) {
-        return false;
-    }
-    const point_rel_ms end = service_area_end.value_or( -cursor_vp_mount );
-    return mount.x() >= std::min( service_area_start->x(), end.x() ) &&
-           mount.x() <= std::max( service_area_start->x(), end.x() ) &&
-           mount.y() >= std::min( service_area_start->y(), end.y() ) &&
-           mount.y() <= std::max( service_area_start->y(), end.y() );
-}
-
-void veh_interact::draw_service_area_background( const point &h_size ) const
-{
-    if( !service_area_start ) {
-        return;
-    }
-    for( int x = 0; x < getmaxx( w_disp ); ++x ) {
-        for( int y = 0; y < getmaxy( w_disp ); ++y ) {
-            const point screen( x, y );
-            const point_rel_ms mount = point_rel_ms( screen - h_size ).rotate( 1 ) - cursor_vp_mount;
-            if( is_in_service_area( mount ) ) {
-                mvwputch( w_disp, screen, hilite( c_dark_gray ), ' ' );
-            }
-        }
-    }
-}
-
 void veh_interact::display_veh_standard( const point &h_size, nc_color &col_at_cursor,
         int &sym_at_cursor )
 {
@@ -222,6 +194,7 @@ void veh_interact::display_veh( map &here )
 #if defined(TILES)
     if( use_tiles && get_option<bool>( "VEHICLE_EDIT_TILES" ) ) {
         werase( w_disp );
+        display_preview_grid_hint();
         wnoutrefresh( w_disp );
         std::optional<std::pair<point_rel_ms, point_rel_ms>> selection;
         if( service_area_start ) {
@@ -229,7 +202,7 @@ void veh_interact::display_veh( map &here )
                                         service_area_end.value_or( -cursor_vp_mount ) );
         }
         if( tilecontext->draw_vehicle_preview( w_disp, *veh, cursor_vp_mount, cpart, selection,
-                                               cursor_level ) ) {
+                                               cursor_level, coarse_preview ) ) {
             return;
         }
     }
@@ -276,6 +249,7 @@ void veh_interact::display_veh( map &here )
         col_at_cursor = red_background( col_at_cursor );
     }
     mvwputch( w_disp, pt_disp, col_at_cursor, sym_at_cursor );
+    display_preview_grid_hint();
     wnoutrefresh( w_disp );
 }
 

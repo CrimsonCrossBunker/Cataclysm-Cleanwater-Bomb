@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -20,16 +21,36 @@
 #include "domains/systems/enums.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/type_id.h"
+#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "sim/world/world_runtime.h"
 
 static const oter_type_str_id oter_type_road( "road" );
+static const oter_str_id oter_road_nesw_manhole( "road_nesw_manhole" );
 
 namespace north_america::transport_detail
 {
+bool is_junction_road( const oter_id &terrain )
+{
+    return terrain && ( terrain->get_type_id() == oter_type_road || terrain == oter_road_nesw_manhole );
+}
+
+std::size_t road_links_at( const oter_id &terrain )
+{
+    return terrain == oter_road_nesw_manhole ? om_direction::bits : terrain->get_line();
+}
+
+bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt )
+{
+    return in_urban_footprint( omt.xy() ) || omb.is_in_city( omt );
+}
+
 namespace
 {
+
+constexpr int local_street_half_width = 8;
+
 std::optional<crossing_frame> crossing_at( const crossing_arm &arm, double distance )
 {
     for( std::size_t i = 1; i < arm.path.size(); ++i ) {
@@ -45,11 +66,17 @@ std::optional<crossing_frame> crossing_at( const crossing_arm &arm, double dista
     return std::nullopt;
 }
 
+bool ahead_of_junction( const crossing_arm &arm, double x, double y )
+{
+    const point heading = arm.path[1] - arm.path.front();
+    return ( x - arm.path.front().x ) * heading.x + ( y - arm.path.front().y ) * heading.y >= 0.0;
+}
+
 double distance_to_crossing_arm( const crossing_arm &arm, double x, double y,
                                  double *station = nullptr )
 {
     double distance = std::numeric_limits<double>::max();
-    double walked = 0;
+    double walked = 0.0;
     for( std::size_t i = 1; i < arm.path.size(); ++i ) {
         const point delta = arm.path[i] - arm.path[i - 1];
         const double length_squared = static_cast<double>( delta.x ) * delta.x +
@@ -59,7 +86,7 @@ double distance_to_crossing_arm( const crossing_arm &arm, double x, double y,
         }
         const double along = std::clamp( ( ( x - arm.path[i - 1].x ) * delta.x +
                                            ( y - arm.path[i - 1].y ) * delta.y ) / length_squared, 0.0, 1.0 );
-        const double length = std::sqrt( length_squared );
+        const double length = station ? std::sqrt( length_squared ) : 0.0;
         const double candidate = std::hypot( x - arm.path[i - 1].x - along * delta.x,
                                              y - arm.path[i - 1].y - along * delta.y );
         if( candidate < distance ) {
@@ -136,7 +163,7 @@ std::optional<planned_crosswalk> plan_crosswalk( const std::vector<crossing_arm>
         std::size_t index )
 {
     const crossing_arm &arm = arms[index];
-    for( int distance = 1; distance < 6 * road_span; ++distance ) {
+    for( int distance = 1; distance < 2 * road_span; ++distance ) {
         auto frame = crossing_at( arm, distance );
         if( !frame ) {
             break;
@@ -225,10 +252,19 @@ std::optional<std::pair<std::pair<point, point>, point>> find_nearest_path_split
 }
 
 std::vector<crossing_arm> build_crosswalk_arms( const std::map<point, std::vector<point>> &paths,
-        point center, const std::vector<point> &adj, const oter_id &terrain, const road_cell &cell )
+        point center, const std::vector<point> &adj, std::size_t links, std::size_t wide )
 {
     std::vector<crossing_arm> arms;
+    std::size_t represented = 0;
     for( const point &first : adj ) {
+        const point delta = first - center;
+        const auto dir = std::abs( delta.x ) > std::abs( delta.y ) ?
+                         ( delta.x > 0 ? om_direction::type::east : om_direction::type::west ) :
+                         ( delta.y > 0 ? om_direction::type::south : om_direction::type::north );
+        if( !om_lines::has_segment( wide, dir ) || om_lines::has_segment( represented, dir ) ) {
+            continue;
+        }
+        represented = om_lines::set_segment( represented, dir );
         crossing_arm arm{ { center, first }, highway_half_width( 4 ) };
         while( arm.path.size() < 16 ) {
             const point current = arm.path.back();
@@ -257,21 +293,18 @@ std::vector<crossing_arm> build_crosswalk_arms( const std::map<point, std::vecto
         arms.push_back( std::move( arm ) );
     }
     for( const om_direction::type direction : om_direction::all ) {
-        if( om_lines::has_segment( terrain->get_line(), direction ) &&
-            !om_lines::has_segment( cell.arterial_connections, direction ) ) {
-            arms.push_back( { { center, center + om_direction::displace( direction ).raw() * 4 * road_span }, 8 } );
+        if( om_lines::has_segment( links & ~represented, direction ) ) {
+            const int width = om_lines::has_segment( wide, direction ) ? highway_half_width( 4 ) :
+                              local_street_half_width;
+            arms.push_back( { { center, center + om_direction::displace( direction ).raw() * 4 * road_span }, width } );
         }
     }
     return arms;
 }
 
-void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *const world,
-                                std::map<point, std::vector<point>> &paths, point_abs_omt junction,
-                                const road_cell &cell, const oter_id &terrain, point local_origin,
-                                std::array<crosswalk_tile, road_span *road_span> &marks,
-                                std::array<bool, road_span *road_span> &clear_markings )
+std::vector<point> junction_path_neighbors( std::map<point, std::vector<point>> &paths,
+        point &center )
 {
-    point center = project_to<coords::ms>( junction ).raw() + point( 2 * SEEX, 2 * SEEY );
     auto adjacent = paths.find( center );
     if( adjacent == paths.end() ) {
         const auto split = find_nearest_path_split( paths, center );
@@ -289,115 +322,222 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *const world,
             adjacent = paths.find( center );
         }
     }
-    if( adjacent == paths.end() ) {
+    return adjacent == paths.end() ? std::vector<point>{} : adjacent->second;
+}
+
+bool in_intersection_overlap( const std::vector<crossing_arm> &arms, point p )
+{
+    const crossing_arm *first = nullptr;
+    for( const crossing_arm &arm : arms ) {
+        if( !ahead_of_junction( arm, p.x + 0.5, p.y + 0.5 ) ||
+            distance_to_crossing_arm( arm, p.x + 0.5, p.y + 0.5 ) >= arm.half_width ) {
+            continue;
+        }
+        if( first == nullptr ) {
+            first = &arm;
+            continue;
+        }
+        const point a = first->path[1] - first->path.front();
+        const point b = arm.path[1] - arm.path.front();
+        const double dot = static_cast<double>( a.x ) * b.x + static_cast<double>( a.y ) * b.y;
+        if( std::abs( dot ) < 0.94 * std::hypot( a.x, a.y ) * std::hypot( b.x, b.y ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void stamp_road_control( point local, crosswalk_tile control, junction_markings &marks )
+{
+    if( local.x >= 0 && local.x < road_span && local.y >= 0 && local.y < road_span ) {
+        crosswalk_tile &mark = marks[local.y * road_span + local.x];
+        mark = std::max( mark, control );
+    }
+}
+
+void stamp_approach( const crossing_arm &arm, const planned_crosswalk &crossing,
+                     point origin, crosswalk_tile control, junction_markings &marks )
+{
+    const crossing_frame &frame = crossing.frame;
+    // The driver's right curb is on the negative side of this outward-facing frame.
+    const double curb = -frame.left - 1.5;
+    const point sign( static_cast<int>( std::floor( frame.x + 3.5 * frame.east - curb * frame.south ) ),
+                      static_cast<int>( std::floor( frame.y + 3.5 * frame.south + curb * frame.east ) ) );
+    stamp_road_control( sign - origin, control, marks );
+    for( int row = 0; row < road_span; ++row ) {
+        for( int col = 0; col < road_span; ++col ) {
+            const double x = origin.x + col + 0.5;
+            const double y = origin.y + row + 0.5;
+            const double east = x - frame.x;
+            const double south = y - frame.y;
+            const double along = east * frame.east + south * frame.south;
+            const double across = south * frame.east - east * frame.south;
+            crosswalk_tile &mark = marks[row * road_span + col];
+            // Leave a gap between the approach striping and the crossing. Limit
+            // the gap to this arm so round end caps cannot wipe adjacent markings.
+            double station = 0.0;
+            if( ahead_of_junction( arm, x, y ) &&
+                distance_to_crossing_arm( arm, x, y, &station ) < arm.half_width &&
+                station <= crossing.distance + 5.0 ) {
+                mark = std::max( mark, crosswalk_tile::junction );
+            }
+            if( across <= -frame.left || across >= frame.right ) {
+                continue;
+            }
+            if( along >= -1 && along < 1 ) {
+                const bool stripe = modulo( static_cast<int>( std::floor( across + frame.left ) ), 2 );
+                mark = std::max( mark, stripe ? crosswalk_tile::zebra : crosswalk_tile::asphalt );
+            } else if( along >= 3 && along < 4 ) {
+                const auto stop = across < -1 ? crosswalk_tile::stop_line : crosswalk_tile::asphalt;
+                mark = std::max( mark, stop );
+            }
+        }
+    }
+}
+
+std::optional<om_direction::type> arterial_side_street( std::size_t links, std::size_t wide )
+{
+    if( std::bitset<4>( links ).count() != 3 || std::bitset<4>( wide ).count() != 2 ) {
+        return std::nullopt;
+    }
+    for( const om_direction::type dir : om_direction::all ) {
+        if( om_lines::has_segment( links & ~wide, dir ) &&
+            om_lines::has_segment( wide, om_direction::turn_right( dir ) ) &&
+            om_lines::has_segment( wide, om_direction::turn_left( dir ) ) ) {
+            return dir;
+        }
+    }
+    return std::nullopt;
+}
+
+constexpr int side_street_zebra_depth = 2;
+constexpr int side_street_stop_depth = side_street_zebra_depth + 1;
+constexpr int side_street_centerline_lead = 2;
+
+crosswalk_tile side_street_mark_at( int depth, int across )
+{
+    if( depth < side_street_zebra_depth ) {
+        const bool stripe = modulo( across + local_street_half_width, 2 ) != 0;
+        return stripe ? crosswalk_tile::zebra : crosswalk_tile::asphalt;
+    }
+    if( depth == side_street_stop_depth && across <= 0 ) {
+        return crosswalk_tile::stop_line;
+    }
+    if( depth > side_street_stop_depth && ( across == -1 || across == 0 ) ) {
+        return crosswalk_tile::yellow_line;
+    }
+    return crosswalk_tile::asphalt;
+}
+
+void stamp_side_street_controls( point center, om_direction::type branch, point origin,
+                                 junction_markings &marks )
+{
+    const point outward = om_direction::displace( branch ).raw();
+    const point right = om_direction::displace( om_direction::turn_right( branch ) ).raw();
+    // The centerline coordinates lie between cells. Select the first cell on
+    // the branch side of the curb and keep both rows out of the through lanes.
+    const point cell_corner( std::min( 0, outward.x + right.x ), std::min( 0, outward.y + right.y ) );
+    const point mouth = center + outward * highway_half_width( 4 ) + cell_corner - origin;
+    stamp_road_control( mouth + outward * side_street_stop_depth -
+                        right * ( local_street_half_width + 2 ), crosswalk_tile::stop_sign, marks );
+    // One clear row separates the zebra crossing from the stop bar, which
+    // reaches across the double centerline. Bring the yellow stripes up to it.
+    for( int depth = 0; depth <= side_street_stop_depth + side_street_centerline_lead; ++depth ) {
+        for( int across = -local_street_half_width; across < local_street_half_width; ++across ) {
+            const point pos = mouth + outward * depth + right * across;
+            if( pos.x < 0 || pos.x >= road_span || pos.y < 0 || pos.y >= road_span ) {
+                continue;
+            }
+            crosswalk_tile &mark = marks[pos.y * road_span + pos.x];
+            mark = std::max( mark, side_street_mark_at( depth, across ) );
+        }
+    }
+}
+
+void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
+                                std::map<point, std::vector<point>> &paths, point_abs_omt junction,
+                                std::size_t links, std::size_t wide,
+                                point local_origin, junction_markings &marks )
+{
+    const auto north_south = om_lines::set_segment( om_lines::set_segment(
+                                 0, om_direction::type::north ), om_direction::type::south );
+    const bool wide_ns = ( wide & north_south ) != 0;
+    const bool wide_ew = ( wide & ~north_south ) != 0;
+    point center = project_to<coords::ms>( junction ).raw() +
+                   point( wide_ns ? 2 * SEEX : SEEX, wide_ew ? 2 * SEEY : SEEY );
+    if( const auto branch = arterial_side_street( links, wide ) ) {
+        stamp_side_street_controls( center, *branch, local_origin, marks );
         return;
     }
-    const std::vector<crossing_arm> arms = build_crosswalk_arms( paths, center, adjacent->second,
-                                           terrain, cell );
+    const std::vector<point> adjacent = wide ? junction_path_neighbors( paths, center ) :
+                                        std::vector<point>{};
+    const auto arms = build_crosswalk_arms( paths, center, adjacent, links, wide );
     if( arms.size() < 3 ) {
         return;
     }
     for( int row = 0; row < road_span; ++row ) {
         for( int col = 0; col < road_span; ++col ) {
-            const point p = local_origin + point( col, row );
-            const int overlapping = static_cast<int>( std::count_if( arms.begin(), arms.end(),
-            [p]( const crossing_arm & arm ) {
-                return distance_to_crossing_arm( arm, p.x + 0.5, p.y + 0.5 ) < arm.half_width;
-            } ) );
-            if( overlapping >= 2 ) {
-                clear_markings[row * road_span + col] = true;
+            if( in_intersection_overlap( arms, local_origin + point( col, row ) ) ) {
+                crosswalk_tile &mark = marks[row * road_span + col];
+                mark = std::max( mark, crosswalk_tile::junction );
             }
         }
     }
+    const auto control = links == om_direction::bits ? crosswalk_tile::signal :
+                         crosswalk_tile::stop_sign;
     const auto layouts = crosswalk_layouts( world, arms );
-    for( std::size_t index = 0; index < arms.size(); ++index ) {
-        const auto &planned = ( *layouts )[index];
-        if( !planned ) {
-            continue;
-        }
-        const crossing_frame *crossing = &planned->frame;
-        const double crossing_distance = planned->distance;
-        for( int row = 0; row < road_span; ++row ) {
-            for( int col = 0; col < road_span; ++col ) {
-                const point p = local_origin + point( col, row );
-                double station = 0;
-                if( distance_to_crossing_arm( arms[index], p.x + 0.5, p.y + 0.5, &station ) <
-                    arms[index].half_width && station <= crossing_distance + 5 ) {
-                    clear_markings[row * road_span + col] = true;
-                }
-                const double east = local_origin.x + col + 0.5 - crossing->x;
-                const double south = local_origin.y + row + 0.5 - crossing->y;
-                const double along = east * crossing->east + south * crossing->south;
-                const double across = south * crossing->east - east * crossing->south;
-                if( across <= -crossing->left || across >= crossing->right ) {
-                    continue;
-                }
-                crosswalk_tile &mark = marks[row * road_span + col];
-                if( along >= -1 && along < 1 ) {
-                    const crosswalk_tile stripe = modulo( static_cast<int>( std::floor(
-                            across + crossing->left ) ), 2 ) ?
-                                                  crosswalk_tile::zebra : crosswalk_tile::asphalt;
-                    mark = std::max( mark, stripe );
-                } else if( along >= 3 && along < 4 ) {
-                    mark = std::max( mark, across < -1 ? crosswalk_tile::stop_line :
-                                     crosswalk_tile::asphalt );
-                }
-            }
+    for( std::size_t i = 0; i < arms.size(); ++i ) {
+        const auto &planned = ( *layouts )[i];
+        if( planned ) {
+            stamp_approach( arms[i], *planned, local_origin, control, marks );
         }
     }
 }
+
 } // namespace
 
-std::array<crosswalk_tile, road_span *road_span> wide_urban_crosswalks(
-    const ccb::sim::WorldRuntime *const world, const tripoint_abs_omt &omt,
-    bool mapped, bool arterials )
+junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
+                                       overmapbuffer &omb, const tripoint_abs_omt &omt,
+                                       bool mapped, bool arterials )
 {
-    std::array<crosswalk_tile, road_span *road_span> marks{};
-    std::array<bool, road_span *road_span> clear_markings{};
-    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
-    if( !arterials || omb == nullptr ) {
-        return marks;
-    }
+    junction_markings marks{};
     constexpr int radius = max_road_flanks + 1;
     constexpr int side = 2 * radius + 1;
     const point_abs_omt origin = omt.xy() - point( radius, radius );
-    const auto network = road_network( world, origin, side, side );
-    std::map<point, std::vector<point>> paths;
-    visit_wide_routes( world, omt.xy() - point( 2 * radius + 2, 2 * radius + 2 ),
-                       4 * radius + 5, 4 * radius + 5, mapped, arterials, true,
-    [&paths]( const wide_route & route ) {
-        if( !route.controlled_access ) {
-            paths[route.begin].push_back( route.end );
-            paths[route.end].push_back( route.begin );
-        }
-    } );
+    const auto network = road_network( world, origin, side, side, arterials );
     const point local_origin = project_to<coords::ms>( omt.xy() ).raw();
+    std::map<point, std::vector<point>> paths;
+    bool sampled_routes = false;
     for( int y = 0; y < side; ++y ) {
         for( int x = 0; x < side; ++x ) {
-            const road_cell &cell = network[y * side + x];
-            if( cell.arterial_connections == 0 ) {
-                continue;
-            }
             const tripoint_abs_omt junction( origin + point( x, y ), omt.z() );
-            const oter_id &terrain = omb->ter_existing( junction );
-            if( !terrain ) {
+            const oter_id &terrain = omb.ter_existing( junction );
+            if( !is_junction_road( terrain ) ) {
                 continue;
             }
-            const std::size_t junc_links = terrain->get_type_id() == oter_type_road ?
-                                           terrain->get_line() : cell.connections;
-            const int connections = static_cast<int>( std::count_if( om_direction::all.begin(),
-            om_direction::all.end(), [junc_links]( om_direction::type direction ) {
-                return om_lines::has_segment( junc_links, direction );
-            } ) );
-            if( connections >= 3 ) {
-                stamp_junction_crosswalks( world, paths, junction.xy(), cell, terrain, local_origin,
-                                           marks, clear_markings );
+            const std::size_t links = without_service_lane_links( omb, junction, road_links_at( terrain ) );
+            if( std::bitset<4>( links ).count() < 3 ) {
+                continue;
             }
-        }
-    }
-    for( std::size_t i = 0; i < marks.size(); ++i ) {
-        if( clear_markings[i] && marks[i] == crosswalk_tile::none ) {
-            marks[i] = crosswalk_tile::junction;
+            const road_cell &cell = network[y * side + x];
+            const std::size_t wide = arterials ? links & cell.arterial_connections &
+                                     ~cell.mapped_wide_connections : 0;
+            if( ( wide == 0 && square_dist( junction.xy(), omt.xy() ) > 1 ) ||
+                !is_urban_junction( omb, junction ) ) {
+                continue;
+            }
+            if( wide != 0 && !sampled_routes ) {
+                visit_wide_routes( world, omt.xy() - point( 2 * radius + 2, 2 * radius + 2 ),
+                                   4 * radius + 5, 4 * radius + 5, mapped, arterials, true,
+                [&paths]( const wide_route & route ) {
+                    if( !route.controlled_access && !route.ramp && !route.auxiliary ) {
+                        paths[route.begin].push_back( route.end );
+                        paths[route.end].push_back( route.begin );
+                    }
+                } );
+                sampled_routes = true;
+            }
+            stamp_junction_crosswalks( world, paths, junction.xy(), links, wide, local_origin, marks );
         }
     }
     return marks;
