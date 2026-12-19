@@ -76,7 +76,7 @@ hooks.define {
     kind = "action",
     params = { actor = "character?" },
     run = function(p)
-        if services.gameplay.environment.dimension() == "default_skyisland" then
+        if services.gameplay.environment.dimension() == "default" then
             island.remember((p and p.actor) or services.creatures.avatar())
             return true
         end
