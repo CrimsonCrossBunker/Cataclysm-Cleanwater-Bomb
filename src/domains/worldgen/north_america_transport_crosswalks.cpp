@@ -14,34 +14,38 @@
 #include <utility>
 #include <vector>
 
-#include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
-#include "domains/map/mapdata.h"
 #include "domains/map/point.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
-#include "domains/systems/mapgendata.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
-#include "domains/worldgen/regional_settings.h"
 #include "sim/world/world_runtime.h"
 
 static const oter_type_str_id oter_type_road( "road" );
 static const oter_str_id oter_road_nesw_manhole( "road_nesw_manhole" );
-static const furn_str_id furn_f_traffic_light( "f_traffic_light" );
-static const furn_str_id furn_f_stop_sign( "f_stop_sign" );
-static const furn_str_id furn_f_street_light( "f_street_light" );
-static const ter_str_id ter_t_atlas_pavement_white( "t_atlas_pavement_white" );
-static const ter_str_id ter_t_pavement( "t_pavement" );
-static const ter_str_id ter_t_sidewalk( "t_sidewalk" );
-static const ter_str_id ter_t_zebra( "t_zebra" );
 
 namespace north_america::transport_detail
 {
+bool is_junction_road( const oter_id &terrain )
+{
+    return terrain && ( terrain->get_type_id() == oter_type_road || terrain == oter_road_nesw_manhole );
+}
+
+std::size_t road_links_at( const oter_id &terrain )
+{
+    return terrain == oter_road_nesw_manhole ? om_direction::bits : terrain->get_line();
+}
+
+bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt )
+{
+    return in_urban_footprint( omt.xy() ) || omb.is_in_city( omt );
+}
+
 namespace
 {
 
@@ -58,25 +62,6 @@ bool mark_atlas_crossing( const road_cell &cell, std::size_t links, bool urban )
                                 cell.mapped_wide_connections );
     return signalized_crossroads( links, urban ) || ( urban && std::bitset<4>( major ).count() >= 3 );
 }
-
-bool is_junction_road( const oter_id &terrain )
-{
-    return terrain && ( terrain->get_type_id() == oter_type_road || terrain == oter_road_nesw_manhole );
-}
-
-std::size_t road_links_at( const oter_id &terrain )
-{
-    return terrain == oter_road_nesw_manhole ? om_direction::bits : terrain->get_line();
-}
-
-bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt )
-{
-    return in_urban_footprint( omt.xy() ) || omb.is_in_city( omt );
-}
-
-enum class crosswalk_tile : unsigned char { none, junction, asphalt, stop_line, zebra, signal };
-
-using junction_markings = std::array<crosswalk_tile, road_span * road_span>;
 
 std::optional<crossing_frame> crossing_at( const crossing_arm &arm, double distance )
 {
@@ -431,39 +416,8 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
     }
 }
 
-bool allows_junction_markings( const oter_id &terrain )
-{
-    return is_junction_road( terrain ) || is_avenue_flank( terrain ) || is_highway_omt( terrain );
-}
-
 } // namespace
 
-void filter_local_road_controls( mapgendata &dat, std::size_t lane_links )
-{
-    const oter_id &terrain = dat.terrain_type();
-    if( !is_junction_road( terrain ) ) {
-        return;
-    }
-    overmapbuffer *const omb = dat.m.world() != nullptr ? dat.m.world()->overmaps() : nullptr;
-    const std::size_t links = omb ? without_service_lane_links( *omb, dat.pos(), road_links_at( terrain ) ) :
-                              ( road_links_at( terrain ) & ~lane_links );
-    const bool signalized = omb && signalized_crossroads( links, is_urban_junction( *omb, dat.pos() ) );
-    for( int y = 0; y < road_span; ++y ) {
-        for( int x = 0; x < road_span; ++x ) {
-            const point_bub_ms pos( x, y );
-            const furn_id furniture = dat.m.furn( pos );
-            if( furniture == furn_f_traffic_light || ( signalized && furniture == furn_f_stop_sign ) ) {
-                dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
-            }
-            if( dat.m.ter( pos ) == ter_t_zebra ) {
-                dat.m.ter_set( pos, ter_t_pavement.id() );
-            }
-        }
-    }
-}
-
-namespace
-{
 junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
                                        overmapbuffer &omb, const tripoint_abs_omt &omt,
                                        bool mapped, bool arterials )
@@ -511,49 +465,6 @@ junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
         }
     }
     return marks;
-}
-
-void paint_junction_cell( map &here, point_bub_ms pos, crosswalk_tile mark )
-{
-    if( mark == crosswalk_tile::none ) {
-        return;
-    }
-    const ter_id ground = here.ter( pos );
-    if( mark == crosswalk_tile::signal ) {
-        if( ground == ter_t_sidewalk &&
-            ( !here.has_furn( pos ) || here.furn( pos ) == furn_f_street_light ) ) {
-            here.furn_set( pos, furn_f_traffic_light.id() );
-        }
-    } else if( is_paved_surface( ground ) ) {
-        const ter_id marked_ground = mark == crosswalk_tile::zebra ? ter_t_zebra.id() :
-                                     mark == crosswalk_tile::stop_line ? ter_t_atlas_pavement_white.id() :
-                                     ter_t_pavement.id();
-        here.ter_set( pos, marked_ground );
-    }
-}
-} // namespace
-
-void paint_junction_controls( mapgendata &dat )
-{
-    if( !allows_junction_markings( dat.terrain_type() ) || dat.m.world() == nullptr ||
-        dat.m.world()->overmaps() == nullptr ) {
-        return;
-    }
-    overmapbuffer &omb = *dat.m.world()->overmaps();
-    if( !is_urban_junction( omb, dat.pos() ) ) {
-        return;
-    }
-    const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
-    const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
-    if( mapped && controlled_highway_at( dat.m.world(), dat.pos().xy(), arterials ) ) {
-        return;
-    }
-    const auto marks = junction_markings_at( dat.m.world(), omb, dat.pos(), mapped, arterials );
-    for( int y = 0; y < road_span; ++y ) {
-        for( int x = 0; x < road_span; ++x ) {
-            paint_junction_cell( dat.m, point_bub_ms( x, y ), marks[y * road_span + x] );
-        }
-    }
 }
 
 } // namespace north_america::transport_detail

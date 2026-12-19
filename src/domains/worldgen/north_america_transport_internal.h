@@ -268,6 +268,10 @@ struct embankment_sample {
     double lift_offset() const;
 };
 
+enum class crosswalk_tile : unsigned char { none, junction, asphalt, stop_line, zebra, signal };
+
+using junction_markings = std::array<crosswalk_tile, road_span * road_span>;
+
 struct crossing_arm {
     std::vector<point> path;
     int half_width = 0;
@@ -328,6 +332,12 @@ bool is_service_lane_link( const oter_id &lane, om_direction::type direction );
 std::size_t without_service_lane_links( overmapbuffer &omb, const tripoint_abs_omt &omt,
                                         std::size_t links );
 std::size_t service_lane_links( const mapgendata &dat );
+bool is_junction_road( const oter_id &terrain );
+std::size_t road_links_at( const oter_id &terrain );
+bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt );
+junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
+                                       overmapbuffer &omb, const tripoint_abs_omt &omt,
+                                       bool mapped, bool arterials );
 void filter_local_road_controls( mapgendata &dat, std::size_t lane_links );
 void paint_junction_controls( mapgendata &dat );
 void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links );
