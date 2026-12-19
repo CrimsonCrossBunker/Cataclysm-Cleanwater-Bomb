@@ -78,15 +78,17 @@ std::optional<crossing_frame> crossing_at( const crossing_arm &arm, double dista
     return std::nullopt;
 }
 
-double distance_to_crossing_arm( const crossing_arm &arm, double x, double y )
+bool ahead_of_junction( const crossing_arm &arm, double x, double y )
 {
     const point heading = arm.path[1] - arm.path.front();
-    const double from_start = ( x - arm.path.front().x ) * heading.x +
-                              ( y - arm.path.front().y ) * heading.y;
-    if( from_start < 0.0 ) {
-        return std::numeric_limits<double>::max();
-    }
+    return ( x - arm.path.front().x ) * heading.x + ( y - arm.path.front().y ) * heading.y >= 0.0;
+}
+
+double distance_to_crossing_arm( const crossing_arm &arm, double x, double y,
+                                 double *station = nullptr )
+{
     double distance = std::numeric_limits<double>::max();
+    double walked = 0.0;
     for( std::size_t i = 1; i < arm.path.size(); ++i ) {
         const point delta = arm.path[i] - arm.path[i - 1];
         const double length_squared = static_cast<double>( delta.x ) * delta.x +
@@ -96,9 +98,16 @@ double distance_to_crossing_arm( const crossing_arm &arm, double x, double y )
         }
         const double along = std::clamp( ( ( x - arm.path[i - 1].x ) * delta.x +
                                            ( y - arm.path[i - 1].y ) * delta.y ) / length_squared, 0.0, 1.0 );
+        const double length = station ? std::sqrt( length_squared ) : 0.0;
         const double candidate = std::hypot( x - arm.path[i - 1].x - along * delta.x,
                                              y - arm.path[i - 1].y - along * delta.y );
-        distance = std::min( distance, candidate );
+        if( candidate < distance ) {
+            distance = candidate;
+            if( station ) {
+                *station = walked + along * length;
+            }
+        }
+        walked += length;
     }
     return distance;
 }
@@ -112,7 +121,7 @@ bool compute_crosswalk_curbs( const std::vector<crossing_arm> &arms, const cross
          } ) {
         double edge = 0;
         for( const double offset : {
-                 -1.0, 0.0, 1.0
+                 -2.0, 0.0, 2.0
              } ) {
             double across = 0;
             for( int step = 0; ; ++step ) {
@@ -149,11 +158,11 @@ bool is_crosswalk_frame_clear( const std::vector<crossing_arm> &arms, std::size_
                 break;
             }
             for( const double offset : {
-                     -1.0, 1.0
+                     -2.0, 2.0
                  } ) {
                 const double px = frame.x + offset * frame.east - frame.south * across;
                 const double py = frame.y + offset * frame.south + frame.east * across;
-                if( distance_to_crossing_arm( arms[other], px, py ) < arms[other].half_width + 0.5 ) {
+                if( distance_to_crossing_arm( arms[other], px, py ) < arms[other].half_width + 2 ) {
                     return false;
                 }
             }
@@ -331,7 +340,8 @@ bool in_intersection_overlap( const std::vector<crossing_arm> &arms, point p )
 {
     const crossing_arm *first = nullptr;
     for( const crossing_arm &arm : arms ) {
-        if( distance_to_crossing_arm( arm, p.x + 0.5, p.y + 0.5 ) >= arm.half_width ) {
+        if( !ahead_of_junction( arm, p.x + 0.5, p.y + 0.5 ) ||
+            distance_to_crossing_arm( arm, p.x + 0.5, p.y + 0.5 ) >= arm.half_width ) {
             continue;
         }
         if( first == nullptr ) {
@@ -348,14 +358,15 @@ bool in_intersection_overlap( const std::vector<crossing_arm> &arms, point p )
     return false;
 }
 
-void stamp_approach( const crossing_frame &frame, point origin, bool signalized,
-                     junction_markings &marks )
+void stamp_approach( const crossing_arm &arm, const planned_crosswalk &crossing,
+                     point origin, bool signalized, junction_markings &marks )
 {
+    const crossing_frame &frame = crossing.frame;
     if( signalized ) {
         // The driver's right curb is on the negative side of this outward-facing frame.
         const double across = -frame.left - 1.5;
-        const point light( static_cast<int>( std::floor( frame.x + 2.5 * frame.east - across * frame.south ) ),
-                           static_cast<int>( std::floor( frame.y + 2.5 * frame.south + across * frame.east ) ) );
+        const point light( static_cast<int>( std::floor( frame.x + 3.5 * frame.east - across * frame.south ) ),
+                           static_cast<int>( std::floor( frame.y + 3.5 * frame.south + across * frame.east ) ) );
         const point local = light - origin;
         if( local.x >= 0 && local.x < road_span && local.y >= 0 && local.y < road_span ) {
             marks[local.y * road_span + local.x] = crosswalk_tile::signal;
@@ -363,19 +374,30 @@ void stamp_approach( const crossing_frame &frame, point origin, bool signalized,
     }
     for( int row = 0; row < road_span; ++row ) {
         for( int col = 0; col < road_span; ++col ) {
-            const double east = origin.x + col + 0.5 - frame.x;
-            const double south = origin.y + row + 0.5 - frame.y;
+            const double x = origin.x + col + 0.5;
+            const double y = origin.y + row + 0.5;
+            const double east = x - frame.x;
+            const double south = y - frame.y;
             const double along = east * frame.east + south * frame.south;
             const double across = south * frame.east - east * frame.south;
             crosswalk_tile &mark = marks[row * road_span + col];
+            // Leave a gap between the approach striping and the crossing. Limit
+            // the gap to this arm so round end caps cannot wipe adjacent markings.
+            double station = 0.0;
+            if( ahead_of_junction( arm, x, y ) &&
+                distance_to_crossing_arm( arm, x, y, &station ) < arm.half_width &&
+                station <= crossing.distance + 5.0 ) {
+                mark = std::max( mark, crosswalk_tile::junction );
+            }
             if( across <= -frame.left || across >= frame.right ) {
                 continue;
             }
             if( along >= -1 && along < 1 ) {
                 const bool stripe = modulo( static_cast<int>( std::floor( across + frame.left ) ), 2 );
                 mark = std::max( mark, stripe ? crosswalk_tile::zebra : crosswalk_tile::asphalt );
-            } else if( signalized && along >= 2 && along < 3 && across < 0 ) {
-                mark = std::max( mark, crosswalk_tile::stop_line );
+            } else if( signalized && along >= 3 && along < 4 ) {
+                const auto stop = across < -1 ? crosswalk_tile::stop_line : crosswalk_tile::asphalt;
+                mark = std::max( mark, stop );
             }
         }
     }
@@ -408,9 +430,10 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
     }
     if( marked ) {
         const auto layouts = crosswalk_layouts( world, arms );
-        for( const auto &planned : *layouts ) {
+        for( std::size_t i = 0; i < arms.size(); ++i ) {
+            const auto &planned = ( *layouts )[i];
             if( planned ) {
-                stamp_approach( planned->frame, local_origin, signalized, marks );
+                stamp_approach( arms[i], *planned, local_origin, signalized, marks );
             }
         }
     }
