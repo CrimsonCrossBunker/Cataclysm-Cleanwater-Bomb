@@ -1497,6 +1497,7 @@
     <ClCompile Include="..\src\domains\crafting\construction_category.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_checks.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_complete.cpp" />
+    <ClCompile Include="..\src\domains\crafting\construction_complete_zlevels.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_group.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_helpers.cpp" />
     <ClCompile Include="..\src\domains\crafting\construction_load.cpp" />
@@ -1655,6 +1656,7 @@
     <ClCompile Include="..\src\domains\game\action_world_queries.cpp" />
     <ClCompile Include="..\src\domains\game\do_turn.cpp" />
     <ClCompile Include="..\src\domains\game\do_turn_actors.cpp" />
+    <ClCompile Include="..\src\domains\game\do_turn_actors_npc.cpp" />
     <ClCompile Include="..\src\domains\game\do_turn_simulation.cpp" />
     <ClCompile Include="..\src\domains\game\game_butcher_examine.cpp" />
     <ClCompile Include="..\src\domains\game\game_contextual_action.cpp" />
@@ -1912,6 +1914,7 @@
     <ClCompile Include="..\src\domains\map\map_extras.cpp" />
     <ClCompile Include="..\src\domains\map\map_extras_encounters.cpp" />
     <ClCompile Include="..\src\domains\map\map_extras_wilderness.cpp" />
+    <ClCompile Include="..\src\domains\map\map_falling_creatures.cpp" />
     <ClCompile Include="..\src\domains\map\map_falling_zlevels.cpp" />
     <ClCompile Include="..\src\domains\map\map_field.cpp" />
     <ClCompile Include="..\src\domains\map\map_field_contact.cpp" />

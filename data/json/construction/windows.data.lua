@@ -22,6 +22,7 @@ ccb.content.define_construction {
     components = { { { "glass_sheet", 2 } }, { { "nails", 16, "LIST" } }, { { "2x4", 4 } } },
     pre_terrain = "t_window_empty",
     post_terrain = "t_double_pane_glass",
+    completion_actions = "add_roof",
 }
 
 -- Step 2: Build curtain for double glazed glass window
@@ -60,6 +61,7 @@ ccb.content.define_construction {
     components = { { { "spike", 8 } }, { { "steel_chunk_any", 4, "LIST" }, { "scrap", 12 } } },
     pre_checks = "check_empty",
     post_terrain = "t_m_frame",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: Build metal grate over a window
@@ -143,6 +145,7 @@ ccb.content.define_construction {
     components = { { { "rigid_plastic_sheet", 1 } }, { { "nails", 16, "LIST" } }, { { "2x4", 4 } } },
     pre_terrain = "t_window_empty",
     post_terrain = "t_plastic_window",
+    completion_actions = "add_roof",
 }
 
 -- Step 2: Build curtain for plastic window
@@ -169,6 +172,7 @@ ccb.content.define_construction {
     components = { { { "glass_sheet", 4 } }, { { "nails", 16, "LIST" } }, { { "2x4", 4 } } },
     pre_terrain = "t_window_empty",
     post_terrain = "t_quadruple_pane_glass",
+    completion_actions = "add_roof",
 }
 
 -- Step 2: Build curtain for quadruple glazed glass window
@@ -582,6 +586,7 @@ ccb.content.define_construction {
     components = { { { "glass_sheet", 1 } }, { { "nails", 16, "LIST" } }, { { "2x4", 4 } } },
     pre_terrain = "t_window_empty",
     post_terrain = "t_single_pane_glass",
+    completion_actions = "add_roof",
 }
 
 -- Step 2: Build curtain for single glazed glass window
@@ -725,6 +730,7 @@ ccb.content.define_construction {
     components = { { { "tempered_glass_sheet", 1 } }, { { "nails", 16, "LIST" } }, { { "2x4", 4 } } },
     pre_terrain = "t_window_empty",
     post_terrain = "t_tempered_glass_window",
+    completion_actions = "add_roof",
 }
 
 -- Step 2: Build curtain for tempered window
@@ -751,6 +757,7 @@ ccb.content.define_construction {
     components = { { { "glass_sheet", 3 } }, { { "nails", 16, "LIST" } }, { { "2x4", 4 } } },
     pre_terrain = "t_window_empty",
     post_terrain = "t_triple_pane_glass",
+    completion_actions = "add_roof",
 }
 
 -- Step 2: Build curtain for triple glazed glass window
@@ -842,6 +849,7 @@ ccb.content.define_construction {
     components = { { { "rebar", 8 } }, { { "sheet_metal_small", 6 } } },
     pre_terrain = "t_window_empty",
     post_terrain = "t_window_bars_noglass",
+    completion_actions = "add_roof",
 }
 
 -- 4cm weld per rebar + welding all the metal squares into place
@@ -953,6 +961,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_window_no_curtains",
     post_terrain = "t_window_domestic",
+    completion_actions = "add_roof",
 }
 
 -- Need a recipe for each type of window tapable due to how code works
@@ -978,6 +987,7 @@ ccb.content.define_construction {
     components = { { { "2x4", 15 }, { "log", 2 } }, { { "nails", 30, "LIST" } } },
     pre_checks = "check_empty",
     post_terrain = "t_window_empty",
+    completion_actions = "add_roof",
 }
 
 -- Armor up regular reinforced window
@@ -1016,6 +1026,7 @@ ccb.content.define_construction {
     components = { { { "glass_sheet", 1 } } },
     pre_terrain = "t_window_empty",
     post_terrain = "t_window_no_curtains",
+    completion_actions = "add_roof",
 }
 
 -- Need a recipe for each type of window tapable due to how code works
@@ -1084,6 +1095,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_window_empty",
     post_terrain = "t_window_empty_curtains_closed",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {

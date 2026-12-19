@@ -15,6 +15,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_adobe_brick_wall_halfway",
     post_terrain = "t_embrasure_adobe_brick",
+    completion_actions = "add_roof",
 }
 
 -- Remove some bricks from a full wall to create an opening
@@ -27,6 +28,7 @@ ccb.content.define_construction {
     tools = { { { "pickaxe_list", 1, "LIST" }, { "jackhammering_standard", 1, "LIST" } } },
     pre_terrain = "t_adobe_brick_wall",
     post_terrain = "t_embrasure_adobe_brick",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -43,6 +45,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_brick_wall_halfway",
     post_terrain = "t_embrasure_brick",
+    completion_actions = "add_roof",
 }
 
 -- Remove some bricks from a full wall to create an opening
@@ -55,6 +58,7 @@ ccb.content.define_construction {
     tools = { { { "pickaxe_list", 1, "LIST" }, { "jackhammering_standard", 1, "LIST" } } },
     pre_terrain = "t_brick_wall",
     post_terrain = "t_embrasure_brick",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -91,6 +95,7 @@ ccb.content.define_construction {
     components = { { { "concrete", 4 } }, { { "2x4", 12 } }, { { "water", 4 }, { "water_clean", 4 } } },
     pre_terrain = "t_sconc_wall_halfway",
     post_terrain = "t_embrasure_sconc",
+    completion_actions = "add_roof",
 }
 
 -- The frame is used to keep the shape of the hole until the concrete is solid
@@ -105,6 +110,7 @@ ccb.content.define_construction {
     components = { { { "concrete", 6 } }, { { "2x4", 12 } }, { { "water", 4 }, { "water_clean", 4 } } },
     pre_terrain = "t_strconc_wall_halfway",
     post_terrain = "t_embrasure_strconcrete",
+    completion_actions = "add_roof",
 }
 
 -- It needs a saw and a bit more time in order to make the hole
@@ -118,6 +124,7 @@ ccb.content.define_construction {
     components = { { { "log", 2 } }, { { "stick", 3 }, { "2x4", 6 } } },
     pre_terrain = "t_wall_log_half",
     post_terrain = "t_embrasure_log",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -130,6 +137,7 @@ ccb.content.define_construction {
     components = { { { "rock", 12 } }, { { "mortar_build", 1 }, { "mortar_lime", 1 } } },
     pre_terrain = "t_rock_wall_half",
     post_terrain = "t_embrasure_rock",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -142,4 +150,5 @@ ccb.content.define_construction {
     components = { { { "wood_sheet", 1 }, { "wood_panel", 2 } }, { { "nails", 20, "LIST" } } },
     pre_terrain = "t_wall_half",
     post_terrain = "t_embrasure_wood",
+    completion_actions = "add_roof",
 }

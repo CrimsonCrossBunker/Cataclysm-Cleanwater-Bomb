@@ -289,3 +289,181 @@ ccb.content.define_construction {
         { item = "rope_30", count = 2 },
     },
 }
+
+-- Removes downward stairs (dug, mined, wooden, or building) and restores paired lower stairs/ladder.
+ccb.content.define_construction {
+    id = "constr_remove_stairs_down",
+    group = "remove_stairs",
+    category = "DECONSTRUCT",
+    required_skills = { { "fabrication", 3 } },
+    duration = "120 m",
+    using_requirements = { { "wood_removal_standard", 1 } },
+    byproducts = {
+        { item = "2x4", count = { 8, 12 } },
+        { item = "wood_beam", count = { 1, 2 } },
+        { item = "nail", charges = { 30, 50 } },
+    },
+    pre_terrain = { "t_stairs_down", "t_stairs_down_no_roof", "t_wood_stairs_down" },
+    pre_checks = "check_z_transition_removable",
+    completion_actions = "remove_z_transition",
+}
+
+-- Removes upward stairs / mined upstairs and restores paired upper stairs/ladder.
+ccb.content.define_construction {
+    id = "constr_remove_stairs_up",
+    group = "remove_stairs",
+    category = "DECONSTRUCT",
+    required_skills = { { "fabrication", 3 } },
+    duration = "120 m",
+    using_requirements = { { "wood_removal_standard", 1 } },
+    byproducts = {
+        { item = "2x4", count = { 8, 12 } },
+        { item = "wood_beam", count = { 1, 2 } },
+        { item = "nail", charges = { 30, 50 } },
+    },
+    pre_terrain = { "t_stairs_up", "t_wood_stairs_up" },
+    pre_checks = "check_z_transition_removable",
+    completion_actions = "remove_z_transition",
+}
+
+-- Removes a single-direction ladder and restores its paired z-level end.
+ccb.content.define_construction {
+    id = "constr_remove_ladder_single",
+    group = "remove_ladder",
+    category = "DECONSTRUCT",
+    required_skills = { { "fabrication", 2 } },
+    duration = "60 m",
+    using_requirements = { { "metal_removal_standard", 1 } },
+    byproducts = { { item = "mc_steel_chunk", count = { 1, 4 } }, { item = "scrap", count = { 4, 10 } } },
+    pre_terrain = { "t_ladder_down", "t_ladder_up" },
+    pre_checks = "check_z_transition_removable",
+    completion_actions = "remove_z_transition",
+}
+
+-- Removes the upper leg of a bidirectional ladder.
+ccb.content.define_construction {
+    id = "constr_remove_ladder_updown",
+    group = "remove_ladder",
+    category = "DECONSTRUCT",
+    required_skills = { { "fabrication", 2 } },
+    duration = "60 m",
+    using_requirements = { { "metal_removal_standard", 1 } },
+    byproducts = { { item = "mc_steel_chunk", count = { 1, 4 } }, { item = "scrap", count = { 4, 10 } } },
+    pre_terrain = "t_ladder_up_down",
+    pre_checks = "check_z_transition_removable",
+    completion_actions = "remove_z_transition",
+}
+
+-- Removes the downward leg of a bidirectional ladder.
+ccb.content.define_construction {
+    id = "constr_remove_downward_ladder_updown",
+    group = "remove_downward_ladder",
+    category = "DECONSTRUCT",
+    required_skills = { { "fabrication", 2 } },
+    duration = "60 m",
+    using_requirements = { { "metal_removal_standard", 1 } },
+    byproducts = { { item = "mc_steel_chunk", count = { 1, 4 } }, { item = "scrap", count = { 4, 10 } } },
+    pre_terrain = "t_ladder_up_down",
+    pre_checks = "check_z_transition_removable_down",
+    completion_actions = "remove_z_transition_down",
+}
+
+-- Removes an earth ramp section and restores paired base/open-air levels.
+ccb.content.define_construction {
+    id = "constr_remove_earth_ramp",
+    group = "remove_ramp",
+    category = "DECONSTRUCT",
+    required_skills = { { "fabrication", 2 } },
+    duration = "120 m",
+    qualities = { { { id = "DIG", level = 2 } } },
+    byproducts = {
+        { item = "material_soil", count = { 20, 40 } },
+        { item = "2x4", count = { 2, 6 } },
+        { item = "rock", count = { 8, 15 } },
+    },
+    pre_terrain = { "t_earth_ramp_up_low", "t_earth_ramp_up_high", "t_earth_ramp_down_low", "t_earth_ramp_down_high" },
+    pre_checks = "check_z_transition_removable",
+    completion_actions = "remove_z_transition",
+}
+
+-- Removes a concrete ramp section and restores paired base/open-air levels.
+ccb.content.define_construction {
+    id = "constr_remove_concrete_ramp",
+    group = "remove_ramp",
+    category = "DECONSTRUCT",
+    required_skills = { { "fabrication", 4 } },
+    duration = "120 m",
+    using_requirements = { { "concrete_removal_standard", 1 } },
+    byproducts = "concrete_deconstruction_results",
+    pre_terrain = {
+        "t_concrete_ramp_up_low",
+        "t_concrete_ramp_up_high",
+        "t_concrete_ramp_down_low",
+        "t_concrete_ramp_down_high",
+    },
+    pre_checks = "check_z_transition_removable",
+    completion_actions = "remove_z_transition",
+}
+
+-- Removes an asphalt road or sidewalk ramp section and restores paired base/open-air levels.
+ccb.content.define_construction {
+    id = "constr_remove_road_ramp",
+    group = "remove_ramp",
+    category = "DECONSTRUCT",
+    required_skills = { { "fabrication", 4 } },
+    duration = "120 m",
+    using_requirements = { { "road_removal_standard", 1 } },
+    byproducts = "road_deconstruction_results",
+    pre_terrain = {
+        "t_ramp_up_low",
+        "t_ramp_up_high",
+        "t_ramp_down_low",
+        "t_ramp_down_high",
+        "t_sidewalk_ramp_up_low",
+        "t_sidewalk_ramp_up_high",
+        "t_sidewalk_ramp_down_low",
+        "t_sidewalk_ramp_down_high",
+    },
+    pre_checks = "check_z_transition_removable",
+    completion_actions = "remove_z_transition",
+}
+
+-- Removes a railroad ramp section and restores paired base/open-air levels.
+ccb.content.define_construction {
+    id = "constr_remove_railroad_ramp",
+    group = "remove_ramp",
+    category = "DECONSTRUCT",
+    required_skills = { { "fabrication", 3 } },
+    duration = "120 m",
+    qualities = { { { id = "DIG", level = 2 } }, { { id = "PRY", level = 2 } } },
+    byproducts = {
+        { item = "rock", count = { 6, 12 } },
+        { item = "material_gravel", count = { 4, 8 } },
+        { item = "scrap", count = { 2, 6 } },
+    },
+    pre_terrain = {
+        "t_railroad_ramp_up_low",
+        "t_railroad_ramp_up_high",
+        "t_railroad_ramp_down_low",
+        "t_railroad_ramp_down_high",
+    },
+    pre_checks = "check_z_transition_removable",
+    completion_actions = "remove_z_transition",
+}
+
+-- Removes a natural downward or upward slope and seals paired ends.
+ccb.content.define_construction {
+    id = "constr_remove_slope",
+    group = "remove_slope",
+    category = "DECONSTRUCT",
+    required_skills = { { "survival", 2 } },
+    duration = "120 m",
+    qualities = { { { id = "DIG", level = 2 } } },
+    byproducts = {
+        { item = "rock", count = { 6, 12 } },
+        { item = "material_soil", count = { 10, 25 } },
+    },
+    pre_terrain = { "t_slope_down", "t_slope_up" },
+    pre_checks = "check_z_transition_removable",
+    completion_actions = "remove_z_transition",
+}

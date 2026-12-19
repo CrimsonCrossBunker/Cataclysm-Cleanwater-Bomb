@@ -473,8 +473,13 @@ void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_b
         map_self.set_outside_cache_dirty( p.z() );
     }
 
-    if( new_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) != old_t.has_flag(
-            ter_furn_flag::TFLAG_NO_FLOOR ) ) {
+    const auto has_floor_gap = []( const ter_t & ter ) {
+        return ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
+               ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER ) ||
+               ter.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ||
+               ter.has_flag( ter_furn_flag::TFLAG_TRANSPARENT_FLOOR );
+    };
+    if( has_floor_gap( new_t ) != has_floor_gap( old_t ) ) {
         map_self.set_floor_cache_dirty( p.z() );
         map_self.set_seen_cache_dirty( p );
     }

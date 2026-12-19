@@ -473,6 +473,7 @@ ccb.content.define_construction {
     components = { { { "field_stone", 500 } } },
     pre_terrain = "t_drystone_wall_half",
     post_terrain = "t_drystone_wall",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: half the wall
@@ -504,6 +505,7 @@ ccb.content.define_construction {
     pre_note = ccb.content.text("Must be supported on at least two sides."),
     pre_checks = "check_support",
     post_terrain = "t_floor",
+    completion_actions = "add_roof",
 }
 
 -- Obsolete group name.
@@ -518,6 +520,7 @@ ccb.content.define_construction {
     components = { { { "alien_pod_resin", 2 } } },
     pre_checks = "check_support",
     post_terrain = "t_floor_resin",
+    completion_actions = "add_roof",
 }
 
 -- Obsolete group name.
@@ -532,6 +535,7 @@ ccb.content.define_construction {
     pre_note = ccb.content.text("Must be supported on at least two sides."),
     pre_checks = "check_support",
     post_terrain = "t_floor_primitive",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -585,6 +589,7 @@ ccb.content.define_construction {
     },
     pre_checks = "check_empty",
     post_terrain = "t_junk_floor",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -698,6 +703,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_rock_wall_half",
     post_terrain = "t_rock_wall",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: half the wall
@@ -738,6 +744,7 @@ ccb.content.define_construction {
     pre_note = ccb.content.text("Must be supported on at least two sides."),
     pre_checks = "check_support",
     post_terrain = "t_scrap_floor",
+    completion_actions = "add_roof",
 }
 
 -- Step 3: finish roof & floor. Obsolete group name.
@@ -752,6 +759,7 @@ ccb.content.define_construction {
     components = { { { "concrete", 6 } }, { { "water", 3 }, { "water_clean", 3 } } },
     pre_terrain = "t_strconc_floor_halfway",
     post_terrain = "t_strconc_floor",
+    completion_actions = "add_roof",
 }
 
 -- Step 2: start roof & floor. Obsolete group name.
@@ -780,4 +788,5 @@ ccb.content.define_construction {
     components = { { { "concrete", 4 } }, { { "water", 4 }, { "water_clean", 4 } } },
     pre_terrain = "t_ov_smreb_cage",
     post_terrain = "t_thconc_floor",
+    completion_actions = "add_roof",
 }

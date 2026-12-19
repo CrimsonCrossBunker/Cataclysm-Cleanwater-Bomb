@@ -16,6 +16,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_adobe_brick_wall_halfway",
     post_terrain = "t_adobe_brick_wall",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: start wall
@@ -72,6 +73,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_brick_wall_halfway",
     post_terrain = "t_brick_wall",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: start wall
@@ -279,6 +281,7 @@ ccb.content.define_construction {
     pre_note = ccb.content.text("Must be supported on at least two sides."),
     pre_checks = "check_support",
     post_terrain = "t_wall_glass",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -328,6 +331,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_junk_palisade",
     post_terrain = "t_junk_wall",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -351,6 +355,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_junk_palisade",
     post_terrain = "t_junk_wall",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: rebar cage
@@ -571,6 +576,7 @@ ccb.content.define_construction {
     components = { { { "concrete", 4 } }, { { "2x4", 12 } }, { { "water", 4 }, { "water_clean", 4 } } },
     pre_terrain = "t_sconc_wall_halfway",
     post_terrain = "t_sconc_wall",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -751,6 +757,7 @@ ccb.content.define_construction {
     components = { { { "steel_plate", 2 } } },
     pre_terrain = "t_scrap_wall_halfway",
     post_terrain = "t_scrap_wall",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: foundation
@@ -787,6 +794,7 @@ ccb.content.define_construction {
     components = { { { "concrete", 6 } }, { { "2x4", 12 } }, { { "water", 4 }, { "water_clean", 4 } } },
     pre_terrain = "t_strconc_wall_halfway",
     post_terrain = "t_strconc_wall",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -940,6 +948,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_strconc_wall_halfway",
     post_terrain = "t_concrete_wall_rope",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -982,6 +991,7 @@ ccb.content.define_construction {
     components = { { { "frame", 10 } }, { { "nuts_bolts", 200 } } },
     pre_terrain = "t_concrete",
     post_terrain = "t_support_l",
+    completion_actions = "add_roof",
 }
 
 -- 3cm per pipe
@@ -1000,6 +1010,7 @@ ccb.content.define_construction {
     components = { { { "pipe", 18 } }, { { "pipe_fittings", 6 } } },
     pre_terrain = "t_concrete",
     post_terrain = "t_support_s",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -1111,6 +1122,7 @@ ccb.content.define_construction {
     components = { { { "log", 2 } }, { { "stick", 3 }, { "2x4", 6 } } },
     pre_terrain = "t_wall_log_half",
     post_terrain = "t_wall_log",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: half of a log wall
@@ -1192,6 +1204,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_fence_post",
     post_terrain = "t_wall_rammed_earth",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -1204,6 +1217,7 @@ ccb.content.define_construction {
     components = { { { "alien_pod_resin", 2 } } },
     pre_checks = "check_empty",
     post_terrain = "t_wall_resin",
+    completion_actions = "add_roof",
 }
 
 -- Fairly time consuming as you have to extrude the resin slowly and wait for it to dry, then layer it on itself
@@ -1217,6 +1231,7 @@ ccb.content.define_construction {
     components = { { { "alien_pod_resin", 1 } } },
     pre_checks = "check_empty",
     post_terrain = "t_wall_resin_cage",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -1247,6 +1262,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_wall_wattle_half",
     post_terrain = "t_wall_wattle",
+    completion_actions = "add_roof",
 }
 
 -- Upgrade a woven wattle fence to a full wall
@@ -1265,6 +1281,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_wattle_fence",
     post_terrain = "t_wall_wattle",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: half of a wall in an empty space
@@ -1296,6 +1313,7 @@ ccb.content.define_construction {
     components = { { { "wood_sheet", 1 }, { "wood_panel", 2 } }, { { "nails", 20, "LIST" } } },
     pre_terrain = "t_wall_half",
     post_terrain = "t_wall_wood",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {

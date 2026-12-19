@@ -59,6 +59,8 @@ bool check_no_trap( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
 bool check_ramp_high( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
 bool check_no_wiring( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
 bool check_matching_down_above( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_z_transition_removable( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_z_transition_removable_down( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
 
 void done_nothing( const tripoint_bub_ms &, Character & );
 void done_trunk_plank( const tripoint_bub_ms &p, Character &player_character );
@@ -91,6 +93,8 @@ void done_ramp_low( const tripoint_bub_ms &p, Character &who );
 void done_ramp_high( const tripoint_bub_ms &p, Character &who );
 void add_matching_down_above( const tripoint_bub_ms &p, Character &who );
 void remove_above( const tripoint_bub_ms &p, Character &who );
+void remove_z_transition( const tripoint_bub_ms &p, Character &who );
+void remove_z_transition_down( const tripoint_bub_ms &p, Character &who );
 void add_roof( const tripoint_bub_ms &p, Character &who );
 
 void do_turn_deconstruct( const tripoint_bub_ms &p, Character &who );
@@ -100,6 +104,10 @@ void do_turn_exhume( const tripoint_bub_ms &p, Character &who );
 void failure_standard( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & );
 void failure_deconstruct( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & );
 } // namespace construct
+
+bool is_z_transition_removable_terrain( const ter_id &t );
+bool try_remove_z_transition_pair( map &here, const tripoint_bub_ms &p, Character *notify_who,
+                                   bool remove_downward_leg );
 
 bool has_pre_terrain( const map &here, const construction &con, const tripoint_bub_ms &p );
 bool has_pre_terrain( const map &here, const Character &you, const construction &con );
@@ -111,9 +119,9 @@ bool player_can_build( Character &you, const temp_crafting_inventory &inv,
                        const construction_group_str_id &group );
 bool player_can_see_to_build( Character &you, const construction_group_str_id &group );
 std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction *>>
-        valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
-                const temp_crafting_inventory &total_inv,
-                Character &player_character );
+valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
+                                 const temp_crafting_inventory &total_inv,
+                                 Character &player_character );
 void load_available_constructions(
     std::vector<construction_group_str_id> &available,
     std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,

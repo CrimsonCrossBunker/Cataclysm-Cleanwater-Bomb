@@ -24,6 +24,7 @@ ccb.content.define_construction {
     components = { { { "2x4", 2 } }, { { "wood_panel", 1 } }, { { "nails", 12, "LIST" } }, { { "hinge", 2 } } },
     pre_terrain = "t_door_frame",
     post_terrain = "t_door_c",
+    completion_actions = "add_roof",
 }
 
 -- step 2: Bar Door
@@ -48,6 +49,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_mdoor_frame",
     post_terrain = "t_door_bar_c",
+    completion_actions = "add_roof",
 }
 
 -- regular door
@@ -119,6 +121,7 @@ ccb.content.define_construction {
     pre_note = ccb.content.text("Can be deconstructed without tools."),
     pre_checks = "check_empty",
     post_terrain = "t_door_curtain_c",
+    completion_actions = "add_roof",
 }
 
 -- Step 1: door frame
@@ -132,6 +135,7 @@ ccb.content.define_construction {
     components = { { { "2x4", 12 } }, { { "nails", 24, "LIST" } } },
     pre_checks = "check_empty",
     post_terrain = "t_door_frame",
+    completion_actions = "add_roof",
 }
 
 -- Door frame not required
@@ -151,6 +155,7 @@ ccb.content.define_construction {
     pre_note = ccb.content.text("Can be deconstructed without tools."),
     pre_checks = "check_empty",
     post_terrain = "t_door_grass_curtain_c",
+    completion_actions = "add_roof",
 }
 
 -- Step 2: Makeshift Door
@@ -168,6 +173,7 @@ ccb.content.define_construction {
     pre_note = ccb.content.text("Can be deconstructed without tools."),
     pre_terrain = "t_door_frame",
     post_terrain = "t_door_makeshift_c",
+    completion_actions = "add_roof",
 }
 
 -- Step 2: metal door
@@ -189,6 +195,7 @@ ccb.content.define_construction {
     },
     pre_terrain = "t_mdoor_frame",
     post_terrain = "t_door_metal_c",
+    completion_actions = "add_roof",
 }
 
 -- Step 3: peephole
@@ -241,6 +248,7 @@ ccb.content.define_construction {
     pre_note = ccb.content.text("Must be supported on at least two sides."),
     pre_checks = "check_support",
     post_terrain = "t_door_glass_c",
+    completion_actions = "add_roof",
 }
 
 -- step 1: door frame
@@ -254,6 +262,7 @@ ccb.content.define_construction {
     components = { { { "spike", 8 } }, { { "steel_chunk_any", 4, "LIST" }, { "scrap", 12 } } },
     pre_checks = "check_empty",
     post_terrain = "t_mdoor_frame",
+    completion_actions = "add_roof",
 }
 
 -- step 1: door frame
@@ -267,6 +276,7 @@ ccb.content.define_construction {
     components = { { { "spike", 8 } }, { { "steel_chunk_any", 4, "LIST" }, { "scrap", 12 } } },
     pre_checks = "check_empty",
     post_terrain = "t_mdoor_frame",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -293,6 +303,7 @@ ccb.content.define_construction {
     pre_note = ccb.content.text("Must be between ordinary, concrete, brick, or rock walls to function, and at least one wall must have an adjacent mechanical winch."),
     pre_checks = "check_empty",
     post_terrain = "t_door_metal_locked",
+    completion_actions = "add_roof",
 }
 
 ccb.content.define_construction {
@@ -388,4 +399,5 @@ ccb.content.define_construction {
     components = { { { "2x4", 12 } }, { { "nails", 24, "LIST" } } },
     pre_checks = "check_empty",
     post_terrain = "t_door_frame",
+    completion_actions = "add_roof",
 }
