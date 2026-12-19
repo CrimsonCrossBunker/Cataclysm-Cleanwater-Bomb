@@ -120,13 +120,14 @@ units::energy talker_item_const::power_cur() const
 units::energy talker_item_const::power_max() const
 {
     return 1_mJ * ccb::domains::items::ammo_capacity( *( me_it_const->get_item() ), ammo_battery, false,
-           world() );
+            world() );
 }
 
 int talker_item_const::get_artifact_resonance() const
 {
     int ret = 0;
-    for( enchant_cache &this_ench : ccb::domains::items::get_proc_enchantments( *(me_it_const->get_item()) ) ) {
+    for( enchant_cache &this_ench : ccb::domains::items::get_proc_enchantments( *
+            ( me_it_const->get_item() ) ) ) {
         ret += this_ench.get_value_add( enchant_vals::mod::ARTIFACT_RESONANCE );
     }
     return ret;
@@ -139,7 +140,7 @@ int talker_item_const::get_count() const
 
 int talker_item_const::coverage_at( bodypart_id &id ) const
 {
-    return ccb::domains::items::get_coverage( *(me_it_const->get_item()),  id );
+    return ccb::domains::items::get_coverage( *( me_it_const->get_item() ),  id );
 }
 
 int talker_item_const::encumbrance_at( bodypart_id &id ) const
@@ -202,21 +203,21 @@ void talker_item::die( map * )
 
 void talker_item::set_fault( const fault_id &fault_id, bool force, const Character *holder )
 {
-    ccb::domains::items::set_fault( *(me_it->get_item()),  fault_id, force, holder );
+    ccb::domains::items::set_fault( *( me_it->get_item() ),  fault_id, force, holder );
 }
 
 void talker_item::set_random_fault_of_type( const std::string &fault_type, bool force,
         const Character *holder )
 {
-    ccb::domains::items::set_random_fault_of_type( *(me_it->get_item()),  fault_type, force, holder );
+    ccb::domains::items::set_random_fault_of_type( *( me_it->get_item() ),  fault_type, force, holder );
 }
 
 int talker_item_const::get_price() const
 {
-    return ccb::domains::items::price( *(me_it_const->get_item()),  false );
+    return ccb::domains::items::price( *( me_it_const->get_item() ),  false );
 }
 
 int talker_item_const::get_price_postapoc() const
 {
-    return ccb::domains::items::price( *(me_it_const->get_item()),  true );
+    return ccb::domains::items::price( *( me_it_const->get_item() ),  true );
 }

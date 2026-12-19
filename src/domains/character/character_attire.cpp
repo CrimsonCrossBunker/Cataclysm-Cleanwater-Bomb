@@ -98,7 +98,7 @@ bool attire_is_stackable_container_with_contents( const item &it )
 static bool is_wearable_empty_stackable_container_stack( const item_location &loc )
 {
     return loc && loc->count_by_charges() && loc->charges > 1 &&
-           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *(loc) );
+           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *( loc ) );
 }
 
 bool attire_character_controlled( const Character &ch )
@@ -407,7 +407,7 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
 
     if( was_weapon ) {
         cata::event e = cata::event::make<event_type::character_wields_item>( getID(),
-            inventory_.weapon.typeId() );
+                        inventory_.weapon.typeId() );
         if( world() != nullptr && world()->events() != nullptr ) {
             world()->events()->send_with_talker( this, &item_wear, e );
         }
@@ -446,7 +446,7 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
         }
     }
     cata::event e = cata::event::make<event_type::character_wears_item>( guy.getID(),
-        guy.inventory_state().last_item );
+                    guy.inventory_state().last_item );
     if( guy.world() != nullptr && guy.world()->events() != nullptr ) {
         guy.world()->events()->send_with_talker( &guy, &loc, e );
     }
@@ -465,7 +465,8 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
 
         if( !quiet ) {
             for( const bodypart_id &bp : guy.get_all_body_parts() ) {
-                if( ccb::domains::items::covers( to_wear,  bp ) && ccb::domains::character::encumb( guy,  bp ) >= 40 ) {
+                if( ccb::domains::items::covers( to_wear,  bp ) &&
+                    ccb::domains::character::encumb( guy,  bp ) >= 40 ) {
                     guy.add_msg_if_player( m_warning,
                                            bp == body_part_eyes ?
                                            _( "Your %s are very encumbered!  %s" ) : _( "Your %s is very encumbered!  %s" ),
@@ -495,7 +496,7 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
 
     // skip this for unsorted items in debug mode
     if( do_sort_items ) {
-        ccb::domains::items::on_wear( *(new_item_it),  guy );
+        ccb::domains::items::on_wear( *( new_item_it ),  guy );
 
         guy.inventory_state().inv->update_invlet( *new_item_it );
         guy.inventory_state().inv->update_cache_with_item( *new_item_it );
@@ -550,12 +551,13 @@ void outfit::recalc_ablative_blocking( const Character *guy )
     }
 }
 
-bool ccb::domains::character::wear_transferred_item( Character &char_self,  item_location &source, Character &donor )
+bool ccb::domains::character::wear_transferred_item( Character &char_self,  item_location &source,
+        Character &donor )
 {
     cata_assert( donor.world() != nullptr && donor.world()->active_map_context() != nullptr );
     map &here = donor.world()->current_map();
     if( !source || !source.held_by( donor ) ||
-        ( &donor == (&char_self) && !char_self.is_wielding( *source ) ) ||
+        ( &donor == ( &char_self ) && !char_self.is_wielding( *source ) ) ||
         resolve_item_source( donor, here, capture_item_source( donor, source ) ) != source ) {
         return false;
     }
@@ -568,7 +570,8 @@ bool ccb::domains::character::wear_transferred_item( Character &char_self,  item
     }
     char_self.invalidate_inventory_validity_cache();
     ccb::domains::character::invalidate_leak_level_cache( char_self );
-    char_self.inventory_state().worn.wear_item( char_self, prepared, false, true, true, false, &source );
+    char_self.inventory_state().worn.wear_item( char_self, prepared, false, true, true, false,
+            &source );
     // The source is debited before a wear callback can consume the new item.
     return !source;
 }
