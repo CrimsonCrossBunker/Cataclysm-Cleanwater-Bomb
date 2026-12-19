@@ -470,13 +470,20 @@ npc_attack_rating npc_attack_melee::evaluate_critter( const npc &source,
 
 void npc_attack_activate_item::use( npc &source, const tripoint_bub_ms &/*location*/ ) const
 {
-    if( !source.wield( activatable_item ) ) {
-        debugmsg( "%s can't wield %s it tried to activate", source.disp_name(),
+    if( !source.is_wielding( activatable_item ) ) {
+        if( !source.wield( activatable_item ) ) {
+            debugmsg( "%s can't wield %s it tried to activate", source.disp_name(),
+                      activatable_item.display_name() );
+        }
+        return;
+    }
+    item_location wielded = source.get_wielded_item();
+    if( !wielded ) {
+        debugmsg( "%s lost %s before activating it", source.disp_name(),
                   activatable_item.display_name() );
         return;
     }
-    // npc::wield may invalidate activatable_item's reference
-    source.activate_item( *source.get_wielded_item() );
+    source.activate_item( *wielded );
 }
 
 bool npc_attack_activate_item::can_use( const npc &source ) const
