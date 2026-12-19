@@ -58,13 +58,25 @@ std::size_t without_service_lane_links( overmapbuffer &omb, const tripoint_abs_o
 
 namespace
 {
-bool lane_meets_flank( const mapgendata &dat, const oter_id &road, point_abs_omt pos,
-                       om_direction::type direction )
+bool road_accepts_service_lane( const mapgendata &dat, const oter_id &road, point_abs_omt pos,
+                                om_direction::type direction )
 {
-    const bool north_south_road = static_cast<int>( direction ) % 2 != 0;
-    if( road != avenue_flank( north_south_road ) &&
-        road != wide_highway_flank( north_south_road ) ) {
-        return false;
+    if( road->get_type_id() == oter_type_road ) {
+        const std::size_t links = road->get_line();
+        if( om_lines::has_segment( links, direction ) ) {
+            return true;
+        }
+        // A through street can accept a lane across its curb without a road branch.
+        if( !om_lines::has_segment( links, om_direction::turn_left( direction ) ) ||
+            !om_lines::has_segment( links, om_direction::turn_right( direction ) ) ) {
+            return false;
+        }
+    } else {
+        const bool north_south_road = static_cast<int>( direction ) % 2 != 0;
+        if( road != avenue_flank( north_south_road ) &&
+            road != wide_highway_flank( north_south_road ) ) {
+            return false;
+        }
     }
     const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
     const bool city_streets = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
@@ -83,8 +95,7 @@ std::size_t service_lane_links( const mapgendata &dat )
     std::size_t lanes = 0;
     for( const om_direction::type dir : om_direction::all ) {
         if( is_service_lane_link( road_neighbor( dat, dir ), dir ) &&
-            ( street ? om_lines::has_segment( road->get_line(), dir ) :
-              lane_meets_flank( dat, road, dat.pos().xy(), dir ) ) ) {
+            road_accepts_service_lane( dat, road, dat.pos().xy(), dir ) ) {
             lanes = om_lines::set_segment( lanes, dir );
         }
     }
@@ -114,9 +125,8 @@ bool service_lane_continues( const mapgendata &dat, om_direction::type dir )
     if( next->get_type_id() == oter_type_atlas_service_lane ) {
         return true;
     }
-    return ( next->get_type_id() == oter_type_road &&
-             om_lines::has_segment( next->get_line(), om_direction::opposite( dir ) ) ) ||
-           lane_meets_flank( dat, next, dat.pos().xy() + om_direction::displace( dir ).raw(), dir );
+    return road_accepts_service_lane( dat, next, dat.pos().xy() + om_direction::displace( dir ).raw(),
+                                     om_direction::opposite( dir ) );
 }
 
 void paint_lane_verges( mapgendata &dat )
@@ -186,7 +196,10 @@ int service_lane_approach_depth( const mapgendata &dat, point outward, int acros
         if( ground == ter_t_sidewalk && sidewalk ) {
             return depth;
         }
-        if( ground != ter_t_sidewalk && !ground->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
+        const bool planted_curb = !sidewalk && ( ground->has_flag( ter_furn_flag::TFLAG_TREE ) ||
+                                  ground->has_flag( ter_furn_flag::TFLAG_SHRUB ) );
+        if( ground != ter_t_sidewalk && !planted_curb &&
+            !ground->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
             break;
         }
     }

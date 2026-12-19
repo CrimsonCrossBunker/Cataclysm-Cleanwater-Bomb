@@ -517,9 +517,55 @@ void connect_service_lane_walkways( mapgendata &dat )
     }
 }
 
+namespace
+{
+template<std::size_t N>
+bool has_any_key( std::string_view s, const std::array<std::string_view, N> &keys )
+{
+    return std::any_of( keys.begin(), keys.end(), [s]( std::string_view k ) {
+        return s.find( k ) != std::string::npos;
+    } );
+}
+} // namespace
+
+bool is_rural_driveway_lot( const oter_id &omt )
+{
+    if( !omt || omt->is_road() || is_avenue_flank( omt ) || omt->is_water() ||
+        omt->has_flag( oter_flags::bridge ) ) {
+        return false;
+    }
+    static constexpr std::array<std::string_view, 8> keys = {{
+            "farm", "ranch", "dairy", "cabin", "cottage", "camp",
+            "trailhead", "rural"
+        }
+    };
+    return has_any_key( omt->get_type_id().str(), keys ) ||
+           has_any_key( omt->get_mapgen_id(), keys );
+}
+
+bool is_pure_lot_fallback( const oter_id &omt )
+{
+    if( !omt ) {
+        return false;
+    }
+    static constexpr std::array<std::string_view, 3> keys = {{
+            "parking", "s_lot", "s_gas"
+        }
+    };
+    return has_any_key( omt->get_type_id().str(), keys ) ||
+           has_any_key( omt->get_mapgen_id(), keys );
+}
+
 int driveway_road_probe_depth( const oter_id &terrain )
 {
     return terrain->get_type_id() == oter_type_atlas_service_lane ? SEEX - service_lane_half_width : 6;
+}
+
+bool driveway_matches_lot_frontage( const oter_id &road, const oter_id &lot,
+                                    om_direction::type toward_road )
+{
+    return road->get_type_id() != oter_type_atlas_service_lane || !lot->is_rotatable() ||
+           lot->get_rotation() == static_cast<int>( toward_road );
 }
 
 } // namespace transport_detail
@@ -571,7 +617,8 @@ bool draw_mapped_road( mapgendata &dat )
     if( transport_detail::draw_wide_avenue( dat ) ) {
         return true;
     }
-    const std::size_t lane_links = transport_detail::service_lane_links( dat );
+    const std::size_t lane_links = transport_detail::service_lane_links( dat ) &
+                                   dat.terrain_type()->get_line();
     if( lane_links != 0 ) {
         // Keep the overmap link for routing while drawing the through street's base template.
         const std::size_t street_links = dat.terrain_type()->get_line() & ~lane_links;

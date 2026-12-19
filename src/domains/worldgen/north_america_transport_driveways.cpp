@@ -6,8 +6,6 @@
 #include <cmath>
 #include <limits>
 #include <optional>
-#include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -56,42 +54,6 @@ bool is_dirt_surface( ter_id ground )
 bool is_apron_surface( ter_id ground, bool dirt_apron )
 {
     return is_paved_surface( ground ) || ( dirt_apron && is_dirt_surface( ground ) );
-}
-
-template<std::size_t N>
-bool has_any_key( std::string_view s, const std::array<std::string_view, N> &keys )
-{
-    return std::any_of( keys.begin(), keys.end(), [s]( std::string_view k ) {
-        return s.find( k ) != std::string::npos;
-    } );
-}
-
-bool is_rural_driveway_lot( const oter_id &omt )
-{
-    if( !omt || omt->is_road() || is_avenue_flank( omt ) || omt->is_water() ||
-        omt->has_flag( oter_flags::bridge ) ) {
-        return false;
-    }
-    static constexpr std::array<std::string_view, 8> keys = {{
-            "farm", "ranch", "dairy", "cabin", "cottage", "camp",
-            "trailhead", "rural"
-        }
-    };
-    return has_any_key( omt->get_type_id().str(), keys ) ||
-           has_any_key( omt->get_mapgen_id(), keys );
-}
-
-bool is_pure_lot_fallback( const oter_id &omt )
-{
-    if( !omt ) {
-        return false;
-    }
-    static constexpr std::array<std::string_view, 3> keys = {{
-            "parking", "s_lot", "s_gas"
-        }
-    };
-    return has_any_key( omt->get_type_id().str(), keys ) ||
-           has_any_key( omt->get_mapgen_id(), keys );
 }
 
 bool clearable_road_curb( const oter_id &road_omt, ter_id ground, furn_id furn )
@@ -415,7 +377,8 @@ void connect_road_side_direction( mapgendata &dat, overmapbuffer *omb, mapbuffer
     const tripoint_abs_omt n_omt( dat.pos().xy() + outward, 0 );
     const oter_id &neighbor = omb->ter_existing( n_omt );
     if( !neighbor || neighbor->is_road() || is_avenue_flank( neighbor ) ||
-        neighbor->is_water() || neighbor->has_flag( oter_flags::bridge ) ) {
+        neighbor->is_water() || neighbor->has_flag( oter_flags::bridge ) ||
+        !driveway_matches_lot_frontage( terrain, neighbor, om_direction::opposite( direction ) ) ) {
         return;
     }
     std::array<int, road_span> road_entry{};
@@ -678,15 +641,17 @@ void apply_lot_cut( mapgendata &dat, mapbuffer *mb, const tripoint_abs_omt &n_om
 
 void connect_lot_side_direction( mapgendata &dat, overmapbuffer *omb, mapbuffer *mb,
                                  const std::vector<wide_route> &streets,
-                                 point outward, bool this_dirt_road, bool allow_dirt_lot,
+                                 om_direction::type direction, bool this_dirt_road, bool allow_dirt_lot,
                                  bool pure_lot, bool mapped, bool arterials,
                                  bool &modified_road )
 {
     const ccb::sim::WorldRuntime *const world = dat.m.world();
+    const point outward = om_direction::displace( direction ).raw();
     const tripoint_abs_omt n_omt( dat.pos().xy() + outward, 0 );
     const oter_id &neighbor = omb->ter_existing( n_omt );
     if( !neighbor || ( !neighbor->is_road() && !is_avenue_flank( neighbor ) ) ||
         neighbor->has_flag( oter_flags::bridge ) ||
+        !driveway_matches_lot_frontage( neighbor, dat.terrain_type(), direction ) ||
         ( mapped && controlled_highway_at( world, n_omt.xy(), arterials ) ) ||
         is_highway_omt( neighbor ) ) {
         return;
@@ -765,7 +730,7 @@ void connect_wide_road_driveways( mapgendata &dat )
     bool modified_road = false;
     for( const om_direction::type direction : om_direction::all ) {
         connect_lot_side_direction(
-            dat, omb, mb, streets, om_direction::displace( direction ).raw(),
+            dat, omb, mb, streets, direction,
             this_dirt_road, allow_dirt_lot, pure_lot, mapped, arterials, modified_road );
     }
     if( modified_road ) {
