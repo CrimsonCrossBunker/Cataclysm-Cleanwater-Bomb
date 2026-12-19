@@ -287,7 +287,8 @@ void inventory_column::remove_duplicate_itypes( bool include_variants )
         for( inventory_entry inv_entry : audited_entries ) {
             for( item_location &loc : inv_entry.locations ) {
                 itype_id item_id = loc->typeId();
-                std::string variant_id = ccb::domains::items::has_itype_variant( *(loc) ) ? ccb::domains::items::itype_variant( *(loc) ).id : "";
+                std::string variant_id = ccb::domains::items::has_itype_variant( *( loc ) ) ?
+                                         ccb::domains::items::itype_variant( *( loc ) ).id : "";
                 if( !item_types.count( item_id ) || ( include_variants && !variant_types.count( variant_id ) ) ) {
                     held_locs.emplace_back( loc );
                 }
@@ -397,7 +398,7 @@ std::vector<inventory_column *> inventory_selector::get_visible_columns() const
 {
     std::vector<inventory_column *> res( columns.size() );
     const auto iter = std::copy_if( columns.begin(), columns.end(), res.begin(),
-    []( const inventory_column * e ) {
+                                    []( const inventory_column * e ) {
         return e->visible();
     } );
     res.resize( std::distance( res.begin(), iter ) );
@@ -433,7 +434,7 @@ void inventory_selector::toggle_skip_unselectable()
 size_t inventory_selector::get_columns_width( const std::vector<inventory_column *> &columns ) const
 {
     return std::accumulate( columns.begin(), columns.end(), static_cast< size_t >( 0 ),
-    []( const size_t &lhs, const inventory_column * column ) {
+                            []( const size_t &lhs, const inventory_column * column ) {
         return lhs + column->get_width();
     } );
 }
@@ -676,27 +677,32 @@ item_location inventory_pick_selector::execute()
             wear_highlighted();
         } else if( input.entry != nullptr ) {
             if( const std::optional<item_location> picked = handle_pick_entry_input(
-                        *this, input, u, drag_enabled, dragActive, startDragItem,
-            [this]() {
+                    *this, input, u, drag_enabled, dragActive, startDragItem,
+                    [this]() {
                 clear_items();
             },
-            [this]( Character & ch ) {
+                    [this]( Character & ch ) {
                 add_character_items( ch );
             },
-            [this]( item * a, item * b ) {
+                    [this]( item * a, item * b ) {
                 return drag_drop_item( a, b );
             },
-            [this]( const item_location & loc ) {
+                    [this]( const item_location & loc ) {
                 return highlight( loc );
             },
-            [this]( const inventory_input & in ) {
+                    [this]( const inventory_input & in ) {
                 on_input( in );
             } ) ) {
                 return *picked;
             }
         } else if( input.action == "ORGANIZE_MENU" ) {
-            pocket_management_menu( _( "Inventory Organization" ),
-                                    ccb::domains::character::top_items_loc( u ) );
+            {
+                // Suspend the parent selector while pockets are mutated so modal
+                // redraws cannot dereference stale item_location entries.
+                ui_adaptor disable_parent( ui_adaptor::disable_uis_below {} );
+                pocket_management_menu( _( "Inventory Organization" ),
+                                        ccb::domains::character::top_items_loc( u ) );
+            }
             return item_location();
         } else if( input.action == "QUIT" ) {
             return item_location();
