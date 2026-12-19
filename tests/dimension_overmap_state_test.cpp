@@ -1,39 +1,47 @@
-#include "domains/items/item_location.h"
-#include "domains/map/point.h"
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "cata_catch.h"
-#include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/coordinates.h"
+#include "domains/character/bodypart.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "domains/game/worldfactory.h"
+#include "domains/items/item_location.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/get_version.h"
 #include "domains/systems/global_vars.h"
 #include "domains/systems/magic.h"
+#include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/systems/scenario.h"
+#include "domains/systems/overmapbuffer_types_state.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/north_america.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "sim/world/world_runtime.h"
+
+class scenario;
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "scripting/lua_platform/lua_platform_runtime.h"
 #endif
