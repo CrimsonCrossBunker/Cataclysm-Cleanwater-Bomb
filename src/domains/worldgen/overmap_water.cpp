@@ -29,8 +29,14 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
     const auto at = [&]( const point & p ) {
         return tiles[( p.y + 1 ) * width + p.x + 1];
     };
-    const region_settings_lake &lake = settings->get_settings_lake();
-    const int ocean_depth = settings->get_settings_ocean().ocean_depth;
+    const bool has_lake = settings->overmap_lake.has_value();
+    const bool has_ocean = settings->overmap_ocean.has_value();
+    if( !has_lake && !has_ocean ) {
+        return true;
+    }
+    const region_settings_lake *const lake = has_lake ? &settings->get_settings_lake() : nullptr;
+    const std::optional<int> ocean_depth = has_ocean ?
+                                           std::optional<int>( settings->get_settings_ocean().ocean_depth ) : std::nullopt;
     const oter_id ocean_surface( "ocean_surface" );
     const oter_id ocean_shore( "ocean_shore" );
     const oter_id ocean_water( "ocean_water_cube" );
@@ -56,6 +62,12 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
                 continue;
             }
 
+            const bool ocean = type == terrain::ocean;
+            if( ( ocean && !has_ocean ) || ( !ocean && !has_lake ) ) {
+                has_land = true;
+                continue;
+            }
+
             bool shore = false;
             for( int dy = -1; dy <= 1 && !shore; ++dy ) {
                 for( int dx = -1; dx <= 1 && !shore; ++dx ) {
@@ -65,21 +77,20 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
             }
             // A lake can have islands and outlets. Keep the same subsurface IDs as
             // procedural water, so existing mapgen can use the atlas transparently.
-            const bool ocean = type == terrain::ocean;
             ter_set( p, ocean ? ( shore ? ocean_shore : ocean_surface ) :
-                     ( shore ? lake.shore : lake.surface ) );
+                     ( shore ? lake->shore : lake->surface ) );
             const auto atlas_bed = ocean ?
                                    north_america::ocean_bed_layer(
                                        world(), global_base_point() + p.xy().raw() ) :
                                    north_america::water_bed_layer(
                                        world(), global_base_point() + p.xy().raw() );
             if( !shore || atlas_bed ) {
-                const int depth = atlas_bed.value_or( ocean ? ocean_depth : lake.lake_depth );
+                const int depth = atlas_bed.value_or( ocean ? *ocean_depth : lake->lake_depth );
                 for( int z = -1; z > depth && z >= -OVERMAP_DEPTH; --z ) {
-                    ter_set( tripoint_om_omt( p.xy(), z ), ocean ? ocean_water : lake.interior );
+                    ter_set( tripoint_om_omt( p.xy(), z ), ocean ? ocean_water : lake->interior );
                 }
                 if( depth >= -OVERMAP_DEPTH ) {
-                    ter_set( tripoint_om_omt( p.xy(), depth ), ocean ? ocean_bed : lake.bed );
+                    ter_set( tripoint_om_omt( p.xy(), depth ), ocean ? ocean_bed : lake->bed );
                 }
             }
         }

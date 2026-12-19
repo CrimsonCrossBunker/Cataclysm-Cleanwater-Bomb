@@ -13,6 +13,7 @@ return ccb.ModDefinition {
     loading_images = { "skyisland1.png" },
     disable_other_loading_screens = true,
     world_options = {
+        DEFAULT_REGION = "default_skyisland",
         -- If true, initial status and amount of fuel for all spawned vehicles will be overridden by
         -- values of VEHICLE_STATUS_AT_SPAWN and VEHICLE_FUEL_AT_SPAWN options.
         OVERRIDE_VEHICLE_INIT_STATE = true,

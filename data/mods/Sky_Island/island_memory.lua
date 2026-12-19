@@ -32,7 +32,7 @@ function M.remember(character)
             offset = services.coords.tripoint_rel_omt(location[2], location[3], location[4])
         end
         local target = services.overmap.find_target(state.position(character):project_to("omt"),
-            { terrain = "sky_island_core", match = services.enums.value("OtMatchType", "CONTAINS") },
+            { terrain = "sky_island_core", match = services.enums.value("OtMatchType", "contains") },
             { offset = offset })
         local found = services.world.find_location(target:project_to("ms"))
         if found.found then state.set(location[1], found.position) end
