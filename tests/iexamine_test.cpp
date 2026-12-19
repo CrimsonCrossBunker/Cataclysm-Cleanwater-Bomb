@@ -1,6 +1,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
@@ -8,7 +9,9 @@
 #include "domains/character/character.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
+#include "game.h"
 #include "domains/iexamine/iexamine.h"
+#include "domains/iexamine/iexamine_internal.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/map/map.h"
@@ -18,6 +21,8 @@
 #include "domains/worldgen/plant_climate.h"
 #include "player_helpers.h"
 #include "domains/map/point.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "domains/character/stomach.h"
 #include "domains/systems/translation.h"
 #include "domains/systems/type_id.h"
@@ -232,4 +237,78 @@ TEST_CASE( "stook_preserves_grain_quantity_and_nutrients", "[iexamine][stook][st
     }
     CHECK( dried_count == count );
     CHECK( here.furn( pos ) == furn_str_id::NULL_ID() );
+}
+
+TEST_CASE( "iexamine_query_menu_id_returns_selected_option_without_use_after_move",
+           "[iexamine][choice][regression]" )
+{
+    std::vector<ccb::protocol::ChoiceAnswer> answers;
+    ccb::sim::ChoiceSession session( answers );
+    const ccb::sim::ScopedChoiceSession bind_choices( g->runtime(), &session );
+
+    const std::string long_id = "workbench_option_identifier_exceeding_sso_capacity_0123456789";
+    const auto make_options = [&]() {
+        return std::vector<ccb::protocol::ChoiceOption> {
+            { "start_craft", "Craft items", true },
+            { long_id, "Long identifier option", true },
+            { "disabled_opt", "Disabled option", false },
+        };
+    };
+
+    SECTION( "selected_index resolves option id" ) {
+        ccb::protocol::ChoiceAnswer ans;
+        ans.choice_id = "iexamine::workbench";
+        ans.selected_index = 1;
+        session.push_answer( ans );
+        CHECK( ccb::internal::iexamine_split::query_menu_id(
+                   &g->runtime(), "iexamine::workbench", "Prompt", make_options(), true ) == long_id );
+    }
+
+    SECTION( "selected_id resolves enabled option id" ) {
+        ccb::protocol::ChoiceAnswer ans;
+        ans.choice_id = "iexamine::workbench";
+        ans.selected_id = "start_craft";
+        session.push_answer( ans );
+        CHECK( ccb::internal::iexamine_split::query_menu_id(
+                   &g->runtime(), "iexamine::workbench", "Prompt", make_options(), true ) == "start_craft" );
+    }
+
+    SECTION( "disabled and cancelled answers return empty string" ) {
+        ccb::protocol::ChoiceAnswer disabled;
+        disabled.choice_id = "iexamine::workbench";
+        disabled.selected_index = 2;
+        session.push_answer( disabled );
+        CHECK( ccb::internal::iexamine_split::query_menu_id(
+                   &g->runtime(), "iexamine::workbench", "Prompt", make_options(), true ).empty() );
+
+        ccb::protocol::ChoiceAnswer cancelled;
+        cancelled.choice_id = "iexamine::workbench";
+        cancelled.cancelled = true;
+        session.push_answer( cancelled );
+        CHECK( ccb::internal::iexamine_split::query_menu_id(
+                   &g->runtime(), "iexamine::workbench", "Prompt", make_options(), true ).empty() );
+    }
+
+    SECTION( "workbench_internal handles disabled and cancelled menu selections cleanly" ) {
+        clear_map_without_vision();
+        map &here = get_map();
+        const tripoint_bub_ms pos( 60, 60, 0 );
+        here.furn_set( pos, furn_id( "f_workbench" ) );
+        Character &you = get_player_character();
+        clear_character( you );
+        you.setpos( here, pos );
+
+        ccb::protocol::ChoiceAnswer pick_disabled_craft;
+        pick_disabled_craft.choice_id = "iexamine::workbench";
+        pick_disabled_craft.selected_index = 3;
+        session.push_answer( pick_disabled_craft );
+        iexamine::workbench_internal( you, pos, std::nullopt );
+
+        ccb::protocol::ChoiceAnswer cancel_menu;
+        cancel_menu.choice_id = "iexamine::workbench";
+        cancel_menu.cancelled = true;
+        session.push_answer( cancel_menu );
+        iexamine::workbench_internal( you, pos, std::nullopt );
+        SUCCEED();
+    }
 }
