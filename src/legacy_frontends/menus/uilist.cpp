@@ -108,93 +108,7 @@ void uilist_impl::draw_controls()
                               ImGui::GetContentRegionAvail(), 0.0F, 0.0F ).y;
         }
 
-        float entry_height = ImGui::GetTextLineHeightWithSpacing();
-        ImGuiStyle &style = ImGui::GetStyle();
-        if( ImGui::BeginChild( "scroll", menu_size, ImGuiChildFlags_None,
-                               ImGuiWindowFlags_NoNavInputs ) ) {
-            if( ImGui::BeginTable( "menu items", 3, ImGuiTableFlags_SizingFixedFit ) ) {
-                ImGui::TableSetupColumn( "hotkey", ImGuiTableColumnFlags_WidthFixed,
-                                         parent.calculated_hotkey_width );
-                ImGui::TableSetupColumn( "primary", ImGuiTableColumnFlags_WidthFixed,
-                                         parent.calculated_label_width );
-                ImGui::TableSetupColumn( "secondary", ImGuiTableColumnFlags_WidthFixed,
-                                         parent.calculated_secondary_width );
-
-                ImGuiListClipper clipper;
-                clipper.Begin( parent.fentries.size(), entry_height );
-                clipper.IncludeItemsByIndex( parent.fselected, parent.fselected + 1 );
-                while( clipper.Step() ) {
-                    // It would be natural to make the entries into buttons, or
-                    // combos, or other pre-built ui elements. For now I am mostly
-                    // going to copy the style of the original textual ui elements.
-                    for( int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++ ) {
-                        auto entry = parent.entries[parent.fentries[i]];
-                        bool is_selected = i == parent.fselected;
-                        ImGui::PushID( i );
-                        ImGui::TableNextRow( ImGuiTableRowFlags_None, entry_height );
-                        ImGui::TableSetColumnIndex( 0 );
-
-                        if( is_selected && parent.need_to_scroll ) {
-                            // this is the selected row, and the user just changed the selection; scroll it into view
-                            ImGui::SetScrollHereY();
-                            parent.need_to_scroll = false;
-                        }
-                        ImGuiSelectableFlags flags = ImGuiSelectableFlags_SpanAllColumns |
-                                                     ImGuiSelectableFlags_AllowOverlap;
-                        if( !entry.enabled ) {
-                            flags |= ImGuiSelectableFlags_Disabled;
-                        }
-                        if( ImGui::Selectable( "##s", is_selected, flags ) ) {
-                            parent.fselected = i;
-                            parent.selected = parent.previewing = parent.fentries[ parent.fselected ];
-                            // We are going to return now that the user clicked on something, so scrolling seems
-                            // unnecessary. However, the debug spawn item function reuses the same menu to let the
-                            // user spawn multiple items and it’s weird if the correct item isn’t scrolled into view
-                            // the next time around.
-                            parent.need_to_scroll = true;
-                            is_selected = parent.clicked = true;
-                        }
-                        bool is_hovered = ImGui::IsItemHovered( ImGuiHoveredFlags_NoNavOverride );
-                        bool mouse_moved = ImGui::GetCurrentContext()->HoveredId !=
-                                           ImGui::GetCurrentContext()->HoveredIdPreviousFrame;
-                        if( is_hovered && mouse_moved ) {
-                            // this row is hovered and the hover state just changed, show context for it
-                            parent.previewing = parent.fentries[ i ];
-                        }
-
-                        // Force the spacing to be set to the padding value.
-                        ImGui::SameLine( 0, style.CellPadding.x );
-                        if( entry.hotkey.has_value() ) {
-                            cataimgui::draw_colored_text( entry.hotkey.value().short_description(),
-                                                          is_selected ? parent.hilight_color : parent.hotkey_color );
-                        }
-
-                        std::string &str1 = entry.txt;
-                        std::string &str2 = entry.ctxt;
-                        nc_color color = entry.enabled || entry.force_color ? entry.text_color : parent.disabled_color;
-                        if( is_selected || is_hovered ) {
-                            str1 = entry._txt_nocolor();
-                            str2 = entry._ctxt_nocolor();
-                            color = parent.hilight_color;
-                        }
-
-                        ImGui::TableSetColumnIndex( 1 );
-                        cataimgui::draw_colored_text( str1, color );
-
-                        ImGui::TableSetColumnIndex( 2 );
-                        // Right-align text.
-                        ImVec2 curPos = ImGui::GetCursorScreenPos();
-                        // Remove the edge padding so that the last pixel just touches the border.
-                        ImGui::SetCursorScreenPos( ImVec2( ImMax( 0.0f, curPos.x + style.CellPadding.x ), curPos.y ) );
-                        cataimgui::draw_colored_text( str2, color );
-
-                        ImGui::PopID();
-                    }
-                }
-                ImGui::EndTable();
-            }
-        }
-        ImGui::EndChild();
+        draw_menu_entries( menu_size );
 
         if( parent.callback != nullptr ) {
             parent.callback->refresh( &parent );
@@ -212,6 +126,102 @@ void uilist_impl::draw_controls()
         }
         cataimgui::draw_colored_text( description, std::max( 0.0F, ImGui::GetContentRegionAvail().x ) );
     }
+}
+
+void uilist_impl::draw_menu_entries( const ImVec2 &menu_size )
+{
+    const float entry_height = ImGui::GetTextLineHeightWithSpacing();
+    ImGuiStyle &style = ImGui::GetStyle();
+    if( ImGui::BeginChild( "scroll", menu_size, ImGuiChildFlags_None,
+                           ImGuiWindowFlags_NoNavInputs ) ) {
+        if( ImGui::BeginTable( "menu items", 3, ImGuiTableFlags_SizingFixedFit ) ) {
+            ImGui::TableSetupColumn( "hotkey", ImGuiTableColumnFlags_WidthFixed,
+                                     parent.calculated_hotkey_width );
+            ImGui::TableSetupColumn( "primary", ImGuiTableColumnFlags_WidthFixed,
+                                     parent.calculated_label_width );
+            ImGui::TableSetupColumn( "secondary", ImGuiTableColumnFlags_WidthFixed,
+                                     parent.calculated_secondary_width );
+
+            ImGuiListClipper clipper;
+            clipper.Begin( parent.fentries.size(), entry_height );
+            clipper.IncludeItemsByIndex( parent.fselected, parent.fselected + 1 );
+            while( clipper.Step() ) {
+                // It would be natural to make the entries into buttons, or
+                // combos, or other pre-built ui elements. For now I am mostly
+                // going to copy the style of the original textual ui elements.
+                for( int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++ ) {
+                    draw_menu_row( i, entry_height, style );
+                }
+            }
+            ImGui::EndTable();
+        }
+    }
+    ImGui::EndChild();
+}
+
+void uilist_impl::draw_menu_row( const int index, const float entry_height, ImGuiStyle &style )
+{
+    auto entry = parent.entries[parent.fentries[index]];
+    bool is_selected = index == parent.fselected;
+    ImGui::PushID( index );
+    ImGui::TableNextRow( ImGuiTableRowFlags_None, entry_height );
+    ImGui::TableSetColumnIndex( 0 );
+
+    if( is_selected && parent.need_to_scroll ) {
+        // this is the selected row, and the user just changed the selection; scroll it into view
+        ImGui::SetScrollHereY();
+        parent.need_to_scroll = false;
+    }
+    ImGuiSelectableFlags flags = ImGuiSelectableFlags_SpanAllColumns |
+                                 ImGuiSelectableFlags_AllowOverlap;
+    if( !entry.enabled ) {
+        flags |= ImGuiSelectableFlags_Disabled;
+    }
+    if( ImGui::Selectable( "##s", is_selected, flags ) ) {
+        parent.fselected = index;
+        parent.selected = parent.previewing = parent.fentries[parent.fselected];
+        // We are going to return now that the user clicked on something, so scrolling seems
+        // unnecessary. However, the debug spawn item function reuses the same menu to let the
+        // user spawn multiple items and it’s weird if the correct item isn’t scrolled into view
+        // the next time around.
+        parent.need_to_scroll = true;
+        is_selected = parent.clicked = true;
+    }
+    bool is_hovered = ImGui::IsItemHovered( ImGuiHoveredFlags_NoNavOverride );
+    bool mouse_moved = ImGui::GetCurrentContext()->HoveredId !=
+                       ImGui::GetCurrentContext()->HoveredIdPreviousFrame;
+    if( is_hovered && mouse_moved ) {
+        // this row is hovered and the hover state just changed, show context for it
+        parent.previewing = parent.fentries[index];
+    }
+
+    // Force the spacing to be set to the padding value.
+    ImGui::SameLine( 0, style.CellPadding.x );
+    if( entry.hotkey.has_value() ) {
+        cataimgui::draw_colored_text( entry.hotkey.value().short_description(),
+                                      is_selected ? parent.hilight_color : parent.hotkey_color );
+    }
+
+    std::string &str1 = entry.txt;
+    std::string &str2 = entry.ctxt;
+    nc_color color = entry.enabled || entry.force_color ? entry.text_color : parent.disabled_color;
+    if( is_selected || is_hovered ) {
+        str1 = entry._txt_nocolor();
+        str2 = entry._ctxt_nocolor();
+        color = parent.hilight_color;
+    }
+
+    ImGui::TableSetColumnIndex( 1 );
+    cataimgui::draw_colored_text( str1, color );
+
+    ImGui::TableSetColumnIndex( 2 );
+    // Right-align text.
+    ImVec2 curPos = ImGui::GetCursorScreenPos();
+    // Remove the edge padding so that the last pixel just touches the border.
+    ImGui::SetCursorScreenPos( ImVec2( ImMax( 0.0f, curPos.x + style.CellPadding.x ), curPos.y ) );
+    cataimgui::draw_colored_text( str2, color );
+
+    ImGui::PopID();
 }
 
 catacurses::window new_centered_win( int nlines, int ncols )
@@ -905,29 +915,28 @@ void uilist::query_once( input_context &ctxt, int timeout,
     } else if( !categories.empty() && ( ret_act == "UILIST.LEFT" || ret_act == "UILIST.RIGHT" ) ) {
         switch_to_category = inc_clamp_wrap( current_category, ret_act == "UILIST.RIGHT",
                                              categories.size() );
+    } else if( iter != keymap.end() && allow_unfiltered_hotkeys ) {
+        if( entries[iter->second].enabled || allow_disabled ) {
+            ret = entries[iter->second].retval;
+        }
     } else if( iter != keymap.end() ) {
-        if( allow_unfiltered_hotkeys ) {
-            const bool enabled = entries[iter->second].enabled;
-            if( enabled || allow_disabled ) {
-                ret = entries[iter->second].retval;
-            }
-        } else {
-            const auto it = std::find( fentries.begin(), fentries.end(), iter->second );
-            if( it != fentries.end() ) {
-                const bool enabled = entries[*it].enabled;
-                if( enabled || allow_disabled || hilight_disabled ) {
-                    // Change the selection to display correctly when this function
-                    // is called again.
-                    fselected = std::distance( fentries.begin(), it );
-                    selected = *it;
-                    if( enabled || allow_disabled ) {
-                        ret = entries[selected].retval;
-                    }
-                    if( callback != nullptr ) {
-                        callback->select( this );
-                    }
-                }
-            }
+        const auto it = std::find( fentries.begin(), fentries.end(), iter->second );
+        if( it == fentries.end() ) {
+            return;
+        }
+        const bool enabled = entries[*it].enabled;
+        if( !enabled && !allow_disabled && !hilight_disabled ) {
+            return;
+        }
+        // Change the selection to display correctly when this function
+        // is called again.
+        fselected = std::distance( fentries.begin(), it );
+        selected = *it;
+        if( enabled || allow_disabled ) {
+            ret = entries[selected].retval;
+        }
+        if( callback != nullptr ) {
+            callback->select( this );
         }
     } else if( allow_confirm && !fentries.empty() && ( clicked || ret_act == "CONFIRM" ) ) {
         clicked = false;
@@ -1049,7 +1058,7 @@ void uilist::add_category( const std::string &key, const std::string &name )
 void uilist::set_category( const std::string &key )
 {
     const auto it = std::find_if( categories.begin(),
-    categories.end(), [key]( std::pair<std::string, std::string> &pair ) {
+                                  categories.end(), [key]( std::pair<std::string, std::string> &pair ) {
         return pair.first == key;
     } );
     current_category = std::distance( categories.begin(), it );

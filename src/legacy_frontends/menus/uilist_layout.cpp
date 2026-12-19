@@ -10,6 +10,7 @@
 
 #include "domains/systems/output_text.h"
 #include "imgui/imgui.h"
+#include "imgui/imgui_internal.h"
 #include "legacy_frontends/input/input_context.h"
 
 namespace
@@ -54,51 +55,54 @@ ImVec2 calc_section_size( std::string_view text, const float max_width,
     return size;
 }
 
-float effective_content_max_width( const uilist &menu, const float window_padding_x,
-                                   const float window_border )
+float effective_content_max_width( const std::optional<cataimgui::bounds> &desired_bounds,
+                                   const float extra_space_left, const float extra_space_right,
+                                   const float window_padding_x, const float window_border )
 {
     float max_width = uilist_max_content_width(
                           ImGui::GetMainViewport()->Size.x,
-                          menu.extra_space_left, menu.extra_space_right,
+                          extra_space_left, extra_space_right,
                           window_padding_x, window_border );
-    if( menu.desired_bounds.has_value() && menu.desired_bounds->w > 0.0F ) {
+    if( desired_bounds.has_value() && desired_bounds->w > 0.0F ) {
         const float desired_width = std::max(
-                                        0.0F, menu.desired_bounds->w - menu.extra_space_left -
-                                        menu.extra_space_right - window_padding_x - window_border );
+                                        0.0F, desired_bounds->w - extra_space_left -
+                                        extra_space_right - window_padding_x - window_border );
         max_width = max_width > 0.0F ? std::min( max_width, desired_width ) : desired_width;
     }
     return max_width;
 }
 
-void assign_entry_hotkeys( uilist &menu )
+void assign_entry_hotkeys( std::vector<uilist_entry> &entries,
+                           std::map<input_event, int> &keymap,
+                           const nc_color text_color,
+                           input_context &ctxt )
 {
     std::vector<int> autoassign;
-    for( size_t i = 0; i < menu.entries.size(); i++ ) {
-        uilist_entry &entry = menu.entries[i];
+    for( size_t i = 0; i < entries.size(); i++ ) {
+        uilist_entry &entry = entries[i];
         if( entry.enabled ) {
             if( !entry.hotkey.has_value() ) {
                 autoassign.emplace_back( static_cast<int>( i ) );
             } else if( entry.hotkey.value() != input_event() ) {
-                menu.keymap[entry.hotkey.value()] = i;
+                keymap[entry.hotkey.value()] = i;
             }
             if( entry.retval == -1 ) {
                 entry.retval = i;
             }
         }
         if( entry.text_color == c_red_red ) {
-            entry.text_color = menu.text_color;
+            entry.text_color = text_color;
         }
     }
-    input_context ctxt = menu.create_main_input_context();
     const hotkey_queue &hotkeys = hotkey_queue::alpha_digits();
     input_event hotkey = ctxt.first_unassigned_hotkey( hotkeys );
     for( auto it = autoassign.begin(); it != autoassign.end() &&
          hotkey != input_event(); ++it ) {
         bool assigned = false;
         do {
-            if( menu.keymap.count( hotkey ) == 0 ) {
-                menu.entries[*it].hotkey = hotkey;
-                menu.keymap[hotkey] = *it;
+            if( keymap.count( hotkey ) == 0 ) {
+                entries[*it].hotkey = hotkey;
+                keymap[hotkey] = *it;
                 assigned = true;
             }
             hotkey = ctxt.next_unassigned_hotkey( hotkeys, hotkey );
@@ -140,24 +144,26 @@ void uilist::calc_data()
     const float main_view_max_y = 0.9F * ImGui::GetMainViewport()->Size.y;
     const float item_double_spacing_y = s.ItemSpacing.y * 2.0F;
 
-    assign_entry_hotkeys( *this );
+    input_context ctxt = create_main_input_context();
+    assign_entry_hotkeys( entries, keymap, text_color, ctxt );
     vmax = entries.size();
 
     extra_space_left = callback != nullptr ? callback->desired_extra_space_left() + s.FramePadding.x :
                        0.0F;
     extra_space_right = callback != nullptr ? callback->desired_extra_space_right() + s.FramePadding.x :
                         0.0F;
-    const float max_content_width = effective_content_max_width( *this, window_padding_x,
-                                    window_border );
+    const float max_content_width = effective_content_max_width(
+                                        desired_bounds, extra_space_left, extra_space_right,
+                                        window_padding_x, window_border );
 
     const ImVec2 title_size = calc_section_size( title, max_content_width, s.ItemSpacing.y,
-                              item_double_spacing_y );
+        item_double_spacing_y );
     const ImVec2 text_size = calc_section_size( text, max_content_width, s.ItemSpacing.y,
-                             item_double_spacing_y );
+        item_double_spacing_y );
     const ImVec2 tabs_size( 0.0F, categories.empty() ? 0.0F :
                             ImGui::GetTextLineHeightWithSpacing() + frame_padding_y );
     const ImVec2 desc_size = calc_desc_section_size( *this, max_content_width, s.ItemSpacing.y,
-                             item_double_spacing_y );
+        item_double_spacing_y );
     const float additional_height = title_size.y + text_size.y + desc_size.y + tabs_size.y +
                                     window_border + frame_padding_y;
 
