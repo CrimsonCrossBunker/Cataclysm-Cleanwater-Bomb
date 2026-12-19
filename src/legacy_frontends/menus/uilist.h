@@ -205,8 +205,8 @@ struct uilist_entry {
                       const nc_color &keycolor, const nc_color &txtcolor );
         template<typename Enum, typename... Args,
                  typename = std::enable_if_t<std::is_enum_v<Enum>>>
-        explicit uilist_entry( Enum e, Args && ... args ) :
-            uilist_entry( static_cast<int>( e ), std::forward<Args>( args )... )
+                                             explicit uilist_entry( Enum e, Args && ... args ) :
+                                                 uilist_entry( static_cast<int>( e ), std::forward<Args>( args )... )
         {}
 
     public:

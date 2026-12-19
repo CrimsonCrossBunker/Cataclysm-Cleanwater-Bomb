@@ -160,13 +160,13 @@ void uilist::calc_data()
                                         window_padding_x, window_border );
 
     const ImVec2 title_size = calc_section_size( title, max_content_width, s.ItemSpacing.y,
-        item_double_spacing_y );
+                              item_double_spacing_y );
     const ImVec2 text_size = calc_section_size( text, max_content_width, s.ItemSpacing.y,
-        item_double_spacing_y );
+                             item_double_spacing_y );
     const ImVec2 tabs_size( 0.0F, categories.empty() ? 0.0F :
                             ImGui::GetTextLineHeightWithSpacing() + frame_padding_y );
     const ImVec2 desc_size = calc_desc_section_size( *this, max_content_width, s.ItemSpacing.y,
-        item_double_spacing_y );
+                             item_double_spacing_y );
     const float additional_height = title_size.y + text_size.y + desc_size.y + tabs_size.y +
                                     window_border + frame_padding_y;
 

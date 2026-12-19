@@ -79,7 +79,7 @@ void uilist_impl::draw_controls()
     ImVec2 menu_size = parent.calculated_menu_size;
     if( parent.force_desired_bounds && parent.desired_bounds.has_value() ) {
         menu_size = uilist_menu_size_for_available_region( ImGui::GetContentRegionAvail(),
-            parent.extra_space_left, parent.extra_space_right );
+                    parent.extra_space_left, parent.extra_space_right );
     }
 
     // An invisible table with three columns. Used to create a sidebar effect.
@@ -836,14 +836,14 @@ bool uilist::query_setup()
         jobject activity = ( jobject )GetAndroidActivity();
         jclass clazz( env->GetObjectClass( activity ) );
         jmethodID get_nativeui_method_id = env->GetMethodID( clazz, "getNativeUI",
-            "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
+                                           "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
         jobject native_ui_obj = env->CallObjectMethod( activity, get_nativeui_method_id );
         jclass native_ui_cls( env->GetObjectClass( native_ui_obj ) );
         jmethodID list_menu_method_id = env->GetMethodID( native_ui_cls, "singleChoiceList",
-            "(Ljava/lang/String;[Ljava/lang/String;[Z)I" );
+                                        "(Ljava/lang/String;[Ljava/lang/String;[Z)I" );
         jstring jstr_message = env->NewStringUTF( text.c_str() );
         jobjectArray j_options = env->NewObjectArray( entries.size(), env->FindClass( "java/lang/String" ),
-            env->NewStringUTF( "" ) );
+                                 env->NewStringUTF( "" ) );
         jbooleanArray j_enabled = env->NewBooleanArray( entries.size() );
         jboolean *n_enabled = new jboolean[entries.size()];
         for( std::size_t i = 0; i < entries.size(); i++ ) {
@@ -1058,7 +1058,7 @@ void uilist::add_category( const std::string &key, const std::string &name )
 void uilist::set_category( const std::string &key )
 {
     const auto it = std::find_if( categories.begin(),
-                                  categories.end(), [key]( std::pair<std::string, std::string> &pair ) {
+    categories.end(), [key]( std::pair<std::string, std::string> &pair ) {
         return pair.first == key;
     } );
     current_category = std::distance( categories.begin(), it );
