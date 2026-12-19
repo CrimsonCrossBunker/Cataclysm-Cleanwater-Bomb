@@ -2,6 +2,7 @@
 #include "domains/worldgen/north_america_transport_internal.h"
 
 #include <algorithm>
+#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <vector>
@@ -381,6 +382,13 @@ static bool allows_junction_markings( const oter_id &terrain )
     return is_junction_road( terrain ) || is_avenue_flank( terrain ) || is_highway_omt( terrain );
 }
 
+static bool uses_atlas_junction_controls( const mapgendata &dat, overmapbuffer &omb,
+        bool mapped, bool arterials )
+{
+    return is_urban_junction( omb, dat.pos() ) &&
+           !( mapped && controlled_highway_at( dat.m.world(), dat.pos().xy(), arterials ) );
+}
+
 void filter_local_road_controls( mapgendata &dat, std::size_t lane_links )
 {
     const oter_id &terrain = dat.terrain_type();
@@ -390,12 +398,15 @@ void filter_local_road_controls( mapgendata &dat, std::size_t lane_links )
     overmapbuffer *const omb = dat.m.world() != nullptr ? dat.m.world()->overmaps() : nullptr;
     const std::size_t links = omb ? without_service_lane_links( *omb, dat.pos(), road_links_at( terrain ) ) :
                               ( road_links_at( terrain ) & ~lane_links );
-    const bool signalized = omb && links == om_direction::bits && is_urban_junction( *omb, dat.pos() );
+    const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
+    const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
+    const bool replace_stop_signs = omb && std::bitset<4>( links ).count() >= 3 &&
+                                    uses_atlas_junction_controls( dat, *omb, mapped, arterials );
     for( int y = 0; y < road_span; ++y ) {
         for( int x = 0; x < road_span; ++x ) {
             const point_bub_ms pos( x, y );
             const furn_id furniture = dat.m.furn( pos );
-            if( furniture == furn_f_traffic_light || ( signalized && furniture == furn_f_stop_sign ) ) {
+            if( furniture == furn_f_traffic_light || ( replace_stop_signs && furniture == furn_f_stop_sign ) ) {
                 dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
             }
             if( dat.m.ter( pos ) == ter_t_zebra ) {
@@ -411,10 +422,11 @@ static void paint_junction_cell( map &here, point_bub_ms pos, crosswalk_tile mar
         return;
     }
     const ter_id ground = here.ter( pos );
-    if( mark == crosswalk_tile::signal ) {
+    if( mark == crosswalk_tile::signal || mark == crosswalk_tile::stop_sign ) {
         if( ground == ter_t_sidewalk &&
             ( !here.has_furn( pos ) || here.furn( pos ) == furn_f_street_light ) ) {
-            here.furn_set( pos, furn_f_traffic_light.id() );
+            here.furn_set( pos, mark == crosswalk_tile::signal ? furn_f_traffic_light.id() :
+                           furn_f_stop_sign.id() );
         }
     } else if( is_paved_surface( ground ) ) {
         ter_id marked_ground = ter_t_pavement.id();
@@ -436,12 +448,9 @@ void paint_junction_controls( mapgendata &dat )
         return;
     }
     overmapbuffer &omb = *dat.m.world()->overmaps();
-    if( !is_urban_junction( omb, dat.pos() ) ) {
-        return;
-    }
     const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
     const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
-    if( mapped && controlled_highway_at( dat.m.world(), dat.pos().xy(), arterials ) ) {
+    if( !uses_atlas_junction_controls( dat, omb, mapped, arterials ) ) {
         return;
     }
     const auto marks = junction_markings_at( dat.m.world(), omb, dat.pos(), mapped, arterials );

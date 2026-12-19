@@ -51,20 +51,6 @@ namespace
 
 constexpr int local_street_half_width = 8;
 
-bool signalized_crossroads( std::size_t links, bool urban )
-{
-    return urban && links == om_direction::bits;
-}
-
-bool mark_atlas_crossing( const road_cell &cell, std::size_t links, bool urban )
-{
-    // Four-way urban roads have a travel lane and a passing lane in each
-    // direction. T junctions need three collector or arterial approaches.
-    const auto major = links & ( cell.arterial_connections | cell.collector_connections |
-                                cell.mapped_wide_connections );
-    return signalized_crossroads( links, urban ) || ( urban && std::bitset<4>( major ).count() >= 3 );
-}
-
 std::optional<crossing_frame> crossing_at( const crossing_arm &arm, double distance )
 {
     for( std::size_t i = 1; i < arm.path.size(); ++i ) {
@@ -361,20 +347,23 @@ bool in_intersection_overlap( const std::vector<crossing_arm> &arms, point p )
     return false;
 }
 
+void stamp_road_control( point local, crosswalk_tile control, junction_markings &marks )
+{
+    if( local.x >= 0 && local.x < road_span && local.y >= 0 && local.y < road_span ) {
+        crosswalk_tile &mark = marks[local.y * road_span + local.x];
+        mark = std::max( mark, control );
+    }
+}
+
 void stamp_approach( const crossing_arm &arm, const planned_crosswalk &crossing,
-                     point origin, bool signalized, junction_markings &marks )
+                     point origin, crosswalk_tile control, junction_markings &marks )
 {
     const crossing_frame &frame = crossing.frame;
-    if( signalized ) {
-        // The driver's right curb is on the negative side of this outward-facing frame.
-        const double across = -frame.left - 1.5;
-        const point light( static_cast<int>( std::floor( frame.x + 3.5 * frame.east - across * frame.south ) ),
-                           static_cast<int>( std::floor( frame.y + 3.5 * frame.south + across * frame.east ) ) );
-        const point local = light - origin;
-        if( local.x >= 0 && local.x < road_span && local.y >= 0 && local.y < road_span ) {
-            marks[local.y * road_span + local.x] = crosswalk_tile::signal;
-        }
-    }
+    // The driver's right curb is on the negative side of this outward-facing frame.
+    const double curb = -frame.left - 1.5;
+    const point sign( static_cast<int>( std::floor( frame.x + 3.5 * frame.east - curb * frame.south ) ),
+                      static_cast<int>( std::floor( frame.y + 3.5 * frame.south + curb * frame.east ) ) );
+    stamp_road_control( sign - origin, control, marks );
     for( int row = 0; row < road_span; ++row ) {
         for( int col = 0; col < road_span; ++col ) {
             const double x = origin.x + col + 0.5;
@@ -398,7 +387,7 @@ void stamp_approach( const crossing_arm &arm, const planned_crosswalk &crossing,
             if( along >= -1 && along < 1 ) {
                 const bool stripe = modulo( static_cast<int>( std::floor( across + frame.left ) ), 2 );
                 mark = std::max( mark, stripe ? crosswalk_tile::zebra : crosswalk_tile::asphalt );
-            } else if( signalized && along >= 3 && along < 4 ) {
+            } else if( along >= 3 && along < 4 ) {
                 const auto stop = across < -1 ? crosswalk_tile::stop_line : crosswalk_tile::asphalt;
                 mark = std::max( mark, stop );
             }
@@ -449,6 +438,8 @@ void stamp_side_street_controls( point center, om_direction::type branch, point 
     // the branch side of the curb and keep both rows out of the through lanes.
     const point cell_corner( std::min( 0, outward.x + right.x ), std::min( 0, outward.y + right.y ) );
     const point mouth = center + outward * highway_half_width( 4 ) + cell_corner - origin;
+    stamp_road_control( mouth + outward * side_street_stop_depth -
+                        right * ( local_street_half_width + 2 ), crosswalk_tile::stop_sign, marks );
     // One clear row separates the zebra crossing from the stop bar, which
     // reaches across the double centerline. Bring the yellow stripes up to it.
     for( int depth = 0; depth <= side_street_stop_depth + side_street_centerline_lead; ++depth ) {
@@ -465,7 +456,7 @@ void stamp_side_street_controls( point center, om_direction::type branch, point 
 
 void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
                                 std::map<point, std::vector<point>> &paths, point_abs_omt junction,
-                                std::size_t links, std::size_t wide, bool marked, bool signalized,
+                                std::size_t links, std::size_t wide,
                                 point local_origin, junction_markings &marks )
 {
     const auto north_south = om_lines::set_segment( om_lines::set_segment(
@@ -492,13 +483,13 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
             }
         }
     }
-    if( marked ) {
-        const auto layouts = crosswalk_layouts( world, arms );
-        for( std::size_t i = 0; i < arms.size(); ++i ) {
-            const auto &planned = ( *layouts )[i];
-            if( planned ) {
-                stamp_approach( arms[i], *planned, local_origin, signalized, marks );
-            }
+    const auto control = links == om_direction::bits ? crosswalk_tile::signal :
+                         crosswalk_tile::stop_sign;
+    const auto layouts = crosswalk_layouts( world, arms );
+    for( std::size_t i = 0; i < arms.size(); ++i ) {
+        const auto &planned = ( *layouts )[i];
+        if( planned ) {
+            stamp_approach( arms[i], *planned, local_origin, control, marks );
         }
     }
 }
@@ -546,9 +537,7 @@ junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
                 } );
                 sampled_routes = true;
             }
-            stamp_junction_crosswalks( world, paths, junction.xy(), links, wide,
-                                       mark_atlas_crossing( cell, links, true ),
-                                       signalized_crossroads( links, true ), local_origin, marks );
+            stamp_junction_crosswalks( world, paths, junction.xy(), links, wide, local_origin, marks );
         }
     }
     return marks;

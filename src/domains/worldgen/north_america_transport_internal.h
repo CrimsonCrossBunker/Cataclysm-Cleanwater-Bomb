@@ -268,7 +268,7 @@ struct embankment_sample {
     double lift_offset() const;
 };
 
-enum class crosswalk_tile : unsigned char { none, junction, asphalt, yellow_line, stop_line, zebra, signal };
+enum class crosswalk_tile : unsigned char { none, junction, asphalt, yellow_line, stop_line, zebra, stop_sign, signal };
 
 using junction_markings = std::array<crosswalk_tile, road_span * road_span>;
 

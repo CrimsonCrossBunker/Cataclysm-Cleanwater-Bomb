@@ -34,7 +34,6 @@ struct road_cell {
     std::size_t street_connections = 0;
     std::size_t arterial_connections = 0;
     urban_road street = urban_road::none;
-    std::size_t collector_connections = 0;
 };
 
 struct wide_bridge_cell {
