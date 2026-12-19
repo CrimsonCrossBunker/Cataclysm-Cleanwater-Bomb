@@ -8,11 +8,14 @@
 
 #include "domains/systems/cached_options.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 
 namespace
 {
 
 struct smooth_actor_track {
+    double prev_x = 0.0;
+    double prev_y = 0.0;
     double cur_x = 0.0;
     double cur_y = 0.0;
     int last_z = 0;
@@ -89,6 +92,8 @@ point advance_actor_track(
     track.last_seen_ms = g_entities.now_ms;
     track.last_z = target_abs.z();
     if( need_snap ) {
+        track.prev_x = tx;
+        track.prev_y = ty;
         track.cur_x = tx;
         track.cur_y = ty;
         track.active = false;
@@ -96,8 +101,12 @@ point advance_actor_track(
         return point::zero;
     }
 
-    track.cur_x += ( tx - track.cur_x ) * g_entities.alpha;
-    track.cur_y += ( ty - track.cur_y ) * g_entities.alpha;
+    track.prev_x = track.cur_x;
+    track.prev_y = track.cur_y;
+    const ccb::frame_clock::vec2d lerped = ccb::frame_clock::lerp_vec2d(
+    { track.prev_x, track.prev_y }, { tx, ty }, g_entities.alpha );
+    track.cur_x = lerped.x;
+    track.cur_y = lerped.y;
     const double ex = track.cur_x - tx;
     const double ey = track.cur_y - ty;
 
@@ -147,7 +156,8 @@ void smooth_entities_begin_frame(
     if( g_entities.frame_id == 0 ) {
         g_entities.frame_id = 1;
     }
-    g_entities.now_ms = cam_frame.now_ms;
+    const int64_t now_ms = cam_frame.now_ms > 0 ? cam_frame.now_ms : ccb::frame_clock::now_ms();
+    g_entities.now_ms = now_ms;
     g_entities.tile_w = tile_w;
     g_entities.tile_h = tile_h;
     g_entities.iso = iso;
@@ -158,14 +168,14 @@ void smooth_entities_begin_frame(
     int64_t dt_ms = 0;
     if( cam_frame.pan_active ) {
         dt_ms = cam_frame.dt_ms;
-        g_entities.independent_last_ms = cam_frame.now_ms;
+        g_entities.independent_last_ms = now_ms;
     } else if( g_entities.any_active ) {
         if( g_entities.independent_last_ms ) {
-            dt_ms = std::clamp<int64_t>( cam_frame.now_ms - *g_entities.independent_last_ms, 0, 50 );
+            dt_ms = std::clamp<int64_t>( now_ms - *g_entities.independent_last_ms, 0, 50 );
         }
-        g_entities.independent_last_ms = cam_frame.now_ms;
+        g_entities.independent_last_ms = now_ms;
     } else {
-        g_entities.independent_last_ms = cam_frame.now_ms;
+        g_entities.independent_last_ms = now_ms;
     }
     g_entities.dt_ms = dt_ms;
     const double tau = std::max( 10.0, static_cast<double>( get_option<int>( "SMOOTH_CAMERA_TIME" ) ) );
@@ -189,8 +199,10 @@ void smooth_creature_snap_to( const std::uintptr_t key, const tripoint_abs_ms &t
         return;
     }
     smooth_actor_track &track = g_entities.creatures[key];
-    track.cur_x = static_cast<double>( target_abs.x() );
-    track.cur_y = static_cast<double>( target_abs.y() );
+    track.prev_x = static_cast<double>( target_abs.x() );
+    track.prev_y = static_cast<double>( target_abs.y() );
+    track.cur_x = track.prev_x;
+    track.cur_y = track.prev_y;
     track.last_z = target_abs.z();
     track.last_frame_id = g_entities.frame_id;
     track.last_seen_ms = g_entities.now_ms;

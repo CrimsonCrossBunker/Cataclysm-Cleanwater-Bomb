@@ -46,6 +46,8 @@
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/sdl/cata_tiles_snow_water.h"
 #include "legacy_frontends/sdl/draw_cache_rebuild_guard.h"
+#include "legacy_frontends/sdl/frame_clock.h"
+#include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
@@ -255,6 +257,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         return;
     }
     CATA_PROFILE_SCOPE_NAMED( "tiles.draw" );
+    ccb::frame_clock::scoped_frame_tick frame_tick;
     tileset_ptr->trim_tinted_tiles();
     std::optional<int> invalid_silhouette_sprite;
     has_animated_tiles_ = false;
@@ -527,6 +530,9 @@ void cata_tiles::rebuild_draw_cache_grid( map &here, avatar &you, const visibili
         const int max_npc_effectiveness )
 {
     CATA_PROFILE_SCOPE_NAMED( "tiles.draw_cache_rebuild" );
+    ccb::frame_profiler::scoped_phase prof_cache(
+        ccb::frame_profiler::frame_phase::draw_cache_rebuild );
+    ccb::frame_profiler::profiler().note_draw_cache_rebuild();
     draw_cache_rebuild_guard cache_rebuild( draw_cache_state_.dirty );
     const int min_col = top_any_tile_range.p_min.x;
     const int max_col = top_any_tile_range.p_max.x;

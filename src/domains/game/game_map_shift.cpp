@@ -508,6 +508,7 @@ double slow_turn_threshold_ms()
 }
 
 struct UpdateMapProfiler {
+    ccb::sim::WorldRuntime &wr_;
     double slow_ms = slow_turn_threshold_ms();
     std::chrono::steady_clock::time_point started;
     std::chrono::steady_clock::time_point stage_start;
@@ -517,9 +518,9 @@ struct UpdateMapProfiler {
     double spawn_ms = 0.0;
     double om_seen_ms = 0.0;
 
-    UpdateMapProfiler() {
+    explicit UpdateMapProfiler( ccb::sim::WorldRuntime &wr )
+        : wr_( wr ), started( std::chrono::steady_clock::now() ) {
         if( slow_ms > 0.0 ) {
-            started = std::chrono::steady_clock::now();
             stage_start = started;
         }
     }
@@ -531,12 +532,10 @@ struct UpdateMapProfiler {
         }
     }
     ~UpdateMapProfiler() {
-        if( slow_ms <= 0.0 ) {
-            return;
-        }
         const double total_ms = std::chrono::duration<double, std::milli>(
                                     std::chrono::steady_clock::now() - started ).count();
-        if( total_ms < slow_ms ) {
+        wr_.transient_state().turn_map_shift_gen_ms += total_ms;
+        if( slow_ms <= 0.0 || total_ms < slow_ms ) {
             return;
         }
         DebugLog( D_WARNING, D_MAIN )
@@ -614,7 +613,7 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     }
 
     // this handles loading/unloading submaps that have scrolled on or off the viewport
-    UpdateMapProfiler prof;
+    UpdateMapProfiler prof( wr );
     const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
     const bool has_regions = hooks != nullptr && hooks->has_regions( wr ) && here.is_reality_bubble();
     shift_map_submaps( wr, here, hooks, shift );

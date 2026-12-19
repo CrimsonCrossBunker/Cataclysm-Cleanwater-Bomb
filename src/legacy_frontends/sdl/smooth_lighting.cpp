@@ -142,12 +142,34 @@ bool lit_path_for( const bool lighting_active, const bool wants_scene_light,
     return lighting_active && wants_scene_light && cell_covered;
 }
 
-void lightmap_keys::begin_frame( const lightmap_fill_settings &settings )
+bool area_covers( const half_open_rectangle<point> &outer,
+                  const half_open_rectangle<point> &inner )
 {
-    if( !settings_ || !( *settings_ == settings ) ) {
+    return inner.p_min.x >= outer.p_min.x && inner.p_min.y >= outer.p_min.y &&
+           inner.p_max.x <= outer.p_max.x && inner.p_max.y <= outer.p_max.y;
+}
+
+bool lightmap_keys::covers_settings( const lightmap_fill_settings &settings ) const
+{
+    return settings_.has_value() && settings_->same_non_area( settings ) &&
+           area_covers( settings_->area, settings.area );
+}
+
+std::optional<half_open_rectangle<point>> lightmap_keys::covered_area() const
+{
+    if( !settings_ ) {
+        return std::nullopt;
+    }
+    return settings_->area;
+}
+
+const lightmap_fill_settings &lightmap_keys::begin_frame( const lightmap_fill_settings &settings )
+{
+    if( !covers_settings( settings ) ) {
         forget_all();
         settings_ = settings;
     }
+    return *settings_;
 }
 
 bool lightmap_keys::needs_fill( const int z, const layer_inputs &inputs ) const

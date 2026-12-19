@@ -74,11 +74,17 @@ struct lightmap_fill_settings {
     bool tint = false;
     // build reach masks: only smooth_filtered reads them
     bool masks = false;
+    bool same_non_area( const lightmap_fill_settings &o ) const {
+        return vision_threshold == o.vision_threshold && tint == o.tint && masks == o.masks;
+    }
     bool operator==( const lightmap_fill_settings &o ) const {
         return area.p_min == o.area.p_min && area.p_max == o.area.p_max &&
-               vision_threshold == o.vision_threshold && tint == o.tint && masks == o.masks;
+               same_non_area( o );
     }
 };
+
+bool area_covers( const half_open_rectangle<point> &outer,
+                  const half_open_rectangle<point> &inner );
 
 // cache generations a level's texels were filled from; every value comes from
 // next_cache_generation, so equal values are the same mutation
@@ -104,8 +110,13 @@ struct layer_inputs {
 class lightmap_keys
 {
     public:
-        // new fill settings forget every level
-        void begin_frame( const lightmap_fill_settings &settings );
+        // keep cached levels when previous settings match non-area state and cover area
+        const lightmap_fill_settings &begin_frame( const lightmap_fill_settings &settings );
+        bool covers_settings( const lightmap_fill_settings &settings ) const;
+        const std::optional<lightmap_fill_settings> &active_settings() const {
+            return settings_;
+        }
+        std::optional<half_open_rectangle<point>> covered_area() const;
         bool needs_fill( int z, const layer_inputs &inputs ) const;
         void mark_filled( int z, const layer_inputs &inputs );
         // level's texels can't be trusted, e.g. after a failed upload

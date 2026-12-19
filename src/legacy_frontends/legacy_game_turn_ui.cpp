@@ -52,6 +52,10 @@
 #include "domains/systems/translations.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/worldgen/weather.h"
+#if defined(TILES)
+    #include "legacy_frontends/sdl/frame_clock.h"
+    #include "legacy_frontends/sdl/frame_profiler.h"
+#endif
 
 static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -59,6 +63,32 @@ static const efftype_id effect_sleep( "sleep" );
 
 namespace
 {
+
+#if defined(TILES)
+struct scoped_sim_turn_phase {
+    explicit scoped_sim_turn_phase( ccb::sim::WorldRuntime &rt )
+        : rt_( rt ), prof_( ccb::frame_profiler::frame_phase::sim_turn ) {}
+    ~scoped_sim_turn_phase() {
+        auto &ts = rt_.transient_state();
+        if( ts.turn_save_io_ms > 0.0 ) {
+            ccb::frame_profiler::profiler().add_phase_ms(
+                ccb::frame_profiler::frame_phase::save_io,
+                std::exchange( ts.turn_save_io_ms, 0.0 ) );
+        }
+        if( ts.turn_map_shift_gen_ms > 0.0 ) {
+            ccb::frame_profiler::profiler().add_phase_ms(
+                ccb::frame_profiler::frame_phase::map_shift_gen,
+                std::exchange( ts.turn_map_shift_gen_ms, 0.0 ) );
+        }
+    }
+    ccb::sim::WorldRuntime &rt_;
+    ccb::frame_profiler::scoped_phase prof_;
+};
+#else
+struct scoped_sim_turn_phase {
+    explicit scoped_sim_turn_phase( ccb::sim::WorldRuntime & ) noexcept {}
+};
+#endif
 
 double slow_turn_threshold_ms()
 {
@@ -246,41 +276,45 @@ bool game::do_turn()
     ccb::sim::session::drain_renderer_recovery();
 
     if( cata_mp::is_client_mode( multiplayer_session() ) ) {
-        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
-            cata_mp::process_session_turn( runtime() );
-        } );
-        if( is_game_over() ) {
-            return turn_handler::cleanup_at_end_for_runtime( runtime() );
-        }
-        cata_mp::client_finish_ready_firearm_activity( runtime() );
-        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
-            cata_mp::client_update_inventory_activity_view( runtime() );
-        } );
-        flush_pending_world_ui_requests_to_uistate( runtime() );
-        const bool advance_view = cata_mp::client_begin_simulation_turn( multiplayer_session() );
-        map &here = runtime().current_map();
-        if( advance_view ) {
-            if( sim_world().new_game ) {
-                sim_world().new_game = false;
-                runtime().weather()->on_game_start();
+        bool advance_view = false;
+        {
+            scoped_sim_turn_phase prof_turn( runtime() );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+                cata_mp::process_session_turn( runtime() );
+            } );
+            if( is_game_over() ) {
+                return turn_handler::cleanup_at_end_for_runtime( runtime() );
             }
-            runtime().weather()->clear_local_temp_cache();
-            runtime().weather()->update_weather();
-            reset_light_level();
-            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-                ccb::domains::maps::set_lightmap_cache_dirty( here, z );
-            }
-            const bool sleeping = sim_world().u.has_effect( effect_sleep );
-            const int moves = sim_world().u.get_moves();
-            const activity_id activity = sim_world().u.mind().activity.id();
-            cata_mp::set_client_turn_activity( multiplayer_session(),
-                                               sim_world().u.mind().activity ? activity.str() : "" );
-            ccb::domains::game::process_avatar_activity( sim_world().u, runtime() );
-            if( moves > 0 && ( sleeping || sim_world().u.has_effect( effect_sleep ) ) ) {
-                sim_world().u.set_moves( 0 );
-            }
-            if( moves > 0 && sim_world().u.get_moves() <= 0 ) {
-                cata_mp::client_dispatch_wait_for_activity( runtime(), activity, true );
+            cata_mp::client_finish_ready_firearm_activity( runtime() );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+                cata_mp::client_update_inventory_activity_view( runtime() );
+            } );
+            flush_pending_world_ui_requests_to_uistate( runtime() );
+            advance_view = cata_mp::client_begin_simulation_turn( multiplayer_session() );
+            map &here = runtime().current_map();
+            if( advance_view ) {
+                if( sim_world().new_game ) {
+                    sim_world().new_game = false;
+                    runtime().weather()->on_game_start();
+                }
+                runtime().weather()->clear_local_temp_cache();
+                runtime().weather()->update_weather();
+                reset_light_level();
+                for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                    ccb::domains::maps::set_lightmap_cache_dirty( here, z );
+                }
+                const bool sleeping = sim_world().u.has_effect( effect_sleep );
+                const int moves = sim_world().u.get_moves();
+                const activity_id activity = sim_world().u.mind().activity.id();
+                cata_mp::set_client_turn_activity( multiplayer_session(),
+                                                   sim_world().u.mind().activity ? activity.str() : "" );
+                ccb::domains::game::process_avatar_activity( sim_world().u, runtime() );
+                if( moves > 0 && ( sleeping || sim_world().u.has_effect( effect_sleep ) ) ) {
+                    sim_world().u.set_moves( 0 );
+                }
+                if( moves > 0 && sim_world().u.get_moves() <= 0 ) {
+                    cata_mp::client_dispatch_wait_for_activity( runtime(), activity, true );
+                }
             }
         }
         if( do_avatar_action_loop() ) {
@@ -292,6 +326,8 @@ bool game::do_turn()
             std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
         }
         if( advance_view ) {
+            scoped_sim_turn_phase prof_turn( runtime() );
+            map &here = runtime().current_map();
             ccb::domains::game::update_avatar_memory( sim_world().u, runtime() );
             here.invalidate_visibility_cache();
             sim_world().u.body_state().volume = 0;
@@ -302,23 +338,35 @@ bool game::do_turn()
         return false;
     }
 
-    simulate_turn_prefix();
+    {
+        scoped_sim_turn_phase prof_turn( runtime() );
+        simulate_turn_prefix();
 
-    if( cata_mp::is_session_active( multiplayer_session() ) ) {
-        ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
-            cata_mp::process_session_turn( runtime() );
-        } );
+        if( cata_mp::is_session_active( multiplayer_session() ) ) {
+            ccb::legacy_frontends::menus::run_with_interactive_choices( runtime(), [&]() {
+                cata_mp::process_session_turn( runtime() );
+            } );
+        }
     }
 
     if( do_avatar_action_loop() ) {
         return turn_handler::cleanup_at_end_for_runtime( runtime() );
     }
-    simulate_turn_suffix();
-    save_pending_dimension_checkpoint();
+    {
+        scoped_sim_turn_phase prof_turn( runtime() );
+        simulate_turn_suffix();
+        save_pending_dimension_checkpoint();
+    }
+#if defined(TILES)
+    ccb::frame_clock::advance_sim_step();
+#endif
     run_timed_turn_ui( "slow present_turn", [&]() {
         present_turn();
     } );
-    g_frontier_motion.after_turn( *this );
+    {
+        scoped_sim_turn_phase prof_turn( runtime() );
+        g_frontier_motion.after_turn( *this );
+    }
 
     return false;
 }
@@ -367,19 +415,22 @@ bool game::do_avatar_action_loop()
         tripoint_bub_ms last_memorized_pos = sim_world().u.pos_bub( m );
         while( sim_world().u.get_moves() > 0 || sim_world().uquit == QUIT_WATCH ||
                runtime().activity_choices().has_pending_choice() ) {
-            ccb::domains::maps::process_falling( m );
-            cleanup_dead();
+            {
+                scoped_sim_turn_phase prof_turn( runtime() );
+                ccb::domains::maps::process_falling( m );
+                cleanup_dead();
 
-            mon_info_update();
-            ccb::domains::game::process_npc_sounds( runtime(), sim_world().u );
-            explosion_handler::process_explosions( runtime() );
-            sounds::process_sound_markers( &sim_world().u );
-            if( !sim_world().u.mind().activity && sim_world().uquit != QUIT_WATCH
-                && ( !ccb::domains::character::has_distant_destination( sim_world().u ) ||
-                     calendar::once_every( runtime(), 10_seconds ) ) ) {
-                run_timed_turn_ui( "slow render_mid_step", [&]() {
-                    render_mid_step( sim_world().u, m, last_memorized_pos );
-                } );
+                mon_info_update();
+                ccb::domains::game::process_npc_sounds( runtime(), sim_world().u );
+                explosion_handler::process_explosions( runtime() );
+                sounds::process_sound_markers( &sim_world().u );
+                if( !sim_world().u.mind().activity && sim_world().uquit != QUIT_WATCH
+                    && ( !ccb::domains::character::has_distant_destination( sim_world().u ) ||
+                         calendar::once_every( runtime(), 10_seconds ) ) ) {
+                    run_timed_turn_ui( "slow render_mid_step", [&]() {
+                        render_mid_step( sim_world().u, m, last_memorized_pos );
+                    } );
+                }
             }
 
             if( queue_screenshot ) {
@@ -401,6 +452,7 @@ bool game::do_avatar_action_loop()
                 }
             }
 
+            scoped_sim_turn_phase prof_post_action( runtime() );
             if( cata_mp::is_hosting( multiplayer_session() ) ) {
                 cata_mp::process_mp_events( runtime() );
                 ccb::sim::session::ensure_mp_hud();
@@ -428,9 +480,12 @@ bool game::do_avatar_action_loop()
                 end_client_activity_turn( runtime(), ended_id, true );
             }
         }
-        finalize_client_avatar_loop( runtime(), multiplayer_session(), sim_world().u,
-                                     pre_act_moves, pre_act_had_activity );
-        sounds::reset_markers( runtime() );
+        {
+            scoped_sim_turn_phase prof_turn( runtime() );
+            finalize_client_avatar_loop( runtime(), multiplayer_session(), sim_world().u,
+                                         pre_act_moves, pre_act_had_activity );
+            sounds::reset_markers( runtime() );
+        }
         return false;
     }
 

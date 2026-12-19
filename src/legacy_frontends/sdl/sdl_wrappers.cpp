@@ -146,7 +146,7 @@ SDL_Texture_Ptr CreateTextureFromSurface( const SDL_Renderer_Ptr &renderer,
 std::shared_ptr<SDL_Texture> make_gated_texture( SDL_Texture *raw, gpu_handle_graveyard::gate g )
 {
     return std::shared_ptr<SDL_Texture>( raw,
-    [g = std::move( g )]( SDL_Texture * t ) {
+                                         [g = std::move( g )]( SDL_Texture * t ) {
         if( t && ( !g || !g->load() ) ) {
             SDL_Texture_deleter{}( t );
         }
@@ -810,6 +810,29 @@ bool GetDesktopDisplayMode( const int displayIndex, SDL_DisplayMode *mode )
     }
     *mode = *dm;
     return true;
+}
+
+double GetWindowDisplayRefreshRate( SDL_Window *window )
+{
+    const SDL_DisplayMode *dm = nullptr;
+    if( window != nullptr ) {
+        const SDL_DisplayID disp = SDL_GetDisplayForWindow( window );
+        if( disp != 0 ) {
+            dm = SDL_GetCurrentDisplayMode( disp );
+            if( !dm || dm->refresh_rate <= 0.0f ) {
+                dm = SDL_GetDesktopDisplayMode( disp );
+            }
+        }
+    }
+    if( dm && dm->refresh_rate >= 24.0f && dm->refresh_rate <= 360.0f ) {
+        return static_cast<double>( dm->refresh_rate );
+    }
+    SDL_DisplayMode fallback_mode{};
+    if( GetDesktopDisplayMode( 0, &fallback_mode ) &&
+        fallback_mode.refresh_rate >= 24.0f && fallback_mode.refresh_rate <= 360.0f ) {
+        return static_cast<double>( fallback_mode.refresh_rate );
+    }
+    return 60.0;
 }
 
 

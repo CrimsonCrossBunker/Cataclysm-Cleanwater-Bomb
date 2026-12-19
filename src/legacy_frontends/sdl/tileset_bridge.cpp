@@ -131,6 +131,15 @@ bool expire_tileset_hit_animations_bridge()
 #endif
 }
 
+bool has_tileset_pending_hit_or_async_anim_bridge()
+{
+#if defined(TILES)
+    return tilecontext && tilecontext->has_pending_hit_or_async_anim();
+#else
+    return false;
+#endif
+}
+
 bool has_animated_tiles_bridge()
 {
 #if defined(TILES)

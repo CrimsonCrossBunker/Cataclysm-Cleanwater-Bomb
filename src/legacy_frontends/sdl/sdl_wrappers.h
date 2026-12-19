@@ -292,6 +292,7 @@ bool CanRenderGlyph( const TTF_Font_Ptr &font, Uint32 ch );
 int GetNumVideoDisplays();
 const char *GetDisplayName( int displayIndex );
 bool GetDesktopDisplayMode( int displayIndex, SDL_DisplayMode *mode );
+double GetWindowDisplayRefreshRate( SDL_Window *window );
 
 // SDL3: SDL_GetRenderDriverInfo removed; SDL_GetRenderDriver returns name directly.
 int GetNumRenderDrivers();

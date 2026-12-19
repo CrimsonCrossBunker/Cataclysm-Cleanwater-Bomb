@@ -221,6 +221,9 @@ class ui_adaptor
          * has changed.
          **/
         void invalidate_ui() const;
+        bool is_invalidated() const {
+            return invalidated;
+        }
 
         /**
          * Reset all callbacks and dimensions. Will cause invalidation of the

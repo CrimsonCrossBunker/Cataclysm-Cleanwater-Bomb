@@ -171,11 +171,11 @@ void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_
             "SEASON_LENGTH" ) );
 
     calendar::set_eternal_night( wr,
-        options_manager::get_option<std::string>( wr.options(),
-                "ETERNAL_TIME_OF_DAY" ) == "night" );
+                                 options_manager::get_option<std::string>( wr.options(),
+                                         "ETERNAL_TIME_OF_DAY" ) == "night" );
     calendar::set_eternal_day( wr,
-        options_manager::get_option<std::string>( wr.options(),
-                "ETERNAL_TIME_OF_DAY" ) == "day" );
+                               options_manager::get_option<std::string>( wr.options(),
+                                       "ETERNAL_TIME_OF_DAY" ) == "day" );
 
     const saved_stat_bonuses saved_bonuses{
         sw.u.get_str_bonus(), sw.u.get_dex_bonus(),
@@ -226,7 +226,7 @@ bool load_character_save_entry( ccb::sim::WorldRuntime &wr, const save_t &name,
         std::optional<zzip> z = zzip::load( ( save_file_path + zzip_suffix ).get_unrelative_path() );
         return z.has_value() &&
                read_from_zzip_optional( z.value(), save_file_path.get_unrelative_path().filename(),
-        [&wr]( std::string_view sv ) {
+                                        [&wr]( std::string_view sv ) {
             unserialize( wr, std::string{ sv } );
         } );
     }
@@ -312,7 +312,7 @@ bool finalize_saved_world_state( ccb::sim::WorldRuntime &wr,
     const std::string save_id = ccb::domains::character::get_save_id( sw.u );
     cur->add_save( save_t::from_save_id( save_id ) );
     write_to_file( world_base_save_path( &wr ) / ( base64_encode(
-        save_id ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
+                save_id ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
         fout.imbue( std::locale::classic() );
         fout << total_time_played.count();
     } );
@@ -370,7 +370,8 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
             { _( "Master save" ), [&]() { abort = !load_master( wr ); } },
             { _( "Character save" ), [&]() { abort = !load_character_save_entry( wr, name, save_file_path ); } },
             {
-                _( "Map memory" ), [&]() {
+                _( "Map memory" ), [&]()
+                {
                     if( wr.mp_hooks() == nullptr || !wr.mp_hooks()->is_client_mode( wr ) ) {
                         ccb::domains::character::load_map_memory( sw.u );
                     }
@@ -378,7 +379,8 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
             },
             { _( "Diary" ), [&]() { ccb::domains::character::get_avatar_diary( sw.u )->load(); } },
             {
-                _( "Memorial" ), [&]() {
+                _( "Memorial" ), [&]()
+                {
                     const cata_path log_filename = worldpath / ( name.base_path() + SAVE_EXTENSION_LOG );
                     read_from_file_optional( log_filename.get_unrelative_path(), [&wr]( std::istream & is ) {
                         wr.memorial()->load( is );
@@ -433,13 +435,18 @@ bool save_maps( ccb::sim::WorldRuntime &wr )
     if( wr.transient_state().save_loading_failed ) {
         return false;
     }
+    const auto started = std::chrono::steady_clock::now();
+    on_out_of_scope record_save_io( [&]() {
+        wr.transient_state().turn_save_io_ms += std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - started ).count();
+    } );
     try {
         map &primary = ccb::internal::game_split::sim_world_ref( wr ).m;
         const auto *const mp_hooks = wr.mp_hooks();
         std::vector<std::reference_wrapper<const map>> resident{ std::cref( primary ) };
         if( mp_hooks != nullptr && mp_hooks->has_regions( wr ) ) {
             mp_hooks->with_simulation_regions(
-            wr, primary, [&]( const map_simulation_regions * const regions ) {
+                wr, primary, [&]( const map_simulation_regions * const regions ) {
                 for( const auto &entry : mp_hooks->active_maps( wr, primary ) ) {
                     entry.get().save( regions );
                     if( &entry.get() != &primary ) {
@@ -466,6 +473,11 @@ bool save_player_data( ccb::sim::WorldRuntime &wr )
     if( wr.transient_state().save_loading_failed ) {
         return false;
     }
+    const auto started = std::chrono::steady_clock::now();
+    on_out_of_scope record_save_io( [&]() {
+        wr.transient_state().turn_save_io_ms += std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - started ).count();
+    } );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const cata_path playerfile = player_base_save_path( wr );
     WORLD *cur = wr.current_world();
@@ -503,12 +515,12 @@ bool save_player_data( ccb::sim::WorldRuntime &wr )
     }
     const bool saved_map_memory = ccb::domains::character::save_map_memory( sw.u );
     const bool saved_log = write_to_file( playerfile + SAVE_EXTENSION_LOG, [&](
-    std::ostream & fout ) {
+            std::ostream & fout ) {
         wr.memorial()->save( fout );
     }, _( "player memorial" ) );
 #if defined(__ANDROID__)
     const bool saved_shortcuts = write_to_file( playerfile + SAVE_EXTENSION_SHORTCUTS, [&](
-    std::ostream & fout ) {
+            std::ostream & fout ) {
         save_shortcuts( wr, fout );
     }, _( "quick shortcuts" ) );
 #endif
@@ -551,15 +563,16 @@ bool save_achievements( ccb::sim::WorldRuntime &wr )
         !options_manager::get_option<bool>( wr.options(), "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale{ "C" };
-        std::replace_copy_if( std::begin( sw.u.identity().name ), std::begin( sw.u.identity().name ) + truncated_name_len,
+        std::replace_copy_if( std::begin( sw.u.identity().name ),
+                              std::begin( sw.u.identity().name ) + truncated_name_len,
                               std::ostream_iterator<char>( achievement_file_path ),
-        [&]( const char c ) {
+                              [&]( const char c ) {
             return !std::isgraph( c, locale ) || !is_char_allowed( c );
         }, '_' );
     } else {
         std::replace_copy_if( std::begin( sw.u.identity().name ), std::end( sw.u.identity().name ),
                               std::ostream_iterator<char>( achievement_file_path ),
-        [&]( const char c ) {
+                              [&]( const char c ) {
             return !is_char_allowed( c );
         }, '_' );
     }

@@ -23,6 +23,9 @@
     #include "legacy_frontends/imgui/android_hud.h"
     #include "core/android_ui_mode.h"
 #endif
+#if defined(TILES)
+    #include "legacy_frontends/sdl/frame_profiler.h"
+#endif
 #include "domains/worldgen/ascii_art.h"
 #include "avatar.h"
 #include "domains/systems/cached_options.h"
@@ -337,8 +340,18 @@ shared_ptr_fast<ui_adaptor> game::create_or_get_main_ui_adaptor()
 
 void game::invalidate_main_ui_adaptor() const
 {
+    viewport_only_redraw_pending_ = false;
     shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
     if( ui ) {
+        ui->invalidate_ui();
+    }
+}
+
+void game::invalidate_main_ui_viewport_only() const
+{
+    shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
+    if( ui && !ui->is_invalidated() ) {
+        viewport_only_redraw_pending_ = true;
         ui->invalidate_ui();
     }
 }
@@ -386,6 +399,7 @@ void game::add_draw_callback( const shared_ptr_fast<draw_callback_t> &cb )
 
 void game::draw( ui_adaptor &ui )
 {
+    const bool viewport_only = std::exchange( viewport_only_redraw_pending_, false );
     if( !should_draw ) {
         return;
     }
@@ -430,15 +444,22 @@ void game::draw( ui_adaptor &ui )
     }
     wnoutrefresh( w_ter );
 
-#if defined(__ANDROID__)
-    if( android_ui_mode::is_new_ui_build() ) {
-        android_hud::publish_snapshot( sim_world().u, static_cast<int>( sim_world().safe_mode ) );
-    } else {
-        draw_panels( true );
-    }
-#else
-    draw_panels( true );
+    {
+#if defined(TILES)
+        ccb::frame_profiler::scoped_phase prof_ui( ccb::frame_profiler::frame_phase::draw_sidebar_ui );
 #endif
+#if defined(__ANDROID__)
+        if( android_ui_mode::is_new_ui_build() ) {
+            if( !viewport_only ) {
+                android_hud::publish_snapshot( sim_world().u, static_cast<int>( sim_world().safe_mode ) );
+            }
+        } else {
+            draw_panels( !viewport_only );
+        }
+#else
+        draw_panels( !viewport_only );
+#endif
+    }
 
     ui.set_cursor( w_ter, -sim_world().u.mind().view_offset.xy().raw() + point( POSX, POSY ) );
 

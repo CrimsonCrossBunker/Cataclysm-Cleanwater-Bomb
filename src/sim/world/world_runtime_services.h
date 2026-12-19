@@ -150,6 +150,8 @@ struct RuntimeTransientState {
     int platform_event_dispatch_depth = 0;
     bool save_loading_failed = false;
     std::string secondary_lang = "en";
+    double turn_save_io_ms = 0.0;
+    double turn_map_shift_gen_ms = 0.0;
 };
 
 /** Explicit service table bound to one WorldRuntime instance. */

@@ -4,7 +4,6 @@
 
 // IWYU pragma: private, include "legacy_frontends/sdl/cata_tiles.h"
 
-#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -152,6 +151,9 @@ class cata_tiles_effects
 
         void init_draw_async_anim( const tripoint_bub_ms &p, const std::string &tile_id );
         bool void_async_anim();
+        bool has_pending_hit_or_async_anim() const {
+            return !hit_animations.empty() || do_draw_async_anim || !async_anim_layer.empty();
+        }
 
         void init_draw_radiation_override( const tripoint_bub_ms &p, int rad );
         void void_radiation_override();
@@ -294,7 +296,7 @@ class cata_tiles_effects
 
         struct hit_animation {
             weak_ptr_fast<Creature> creature_ptr;
-            std::chrono::steady_clock::time_point timestamp;
+            int64_t timestamp_ms = 0;
         };
         std::deque<hit_animation> hit_animations;
 
@@ -325,7 +327,7 @@ class cata_tiles_effects
         // int, angle, bool represents part_mod, veh_dir, and highlight respectively;
         // point represents the mount direction
         std::map<tripoint_bub_ms, std::tuple<vpart_id, int, units::angle, bool, point_rel_ms>>
-                vpart_override;
+        vpart_override;
         // int represents spawn count
         std::map<tripoint_bub_ms, std::tuple<mtype_id, int, bool, Creature::Attitude>> monster_override;
 };

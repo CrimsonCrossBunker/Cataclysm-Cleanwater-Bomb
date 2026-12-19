@@ -10,6 +10,7 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 
 namespace
 {
@@ -21,8 +22,7 @@ constexpr int kDefaultZoomScale = 16;
 
 int64_t now_steady_ms()
 {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::steady_clock::now().time_since_epoch() ).count();
+    return ccb::frame_clock::now_ms();
 }
 
 int64_t next_capped_dt_ms( std::optional<int64_t> &last_ms, int64_t &out_now_ms )

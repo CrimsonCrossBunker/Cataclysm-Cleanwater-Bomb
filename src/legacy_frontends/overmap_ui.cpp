@@ -56,6 +56,7 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 #if defined(TILES)
     #include "legacy_frontends/sdl/smooth_camera.h"
 #endif
@@ -510,9 +511,10 @@ tripoint_abs_omt display()
         int scroll_timeout = get_option<int>( "EDGE_SCROLL" );
         int timeout_ms = scroll_timeout < 0 ? 33 : scroll_timeout;
         if( overmap_tiles_animated() ) {
-            const int fps = std::clamp( get_option<int>( "CREATURE_MOVE_ANIM_FPS" ), 15, 144 );
-            const int frame_ms = std::max( 1, 1000 / fps );
+            const int frame_ms = ccb::frame_clock::next_frame_wait_ms();
             timeout_ms = timeout_ms < 0 ? frame_ms : std::min( timeout_ms, frame_ms );
+        } else {
+            ccb::frame_clock::instance().reset_anim_pacing();
         }
         action = ictxt.handle_input( timeout_ms );
 #else

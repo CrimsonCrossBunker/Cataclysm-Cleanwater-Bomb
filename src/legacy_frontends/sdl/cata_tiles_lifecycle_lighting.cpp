@@ -26,6 +26,7 @@
 #include "domains/systems/overlay_ordering.h"
 #include "domains/systems/type_id.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -352,26 +353,62 @@ void smooth_lightmap::reset()
     failures_.reset();
 }
 
-std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill( const map &here,
-        const smooth_lighting::lightmap_fill_settings &settings, const int min_z, const int max_z )
+namespace
 {
-    keys_.begin_frame( settings );
-    extent_ = { settings.area, min_z, max_z };
+
+smooth_lighting::layer_inputs make_layer_inputs( const map &here, const avatar &u, const int z )
+{
+    const level_cache &ch = here.access_cache( z );
+    return smooth_lighting::layer_inputs{
+        ch.lightmap_generation,
+        ch.visibility_generation,
+        here.seen_generation(),
+        ccb::domains::character::aim_generation( u ),
+        ( u.body_state().recoil < MAX_RECOIL ) && u.mind().last_target_pos.has_value()
+    };
+}
+
+} // namespace
+
+bool smooth_lightmap::needs_fill( const map &here,
+                                  const smooth_lighting::lightmap_fill_settings &settings,
+                                  const int min_z, const int max_z ) const
+{
+    if( !texture_ || !keys_.covers_settings( settings ) ) {
+        return true;
+    }
     const avatar &u = get_avatar();
     for( int z = min_z; z <= max_z; ++z ) {
-        const level_cache &ch = here.access_cache( z );
-        const smooth_lighting::layer_inputs inputs{ ch.lightmap_generation, ch.visibility_generation,
-                here.seen_generation(), ccb::domains::character::aim_generation( u ),
-                ( u.body_state().recoil < MAX_RECOIL ) &&u.mind().last_target_pos.has_value() };
+        if( keys_.needs_fill( z, make_layer_inputs( here, u, z ) ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void smooth_lightmap::update_extent( const int min_z, const int max_z )
+{
+    extent_ = { keys_.covered_area().value_or( extent_.area ), min_z, max_z };
+}
+
+std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill( const map &here,
+        const smooth_lighting::lightmap_fill_settings &settings, const int min_z, const int max_z,
+        int *out_filled_layers )
+{
+    const smooth_lighting::lightmap_fill_settings &effective = keys_.begin_frame( settings );
+    extent_ = { effective.area, min_z, max_z };
+    const avatar &u = get_avatar();
+    for( int z = min_z; z <= max_z; ++z ) {
+        const smooth_lighting::layer_inputs inputs = make_layer_inputs( here, u, z );
         if( !keys_.needs_fill( z, inputs ) ) {
             continue;
         }
-        smooth_lighting::encode_lightmap_layer( here, z, settings, scratch_ );
+        smooth_lighting::encode_lightmap_layer( here, z, effective, scratch_ );
         const int layer = z + OVERMAP_DEPTH;
         std::vector<smooth_lighting::lightmap_texel> &uploaded = uploaded_[layer];
         if( scratch_ != uploaded ) {
             const SDL_Rect rect = { 0, layer * MAPSIZE_Y,
-                                    settings.masks ? smooth_lighting::lightmap_width : smooth_lighting::reach_column,
+                                    effective.masks ? smooth_lighting::lightmap_width : smooth_lighting::reach_column,
                                     MAPSIZE_Y
                                   };
             if( !UpdateTexture( texture_, &rect, scratch_.data(), smooth_lighting::lightmap_width * 4 ) ) {
@@ -382,6 +419,9 @@ std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill( const map &he
             uploaded.swap( scratch_ );
         }
         keys_.mark_filled( z, inputs );
+        if( out_filled_layers != nullptr ) {
+            ++( *out_filled_layers );
+        }
     }
     return std::nullopt;
 }
@@ -433,6 +473,7 @@ void cata_tiles::note_lighting_status( const smooth_lighting::lighting_status s 
 bool cata_tiles::begin_smooth_lighting( const visibility_variables &cache,
                                         const half_open_rectangle<point> &fill_area, const int min_z, const int max_z )
 {
+    ccb::frame_profiler::scoped_phase prof_lighting( ccb::frame_profiler::frame_phase::draw_lighting );
     using smooth_lighting::lighting_status;
     smooth_lighting_active = false;
     const std::string &mode = get_option<std::string>( "LIGHTING_MODE" );
@@ -485,15 +526,38 @@ bool cata_tiles::begin_smooth_lighting( const visibility_variables &cache,
         case smooth_lighting::lit_frame_action::draw_lit:
             break;
     }
-    smooth_lighting::lightmap_fill_settings settings;
-    settings.area = fill_area;
-    settings.vision_threshold = cache.vision_threshold;
-    settings.tint = !tint_overlay_disabled();
-    settings.masks = mode == "smooth_filtered";
-    if( const std::optional<smooth_lighting::lit_failure> f = lightmap->fill( get_map(), settings,
-        std::max( min_z, -OVERMAP_DEPTH ), std::min( max_z, OVERMAP_HEIGHT ) ) ) {
-        vp->end_lit();
-        return fail_frame( *f );
+    smooth_lighting::lightmap_fill_settings raw_settings;
+    raw_settings.area = fill_area;
+    raw_settings.vision_threshold = cache.vision_threshold;
+    raw_settings.tint = !tint_overlay_disabled();
+    raw_settings.masks = mode == "smooth_filtered";
+    const int clamped_min_z = std::max( min_z, -OVERMAP_DEPTH );
+    const int clamped_max_z = std::min( max_z, OVERMAP_HEIGHT );
+    map &here = get_map();
+    if( lightmap->needs_fill( here, raw_settings, clamped_min_z, clamped_max_z ) ) {
+        smooth_lighting::lightmap_fill_settings fill_settings = raw_settings;
+        if( !test_mode && smooth_terrain_camera_active() ) {
+            constexpr int pan_pad = 4;
+            fill_settings.area = half_open_rectangle<point>(
+                                     point( std::max( 0, fill_settings.area.p_min.x - pan_pad ),
+                                            std::max( 0, fill_settings.area.p_min.y - pan_pad ) ),
+                                     point( std::min( MAPSIZE_X, fill_settings.area.p_max.x + pan_pad ),
+                                            std::min( MAPSIZE_Y, fill_settings.area.p_max.y + pan_pad ) ) );
+        }
+        int filled_layers = 0;
+        std::optional<smooth_lighting::lit_failure> f;
+        {
+            ccb::frame_profiler::scoped_phase prof_fill(
+                ccb::frame_profiler::frame_phase::draw_lightmap_fill );
+            f = lightmap->fill( here, fill_settings, clamped_min_z, clamped_max_z, &filled_layers );
+        }
+        if( f ) {
+            vp->end_lit();
+            return fail_frame( *f );
+        }
+        ccb::frame_profiler::profiler().note_lightmap_fill( filled_layers );
+    } else {
+        lightmap->update_extent( clamped_min_z, clamped_max_z );
     }
     failures.succeed();
     lit_extent = lightmap->extent();

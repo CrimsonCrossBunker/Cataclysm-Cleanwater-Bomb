@@ -27,6 +27,8 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/frame_clock.h"
+#include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 #include "session/dev_bridge.h"
 #include "session/input_replay.h"
@@ -206,23 +208,24 @@ std::optional<int> resolve_diag_mode4( const CataKeysym &keysym )
 int sdl_keypad_scancode_to_keycode( const SDL_Scancode scancode )
 {
     static constexpr std::array<std::pair<SDL_Scancode, int>, 16> k_map = {{
-        { SDL_SCANCODE_KP_DIVIDE, keycode::kp_divide },
-        { SDL_SCANCODE_KP_MULTIPLY, keycode::kp_multiply },
-        { SDL_SCANCODE_KP_MINUS, keycode::kp_minus },
-        { SDL_SCANCODE_KP_PLUS, keycode::kp_plus },
-        { SDL_SCANCODE_KP_ENTER, keycode::kp_enter },
-        { SDL_SCANCODE_KP_1, keycode::kp_1 },
-        { SDL_SCANCODE_KP_2, keycode::kp_2 },
-        { SDL_SCANCODE_KP_3, keycode::kp_3 },
-        { SDL_SCANCODE_KP_4, keycode::kp_4 },
-        { SDL_SCANCODE_KP_5, keycode::kp_5 },
-        { SDL_SCANCODE_KP_6, keycode::kp_6 },
-        { SDL_SCANCODE_KP_7, keycode::kp_7 },
-        { SDL_SCANCODE_KP_8, keycode::kp_8 },
-        { SDL_SCANCODE_KP_9, keycode::kp_9 },
-        { SDL_SCANCODE_KP_0, keycode::kp_0 },
-        { SDL_SCANCODE_KP_PERIOD, keycode::kp_period },
-    }};
+            { SDL_SCANCODE_KP_DIVIDE, keycode::kp_divide },
+            { SDL_SCANCODE_KP_MULTIPLY, keycode::kp_multiply },
+            { SDL_SCANCODE_KP_MINUS, keycode::kp_minus },
+            { SDL_SCANCODE_KP_PLUS, keycode::kp_plus },
+            { SDL_SCANCODE_KP_ENTER, keycode::kp_enter },
+            { SDL_SCANCODE_KP_1, keycode::kp_1 },
+            { SDL_SCANCODE_KP_2, keycode::kp_2 },
+            { SDL_SCANCODE_KP_3, keycode::kp_3 },
+            { SDL_SCANCODE_KP_4, keycode::kp_4 },
+            { SDL_SCANCODE_KP_5, keycode::kp_5 },
+            { SDL_SCANCODE_KP_6, keycode::kp_6 },
+            { SDL_SCANCODE_KP_7, keycode::kp_7 },
+            { SDL_SCANCODE_KP_8, keycode::kp_8 },
+            { SDL_SCANCODE_KP_9, keycode::kp_9 },
+            { SDL_SCANCODE_KP_0, keycode::kp_0 },
+            { SDL_SCANCODE_KP_PERIOD, keycode::kp_period },
+        }
+    };
     for( const auto &[sc, kc] : k_map ) {
         if( sc == scancode ) {
             return kc;
@@ -247,7 +250,7 @@ std::optional<uint32_t> android_touch_wait_ms( const uint32_t now )
     t.quick_shortcut_touch = is_quick_shortcut_touch;
     t.multi_finger_touch = is_two_finger_touch || is_three_finger_touch;
     t.last_present = lastupdate;
-    t.present_interval = interval;
+    t.present_interval = ccb::frame_clock::present_interval_ms();
     return touch_wait_ms( t );
 #else
     static_cast<void>( now );
@@ -261,7 +264,7 @@ int input_wait_ms( const std::optional<uint32_t> &input_ms )
     input_wait_state s;
     s.input_ms = input_ms;
     if( needupdate ) {
-        s.present_ms = ms_until_elapsed_reaches( lastupdate, now, interval );
+        s.present_ms = ccb::frame_clock::ms_until_present_due();
     }
     s.platform_ms = android_touch_wait_ms( now );
 #if defined(SDL_SOUND)
@@ -297,7 +300,10 @@ std::optional<input_event> wait_for_native_input_event( int &previously_pressed_
             const std::optional<uint32_t> slice = dev_bridge::is_active()
                                                   ? std::optional<uint32_t>( 25U )
                                                   : std::nullopt;
+            const int64_t wait_start_us = ccb::frame_clock::monotonic_now_us();
             WaitForEvent( input_wait_ms( slice ) );
+            ccb::frame_profiler::profiler().record_idle_sleep_ms(
+                static_cast<double>( ccb::frame_clock::monotonic_now_us() - wait_start_us ) / 1000.0 );
             CheckMessages();
         }
         return std::nullopt;
@@ -316,7 +322,10 @@ std::optional<input_event> wait_for_native_input_event( int &previously_pressed_
                 break;
             }
             const uint32_t wait_slice = dev_bridge::is_active() ? std::min<uint32_t>( left, 25U ) : left;
+            const int64_t wait_start_us = ccb::frame_clock::monotonic_now_us();
             WaitForEvent( input_wait_ms( wait_slice ) );
+            ccb::frame_profiler::profiler().record_idle_sleep_ms(
+                static_cast<double>( ccb::frame_clock::monotonic_now_us() - wait_start_us ) / 1000.0 );
             CheckMessages();
         }
         return std::nullopt;
@@ -415,19 +424,20 @@ int sdl_keysym_to_curses( const CataKeysym &keysym )
         return ( keysym.mod & KMOD_SHIFT ) ? KEY_BTAB : '\t';
     }
     static constexpr std::array<std::pair<SDL_Keycode, int>, 30> k_curses_map = {{
-        { SDLK_KP_ENTER, KEY_ENTER }, { SDLK_RETURN, '\n' }, { SDLK_RETURN2, '\n' },
-        { SDLK_BACKSPACE, KEY_BACKSPACE }, { SDLK_KP_BACKSPACE, KEY_BACKSPACE },
-        { SDLK_DELETE, KEY_DC }, { SDLK_ESCAPE, KEY_ESCAPE },
-        { SDLK_LEFT, KEY_LEFT }, { SDLK_RIGHT, KEY_RIGHT },
-        { SDLK_UP, KEY_UP }, { SDLK_DOWN, KEY_DOWN },
-        { SDLK_PAGEUP, KEY_PPAGE }, { SDLK_PAGEDOWN, KEY_NPAGE },
-        { SDLK_HOME, KEY_HOME }, { SDLK_END, KEY_END },
-        { SDLK_F1, KEY_F( 1 ) }, { SDLK_F2, KEY_F( 2 ) }, { SDLK_F3, KEY_F( 3 ) },
-        { SDLK_F4, KEY_F( 4 ) }, { SDLK_F5, KEY_F( 5 ) }, { SDLK_F6, KEY_F( 6 ) },
-        { SDLK_F7, KEY_F( 7 ) }, { SDLK_F8, KEY_F( 8 ) }, { SDLK_F9, KEY_F( 9 ) },
-        { SDLK_F10, KEY_F( 10 ) }, { SDLK_F11, KEY_F( 11 ) }, { SDLK_F12, KEY_F( 12 ) },
-        { SDLK_F13, KEY_F( 13 ) }, { SDLK_F14, KEY_F( 14 ) }, { SDLK_F15, KEY_F( 15 ) },
-    }};
+            { SDLK_KP_ENTER, KEY_ENTER }, { SDLK_RETURN, '\n' }, { SDLK_RETURN2, '\n' },
+            { SDLK_BACKSPACE, KEY_BACKSPACE }, { SDLK_KP_BACKSPACE, KEY_BACKSPACE },
+            { SDLK_DELETE, KEY_DC }, { SDLK_ESCAPE, KEY_ESCAPE },
+            { SDLK_LEFT, KEY_LEFT }, { SDLK_RIGHT, KEY_RIGHT },
+            { SDLK_UP, KEY_UP }, { SDLK_DOWN, KEY_DOWN },
+            { SDLK_PAGEUP, KEY_PPAGE }, { SDLK_PAGEDOWN, KEY_NPAGE },
+            { SDLK_HOME, KEY_HOME }, { SDLK_END, KEY_END },
+            { SDLK_F1, KEY_F( 1 ) }, { SDLK_F2, KEY_F( 2 ) }, { SDLK_F3, KEY_F( 3 ) },
+            { SDLK_F4, KEY_F( 4 ) }, { SDLK_F5, KEY_F( 5 ) }, { SDLK_F6, KEY_F( 6 ) },
+            { SDLK_F7, KEY_F( 7 ) }, { SDLK_F8, KEY_F( 8 ) }, { SDLK_F9, KEY_F( 9 ) },
+            { SDLK_F10, KEY_F( 10 ) }, { SDLK_F11, KEY_F( 11 ) }, { SDLK_F12, KEY_F( 12 ) },
+            { SDLK_F13, KEY_F( 13 ) }, { SDLK_F14, KEY_F( 14 ) }, { SDLK_F15, KEY_F( 15 ) },
+        }
+    };
     for( const auto &[sdlk, curses_key] : k_curses_map ) {
         if( sdlk == keysym.sym ) {
             return curses_key;
@@ -505,7 +515,8 @@ void draw_gamepad_radial_menu()
     for( size_t i = 0; i < directions.size(); ++i ) {
         const gamepad::direction dir = directions[i];
         const int joy_code = gamepad::direction_to_radial_joy( dir, stick_idx );
-        const std::string &action = ctxt->input_to_action( input_event( joy_code, input_event_t::gamepad ) );
+        const std::string &action = ctxt->input_to_action( input_event( joy_code,
+            input_event_t::gamepad ) );
         std::string label = action == "ERROR" ? "None" : ctxt->get_action_name( action );
         if( label.empty() ) {
             label = "None";

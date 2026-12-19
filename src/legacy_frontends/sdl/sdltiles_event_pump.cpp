@@ -17,6 +17,8 @@
 #include "legacy_frontends/input/mouse_button_capture.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/sdl/frame_clock.h"
+#include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 #include "session/input_replay.h"
 #if defined(SDL_SOUND)
@@ -80,6 +82,11 @@ void handle_window_event_in_check_messages( const SDL_Event &ev, bool &text_refr
 #endif
         case CATA_WINDOWEVENT_EXPOSED:
             needupdate = true;
+            break;
+        case CATA_WINDOWEVENT_RESIZED:
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+            ccb::frame_clock::set_display_refresh_hz(
+                GetWindowDisplayRefreshRate( sdltiles_shared::window.get() ) );
             break;
         case CATA_WINDOWEVENT_SAFE_AREA_CHANGED:
             needupdate = true;
@@ -376,48 +383,51 @@ void CheckMessages()
     }
 #endif
 
-    while( SDL_PollEvent( &ev ) ) {
+    {
+        ccb::frame_profiler::scoped_phase prof_input( ccb::frame_profiler::frame_phase::input_poll );
+        while( SDL_PollEvent( &ev ) ) {
 #if defined(__ANDROID__)
-        update_android_hover_mouse_source( ev );
+            update_android_hover_mouse_source( ev );
 #endif
-        SDL_Event ev_display = ev;
-        convert_event_to_display_buffer_coords( &ev_display );
-        imclient->process_input( &ev_display );
+            SDL_Event ev_display = ev;
+            convert_event_to_display_buffer_coords( &ev_display );
+            imclient->process_input( &ev_display );
 
-        if( IsWindowEvent( ev ) && GetWindowEventID( ev ) == CATA_WINDOWEVENT_FOCUS_LOST ) {
-            imgui_mouse_buttons.clear();
-        }
-        const bool imgui_owns_mouse_button =
-            ( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) &&
-            imgui_mouse_buttons.process( ev.button.button, ev.type == CATA_MOUSEBUTTONDOWN,
-                                         cataimgui::client::want_capture_mouse() );
-        bool imgui_owns_text_event = cataimgui::client::want_text_input() &&
-                                     ( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP ||
-                                       ev.type == CATA_TEXTINPUT || ev.type == CATA_TEXTEDITING );
+            if( IsWindowEvent( ev ) && GetWindowEventID( ev ) == CATA_WINDOWEVENT_FOCUS_LOST ) {
+                imgui_mouse_buttons.clear();
+            }
+            const bool imgui_owns_mouse_button =
+                ( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) &&
+                imgui_mouse_buttons.process( ev.button.button, ev.type == CATA_MOUSEBUTTONDOWN,
+                                             cataimgui::client::want_capture_mouse() );
+            bool imgui_owns_text_event = cataimgui::client::want_text_input() &&
+                                         ( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP ||
+                                           ev.type == CATA_TEXTINPUT || ev.type == CATA_TEXTEDITING );
 #if defined(__ANDROID__)
-        if( imgui_owns_text_event &&
-            ( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP ) &&
-            GetKeysym( ev ).sym == SDLK_AC_BACK ) {
-            imgui_owns_text_event = false;
-        }
+            if( imgui_owns_text_event &&
+                ( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP ) &&
+                GetKeysym( ev ).sym == SDLK_AC_BACK ) {
+                imgui_owns_text_event = false;
+            }
 #endif
 
-        if( imgui_owns_text_event ) {
-            handle_imgui_owned_text_event( ev, text_refresh );
-        } else if( IsWindowEvent( ev ) ) {
-            handle_window_event_in_check_messages( ev, text_refresh );
-        } else {
-            dispatch_other_sdl_event( ev, ev_display, imgui_owns_mouse_button, ticks,
-                                      text_refresh, is_repeat, quit );
+            if( imgui_owns_text_event ) {
+                handle_imgui_owned_text_event( ev, text_refresh );
+            } else if( IsWindowEvent( ev ) ) {
+                handle_window_event_in_check_messages( ev, text_refresh );
+            } else {
+                dispatch_other_sdl_event( ev, ev_display, imgui_owns_mouse_button, ticks,
+                                          text_refresh, is_repeat, quit );
+            }
+            if( text_refresh && !is_repeat ) {
+                break;
+            }
         }
-        if( text_refresh && !is_repeat ) {
-            break;
-        }
+
+#if defined(__ANDROID__)
+        handle_android_touch_hold_repeat( ticks, allow_touch_repeat, quit );
+#endif
     }
-
-#if defined(__ANDROID__)
-    handle_android_touch_hold_repeat( ticks, allow_touch_repeat, quit );
-#endif
     sdltiles_3d::redraw_camera_if_due();
     if( needupdate ) {
         try_sdl_update();

@@ -209,10 +209,15 @@ class smooth_lightmap
     public:
         // create the texture on first use; failure if SDL could not
         std::optional<smooth_lighting::lit_failure> ensure_texture( const SDL_Renderer_Ptr &renderer );
+        bool needs_fill( const map &here,
+                         const smooth_lighting::lightmap_fill_settings &settings,
+                         int min_z, int max_z ) const;
+        void update_extent( int min_z, int max_z );
         // fill and upload levels min_z to max_z; an upload failure is returned
         // and forgets that level
         std::optional<smooth_lighting::lit_failure> fill( const map &here,
-                const smooth_lighting::lightmap_fill_settings &settings, int min_z, int max_z );
+                const smooth_lighting::lightmap_fill_settings &settings, int min_z, int max_z,
+                int *out_filled_layers = nullptr );
         SDL_Texture *texture() const {
             return texture_.get();
         }

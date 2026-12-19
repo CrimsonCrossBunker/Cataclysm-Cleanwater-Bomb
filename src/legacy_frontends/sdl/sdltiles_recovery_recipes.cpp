@@ -12,6 +12,7 @@
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 
 using namespace sdltiles_shared;
 
@@ -79,8 +80,8 @@ void reset_context_tint_masks()
 void release_font_roots()
 {
     for( Font_Ptr *f : {
-             &font, &gui_font, &map_font, &overmap_font
-         } ) {
+        &font, &gui_font, &map_font, &overmap_font
+    } ) {
         if( *f ) {
             ( *f )->release_gpu_resources();
         }
@@ -90,8 +91,8 @@ void release_font_roots()
 void rebuild_font_roots()
 {
     for( Font_Ptr *f : {
-             &font, &gui_font, &map_font, &overmap_font
-         } ) {
+        &font, &gui_font, &map_font, &overmap_font
+    } ) {
         if( *f ) {
             ( *f )->rebuild_for_renderer( renderer );
         }
@@ -238,7 +239,7 @@ bool renderer_resource_coordinator::check_pause_abort()
 bool renderer_resource_coordinator::safe_pre_teardown_unbind( recipe_result &out )
 {
     const bind_result r = permanent_render_target_bind( renderer, nullptr,
-                          shared_variant_pass_or_null() );
+        shared_variant_pass_or_null() );
     if( r == bind_result::failed_in_switch ) {
         out = { recipe_outcome::restart_required, renderer_recovery_severity::device_lost };
         return false;
@@ -411,8 +412,8 @@ recipe_result renderer_resource_coordinator::recipe_device_reset()
 bool renderer_resource_coordinator::install_renderer_with_fallback()
 {
     for( const bool software : {
-             software_renderer_, true
-         } ) {
+        software_renderer_, true
+    } ) {
         if( check_pause_abort() ) {
             return false;
         }
@@ -470,6 +471,10 @@ bool renderer_resource_coordinator::install_renderer_with_fallback()
         }
         record_display_buffer_dims();
         software_renderer_ = IsRendererSoftware( renderer );
+        ccb::frame_clock::set_display_refresh_hz(
+            GetWindowDisplayRefreshRate( sdltiles_shared::window.get() ) );
+        ccb::frame_clock::set_vsync_enabled( !software_renderer_ );
+        ccb::frame_clock::sync_from_options();
         ++renderer_instance_generation_;
         ++gpu_textures_generation_;
         return true;

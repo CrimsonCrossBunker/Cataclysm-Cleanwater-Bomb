@@ -10,6 +10,7 @@
 #include "domains/character/pimpl.h"
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <list>
 #include <map>
 #include <optional>
@@ -43,6 +44,10 @@
 #include "legacy_frontends/menus/live_view.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/tileset_bridge.h"
+#if defined(TILES)
+    #include "legacy_frontends/sdl/frame_clock.h"
+    #include "legacy_frontends/sdl/frame_profiler.h"
+#endif
 #include "session/input_replay.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 
@@ -76,6 +81,25 @@ struct idle_frontier_state {
         last_avatar_pos = cur_pos;
     }
 
+    bool is_idle_complete( game &g_inst ) const {
+        if( test_mode || g_inst.sim_world().uquit != QUIT_NO ||
+            input_replay::is_recording() || input_replay::is_replaying() ) {
+            return true;
+        }
+#ifdef MP_ENABLED
+        if( cata_mp::is_client_mode() || cata_mp::is_host_mode() ||
+            cata_mp::is_session_active( g_inst.multiplayer_session() ) ) {
+            return true;
+        }
+#endif
+        map &here = g_inst.runtime().current_map();
+        if( !here.is_reality_bubble() ) {
+            return true;
+        }
+        const point_abs_sm cur_sub = here.get_abs_sub().xy();
+        return completed_abs_sub.has_value() && *completed_abs_sub == cur_sub;
+    }
+
     void maybe_pregen_idle( game &g_inst, const bool is_gliding ) {
         observe_position( g_inst );
         if( is_gliding || test_mode || g_inst.sim_world().uquit != QUIT_NO ||
@@ -103,6 +127,10 @@ struct idle_frontier_state {
         }
         last_step_at = now;
         has_stepped = true;
+#if defined(TILES)
+        ccb::frame_profiler::scoped_phase prof_pregen(
+            ccb::frame_profiler::frame_phase::map_shift_gen, /*out_of_turn=*/true );
+#endif
         const int generated = ccb::domains::maps::pregenerate_frontier_omts(
                                   g_inst.runtime(), hint_dx, hint_dy,
                                   /*leading_edge_only=*/false, 1, 22.0 );
@@ -224,35 +252,92 @@ void update_weather_drops( game &g_inst, const map &here, const tripoint_bub_ms 
         }
     }
     if( had_weather_animation || !b.wPrint.vdrops.empty() ) {
-        g_inst.invalidate_main_ui_adaptor();
+        g_inst.invalidate_main_ui_viewport_only();
+    }
+}
+
+int64_t input_loop_now_ms()
+{
+#if defined(TILES)
+    return ccb::frame_clock::monotonic_now_ms();
+#else
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch() ).count();
+#endif
+}
+
+void configure_animated_input_timeout( game &g_inst, const weather_anim_bounds &b,
+                                       input_context &ctxt )
+{
+    if( ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() ) {
+#if defined(TILES)
+        ctxt.set_timeout( ccb::frame_clock::next_frame_wait_ms() );
+#else
+        const int fps = std::clamp( get_option<int>( "CREATURE_MOVE_ANIM_FPS" ), 15, 144 );
+        ctxt.set_timeout( std::max( 1, 1000 / fps ) );
+#endif
+        return;
+    }
+#if defined(TILES)
+    ccb::frame_clock::instance().reset_anim_pacing();
+#endif
+#ifdef MP_ENABLED
+    if( cata_mp::is_client_mode() || cata_mp::is_host_mode() ||
+        cata_mp::is_session_active( g_inst.multiplayer_session() ) ) {
+        ctxt.set_timeout( 30 );
+        return;
+    }
+#endif
+    const bool has_periodic_work =
+        ( b.bWeatherEffect && get_option<bool>( "ANIMATION_RAIN" ) ) ||
+        ( g_inst.sim_world().uquit != QUIT_WATCH &&
+          get_option<bool>( "ANIMATION_SCT" ) && !SCT.vSCT.empty() ) ||
+        g_inst.has_blink_curses() || g_inst.has_async_anim_curses() ||
+        ccb::legacy_frontends::has_tileset_pending_hit_or_async_anim_bridge() ||
+        ccb::legacy_frontends::has_animated_tiles_bridge() ||
+        ( pixel_minimap_option && ccb::legacy_frontends::menus::has_gameplay_pixel_minimap() &&
+          ccb::legacy_frontends::has_blinking_minimap_bridge() ) ||
+        get_option<float>( "TURN_DURATION" ) > 0.005f ||
+        !g_idle_frontier.is_idle_complete( g_inst );
+    if( has_periodic_work ) {
+        ctxt.set_timeout( 125 );
+    } else {
+        ctxt.reset_timeout();
+    }
+}
+
+void configure_plain_input_timeout( game &g_inst, input_context &ctxt )
+{
+#ifdef MP_ENABLED
+    if( cata_mp::is_client_mode() || cata_mp::is_host_mode() ||
+        cata_mp::is_session_active( g_inst.multiplayer_session() ) ) {
+        ctxt.set_timeout( 30 );
+        return;
+    }
+#endif
+    const bool need_poll =
+        get_option<float>( "TURN_DURATION" ) > 0.005f ||
+        !g_idle_frontier.is_idle_complete( g_inst );
+    if( need_poll ) {
+        ctxt.set_timeout( 125 );
+    } else {
+        ctxt.reset_timeout();
     }
 }
 
 void step_input_frame_animations( game &g_inst, map &here, const tripoint_bub_ms &pos,
                                   const visibility_variables &cache, const level_cache &map_cache,
-                                  creature_tracker &creatures, input_context &ctxt,
+                                  creature_tracker &creatures,
                                   ccb::internal::combat_split::user_turn &current_turn,
                                   weather_anim_bounds &b,
-                                  std::chrono::steady_clock::time_point &last_discrete_step )
+                                  int64_t &last_discrete_step_ms )
 {
     const bool gliding = ccb::legacy_frontends::has_gliding_or_shake_anim_bridge();
-    if( gliding ) {
-        const int fps = std::clamp( get_option<int>( "CREATURE_MOVE_ANIM_FPS" ), 15, 144 );
-        ctxt.set_timeout( std::max( 1, 1000 / fps ) );
-    } else {
-#ifdef MP_ENABLED
-        ctxt.set_timeout( ( cata_mp::is_client_mode() || cata_mp::is_host_mode() ) ? 30 : 125 );
-#else
-        ctxt.set_timeout( 125 );
-#endif
-    }
-
     bool do_discrete_step = true;
     if( gliding ) {
-        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-        if( std::chrono::duration_cast<std::chrono::milliseconds>( now - last_discrete_step ).count() >=
-            125 ) {
-            last_discrete_step = now;
+        const int64_t now_ms = input_loop_now_ms();
+        if( ( now_ms - last_discrete_step_ms ) >= 125 ) {
+            last_discrete_step_ms = now_ms;
         } else {
             do_discrete_step = false;
         }
@@ -276,16 +361,16 @@ void step_input_frame_animations( game &g_inst, map &here, const tripoint_bub_ms
         bool cleared = g_inst.void_async_anim_curses();
         cleared |= ccb::legacy_frontends::void_tileset_async_anim_bridge();
         if( cleared ) {
-            g_inst.invalidate_main_ui_adaptor();
+            g_inst.invalidate_main_ui_viewport_only();
         }
     }
     if( ccb::legacy_frontends::expire_tileset_hit_animations_bridge() ||
         ccb::legacy_frontends::has_animated_tiles_bridge() || gliding ) {
-        g_inst.invalidate_main_ui_adaptor();
+        g_inst.invalidate_main_ui_viewport_only();
     }
     if( g_inst.has_blink_curses() && current_turn.blink_timeout() ) {
         g_inst.blink_active_phase = !g_inst.blink_active_phase;
-        g_inst.invalidate_main_ui_adaptor();
+        g_inst.invalidate_main_ui_viewport_only();
     }
 }
 
@@ -335,11 +420,6 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
                               ccb::internal::combat_split::user_turn &current_turn )
 {
     weather_anim_bounds b = init_weather_anim_bounds( g_inst, here, pos );
-#ifdef MP_ENABLED
-    ctxt.set_timeout( ( cata_mp::is_client_mode() || cata_mp::is_host_mode() ) ? 30 : 125 );
-#else
-    ctxt.set_timeout( 125 );
-#endif
     shared_ptr_fast<game::draw_callback_t> animation_cb =
         make_shared_fast<game::draw_callback_t>( [&]() {
         g_inst.draw_weather( b.wPrint );
@@ -350,11 +430,11 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
     g_inst.add_draw_callback( animation_cb );
 
     creature_tracker &creatures = get_creature_tracker();
-    std::chrono::steady_clock::time_point last_discrete_step = std::chrono::steady_clock::now();
+    int64_t last_discrete_step_ms = input_loop_now_ms();
     g_idle_frontier.observe_position( g_inst );
     do {
         step_input_frame_animations( g_inst, here, pos, cache, map_cache, creatures,
-                                     ctxt, current_turn, b, last_discrete_step );
+                                     current_turn, b, last_discrete_step_ms );
         std::optional<ccb::sim::prompts::ScopedGameplayDeathcamPopup> deathcam_msg_popup;
         if( g_inst.sim_world().uquit == QUIT_WATCH ) {
             deathcam_msg_popup.emplace(
@@ -363,6 +443,7 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
         if( pump_mp_input_poll( g_inst, action, true ) ) {
             break;
         }
+        configure_animated_input_timeout( g_inst, b, ctxt );
         if( !g_inst.handle_mouseview( ctxt, action ) || g_inst.sim_world().uquit == QUIT_WATCH ) {
             break;
         }
@@ -380,13 +461,12 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
 void run_plain_input_loop( game &g_inst, input_context &ctxt, std::string &action,
                            ccb::internal::combat_split::user_turn &current_turn )
 {
-#ifdef MP_ENABLED
-    ctxt.set_timeout( ( cata_mp::is_client_mode() || cata_mp::is_host_mode() ) ? 30 : 125 );
-#else
-    ctxt.set_timeout( 125 );
-#endif
     g_idle_frontier.observe_position( g_inst );
-    while( g_inst.handle_mouseview( ctxt, action ) ) {
+    while( true ) {
+        configure_plain_input_timeout( g_inst, ctxt );
+        if( !g_inst.handle_mouseview( ctxt, action ) ) {
+            break;
+        }
         if( action == "TIMEOUT" ) {
             if( current_turn.has_timeout_elapsed() || pump_mp_input_poll( g_inst, action, false ) ) {
                 break;

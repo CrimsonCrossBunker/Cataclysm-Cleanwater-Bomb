@@ -35,6 +35,7 @@
 #include "legacy_frontends/output.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "legacy_frontends/audio/sdlsound.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/screen_shake.h"
 #include "legacy_frontends/sdl/smooth_camera.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
@@ -536,8 +537,9 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             inp_mngr.pump_events();
             const auto spent_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                       std::chrono::steady_clock::now() - now ).count();
-            if( spent_ms < 16 ) {
-                SDL_Delay( static_cast<Uint32>( 16 - spent_ms ) );
+            const int64_t target_ms = ccb::frame_clock::target_frame_period_ms();
+            if( target_ms > 0 && spent_ms < target_ms ) {
+                SDL_Delay( static_cast<Uint32>( target_ms - spent_ms ) );
             }
             return true;
 #else

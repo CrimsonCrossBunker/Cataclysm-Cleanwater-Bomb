@@ -542,11 +542,14 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
         autosave_on_schedule_or_pressure( wr, hooks, m );
     } )
                                : 0.0;
-    const double reclaim_ms = ( !is_client && !sw.u.is_dead_state() )
-                              ? timed_phase_ms( slow_ms, [&]() {
+    double reclaim_ms = 0.0;
+    if( !is_client && !sw.u.is_dead_state() ) {
+        const auto reclaim_t0 = std::chrono::steady_clock::now();
         reclaim_nonresident_submaps( wr, hooks, m );
-    } )
-                              : 0.0;
+        reclaim_ms = std::chrono::duration<double, std::milli>(
+                         std::chrono::steady_clock::now() - reclaim_t0 ).count();
+        wr.transient_state().turn_save_io_ms += reclaim_ms;
+    }
     const weather_type_id prev_weather = weather.weather_id;
     const float prev_surface_light = sw.latest_lightlevels[0];
     weather.update_weather();

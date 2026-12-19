@@ -129,32 +129,32 @@ void add_world_default_trailing( options_manager &mgr )
 void add_world_default_top_groups( options_manager &mgr )
 {
     mgr.add_option_group( "world_default", options_manager::Group( "game_world_opts",
-                          to_translation( "Game world options" ),
-                          to_translation( "Options regarding game world.  These are also configurable via sliders on the basic creation screen." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Game world options" ),
+            to_translation( "Options regarding game world.  These are also configurable via sliders on the basic creation screen." ) ),
+                          [&]( const std::string & page_id ) {
         add_world_default_map_and_spawns( mgr, page_id );
     } );
     mgr.add_empty_line( "world_default" );
     mgr.add_option_group( "world_default", options_manager::Group( "character_progression_opts",
-                          to_translation( "Character progression options" ),
-                          to_translation( "Options regarding character skill progression." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Character progression options" ),
+            to_translation( "Options regarding character skill progression." ) ),
+                          [&]( const std::string & page_id ) {
         mgr.add( "SKILL_TRAINING_SPEED", page_id, to_translation( "Skill training speed" ),
                  to_translation( "Scales experience gained from practicing skills and reading books.  0.5 is half as fast as default, 2.0 is twice as fast, 0.0 disables skill training except for NPC training." ),
                  0.0, 100.0, 1.0, 0.1 );
     } );
     mgr.add_empty_line( "world_default" );
     mgr.add_option_group( "world_default", options_manager::Group( "monster_props_opts",
-                          to_translation( "Monster properties options" ),
-                          to_translation( "Options regarding monster properties." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "Monster properties options" ),
+            to_translation( "Options regarding monster properties." ) ),
+                          [&]( const std::string & page_id ) {
         add_world_default_monsters( mgr, page_id );
     } );
     mgr.add_empty_line( "world_default" );
     mgr.add_option_group( "world_default", options_manager::Group( "spawn_time_opts",
-                          to_translation( "World time options" ),
-                          to_translation( "Options regarding the passage of time in the world." ) ),
-    [&]( const std::string & page_id ) {
+            to_translation( "World time options" ),
+            to_translation( "Options regarding the passage of time in the world." ) ),
+                          [&]( const std::string & page_id ) {
         add_world_default_time( mgr, page_id );
     } );
 }
@@ -230,6 +230,34 @@ void options_manager::add_options_performance()
                          "0 = auto (one fewer than the available hardware threads).  "
                          "Lower this to reserve capacity for other programs.  Requires a restart." ),
          0, 64, 0 );
+    add( "FRAME_RATE_LIMIT", "performance",
+         to_translation( "Frame rate limit" ),
+         to_translation( "Target frame rate for smooth animations and camera panning.  "
+                         "Auto matches the current display refresh rate on desktop." ),
+#if defined(__ANDROID__)
+    {
+        { "60", to_translation( "60 FPS" ) },
+        { "30", to_translation( "30 FPS (power saver)" ) },
+        { "auto", to_translation( "Auto (display refresh)" ) },
+        { "120", to_translation( "120 FPS" ) },
+        { "unlimited", to_translation( "Unlimited" ) }
+    },
+         "60",
+#else
+    {
+        { "auto", to_translation( "Auto (display refresh)" ) },
+        { "30", to_translation( "30 FPS" ) },
+        { "60", to_translation( "60 FPS" ) },
+        { "120", to_translation( "120 FPS" ) },
+        { "unlimited", to_translation( "Unlimited" ) }
+    },
+         "auto",
+#endif
+         options_manager::COPT_CURSES_HIDE );
+    add( "PERF_OVERLAY", "performance",
+         to_translation( "Performance overlay" ),
+         to_translation( "Show FPS, frame time bar, phase breakdown, and recent stutter spikes in the top-right corner." ),
+         false, options_manager::COPT_CURSES_HIDE );
 }
 
 void options_manager::add_options_world_default()
@@ -252,14 +280,14 @@ void options_manager::add_options_world_default()
     add_world_default_top_groups( *this );
     add_empty_line( "world_default" );
     add_option_group( "world_default", Group( "crop_opts", to_translation( "Crop options" ),
-                      to_translation( "Options regarding crop growth, harvest yield and water consumption." ) ),
-    [this]( const std::string & page_id ) {
+            to_translation( "Options regarding crop growth, harvest yield and water consumption." ) ),
+                      [this]( const std::string & page_id ) {
         add_world_default_crops_and_misc( *this, page_id, true );
     } );
     add_empty_line( "world_default" );
     add_option_group( "world_default", Group( "misc_worlddef_opts", to_translation( "Misc options" ),
-                      to_translation( "Miscellaneous options." ) ),
-    [this]( const std::string & page_id ) {
+            to_translation( "Miscellaneous options." ) ),
+                      [this]( const std::string & page_id ) {
         add_world_default_crops_and_misc( *this, page_id, false );
     } );
     add_world_default_trailing( *this );
@@ -273,7 +301,7 @@ void options_manager::add_options_debug()
     add_empty_line( "debug" );
     add_option_group( "debug", Group( "occlusion_opts", to_translation( "Occlusion options" ),
                                       to_translation( "Options regarding occlusion." ) ),
-    [this]( const std::string & page_id ) {
+                      [this]( const std::string & page_id ) {
         add_debug_occlusion_group( *this, page_id );
     } );
     add_empty_line( "debug" );

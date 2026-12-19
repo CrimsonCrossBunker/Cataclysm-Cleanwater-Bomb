@@ -433,6 +433,9 @@
     <ClInclude Include="..\src\legacy_frontends\sdl\dynamic_tile_capture.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\dynamic_tile_view.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\font_loader.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\frame_clock.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\frame_profiler.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\frame_profiler_overlay.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\map_view_cache_state.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\pixel_minimap.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\pixel_minimap_geometry.h" />
@@ -1160,6 +1163,9 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_zlevel_rows.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\dynamic_tile_capture.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\font_loader.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\frame_clock.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\frame_profiler.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\frame_profiler_overlay.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\map_view_cache_state.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\null_render_backend.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\pixel_minimap.cpp" />

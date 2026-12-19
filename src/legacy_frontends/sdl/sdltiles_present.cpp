@@ -18,6 +18,9 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/sdl/frame_clock.h"
+#include "legacy_frontends/sdl/frame_profiler.h"
+#include "legacy_frontends/sdl/frame_profiler_overlay.h"
 #include "legacy_frontends/sdl/screen_shake.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/shockwave.h"
@@ -161,7 +164,7 @@ void present_android_hud_minimap()
         return;
     }
     const auto scale_edge = []( const int value, const int source_size,
-    const int target_size ) {
+                                const int target_size ) {
         return static_cast<int>( std::lround(
                                      static_cast<double>( value ) * target_size / source_size ) );
     };
@@ -173,7 +176,7 @@ void present_android_hud_minimap()
                                    hud_minimap.viewport_height, output_height );
     tilecontext->draw_minimap( point( left, top ),
     { get_player_character().pos_bub().xy(), g->ter_view_p.z() },
-    std::max( 1, right - left ), std::max( 1, bottom - top ), true );
+                               std::max( 1, right - left ), std::max( 1, bottom - top ), true );
 }
 #endif
 
@@ -243,14 +246,15 @@ bool present_gate()
 
 void try_sdl_update()
 {
-    uint32_t now = GetTicks();
-    uint32_t effective_interval = interval;
+    ccb::frame_clock::sync_from_options();
+    bool due = ccb::frame_clock::present_due();
 #if defined(__ANDROID__)
-    if( android_imgui_fast_frames_requested() ) {
-        effective_interval = std::min( effective_interval, android_imgui_frame_interval );
+    if( !due && android_imgui_fast_frames_requested() ) {
+        const uint32_t now = GetTicks();
+        due = ( now - lastupdate ) >= android_imgui_frame_interval;
     }
 #endif
-    if( now - lastupdate >= effective_interval ) {
+    if( due ) {
         refresh_display();
     } else {
         needupdate = true;
@@ -330,7 +334,18 @@ void refresh_display()
     }
 #endif
     draw_gamepad_radial_menu();
-    RenderPresent( renderer );
+    ccb::frame_profiler::draw_perf_overlay();
+    int64_t present_dur_us = 0;
+    {
+        ccb::frame_profiler::scoped_phase prof_present( ccb::frame_profiler::frame_phase::present );
+        const int64_t present_start_us = ccb::frame_clock::monotonic_now_us();
+        RenderPresent( renderer );
+        present_dur_us = ccb::frame_clock::monotonic_now_us() - present_start_us;
+    }
+    const int64_t now_us = ccb::frame_clock::monotonic_now_us();
+    ccb::frame_clock::record_present( now_us, present_dur_us );
+    lastupdate = GetTicks();
+    ccb::frame_profiler::profiler().end_frame( now_us );
 }
 
 void drain_renderer_recovery()

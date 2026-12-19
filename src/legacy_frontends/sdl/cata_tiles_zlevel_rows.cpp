@@ -22,6 +22,7 @@
 #include "domains/systems/profiling.h"
 #include "domains/worldgen/weather.h"
 #include "game.h"
+#include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
@@ -291,6 +292,7 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
         std::optional<int> &invalid_silhouette_sprite )
 {
     CATA_PROFILE_SCOPE_NAMED( "tiles.layer_loop" );
+    ccb::frame_profiler::scoped_phase prof_terrain( ccb::frame_profiler::frame_phase::draw_terrain );
     const bool do_draw_shadow = find_tile_looks_like( "shadow", TILE_CATEGORY::NONE, "" ).has_value();
     m_deferred_glide_critters.clear();
     m_deferred_glide_vparts_no_roof.clear();
@@ -451,6 +453,11 @@ void cata_tiles::draw_single_row_layers( map &here, const tripoint_bub_ms &cente
                 }
             }
             continue;
+        }
+        std::optional<ccb::frame_profiler::scoped_phase> prof_ent;
+        if( f == &cata_tiles::draw_vpart_no_roof || f == &cata_tiles::draw_vpart_roof ||
+            f == &cata_tiles::draw_critter_at ) {
+            prof_ent.emplace( ccb::frame_profiler::frame_phase::draw_entities );
         }
         for( row_sprite_entry &entry : row_sprites ) {
             if( required_layer && !( entry.sparse_layers & required_layer ) ) {
@@ -636,6 +643,7 @@ void cata_tiles::draw_deferred_glide_critters_for_z()
     if( !m_collecting_glide_critters || m_deferred_glide_critters.empty() ) {
         return;
     }
+    ccb::frame_profiler::scoped_phase prof_ent( ccb::frame_profiler::frame_phase::draw_entities );
     m_collecting_glide_critters = false;
     for( deferred_glide_critter &c : m_deferred_glide_critters ) {
         draw_critter_at( c.pos, c.ll, c.height_3d, c.invisible );
@@ -651,6 +659,7 @@ void cata_tiles::draw_deferred_glide_vparts_for_z( const bool roof )
     if( !m_collecting_glide_critters || deferred.empty() ) {
         return;
     }
+    ccb::frame_profiler::scoped_phase prof_ent( ccb::frame_profiler::frame_phase::draw_entities );
     const tile_render_info *const saved_tile = m_cur_tile;
     sprite_screen_bounds *const saved_bounds = m_cur_bounds;
     auto *const saved_tints = m_cur_tint_sprites;

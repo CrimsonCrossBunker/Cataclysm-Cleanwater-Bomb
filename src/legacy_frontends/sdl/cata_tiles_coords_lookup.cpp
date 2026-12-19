@@ -18,6 +18,7 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/type_id.h"
 #include "item.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
 
@@ -164,8 +165,7 @@ void cata_tiles_effects::advance_creature_move_anims()
         m_creature_anim_last_ms.reset();
         return;
     }
-    const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                               std::chrono::steady_clock::now().time_since_epoch() ).count();
+    const int64_t now_ms = ccb::frame_clock::now_ms();
     if( !m_creature_anim_last_ms ) {
         m_creature_anim_last_ms = now_ms;
         return;

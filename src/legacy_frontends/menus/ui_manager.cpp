@@ -18,6 +18,7 @@
 #endif
 
 #if defined(TILES)
+    #include "legacy_frontends/sdl/frame_clock.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "legacy_frontends/sdl/sdltiles.h"
 #endif
@@ -405,6 +406,7 @@ void ui_adaptor::redraw_invalidated( )
     int buf_w = 0;
     int buf_h = 0;
     get_display_buffer_dims( &buf_w, &buf_h );
+    ccb::frame_clock::scoped_frame_tick frame_tick;
 #endif
     // This boolean is needed when a debug error is thrown inside redraw_invalidated
     if( !imgui_frame_started ) {
@@ -421,8 +423,8 @@ void ui_adaptor::redraw_invalidated( )
     // normal path: end_frame()/abort_frame() clear imgui_frame_started first.
     on_out_of_scope imgui_frame_balance( [] {
         if( imgui_frame_started )
-    {
-        imclient->abort_frame();
+        {
+            imclient->abort_frame();
             imgui_frame_started = false;
         }
     } );
