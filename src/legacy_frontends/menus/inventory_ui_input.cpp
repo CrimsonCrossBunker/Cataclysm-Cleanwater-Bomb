@@ -250,8 +250,8 @@ inventory_input inventory_selector::process_input( const std::string &action, in
 
     if( ( res.action == "SELECT" || res.action == "COORDINATE" || res.action == "MOUSE_MOVE" ||
           res.action == "CLICK_AND_DRAG" ) &&
-        resolve_coordinate_entry( res, w_inv, ctxt, [this]( const point & pt ) {
-        return find_entry_by_coordinate( pt );
+    resolve_coordinate_entry( res, w_inv, ctxt, [this]( const point & pt ) {
+    return find_entry_by_coordinate( pt );
     } ) ) {
         return res;
     }
@@ -287,7 +287,8 @@ void inventory_column::remove_duplicate_itypes( bool include_variants )
         for( inventory_entry inv_entry : audited_entries ) {
             for( item_location &loc : inv_entry.locations ) {
                 itype_id item_id = loc->typeId();
-                std::string variant_id = ccb::domains::items::has_itype_variant( *(loc) ) ? ccb::domains::items::itype_variant( *(loc) ).id : "";
+                std::string variant_id = ccb::domains::items::has_itype_variant( *( loc ) ) ?
+                                         ccb::domains::items::itype_variant( *( loc ) ).id : "";
                 if( !item_types.count( item_id ) || ( include_variants && !variant_types.count( variant_id ) ) ) {
                     held_locs.emplace_back( loc );
                 }
@@ -678,7 +679,7 @@ item_location inventory_pick_selector::execute()
             if( const std::optional<item_location> picked = handle_pick_entry_input(
                         *this, input, u, drag_enabled, dragActive, startDragItem,
             [this]() {
-                clear_items();
+            clear_items();
             },
             [this]( Character & ch ) {
                 add_character_items( ch );
@@ -695,8 +696,13 @@ item_location inventory_pick_selector::execute()
                 return *picked;
             }
         } else if( input.action == "ORGANIZE_MENU" ) {
-            pocket_management_menu( _( "Inventory Organization" ),
-                                    ccb::domains::character::top_items_loc( u ) );
+            {
+                // Suspend the parent selector while pockets are mutated so modal
+                // redraws cannot dereference stale item_location entries.
+                ui_adaptor disable_parent( ui_adaptor::disable_uis_below {} );
+                pocket_management_menu( _( "Inventory Organization" ),
+                                        ccb::domains::character::top_items_loc( u ) );
+            }
             return item_location();
         } else if( input.action == "QUIT" ) {
             return item_location();
