@@ -309,7 +309,6 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
                          bool mapped_narrow_road, bool had_mapped_narrow,
                          bool natural_corridor, bool clean_vanilla_road, bool near_shore,
                          const std::array<terrain, road_span *road_span> &shore_kinds,
-                         const std::array<crosswalk_tile, road_span *road_span> &crosswalks,
                          bool grade_surface, const std::optional<wide_bridge_query> &bridge_grades,
                          const surface_grid &grid,
                          const std::function<bool( point )> &inside )
@@ -385,20 +384,17 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
         return;
     }
     const bool dashed = static_cast<int>( std::abs( sample.along ) ) % 6 < 3;
-    const crosswalk_tile crossing = sample.controlled_access ? crosswalk_tile::none : crosswalks[idx];
     const route_projection chosen_proj{ sample.raw_along, sample.distance, sample.perp,
                                         sample.on_segment };
     const marking_adjustment mark = resolve_corridor_markings( grid.corridors, sample.route_index,
                                     absolute, chosen_proj,
                                     bridge_grades ? &*bridge_grades : nullptr, 0 );
     const int paint_stripe = static_cast<int>( mark.stripe_distance );
-    ter_id pavement = crossing == crosswalk_tile::zebra ? ter_t_zebra.id() :
-                      crossing != crosswalk_tile::none ? ter_t_pavement.id() :
-                      highway_lane_surface( sample.lanes, paint_stripe, dashed,
-                                            sample.controlled_access, false, sample.half_width,
-                                            sample.ramp, sample.auxiliary, mark.stripe_distance,
-                                            mark.step_major, mark.suppress_stripes,
-                                            mark.clear_median );
+    ter_id pavement = highway_lane_surface( sample.lanes, paint_stripe, dashed,
+                                           sample.controlled_access, false, sample.half_width,
+                                           sample.ramp, sample.auxiliary, mark.stripe_distance,
+                                           mark.step_major, mark.suppress_stripes,
+                                           mark.clear_median );
     if( ramp >= 0 && ramp < 2 && !( sample.controlled_access && paint_stripe < 2 ) ) {
         pavement = ( ramp < 1 ? ter_t_ramp_up_low : ter_t_ramp_up_high ).id();
     }
@@ -419,14 +415,6 @@ void paint_surface_grid( mapgendata &dat, point origin, bool mapped, bool arteri
                          bool grade_surface, const std::optional<wide_bridge_query> &bridge_grades,
                          const surface_grid &grid )
 {
-    const bool needs_crosswalks = urban && std::any_of( grid.surface.begin(), grid.surface.end(),
-    []( const lane_sample & sample ) {
-        return sample.lanes > 0 && !sample.controlled_access && !sample.ramp &&
-               sample.distance < sample.half_width;
-    } );
-    const auto crosswalks = needs_crosswalks ?
-                            wide_urban_crosswalks( dat.m.world(), dat.pos(), mapped, arterials ) :
-                            std::array<crosswalk_tile, road_span *road_span> {};
     const auto inside = [&]( point p ) {
         return std::any_of( grid.corridors.begin(), grid.corridors.end(),
         [&]( const active_corridor & entry ) {
@@ -448,7 +436,7 @@ void paint_surface_grid( mapgendata &dat, point origin, bool mapped, bool arteri
                 dat, origin, point_bub_ms( column, row ),
                 row * road_span + column, mapped, arterials, urban, ordinary_road,
                 mapped_narrow_road, had_mapped_narrow, natural_corridor, clean_vanilla_road,
-                near_shore, shore_kinds, crosswalks, grade_surface, bridge_grades, grid, inside );
+                near_shore, shore_kinds, grade_surface, bridge_grades, grid, inside );
         }
     }
 }
@@ -687,6 +675,7 @@ void place_wide_highway_surface( mapgendata &dat )
         transport_detail::paint_service_lane_mouths( dat, lane_links );
     }
     transport_detail::paint_service_lane_edges( dat );
+    transport_detail::paint_junction_controls( dat );
 }
 
 } // namespace north_america

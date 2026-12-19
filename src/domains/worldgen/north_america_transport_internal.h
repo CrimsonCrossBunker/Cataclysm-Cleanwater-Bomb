@@ -268,8 +268,6 @@ struct embankment_sample {
     double lift_offset() const;
 };
 
-enum class crosswalk_tile : unsigned char { none, asphalt, zebra, junction };
-
 struct crossing_arm {
     std::vector<point> path;
     int half_width = 0;
@@ -331,6 +329,7 @@ std::size_t without_service_lane_links( overmapbuffer &omb, const tripoint_abs_o
                                         std::size_t links );
 std::size_t service_lane_links( const mapgendata &dat );
 void filter_local_road_controls( mapgendata &dat, std::size_t lane_links );
+void paint_junction_controls( mapgendata &dat );
 void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links );
 void paint_service_lane_edges( mapgendata &dat );
 point boundary_local( point outward, int across, int depth );
@@ -424,8 +423,6 @@ bool draw_wide_bridge( mapgendata &dat );
 void draw_bridge_water( mapgendata &dat );
 void draw_curve_support( mapgendata &dat, const oter_id &deck );
 void draw_raised_deck( mapgendata &dat );
-std::array<crosswalk_tile, road_span *road_span> wide_urban_crosswalks(
-    const ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omt, bool mapped, bool arterials );
 marking_adjustment resolve_corridor_markings( const std::vector<active_corridor> &corridors,
         std::size_t chosen_idx, point absolute, const route_projection &chosen_proj,
         const wide_bridge_query *bridges, int zlevel );
