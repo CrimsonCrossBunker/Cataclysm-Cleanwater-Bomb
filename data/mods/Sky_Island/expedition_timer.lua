@@ -65,11 +65,15 @@ clause("over_deadline_four", ccb.content.text("IMMINENT DEATH"), "i_red", functi
 end)
 
 ccb.runtime.handler(handler_id, function(payload)
+    local character = payload.avatar
+    if not character then return false end
+    local snap = services.creatures.snapshot(character)
+    if not snap.ok or snap.value.dead then return false end
     local condition = conditions[payload.clause]
     if payload.clause == "safe_at_home" then
-        return condition(payload.avatar)
+        return condition(character)
     end
-    return state.has_trait(payload.avatar, "awayfromhome") and condition(payload.avatar)
+    return state.has_trait(character, "awayfromhome") and condition(character)
 end)
 content.add(timer)
 
