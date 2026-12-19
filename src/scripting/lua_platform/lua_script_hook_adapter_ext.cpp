@@ -152,6 +152,7 @@ bool LuaDomainScriptPortAdapter::read_mod_definition(
     result.core = native.core;
     result.load_with_data = native.load_with_data;
     result.ordered_data_files = native.ordered_data_files;
+    result.ordered_data_files_set = native.ordered_data_files_set;
     result.id_set = native.id_set;
     result.name_set = native.name_set;
     result.version_set = native.version_set;

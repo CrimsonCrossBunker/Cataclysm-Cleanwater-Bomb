@@ -612,11 +612,11 @@ def audit_method_parity(
         classes, native_inventory or {}
     )
     synchronized = (
-        not missing_fns
-        and not ghost_fns
-        and not unmapped
-        and not usertype_summary["missing_usertype_members"]
-        and not usertype_summary["ghost_usertype_members"]
+        not missing_fns and
+        not ghost_fns and
+        not unmapped and
+        not usertype_summary["missing_usertype_members"] and
+        not usertype_summary["ghost_usertype_members"]
     )
     return {
         "native_table_function_count": native_fn_count,
@@ -669,8 +669,8 @@ def synthetic_method_parity(
             }
     usertype = audit_usertype_member_parity(classes, native_inventory)
     synchronized = (
-        not usertype["missing_usertype_members"]
-        and not usertype["ghost_usertype_members"]
+        not usertype["missing_usertype_members"] and
+        not usertype["ghost_usertype_members"]
     )
     return {
         "native_table_function_count": 0,
