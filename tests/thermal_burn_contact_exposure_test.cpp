@@ -1,31 +1,40 @@
+#include <functional>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 #include "cata_catch.h"
-#include "legacy_frontends/avatar.h"
 #include "domains/character/bodypart.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_thermal_wounds_ops.h"
-#include "domains/character/effect.h"
+#include "domains/character/character.h"
+#include "domains/character/pimpl.h"
 #include "domains/character/wound.h"
 #include "domains/combat/damage.h"
+#include "domains/creatures/creature.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "item.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/point.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/event_subscriber.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/systems/rng.h"
 #include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/worldgen/weather.h"
 #include "legacy_frontends/game.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -38,6 +47,9 @@ static const damage_type_id damage_heat( "heat" );
 static const efftype_id effect_onfire( "onfire" );
 static const itype_id itype_test_winglets( "test_winglets" );
 static const itype_id itype_test_zentai_immune_test_fire( "test_zentai_immune_test_fire" );
+static const json_character_flag json_flag_PAIN_IMMUNE( "PAIN_IMMUNE" );
+static const trait_id trait_NOPAIN( "NOPAIN" );
+static const wound_type_id wound_test_thermal_contact_bruise( "test_thermal_contact_bruise" );
 static const wound_type_id wound_thermal_blister( "thermal_blister" );
 static const wound_type_id wound_thermal_burn( "thermal_burn" );
 
@@ -104,7 +116,7 @@ TEST_CASE( "thermal_contact_does_not_retarget_after_a_limb_break", "[character][
     const int raw_heat = 8 + heat_armor;
     damage_instance mixed( damage_heat, raw_heat );
     mixed.add_damage( damage_bash, 4 );
-    const auto dealt = u.deal_damage( nullptr, body_part_hand_l, mixed );
+    const dealt_damage_instance dealt = u.deal_damage( nullptr, body_part_hand_l, mixed );
     const int heat = dealt.type_damage( damage_heat );
     REQUIRE( heat >= 4 );
     CHECK( heat < raw_heat );
@@ -180,7 +192,8 @@ TEST_CASE( "thermal_contact_tracks_the_final_wound_site_across_anatomy_changes",
         } changer( u, recreate_main ? add_wing : add_alt_wing );
         get_event_bus().subscribe( &changer );
 
-        const auto dealt = u.deal_damage( nullptr, body_part_hand_l, damage_instance( damage_heat, 8 ) );
+        const dealt_damage_instance dealt = u.deal_damage( nullptr, body_part_hand_l,
+            damage_instance( damage_heat, 8 ) );
         REQUIRE( dealt.type_damage( damage_heat ) == 8 );
         CHECK( u.get_part_hp_cur( body_part_arm_l ) == 0 );
         CHECK( u.get_part_temp_cur( body_part_hand_l ) == BODYTEMP_NORM + 2_C_delta );
@@ -234,8 +247,8 @@ TEST_CASE( "recent_damage_records_only_adjusted_direct_hit_pain", "[character][t
     SECTION( "resisted pain is recorded, not the nominal pain" ) {
     }
     SECTION( "pain immunity records no pain" ) {
-        u.set_mutation( trait_id( "NOPAIN" ) );
-        REQUIRE( u.has_flag( json_character_flag( "PAIN_IMMUNE" ) ) );
+        u.set_mutation( trait_NOPAIN );
+        REQUIRE( u.has_flag( json_flag_PAIN_IMMUNE ) );
         hit_pain = 0;
     }
     SECTION( "pain callbacks can deal other hits and change pain" ) {
@@ -255,7 +268,8 @@ TEST_CASE( "recent_damage_records_only_adjusted_direct_hit_pain", "[character][t
         }
     } observer;
     get_event_bus().subscribe( &observer );
-    const auto dealt = u.deal_damage( nullptr, body_part_arm_l, damage_instance( damage_bash, 20 ) );
+    const dealt_damage_instance dealt = u.deal_damage( nullptr, body_part_arm_l,
+        damage_instance( damage_bash, 20 ) );
     REQUIRE( dealt.type_damage( damage_bash ) == 20 );
     CHECK( observer.hits == ( extra_pain == 0 ? 1 : 2 ) );
     CHECK( u.Creature::get_pain() == 9 + hit_pain + extra_pain );
@@ -269,7 +283,6 @@ TEST_CASE( "recent_damage_records_only_adjusted_direct_hit_pain", "[character][t
 TEST_CASE( "contact_burn_and_random_wound_share_one_chance_per_hit",
            "[character][thermal_burn]" )
 {
-    const wound_type_id bruise( "test_thermal_contact_bruise" );
     wound_type::load_wounds( json_loader::from_string( R"({
         "id": "test_thermal_contact_bruise",
         "name": "test bruise",
@@ -279,11 +292,11 @@ TEST_CASE( "contact_burn_and_random_wound_share_one_chance_per_hit",
         "healing_time": [ "10 minutes", "10 minutes" ]
     })" ).get_object(), "thermal_burn_test" );
     const on_out_of_scope remove_bruise( [&]() {
-        cata::lua_platform::detail::wound_type_registry().erase( bruise );
+        cata::lua_platform::detail::wound_type_registry().erase( wound_test_thermal_contact_bruise );
         cata::lua_platform::detail::refresh_body_part_wound_cache();
     } );
     wound_type::finalize_all();
-    REQUIRE( bruise.is_valid() );
+    REQUIRE( wound_test_thermal_contact_bruise.is_valid() );
 
     avatar &u = get_avatar();
     clear_character( u );
@@ -305,9 +318,9 @@ TEST_CASE( "contact_burn_and_random_wound_share_one_chance_per_hit",
             arm.set_hp_to_max();
             u.deal_damage( nullptr, body_part_arm_l, mixed );
             const bool burn = arm.has_wound( wound_thermal_blister );
-            const bool random_wound = arm.has_wound( bruise );
+            const bool random_wound = arm.has_wound( wound_test_thermal_contact_bruise );
             successes += burn;
-            arm.remove_all_wounds_of_type( bruise );
+            arm.remove_all_wounds_of_type( wound_test_thermal_contact_bruise );
             arm.remove_all_wounds_of_type( wound_thermal_blister );
             REQUIRE( random_wound == burn );
         }
