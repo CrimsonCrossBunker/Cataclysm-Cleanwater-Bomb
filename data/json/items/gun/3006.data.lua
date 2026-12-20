@@ -114,6 +114,11 @@ ccb.content.define_item {
         ammunition = { "3006" },
         dispersion = 120,
         clip_size = 5,
+        chamber_capacity = 1,
+        bolt_cycle_time = 150,
+        bolt_cycle_noise = ccb.content.text("chk-clack."),
+        bolt_cycle_noise_volume = 8,
+        bolt_cycle_sound = "bolt_cycle",
         barrel_volume = "250 ml",
         mod_locations = {
             { id = "barrel", count = 1 },

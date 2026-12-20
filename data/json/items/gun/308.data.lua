@@ -242,6 +242,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "belt308" } } },
     melee_damage = { bash = 15 },
     gun = {
+        open_bolt = true,
         barrel_length = "559 mm",
         dispersion = 180,
         durability = 7,
@@ -266,7 +267,7 @@ ccb.content.define_item {
     copy_from = "m60",
     name = ccb.content.text("M60 semi auto machine gun"),
     description = ccb.content.text("A semi-automatic civilian variant of the M60 machine gun, retaining the ability to be belt fed, an uncommon feature in civilian firearms."),
-    gun = { modes = { { id = "DEFAULT", label = ccb.content.text("semi-auto"), quantity = 1 } } },
+    gun = { open_bolt = false, modes = { { id = "DEFAULT", label = ccb.content.text("semi-auto"), quantity = 1 } } },
 }
 
 ccb.content.define_item {
