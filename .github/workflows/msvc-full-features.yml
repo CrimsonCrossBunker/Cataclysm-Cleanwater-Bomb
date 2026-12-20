@@ -5,6 +5,16 @@ on:
     branches:
     - master
     paths-ignore:
+    - '**/*.md'
+    - '.agents/**'
+    - '.claude/**'
+    - '.codex/**'
+    - '.gemini/**'
+    - '.github/ISSUE_TEMPLATE/**'
+    - '.github/*.yml'
+    - '.github/workflows/**'
+    - '!.github/workflows/msvc-full-features.yml'
+    - 'ai/**'
     - 'android/**'
     - 'build-data/osx/**'
     - 'doc/**'
@@ -19,6 +29,16 @@ on:
     branches:
     - master
     paths-ignore:
+    - '**/*.md'
+    - '.agents/**'
+    - '.claude/**'
+    - '.codex/**'
+    - '.gemini/**'
+    - '.github/ISSUE_TEMPLATE/**'
+    - '.github/*.yml'
+    - '.github/workflows/**'
+    - '!.github/workflows/msvc-full-features.yml'
+    - 'ai/**'
     - 'android/**'
     - 'build-data/osx/**'
     - 'doc/**'

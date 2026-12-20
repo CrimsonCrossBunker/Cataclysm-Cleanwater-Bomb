@@ -84,6 +84,7 @@ TEST_CASE( "thermal_contact_uses_resolved_damage_at_the_contacted_part",
         {
             public:
                 explicit temperature_observer( avatar &u ) : u( u ) {}
+                using event_subscriber::notify;
 
                 void notify( const cata::event &e ) override {
                     if( e.type() != event_type::character_takes_damage ) {
@@ -367,6 +368,7 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
                 public:
                     ignition_observer( avatar &u, const enchantment &parts, bool recreate ) :
                         u( u ), parts( parts ), recreate( recreate ) {}
+                    using event_subscriber::notify;
 
                     void notify( const cata::event &e ) override {
                         if( e.type() != event_type::character_gains_effect ||
@@ -424,6 +426,7 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
                 public:
                     ignition_observer( avatar &u, const item_location &outer ) :
                         u( u ), outer( outer ) {}
+                    using event_subscriber::notify;
 
                     void notify( const cata::event &e ) override {
                         if( e.type() == event_type::character_gains_effect &&

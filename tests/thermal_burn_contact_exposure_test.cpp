@@ -71,6 +71,7 @@ TEST_CASE( "thermal_contact_does_not_retarget_after_a_limb_break", "[character][
     {
         public:
             anatomy_changer( avatar &u, contact_change change ) : u( u ), change( change ) {}
+            using event_subscriber::notify;
 
             void notify( const cata::event &e ) override {
                 if( e.type() != event_type::broken_bone ) {
@@ -161,6 +162,7 @@ TEST_CASE( "thermal_contact_tracks_the_final_wound_site_across_anatomy_changes",
             public:
                 anatomy_changer( avatar &u, const enchantment &replacement ) :
                     u( u ), replacement( replacement ) {}
+                using event_subscriber::notify;
 
                 void notify( const cata::event &e ) override {
                     if( e.type() != event_type::broken_bone ) {
@@ -243,6 +245,7 @@ TEST_CASE( "recent_damage_records_only_adjusted_direct_hit_pain", "[character][t
 
     struct damage_observer : event_subscriber {
         int hits = 0;
+        using event_subscriber::notify;
 
         void notify( const cata::event &e ) override {
             if( e.type() == event_type::character_takes_damage ) {
