@@ -378,16 +378,12 @@ void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_
     if( street == urban_road::none || density < minimum ) {
         return;
     }
-    // Keep local and collector streets from dead-ending into grounded highways as bogus T-junctions,
-    // and suppress arterial links across a grounded highway right beside an elevated viaduct hub
-    // (where a z=1 overpass bridge would collide with the viaduct deck on the same level).
-    if( street != urban_road::arterial ) {
-        if( grounded_controlled_highway_at( world, origin + p ) ||
-            grounded_controlled_highway_at( world, origin + q ) ) {
-            return;
-        }
-    } else if( arterial_blocked_by_highway_hub( world, origin + p ) ||
-               arterial_blocked_by_highway_hub( world, origin + q ) ) {
+    // Keep local and collector streets from dead-ending into grounded highways as bogus T-junctions.
+    // Arterials stay continuous along highway flanks; z=1 overpass conflicts are rejected strictly
+    // in north_america_transport_overpasses.cpp rather than slicing corridors near hubs.
+    if( street != urban_road::arterial &&
+        ( grounded_controlled_highway_at( world, origin + p ) ||
+          grounded_controlled_highway_at( world, origin + q ) ) ) {
         return;
     }
     if( grade_streets && water[index( p )] == terrain::land &&

@@ -529,12 +529,42 @@ void place_atlas_interior_lot( atlas_lot_placer &placer, const region_settings_c
     }
 }
 
+bool near_controlled_highway_within( const overmap &om, const point_abs_omt &abs_p, int radius,
+                                    bool city_streets )
+{
+    for( int dy = -radius; dy <= radius; ++dy ) {
+        for( int dx = -radius; dx <= radius; ++dx ) {
+            if( north_america::controlled_highway_at( om.world(), abs_p + point( dx, dy ),
+                    city_streets ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool special_has_other_road_access( const overmap &om, const tripoint_om_omt &special_pos,
+                                    const tripoint_om_omt &excluded_road )
+{
+    for( const om_direction::type dir : om_direction::all ) {
+        const tripoint_om_omt adj = special_pos + om_direction::displace( dir );
+        if( adj == excluded_road || !overmap::inbounds( adj ) ) {
+            continue;
+        }
+        const oter_id &aid = om.ter( adj );
+        if( aid->is_road() || aid->has_flag( oter_flags::bridge ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool should_trim_urban_stub(
     const overmap &om, const point_abs_omt &origin, const tripoint_om_omt &p,
     const std::vector<north_america::road_cell> &streets,
     const std::unordered_map<tripoint_om_omt, overmap_special_id> &special_placements,
     const std::unordered_set<point_om_omt> &ramp_points,
-    bool mapped_highways, bool city_streets, om_direction::type &arm_out )
+    bool mapped_highways, bool city_streets, om_direction::type &arm_out, bool &has_arm_out )
 {
     const oter_id &existing = om.ter( p );
     if( existing->get_type_id() != oter_type_road ||
@@ -546,29 +576,29 @@ bool should_trim_urban_stub(
     if( cell.mapped_wide_connections != 0 ) {
         return false;
     }
-    const std::size_t links = existing->get_line();
-    if( links == 0 || ( links & ( links - 1 ) ) != 0 ) {
-        return false;
-    }
     const point_abs_omt abs_p = origin + p.xy().raw();
-    if( cell.arterial_connections != 0 ) {
-        // Only prune a dead-end arterial stub stranded right beside a grounded highway.
-        bool beside_hw = false;
-        for( const om_direction::type dir : om_direction::all ) {
-            if( north_america::controlled_highway_at( om.world(),
-                    abs_p + om_direction::displace( dir ).raw(), city_streets ) ) {
-                beside_hw = true;
-                break;
-            }
-        }
-        if( !beside_hw ) {
-            return false;
-        }
-    }
     if( !north_america::in_urban_footprint( abs_p ) || ramp_points.count( p.xy() ) ||
         ( mapped_highways &&
-          ( north_america::controlled_highway_at( om.world(), abs_p, city_streets ) ||
-            north_america::highway_service_connection_at( om.world(), abs_p, city_streets ) ) ) ) {
+          north_america::highway_service_connection_at( om.world(), abs_p, city_streets ) ) ) {
+        return false;
+    }
+    const std::size_t links = existing->get_line();
+    has_arm_out = links != 0;
+    if( links == 0 ) {
+        // Always remove completely isolated zero-link road tiles left behind by highway cuts.
+        arm_out = om_direction::type::north;
+        return true;
+    }
+    if( ( links & ( links - 1 ) ) != 0 ) {
+        return false;
+    }
+    const bool near_hw = mapped_highways &&
+                         near_controlled_highway_within( om, abs_p, 5, city_streets );
+    if( cell.arterial_connections != 0 && !near_hw ) {
+        return false;
+    }
+    if( mapped_highways && !near_hw &&
+        north_america::controlled_highway_at( om.world(), abs_p, city_streets ) ) {
         return false;
     }
     om_direction::type arm = om_direction::type::north;
@@ -587,9 +617,12 @@ bool should_trim_urban_stub(
             return false;
         }
         const oter_id &nid = om.ter( nbr );
-        if( special_placements.count( nbr ) || nid->is_road() ||
-            nid->has_flag( oter_flags::bridge ) || north_america::is_avenue_flank( nid ) ||
-            nid->is_highway_reserved() ) {
+        if( nid->is_road() || nid->has_flag( oter_flags::bridge ) ||
+            north_america::is_avenue_flank( nid ) ) {
+            return false;
+        }
+        if( special_placements.count( nbr ) &&
+            ( !near_hw || !special_has_other_road_access( om, nbr, p ) ) ) {
             return false;
         }
     }
@@ -646,28 +679,34 @@ void trim_unbuilt_urban_stubs(
             }
         }
     }
-    for( int pass = 0; pass < 16; ++pass ) {
+    for( int pass = 0; pass < 24; ++pass ) {
         bool trimmed = false;
         for( int y = 1; y < OMAPY - 1; ++y ) {
             for( int x = 1; x < OMAPX - 1; ++x ) {
                 const tripoint_om_omt p( x, y, 0 );
                 om_direction::type arm = om_direction::type::north;
+                bool has_arm = false;
                 if( !should_trim_urban_stub( om, origin, p, streets, special_placements,
-                                             ramp_points, mapped_highways, city_streets, arm ) ) {
+                                             ramp_points, mapped_highways, city_streets,
+                                             arm, has_arm ) ) {
                     continue;
                 }
                 om.ter_set( p, default_ground );
                 city_tiles.erase( p.xy() );
-                const tripoint_om_omt back = p + om_direction::displace( arm );
-                if( overmap::inbounds( back ) && om.ter( back )->get_type_id() == oter_type_road &&
-                    !special_placements.count( back ) ) {
-                    const std::size_t back_links =
-                        om.ter( back )->get_line() & ~om_lines::set_segment( 0, om_direction::opposite( arm ) );
-                    if( back_links != 0 ) {
-                        om.ter_set( back, oter_type_road->get_linear( back_links ) );
-                    } else {
-                        om.ter_set( back, default_ground );
-                        city_tiles.erase( back.xy() );
+                if( has_arm ) {
+                    const tripoint_om_omt back = p + om_direction::displace( arm );
+                    if( overmap::inbounds( back ) &&
+                        om.ter( back )->get_type_id() == oter_type_road &&
+                        !special_placements.count( back ) ) {
+                        const std::size_t back_links =
+                            om.ter( back )->get_line() &
+                            ~om_lines::set_segment( 0, om_direction::opposite( arm ) );
+                        if( back_links != 0 ) {
+                            om.ter_set( back, oter_type_road->get_linear( back_links ) );
+                        } else {
+                            om.ter_set( back, default_ground );
+                            city_tiles.erase( back.xy() );
+                        }
                     }
                 }
                 trimmed = true;

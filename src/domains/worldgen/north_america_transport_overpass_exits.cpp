@@ -363,31 +363,4 @@ bool span_conflicts_viaducts( const urban_viaduct_registry &viaduct_reg,
     return false;
 }
 
-bool arterial_blocked_by_highway_hub( const ccb::sim::WorldRuntime *const world, point_abs_omt tile )
-{
-    if( !grounded_controlled_highway_at( world, tile ) ) {
-        return false;
-    }
-    const urban_viaduct_registry &reg = get_urban_viaduct_registry();
-    const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), 64 ) * 64;
-    const point tc = tile.raw() * road_span + point( SEEX, SEEY );
-    // A bridge carrying an arterial over a grounded highway extends ~200 ms with ramps;
-    // suppress crossing links that would collide on z=1 with a nearby elevated viaduct.
-    constexpr double hub_clear = urban_viaduct_ramp + 5.0 * road_span;
-    for( int dy = -64; dy <= 64; dy += 64 ) {
-        for( int dx = -64; dx <= 64; dx += 64 ) {
-            const auto found = reg.by_bucket.find( bucket + point( dx, dy ) );
-            if( found == reg.by_bucket.end() ) {
-                continue;
-            }
-            for( const urban_viaduct_entry &entry : found->second ) {
-                if( entry.span.contains( tc, hub_clear ) ) {
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-
 } // namespace north_america::transport_detail
