@@ -98,7 +98,7 @@ bool attire_is_stackable_container_with_contents( const item &it )
 static bool is_wearable_empty_stackable_container_stack( const item_location &loc )
 {
     return loc && loc->count_by_charges() && loc->charges > 1 &&
-           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *( loc ) );
+           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *loc );
 }
 
 bool attire_character_controlled( const Character &ch )
@@ -158,7 +158,7 @@ ret_val<void> check_wear_anatomy_and_medical( const Character &ch, const item &i
             if( !ccb::domains::items::covers( it, bp ) ) {
                 continue;
             }
-            effect e = ch.get_effect( effect_bleed, bp );
+            const effect &e = ch.get_effect( effect_bleed, bp );
             if( !e.is_null() && e.get_intensity() > e.get_max_intensity() / 4 &&
                 !ch.worn_with_flag( flag_TOURNIQUET, bp ) ) {
                 need_tourniquet = true;
@@ -181,7 +181,7 @@ ret_val<void> check_wear_anatomy_and_medical( const Character &ch, const item &i
 
 ret_val<void> check_wear_equipment_conflicts( const Character &ch, const item &it )
 {
-    const auto &inv = ch.inventory_state();
+    const ccb::domains::character::CharacterInventoryAndWorn &inv = ch.inventory_state();
     {
         ret_val<void> power_armor_conflicts = inv.worn.power_armor_conflicts( it );
         if( !power_armor_conflicts.success() ) {
@@ -496,7 +496,7 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
 
     // skip this for unsorted items in debug mode
     if( do_sort_items ) {
-        ccb::domains::items::on_wear( *( new_item_it ),  guy );
+        ccb::domains::items::on_wear( *new_item_it,  guy );
 
         guy.inventory_state().inv->update_invlet( *new_item_it );
         guy.inventory_state().inv->update_cache_with_item( *new_item_it );
