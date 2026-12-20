@@ -63,23 +63,23 @@ struct surface_world_cache {
     hash_ring_cache<point_abs_ms, point, 32768> slopes;
 };
 
-std::shared_ptr<surface_world_cache> get_surface_cache( const ccb::sim::WorldRuntime *world )
+surface_world_cache *get_surface_cache( const ccb::sim::WorldRuntime *world )
 {
     if( world == nullptr ) {
         return nullptr;
     }
-    return std::static_pointer_cast<surface_world_cache>(
-               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::na_elevation_surface,
+    return world->get_or_init_cache_ptr<surface_world_cache>(
+               ccb::sim::WorldDomainSlot::na_elevation_surface,
     []() -> std::shared_ptr<void> {
         return std::make_shared<surface_world_cache>();
-    } ) );
+    } );
 }
 
 template<typename CacheMemberFn>
-auto locked_find( const std::shared_ptr<surface_world_cache> &cache, CacheMemberFn &&fn )
+auto locked_find( surface_world_cache *cache, CacheMemberFn &&fn )
 -> decltype( fn( *cache ) )
 {
-    if( !cache ) {
+    if( cache == nullptr ) {
         return {};
     }
     ccb::sim::OpaqueLock lock( cache->mutex );
@@ -87,9 +87,9 @@ auto locked_find( const std::shared_ptr<surface_world_cache> &cache, CacheMember
 }
 
 template<typename CacheStoreFn>
-void locked_store( const std::shared_ptr<surface_world_cache> &cache, CacheStoreFn &&fn )
+void locked_store( surface_world_cache *cache, CacheStoreFn &&fn )
 {
-    if( !cache ) {
+    if( cache == nullptr ) {
         return;
     }
     ccb::sim::OpaqueLock lock( cache->mutex );
@@ -101,9 +101,10 @@ double interpolate( double a, double b, double fraction )
     return a + ( b - a ) * fraction;
 }
 
-terrain water_terrain_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile )
+terrain water_terrain_at( const ccb::sim::WorldRuntime * /*world*/,
+                          surface_world_cache *cache, point_abs_omt tile )
 {
-    constexpr int width = 32;
+    constexpr int width = 64;
     constexpr int set_count = 32;
     constexpr int way_count = 4;
     const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), width ) * width;
@@ -112,7 +113,6 @@ terrain water_terrain_at( const ccb::sim::WorldRuntime *world, point_abs_omt til
         ( static_cast<unsigned int>( bucket.x ) * 73856093u ^
           static_cast<unsigned int>( bucket.y ) * 19349663u ) & ( set_count - 1 );
     const std::size_t base = set_idx * way_count;
-    const std::shared_ptr<surface_world_cache> cache = get_surface_cache( world );
     if( const auto hit = locked_find( cache, [base, bucket, offset]( surface_world_cache & c )
     -> std::optional<terrain> {
     for( int w = 0; w < way_count; ++w )
@@ -146,9 +146,9 @@ terrain water_terrain_at( const ccb::sim::WorldRuntime *world, point_abs_omt til
     return result;
 }
 
-double surface_corner( const ccb::sim::WorldRuntime *world, point_abs_omt corner )
+double surface_corner( const ccb::sim::WorldRuntime *world, surface_world_cache *cache,
+                       point_abs_omt corner )
 {
-    const std::shared_ptr<surface_world_cache> cache = get_surface_cache( world );
     if( const auto cached = locked_find( cache, [corner]( const surface_world_cache & c ) {
     return c.corners.find( corner );
     } ) ) {
@@ -161,7 +161,7 @@ double surface_corner( const ccb::sim::WorldRuntime *world, point_abs_omt corner
     for( int y = -1; y <= 0; ++y ) {
         for( int x = -1; x <= 0; ++x ) {
             const point_abs_omt adjacent = corner + point( x, y );
-            const terrain kind = water_terrain_at( world, adjacent );
+            const terrain kind = water_terrain_at( world, cache, adjacent );
             if( kind == terrain::land ) {
                 continue;
             }
@@ -190,28 +190,22 @@ double surface_corner( const ccb::sim::WorldRuntime *world, point_abs_omt corner
     return height;
 }
 
-point_abs_ms overmap_tile_center( point_abs_omt location )
-{
-    return project_to<coords::ms>( location ) + point( SEEX, SEEY );
-}
-
-} // namespace
-
-double surface_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position )
+double surface_elevation_with_cache( const ccb::sim::WorldRuntime *world,
+                                     surface_world_cache *cache, point_abs_ms position )
 {
     constexpr int span = SEEX * 2;
     const point_abs_omt tile = project_to<coords::omt>( position );
     const point_abs_ms start = project_to<coords::ms>( tile );
-    const std::shared_ptr<surface_world_cache> cache = get_surface_cache( world );
     std::optional<std::array<double, 4>> heights = locked_find(
     cache, [tile]( const surface_world_cache & c ) {
         return c.cells.find( tile );
     } );
     if( !heights ) {
         heights = std::array<double, 4> {{
-                surface_corner( world, tile ), surface_corner( world, tile + point::east ),
-                surface_corner( world, tile + point::south ),
-                surface_corner( world, tile + point::south_east )
+                surface_corner( world, cache, tile ),
+                surface_corner( world, cache, tile + point::east ),
+                surface_corner( world, cache, tile + point::south ),
+                surface_corner( world, cache, tile + point::south_east )
             }
         };
         locked_store( cache, [tile, h = *heights]( surface_world_cache & c ) {
@@ -223,6 +217,18 @@ double surface_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms posi
     const double y = static_cast<double>( offset.y ) / span;
     return interpolate( interpolate( ( *heights )[0], ( *heights )[1], x ),
                         interpolate( ( *heights )[2], ( *heights )[3], x ), y );
+}
+
+point_abs_ms overmap_tile_center( point_abs_omt location )
+{
+    return project_to<coords::ms>( location ) + point( SEEX, SEEY );
+}
+
+} // namespace
+
+double surface_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position )
+{
+    return surface_elevation_with_cache( world, get_surface_cache( world ), position );
 }
 
 double altitude_at( const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &position )
@@ -244,12 +250,13 @@ double road_edge_grade( const ccb::sim::WorldRuntime *world, point_abs_omt from,
         return 0.0;
     }
     const int samples = delta.x == 0 || delta.y == 0 ? 2 : 8;
-    double previous = surface_elevation( world, start );
+    surface_world_cache *const cache = get_surface_cache( world );
+    double previous = surface_elevation_with_cache( world, cache, start );
     double steepest = 0.0;
     for( int i = 1; i <= samples; ++i ) {
         const double t = static_cast<double>( i ) / samples;
         const point offset( std::lround( delta.x * t ), std::lround( delta.y * t ) );
-        const double height = surface_elevation( world, start + offset );
+        const double height = surface_elevation_with_cache( world, cache, start + offset );
         steepest = std::max( steepest, std::abs( height - previous ) * samples / run );
         previous = height;
     }
@@ -353,16 +360,16 @@ point surface_slope( const map &here, const tripoint_bub_ms &position )
         return point::zero;
     }
     const point_abs_ms p = here.get_abs( position ).xy();
-    const std::shared_ptr<surface_world_cache> cache = get_surface_cache( here.world() );
+    surface_world_cache *const cache = get_surface_cache( here.world() );
     if( const auto cached = locked_find( cache, [p]( const surface_world_cache & c ) {
     return c.slopes.find( p );
     } ) ) {
         return *cached;
     }
-    const double x = ( surface_elevation( here.world(), p + point::east ) -
-                       surface_elevation( here.world(), p - point::east ) ) / 2.0;
-    const double y = ( surface_elevation( here.world(), p + point::south ) -
-                       surface_elevation( here.world(), p - point::south ) ) / 2.0;
+    const double x = ( surface_elevation_with_cache( here.world(), cache, p + point::east ) -
+                       surface_elevation_with_cache( here.world(), cache, p - point::east ) ) / 2.0;
+    const double y = ( surface_elevation_with_cache( here.world(), cache, p + point::south ) -
+                       surface_elevation_with_cache( here.world(), cache, p - point::south ) ) / 2.0;
     const point slope( static_cast<int>( std::clamp( std::lround( x * 100 ), -100L, 100L ) ),
                        static_cast<int>( std::clamp( std::lround( y * 100 ), -100L, 100L ) ) );
     locked_store( cache, [p, slope]( surface_world_cache & c ) {

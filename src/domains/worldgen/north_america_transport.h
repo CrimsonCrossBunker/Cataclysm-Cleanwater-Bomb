@@ -102,6 +102,8 @@ oter_id wide_highway_flank( bool north_south );
 void place_wide_highway_surface( mapgendata &dat );
 void grade_water_crossing( mapgendata &dat );
 void connect_wide_road_driveways( mapgendata &dat );
+void prewarm_static_atlases();
+void prewarm_static_atlases_async();
 
 } // namespace north_america
 

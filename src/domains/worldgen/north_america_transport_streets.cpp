@@ -231,7 +231,10 @@ urban_road urban_link( const street_layout &layout, point p, bool east )
     const int across = east ? p.y : p.x;
     const int cross_sector = cross.sector_at( along );
     const int main_sector = main.sector_at( across );
-    const bool in_core = std::hypot( p.x, p.y ) <= layout.core_radius;
+    const std::int64_t dist_sq = static_cast<std::int64_t>( p.x ) * p.x +
+                                 static_cast<std::int64_t>( p.y ) * p.y;
+    const std::int64_t core_sq = static_cast<std::int64_t>( layout.core_radius ) * layout.core_radius;
+    const bool in_core = layout.core_radius >= 0 && dist_sq <= core_sq;
     const urban_road street = main.classify_in_sector( across, main_sector, cross_sector,
                               layout.dense_core_infill && in_core );
     if( street != urban_road::local || !layout.suburban_loops || in_core ) {
@@ -253,11 +256,13 @@ urban_road urban_link( const street_layout &layout, point p, bool east )
     }
     if( pattern == 5 && !east ) {
         int ew_count = 0;
-        const int sy = layout.rows.sector_at( p.y );
-        const int sx = layout.columns.sector_at( p.x );
+        const int sy = cross_sector;
+        const int sx = main_sector;
         const auto ew_lines = layout.rows.interior_streets( sy, sx, ew_count );
         const int mid = ew_count / 2;
-        const bool south_half = p.y >= layout.rows.collector_coord( sy, sx );
+        const int ew_collector = ew_count > 0 ? ew_lines[mid] :
+                                 ( layout.rows.arterial_coord( sy ) + layout.rows.arterial_coord( sy + 1 ) ) / 2;
+        const bool south_half = p.y >= ew_collector;
         const int target_idx = south_half ? ( ew_count > mid + 1 ? mid + 1 : -1 ) :
                                ( mid > 0 ? mid - 1 : -1 );
         if( target_idx >= 0 ) {
@@ -396,7 +401,8 @@ void link_urban_streets( const ccb::sim::WorldRuntime *const world, point_abs_om
     const int stride = width + 2;
     const bool grade_streets = elevation_active( world );
     const std::vector<terrain> water = grade_streets ?
-                                       raster( origin - point::south_east, stride, height + 2 ) :
+                                       atlas_terrain_rect( world, origin - point::south_east,
+                                               stride, height + 2 ) :
                                        std::vector<terrain> {};
     for( int y = -1; y < height; ++y ) {
         for( int x = -1; x < width; ++x ) {
@@ -408,13 +414,11 @@ void link_urban_streets( const ccb::sim::WorldRuntime *const world, point_abs_om
         }
     }
 }
-} // namespace
-
-std::vector<road_cell> road_network_impl( const ccb::sim::WorldRuntime *const world,
+std::vector<road_cell> compute_road_network_rect( const ccb::sim::WorldRuntime *const world,
         point_abs_omt origin, int width, int height,
         bool include_local_streets, unsigned minimum_mapped_lanes )
 {
-    std::vector<road_cell> roads( width * height );
+    std::vector<road_cell> roads( static_cast<std::size_t>( width ) * height );
     const point first = origin.raw();
     visit_roads( first - point::south_east, first + point( width, height ),
     [&]( const road_segment & s ) {
@@ -447,6 +451,56 @@ std::vector<road_cell> road_network_impl( const ccb::sim::WorldRuntime *const wo
     }
     link_urban_streets( world, origin, width, height, tiles, roads );
     return roads;
+}
+} // namespace
+
+std::vector<road_cell> road_network_impl( const ccb::sim::WorldRuntime *const world,
+        point_abs_omt origin, int width, int height,
+        bool include_local_streets, unsigned minimum_mapped_lanes )
+{
+    if( width <= 0 || height <= 0 ) {
+        return {};
+    }
+    TransportWorldCache *const cache_owner = get_transport_cache( world );
+    if( cache_owner == nullptr ) {
+        return compute_road_network_rect( world, origin, width, height,
+                                          include_local_streets, minimum_mapped_lanes );
+    }
+    constexpr int chunk_side = 64;
+    const int flags = ( include_local_streets ? 1 : 0 ) |
+                      ( static_cast<int>( minimum_mapped_lanes & 0xFU ) << 1 ) |
+                      ( ( include_local_streets && elevation_active( world ) ) ? 32 : 0 );
+    using chunk_owner = std::shared_ptr<const std::vector<road_cell>>;
+    std::vector<road_cell> result( static_cast<std::size_t>( width ) * height );
+    const point first = origin.raw();
+    const point last = first + point( width - 1, height - 1 );
+    const point c_min = divide_xy_round_to_minus_infinity( first, chunk_side ) * chunk_side;
+    const point c_max = divide_xy_round_to_minus_infinity( last, chunk_side ) * chunk_side;
+    for( int cy = c_min.y; cy <= c_max.y; cy += chunk_side ) {
+        for( int cx = c_min.x; cx <= c_max.x; cx += chunk_side ) {
+            const tripoint key( cx, cy, flags );
+            chunk_owner chunk = cache_owner->get_locked(
+                                    cache_owner->road_network_chunks, key, chunk_owner{} );
+            if( !chunk ) {
+                chunk = std::make_shared<const std::vector<road_cell>>(
+                            compute_road_network_rect( world, point_abs_omt( cx, cy ),
+                                                       chunk_side, chunk_side,
+                                                       include_local_streets, minimum_mapped_lanes ) );
+                cache_owner->insert_locked( cache_owner->road_network_chunks, 256, key, chunk );
+            }
+            const int y0 = std::max( first.y, cy );
+            const int y1 = std::min( last.y + 1, cy + chunk_side );
+            const int x0 = std::max( first.x, cx );
+            const int x1 = std::min( last.x + 1, cx + chunk_side );
+            const int count = x1 - x0;
+            for( int y = y0; y < y1; ++y ) {
+                const road_cell *const src = chunk->data() + ( y - cy ) * chunk_side + ( x0 - cx );
+                road_cell *const dst = result.data() + ( y - first.y ) * width + ( x0 - first.x );
+                std::copy_n( src, count, dst );
+            }
+        }
+    }
+    return result;
 }
 } // namespace transport_detail
 

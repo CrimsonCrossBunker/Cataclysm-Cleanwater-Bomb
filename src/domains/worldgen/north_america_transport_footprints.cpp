@@ -199,14 +199,20 @@ std::vector<wide_route> highway_connection_routes( const ccb::sim::WorldRuntime 
         point_abs_omt origin, int width, int height, bool city_streets )
 {
     std::vector<wide_route> result;
-    std::set<std::tuple<point, point, int, bool, bool>> seen;
     const point first = divide_xy_round_to_minus_infinity( origin.raw() - point( 128, 128 ), 64 ) * 64;
     const point last = divide_xy_round_to_minus_infinity(
                            origin.raw() + point( width + 128, height + 128 ), 64 ) * 64;
+    if( !has_any_road( first - point( 80, 80 ), last + point( 143, 143 ), 4 ) ) {
+        return result;
+    }
+    std::set<std::tuple<point, point, int, bool, bool>> seen;
     const point low = origin.raw() * road_span - point( 12, 12 );
     const point high = ( origin.raw() + point( width, height ) ) * road_span + point( 12, 12 );
     for( int y = first.y; y <= last.y; y += 64 ) {
         for( int x = first.x; x <= last.x; x += 64 ) {
+            if( !has_any_road( point( x - 80, y - 80 ), point( x + 143, y + 143 ), 4 ) ) {
+                continue;
+            }
             const bridge_span_owner plans = highway_plans_at( world, point_abs_omt( x, y ), city_streets );
             for( const wide_bridge_span &span : *plans ) {
                 for( const wide_route &route : span.connections ) {
@@ -430,14 +436,15 @@ bool building_blocked_road_at( const ccb::sim::WorldRuntime *const world, point_
         transport_detail::get_transport_cache( world );
     std::shared_ptr<const std::vector<unsigned char>> cells;
     if( cache_owner != nullptr ) {
-        cells = cache_owner->building_blocked.get( key, {} );
+        cells = cache_owner->get_locked( cache_owner->building_blocked, key,
+                                         std::shared_ptr<const std::vector<unsigned char>> {} );
     }
     if( !cells ) {
         cells = std::make_shared<const std::vector<unsigned char>>(
                     building_blocked_road_footprint( world, point_abs_omt( bucket ), side, side,
                             mapped, city_streets ) );
         if( cache_owner != nullptr ) {
-            cache_owner->building_blocked.insert( 512, key, cells );
+            cache_owner->insert_locked( cache_owner->building_blocked, 512, key, cells );
         }
     }
     const point local = tile.raw() - bucket;

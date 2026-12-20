@@ -604,7 +604,7 @@ void append_highway_overpasses( const ccb::sim::WorldRuntime *const world,
         } );
     }
     const std::size_t mapped_count = routes.size();
-    const auto water = raster( origin, side, side );
+    const auto water = atlas_terrain_rect( world, origin, side, side );
     const auto dry = [origin, &water]( point p ) {
         const point tile = project_to<coords::omt>( point_abs_ms( p ) ).raw() - origin.raw();
         return tile.x >= 16 && tile.y >= 16 && tile.x < side - 16 && tile.y < side - 16 &&

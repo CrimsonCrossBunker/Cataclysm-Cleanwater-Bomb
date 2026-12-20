@@ -200,8 +200,10 @@ std::shared_ptr<const crossing_plans> crosswalk_layouts( const ccb::sim::WorldRu
         key += '|';
     }
     TransportWorldCache *const cache_owner = get_transport_cache( world );
+    using plans_owner = std::shared_ptr<const crossing_plans>;
     if( cache_owner != nullptr ) {
-        if( const auto found = cache_owner->crosswalk_layouts.get( key, {} ) ) {
+        if( const auto found = cache_owner->get_locked( cache_owner->crosswalk_layouts, key,
+                                                        plans_owner{} ) ) {
             return found;
         }
     }
@@ -211,7 +213,7 @@ std::shared_ptr<const crossing_plans> crosswalk_layouts( const ccb::sim::WorldRu
         result->push_back( plan_crosswalk( arms, i ) );
     }
     if( cache_owner != nullptr ) {
-        cache_owner->crosswalk_layouts.insert( 512, key, result );
+        cache_owner->insert_locked( cache_owner->crosswalk_layouts, 512, key, plans_owner( result ) );
     }
     return result;
 }

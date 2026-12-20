@@ -191,7 +191,8 @@ std::size_t resolve_placed_local_links( const ccb::sim::WorldRuntime *const worl
 
 void stamp_footprint_tile( const wide_route &route, const highway_stroke &stroke, int corridor,
                            int offset, point first, int width, int height,
-                           unsigned char footprint, point sample, std::vector<unsigned char> &result )
+                           unsigned char footprint, bool controlled, point sample,
+                           std::vector<unsigned char> &result )
 {
     const point local = sample - first;
     for( int row = std::max( 0, local.y - offset );
@@ -200,37 +201,37 @@ void stamp_footprint_tile( const wide_route &route, const highway_stroke &stroke
              column <= std::min( width - 1, local.x + offset ); ++column ) {
             if( highway_tile_distance( route, stroke, first + point( column, row ) ) < corridor ) {
                 unsigned char &cell = result[row * width + column];
-                cell = std::max( footprint, cell );
+                const unsigned char prev_val = static_cast<unsigned char>( cell & 0x7FU );
+                const unsigned char prev_ctrl = static_cast<unsigned char>( cell & 0x80U );
+                cell = static_cast<unsigned char>(
+                           std::max( footprint, prev_val ) | prev_ctrl | ( controlled ? 0x80U : 0U ) );
             }
         }
     }
 }
 
-std::vector<unsigned char> highway_footprint( const ccb::sim::WorldRuntime *const world,
-        point_abs_omt origin, int width, int height, bool mapped, bool arterials,
-        bool controlled_only )
+std::vector<unsigned char> highway_footprint_combined( const ccb::sim::WorldRuntime *const world,
+        point_abs_omt origin, int width, int height, bool mapped, bool arterials )
 {
     std::vector<unsigned char> result( width * height );
     const point first = origin.raw();
     const point halo( wide_highway_halo, wide_highway_halo );
     visit_wide_routes( world, origin - halo, width + 2 * halo.x, height + 2 * halo.y,
     mapped, arterials, false, [&]( const wide_route & route ) {
-        if( controlled_only && !route.controlled_access && !route.ramp && !route.auxiliary ) {
-            return;
-        }
+        const bool controlled = route.controlled_access || route.ramp || route.auxiliary;
         const highway_stroke stroke = make_highway_stroke( route );
         const int corridor = stroke.half_width + highway_shoulder;
         const int offset = ( corridor + SEEX - 1 ) / road_span + 1;
         const unsigned eff_lanes = ( route.ramp || route.auxiliary ) ?
                                    std::max<unsigned>( 3U, route.lanes ) : route.lanes;
-        const unsigned char footprint = static_cast<unsigned char>( eff_lanes * 2 + stroke.vertical );
+        const unsigned char footprint = static_cast<unsigned char>( ( eff_lanes * 2 + stroke.vertical ) & 0x7FU );
         visit_road_raster( divide_xy_round_to_minus_infinity( route.begin, road_span ),
                            divide_xy_round_to_minus_infinity( route.end, road_span ),
                            first - point( offset, offset ),
                            first + point( width - 1 + offset, height - 1 + offset ),
         [&]( point, point sample ) {
             stamp_footprint_tile( route, stroke, corridor, offset, first, width, height,
-                                  footprint, sample, result );
+                                  footprint, controlled, sample, result );
         } );
     } );
     return result;
@@ -491,44 +492,90 @@ unsigned char highway_footprint_at( const ccb::sim::WorldRuntime *const world, p
 {
     constexpr int side = 64;
     const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), side ) * side;
-    const tripoint key( bucket, ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 ) |
-                        ( controlled_only ? 4 : 0 ) );
+    const tripoint key( bucket, ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 ) );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     std::shared_ptr<const std::vector<unsigned char>> cells;
     if( cache_owner != nullptr ) {
-        cells = cache_owner->highway_footprint.get( key, {} );
+        cells = cache_owner->get_locked( cache_owner->highway_footprint, key,
+                                         std::shared_ptr<const std::vector<unsigned char>> {} );
     }
     if( !cells ) {
         cells = std::make_shared<const std::vector<unsigned char>>(
-                    highway_footprint( world, point_abs_omt( bucket ), side, side, mapped,
-                                       city_streets, controlled_only ) );
+                    highway_footprint_combined( world, point_abs_omt( bucket ), side, side,
+                                                mapped, city_streets ) );
         if( cache_owner != nullptr ) {
-            cache_owner->highway_footprint.insert( 512, key, cells );
+            cache_owner->insert_locked( cache_owner->highway_footprint, 512, key, cells );
         }
     }
     const point local = tile.raw() - bucket;
-    return ( *cells )[local.y * side + local.x];
+    const unsigned char raw = ( *cells )[local.y * side + local.x];
+    return controlled_only ? static_cast<unsigned char>( ( raw & 0x80U ) != 0 ? 1U : 0U )
+           : static_cast<unsigned char>( raw & 0x7FU );
 }
 
-terrain atlas_terrain_at( const ccb::sim::WorldRuntime *const world, point_abs_omt tile )
+namespace
+{
+std::shared_ptr<const std::vector<terrain>> atlas_terrain_chunk(
+    const ccb::sim::WorldRuntime *const world, point chunk_origin )
 {
     constexpr int chunk_side = 64;
-    const point chunk_origin = divide_xy_round_to_minus_infinity( tile.raw(), chunk_side ) * chunk_side;
     using chunk_owner = std::shared_ptr<const std::vector<terrain>>;
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     chunk_owner grid;
     if( cache_owner != nullptr ) {
-        grid = cache_owner->atlas_terrain.get( chunk_origin, {} );
+        grid = cache_owner->get_locked( cache_owner->atlas_terrain, chunk_origin, chunk_owner{} );
     }
     if( !grid ) {
         grid = std::make_shared<const std::vector<terrain>>(
                    raster( point_abs_omt( chunk_origin ), chunk_side, chunk_side ) );
         if( cache_owner != nullptr ) {
-            cache_owner->atlas_terrain.insert( 256, chunk_origin, grid );
+            cache_owner->insert_locked( cache_owner->atlas_terrain, 256, chunk_origin, grid );
         }
     }
+    return grid;
+}
+} // namespace
+
+terrain atlas_terrain_at( const ccb::sim::WorldRuntime *const world, point_abs_omt tile )
+{
+    constexpr int chunk_side = 64;
+    const point chunk_origin = divide_xy_round_to_minus_infinity( tile.raw(), chunk_side ) * chunk_side;
+    const auto grid = atlas_terrain_chunk( world, chunk_origin );
     const point local = tile.raw() - chunk_origin;
     return ( *grid )[local.y * chunk_side + local.x];
+}
+
+std::vector<terrain> atlas_terrain_rect( const ccb::sim::WorldRuntime *const world,
+        point_abs_omt origin, int width, int height )
+{
+    if( width <= 0 || height <= 0 ) {
+        return {};
+    }
+    if( world == nullptr ) {
+        return raster( origin, width, height );
+    }
+    constexpr int chunk_side = 64;
+    std::vector<terrain> result( static_cast<std::size_t>( width ) * height );
+    const point first = origin.raw();
+    const point last = first + point( width - 1, height - 1 );
+    const point c_min = divide_xy_round_to_minus_infinity( first, chunk_side ) * chunk_side;
+    const point c_max = divide_xy_round_to_minus_infinity( last, chunk_side ) * chunk_side;
+    for( int cy = c_min.y; cy <= c_max.y; cy += chunk_side ) {
+        for( int cx = c_min.x; cx <= c_max.x; cx += chunk_side ) {
+            const auto chunk = atlas_terrain_chunk( world, point( cx, cy ) );
+            const int y0 = std::max( first.y, cy );
+            const int y1 = std::min( last.y + 1, cy + chunk_side );
+            const int x0 = std::max( first.x, cx );
+            const int x1 = std::min( last.x + 1, cx + chunk_side );
+            const int count = x1 - x0;
+            for( int y = y0; y < y1; ++y ) {
+                const terrain *const src = chunk->data() + ( y - cy ) * chunk_side + ( x0 - cx );
+                terrain *const dst = result.data() + ( y - first.y ) * width + ( x0 - first.x );
+                std::copy_n( src, count, dst );
+            }
+        }
+    }
+    return result;
 }
 
 bool atlas_shore_wet_at( const ccb::sim::WorldRuntime *const world, point sample )
@@ -541,13 +588,14 @@ bool atlas_shore_wet_at( const ccb::sim::WorldRuntime *const world, point sample
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     shore_owner entry;
     if( cache_owner != nullptr ) {
-        entry = cache_owner->atlas_shore.get( tile, {} );
+        entry = cache_owner->get_locked( cache_owner->atlas_shore, tile, shore_owner{} );
     }
     if( !entry ) {
         auto created = std::make_shared<shore_entry>();
         created->near_water = shoreline_water_tiles( world, tile, created->kinds );
         if( cache_owner != nullptr ) {
-            cache_owner->atlas_shore.insert( 2048, tile, created );
+            cache_owner->insert_locked( cache_owner->atlas_shore, 2048, tile,
+                                        shore_owner( created ) );
         }
         entry = std::move( created );
     }
@@ -608,8 +656,12 @@ std::vector<bool> mapped_road_footprint( point_abs_omt origin, int width, int he
 std::vector<unsigned char> wide_highway_footprint( const ccb::sim::WorldRuntime *const world,
         point_abs_omt origin, int width, int height, bool mapped, bool arterials )
 {
-    return transport_detail::highway_footprint( world, origin, width, height, mapped, arterials,
-            false );
+    std::vector<unsigned char> cells =
+        transport_detail::highway_footprint_combined( world, origin, width, height, mapped, arterials );
+    for( unsigned char &cell : cells ) {
+        cell &= 0x7FU;
+    }
+    return cells;
 }
 
 bool controlled_highway_at( const ccb::sim::WorldRuntime *const world, point_abs_omt tile,

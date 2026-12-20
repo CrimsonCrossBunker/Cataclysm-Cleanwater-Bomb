@@ -412,6 +412,25 @@ wide_route mapped_route_from_segment( const road_segment &road )
                        road.lanes, road.lanes >= 4, road.lanes < 4 ? 8 : 0 };
 }
 
+bool has_any_road( point from, point to, unsigned minimum_lanes )
+{
+    const transport_atlas &atlas = get_transport_atlas();
+    bool found = false;
+    visit_road_indices( from, to, [&]( std::size_t id ) {
+        if( found ) {
+            return;
+        }
+        const road_segment &segment = atlas.segments[id];
+        const point low = segment.min();
+        const point high = segment.max();
+        if( segment.lanes >= minimum_lanes && low.x <= to.x && low.y <= to.y &&
+            high.x >= from.x && high.y >= from.y ) {
+            found = true;
+        }
+    } );
+    return found;
+}
+
 void visit_roads( point from, point to,
                   const std::function<void( const road_segment & )> &visit,
                   unsigned minimum_lanes )

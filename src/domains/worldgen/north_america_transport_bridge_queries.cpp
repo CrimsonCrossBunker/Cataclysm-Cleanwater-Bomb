@@ -162,7 +162,8 @@ bridge_span_owner highway_plans_at( const ccb::sim::WorldRuntime *const world, p
     const tripoint key( bucket.raw(), city_streets ? 1 : 0 );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     if( cache_owner != nullptr ) {
-        if( const auto found = cache_owner->highway_plans.get( key, {} ) ) {
+        if( const auto found = cache_owner->get_locked( cache_owner->highway_plans, key,
+                                                        bridge_span_owner{} ) ) {
             return found;
         }
     }
@@ -175,7 +176,7 @@ bridge_span_owner highway_plans_at( const ccb::sim::WorldRuntime *const world, p
     } ), plans.end() );
     const bridge_span_owner result = std::make_shared<bridge_spans>( std::move( plans ) );
     if( cache_owner != nullptr ) {
-        cache_owner->highway_plans.insert( 512, key, result );
+        cache_owner->insert_locked( cache_owner->highway_plans, 512, key, result );
     }
     return result;
 }
@@ -187,7 +188,8 @@ bridge_span_owner wide_bridge_spans_at( const ccb::sim::WorldRuntime *const worl
     const tripoint key( bucket, static_cast<int>( mapped ) + 2 * static_cast<int>( arterials ) );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     if( cache_owner != nullptr ) {
-        if( const auto found = cache_owner->wide_bridge_spans.get( key, {} ) ) {
+        if( const auto found = cache_owner->get_locked( cache_owner->wide_bridge_spans, key,
+                                                        bridge_span_owner{} ) ) {
             return found;
         }
     }
@@ -203,7 +205,7 @@ bridge_span_owner wide_bridge_spans_at( const ccb::sim::WorldRuntime *const worl
     }
     const bridge_span_owner result = std::make_shared<bridge_spans>( std::move( spans ) );
     if( cache_owner != nullptr ) {
-        cache_owner->wide_bridge_spans.insert( 256, key, result );
+        cache_owner->insert_locked( cache_owner->wide_bridge_spans, 256, key, result );
     }
     return result;
 }

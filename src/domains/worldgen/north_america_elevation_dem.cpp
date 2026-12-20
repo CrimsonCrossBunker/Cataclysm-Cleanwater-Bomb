@@ -57,16 +57,16 @@ struct dem_world_cache {
     lru_cache<point, int> land_lru;
 };
 
-std::shared_ptr<dem_world_cache> get_dem_cache( const ccb::sim::WorldRuntime *world )
+dem_world_cache *get_dem_cache( const ccb::sim::WorldRuntime *world )
 {
     if( world == nullptr ) {
         return nullptr;
     }
-    return std::static_pointer_cast<dem_world_cache>(
-               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::na_elevation_dem,
+    return world->get_or_init_cache_ptr<dem_world_cache>(
+               ccb::sim::WorldDomainSlot::na_elevation_dem,
     []() -> std::shared_ptr<void> {
         return std::make_shared<dem_world_cache>();
-    } ) );
+    } );
 }
 
 bool read_compressed_grid( std::istream &input, std::vector<std::uint8_t> &bytes )
@@ -221,7 +221,7 @@ int land_elevation_at( const ccb::sim::WorldRuntime *world, const elevation_grid
     if( raw >= 0 ) {
         return raw;
     }
-    const std::shared_ptr<dem_world_cache> cache = get_dem_cache( world );
+    dem_world_cache *const cache = get_dem_cache( world );
     constexpr int uncached = std::numeric_limits<int>::min();
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );

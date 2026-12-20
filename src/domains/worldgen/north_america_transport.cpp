@@ -4,6 +4,7 @@
 #include <weighted_list.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -79,12 +80,11 @@ TransportWorldCache *get_transport_cache( const ccb::sim::WorldRuntime *const wo
     if( world == nullptr ) {
         return nullptr;
     }
-    std::shared_ptr<void> slot = world->get_or_init_cache_slot(
-                                     ccb::sim::WorldDomainSlot::na_transport,
+    return world->get_or_init_cache_ptr<TransportWorldCache>(
+               ccb::sim::WorldDomainSlot::na_transport,
     []() -> std::shared_ptr<void> {
         return std::make_shared<TransportWorldCache>();
     } );
-    return static_cast<TransportWorldCache *>( slot.get() );
 }
 
 // Street axis, urban link, road_network, and chart_roads live in north_america_transport_streets.cpp.
@@ -583,6 +583,26 @@ bool draw_mapped_road( mapgendata &dat )
         return false;
     }
     return transport_detail::draw_atlas_road_bridge( dat );
+}
+
+void prewarm_static_atlases()
+{
+    ( void )detail::atlas_loaded();
+    ( void )cities();
+    ( void )transport_detail::get_transport_atlas();
+    ( void )transport_detail::get_urban_viaduct_registry();
+    ( void )land_elevation( nullptr, point_abs_ms::zero );
+}
+
+void prewarm_static_atlases_async()
+{
+    static std::atomic<bool> started{ false };
+    if( started.exchange( true, std::memory_order_acq_rel ) ) {
+        return;
+    }
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        prewarm_static_atlases();
+    } );
 }
 
 } // namespace north_america

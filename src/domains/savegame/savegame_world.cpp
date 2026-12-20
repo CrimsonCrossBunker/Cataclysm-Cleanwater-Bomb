@@ -32,6 +32,7 @@
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/worldgen/overmap_map_data_cache.h"
@@ -152,6 +153,9 @@ void unserialize_master( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
             jsin.read( sw.seed );
         } else if( name == "north_america_world" ) {
             sw.north_america_world = jsin.get_bool();
+            if( sw.north_america_world ) {
+                north_america::prewarm_static_atlases_async();
+            }
         } else if( name == "climate_origin" ) {
             jsin.read( sw.weather.climate_origin );
         } else if( name == "weather" ) {

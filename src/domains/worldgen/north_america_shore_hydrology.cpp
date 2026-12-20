@@ -81,16 +81,16 @@ struct shore_world_cache {
     shore_world_cache() : halo_buckets( halo_set_count * halo_way_count ) {}
 };
 
-std::shared_ptr<shore_world_cache> get_shore_cache( const ccb::sim::WorldRuntime *world )
+shore_world_cache *get_shore_cache( const ccb::sim::WorldRuntime *world )
 {
     if( world == nullptr ) {
         return nullptr;
     }
-    return std::static_pointer_cast<shore_world_cache>(
-               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::na_shore_hydrology,
+    return world->get_or_init_cache_ptr<shore_world_cache>(
+               ccb::sim::WorldDomainSlot::na_shore_hydrology,
     []() -> std::shared_ptr<void> {
         return std::make_shared<shore_world_cache>();
-    } ) );
+    } );
 }
 
 std::array<bool, 4> saved_submaps( const mapgendata &dat )
@@ -188,7 +188,7 @@ void populate_shore_squares( const std::vector<terrain> &tiles, const std::vecto
 std::shared_ptr<const shore_plan> shore_plan_at( const ccb::sim::WorldRuntime *world,
         point_abs_omt position )
 {
-    const std::shared_ptr<shore_world_cache> cache = get_shore_cache( world );
+    shore_world_cache *const cache = get_shore_cache( world );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         if( auto found = cache->plans.get( position, nullptr ) ) {
@@ -296,7 +296,7 @@ bool all_land_halo( const ccb::sim::WorldRuntime *world, point_abs_omt position 
     const std::size_t base = ( ( static_cast<unsigned int>( bucket.x ) * 73856093u ^
                                  static_cast<unsigned int>( bucket.y ) * 19349663u ) &
                                ( halo_set_count - 1 ) ) * halo_way_count;
-    const std::shared_ptr<shore_world_cache> cache = get_shore_cache( world );
+    shore_world_cache *const cache = get_shore_cache( world );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         for( int w = 0; w < halo_way_count; ++w ) {
@@ -493,7 +493,7 @@ bool dry_building_site( const ccb::sim::WorldRuntime *world, point_abs_omt posit
     if( all_land_halo( world, position ) ) {
         return true;
     }
-    const std::shared_ptr<shore_world_cache> cache = get_shore_cache( world );
+    shore_world_cache *const cache = get_shore_cache( world );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         const int found = cache->dry_buildings.get( position, -1 );

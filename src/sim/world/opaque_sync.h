@@ -227,6 +227,12 @@ void parallel_for_indices( int count, const std::function<void( int )> &fn );
  */
 void parallel_for_compute_indices( int count, const std::function<void( int )> &fn );
 
+/**
+ * Enqueue a read-only background task onto the bounded compute pool when worker
+ * threads are available; returns false without running if serial or nested.
+ */
+bool submit_background_compute_task( std::function<void()> task );
+
 /** Best-effort hardware concurrency hint (0 if unknown). */
 unsigned int hardware_concurrency_hint() noexcept;
 

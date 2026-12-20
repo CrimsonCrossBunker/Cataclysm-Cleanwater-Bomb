@@ -71,12 +71,20 @@ class water_grid
             }
             const auto &line = detail::feature_paths( river ).front();
             for( std::size_t i = 1; i < line.size(); ++i ) {
-                const point delta = line[i] - line[i - 1];
+                const point a = line[i - 1];
+                const point b = line[i];
+                if( std::max( a.x, b.x ) + radius < min_bound.x ||
+                    std::min( a.x, b.x ) - radius > max_bound.x ||
+                    std::max( a.y, b.y ) + radius < min_bound.y ||
+                    std::min( a.y, b.y ) - radius > max_bound.y ) {
+                    continue;
+                }
+                const point delta = b - a;
                 const double dx = delta.x;
                 const double dy = delta.y;
                 const double len_sq = dx * dx + dy * dy;
                 if( len_sq > 0 ) {
-                    paint_river_segment( line[i - 1], dx, dy, len_sq, radius );
+                    paint_river_segment( a, dx, dy, len_sq, radius );
                 }
             }
         }
@@ -113,18 +121,25 @@ class water_grid
             const int x1 = column( std::max( static_cast<double>( a.x ), b_x ) + radius + 1 );
             const int y0 = row( std::min( static_cast<double>( a.y ), b_y ) - radius );
             const int y1 = row( std::max( static_cast<double>( a.y ), b_y ) + radius + 1 );
+            if( x0 >= x1 || y0 >= y1 ) {
+                return;
+            }
+            const double radius_sq = static_cast<double>( radius ) * radius;
+            const double px_start = static_cast<double>( first.x ) + static_cast<double>( x0 ) * step - a.x;
             for( int y = y0; y < y1; ++y ) {
-                const double py = first.y + y * step - a.y;
-                for( int x = x0; x < x1; ++x ) {
-                    terrain &cell = tiles[y * width + x];
+                const double py = static_cast<double>( first.y ) + static_cast<double>( y ) * step - a.y;
+                const double py_dy = py * dy;
+                terrain *const row_ptr = tiles.data() + static_cast<std::size_t>( y ) * width;
+                double px = px_start;
+                for( int x = x0; x < x1; ++x, px += step ) {
+                    terrain &cell = row_ptr[x];
                     if( cell != terrain::land ) {
                         continue;
                     }
-                    const double px = first.x + x * step - a.x;
-                    const double t = std::clamp( ( px * dx + py * dy ) / len_sq, 0.0, 1.0 );
+                    const double t = std::clamp( ( px * dx + py_dy ) / len_sq, 0.0, 1.0 );
                     const double ex = px - t * dx;
                     const double ey = py - t * dy;
-                    if( ex * ex + ey * ey <= radius * radius ) {
+                    if( ex * ex + ey * ey <= radius_sq ) {
                         cell = terrain::river;
                     }
                 }

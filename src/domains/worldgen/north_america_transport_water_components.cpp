@@ -363,7 +363,8 @@ mapped_water_component_owner resolve_mapped_water_component(
     };
     if( cache_owner != nullptr ) {
         if( const mapped_water_component_owner found =
-                cache_owner->water_components.get( make_key( seed_seg ), {} ) ) {
+                cache_owner->get_locked( cache_owner->water_components, make_key( seed_seg ),
+                                         mapped_water_component_owner{} ) ) {
             return found;
         }
     }
@@ -433,6 +434,7 @@ mapped_water_component_owner resolve_mapped_water_component(
         }
     }
     if( cache_owner != nullptr ) {
+        ccb::sim::OpaqueLock lock( cache_owner->mutex );
         for( std::size_t id : result->segment_ids ) {
             cache_owner->water_components.insert( 1024, make_key( id ), result );
         }

@@ -95,4 +95,17 @@ void parallel_for_compute_indices( const int count, const std::function<void( in
     parallel_for_compute( 0, count, fn );
 }
 
+bool submit_background_compute_task( std::function<void()> task )
+{
+    if( !task || is_pool_worker_thread() ) {
+        return false;
+    }
+    const std::shared_ptr<cata_thread_pool> pool = get_compute_pool();
+    if( !pool || pool->num_workers() == 0 ) {
+        return false;
+    }
+    pool->submit( std::move( task ) );
+    return true;
+}
+
 } // namespace ccb::sim

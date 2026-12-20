@@ -61,23 +61,23 @@ struct hydrology_world_cache {
     std::unordered_map<const detail::feature *, double> lake_heights;
 };
 
-std::shared_ptr<hydrology_world_cache> get_hydro_cache( const ccb::sim::WorldRuntime *world )
+hydrology_world_cache *get_hydro_cache( const ccb::sim::WorldRuntime *world )
 {
     if( world == nullptr ) {
         return nullptr;
     }
-    return std::static_pointer_cast<hydrology_world_cache>(
-               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::na_elevation_hydrology,
+    return world->get_or_init_cache_ptr<hydrology_world_cache>(
+               ccb::sim::WorldDomainSlot::na_elevation_hydrology,
     []() -> std::shared_ptr<void> {
         return std::make_shared<hydrology_world_cache>();
-    } ) );
+    } );
 }
 
 template<typename CacheMemberFn>
-auto hydro_find( const std::shared_ptr<hydrology_world_cache> &cache, CacheMemberFn &&fn )
+auto hydro_find( hydrology_world_cache *cache, CacheMemberFn &&fn )
 -> decltype( fn( *cache ) )
 {
-    if( !cache ) {
+    if( cache == nullptr ) {
         return {};
     }
     ccb::sim::OpaqueLock lock( cache->mutex );
@@ -85,9 +85,9 @@ auto hydro_find( const std::shared_ptr<hydrology_world_cache> &cache, CacheMembe
 }
 
 template<typename CacheStoreFn>
-void hydro_store( const std::shared_ptr<hydrology_world_cache> &cache, CacheStoreFn &&fn )
+void hydro_store( hydrology_world_cache *cache, CacheStoreFn &&fn )
 {
-    if( !cache ) {
+    if( cache == nullptr ) {
         return;
     }
     ccb::sim::OpaqueLock lock( cache->mutex );
@@ -169,7 +169,7 @@ double lake_height( const ccb::sim::WorldRuntime *world, const detail::feature &
             return known->second.elevation;
         }
     }
-    const std::shared_ptr<hydrology_world_cache> cache = get_hydro_cache( world );
+    hydrology_world_cache *const cache = get_hydro_cache( world );
     if( const auto cached = hydro_find( cache, [&lake]( const hydrology_world_cache & c )
     -> std::optional<double> {
         const auto it = c.lake_heights.find( &lake );
@@ -419,7 +419,7 @@ template<bool Reference>
 std::optional<water_level> cached_water_surface( const ccb::sim::WorldRuntime *world,
         point_abs_ms position )
 {
-    const std::shared_ptr<hydrology_world_cache> cache = get_hydro_cache( world );
+    hydrology_world_cache *const cache = get_hydro_cache( world );
     if( const auto cached = hydro_find( cache, [position]( const hydrology_world_cache & c ) {
         return Reference ? c.water_ref.find( position ) : c.water_live.find( position );
     } ) ) {
@@ -449,7 +449,7 @@ namespace detail
 {
 terrain water_kind_at( const ccb::sim::WorldRuntime *world, point_abs_omt position )
 {
-    const std::shared_ptr<hydrology_world_cache> cache = get_hydro_cache( world );
+    hydrology_world_cache *const cache = get_hydro_cache( world );
     if( const auto cached = hydro_find( cache, [position]( const hydrology_world_cache & c ) {
         return c.water_kinds.find( position );
     } ) ) {
@@ -477,7 +477,7 @@ std::optional<water_level> generated_water_surface( const ccb::sim::WorldRuntime
 
 std::optional<int> water_bed_layer( const ccb::sim::WorldRuntime *world, point_abs_omt position )
 {
-    const std::shared_ptr<hydrology_world_cache> cache = get_hydro_cache( world );
+    hydrology_world_cache *const cache = get_hydro_cache( world );
     if( const auto cached = hydro_find( cache, [position]( const hydrology_world_cache & c ) {
         return c.water_beds.find( position );
     } ) ) {
@@ -497,7 +497,7 @@ std::optional<int> water_bed_layer( const ccb::sim::WorldRuntime *world, point_a
 
 std::optional<int> ocean_bed_layer( const ccb::sim::WorldRuntime *world, point_abs_omt position )
 {
-    const std::shared_ptr<hydrology_world_cache> cache = get_hydro_cache( world );
+    hydrology_world_cache *const cache = get_hydro_cache( world );
     if( const auto cached = hydro_find( cache, [position]( const hydrology_world_cache & c ) {
         return c.ocean_beds.find( position );
     } ) ) {

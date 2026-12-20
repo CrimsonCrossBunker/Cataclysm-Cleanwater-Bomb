@@ -22,6 +22,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_transport.h"
+#include "sim/world/opaque_sync.h"
 #include "domains/worldgen/overmap_structures.h"
 
 class mapgendata;
@@ -294,8 +295,10 @@ struct planned_crosswalk {
 using crossing_plans = std::vector<std::optional<planned_crosswalk>>;
 
 struct TransportWorldCache {
+    ccb::sim::OpaqueMutex mutex;
     lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> highway_footprint;
     lru_cache<point, std::shared_ptr<const std::vector<terrain>>> atlas_terrain;
+    lru_cache<tripoint, std::shared_ptr<const std::vector<road_cell>>> road_network_chunks;
     lru_cache<point_abs_omt, std::shared_ptr<const shore_entry>> atlas_shore;
     lru_cache<std::uint64_t, mapped_water_component_owner> water_components;
     lru_cache<tripoint, bridge_span_owner> highway_plans;
@@ -303,11 +306,24 @@ struct TransportWorldCache {
     lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> building_blocked;
     lru_cache<std::string, std::shared_ptr<const crossing_plans>> crosswalk_layouts;
     lru_cache<point_abs_omt, double> crossing_heights;
+
+    template<typename Cache, typename Key, typename Val>
+    Val get_locked( Cache &cache, const Key &key, const Val &fallback ) {
+        ccb::sim::OpaqueLock lock( mutex );
+        return cache.get( key, fallback );
+    }
+
+    template<typename Cache, typename Key, typename Val>
+    void insert_locked( Cache &cache, std::size_t capacity, const Key &key, const Val &value ) {
+        ccb::sim::OpaqueLock lock( mutex );
+        cache.insert( capacity, key, value );
+    }
 };
 
 TransportWorldCache *get_transport_cache( const ccb::sim::WorldRuntime *world );
 std::uint32_t street_hash( std::uint32_t value );
 const transport_atlas &get_transport_atlas();
+bool has_any_road( point from, point to, unsigned minimum_lanes = 0 );
 bool load_transport_segments_fast( const cata_path &path, transport_atlas &atlas );
 int highway_half_width( unsigned lanes );
 highway_stroke make_highway_stroke( const wide_route &segment );
@@ -369,6 +385,8 @@ std::vector<wide_route> highway_connection_routes( const ccb::sim::WorldRuntime 
 unsigned char highway_footprint_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
                                     bool mapped, bool city_streets, bool controlled_only );
 terrain atlas_terrain_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile );
+std::vector<terrain> atlas_terrain_rect( const ccb::sim::WorldRuntime *world, point_abs_omt origin,
+        int width, int height );
 bool atlas_shore_wet_at( const ccb::sim::WorldRuntime *world, point sample );
 bool is_highway_omt( const oter_id &omt );
 

@@ -283,6 +283,7 @@ bool mapbuffer::submap_exists_approx( const tripoint_abs_sm &p )
                 : ( dirname / file_name ).get_unrelative_path();
             const std::filesystem::path entry_path =
                 compressed ? std::filesystem::u8path( file_name ) : std::filesystem::path();
+            bool bypass_listing_cache = false;
             if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() ) {
                 std::shared_ptr<const std::string> pending_payload;
                 const ccb::domains::savegame::pending_lookup_status pstatus =
@@ -294,15 +295,30 @@ bool mapbuffer::submap_exists_approx( const tripoint_abs_sm &p )
                     return false;
                 }
                 if( compressed && writer->has_pending_path( target_path ) ) {
+#if defined(_WIN32)
                     if( !writer->flush_path( target_path ) ) {
                         debugmsg( "Failed to flush pending archive %s before submap existence check",
                                   target_path.generic_u8string() );
                     }
                     zzip_listing_cache.erase( target_path.generic_u8string() );
+#else
+                    // Atomic copy-on-write rename keeps on-disk archive immutable for
+                    // entries that are not pending; bypass listing cache so pre-rename
+                    // listings are never retained across the pending batch.
+                    bypass_listing_cache = true;
+#endif
                 }
             }
 
             if( compressed ) {
+                if( bypass_listing_cache ) {
+                    if( !file_exist( zzip_name ) ) {
+                        return false;
+                    }
+                    std::optional<zzip> z = zzip::load( zzip_name.get_unrelative_path(),
+                                                        storage().dictionary().get_unrelative_path() );
+                    return z && z->has_file( entry_path );
+                }
                 // Route through the cached entry listing instead of a fresh
                 // zzip::load + has_file on every call: same answer, no per-call
                 // mmap + footer parse, and it shares one code path with
@@ -417,6 +433,7 @@ submap *mapbuffer::unserialize_submaps( const tripoint_abs_sm &p, bool restore_u
             compressed ? zzip_name.get_unrelative_path() : quad_path.get_unrelative_path();
         const std::filesystem::path entry_path =
             compressed ? file_name_path : std::filesystem::path();
+        bool bypass_listing_cache = false;
         if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() )
         {
             std::shared_ptr<const std::string> pending_payload;
@@ -439,12 +456,16 @@ submap *mapbuffer::unserialize_submaps( const tripoint_abs_sm &p, bool restore_u
                 }
             }
             if( compressed && writer->has_pending_path( target_path ) ) {
+#if defined(_WIN32)
                 if( !writer->flush_path( target_path ) ) {
                     debugmsg( "Failed to flush pending archive %s before loading submap %s",
                               target_path.generic_u8string(), file_name );
                     return false;
                 }
                 zzip_listing_cache.erase( target_path.generic_u8string() );
+#else
+                bypass_listing_cache = true;
+#endif
             }
         }
 
@@ -468,12 +489,18 @@ submap *mapbuffer::unserialize_submaps( const tripoint_abs_sm &p, bool restore_u
 
         if( compressed )
         {
-            // Consult the cached entry listing before touching the archive: a column
-            // walked back over re-probes ~84 absent quads, and without this each one
-            // paid a fresh zzip::load (mmap + footer parse). nullptr == archive missing.
-            const std::unordered_set<std::string> *listing = zzip_listing( zzip_name );
-            if( !listing || listing->find( file_name ) == listing->end() ) {
-                return false;
+            if( bypass_listing_cache ) {
+                if( !file_exist( zzip_name ) ) {
+                    return false;
+                }
+            } else {
+                // Consult the cached entry listing before touching the archive: a column
+                // walked back over re-probes ~84 absent quads, and without this each one
+                // paid a fresh zzip::load (mmap + footer parse). nullptr == archive missing.
+                const std::unordered_set<std::string> *listing = zzip_listing( zzip_name );
+                if( !listing || listing->find( file_name ) == listing->end() ) {
+                    return false;
+                }
             }
 
             std::optional<zzip> z = zzip::load( zzip_name.get_unrelative_path(),
