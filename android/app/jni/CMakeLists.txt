@@ -24,6 +24,13 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Hide internal C++ symbols so liblua's --export-dynamic only exposes
+# Lua's public C API, SDL_main, and JNIEXPORT entry points.
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+add_compile_options(-ffunction-sections -fdata-sections)
+
 get_filename_component(CATA_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.."
                        ABSOLUTE)
 
@@ -197,6 +204,7 @@ target_compile_definitions(
           ZSTD_DISABLE_ASM)
 
 target_compile_options(main PRIVATE -fsigned-char -Wall -Wextra)
+target_link_options(main PRIVATE "LINKER:--gc-sections" "LINKER:--icf=safe")
 
 target_link_libraries(
   main
