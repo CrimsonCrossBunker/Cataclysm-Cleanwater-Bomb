@@ -15,6 +15,9 @@ fi
 
 
 echo "> Extracting strings from C++ code"
+cpp_sources=$(mktemp)
+trap 'rm -f "$cpp_sources"' EXIT
+git ls-files -- 'src/*.cpp' 'src/*.h' ':!:src/third-party/*' ':!:src/lua/*' > "$cpp_sources"
 if ! xgettext --default-domain="cataclysm-dda" \
          --add-comments="~" \
          --sort-by-file \
@@ -31,11 +34,13 @@ if ! xgettext --default-domain="cataclysm-dda" \
          --keyword="pl_translation:1,2,2t" \
          --keyword="pl_translation:1c,2,3,3t" \
          --from-code="UTF-8" \
-         src/*.cpp src/*.h
+         --files-from="$cpp_sources"
 then
     echo "Error in extracting strings from C++ code. Aborting."
     exit 1
 fi
+rm -f "$cpp_sources"
+trap - EXIT
 
 echo "> Extracting strings from Lua"
 lua_sources=()
@@ -48,18 +53,83 @@ done < <(git ls-files -z -- \
     ':!:data/mods/Standard_Combat_Tests/*')
 if [ -n "${lua_sources[*]-}" ]; then
     lua_template=$(mktemp)
-    trap 'rm -f "$lua_template"' EXIT
+    base_norm=$(mktemp)
+    lua_norm=$(mktemp)
+    trap 'rm -f "$lua_template" "$base_norm" "$lua_norm"' EXIT
     if ! python3 tools/lua_api/extract_translations.py \
         "${lua_sources[@]}" --output "$lua_template"; then
         echo "Error in extracting strings from Lua. Aborting."
         exit 1
     fi
-    if ! msgcat --use-first --sort-by-file lang/po/base.pot \
-        "$lua_template" --output="$lua_template"; then
+    if ! msgcat --no-wrap lang/po/base.pot --output="$base_norm" || \
+       ! msgcat --no-wrap "$lua_template" --output="$lua_norm" || \
+       ! python3 - "$base_norm" "$lua_norm" <<'PY'
+from pathlib import Path
+import sys
+
+def split_blocks(text):
+    return text.split("\n\n")
+
+def parse_key_and_plural(block):
+    msgctxt = None
+    msgid = None
+    msgid_plural = None
+    for line in block.splitlines():
+        if line.startswith("msgctxt "):
+            msgctxt = line[len("msgctxt "):]
+        elif line.startswith("msgid "):
+            msgid = line[len("msgid "):]
+        elif line.startswith("msgid_plural "):
+            msgid_plural = line[len("msgid_plural "):]
+    if msgid is None or msgid == '""':
+        return None, None
+    return (msgctxt or "", msgid), msgid_plural
+
+def promote_block(block, plural_lit):
+    out = []
+    for line in block.splitlines():
+        if line.startswith("msgstr "):
+            out.append(f"msgid_plural {plural_lit}")
+            out.append('msgstr[0] ""')
+            out.append('msgstr[1] ""')
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+p1, p2 = Path(sys.argv[1]), Path(sys.argv[2])
+b1 = split_blocks(p1.read_text(encoding="utf-8"))
+b2 = split_blocks(p2.read_text(encoding="utf-8"))
+plurals = {}
+for blocks in (b1, b2):
+    for blk in blocks:
+        key, pl = parse_key_and_plural(blk)
+        if key is not None and pl is not None and key not in plurals:
+            plurals[key] = pl
+
+def apply_plurals(blocks):
+    updated = []
+    for blk in blocks:
+        key, pl = parse_key_and_plural(blk)
+        if key is not None and pl is None and key in plurals:
+            updated.append(promote_block(blk, plurals[key]))
+        else:
+            updated.append(blk)
+    return "\n\n".join(updated)
+
+p1.write_text(apply_plurals(b1), encoding="utf-8")
+p2.write_text(apply_plurals(b2), encoding="utf-8")
+PY
+    then
+        echo "Error in reconciling plural Lua translation strings. Aborting."
+        exit 1
+    fi
+    if ! msgcat --use-first --sort-by-file "$base_norm" \
+        "$lua_norm" --output="$lua_template"; then
         echo "Error in merging Lua translation strings. Aborting."
         exit 1
     fi
     mv "$lua_template" lang/po/base.pot
+    rm -f "$base_norm" "$lua_norm"
     trap - EXIT
 fi
 
