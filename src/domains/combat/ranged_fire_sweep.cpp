@@ -394,6 +394,11 @@ int cap_fire_gun_shots( Character &char_self, map &here, item &gun, const item_l
     if( !gun.has_flag( flag_VEHICLE ) && !ammo ) {
         shots = std::min( shots, ccb::domains::items::shots_remaining( gun, here, &char_self ) );
     } else if( ccb::domains::items::ammo_required( gun ) ) {
+        if( ccb::domains::items::has_spent_chamber_casing( gun ) ||
+            ( ccb::domains::items::supports_chamber( gun ) &&
+              !ccb::domains::items::has_chamber_round( gun ) && gun.ammo_remaining() > 0 ) ) {
+            return std::max( 1, shots );
+        }
         const int ammo_left = ammo ? ammo.get_item()->count() : gun.ammo_remaining();
         shots = std::min( shots, ammo_left / ccb::domains::items::ammo_required( gun ) );
     }
@@ -474,8 +479,14 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
                               const bool sweeping, const bool protect_friendlies,
                               std::optional<firearm_burst_recoil> &recoil_control,
                               std::chrono::steady_clock::time_point &sound_burst_start,
-                              int &curshot, int &hits, double &burst_recoil, int &delay )
+                              int &curshot, int &hits, double &burst_recoil, int &delay,
+                              bool &cycled_bolt )
 {
+    if( curshot == 0 && !ammo &&
+        ccb::internal::combat_split::handle_manual_bolt_or_chamber( char_self, here, gun ) ) {
+        cycled_bolt = true;
+        return false;
+    }
     if( !!ammo && !gun.ammo_remaining() ) {
         if( !ccb::domains::items::reload( gun, char_self, ammo, 1 ) ) {
             return false;
@@ -550,7 +561,7 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
     if( !consume_gun_shot_resources( char_self, here, gun ) ) {
         return false;
     }
-    if( !current_ammo.is_null() ) {
+    if( !current_ammo.is_null() && !ccb::domains::items::is_manual_bolt_action( gun ) ) {
         cycle_action( gun, current_ammo, &here, char_self.pos_bub( here ) );
     }
     return true;
@@ -645,7 +656,8 @@ int ccb::domains::character::fire_gun_impl( Character &char_self, map &here,
         char_self.add_msg_if_player( _( "A shotgun equipped with choke cannot fire slugs." ) );
         return 0;
     }
-    if( ccb::domains::items::ammo_required( gun ) > 0 && !gun.ammo_remaining() && !ammo ) {
+    if( ccb::domains::items::ammo_required( gun ) > 0 && !gun.ammo_remaining() &&
+        !ccb::domains::items::has_spent_chamber_casing( gun ) && !ammo ) {
         debugmsg( "%s is empty and has no ammo for reloading.", gun.tname() );
         return 0;
     }
@@ -698,6 +710,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self, map &here,
     std::chrono::steady_clock::time_point sound_burst_start;
     int hits = 0;
     int delay = 0;
+    bool cycled_bolt = false;
     const islot_gun *const original_gun = gun.is_gun() ? gun.type->gun.get() : nullptr;
     const tripoint_bub_ms sweep_origin = char_self.pos_bub( here );
     while( curshot != shots ) {
@@ -710,9 +723,12 @@ int ccb::domains::character::fire_gun_impl( Character &char_self, map &here,
         if( !execute_single_gun_shot( char_self, here, gun, ammo, gun_id, aim, shots, firing_rpm,
                                       bipod, absorb, sweep_targets != nullptr, protect_friendlies,
                                       recoil_control, sound_burst_start, curshot, hits,
-                                      burst_recoil, delay ) ) {
+                                      burst_recoil, delay, cycled_bolt ) ) {
             break;
         }
+    }
+    if( cycled_bolt && curshot == 0 ) {
+        return 0;
     }
 
     finalize_fire_gun_burst( char_self, here, gun, original_gun, gun_skill, target, curshot, hits,

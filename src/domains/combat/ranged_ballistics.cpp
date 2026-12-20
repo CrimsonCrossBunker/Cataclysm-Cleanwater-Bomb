@@ -188,7 +188,9 @@ projectile make_gun_projectile( const item &gun, Character &guy )
         if( recover && !fx.count( ammo_effect_IGNITE ) && !fx.count( ammo_effect_EXPLOSIVE ) ) {
             // Recover the actual round, including its damage, flags and label.
             // Recreating it from the type loses the state needed for restacking.
-            item drop = ccb::domains::items::loaded_ammo( gun );
+            item drop = ccb::domains::items::has_chamber_round( gun )
+                        ? item( ccb::domains::items::chambered_ammo_id( gun ), calendar::turn_zero, 1, guy.world() )
+                        : ccb::domains::items::loaded_ammo( gun );
             drop.charges = 1;
             drop.active = fx.count( ammo_effect_ACT_ON_RANGED_HIT );
             proj.set_drop( drop );

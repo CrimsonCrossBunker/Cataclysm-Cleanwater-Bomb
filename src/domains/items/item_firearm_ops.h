@@ -193,6 +193,27 @@ bool process_linked_item( item &item_self, Character *carrier, const tripoint_bu
 bool process_blackpowder_fouling( item &item_self, Character *carrier );
 bool process_gun_cooling( item &item_self, Character *carrier );
 bool process_tool( item &item_self, map &here, Character *carrier, const tripoint_bub_ms &pos );
+
+// Firearm chamber and manual bolt-action state helpers.
+bool is_open_bolt( const item &gun );
+int chamber_capacity( const item &gun );
+bool supports_chamber( const item &gun );
+bool is_manual_bolt_action( const item &gun );
+itype_id chambered_ammo_id( const item &gun );
+itype_id spent_chamber_ammo_id( const item &gun );
+bool has_chamber_round( const item &gun );
+bool has_spent_chamber_casing( const item &gun );
+int chamber_ammo_count( const item &gun );
+int chamber_free_capacity( const item &gun );
+void set_chambered_ammo( item &gun, const itype_id &ammo_id );
+void set_spent_chamber_casing( item &gun, const itype_id &ammo_id );
+void clear_chamber( item &gun );
+bool load_round_into_chamber( item &gun, const itype_id &ammo_id );
+bool feed_chamber_from_magazine( item &gun, map *here, const tripoint_bub_ms &pos,
+                                 Character *carrier );
+int bolt_cycle_moves( const Character &who, const item &gun );
+std::string format_chamber_ammo_display( const item &gun, int mag_ammo, int mag_cap,
+        const std::string &ammo_label );
 } // namespace ccb::domains::items
 
 #endif // CATA_SRC_DOMAINS_ITEMS_ITEM_FIREARM_OPS_H

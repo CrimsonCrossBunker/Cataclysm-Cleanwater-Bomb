@@ -340,6 +340,28 @@ void append_gun_magazine_capacity_info( const item &item_self, const item *mod,
             }, enumeration_conjunction::none ) );
         }
     }
+    if( mod->is_gun() && parts->test( iteminfo_parts::GUN_CAPACITY ) ) {
+        if( ccb::domains::items::is_open_bolt( *mod ) ) {
+            info.emplace_back( "GUN", _( "Action: " ), _( "open bolt (no +1 chamber)" ) );
+        } else if( ccb::domains::items::supports_chamber( *mod ) ) {
+            info.emplace_back( "GUN", _( "Action: " ), _( "closed bolt (+1 chamber)" ) );
+            if( ccb::domains::items::has_spent_chamber_casing( *mod ) ) {
+                info.emplace_back( "GUN", _( "Chamber: " ),
+                                   _( "<bad>spent casing (bolt needs cycling)</bad>" ) );
+            } else if( ccb::domains::items::has_chamber_round( *mod ) ) {
+                const itype_id ch = ccb::domains::items::chambered_ammo_id( *mod );
+                info.emplace_back( "GUN", _( "Chamber: " ),
+                                   string_format( "<stat>%s</stat>", ch->nname( 1 ) ) );
+            } else {
+                info.emplace_back( "GUN", _( "Chamber: " ), _( "empty" ) );
+            }
+            if( ccb::domains::items::is_manual_bolt_action( *mod ) ) {
+                info.emplace_back( "GUN", _( "Bolt cycle time: " ), _( "<num> moves" ),
+                                   iteminfo::lower_is_better,
+                                   ccb::domains::items::bolt_cycle_moves( world->u(), *mod ) );
+            }
+        }
+    }
 }
 
 void append_gun_ammo_usage_info( const item *mod, std::vector<iteminfo> &info,

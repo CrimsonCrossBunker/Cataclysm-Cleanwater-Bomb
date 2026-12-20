@@ -495,8 +495,14 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
     }
 
     if( !amt_built_for_multimag ) {
-        amt = format_item_amount_display( *this, amount, max_amount, show_amt,
-                                          build_item_ammo_label( *this, world ) );
+        if( is_gun() && ccb::domains::items::supports_chamber( *this ) ) {
+            const int mag_ammo = amount - ccb::domains::items::chamber_ammo_count( *this );
+            amt = ccb::domains::items::format_chamber_ammo_display(
+                      *this, mag_ammo, max_amount, build_item_ammo_label( *this, world ) );
+        } else {
+            amt = format_item_amount_display( *this, amount, max_amount, show_amt,
+                                              build_item_ammo_label( *this, world ) );
+        }
     }
     const std::string cable = build_item_cable_display( *this );
     std::string key_hint;

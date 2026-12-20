@@ -588,7 +588,8 @@ bool craft_command::safe_to_unload_comp( const item &it )
     }
 
     // Don't try to unload items that shouldn't be outside their container
-    itype_id ammo = ccb::domains::items::loaded_ammo( it ).typeId();
+    const itype *adata = ccb::domains::items::ammo_data( it );
+    itype_id ammo = adata ? adata->get_id() : ccb::domains::items::loaded_ammo( it ).typeId();
     if( ammo.is_null() ) {
         return !ccb::domains::items::empty_container( it );
     } else if( ammo->has_flag( flag_ZERO_WEIGHT ) ||

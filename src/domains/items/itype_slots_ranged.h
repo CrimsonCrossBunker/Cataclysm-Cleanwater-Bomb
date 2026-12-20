@@ -139,6 +139,37 @@ struct islot_gun : common_ranged_data {
     */
     double gun_jam_mult = 1.0;
 
+    /**
+     * Open-bolt firearm: fires directly from the magazine and cannot hold a +1 round in the chamber.
+     */
+    bool open_bolt = false;
+
+    /**
+     * Maximum live rounds held in the chamber. -1 = auto (1 for closed-bolt detachable-mag guns, 0 otherwise).
+     * Explicit 1 enables chamber mechanics on integral-magazine rifles (e.g. Mosin 4+1, Kar98k 5+1).
+     */
+    int chamber_capacity = -1;
+
+    /**
+     * Base moves spent cycling a manual bolt action (or manually chambering a round). 0 uses action default.
+     */
+    int bolt_cycle_time = 0;
+
+    /**
+     * Sound description emitted when cycling the bolt or racking the chamber.
+     */
+    translation bolt_cycle_noise = to_translation( "chk-clack." );
+
+    /**
+     * Hearing volume of the bolt-cycling / chambering sound.
+     */
+    int bolt_cycle_noise_volume = 8;
+
+    /**
+     * Soundpack variant key under "fire_gun" played when cycling the bolt or chambering.
+     */
+    std::string bolt_cycle_sound = "bolt_cycle";
+
     std::map<ammotype, std::set<itype_id>> cached_ammos; // NOLINT(cata-serialize)
 
     /**

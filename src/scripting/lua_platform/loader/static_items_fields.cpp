@@ -395,6 +395,10 @@ void write_item_gun( native_flex_writer &json, const sol::table &gun )
     write_item_fields<std::string>( json, gun, {
         { "barrel_volume", "barrel_volume" },
         { "barrel_length", "barrel_length" }, { "energy_drain", "energy_drain" },
+        { "bolt_cycle_sound", "bolt_cycle_sound" },
+    } );
+    write_item_fields<bool>( json, gun, {
+        { "open_bolt", "open_bolt" },
     } );
     write_item_fields<int>( json, gun, {
         { "range", "range" }, { "dispersion", "dispersion" }, { "sight_dispersion", "sight_dispersion" },
@@ -402,6 +406,8 @@ void write_item_gun( native_flex_writer &json, const sol::table &gun )
         { "loudness", "loudness" }, { "clip_size", "clip_size" }, { "reload_time", "reload" },
         { "reload_noise_volume", "reload_noise_volume" }, { "blackpowder_tolerance", "blackpowder_tolerance" },
         { "min_cycle_recoil", "min_cycle_recoil" }, { "ammo_per_shot", "ammo_to_fire" },
+        { "chamber_capacity", "chamber_capacity" }, { "bolt_cycle_time", "bolt_cycle_time" },
+        { "bolt_cycle_noise_volume", "bolt_cycle_noise_volume" },
     } );
     write_item_fields<double>( json, gun, {
         { "heat_per_shot", "heat_per_shot" }, { "cooling", "cooling_value" },
@@ -412,6 +418,7 @@ void write_item_gun( native_flex_writer &json, const sol::table &gun )
         { "default_mods", "default_mods" }, { "effects", "ammo_effects" },
     } );
     write_item_text( json, "reload_noise", gun.raw_get<sol::object>( "reload_noise" ), false );
+    write_item_text( json, "bolt_cycle_noise", gun.raw_get<sol::object>( "bolt_cycle_noise" ), false );
     write_item_damage( json, gun, "damage", "ranged_damage" );
     if( const auto modes = gun.get<sol::optional<sol::table>>( "modes" ) ) {
         write_item_gun_modes( json, *modes );

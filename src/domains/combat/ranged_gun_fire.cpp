@@ -135,7 +135,10 @@ int action_time( const Character &p, const itype &firing )
     } else if( firing.has_flag( json_flag_PUMP_ACTION ) ) {
         operation_time += 120.f;
     } else if( firing.has_flag( json_flag_BOLT_ACTION ) ) {
-        operation_time += 160.f;
+        // Manual bolt-action rifles charge bolt_cycle_moves when cycling the bolt (RO2-style).
+        if( !firing.gun || firing.gun->open_bolt || firing.gun->chamber_capacity == 0 ) {
+            operation_time += 160.f;
+        }
     }
 
     // either 10 in gun skill, or 10 in marksmanship, or something in between would mitigate 50% of penalty

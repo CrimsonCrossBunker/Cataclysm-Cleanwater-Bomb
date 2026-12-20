@@ -584,6 +584,32 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
         return who.i_add_or_drop( e );
     } );
 
+    if( target->is_gun() && ccb::domains::items::has_spent_chamber_casing( *target ) ) {
+        const itype_id spent = ccb::domains::items::spent_chamber_ammo_id( *target );
+        ccb::domains::items::set_spent_chamber_casing( *target, itype_id::NULL_ID() );
+        if( !spent.is_null() && spent->ammo && spent->ammo->casing ) {
+            item casing( *spent->ammo->casing );
+            who.i_add_or_drop( casing );
+        }
+    }
+    if( target->is_gun() && ccb::domains::items::has_chamber_round( *target ) ) {
+        const itype_id chambered = ccb::domains::items::chambered_ammo_id( *target );
+        item round( chambered, calendar::now( who.world() ), 1 );
+        if( target->is_filthy() ) {
+            round.set_flag( flag_FILTHY );
+        }
+        if( receive( round ) ) {
+            ccb::domains::items::set_chambered_ammo( *target, itype_id::NULL_ID() );
+            who.mod_moves( -ccb::domains::character::item_reload_cost( who, *target, round, 1 ) / 2 );
+            if( target->ammo_remaining() == 0 && !ccb::domains::items::magazine_current( *target ) ) {
+                who.invalidate_weight_carried_cache();
+                ccb::sim::messages::push( who.world(), _( "You unload your %s." ), target->tname() );
+                who.body_state().recoil = MAX_RECOIL;
+                return true;
+            }
+        }
+    }
+
     who.invalidate_weight_carried_cache();
 
     // is_magazine() includes guns/tools with integral MAGAZINE pockets. Their

@@ -130,6 +130,9 @@ void ccb::domains::items::ItemReloadOption::qty( int val )
         remaining_capacity = ccb::domains::items::is_watertight_container( *(target) ) ?
                              ccb::domains::items::get_remaining_capacity_for_liquid( *(target),  ammo_obj, true ) :
                              ccb::domains::items::remaining_ammo_capacity( *(target) );
+        if( target->is_gun() && ammo_obj.is_ammo() && ccb::domains::items::supports_chamber( *( target ) ) ) {
+            remaining_capacity += ccb::domains::items::chamber_free_capacity( *( target ) );
+        }
     }
     if( ammo_obj.type->ammo ) {
         if( ammo_obj.ammo_type() == ammo_plutonium ) {
@@ -329,8 +332,14 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
         source().made_of_from_type( phase_id::LIQUID ) ) {
         limit = ccb::domains::items::get_remaining_capacity_for_liquid( target, source() );
     } else if( source().is_ammo() ) {
-        limit = ccb::domains::items::ammo_capacity( target, source().ammo_type(), false, wr ) -
-                target.ammo_remaining();
+        const int mag_only = target.ammo_remaining() -
+                             ( target.is_gun() ? ccb::domains::items::chamber_ammo_count( target ) : 0 );
+        limit = std::max( 0, ccb::domains::items::ammo_capacity( target, source().ammo_type(), false, wr ) -
+                          mag_only );
+        if( target.is_gun() && ccb::domains::items::supports_chamber( target ) ) {
+            limit += ccb::domains::items::chamber_free_capacity( target ) +
+                     ( ccb::domains::items::has_spent_chamber_casing( target ) ? 1 : 0 );
+        }
     }
 
     if( source().ammo_type() == ammo_plutonium ) {
@@ -342,6 +351,29 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
     ccb::domains::items::casings_handle( target, [who]( item & e ) {
         return !who || who->i_add_or_drop( e );
     } );
+    if( target.is_gun() && ccb::domains::items::has_spent_chamber_casing( target ) ) {
+        const itype_id spent = ccb::domains::items::spent_chamber_ammo_id( target );
+        ccb::domains::items::set_spent_chamber_casing( target, itype_id::NULL_ID() );
+        if( who && !spent.is_null() && spent->ammo && spent->ammo->casing ) {
+            item casing( *spent->ammo->casing );
+            who->i_add_or_drop( casing );
+        }
+    }
+
+    if( target.is_gun() && source().is_ammo() && ccb::domains::items::supports_chamber( target ) &&
+        ccb::domains::items::uses_magazine( target ) ) {
+        if( ccb::domains::items::load_round_into_chamber( target, source().typeId() ) ) {
+            source().charges -= 1;
+            if( source().charges == 0 ) {
+                remove_reload_ammo( who, ammo, source(), removed_preview );
+            }
+            if( ammo_from_map ) {
+                who->invalidate_weight_carried_cache();
+            }
+            return true;
+        }
+        return false;
+    }
 
     if( target.is_magazine() ) {
         qty = std::min( qty, source().charges );
@@ -352,19 +384,31 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
             }
         }
 
-        item item_copy( source() );
-        source().charges -= qty;
+        const int mag_cap = ccb::domains::items::ammo_capacity( target, source().ammo_type(), false, wr );
+        const int mag_only = target.ammo_remaining() -
+                             ( target.is_gun() ? ccb::domains::items::chamber_ammo_count( target ) : 0 );
+        const int mag_qty = target.is_gun() && ccb::domains::items::supports_chamber( target )
+                            ? std::min( qty, std::max( 0, mag_cap - mag_only ) )
+                            : qty;
+        if( mag_qty > 0 ) {
+            item item_copy( source() );
+            source().charges -= mag_qty;
 
-        if( source().ammo_type() == ammo_plutonium ) {
-            // any excess is wasted rather than overfilling the item
-            item_copy.charges = std::min( qty * PLUTONIUM_CHARGES,
-                                          ccb::domains::items::ammo_capacity( target, ammo_plutonium, false, wr ) );
-            ccb::domains::items::mark_internal_plutonium_fuel( item_copy );
-        } else {
-            item_copy.charges = qty;
+            if( source().ammo_type() == ammo_plutonium ) {
+                // any excess is wasted rather than overfilling the item
+                item_copy.charges = std::min( mag_qty * PLUTONIUM_CHARGES, mag_cap );
+                ccb::domains::items::mark_internal_plutonium_fuel( item_copy );
+            } else {
+                item_copy.charges = mag_qty;
+            }
+
+            target.put_in( item_copy, pocket_type::MAGAZINE );
         }
-
-        target.put_in( item_copy, pocket_type::MAGAZINE );
+        if( target.is_gun() && qty > mag_qty && source().charges > 0 &&
+            ccb::domains::items::supports_chamber( target ) &&
+            ccb::domains::items::load_round_into_chamber( target, source().typeId() ) ) {
+            source().charges -= 1;
+        }
 
     } else if( ccb::domains::items::is_watertight_container( target ) &&
                source().made_of_from_type( phase_id::LIQUID ) ) {

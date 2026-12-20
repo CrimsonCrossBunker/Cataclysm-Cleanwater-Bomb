@@ -391,6 +391,24 @@ bool ccb::domains::items::can_reload_with( const item &item_self,  const item &a
         }
     }
 
+    if( item_self.is_gun() && ccb::domains::items::supports_chamber( item_self ) ) {
+        const int ch_space = ccb::domains::items::chamber_free_capacity( item_self ) +
+                             ( ccb::domains::items::has_spent_chamber_casing( item_self ) ? 1 : 0 );
+        if( ch_space > 0 && ammo.is_ammo() && item_self.ammo_types().count( ammo.ammo_type() ) != 0 ) {
+            return true;
+        }
+        if( now && ch_space > 0 && ammo.has_flag( flag_SPEEDLOADER ) && ammo.ammo_remaining() > 0 &&
+            ccb::domains::items::allows_speedloader( item_self, ammo.typeId() ) ) {
+            const item &clip_ammo = ccb::domains::items::loaded_ammo( ammo );
+            if( !clip_ammo.is_null() && item_self.ammo_types().count( clip_ammo.ammo_type() ) != 0 ) {
+                const int pocket_free = ccb::domains::items::remaining_ammo_capacity( item_self );
+                if( pocket_free + ch_space >= ammo.ammo_remaining() ) {
+                    return true;
+                }
+            }
+        }
+    }
+
     // Check if the item is in general compatible with any reloadable pocket.
     return item_self.get_contents().can_reload_with( ammo, now );
 }

@@ -204,15 +204,21 @@ item &item::ammo_set( const itype_id &ammo, int qty )
 
     if( is_magazine() ) {
         ccb::domains::items::ammo_unset( *this );
-        item set_ammo( ammo, ccb::domains::items::birthday( *this ),
-                       std::min( qty, ccb::domains::items::ammo_capacity( *this, ammo_type, false,
-                                 runtime_state_.world ) ),
-                       runtime_state_.world );
-        if( has_flag( flag_NO_UNLOAD ) ) {
-            set_ammo.set_flag( flag_NO_DROP );
-            set_ammo.set_flag( flag_IRREMOVABLE );
+        const int cap = ccb::domains::items::ammo_capacity( *this, ammo_type, false,
+                        runtime_state_.world );
+        const int mag_qty = std::min( qty, cap );
+        if( mag_qty > 0 ) {
+            item set_ammo( ammo, ccb::domains::items::birthday( *this ), mag_qty,
+                           runtime_state_.world );
+            if( has_flag( flag_NO_UNLOAD ) ) {
+                set_ammo.set_flag( flag_NO_DROP );
+                set_ammo.set_flag( flag_IRREMOVABLE );
+            }
+            put_in( set_ammo, pocket_type::MAGAZINE );
         }
-        put_in( set_ammo, pocket_type::MAGAZINE );
+        if( is_gun() && qty > mag_qty && ccb::domains::items::supports_chamber( *this ) ) {
+            ccb::domains::items::load_round_into_chamber( *this, ammo );
+        }
 
     } else {
         if( !ccb::domains::items::magazine_current( *this ) ) {
@@ -252,9 +258,15 @@ item &ccb::domains::items::ammo_unset( item &item_self )
         item_self.charges = 0;
         if( item_self.is_gun() ) {
             item_self.get_contents().clear_magazines();
+            ccb::domains::items::clear_chamber( item_self );
         }
     } else if( ccb::domains::items::magazine_current( item_self ) ) {
         ccb::domains::items::ammo_unset( *(ccb::domains::items::magazine_current( item_self )) );
+        if( item_self.is_gun() ) {
+            ccb::domains::items::clear_chamber( item_self );
+        }
+    } else if( item_self.is_gun() ) {
+        ccb::domains::items::clear_chamber( item_self );
     }
 
     return item_self;
