@@ -404,6 +404,9 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
             for( const tripoint_om_omt &p : used_tripoints ) {
                 city_tiles.insert( p.xy() );
             }
+            if( !used_tripoints.empty() ) {
+                mark_city_tiles_dirty();
+            }
             if( building_tid->has_flag( "CITY_UNIQUE" ) ) {
                 placed_unique_buildings.emplace( building_tid );
             }
@@ -500,6 +503,7 @@ pf::directed_path<point_om_omt> overmap::lay_out_street( const overmap_connectio
         }
 
         city_tiles.insert( pos.xy() );
+        mark_city_tiles_dirty();
         ++actual_len;
         if( actual_len > 1 && connection.has( ter_id ) ) {
             break;  // Stop here.
@@ -685,6 +689,9 @@ void overmap::flood_fill_city_tiles()
             city_tiles.reserve( city_tiles.size() + area.size() );
             for( const point_om_omt &pt : area ) {
                 city_tiles.insert( pt );
+            }
+            if( !area.empty() ) {
+                mark_city_tiles_dirty();
             }
         }
     }

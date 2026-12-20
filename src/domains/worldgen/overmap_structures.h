@@ -7,6 +7,7 @@
 #include <climits>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -422,6 +423,129 @@ struct intrahighway_node {
         return is_segment ?
                om_direction::type( static_cast<int>( path_node.dir ) % 2 ) :
                om_direction::type( static_cast<int>( path_node.dir ) );
+    }
+};
+
+struct overmap_save_cache {
+    std::array<bool, OVERMAP_LAYERS> layer_terrain_dirty{};
+    bool layers_dirty = true;
+    bool map_data_dirty = true;
+    bool mongroups_dirty = true;
+    bool city_tiles_dirty = true;
+    bool specials_dirty = true;
+    bool mapgen_args_dirty = true;
+    bool pp_decisions_dirty = true;
+    bool predecessors_dirty = true;
+    bool riot_damage_dirty = true;
+    bool view_dirty = true;
+    bool has_saved_ter_hash = false;
+    bool has_saved_view_hash = false;
+    bool has_saved_dynamic_hash = false;
+    std::uint64_t cached_horde_version = 0;
+    std::uint64_t static_sections_version = 0;
+    std::uint64_t last_saved_static_version = 0;
+    std::uint64_t last_saved_ter_hash = 0;
+    std::uint64_t last_saved_view_hash = 0;
+    std::uint64_t last_saved_dynamic_hash = 0;
+    std::size_t last_saved_ter_size = 0;
+    std::size_t last_saved_view_size = 0;
+    std::size_t last_saved_dynamic_size = 0;
+    std::size_t last_saved_ter_failed_ops = 0;
+    std::size_t last_saved_view_failed_ops = 0;
+    std::filesystem::path last_saved_ter_path;
+    std::filesystem::path last_saved_view_path;
+    std::array<std::string, OVERMAP_LAYERS> cached_layer_json;
+    std::string cached_layers_json;
+    std::string cached_map_data_json;
+    std::string cached_mongroups_json;
+    std::string cached_horde_map_json;
+    std::string cached_city_tiles_json;
+    std::string cached_specials_json;
+    std::string cached_mapgen_arg_storage_json;
+    std::string cached_mapgen_arg_index_json;
+    std::string cached_omt_stack_args_json;
+    std::string cached_pp_decision_storage_json;
+    std::string cached_pp_decisions_index_json;
+    std::string cached_joins_used_json;
+    std::string cached_predecessors_json;
+    std::string cached_riot_damage_json;
+    std::string cached_view_payload;
+
+    overmap_save_cache() {
+        layer_terrain_dirty.fill( true );
+    }
+
+    bool all_cached_sections_clean( std::uint64_t current_horde_version ) const noexcept {
+        return !layers_dirty && !map_data_dirty && !mongroups_dirty && !city_tiles_dirty &&
+               !specials_dirty && !mapgen_args_dirty && !pp_decisions_dirty &&
+               !predecessors_dirty && !riot_damage_dirty &&
+               !cached_layers_json.empty() && !cached_map_data_json.empty() &&
+               !cached_mongroups_json.empty() && !cached_horde_map_json.empty() &&
+               cached_horde_version == current_horde_version;
+    }
+
+    void mark_layer_terrain_dirty( int z_idx ) noexcept {
+        if( z_idx >= 0 && z_idx < OVERMAP_LAYERS ) {
+            layer_terrain_dirty[z_idx] = true;
+        } else {
+            layer_terrain_dirty.fill( true );
+        }
+        layers_dirty = true;
+    }
+
+    void mark_static_meta_dirty() noexcept {
+        specials_dirty = true;
+        mapgen_args_dirty = true;
+        pp_decisions_dirty = true;
+        predecessors_dirty = true;
+        riot_damage_dirty = true;
+    }
+
+    void invalidate_all() {
+        layer_terrain_dirty.fill( true );
+        layers_dirty = true;
+        map_data_dirty = true;
+        mongroups_dirty = true;
+        city_tiles_dirty = true;
+        specials_dirty = true;
+        mapgen_args_dirty = true;
+        pp_decisions_dirty = true;
+        predecessors_dirty = true;
+        riot_damage_dirty = true;
+        view_dirty = true;
+        has_saved_ter_hash = false;
+        has_saved_view_hash = false;
+        has_saved_dynamic_hash = false;
+        cached_horde_version = 0;
+        last_saved_static_version = 0;
+        last_saved_ter_hash = 0;
+        last_saved_view_hash = 0;
+        last_saved_dynamic_hash = 0;
+        last_saved_ter_size = 0;
+        last_saved_view_size = 0;
+        last_saved_dynamic_size = 0;
+        last_saved_ter_failed_ops = 0;
+        last_saved_view_failed_ops = 0;
+        last_saved_ter_path.clear();
+        last_saved_view_path.clear();
+        for( std::string &zjson : cached_layer_json ) {
+            zjson.clear();
+        }
+        cached_layers_json.clear();
+        cached_map_data_json.clear();
+        cached_mongroups_json.clear();
+        cached_horde_map_json.clear();
+        cached_city_tiles_json.clear();
+        cached_specials_json.clear();
+        cached_mapgen_arg_storage_json.clear();
+        cached_mapgen_arg_index_json.clear();
+        cached_omt_stack_args_json.clear();
+        cached_pp_decision_storage_json.clear();
+        cached_pp_decisions_index_json.clear();
+        cached_joins_used_json.clear();
+        cached_predecessors_json.clear();
+        cached_riot_damage_json.clear();
+        cached_view_payload.clear();
     }
 };
 

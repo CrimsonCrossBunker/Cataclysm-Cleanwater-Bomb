@@ -33,22 +33,34 @@ bool overmap::mongroup_check( const mongroup &candidate ) const
 
 void overmap::process_mongroups()
 {
+    bool changed = false;
     for( auto it = zg.begin(); it != zg.end(); ) {
         mongroup &mg = it->second;
         if( mg.dying ) {
+            const unsigned int prev_pop = mg.population;
             mg.population = ( mg.population * 4 ) / 5;
+            if( mg.population != prev_pop ) {
+                changed = true;
+            }
         }
         if( mg.empty() ) {
             zg.erase( it++ );
+            changed = true;
         } else {
             ++it;
         }
+    }
+    if( changed ) {
+        mark_mongroups_dirty();
     }
 }
 
 void overmap::clear_mon_groups()
 {
-    zg.clear();
+    if( !zg.empty() ) {
+        zg.clear();
+        mark_mongroups_dirty();
+    }
 }
 
 namespace
@@ -313,12 +325,16 @@ std::vector<std::reference_wrapper<mongroup>> overmap::debug_unsafe_get_groups_a
             groups_at.emplace_back( pair.second );
         }
     }
+    if( !groups_at.empty() ) {
+        mark_mongroups_dirty();
+    }
     return groups_at;
 }
 
 void overmap::add_mon_group( const mongroup &group )
 {
     zg.emplace( group.rel_pos(), group );
+    mark_mongroups_dirty();
 }
 
 void overmap::add_mon_group( const mongroup &group, int radius )

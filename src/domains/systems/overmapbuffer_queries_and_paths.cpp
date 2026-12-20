@@ -171,6 +171,9 @@ std::vector<mongroup *> overmapbuffer::groups_at( const tripoint_abs_sm &p )
         }
         result.push_back( &mg );
     }
+    if( !result.empty() ) {
+        om.mark_mongroups_dirty();
+    }
     return result;
 }
 
@@ -185,6 +188,7 @@ mongroup *overmapbuffer::add_mongroup_existing( const mongroup &group )
         return nullptr;
     }
     const auto inserted = existing->zg.emplace( local_position, group );
+    existing->mark_mongroups_dirty();
     return &inserted->second;
 }
 
@@ -206,6 +210,7 @@ bool overmapbuffer::remove_mongroup_existing( const tripoint_abs_sm &p,
     for( auto entry = range.first; entry != range.second; ++entry ) {
         if( &entry->second == expected ) {
             existing->zg.erase( entry );
+            existing->mark_mongroups_dirty();
             return true;
         }
     }

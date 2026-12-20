@@ -47,6 +47,7 @@ void overmap::init_layers()
         l.map_cache.fill( default_passable );
         l.has_custom_map_data = false;
     }
+    invalidate_save_caches();
 }
 
 void overmap::ter_set( const tripoint_om_omt &p, const oter_id &id )
@@ -86,10 +87,12 @@ void overmap::ter_set( const tripoint_om_omt &p, const oter_id &id )
         }
         // We had a predecessor, and it was the same type as the incoming one
         // Don't push another copy.
+        mark_predecessors_dirty();
     }
     // TODO: maaaaybe this can be set after underlying map data has been changed? IDK.
     set_passable( project_combine( loc, p ), id->get_type_id()->default_map_data );
     current_oter = id;
+    mark_layer_terrain_dirty( p.z() + OVERMAP_DEPTH );
 }
 
 bool overmap::platform_terrain_set_preflight( const tripoint_om_omt &p,
@@ -157,6 +160,7 @@ std::optional<mapgen_arguments> *overmap::mapgen_args( const tripoint_om_omt &p 
     if( it == mapgen_args_index.end() ) {
         return nullptr;
     }
+    mark_mapgen_args_dirty();
     return it->second;
 }
 
@@ -166,6 +170,7 @@ std::vector<pp_resolved_generator> *overmap::pp_decisions( const tripoint_om_omt
     if( it == pp_decisions_index.end() ) {
         return nullptr;
     }
+    mark_pp_decisions_dirty();
     return it->second;
 }
 
@@ -175,6 +180,7 @@ std::string *overmap::join_used_at( const om_pos_dir &p )
     if( it == joins_used.end() ) {
         return nullptr;
     }
+    mark_specials_dirty();
     return &it->second;
 }
 
@@ -198,6 +204,7 @@ void overmap::set_seen( const tripoint_om_omt &p, om_vision_level val, bool forc
     }
 
     layer[p.z() + OVERMAP_DEPTH].visible[p.xy()] = val;
+    mark_view_dirty();
 
     if( !layer[p.z() + OVERMAP_DEPTH].extras.empty() ) {
         add_extra_note( p );
@@ -231,6 +238,7 @@ void overmap::reveal_all( om_vision_level val, bool force )
             add_extra_note( tripoint_om_omt( xy, k ) );
         }
     }
+    mark_view_dirty();
 }
 
 om_vision_level overmap::seen( const tripoint_om_omt &p ) const
@@ -247,6 +255,7 @@ bool &overmap::explored( const tripoint_om_omt &p )
         nullbool = false;
         return nullbool;
     }
+    mark_view_dirty();
     return layer[p.z() + OVERMAP_DEPTH].explored[p.xy()];
 }
 
@@ -276,7 +285,7 @@ bool overmap::passable( const tripoint_om_ms &p )
     if( !ptr->passable[index.y() * 24 + index.x()] ) {
         return false;
     }
-    return hordes.entity_at( p ) == nullptr;
+    return !hordes.has_entity_at( p );
 }
 
 std::shared_ptr<const map_data_summary> overmap::get_omt_summary( const tripoint_om_omt &p ) const
@@ -315,6 +324,7 @@ void overmap::set_passable( const tripoint_om_ms &p, bool new_passable )
     }
     ptr->passable[index.y() * 24 + index.x()] = new_passable;
     layer[index.z() + OVERMAP_DEPTH].has_custom_map_data = true;
+    mark_map_data_dirty();
 }
 
 // For internal use only, just overwrite the pointer.
@@ -331,6 +341,7 @@ void overmap::set_passable( const tripoint_abs_omt &p,
         layer[omt_coord.z() + OVERMAP_DEPTH].has_custom_map_data = true;
     }
     layer[omt_coord.z() + OVERMAP_DEPTH].map_cache[omt_coord.xy()] = std::move( new_passable );
+    mark_map_data_dirty();
 }
 
 void overmap::set_passable( const tripoint_abs_omt &p,
@@ -349,6 +360,7 @@ void overmap::set_passable( const tripoint_abs_omt &p,
     // If so, we CoW to a new map_data_summary then edit that.
     ptr = std::const_pointer_cast<map_data_summary>( map_data_placeholders::get_ptr(
             new_passable ) );
+    mark_map_data_dirty();
 }
 
 void overmap::set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24> &new_passable )
@@ -368,6 +380,7 @@ void overmap::set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24
     }
     layer[omt_coord.z() + OVERMAP_DEPTH].has_custom_map_data = true;
     ptr = std::make_shared<map_data_summary>( new_passable );
+    mark_map_data_dirty();
 }
 
 bool overmap::inbounds( const tripoint_abs_ms &p )
@@ -477,6 +490,7 @@ void overmap::clear_overmap_special_placements()
     pp_decisions_index.clear();
     pp_decision_storage.clear();
     joins_used.clear();
+    mark_static_meta_dirty();
 }
 
 void overmap::release_special_tile( const tripoint_om_omt &p )
@@ -488,13 +502,16 @@ void overmap::release_special_tile( const tripoint_om_omt &p )
     for( const cube_direction dir : all_enum_values<cube_direction>() ) {
         joins_used.erase( om_pos_dir{ p, dir } );
     }
+    mark_static_meta_dirty();
 }
 
 void overmap::release_orphaned_special_metadata()
 {
+    bool changed = false;
     for( auto it = mapgen_args_index.begin(); it != mapgen_args_index.end(); ) {
         if( !overmap_special_placements.count( it->first ) ) {
             it = mapgen_args_index.erase( it );
+            changed = true;
         } else {
             ++it;
         }
@@ -502,6 +519,7 @@ void overmap::release_orphaned_special_metadata()
     for( auto it = pp_decisions_index.begin(); it != pp_decisions_index.end(); ) {
         if( !overmap_special_placements.count( it->first ) ) {
             it = pp_decisions_index.erase( it );
+            changed = true;
         } else {
             ++it;
         }
@@ -516,9 +534,13 @@ void overmap::release_orphaned_special_metadata()
     for( auto it = joins_used.begin(); it != joins_used.end(); ) {
         if( !overmap_special_placements.count( it->first.p ) ) {
             it = joins_used.erase( it );
+            changed = true;
         } else {
             ++it;
         }
+    }
+    if( changed ) {
+        mark_static_meta_dirty();
     }
 }
 

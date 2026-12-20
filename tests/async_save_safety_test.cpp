@@ -33,6 +33,10 @@
 #include "domains/systems/zzip.h"
 #include "domains/systems/zzip_stack.h"
 #include "domains/systems/cata_utility.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/path_info.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/game/worldfactory.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "session/async_save_writer_test_hooks.h"
@@ -438,4 +442,120 @@ TEST_CASE( "async_save_zzip_stack_batch_and_scoped_file_sink_roundtrip",
     REQUIRE( loaded->has_file( std::filesystem::path( "0.0.0.mmr" ) ) );
     const std::vector<std::byte> raw = loaded->get_file( std::filesystem::path( "0.0.0.mmr" ) );
     CHECK( std::string( reinterpret_cast<const char *>( raw.data() ), raw.size() ) == "{\"v\":2}" );
+}
+
+TEST_CASE( "overmap_save_cache_parity_and_hash_skip_behavior",
+           "[save][async_save][overmap]" )
+{
+    safety_temp_dir dir( "om_cache" );
+    const std::string old_savedir = PATH_INFO::savedir();
+    WORLD *const prev_world = world_generator->current_world;
+    REQUIRE( prev_world != nullptr );
+    PATH_INFO::set_savedir( dir.path.generic_u8string() + "/" );
+    const std::string world_name = "async_om_cache";
+    WORLD *const test_world = world_generator->make_new_world( world_name,
+                              prev_world->active_mod_order );
+    REQUIRE( test_world != nullptr );
+    world_generator->set_active_world( test_world );
+    const auto restore_world = [&]() {
+        ( void )ds::flush_async_saves( &g->runtime() );
+        overmap_buffer.clear();
+        world_generator->set_active_world( prev_world );
+        world_generator->delete_world( world_name, true );
+        PATH_INFO::set_savedir( old_savedir );
+    };
+
+    try {
+        const point_abs_om om_pos{ 0, 0 };
+        overmap_special_batch batch( om_pos );
+        overmap_buffer.create_custom_overmap( om_pos, batch );
+        overmap &om = overmap_buffer.get( om_pos );
+
+        const auto assert_cache_parity = [&]( const char *label ) {
+            INFO( label );
+            std::string cached_ter;
+            std::string cached_view;
+            om.serialize_to_string( cached_ter );
+            om.serialize_view_to_string( cached_view );
+            om.invalidate_save_caches();
+            std::string fresh_ter;
+            std::string fresh_view;
+            om.serialize_to_string( fresh_ter );
+            om.serialize_view_to_string( fresh_view );
+            CHECK( cached_ter == fresh_ter );
+            CHECK( cached_view == fresh_view );
+        };
+
+        assert_cache_parity( "initial" );
+        om.ter_set( tripoint_om_omt( 4, 5, 0 ), oter_id( "road_ew" ) );
+        assert_cache_parity( "after ter_set" );
+        om.set_passable( tripoint_om_ms( 96, 120, 0 ), false );
+        assert_cache_parity( "after set_passable" );
+        om.set_riot_damage( tripoint_om_omt( 4, 5, 0 ) );
+        assert_cache_parity( "after set_riot_damage" );
+        om.add_omt_stack_argument( point_abs_omt( 4, 5 ), "param_a",
+                                   cata_variant::make<cata_variant_type::int_>( 7 ) );
+        assert_cache_parity( "after add_omt_stack_argument" );
+        om.set_seen( tripoint_om_omt( 4, 5, 0 ), om_vision_level::full );
+        assert_cache_parity( "after set_seen" );
+        om.explored( tripoint_om_omt( 4, 5, 0 ) ) = true;
+        assert_cache_parity( "after explored" );
+        om.add_note( tripoint_om_omt( 4, 5, 0 ), "cache note" );
+        om.mark_note_dangerous( tripoint_om_omt( 4, 5, 0 ), 3, true );
+        om.add_extra( tripoint_om_omt( 6, 7, 0 ), map_extra_id( "mx_crater" ) );
+        assert_cache_parity( "after notes and extras" );
+        mongroup mg( mongroup_id( "GROUP_ZOMBIE" ), tripoint_abs_sm( 8, 10, 0 ), 12 );
+        mongroup *added_mg = overmap_buffer.add_mongroup_existing( mg );
+        REQUIRE( added_mg != nullptr );
+        assert_cache_parity( "after add_mongroup_existing" );
+        const std::vector<mongroup *> fetched_mgs = overmap_buffer.groups_at( tripoint_abs_sm( 8, 10, 0 ) );
+        REQUIRE_FALSE( fetched_mgs.empty() );
+        fetched_mgs.front()->population = 5;
+        assert_cache_parity( "after groups_at mutation" );
+        om.hordes.spawn_entity( tripoint_abs_ms( 48, 48, 0 ), mtype_id( "mon_zombie" ) );
+        assert_cache_parity( "after horde spawn_entity" );
+        om.vehicles[77] = om_vehicle{ tripoint_om_omt( 2, 3, 0 ), "Tracked Test" };
+        assert_cache_parity( "after dynamic vehicle mutation" );
+
+        ds::async_save_writer *const writer = ds::get_async_save_writer_or_null( g->runtime() );
+        REQUIRE( writer != nullptr );
+        overmap_buffer.save( true );
+        REQUIRE( ds::flush_async_saves( &g->runtime() ) );
+        const std::size_t batches_after_first = writer->inspect().completed_batches;
+
+        // Second save without mutations must skip both view and terrain enqueues via XXH64 hash.
+        overmap_buffer.save( true );
+        REQUIRE( ds::flush_async_saves( &g->runtime() ) );
+        CHECK( writer->inspect().completed_batches == batches_after_first );
+
+        // Removing the saved file on disk must force recreation even when in-memory hash matches.
+        const cata_path plr_path = overmapbuffer::player_filename( &g->runtime(), om_pos );
+        REQUIRE( file_exist( plr_path ) );
+        std::error_code ec;
+        std::filesystem::remove( plr_path.get_unrelative_path(), ec );
+        REQUIRE_FALSE( file_exist( plr_path ) );
+        overmap_buffer.save( true );
+        REQUIRE( ds::flush_async_saves( &g->runtime() ) );
+        CHECK( file_exist( plr_path ) );
+        CHECK( writer->inspect().completed_batches > batches_after_first );
+
+        // Mutating terrain must invalidate cache and persist on reload.
+        const std::size_t batches_before_mut = writer->inspect().completed_batches;
+        om.ter_set( tripoint_om_omt( 8, 9, 0 ), oter_id( "house_01_north" ) );
+        overmap_buffer.save( true );
+        REQUIRE( ds::flush_async_saves( &g->runtime() ) );
+        CHECK( writer->inspect().completed_batches > batches_before_mut );
+
+        overmap_buffer.clear();
+        overmap_buffer.init_region_layout();
+        overmap &reloaded = overmap_buffer.get( om_pos );
+        CHECK( reloaded.ter( tripoint_om_omt( 8, 9, 0 ) ) == oter_id( "house_01_north" ) );
+        CHECK( reloaded.has_riot_damage( tripoint_om_omt( 4, 5, 0 ) ) );
+        CHECK( reloaded.note( tripoint_om_omt( 4, 5, 0 ) ) == "cache note" );
+        CHECK( reloaded.note_danger_radius( tripoint_om_omt( 4, 5, 0 ) ) == 3 );
+    } catch( ... ) {
+        restore_world();
+        throw;
+    }
+    restore_world();
 }

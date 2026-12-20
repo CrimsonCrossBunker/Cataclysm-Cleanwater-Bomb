@@ -188,6 +188,7 @@ void overmap::unserialize_omap( const JsonValue &jsin, const cata_path &json_pat
         layer[p.z() + OVERMAP_DEPTH].terrain[p.x()][p.y()] = oter_ocean_surface;
     } );
     apply_omap_forest_biome( *this, forest_points );
+    invalidate_save_caches();
 }
 
 template<typename MdArray>
@@ -306,6 +307,9 @@ void overmap::unserialize_view( const JsonObject &jsobj )
             }
         }
     }
+    save_cache_.view_dirty = true;
+    save_cache_.has_saved_view_hash = false;
+    save_cache_.cached_view_payload.clear();
 }
 template<typename MdArray>
 static void serialize_enum_array_to_compacted_sequence( JsonOut &json, const MdArray &array )
@@ -426,19 +430,28 @@ void overmap::serialize_view_body( JsonOut &json ) const
 
 void overmap::serialize_view( std::ostream &fout ) const
 {
-    fout << "# version " << savegame_version << '\n';
-
-    JsonOut json( fout, false );
-    serialize_view_body( json );
+    if( save_cache_.view_dirty || save_cache_.cached_view_payload.empty() ) {
+        std::string refreshed;
+        serialize_view_to_string( refreshed );
+        fout.write( refreshed.data(), static_cast<std::streamsize>( refreshed.size() ) );
+        return;
+    }
+    fout.write( save_cache_.cached_view_payload.data(),
+                static_cast<std::streamsize>( save_cache_.cached_view_payload.size() ) );
 }
 
 void overmap::serialize_view_to_string( std::string &out ) const
 {
-    out.reserve( 8192U );
-    out.append( "# version " );
-    out.append( std::to_string( savegame_version ) );
-    out.push_back( '\n' );
+    if( save_cache_.view_dirty || save_cache_.cached_view_payload.empty() ) {
+        save_cache_.cached_view_payload.clear();
+        save_cache_.cached_view_payload.reserve( 8192U );
+        save_cache_.cached_view_payload.append( "# version " );
+        save_cache_.cached_view_payload.append( std::to_string( savegame_version ) );
+        save_cache_.cached_view_payload.push_back( '\n' );
 
-    JsonOut json( out, false );
-    serialize_view_body( json );
+        JsonOut json( save_cache_.cached_view_payload, false );
+        serialize_view_body( json );
+        save_cache_.view_dirty = false;
+    }
+    out = save_cache_.cached_view_payload;
 }

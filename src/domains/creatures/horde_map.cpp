@@ -16,6 +16,19 @@
 static const species_id species_FERAL( "FERAL" );
 static const species_id species_ZOMBIE( "ZOMBIE" );
 
+bool horde_map::has_entity_at( const tripoint_om_ms &p ) const
+{
+    const tripoint_om_sm submap_offset = project_to<coords::sm>( p );
+    const tripoint_abs_ms entity_loc = project_combine( location, p );
+    const auto check_map = [&]( const map_type & m ) {
+        const auto sm_it = m.find( submap_offset );
+        return sm_it != m.end() && !sm_it->second.empty() &&
+               sm_it->second.find( entity_loc ) != sm_it->second.end();
+    };
+    return check_map( active_monster_map ) || check_map( idle_monster_map ) ||
+           check_map( dormant_monster_map ) || check_map( immobile_monster_map );
+}
+
 // Is just entity enough or do we need to wrap it in a tuple with a coordinate?
 // Or worse an iterator?
 horde_entity *horde_map::entity_at( const tripoint_om_ms &p )
@@ -31,6 +44,7 @@ horde_entity *horde_map::entity_at( const tripoint_om_ms &p )
         std::unordered_map<tripoint_abs_ms, horde_entity>::iterator iter =
             active_monster_submap->second.find( entity_loc );
         if( iter != active_monster_submap->second.end() ) {
+            ++mutation_version_;
             return &iter->second;
         }
     }
@@ -42,6 +56,7 @@ horde_entity *horde_map::entity_at( const tripoint_om_ms &p )
         std::unordered_map<tripoint_abs_ms, horde_entity>::iterator iter =
             idle_monster_submap->second.find( entity_loc );
         if( iter != idle_monster_submap->second.end() ) {
+            ++mutation_version_;
             return &iter->second;
         }
     }
@@ -53,6 +68,7 @@ horde_entity *horde_map::entity_at( const tripoint_om_ms &p )
         std::unordered_map<tripoint_abs_ms, horde_entity>::iterator iter =
             dormant_monster_submap->second.find( entity_loc );
         if( iter != dormant_monster_submap->second.end() ) {
+            ++mutation_version_;
             return  &iter->second;
         }
     }
@@ -64,6 +80,7 @@ horde_entity *horde_map::entity_at( const tripoint_om_ms &p )
         std::unordered_map<tripoint_abs_ms, horde_entity>::iterator iter =
             immobile_monster_submap->second.find( entity_loc );
         if( iter != immobile_monster_submap->second.end() ) {
+            ++mutation_version_;
             return  &iter->second;
         }
     }
@@ -86,6 +103,9 @@ std::vector < std::unordered_map<tripoint_abs_ms, horde_entity> *> horde_map::en
                 entity_group_at( target_submap, filter );
             horde_chunk.insert( horde_chunk.end(), submap_of_hordes.begin(), submap_of_hordes.end() );
         }
+    }
+    if( !horde_chunk.empty() ) {
+        ++mutation_version_;
     }
     return horde_chunk;
 }
@@ -122,6 +142,9 @@ std::vector<std::unordered_map<tripoint_abs_ms, horde_entity> *> horde_map::enti
             horde_chunk.push_back( &immobile_monster_map_iter->second );
         }
     }
+    if( !horde_chunk.empty() ) {
+        ++mutation_version_;
+    }
     return horde_chunk;
 }
 
@@ -153,7 +176,9 @@ horde_map::spawn_result horde_map::spawn_entity(
     auto [entry, inserted] = submap->second.emplace( p, id );
     result.inserted = inserted;
     result.position = entry;
-    if( !inserted && submap_inserted && submap->second.empty() ) {
+    if( inserted ) {
+        ++mutation_version_;
+    } else if( submap_inserted && submap->second.empty() ) {
         target_map.erase( submap );
     }
     return result;
@@ -179,6 +204,7 @@ horde_map::spawn_result horde_map::spawn_entity(
     result.position = entry;
     if( inserted ) {
         entry->second.monster_data->set_pos_abs_only( p );
+        ++mutation_version_;
     } else {
         debugmsg( "Attempted to insert a %s at %s, but there's already a %s there!",
                   mon.name(), p.to_string(), entry->second.get_type()->nname() );
@@ -189,7 +215,7 @@ horde_map::spawn_result horde_map::spawn_entity(
     return result;
 }
 
-static void signal_sm( const tripoint_abs_ms &origin, const tripoint_abs_sm &sm_dest,
+static bool signal_sm( const tripoint_abs_ms &origin, const tripoint_abs_sm &sm_dest,
                        const tripoint_abs_sm &sm_origin, int volume,
                        std::unordered_map <tripoint_om_sm, std::unordered_map<tripoint_abs_ms, horde_entity>>::iterator
                        &sm_iter, bool active, std::unordered_map<tripoint_abs_ms, horde_entity> &migrating_hordes )
@@ -198,8 +224,9 @@ static void signal_sm( const tripoint_abs_ms &origin, const tripoint_abs_sm &sm_
     const int dist = rl_dist( sm_dest, sm_origin );
     int eff_power = volume - dist;
     if( eff_power <= 0 ) {
-        return;
+        return false;
     }
+    bool changed = false;
     int scaled_eff_power = eff_power * SEEX;
     for( std::unordered_map<tripoint_abs_ms, horde_entity>::iterator mon = sm_iter->second.begin();
          mon != sm_iter->second.end(); ) {
@@ -212,35 +239,40 @@ static void signal_sm( const tripoint_abs_ms &origin, const tripoint_abs_sm &sm_
             mon++;
             auto monster_node = sm_iter->second.extract( moving_mon );
             migrating_hordes.insert( std::move( monster_node ) );
+            changed = true;
         } else {
             if( mon->second.tracking_intensity < scaled_eff_power ) {
                 mon->second.destination = origin;
                 mon->second.tracking_intensity = scaled_eff_power;
+                changed = true;
             }
             ++mon;
         }
     }
+    return changed;
 }
 
 // Volume is scaled down by SEEX so it matches the scale of tripoint_om_sm
 // dormant_monster_map and immobile_monster_map are intentionally excluded here.
 void horde_map::signal_entities( const tripoint_abs_ms &origin, int volume )
 {
+    bool changed = false;
     std::unordered_map<tripoint_abs_ms, horde_entity> migrating_hordes;
     tripoint_abs_sm sm_dest = project_to<coords::sm>( origin );
     for( std::unordered_map
          <tripoint_om_sm, std::unordered_map<tripoint_abs_ms, horde_entity>>::iterator active_sm_iter =
              active_monster_map.begin(); active_sm_iter != active_monster_map.end(); ++active_sm_iter ) {
         tripoint_abs_sm abs_sm = project_combine( location, active_sm_iter->first );
-        signal_sm( origin, sm_dest, abs_sm, volume, active_sm_iter, true, migrating_hordes );
+        changed |= signal_sm( origin, sm_dest, abs_sm, volume, active_sm_iter, true, migrating_hordes );
     }
     for( std::unordered_map
          <tripoint_om_sm, std::unordered_map<tripoint_abs_ms, horde_entity>>::iterator idle_sm_iter =
              idle_monster_map.begin(); idle_sm_iter != idle_monster_map.end(); ) {
         tripoint_abs_sm abs_sm = project_combine( location, idle_sm_iter->first );
-        signal_sm( origin, sm_dest, abs_sm, volume, idle_sm_iter, false, migrating_hordes );
+        changed |= signal_sm( origin, sm_dest, abs_sm, volume, idle_sm_iter, false, migrating_hordes );
         if( idle_sm_iter->second.empty() ) {
             idle_sm_iter = idle_monster_map.erase( idle_sm_iter );
+            changed = true;
         } else {
             ++idle_sm_iter;
         }
@@ -249,6 +281,10 @@ void horde_map::signal_entities( const tripoint_abs_ms &origin, int volume )
     while( !migrating_hordes.empty() ) {
         auto monster_node = migrating_hordes.extract( migrating_hordes.begin() );
         insert( std::move( monster_node ) );
+        changed = true;
+    }
+    if( changed ) {
+        ++mutation_version_;
     }
 }
 
@@ -271,6 +307,7 @@ horde_map::insert_result horde_map::insert_with_result(
     auto inserted = submap->second.insert( std::move( node ) );
     result.inserted = inserted.inserted;
     if( result.inserted ) {
+        ++mutation_version_;
         result.position = iterator(
                               *this, target_map, submap,
                               inserted.position );
@@ -288,18 +325,26 @@ void horde_map::insert( std::unordered_map<tripoint_abs_ms, horde_entity>::node_
 
 void horde_map::clear()
 {
-    active_monster_map.clear();
-    idle_monster_map.clear();
-    dormant_monster_map.clear();
-    immobile_monster_map.clear();
+    if( !active_monster_map.empty() || !idle_monster_map.empty() ||
+        !dormant_monster_map.empty() || !immobile_monster_map.empty() ) {
+        active_monster_map.clear();
+        idle_monster_map.clear();
+        dormant_monster_map.clear();
+        immobile_monster_map.clear();
+        ++mutation_version_;
+    }
 }
 
 void horde_map::clear_chunk( const tripoint_om_sm &p )
 {
-    active_monster_map.erase( p );
-    idle_monster_map.erase( p );
-    dormant_monster_map.erase( p );
-    immobile_monster_map.erase( p );
+    std::size_t removed = 0;
+    removed += active_monster_map.erase( p );
+    removed += idle_monster_map.erase( p );
+    removed += dormant_monster_map.erase( p );
+    removed += immobile_monster_map.erase( p );
+    if( removed > 0 ) {
+        ++mutation_version_;
+    }
 }
 
 // horde_map::iterator definitions
@@ -414,6 +459,7 @@ horde_map::iterator horde_map::find( const tripoint_om_ms &loc )
         std::unordered_map<tripoint_abs_ms, horde_entity>::iterator mon_iter =
             submap_iter->second.find( monster_loc );
         if( mon_iter != submap_iter->second.end() ) {
+            ++mutation_version_;
             return iterator( *this, active_monster_map, submap_iter, mon_iter );
         }
     }
@@ -422,6 +468,7 @@ horde_map::iterator horde_map::find( const tripoint_om_ms &loc )
         std::unordered_map<tripoint_abs_ms, horde_entity>::iterator mon_iter =
             submap_iter->second.find( monster_loc );
         if( mon_iter != submap_iter->second.end() ) {
+            ++mutation_version_;
             return iterator( *this, idle_monster_map, submap_iter, mon_iter );
         }
     }
@@ -430,6 +477,7 @@ horde_map::iterator horde_map::find( const tripoint_om_ms &loc )
         std::unordered_map<tripoint_abs_ms, horde_entity>::iterator mon_iter =
             submap_iter->second.find( monster_loc );
         if( mon_iter != submap_iter->second.end() ) {
+            ++mutation_version_;
             return iterator( *this, dormant_monster_map, submap_iter, mon_iter );
         }
     }
@@ -438,6 +486,7 @@ horde_map::iterator horde_map::find( const tripoint_om_ms &loc )
 
 horde_map::iterator horde_map::erase( iterator iter )
 {
+    ++mutation_version_;
     iterator old_iter = iter;
     iter.inner_iter =
         iter.outer_iter->second.erase( iter.inner_iter );
@@ -452,6 +501,7 @@ horde_map::iterator horde_map::erase( iterator iter )
 
 horde_map::node_type horde_map::extract( iterator iter )
 {
+    ++mutation_version_;
     node_type node = iter.outer_iter->second.extract( iter.inner_iter );
     if( iter.outer_iter->second.empty() ) {
         iter.outer_map->erase( iter.outer_iter );

@@ -171,6 +171,7 @@ void overmapbuffer::fix_mongroups( overmap &new_overmap )
         // transformed into spawn points on a submap, the group can then be removed
         if( mg.empty() ) {
             new_overmap.zg.erase( it++ );
+            new_overmap.mark_mongroups_dirty();
             continue;
         }
         // Inside the bounds of the overmap?
@@ -190,6 +191,7 @@ void overmapbuffer::fix_mongroups( overmap &new_overmap )
         overmap &om = get( omp );
         om.spawn_mon_group( mg, 1 );
         new_overmap.zg.erase( it++ );
+        new_overmap.mark_mongroups_dirty();
     }
 }
 
@@ -218,6 +220,7 @@ void overmapbuffer::fix_nemesis( overmap &new_overmap )
         overmap &om = get( omp );
         om.spawn_mon_group( mg, 1 );
         new_overmap.zg.erase( it++ );
+        new_overmap.mark_mongroups_dirty();
     }
 }
 

@@ -256,6 +256,7 @@ void overmap::place_cities()
     const point_abs_omt atlas_origin = project_to<coords::omt>( pos() );
     if( atlas_world ) {
         place_atlas_cities( *this, city_tiles, atlas_origin );
+        mark_city_tiles_dirty();
         if( !cities.empty() ) {
             return;
         }
@@ -285,6 +286,7 @@ void overmap::place_cities()
     }
     if( city_settings.is_megacity ) {
         place_megacity_quads( *this, city_tiles, city_settings );
+        mark_city_tiles_dirty();
         return;
     }
 
@@ -300,6 +302,7 @@ void overmap::place_cities()
     place_overmap_city_seeds( *this, city_tiles, city_settings, city_candidates, cities_to_place,
                               num_cities_on_this_overmap, op_city_size, max_city_size,
                               use_random_cities, atlas_world, atlas_origin );
+    mark_city_tiles_dirty();
 }
 
 namespace
@@ -551,5 +554,6 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
                                       fronts, lane_housing, interiors );
     trim_unbuilt_urban_stubs( *this, origin, streets, overmap_special_placements, city_tiles,
                               settings->default_oter[OVERMAP_DEPTH], mapped_highways, city_streets );
+    mark_city_tiles_dirty();
 }
 

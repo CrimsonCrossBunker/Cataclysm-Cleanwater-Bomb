@@ -626,4 +626,5 @@ void overmap::unserialize( const JsonObject &jsobj )
     }
     release_orphaned_special_metadata();
     migrate_camps( camps_to_place );
+    invalidate_save_caches();
 }

@@ -368,11 +368,13 @@ std::vector<tripoint_om_omt> overmap::place_special(
             tripoint_om_omt pos = project_to<coords::omt>( it->second.rel_pos() );
             if( safe_at_worldgen.find( pos ) != safe_at_worldgen.end() ) {
                 zg.erase( it++ );
+                mark_mongroups_dirty();
             } else {
                 ++it;
             }
         }
     }
 
+    mark_static_meta_dirty();
     return result.omts_used;
 }

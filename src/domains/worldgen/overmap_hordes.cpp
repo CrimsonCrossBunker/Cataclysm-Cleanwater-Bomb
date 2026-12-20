@@ -243,6 +243,7 @@ void overmap::move_nemesis()
 
         if( mg.nemesis_orphaned( world() ) ) {
             it = zg.erase( it );
+            mark_mongroups_dirty();
             continue;
         }
         const Character *const u = world() != nullptr ? world()->primary_avatar() : nullptr;
@@ -295,7 +296,10 @@ void overmap::move_nemesis()
         }
     }
     // and now back into the monster group map.
-    zg.insert( tmpzg.begin(), tmpzg.end() );
+    if( !tmpzg.empty() ) {
+        zg.insert( tmpzg.begin(), tmpzg.end() );
+        mark_mongroups_dirty();
+    }
 
 }
 
@@ -309,6 +313,9 @@ bool overmap::remove_nemesis( const character_id who )
         } else {
             ++it;
         }
+    }
+    if( removed ) {
+        mark_mongroups_dirty();
     }
     return removed;
 }
@@ -351,10 +358,12 @@ void overmap::signal_hordes( const tripoint_abs_ms &p, const int sig_power )
                 const int min_inc_inter = 3; // Min interest increase to already targeted source
                 const int inc_roll = ccb::sim::random::range( world(),  min_inc_inter, calculated_inter );
                 mg.inc_interest( inc_roll );
+                mark_mongroups_dirty();
                 add_msg_debug( debugmode::DF_OVERMAP, "horde inc interest %d dist %d", inc_roll, dist );
             } else { // New signal source
                 mg.set_target( absp.xy() );
                 mg.set_interest( min_capped_inter );
+                mark_mongroups_dirty();
                 add_msg_debug( debugmode::DF_OVERMAP, "horde set interest %d dist %d", min_capped_inter, dist );
             }
         }
@@ -383,6 +392,7 @@ void overmap::signal_nemesis( const tripoint_abs_sm &p_abs_sm, const character_i
             // A player's signal must not redirect another player's pursuer.
             mg.set_target( p_abs_sm.xy() );
             mg.set_nemesis_target( p_abs_sm.xy() );
+            mark_mongroups_dirty();
 
         }
     }

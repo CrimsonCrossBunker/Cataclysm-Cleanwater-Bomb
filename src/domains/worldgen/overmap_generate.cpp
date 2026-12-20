@@ -124,6 +124,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
                         overmap_special_batch &enabled_specials )
 {
     dbg( D_INFO ) << "overmap::generate start…";
+    invalidate_save_caches();
     atlas_road_reservations.clear();
     load_pregenerated_overmap_if_configured();
 
