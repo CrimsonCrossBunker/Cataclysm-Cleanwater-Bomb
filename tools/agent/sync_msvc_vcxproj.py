@@ -56,6 +56,15 @@ LEGACY_INC_LINE = (
     "$(MSBuildThisFileDirectory)..\\src\\legacy_frontends;"
     "%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>"
 )
+LUA_PLATFORM_PREFIX = "src/scripting/lua_platform/"
+LUA_RELEASE_COND = "$(Configuration.StartsWith(Release))"
+LUA_PLATFORM_RELEASE_LINES = (
+    f'      <Optimization Condition="{LUA_RELEASE_COND}">'
+    "MinSpace</Optimization>",
+    f'      <ForcedIncludeFiles Condition="{LUA_RELEASE_COND}" />',
+    f'      <PrecompiledHeader Condition="{LUA_RELEASE_COND}">'
+    "NotUsing</PrecompiledHeader>",
+)
 
 
 def _walk_files(
@@ -220,12 +229,17 @@ def _render_libmz_groups(inv: dict[str, list[str]], nl: str) -> str:
     lines.append("  </ItemGroup>")
     lines.append("  <ItemGroup>")
     for cpp in inv["libmz_cpp"]:
+        extra_lines: list[str] = []
+        if cpp.startswith(LUA_PLATFORM_PREFIX):
+            extra_lines.extend(LUA_PLATFORM_RELEASE_LINES)
         obj_line = _obj_override_line(cpp, dup_stems)
-        if obj_line is None:
+        if obj_line is not None:
+            extra_lines.append(obj_line)
+        if not extra_lines:
             lines.append(f'    <ClCompile Include="{_win_rel(cpp)}" />')
         else:
             lines.append(f'    <ClCompile Include="{_win_rel(cpp)}">')
-            lines.append(obj_line)
+            lines.extend(extra_lines)
             lines.append("    </ClCompile>")
     lines.append("  </ItemGroup>")
     return nl.join(lines)
