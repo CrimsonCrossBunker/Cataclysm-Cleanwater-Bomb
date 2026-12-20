@@ -75,7 +75,7 @@ jobs:
           gpg -d --passphrase "${{ secrets.KEYSTORE_PASSWORD }}" --batch keystore.properties.asc > keystore.properties
           export UPSTREAM_BUILD_NUMBER="$((11581 + ${{ github.run_number }}))"
           chmod +x gradlew
-          ./gradlew -Pj=$((`nproc`+0)) -Pprebuilt_shaders=true bundleExperimentalRelease
+          ./gradlew -Pj=$((`nproc`+0)) -Pprebuilt_shaders=true -Planguages="zh_CN zh_TW" bundleExperimentalRelease
           ccache --show-stats
           mv ./app/build/outputs/bundle/experimentalRelease/*.aab ../ccb-android-bundle-${STEPS_VARS_OUTPUTS_TIMESTAMP}-${{ github.sha }}.aab
         env:

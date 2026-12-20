@@ -44,6 +44,11 @@ if (localProperties.getProperty('localize') != null) {
     localize = localProperties.getProperty("localize").toBoolean()
 }
 
+def languages = getProperty("languages")
+if (localProperties.getProperty('languages') != null) {
+    languages = localProperties.getProperty("languages")
+}
+
 def prebuilt_shaders = getProperty("prebuilt_shaders").toBoolean()
 if (localProperties.getProperty('prebuilt_shaders') != null) {
     prebuilt_shaders = localProperties.getProperty("prebuilt_shaders").toBoolean()
@@ -108,6 +113,7 @@ if (localProperties.getProperty('override_versionCode') != null) {
 
 println("Using [              njobs]: $njobs")
 println("Using [           localize]: $localize")
+println("Using [          languages]: $languages")
 println("Using [   prebuilt_shaders]: $prebuilt_shaders")
 println("Using [   override_version]: $override_version")
 println("Using [version_header_path]: $version_header_path")
@@ -197,13 +203,43 @@ task fetchSdl3Aars {
 task makeLocalization(type: Exec) {
     def args = []
     if (localize) {
-        println("Building with localization")
+        println("Building with localization ($languages)")
+        def langList = (languages ?: 'all').trim()
+        def langTokens = langList.split(/\s+/).findAll { !it.isEmpty() }
+        if (langTokens.isEmpty()) {
+            langTokens = ['all']
+        }
+        def compileScript = '''
+mkdir -p lang/mo
+find lang/mo -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
+if [ "$1" = "all" ]; then
+  shopt -s nullglob
+  pos=( lang/po/*.po )
+  if [ ${#pos[@]} -eq 0 ]; then
+    echo "No .po files in lang/po; skipping localization compile."
+    exit 0
+  fi
+  ./lang/compile_mo.sh all
+else
+  present=()
+  for l in "$@"; do
+    if [ -f "lang/po/${l}.po" ]; then
+      present+=( "$l" )
+    fi
+  done
+  if [ ${#present[@]} -eq 0 ]; then
+    echo "None of requested languages ($*) found in lang/po; skipping localization compile."
+    exit 0
+  fi
+  ./lang/compile_mo.sh "${present[@]}"
+fi
+'''
         switch (OperatingSystem.current()) {
             case OperatingSystem.LINUX:
-                args = ['make', 'localization', 'LANGUAGES=all']
+                args = ['bash', '-c', compileScript, '--'] + langTokens
                 break
             case OperatingSystem.WINDOWS:
-                args = ['sh.exe', 'lang/compile_mo.sh']
+                args = ['sh.exe', '-c', compileScript, '--'] + langTokens
                 break
             default:
                 args = ['echo', 'Building without localization']
@@ -298,6 +334,10 @@ android {
     namespace "com.crimsoncrossbunker.cataclysmcb"
     compileSdkVersion override_compileSdkVersion
     ndkVersion override_ndkVersion
+
+    androidResources {
+        ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!TEST_DATA:!screenshots:!reference:!types:!cache'
+    }
 
     buildFeatures {
         buildConfig true
@@ -447,12 +487,12 @@ android {
             externalNativeBuild {
                 cmake {
                     arguments "-DCMAKE_BUILD_TYPE=Release"
-                    cFlags "-DNDEBUG", "-DRELEASE", "-Os", "-g"
-                    cppFlags "-DNDEBUG", "-DRELEASE", "-Os", "-g"
+                    cFlags "-DNDEBUG", "-DRELEASE", "-Os"
+                    cppFlags "-DNDEBUG", "-DRELEASE", "-Os"
                 }
             }
             ndk {
-                debugSymbolLevel 'SYMBOL_TABLE'
+                debugSymbolLevel 'NONE'
             }
         }
 
