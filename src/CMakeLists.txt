@@ -127,11 +127,12 @@ file(GLOB_RECURSE ccb_activities_sources CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/activities/*.cpp)
 file(GLOB_RECURSE CCB_SCRIPTING_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/*.cpp)
+file(GLOB_RECURSE CCB_SCRIPTING_HEADERS CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/*.h)
 file(GLOB_RECURSE CCB_SESSION_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/session/*.cpp)
 list(REMOVE_ITEM CCB_SESSION_SOURCES ${HEADLESS_MAIN_CPP})
 file(GLOB_RECURSE CCB_HIGHER_MODULAR_HEADERS CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/session/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/*.h)
 file(GLOB_RECURSE CCB_LEGACY_FRONTEND_SOURCES CONFIGURE_DEPENDS
@@ -168,16 +169,12 @@ else()
 endif()
 
 set(CATACLYSM_DDA_SOURCES
-    ${CCB_SCRIPTING_SOURCES}
     ${CCB_SESSION_SOURCES}
     ${CCB_LEGACY_FRONTEND_SOURCES})
 list(APPEND CATACLYSM_DDA_HEADERS ${CCB_HIGHER_MODULAR_HEADERS})
 
 if (MSVC)
-    set(LUA_PLATFORM_MSVC_SOURCES ${CCB_SCRIPTING_SOURCES})
-    list(FILTER LUA_PLATFORM_MSVC_SOURCES INCLUDE REGEX "/scripting/lua_platform/.*\\.cpp$")
     set_source_files_properties(
-        ${LUA_PLATFORM_MSVC_SOURCES}
         ${CMAKE_CURRENT_SOURCE_DIR}/domains/worldgen/mapgen.cpp
         PROPERTIES COMPILE_OPTIONS "/bigobj"
     )
@@ -251,6 +248,26 @@ if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
         "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
 endif ()
 
+add_library(ccb_lua_platform STATIC
+    ${CCB_SCRIPTING_SOURCES}
+    ${CCB_SCRIPTING_HEADERS})
+add_dependencies(ccb_lua_platform builtin_mod_manifest get_version)
+target_include_directories(ccb_lua_platform PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(ccb_lua_platform PUBLIC third-party ccb_sim)
+configure_lua_platform(ccb_lua_platform)
+if (MSVC)
+    target_compile_options(ccb_lua_platform PRIVATE
+        /bigobj
+        $<$<CONFIG:Release,MinSizeRel>:/O1>)
+else ()
+    target_compile_options(ccb_lua_platform PRIVATE
+        $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Os>)
+endif ()
+if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
+    target_precompile_headers(ccb_lua_platform PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/lua-platform-pch.hpp>")
+endif ()
+
 # Build tiles version if requested
 if (TILES)
     add_library(
@@ -261,7 +278,7 @@ if (TILES)
     target_include_directories(cataclysm-tiles-common PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
     target_include_directories(cataclysm-tiles-common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
-    target_link_libraries(cataclysm-tiles-common PUBLIC third-party ccb_sim)
+    target_link_libraries(cataclysm-tiles-common PUBLIC third-party ccb_lua_platform ccb_sim)
     configure_lua_platform(cataclysm-tiles-common)
 
     if (TARGET cata_tracy)
@@ -489,16 +506,14 @@ if (NOT TILES)
     add_executable(ccb_headless
         ${HEADLESS_MAIN_CPP}
         ${MESSAGES_CPP}
-        ${CCB_SCRIPTING_SOURCES}
         ${CCB_SESSION_SOURCES})
 else()
     add_executable(ccb_headless EXCLUDE_FROM_ALL
         ${HEADLESS_MAIN_CPP}
         ${MESSAGES_CPP}
-        ${CCB_SCRIPTING_SOURCES}
         ${CCB_SESSION_SOURCES})
 endif()
-target_link_libraries(ccb_headless PRIVATE third-party ccb_sim)
+target_link_libraries(ccb_headless PRIVATE third-party ccb_lua_platform ccb_sim)
 if (CATA_PCH AND NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")
     target_precompile_headers(ccb_headless PRIVATE
         "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/pch/main-pch.hpp>")
