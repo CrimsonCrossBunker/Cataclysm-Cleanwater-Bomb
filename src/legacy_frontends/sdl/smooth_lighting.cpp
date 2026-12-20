@@ -753,34 +753,6 @@ const char *to_string( const lit_failure f )
     return "unknown";
 }
 
-bool failure_policy::fail( const lit_failure f )
-{
-    if( f == lit_failure::upload && ++upload_streak_ < upload_retries ) {
-        return false;
-    }
-    latched_ = f;
-    return true;
-}
-
-void failure_policy::succeed()
-{
-    upload_streak_ = 0;
-}
-
-void failure_policy::rebuilt( const uint32_t generation )
-{
-    if( generation != generation_ ) {
-        generation_ = generation;
-        reset();
-    }
-}
-
-void failure_policy::reset()
-{
-    latched_.reset();
-    upload_streak_ = 0;
-}
-
 const char *to_string( const lighting_status s )
 {
     switch( s ) {

@@ -321,12 +321,28 @@ class failure_policy
         // consecutive frames an upload may fail before it latches
         static constexpr int upload_retries = 3;
         // record a failure; true when this one latched
-        bool fail( lit_failure f );
+        bool fail( const lit_failure f ) {
+            if( f == lit_failure::upload && ++upload_streak_ < upload_retries ) {
+                return false;
+            }
+            latched_ = f;
+            return true;
+        }
         // a frame drew lit
-        void succeed();
+        void succeed() {
+            upload_streak_ = 0;
+        }
         // resources now carry `generation`; a new one clears a latch
-        void rebuilt( uint32_t generation );
-        void reset();
+        void rebuilt( const uint32_t generation ) {
+            if( generation != generation_ ) {
+                generation_ = generation;
+                reset();
+            }
+        }
+        void reset() {
+            latched_.reset();
+            upload_streak_ = 0;
+        }
         bool latched() const {
             return latched_.has_value();
         }

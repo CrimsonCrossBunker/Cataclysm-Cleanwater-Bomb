@@ -303,10 +303,16 @@ return tostring(ctrl.ok and ctrl.value)
             st = bc.client.call_tool("ccb_status", {})
             if st.get("ui_stack_depth", 1) > 1:
                 bc.client.call_tool("ccb_send_keys", {"keys": ["ESCAPE", "n", "ESCAPE"], "wait_ms": 5000})
-            if leg % 30 == 29:
+            if leg % 10 == 9:
                 bc.client.call_tool("ccb_debug_action", {"action": "quicksave"})
                 quicksaves += 1
             cur_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        if quicksaves == 0:
+            bc.client.call_tool("ccb_debug_action", {"action": "quicksave"})
+            quicksaves += 1
+            bc.client.call_tool("ccb_send_keys", {"keys": [".", "."], "wait_ms": 5000})
+            bc.client.call_tool("ccb_debug_action", {"action": "quicksave"})
+            quicksaves += 1
         turns_end = bc.client.call_tool("ccb_status", {})["turn"]
         end_pos = cur_pos
     finally:

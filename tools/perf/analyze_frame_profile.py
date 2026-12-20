@@ -153,7 +153,14 @@ def summarize_frames(rows: Sequence[FrameRow], top_n: int = 10) -> Dict[str, obj
             "draw_cache_rebuild_frames": 0,
             "draw_cache_rebuild_ratio": 0.0,
             "phases": {
-                p: {"avg_ms": 0.0, "p95_ms": 0.0, "max_ms": 0.0, "total_ms": 0.0}
+                p: {
+                    "avg_ms": 0.0,
+                    "p50_ms": 0.0,
+                    "p95_ms": 0.0,
+                    "p99_ms": 0.0,
+                    "max_ms": 0.0,
+                    "total_ms": 0.0,
+                }
                 for p in PHASES
             },
             "dominant_counts": {},
@@ -199,7 +206,9 @@ def summarize_frames(rows: Sequence[FrameRow], top_n: int = 10) -> Dict[str, obj
         vals = sorted(r.phases_ms[p] for r in rows)
         phases_summary[p] = {
             "avg_ms": sum(vals) / n,
+            "p50_ms": percentile_sorted(vals, 0.50),
             "p95_ms": percentile_sorted(vals, 0.95),
+            "p99_ms": percentile_sorted(vals, 0.99),
             "max_ms": vals[-1],
             "total_ms": sum(vals),
         }

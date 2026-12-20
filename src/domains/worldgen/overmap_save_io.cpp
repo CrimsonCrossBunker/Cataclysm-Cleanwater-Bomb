@@ -13,8 +13,12 @@
 
 #include <zstd/common/xxhash.h>
 
+#include "domains/camp/basecamp.h"
+#include "domains/npc/npc.h"
 #include "domains/savegame/async_save_writer.h"
 #include "domains/systems/debug.h"
+#include "domains/systems/json.h"
+#include "domains/worldgen/regional_settings.h"
 #include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
 
@@ -222,6 +226,96 @@ bool load_pending_or_read_file( ccb::domains::savegame::async_save_writer *const
 }
 
 } // namespace
+
+void overmap::serialize_dynamic_signature_to_string( std::string &out ) const
+{
+    out.clear();
+    out.reserve( 4096U );
+    JsonOut json( out, false );
+    json.start_object();
+    json.member( "region_id", settings->id );
+    json.member( "cities" );
+    json.start_array();
+    for( const city &i : cities ) {
+        json.start_object();
+        json.member( "name", i.name );
+        json.member( "id", i.id );
+        json.member( "database_id", i.database_id );
+        json.member( "pos_om", i.pos_om );
+        json.member( "pos", i.pos );
+        json.member( "population", i.population );
+        json.member( "size", i.size );
+        json.end_object();
+    }
+    json.end_array();
+    json.member( "rivers" );
+    json.start_array();
+    for( const overmap_river_node &i : rivers ) {
+        json.start_object();
+        json.member( "entry", i.river_start );
+        json.member( "exit", i.river_end );
+        json.member( "size", i.size );
+        if( !i.control_p1.is_invalid() ) {
+            json.member( "control1", i.control_p1 );
+        }
+        if( !i.control_p2.is_invalid() ) {
+            json.member( "control2", i.control_p2 );
+        }
+        json.end_object();
+    }
+    json.end_array();
+    json.member( "highway_connections", highway_connections );
+    json.member( "connections_out", connections_out );
+    json.member( "radios" );
+    json.start_array();
+    for( const radio_tower &i : radios ) {
+        json.start_object();
+        json.member( "x", i.pos.x() );
+        json.member( "y", i.pos.y() );
+        json.member( "strength", i.strength );
+        json.member( "type", radio_type_names[i.type] );
+        json.member( "message", i.message );
+        json.member( "frequency", i.frequency );
+        json.end_object();
+    }
+    json.end_array();
+    json.member( "tracked_vehicles" );
+    json.start_array();
+    for( const auto &i : vehicles ) {
+        json.start_object();
+        json.member( "id", i.first );
+        json.member( "name", i.second.name );
+        json.member( "x", i.second.p.x() );
+        json.member( "y", i.second.p.y() );
+        json.end_object();
+    }
+    json.end_array();
+    json.member( "scent_traces" );
+    json.start_array();
+    for( const auto &scent : scents ) {
+        json.start_object();
+        json.member( "pos", scent.first );
+        json.member( "time", scent.second.creation_time );
+        json.member( "strength", scent.second.initial_strength );
+        json.end_object();
+    }
+    json.end_array();
+    json.member( "npcs" );
+    json.start_array();
+    for( const auto &i : npcs ) {
+        if( !i->is_mp_player_proxy() ) {
+            json.write( *i );
+        }
+    }
+    json.end_array();
+    json.member( "camps" );
+    json.start_array();
+    for( const auto &i : camps ) {
+        json.write( i.second );
+    }
+    json.end_array();
+    json.end_object();
+}
 
 void overmap::open( overmap_special_batch &enabled_specials )
 {

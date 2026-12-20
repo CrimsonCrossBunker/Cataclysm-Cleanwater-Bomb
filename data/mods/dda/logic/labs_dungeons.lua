@@ -432,12 +432,12 @@ hooks.define {
 
 -- Recurring Refugee Center / Caravan / Ancilla / Theresa / Ambient / Labyrinth hooks
 local function can_rc_add(actor, timer_var, denom)
-    return helpers.near_om_loc(actor, "evac_center_13", 30)
-        and not helpers.near_om_loc(actor, "evac_center_13", 2)
+    return helpers.var_str(actor, "mission_flag_FMShopkeep_Mission1") == "yes"
         and not services.gameplay.environment.is_night()
-        and helpers.prob(1, denom)
-        and helpers.var_str(actor, "mission_flag_FMShopkeep_Mission1") == "yes"
         and helpers.time_since(helpers.var_num(actor, timer_var), 1) >= (denom == 15 and 259200 or 86400)
+        and helpers.near_om_loc(actor, "evac_center_13", 30)
+        and not helpers.near_om_loc(actor, "evac_center_13", 2)
+        and helpers.prob(1, denom)
 end
 
 local function can_rc_remove(actor, timer_var, global_flag)
@@ -562,7 +562,8 @@ hooks.define {
 
 local function can_reroll_mercs(p)
     local actor = helpers.resolve_actor(p)
-    return not helpers.near_om_loc(actor, "robofachq_subcc_a2", 1) and helpers.global_num("ancilla_bar_exists") == 1
+    return helpers.global_num("ancilla_bar_exists") == 1
+        and not helpers.near_om_loc(actor, "robofachq_subcc_a2", 1)
 end
 
 hooks.define {

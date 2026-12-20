@@ -279,6 +279,7 @@ def _capture_scene_set(
     out_dir: Path,
     fixture_dir: Path | None,
     world_name: str,
+    seed: int = 424242,
 ) -> dict[str, Any]:
     bench_dir = worktree / "tools/perf/bench"
     if str(bench_dir) not in sys.path:
@@ -298,6 +299,7 @@ def _capture_scene_set(
     base_opts["SMOOTH_CAMERA"] = "false"
     base_opts["SMOOTH_ENTITIES"] = "false"
     base_opts["SMOOTH_ZOOM"] = "false"
+    base_opts["PIXEL_MINIMAP_BLINK"] = "0"
     base_opts["AUTOSAVE"] = "false"
 
     cases = [
@@ -316,7 +318,11 @@ def _capture_scene_set(
         bc = common.BenchClient(worktree, binary, slow_ms=0.0, client_name="ccb-screenshot-diff")
         png_path = (out_dir / f"{case_name}.png").resolve()
         try:
-            bc.launch_and_connect(ud, world=world_name, extra_args=["--world", world_name])
+            bc.launch_and_connect(
+                ud,
+                world=world_name,
+                extra_args=["--world", world_name, "--seed", str(seed)],
+            )
             bc.enter_loaded_world()
             bc.client.call_tool("ccb_debug_action", {"action": "clear_monsters", "radius": 60})
             bc.client.call_tool("ccb_debug_action", {"action": "heal_all"})
@@ -395,6 +401,7 @@ def main(argv: list[str] | None = None) -> int:
     cap.add_argument("--out-dir", type=Path, required=True)
     cap.add_argument("--fixture-dir", type=Path, default=None)
     cap.add_argument("--world", default="Longtown")
+    cap.add_argument("--seed", type=int, default=424242)
 
     cmp_p = sub.add_parser("compare", help="Compare two directories of PNG screenshots.")
     cmp_p.add_argument("baseline_dir", type=Path)
@@ -412,6 +419,7 @@ def main(argv: list[str] | None = None) -> int:
             args.out_dir.resolve(),
             args.fixture_dir.resolve() if args.fixture_dir else None,
             args.world,
+            seed=args.seed,
         )
         print(json.dumps(manifest, indent=2))
         return 0
