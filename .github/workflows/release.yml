@@ -183,7 +183,19 @@ jobs:
       with:
         persist-credentials: false
 
+    - name: Reuse shader artifacts when inputs are unchanged
+      id: shader-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          data/shaders/*.spv
+          data/shaders/*.dxil
+          data/shaders/*.msl
+          data/shaders/build-*.stamp
+        key: sdl3-shaders-release-v1-${{ runner.os }}-${{ hashFiles('data/shaders/*.frag', 'data/shaders/*.vert', 'data/shaders/*.glsl', 'tools/build_shaders.py') }}
+
     - name: install glslang
+      if: ${{ steps.shader-cache.outputs.cache-hit != 'true' }}
       timeout-minutes: 10
       shell: bash
       run: |
@@ -193,6 +205,7 @@ jobs:
           sudo apt-get "${apt_options[@]}" install -y glslang-tools
 
     - name: setup SDL3 (for shadercross link)
+      if: ${{ steps.shader-cache.outputs.cache-hit != 'true' }}
       id: sdl
       uses: libsdl-org/setup-sdl@afd98199e97f9c2aa739474be7e0886d149a5e47 # main
       with:
@@ -201,6 +214,7 @@ jobs:
         install-linux-dependencies: true
 
     - name: build SDL_shadercross
+      if: ${{ steps.shader-cache.outputs.cache-hit != 'true' }}
       run: |
           git clone --recursive https://github.com/libsdl-org/SDL_shadercross.git /tmp/SDL_shadercross
           cd /tmp/SDL_shadercross
@@ -232,6 +246,7 @@ jobs:
           sudo cmake --install build
 
     - name: compile shaders for all backends
+      if: ${{ steps.shader-cache.outputs.cache-hit != 'true' }}
       env:
         # shadercross dynamically links against SDL3 (built by setup-sdl) and
         # against the prebuilt DXC libdxcompiler.so under the SDL_shadercross
@@ -270,6 +285,7 @@ jobs:
         include:
           - name: Windows Tiles x64 MSVC
             artifact: windows-with-graphics-x64
+            sounds_artifact: windows-with-graphics-and-sounds-x64
             arch: x64
             os: windows-2022
             ext: zip
@@ -277,15 +293,6 @@ jobs:
             tiles: 1
             sdl3: 1
             sound: 0
-          - name: Windows Tiles Sounds x64 MSVC
-            artifact: windows-with-graphics-and-sounds-x64
-            arch: x64
-            os: windows-2022
-            ext: zip
-            content: application/zip
-            tiles: 1
-            sdl3: 1
-            sound: 1
           - name: Linux Tiles x64
             os: ubuntu-24.04
             android: none
@@ -294,16 +301,7 @@ jobs:
             sdl3: 1
             sound: 0
             artifact: linux-with-graphics-x64
-            ext: tar.gz
-            content: application/gzip
-          - name: Linux Tiles Sounds x64
-            os: ubuntu-24.04
-            android: none
-            libbacktrace: 1
-            tiles: 1
-            sdl3: 1
-            sound: 1
-            artifact: linux-with-graphics-and-sounds-x64
+            sounds_artifact: linux-with-graphics-and-sounds-x64
             ext: tar.gz
             content: application/gzip
           - name: macOS Tiles Universal Binary (x64 and arm64)
@@ -328,7 +326,7 @@ jobs:
       actions: read
       contents: write
     env:
-        ZSTD_CLEVEL: 17
+        ZSTD_CLEVEL: 3
         CATA_ENABLE_LUA_PLATFORM: 1
         RELEASE_LANGUAGES: "zh_CN zh_TW"
     steps:
@@ -340,11 +338,6 @@ jobs:
         with:
           fetch-tags: true
           persist-credentials: false
-      - name: Get soundpack
-        if: matrix.sound == 1
-        run: |
-          git clone --depth=1 --shallow-submodules --recurse-submodules https://github.com/Fris0uman/CDDA-Soundpacks '${{ github.workspace }}/CDDA-Soundpacks'
-          mv '${{ github.workspace }}/CDDA-Soundpacks/sound/CC-Sounds' '${{ github.workspace }}/data/sound'
       - name: Fetch tileset artifact into build
         if: matrix.tiles == 1
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -485,6 +478,53 @@ jobs:
           vcpkg install --triplet x64-windows-static --host-triplet x64-windows-static `
             --x-install-root="$env:GITHUB_WORKSPACE\msvc-full-features\vcpkg_installed\x64-windows-static" `
             --x-feature=sdl3 --clean-after-build
+      - name: Use GNU tar to enable zstd for actions/cache (windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          echo "Adding GNU tar to PATH"
+          echo C:\Program Files\Git\usr\bin>>"%GITHUB_PATH%"
+      - name: Download ccache (windows)
+        if: runner.os == 'Windows'
+        uses: robinraju/release-downloader@28fc21f50d76778e7023361aa1f863e717d3d56f # v1.13
+        with:
+          repository: 'ccache/ccache'
+          tag: 'v4.6.1'
+          fileName: 'ccache-4.6.1-windows-x86_64.zip'
+      - name: Install ccache (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath ccache-4.6.1-windows-x86_64.zip -DestinationPath . -Force
+          Copy-Item -LiteralPath ccache-4.6.1-windows-x86_64/ccache.exe -Destination ccache-4.6.1-windows-x86_64/cl.exe
+          Copy-Item -LiteralPath ccache-4.6.1-windows-x86_64/ccache.exe -Destination ccache-4.6.1-windows-x86_64/clang-cl.exe
+          Move-Item -LiteralPath ccache-4.6.1-windows-x86_64 -Destination "${{ github.workspace }}\ccache"
+          Remove-Item -LiteralPath ccache-4.6.1-windows-x86_64.zip -Force
+      - name: Get ccache vars (windows)
+        id: win-ccache-vars
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "ccache-path=$(echo "$APPDATA\\ccache")" >> $GITHUB_OUTPUT
+      - name: Restore ccache (windows)
+        id: win-ccache
+        if: runner.os == 'Windows'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.win-ccache-vars.outputs.ccache-path }}
+          key: ccache-release-Windows-msvc--${{ github.sha }}
+          restore-keys: |
+            ccache-release-Windows-msvc--
+            ccache-master-Windows-msvc--
+      - name: Configure ccache (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          CCACHE_HARDLINK: true
+        run: |
+          & "${{ github.workspace }}\ccache\ccache.exe" -M 10G
+          & "${{ github.workspace }}\ccache\ccache.exe" -s -v
+          & "${{ github.workspace }}\ccache\ccache.exe" -z
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux' && matrix.android == 'none'
         timeout-minutes: 10
@@ -532,34 +572,124 @@ jobs:
           mkdir -p lang/mo
           find lang/mo -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
           lang/compile_mo.sh ${BUNDLED_LANGUAGES}
+      - name: Cache libbacktrace
+        id: libbacktrace-cache
+        if: matrix.libbacktrace == 1
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/libbacktrace-prefix
+          key: libbacktrace-ubuntu2404-14818b7783eeb9a56c3f0fca78cefd3143f8c5f6
       - name: Build libbacktrace
+        if: matrix.libbacktrace == 1 && steps.libbacktrace-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/ianlancetaylor/libbacktrace.git /tmp/libbacktrace-src
+          cd /tmp/libbacktrace-src
+          git checkout 14818b7783eeb9a56c3f0fca78cefd3143f8c5f6
+          ./configure --prefix=/tmp/libbacktrace-prefix
+          make -j$((`nproc`+0))
+          make install
+          cp LICENSE /tmp/libbacktrace-prefix/LICENSE-libbacktrace.txt
+      - name: Install libbacktrace
         if: matrix.libbacktrace == 1
         run: |
-          git clone https://github.com/ianlancetaylor/libbacktrace.git
-          cd libbacktrace
-          git checkout 14818b7783eeb9a56c3f0fca78cefd3143f8c5f6
-          ./configure
-          make -j$((`nproc`+0))
-          cp LICENSE ${{ github.workspace }}/LICENSE-libbacktrace.txt
-          sudo make install
+          cp /tmp/libbacktrace-prefix/LICENSE-libbacktrace.txt ${{ github.workspace }}/LICENSE-libbacktrace.txt
+          sudo cp -a /tmp/libbacktrace-prefix/include/. /usr/local/include/
+          sudo cp -a /tmp/libbacktrace-prefix/lib/. /usr/local/lib/
+          sudo ldconfig
+      - name: Restore ccache (linux)
+        id: linux-ccache
+        if: runner.os == 'Linux' && matrix.android == 'none'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-release-linux-clang18-sdl3--${{ github.sha }}
+          restore-keys: |
+            ccache-release-linux-clang18-sdl3--
       - name: Build CDDA (linux)
         if: runner.os == 'Linux' && matrix.android == 'none'
+        env:
+          CCACHE_MAXSIZE: 4G
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_HARDLINK: true
+          CCACHE_NOCOMPRESS: true
         run: |
+          ccache --zero-stats
+          ccache -M 4G
           if [ "${{ matrix.sdl3 }}" = "1" ]; then
             export PKG_CONFIG_PATH="$RUNNER_WORKSPACE/sdl3_prefix/lib/pkgconfig:$RUNNER_WORKSPACE/sdl3_prefix/lib/x86_64-linux-gnu/pkgconfig"
             export LD_LIBRARY_PATH="$RUNNER_WORKSPACE/sdl3_prefix/lib:$RUNNER_WORKSPACE/sdl3_prefix/lib/x86_64-linux-gnu"
           fi
-          make COMPILER=clang++-18 -j$((`nproc`+0)) TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} SDL3=${{ matrix.sdl3 == 1 && '1' || '0' }} RELEASE=1 LOCALIZE=1 LANGUAGES="${BUNDLED_LANGUAGES}" BACKTRACE=1 LIBBACKTRACE=${{ matrix.libbacktrace }} WARN_STALE_DATA=1 PCH=0 bindist
+          make COMPILER=clang++-18 -j$((`nproc`+0)) CCACHE=1 TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} SDL3=${{ matrix.sdl3 == 1 && '1' || '0' }} RELEASE=1 LOCALIZE=1 LANGUAGES="${BUNDLED_LANGUAGES}" BACKTRACE=1 LIBBACKTRACE=${{ matrix.libbacktrace }} WARN_STALE_DATA=1 PCH=0 bindist
+          ccache --show-stats
           mv cataclysmdda-0.J.tar.gz ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.tar.gz
+      - name: Trim ccache (linux)
+        id: trim-linux-ccache
+        if: ${{ always() && !cancelled() && runner.os == 'Linux' && matrix.android == 'none' && steps.linux-ccache.outcome == 'success' }}
+        run: |
+          ccache -M 4G
+          ccache -c
+          ccache --show-stats
+      - name: Save ccache (linux)
+        if: ${{ always() && !cancelled() && runner.os == 'Linux' && matrix.android == 'none' && steps.trim-linux-ccache.outcome == 'success' && steps.linux-ccache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.linux-ccache.outputs.cache-primary-key }}
+      - name: Package CDDA sounds (linux)
+        if: runner.os == 'Linux' && matrix.android == 'none' && matrix.sounds_artifact != ''
+        env:
+          NEEDS_RELEASE_OUTPUTS_TIMESTAMP: ${{ needs.release.outputs.timestamp }}
+          RELEASE_CHANNEL: ${{ needs.release.outputs.channel }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          git clone --depth=1 --shallow-submodules --recurse-submodules https://github.com/Fris0uman/CDDA-Soundpacks '${{ github.workspace }}/CDDA-Soundpacks'
+          mkdir -p bindist/data/sound
+          mv '${{ github.workspace }}/CDDA-Soundpacks/sound/CC-Sounds' bindist/data/sound/
+          cat >bindist/VERSION.txt <<EOL
+          build type: ${{ matrix.sounds_artifact }}
+          build number: ${NEEDS_RELEASE_OUTPUTS_TIMESTAMP}
+          release channel: ${RELEASE_CHANNEL}
+          release tag: ${RELEASE_TAG}
+          lua api: 1
+          commit sha: ${{ github.sha }}
+          commit url: https://github.com/${{ github.repository }}/commit/${{ github.sha }}
+          EOL
+          base_archive="ccb-${{ matrix.artifact }}-${NEEDS_RELEASE_OUTPUTS_TIMESTAMP}.tar.gz"
+          top_dir="$(tar -tzf "$base_archive" | awk -F/ 'NR == 1 { print $1 }')"
+          if [ -z "$top_dir" ] || [ -e "$top_dir" ]; then
+            echo "::error::Invalid archive top directory '$top_dir' from $base_archive"
+            exit 1
+          fi
+          mv bindist "$top_dir"
+          tar -czf "ccb-${{ matrix.sounds_artifact }}-${NEEDS_RELEASE_OUTPUTS_TIMESTAMP}.tar.gz" "$top_dir"
       - name: Build CDDA (windows msvc, SDL3)
         if: runner.os == 'Windows' && matrix.sdl3 == 1
         shell: pwsh
         env:
           BACKTRACE: 1
+          CCACHE_HARDLINK: true
+          CDDA_CCACHE_PATH: ${{ github.workspace }}\ccache\
           CDDA_RELEASE_BUILD: 1
+          CDDA_USE_CCACHE: true
           VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}\.github\vcpkg_triplets
         run: |
           msbuild -m -p:Configuration=Release -p:Platform=${{ matrix.arch }} -p:UseSDL3=true -p:VcpkgManifestInstall=false "-target:Cataclysm-vcpkg-static;zzip" msvc-full-features\Cataclysm-vcpkg-static.sln
+      - name: Trim ccache (windows)
+        id: trim-win-ccache
+        if: ${{ always() && !cancelled() && runner.os == 'Windows' && matrix.sdl3 == 1 && steps.win-ccache.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          & "${{ github.workspace }}\ccache\ccache.exe" -s -v
+          & "${{ github.workspace }}\ccache\ccache.exe" -M 10G
+          & "${{ github.workspace }}\ccache\ccache.exe" -c
+          & "${{ github.workspace }}\ccache\ccache.exe" -s -v
+      - name: Save ccache (windows)
+        if: ${{ always() && !cancelled() && runner.os == 'Windows' && matrix.sdl3 == 1 && steps.trim-win-ccache.outcome == 'success' && steps.win-ccache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.win-ccache-vars.outputs.ccache-path }}
+          key: ${{ steps.win-ccache.outputs.cache-primary-key }}
       - name: Build Windows co-op runtime
         if: runner.os == 'Windows' && matrix.sdl3 == 1
         run: python build-scripts/build-coop-runtime.py --target x86_64-pc-windows-msvc --target-dir coop-rust --library-dir .
@@ -569,18 +699,56 @@ jobs:
         run: |
           .\build-scripts\windist.ps1
           mv cataclysmdda-0.J.zip ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.zip
+      - name: Package CDDA sounds (windows msvc, SDL3)
+        if: runner.os == 'Windows' && matrix.sdl3 == 1 && matrix.sounds_artifact != ''
+        shell: pwsh
+        env:
+          NEEDS_RELEASE_OUTPUTS_TIMESTAMP: ${{ needs.release.outputs.timestamp }}
+          RELEASE_CHANNEL: ${{ needs.release.outputs.channel }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
+        run: |
+          git clone --depth=1 --shallow-submodules --recurse-submodules https://github.com/Fris0uman/CDDA-Soundpacks "${{ github.workspace }}\CDDA-Soundpacks"
+          New-Item -ItemType Directory -Force -Path bindist/data/sound | Out-Null
+          Move-Item -LiteralPath "${{ github.workspace }}\CDDA-Soundpacks\sound\CC-Sounds" -Destination bindist/data/sound/
+          @"
+          build type: ${{ matrix.sounds_artifact }}
+          build number: $env:NEEDS_RELEASE_OUTPUTS_TIMESTAMP
+          release channel: $env:RELEASE_CHANNEL
+          release tag: $env:RELEASE_TAG
+          lua api: 1
+          commit sha: ${{ github.sha }}
+          commit url: https://github.com/${{ github.repository }}/commit/${{ github.sha }}
+          "@ | Set-Content -Path bindist/VERSION.txt
+          Compress-Archive -Force -Path bindist/* -DestinationPath "ccb-${{ matrix.sounds_artifact }}-$env:NEEDS_RELEASE_OUTPUTS_TIMESTAMP.zip"
       - name: Install Rust targets for the universal macOS co-op runtime
         if: runner.os == 'macOS'
         run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - name: Restore ccache (mac)
+        id: macos-ccache
+        if: runner.os == 'macOS' && matrix.sdl3 == 1
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /Users/runner/Library/Caches/ccache
+          key: ccache-release-macos-universal-sdl3--${{ github.sha }}
+          restore-keys: |
+            ccache-release-macos-universal-sdl3--
+            ccache-master-macos-llvm-17-sdl3--
       - name: Build CDDA (osx, SDL3)
         if: runner.os == 'macOS' && matrix.sdl3 == 1
         env:
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_HARDLINK: true
+          CCACHE_MAXSIZE: 4G
+          CCACHE_NOCOMPRESS: true
           PKG_CONFIG_PATH: ${{ github.workspace }}/../sdl3_prefix/lib/pkgconfig:/opt/local/lib/pkgconfig
           # The MacPorts codecs live in /opt/local/lib; dylibbundler needs it
           # so the mpg123 (and friends) dylibs get pulled into the bundle.
           DYLIBBUNDLER_SEARCH_PATHS: ${{ github.workspace }}/../sdl3_prefix/lib /opt/local/lib
         run: |
-          make -j3 TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} SDL3=1 RELEASE=1 LOCALIZE=1 LANGUAGES="${BUNDLED_LANGUAGES}" BACKTRACE=0 PCH=0 USE_HOME_DIR=1 UNIVERSAL_BINARY=1 WARN_STALE_DATA=1 dmgdist
+          ccache --zero-stats
+          ccache -M 4G
+          make -j3 CCACHE=1 TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} SDL3=1 RELEASE=1 LOCALIZE=1 LANGUAGES="${BUNDLED_LANGUAGES}" BACKTRACE=0 PCH=0 USE_HOME_DIR=1 UNIVERSAL_BINARY=1 WARN_STALE_DATA=1 dmgdist
+          ccache --show-stats
           # LGPL gate: mpg123 must ship as a standalone dylib in the bundle so
           # it stays user-replaceable. Empty match means dylibbundler did not
           # bundle it and the build must fail rather than ship a violation.
@@ -589,6 +757,19 @@ jobs:
               exit 1
           fi
           mv Cataclysm.dmg ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.dmg
+      - name: Trim ccache (mac)
+        id: trim-macos-ccache
+        if: ${{ always() && !cancelled() && runner.os == 'macOS' && matrix.sdl3 == 1 && steps.macos-ccache.outcome == 'success' }}
+        run: |
+          ccache -M 4G
+          ccache -c
+          ccache --show-stats
+      - name: Save ccache (mac)
+        if: ${{ always() && !cancelled() && runner.os == 'macOS' && matrix.sdl3 == 1 && steps.trim-macos-ccache.outcome == 'success' && steps.macos-ccache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /Users/runner/Library/Caches/ccache
+          key: ${{ steps.macos-ccache.outputs.cache-primary-key }}
       - name: Set up JDK (android)
         if: runner.os == 'Linux' && matrix.android != 'none'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -604,10 +785,26 @@ jobs:
                        -o Acquire::https::Timeout=30)
           sudo apt-get "${apt_options[@]}" update --error-on=any
           sudo apt-get "${apt_options[@]}" install -y gettext ccache
+      - name: Restore ccache (android)
+        id: android-ccache
+        if: runner.os == 'Linux' && matrix.android != 'none'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-release-android-${{ matrix.android }}--${{ github.sha }}
+          restore-keys: |
+            ccache-release-android-${{ matrix.android }}--
       - name: Build CDDA (android)
         if: runner.os == 'Linux' && matrix.android != 'none'
         working-directory: ./android
+        env:
+          CCACHE_MAXSIZE: 4G
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_HARDLINK: true
+          CCACHE_NOCOMPRESS: true
         run: |
+          ccache --zero-stats
+          ccache -M 4G
           echo "${{ secrets.KEYSTORE }}" > release.keystore.asc   
           gpg -d --passphrase "${{ secrets.KEYSTORE_PASSWORD }}" --batch release.keystore.asc > app/release.keystore 
           echo "${{ secrets.KEYSTORE_PROPERTIES }}" > keystore.properties.asc   
@@ -619,5 +816,24 @@ jobs:
                ./gradlew -Pj=$((`nproc`+0)) -Pabi_arm_32=false -Pprebuilt_shaders=true -Planguages="${BUNDLED_LANGUAGES}" assembleExperimentalRelease
                mv ./app/build/outputs/apk/experimental/release/*.apk ../ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.apk
           fi
-      - run: |
+          ccache --show-stats
+      - name: Trim ccache (android)
+        id: trim-android-ccache
+        if: ${{ always() && !cancelled() && runner.os == 'Linux' && matrix.android != 'none' && steps.android-ccache.outcome == 'success' }}
+        run: |
+          ccache -M 4G
+          ccache -c
+          ccache --show-stats
+      - name: Save ccache (android)
+        if: ${{ always() && !cancelled() && runner.os == 'Linux' && matrix.android != 'none' && steps.trim-android-ccache.outcome == 'success' && steps.android-ccache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.android-ccache.outputs.cache-primary-key }}
+      - name: Upload release asset
+        run: |
           gh release upload '${{ needs.release.outputs.tag_name }}' ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.${{ matrix.ext }}
+      - name: Upload soundpack release asset
+        if: matrix.sounds_artifact != ''
+        run: |
+          gh release upload '${{ needs.release.outputs.tag_name }}' ccb-${{ matrix.sounds_artifact }}-${{ needs.release.outputs.timestamp }}.${{ matrix.ext }}
