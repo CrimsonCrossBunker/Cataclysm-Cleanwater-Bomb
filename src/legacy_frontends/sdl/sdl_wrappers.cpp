@@ -146,7 +146,7 @@ SDL_Texture_Ptr CreateTextureFromSurface( const SDL_Renderer_Ptr &renderer,
 std::shared_ptr<SDL_Texture> make_gated_texture( SDL_Texture *raw, gpu_handle_graveyard::gate g )
 {
     return std::shared_ptr<SDL_Texture>( raw,
-                                         [g = std::move( g )]( SDL_Texture * t ) {
+    [g = std::move( g )]( SDL_Texture * t ) {
         if( t && ( !g || !g->load() ) ) {
             SDL_Texture_deleter{}( t );
         }

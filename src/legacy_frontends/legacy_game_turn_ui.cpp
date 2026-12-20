@@ -52,9 +52,9 @@
 #include "domains/systems/translations.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/worldgen/weather.h"
+#include "legacy_frontends/turn_timing.h"
 #if defined(TILES)
     #include "legacy_frontends/sdl/frame_clock.h"
-    #include "legacy_frontends/sdl/frame_profiler.h"
 #endif
 
 static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );
@@ -64,45 +64,8 @@ static const efftype_id effect_sleep( "sleep" );
 namespace
 {
 
-#if defined(TILES)
-struct scoped_sim_turn_phase {
-    explicit scoped_sim_turn_phase( ccb::sim::WorldRuntime &rt )
-        : rt_( rt ), prof_( ccb::frame_profiler::frame_phase::sim_turn ) {}
-    ~scoped_sim_turn_phase() {
-        auto &ts = rt_.transient_state();
-        if( ts.turn_save_io_ms > 0.0 ) {
-            ccb::frame_profiler::profiler().add_phase_ms(
-                ccb::frame_profiler::frame_phase::save_io,
-                std::exchange( ts.turn_save_io_ms, 0.0 ) );
-        }
-        if( ts.turn_map_shift_gen_ms > 0.0 ) {
-            ccb::frame_profiler::profiler().add_phase_ms(
-                ccb::frame_profiler::frame_phase::map_shift_gen,
-                std::exchange( ts.turn_map_shift_gen_ms, 0.0 ) );
-        }
-    }
-    ccb::sim::WorldRuntime &rt_;
-    ccb::frame_profiler::scoped_phase prof_;
-};
-#else
-struct scoped_sim_turn_phase {
-    explicit scoped_sim_turn_phase( ccb::sim::WorldRuntime & ) noexcept {}
-};
-#endif
-
-double slow_turn_threshold_ms()
-{
-    static const double threshold = []() {
-        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
-        if( raw == nullptr || raw[0] == '\0' ) {
-            return 0.0;
-        }
-        char *end = nullptr;
-        const double val = std::strtod( raw, &end );
-        return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
-    return threshold;
-}
+using ccb::legacy_frontends::scoped_sim_turn_phase;
+using ccb::legacy_frontends::slow_turn_threshold_ms;
 
 double elapsed_ms_since( const std::chrono::steady_clock::time_point start )
 {

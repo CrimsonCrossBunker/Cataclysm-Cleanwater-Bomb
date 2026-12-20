@@ -6,6 +6,8 @@
 #include <string>
 #include <string_view>
 
+class options_manager;
+
 namespace ccb::frame_clock
 {
 
@@ -120,6 +122,7 @@ const frame_clock_snapshot &current();
 int64_t now_ms();
 
 void sync_from_options();
+void sync_from_options( const options_manager &opts );
 void set_display_refresh_hz( double hz );
 void set_vsync_enabled( bool enabled );
 

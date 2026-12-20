@@ -14,8 +14,6 @@ namespace
 {
 
 struct smooth_actor_track {
-    double prev_x = 0.0;
-    double prev_y = 0.0;
     double cur_x = 0.0;
     double cur_y = 0.0;
     int last_z = 0;
@@ -92,8 +90,6 @@ point advance_actor_track(
     track.last_seen_ms = g_entities.now_ms;
     track.last_z = target_abs.z();
     if( need_snap ) {
-        track.prev_x = tx;
-        track.prev_y = ty;
         track.cur_x = tx;
         track.cur_y = ty;
         track.active = false;
@@ -101,10 +97,8 @@ point advance_actor_track(
         return point::zero;
     }
 
-    track.prev_x = track.cur_x;
-    track.prev_y = track.cur_y;
     const ccb::frame_clock::vec2d lerped = ccb::frame_clock::lerp_vec2d(
-    { track.prev_x, track.prev_y }, { tx, ty }, g_entities.alpha );
+    { track.cur_x, track.cur_y }, { tx, ty }, g_entities.alpha );
     track.cur_x = lerped.x;
     track.cur_y = lerped.y;
     const double ex = track.cur_x - tx;
@@ -199,10 +193,8 @@ void smooth_creature_snap_to( const std::uintptr_t key, const tripoint_abs_ms &t
         return;
     }
     smooth_actor_track &track = g_entities.creatures[key];
-    track.prev_x = static_cast<double>( target_abs.x() );
-    track.prev_y = static_cast<double>( target_abs.y() );
-    track.cur_x = track.prev_x;
-    track.cur_y = track.prev_y;
+    track.cur_x = static_cast<double>( target_abs.x() );
+    track.cur_y = static_cast<double>( target_abs.y() );
     track.last_z = target_abs.z();
     track.last_frame_id = g_entities.frame_id;
     track.last_seen_ms = g_entities.now_ms;

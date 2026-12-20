@@ -174,11 +174,7 @@ void draw_overlay_text_lines( const int tx, int &y, const int line_h,
 
 void draw_perf_overlay()
 {
-    if( test_mode ) {
-        return;
-    }
-    const options_manager &opts = get_options();
-    if( !opts.has_option( "PERF_OVERLAY" ) || !opts.get_option<bool>( "PERF_OVERLAY" ) ) {
+    if( test_mode || !profiler().overlay_enabled() ) {
         return;
     }
     if( !sdltiles_shared::renderer || !sdltiles_shared::font || !sdltiles_shared::geometry ) {

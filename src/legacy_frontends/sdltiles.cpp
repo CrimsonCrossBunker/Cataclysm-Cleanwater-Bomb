@@ -42,9 +42,9 @@ int fontheight;
 renderer_resource_coordinator renderer_coordinator;
 
 #if defined(__ANDROID__)
-    uint32_t finger_repeat_delay = 500;
-    input_context touch_input_context;
-    std::map<std::string, quick_shortcuts_t> quick_shortcuts_map;
+uint32_t finger_repeat_delay = 500;
+input_context touch_input_context;
+std::map<std::string, quick_shortcuts_t> quick_shortcuts_map;
 #endif
 
 namespace

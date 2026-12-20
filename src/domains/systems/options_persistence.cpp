@@ -341,6 +341,9 @@ void options_manager::update_options_cache() const
                                 : "<color_pink>\?\?</color>";
         cata::options::damage_indicators.emplace_back( val );
     }
+    if( on_cache_update_fn_ != nullptr ) {
+        on_cache_update_fn_( *this );
+    }
 }
 
 bool options_manager::save() const

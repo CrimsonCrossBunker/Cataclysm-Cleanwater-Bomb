@@ -151,8 +151,17 @@ bool area_covers( const half_open_rectangle<point> &outer,
 
 bool lightmap_keys::covers_settings( const lightmap_fill_settings &settings ) const
 {
-    return settings_.has_value() && settings_->same_non_area( settings ) &&
-           area_covers( settings_->area, settings.area );
+    if( !settings_.has_value() || !settings_->same_non_area( settings ) ||
+        !area_covers( settings_->area, settings.area ) ) {
+        return false;
+    }
+    const point cached_size = settings_->area.p_max - settings_->area.p_min;
+    const point req_size = settings.area.p_max - settings.area.p_min;
+    const int64_t cached_cells = static_cast<int64_t>( std::max( 0, cached_size.x ) ) *
+                                 static_cast<int64_t>( std::max( 0, cached_size.y ) );
+    const int64_t req_cells = static_cast<int64_t>( std::max( 0, req_size.x ) ) *
+                              static_cast<int64_t>( std::max( 0, req_size.y ) );
+    return cached_cells <= req_cells * 2;
 }
 
 std::optional<half_open_rectangle<point>> lightmap_keys::covered_area() const

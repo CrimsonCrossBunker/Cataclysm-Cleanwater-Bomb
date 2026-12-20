@@ -8,6 +8,7 @@
 #include <sstream>
 
 #include "domains/systems/cached_options.h"
+#include "domains/systems/cata_assert.h"
 #include "domains/systems/debug.h"
 #include "legacy_frontends/sdl/frame_clock.h"
 
@@ -240,7 +241,14 @@ void frame_profiler::flush_csv()
 void frame_profiler::begin_scope( const frame_phase p, const int64_t now_us,
                                   const bool out_of_turn ) noexcept
 {
+    const std::thread::id tid = std::this_thread::get_id();
+    if( owner_thread_ == std::thread::id{} ) {
+        owner_thread_ = tid;
+    } else {
+        cata_assert( owner_thread_ == tid );
+    }
     if( scope_depth_ >= kMaxScopeDepth ) {
+        ++scope_overflow_depth_;
         return;
     }
     bool reentrant = false;
@@ -257,6 +265,13 @@ void frame_profiler::begin_scope( const frame_phase p, const int64_t now_us,
 
 void frame_profiler::end_scope( const frame_phase p, const int64_t now_us ) noexcept
 {
+    if( owner_thread_ != std::thread::id{} ) {
+        cata_assert( owner_thread_ == std::this_thread::get_id() );
+    }
+    if( scope_overflow_depth_ > 0 ) {
+        --scope_overflow_depth_;
+        return;
+    }
     if( scope_depth_ == 0 ) {
         return;
     }
@@ -402,7 +417,7 @@ void frame_profiler::append_csv_row( const frame_record &rec )
 
 void frame_profiler::maybe_log_periodic_summary( const int64_t now_us )
 {
-    if( test_mode ) {
+    if( test_mode || !enabled() ) {
         return;
     }
     if( last_summary_log_us_ == 0 ) {
@@ -448,7 +463,10 @@ void frame_profiler::maybe_log_periodic_summary( const int64_t now_us )
 void frame_profiler::reset_for_test()
 {
     disable_csv();
+    overlay_enabled_ = false;
     scope_depth_ = 0;
+    scope_overflow_depth_ = 0;
+    owner_thread_ = std::thread::id{};
     frame_epoch_ = 1;
     current_ = frame_record{};
     next_frame_idx_ = 1;
@@ -578,13 +596,18 @@ frame_profiler &profiler()
 
 scoped_phase::scoped_phase( const frame_phase p, const bool out_of_turn ) noexcept
     : phase_( p )
+    , active_( profiler().enabled() )
 {
-    profiler().begin_scope( phase_, ccb::frame_clock::monotonic_now_us(), out_of_turn );
+    if( active_ ) {
+        profiler().begin_scope( phase_, ccb::frame_clock::monotonic_now_us(), out_of_turn );
+    }
 }
 
 scoped_phase::~scoped_phase()
 {
-    profiler().end_scope( phase_, ccb::frame_clock::monotonic_now_us() );
+    if( active_ ) {
+        profiler().end_scope( phase_, ccb::frame_clock::monotonic_now_us() );
+    }
 }
 
 } // namespace ccb::frame_profiler

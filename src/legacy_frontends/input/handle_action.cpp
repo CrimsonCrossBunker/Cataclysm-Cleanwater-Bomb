@@ -81,36 +81,14 @@
     #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif
 
+#include "legacy_frontends/turn_timing.h"
+
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
 namespace
 {
 
-#if defined(TILES)
-struct scoped_sim_turn_phase {
-    explicit scoped_sim_turn_phase( ccb::sim::WorldRuntime &rt )
-        : rt_( rt ), prof_( ccb::frame_profiler::frame_phase::sim_turn ) {}
-    ~scoped_sim_turn_phase() {
-        auto &ts = rt_.transient_state();
-        if( ts.turn_save_io_ms > 0.0 ) {
-            ccb::frame_profiler::profiler().add_phase_ms(
-                ccb::frame_profiler::frame_phase::save_io,
-                std::exchange( ts.turn_save_io_ms, 0.0 ) );
-        }
-        if( ts.turn_map_shift_gen_ms > 0.0 ) {
-            ccb::frame_profiler::profiler().add_phase_ms(
-                ccb::frame_profiler::frame_phase::map_shift_gen,
-                std::exchange( ts.turn_map_shift_gen_ms, 0.0 ) );
-        }
-    }
-    ccb::sim::WorldRuntime &rt_;
-    ccb::frame_profiler::scoped_phase prof_;
-};
-#else
-struct scoped_sim_turn_phase {
-    explicit scoped_sim_turn_phase( ccb::sim::WorldRuntime & ) noexcept {}
-};
-#endif
+using ccb::legacy_frontends::scoped_sim_turn_phase;
 
 } // namespace
 
@@ -154,7 +132,7 @@ static bool handle_pending_world_or_menu_turn( game &g_inst, avatar &player_char
         if( std::optional<ccb::protocol::ChoiceSpec> spec =
                 g_inst.runtime().activity_choices().take_pending_choice() ) {
             g_inst.runtime().activity_choices().push_answer(
-                      ccb::legacy_frontends::menus::present_choice_spec( *spec ) );
+                ccb::legacy_frontends::menus::present_choice_spec( *spec ) );
         }
         return false;
     }
@@ -414,8 +392,8 @@ bool game::handle_action()
         }
     }
     const bool alive_after = ccb::domains::game::finalize_avatar_action_turn(
-                                 runtime(), act, before_action_moves,
-                                 act != ACTION_TIMEOUT ? current_turn.moves_elapsed() : 0 );
+        runtime(), act, before_action_moves,
+        act != ACTION_TIMEOUT ? current_turn.moves_elapsed() : 0 );
     dbg( D_INFO ) << string_format( "%s: [%d] %d - %d = %d", action_ident( act ),
                                     to_turn<int>( calendar::turn ), before_action_moves,
                                     ccb::domains::character::movecounter( player_character ),

@@ -156,9 +156,9 @@ TEST_CASE( "smooth_light_detail_matches_clear_visibility", "[smooth_lighting][vi
     const map &here = get_map();
     const visibility_variables &cache = here.get_visibility_variables_cache();
     for( const lit_level ll : {
-        lit_level::DARK, lit_level::LOW, lit_level::BRIGHT_ONLY, lit_level::LIT,
-        lit_level::BRIGHT, lit_level::MEMORIZED, lit_level::BLANK
-    } ) {
+             lit_level::DARK, lit_level::LOW, lit_level::BRIGHT_ONLY, lit_level::LIT,
+             lit_level::BRIGHT, lit_level::MEMORIZED, lit_level::BLANK
+         } ) {
         CAPTURE( ll );
         CHECK( smooth_lighting::classify_light_cell( ll, LIGHT_AMBIENT_LIT, 1.0f ).detail ==
                ( ccb::domains::maps::get_visibility( here,  ll, cache ) == visibility_type::CLEAR ) );
@@ -182,10 +182,9 @@ TEST_CASE( "light_source_seen_from_beyond_unimpaired_range_shows_no_detail",
     const level_cache &ch = here.access_cache( 0 );
     const lit_level ll = ch.visibility_cache[distant_light.x()][distant_light.y()];
     REQUIRE( ll == lit_level::BRIGHT_ONLY );
-    const float apparent = ccb::domains::maps::apparent_light_helper( ch,
-        distant_light ).apparent_light;
+    const float apparent = ccb::domains::maps::apparent_light_helper( ch, distant_light ).apparent_light;
     CHECK_FALSE( smooth_lighting::classify_light_cell( ll, apparent,
-            here.get_visibility_variables_cache().vision_threshold ).detail );
+                 here.get_visibility_variables_cache().vision_threshold ).detail );
 }
 
 TEST_CASE( "clairvoyance_shows_full_light_like_classic_tiles", "[smooth_lighting][vision]" )
@@ -201,7 +200,7 @@ TEST_CASE( "clairvoyance_shows_full_light_like_classic_tiles", "[smooth_lighting
     const lit_level ll = ch.visibility_cache[behind_wall.x()][behind_wall.y()];
     REQUIRE( ll == lit_level::BRIGHT );
     const smooth_lighting::light_cell cell = smooth_lighting::classify_light_cell( ll, 0.0f,
-        here.get_visibility_variables_cache().vision_threshold );
+            here.get_visibility_variables_cache().vision_threshold );
     CHECK( cell.detail );
     CHECK( cell.light == 1.0f );
 }
@@ -209,8 +208,8 @@ TEST_CASE( "clairvoyance_shows_full_light_like_classic_tiles", "[smooth_lighting
 TEST_CASE( "light_above_threshold_spans_threshold_to_lit", "[smooth_lighting]" )
 {
     for( const float threshold : {
-        0.0f, 1.0f, LIGHT_AMBIENT_LOW
-    } ) {
+             0.0f, 1.0f, LIGHT_AMBIENT_LOW
+         } ) {
         CAPTURE( threshold );
         CHECK( smooth_lighting::light_above_threshold( threshold, threshold ) == 0.0f );
         CHECK( smooth_lighting::light_above_threshold( LIGHT_AMBIENT_LIT, threshold ) == 1.0f );
@@ -278,18 +277,18 @@ TEST_CASE( "standing_threshold_is_an_eighth_of_a_tile_in_tileset_pixels",
     const smooth_lighting::tile_geometry ortho{ 32, 32, false };
     const smooth_lighting::tile_geometry iso{ 32, 32, true };
     CHECK_FALSE( smooth_lighting::sprite_stands( footprint( { 32, 36 }, point::zero, { 32, 36 }, -4 ),
-            ortho ) );
+                 ortho ) );
     CHECK( smooth_lighting::sprite_stands( footprint( { 32, 37 }, point::zero, { 32, 37 }, -5 ),
                                            ortho ) );
     // iso ground line is the diamond's top corner, 32 - 16
     CHECK_FALSE( smooth_lighting::sprite_stands( footprint( { 32, 32 }, { 0, 12 }, { 32, 32 }, 0 ),
-            iso ) );
+                 iso ) );
     CHECK( smooth_lighting::sprite_stands( footprint( { 32, 32 }, { 0, 11 }, { 32, 32 }, 0 ),
                                            iso ) );
     GIVEN( "a fully transparent sprite" ) {
         THEN( "it doesn't stand" ) {
             CHECK_FALSE( smooth_lighting::sprite_stands( footprint( { 32, 64 }, point::zero, point::zero, -32 ),
-                    ortho ) );
+                         ortho ) );
         }
     }
 }
@@ -309,18 +308,18 @@ TEST_CASE( "lightmap_extent_covers_the_view_range_on_screen", "[smooth_lighting]
         smooth_lighting::lightmap_fill_area( view_min, view_max, point( -40, -40 ), point( 170, 170 ) ),
         -1, 0 };
     for( const tripoint_bub_ms &p : {
-        tripoint_bub_ms( 5, 60, 0 ), tripoint_bub_ms( 125, 60, 0 ),
-        tripoint_bub_ms( 60, 5, 0 ), tripoint_bub_ms( 60, 125, -1 )
-    } ) {
+             tripoint_bub_ms( 5, 60, 0 ), tripoint_bub_ms( 125, 60, 0 ),
+             tripoint_bub_ms( 60, 5, 0 ), tripoint_bub_ms( 60, 125, -1 )
+         } ) {
         CAPTURE( p );
         CHECK( extent.covers( p ) );
     }
     for( const tripoint_bub_ms &p : {
-        tripoint_bub_ms( 4, 60, 0 ), tripoint_bub_ms( 126, 60, 0 ),
-        tripoint_bub_ms( 60, 4, 0 ), tripoint_bub_ms( 60, 126, 0 ),
-        tripoint_bub_ms( -1, 60, 0 ), tripoint_bub_ms( 140, 60, 0 ),
-        tripoint_bub_ms( 60, 60, 1 ), tripoint_bub_ms( 60, 60, -2 )
-    } ) {
+             tripoint_bub_ms( 4, 60, 0 ), tripoint_bub_ms( 126, 60, 0 ),
+             tripoint_bub_ms( 60, 4, 0 ), tripoint_bub_ms( 60, 126, 0 ),
+             tripoint_bub_ms( -1, 60, 0 ), tripoint_bub_ms( 140, 60, 0 ),
+             tripoint_bub_ms( 60, 60, 1 ), tripoint_bub_ms( 60, 60, -2 )
+         } ) {
         CAPTURE( p );
         CHECK_FALSE( extent.covers( p ) );
     }
@@ -406,6 +405,16 @@ TEST_CASE( "lightmap_keys_refill_on_each_texel_input", "[smooth_lighting]" )
             REQUIRE( keys.covered_area().has_value() );
             CHECK( keys.covered_area()->p_min == point( 5, 5 ) );
             CHECK( keys.covered_area()->p_max == point( 126, 126 ) );
+        }
+    }
+    WHEN( "the screen shrinks dramatically after zooming in" ) {
+        settings.area = half_open_rectangle<point>( point( 50, 50 ), point( 90, 90 ) );
+        keys.begin_frame( settings );
+        THEN( "the oversized cache resets to the smaller viewport area" ) {
+            CHECK( keys.needs_fill( 0, inputs ) );
+            REQUIRE( keys.covered_area().has_value() );
+            CHECK( keys.covered_area()->p_min == point( 50, 50 ) );
+            CHECK( keys.covered_area()->p_max == point( 90, 90 ) );
         }
     }
     WHEN( "the screen extends outside the cached bubble area" ) {
@@ -519,7 +528,7 @@ TEST_CASE( "light_texel_keeps_light_apart_from_hue", "[smooth_lighting]" )
     }
     WHEN( "out of sight cell is a barrier" ) {
         const smooth_lighting::lightmap_texel wall = smooth_lighting::encode_light_texel(
-                smooth_lighting::light_cell(), { 1.0f, 1.0f, 1.0f }, true );
+                    smooth_lighting::light_cell(), { 1.0f, 1.0f, 1.0f }, true );
         THEN( "it has the barrier flag and no light" ) {
             CHECK( wall.r == 0 );
             CHECK( wall.a == smooth_lighting::texel_barrier );
@@ -530,8 +539,8 @@ TEST_CASE( "light_texel_keeps_light_apart_from_hue", "[smooth_lighting]" )
 TEST_CASE( "reach_texel_round_trips_every_mask_bit", "[smooth_lighting]" )
 {
     for( const uint32_t mask : {
-        0u, 1u, 0x1000000u, 0x1ffffffu, 0x0aaaaaau
-    } ) {
+             0u, 1u, 0x1000000u, 0x1ffffffu, 0x0aaaaaau
+         } ) {
         CAPTURE( mask );
         CHECK( smooth_lighting::texel_reach( smooth_lighting::encode_reach_texel( mask ) ) == mask );
     }
@@ -709,7 +718,7 @@ TEST_CASE( "per_tile_fill_builds_no_reach_masks", "[smooth_lighting][vision]" )
     for( int y = 0; y < MAPSIZE_Y; ++y ) {
         for( int x = 0; x < MAPSIZE_X; ++x ) {
             if( !( layer[smooth_lighting::reach_index( point( x,
-                y ) )] == smooth_lighting::lightmap_texel() ) ) {
+                                                       y ) )] == smooth_lighting::lightmap_texel() ) ) {
                 CAPTURE( x, y );
                 FAIL( "per tile fill wrote a reach mask" );
             }
@@ -745,7 +754,7 @@ static test_lightmap build_test_lightmap( const std::vector<std::string> &rows,
             const std::array<float, 3> hue = hot ? std::array<float, 3> { 1.0f, 0.2f, 0.2f } :
                                              std::array<float, 3> { 1.0f, 1.0f, 1.0f };
             m.texels[( top + y ) * width + x] = smooth_lighting::encode_light_texel( cell, hue,
-                c == '#' || c == 'X' );
+                                                c == '#' || c == 'X' );
         }
     }
     const smooth_lighting::barrier_grid grid{ m.texels.data() + static_cast<size_t>( top ) *width,
@@ -777,17 +786,17 @@ TEST_CASE( "filtered_light_is_continuous_across_floor_cells_near_a_wall", "[smoo
         "oooooooo",
     }, 0.2f, 1.0f );
     const uint32_t mask_a = smooth_lighting::texel_reach( m.texels[( test_rows + 3 ) * 2 * test_columns
-        +
-        test_columns + 1] );
+                                              +
+                                              test_columns + 1] );
     const uint32_t mask_b = smooth_lighting::texel_reach( m.texels[( test_rows + 3 ) * 2 * test_columns
-        +
-        test_columns + 2] );
+                                              +
+                                              test_columns + 2] );
     REQUIRE( ( mask_a & smooth_lighting::reach_bit( point( 0, -2 ) ) ) == 0 );
     REQUIRE( ( mask_b & smooth_lighting::reach_bit( point( -1, -2 ) ) ) != 0 );
     const smooth_lighting::sample_params filtered{ false, false };
     for( const float y : {
-        3.05f, 3.3f, 3.5f, 3.7f, 3.95f
-    } ) {
+             3.05f, 3.3f, 3.5f, 3.7f, 3.95f
+         } ) {
         CAPTURE( y );
         const smooth_lighting::lit_sample from_a =
             smooth_lighting::reference_sample( m.view, filtered, ground_at( point( 1, 3 ), 2.0f, y ) );
@@ -819,14 +828,14 @@ TEST_CASE( "filtered_light_never_reads_outside_its_level", "[smooth_lighting]" )
     }
     const smooth_lighting::sample_params filtered{ false, false };
     for( const point &cell : {
-        point::zero, point( 7, 0 ), point::south, point( 7, 1 ), point( 0, 7 ), point( 7, 7 )
-    } ) {
+             point::zero, point( 7, 0 ), point::south, point( 7, 1 ), point( 0, 7 ), point( 7, 7 )
+         } ) {
         for( const float d : {
-            0.02f, 0.98f
-        } ) {
+                 0.02f, 0.98f
+             } ) {
             CAPTURE( cell, d );
             const smooth_lighting::lit_sample s = smooth_lighting::reference_sample( m.view, filtered,
-                ground_at( cell, cell.x + d, cell.y + d ) );
+                                                  ground_at( cell, cell.x + d, cell.y + d ) );
             CHECK( s.light == Approx( 0.2f ).margin( 0.01 ) );
             for( const float h : s.hue ) {
                 CHECK( h == Approx( 1.0f ).margin( 0.01 ) );
@@ -846,10 +855,10 @@ TEST_CASE( "seen_pixels_always_carry_admitted_light", "[smooth_lighting]" )
     for( int cy = 0; cy < 3; ++cy ) {
         for( int cx = 0; cx < test_columns; ++cx ) {
             for( const float d : {
-                0.01f, 0.5f, 0.99f
-            } ) {
+                     0.01f, 0.5f, 0.99f
+                 } ) {
                 const smooth_lighting::lit_sample s = smooth_lighting::reference_sample( m.view, filtered,
-                    ground_at( point( cx, cy ), cx + d, cy + d ) );
+                                                      ground_at( point( cx, cy ), cx + d, cy + d ) );
                 CAPTURE( cx, cy, d, s.visible, s.weight );
                 if( s.visible > 0.0f ) {
                     CHECK( s.weight > 0.0f );
@@ -869,7 +878,7 @@ TEST_CASE( "floor_pixels_ignore_the_wall_beside_them", "[smooth_lighting]" )
     REQUIRE_FALSE( lit_wall.texels[test_rows * width + 2] == lit_wall.texels[test_rows * width + 1] );
     const smooth_lighting::sample_params filtered{ false, false };
     const smooth_lighting::lit_sample s = smooth_lighting::reference_sample( lit_wall.view, filtered,
-        ground_at( point::east, 1.98f, 0.5f ) );
+                                          ground_at( point::east, 1.98f, 0.5f ) );
     CHECK( s.light == Approx( 0.3f ).margin( 0.01 ) );
     for( const float h : s.hue ) {
         CHECK( h == Approx( 1.0f ).margin( 0.01 ) );
@@ -885,15 +894,15 @@ TEST_CASE( "filtered_light_does_not_cross_a_blocked_diagonal", "[smooth_lighting
         "#T",
     }, 0.2f, 1.0f );
     const uint32_t mask_a = smooth_lighting::texel_reach( m.texels[test_rows * 2 * test_columns +
-        test_columns] );
+                                      test_columns] );
     REQUIRE( ( mask_a & smooth_lighting::reach_bit( point::south_east ) ) == 0 );
     const smooth_lighting::sample_params filtered{ false, false };
     for( const float d : {
-        0.6f, 0.8f, 0.9f, 0.99f
-    } ) {
+             0.6f, 0.8f, 0.9f, 0.99f
+         } ) {
         CAPTURE( d );
         const smooth_lighting::lit_sample s = smooth_lighting::reference_sample( m.view, filtered,
-            ground_at( point::zero, d, d ) );
+                                              ground_at( point::zero, d, d ) );
         CHECK( s.light == Approx( 0.2f ).margin( 1e-4 ) );
         for( const float h : s.hue ) {
             CHECK( h == Approx( 1.0f ).margin( 1e-4 ) );
@@ -917,7 +926,7 @@ TEST_CASE( "colored_light_fades_in_without_a_jump_as_its_weight_grows", "[smooth
     for( int i = 0; i < 900; ++i ) {
         const float x = 1.5f + 0.005f * static_cast<float>( i );
         const smooth_lighting::lit_sample s = smooth_lighting::reference_sample( m.view, filtered,
-            ground_at( point( static_cast<int>( x ), 1 ), x, 1.5f ) );
+                                              ground_at( point( static_cast<int>( x ), 1 ), x, 1.5f ) );
         const std::array<float, 4> got = { s.light, s.hue[0], s.hue[1], s.hue[2] };
         if( !first ) {
             for( int k = 0; k < 4; ++k ) {
@@ -953,10 +962,10 @@ TEST_CASE( "smooth_lighting_failure_policy", "[smooth_lighting]" )
     }
     SECTION( "other failures latch at once until the resources are rebuilt" ) {
         for( const smooth_lighting::lit_failure f : {
-            smooth_lighting::lit_failure::texture_create, smooth_lighting::lit_failure::sampler_create,
-            smooth_lighting::lit_failure::shader_load, smooth_lighting::lit_failure::state_create,
-            smooth_lighting::lit_failure::uniform_upload, smooth_lighting::lit_failure::probe_mismatch
-        } ) {
+                 smooth_lighting::lit_failure::texture_create, smooth_lighting::lit_failure::sampler_create,
+                 smooth_lighting::lit_failure::shader_load, smooth_lighting::lit_failure::state_create,
+                 smooth_lighting::lit_failure::uniform_upload, smooth_lighting::lit_failure::probe_mismatch
+             } ) {
             CAPTURE( smooth_lighting::to_string( f ) );
             smooth_lighting::failure_policy p;
             p.rebuilt( 1 );
@@ -1002,7 +1011,7 @@ TEST_CASE( "reach_masks_are_built_only_round_seen_cells", "[smooth_lighting][vis
     REQUIRE( smooth_lighting::encode_lightmap_layer( here, 0, settings, layer ) );
     // nothing's seen far outside the walled room
     CHECK( layer[smooth_lighting::reach_index( point( 45,
-            45 ) )] == smooth_lighting::lightmap_texel() );
+                                               45 ) )] == smooth_lighting::lightmap_texel() );
     // avatar's own cell is seen
     CHECK_FALSE( layer[smooth_lighting::reach_index( center.xy().raw() )] ==
                  smooth_lighting::lightmap_texel() );
@@ -1017,8 +1026,8 @@ TEST_CASE( "dim_seen_light_looks_like_the_classic_shadow_variant", "[smooth_ligh
     s.visible = 1.0f;
     for( int memory_look = 0; memory_look <= smooth_lighting::custom_look; ++memory_look ) {
         for( const bool blend : {
-            false, true
-        } ) {
+                 false, true
+             } ) {
             CAPTURE( memory_look, blend );
             smooth_lighting::look_params look;
             look.memory_look = memory_look;
@@ -1050,15 +1059,15 @@ TEST_CASE( "dim_seen_light_looks_like_the_classic_shadow_variant", "[smooth_ligh
 TEST_CASE( "terrain_that_rises_takes_light_along_its_base", "[smooth_lighting]" )
 {
     for( const ter_str_id &t : {
-        ter_t_brick_wall, ter_t_tree, ter_t_shrub, ter_t_door_c, ter_t_window
-    } ) {
+             ter_t_brick_wall, ter_t_tree, ter_t_shrub, ter_t_door_c, ter_t_window
+         } ) {
         CAPTURE( t );
         CHECK( smooth_lighting::terrain_light_anchor( t.obj() ) == smooth_lighting::light_anchor::base );
     }
     // data calls an open door flat, and so does the rule
     for( const ter_str_id &t : {
-        ter_t_floor, ter_t_dirt, ter_t_grass, ter_t_door_o
-    } ) {
+             ter_t_floor, ter_t_dirt, ter_t_grass, ter_t_door_o
+         } ) {
         CAPTURE( t );
         CHECK( smooth_lighting::terrain_light_anchor( t.obj() ) == smooth_lighting::light_anchor::ground );
     }
@@ -1128,7 +1137,7 @@ TEST_CASE( "colored_light_mixing_stays_on_screen", "[smooth_lighting][light_colo
     GIVEN( "white pixel under full red light" ) {
         s.hue = { 1.0f, 0.0f, 0.0f };
         const std::array<float, 3> got = smooth_lighting::reference_lit_rgb( look, { 1.0f, 1.0f, 1.0f },
-            s );
+                                         s );
         CAPTURE( got[0], got[1], got[2] );
         THEN( "red stays at full, others drop, none past what the screen shows" ) {
             CHECK( got[0] == Approx( 1.0f ) );
@@ -1138,9 +1147,9 @@ TEST_CASE( "colored_light_mixing_stays_on_screen", "[smooth_lighting][light_colo
     }
     GIVEN( "pixels of every brightness under saturated lights" ) {
         for( const std::array<float, 3> &hue : {
-            std::array<float, 3> { 1.0f, 0.0f, 0.0f }, std::array<float, 3> { 0.0f, 1.0f, 0.0f },
-            std::array<float, 3> { 1.0f, 0.0f, 1.0f }
-        } ) {
+                 std::array<float, 3> { 1.0f, 0.0f, 0.0f }, std::array<float, 3> { 0.0f, 1.0f, 0.0f },
+                 std::array<float, 3> { 1.0f, 0.0f, 1.0f }
+             } ) {
             for( int r = 0; r <= 4; ++r ) {
                 for( int g = 0; g <= 4; ++g ) {
                     const std::array<float, 3> rgb = { r / 4.0f, g / 4.0f, 0.5f };

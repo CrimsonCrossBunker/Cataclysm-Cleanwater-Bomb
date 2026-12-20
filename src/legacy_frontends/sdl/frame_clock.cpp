@@ -269,12 +269,16 @@ int64_t now_ms()
     return st.in_frame_scope() ? st.snapshot().now_ms : monotonic_now_ms();
 }
 
-void sync_from_options()
+void sync_from_options( const options_manager &opts )
 {
-    const options_manager &opts = get_options();
     if( opts.has_option( "FRAME_RATE_LIMIT" ) ) {
         instance().set_limit_mode( opts.get_option<std::string>( "FRAME_RATE_LIMIT" ) );
     }
+}
+
+void sync_from_options()
+{
+    sync_from_options( get_options() );
 }
 
 void set_display_refresh_hz( const double hz )
@@ -304,13 +308,11 @@ void record_present( const int64_t now_us, const int64_t present_duration_us )
 
 int next_frame_wait_ms()
 {
-    sync_from_options();
     return instance().next_frame_wait_ms( monotonic_now_us() );
 }
 
 int64_t target_frame_period_ms()
 {
-    sync_from_options();
     const int64_t period_us = instance().pacing_target().frame_period_us;
     if( period_us <= 0 ) {
         return 0;
@@ -320,7 +322,6 @@ int64_t target_frame_period_ms()
 
 uint32_t present_interval_ms()
 {
-    sync_from_options();
     return instance().pacing_target().present_interval_ms;
 }
 

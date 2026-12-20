@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace ccb::frame_profiler
@@ -95,6 +96,15 @@ class frame_profiler
         bool csv_enabled() const noexcept {
             return csv_enabled_;
         }
+        void set_overlay_enabled( bool enabled ) noexcept {
+            overlay_enabled_ = enabled;
+        }
+        bool overlay_enabled() const noexcept {
+            return overlay_enabled_;
+        }
+        bool enabled() const noexcept {
+            return csv_enabled_ || overlay_enabled_;
+        }
 
         void begin_scope( frame_phase p, int64_t now_us, bool out_of_turn = false ) noexcept;
         void end_scope( frame_phase p, int64_t now_us ) noexcept;
@@ -128,6 +138,8 @@ class frame_profiler
         static constexpr std::size_t kMaxScopeDepth = 16;
         std::array<scope_entry, kMaxScopeDepth> scope_stack_{};
         std::size_t scope_depth_ = 0;
+        std::size_t scope_overflow_depth_ = 0;
+        std::thread::id owner_thread_{};
         uint64_t frame_epoch_ = 1;
 
         frame_record current_{};
@@ -144,6 +156,7 @@ class frame_profiler
         std::size_t spikes_count_ = 0;
 
         bool csv_enabled_ = false;
+        bool overlay_enabled_ = false;
         bool csv_header_written_ = false;
         std::string csv_path_;
         std::string csv_buffer_;
@@ -166,6 +179,7 @@ class scoped_phase
 
     private:
         frame_phase phase_;
+        bool active_ = false;
 };
 
 } // namespace ccb::frame_profiler

@@ -80,8 +80,8 @@ void reset_context_tint_masks()
 void release_font_roots()
 {
     for( Font_Ptr *f : {
-        &font, &gui_font, &map_font, &overmap_font
-    } ) {
+             &font, &gui_font, &map_font, &overmap_font
+         } ) {
         if( *f ) {
             ( *f )->release_gpu_resources();
         }
@@ -91,8 +91,8 @@ void release_font_roots()
 void rebuild_font_roots()
 {
     for( Font_Ptr *f : {
-        &font, &gui_font, &map_font, &overmap_font
-    } ) {
+             &font, &gui_font, &map_font, &overmap_font
+         } ) {
         if( *f ) {
             ( *f )->rebuild_for_renderer( renderer );
         }
@@ -239,7 +239,7 @@ bool renderer_resource_coordinator::check_pause_abort()
 bool renderer_resource_coordinator::safe_pre_teardown_unbind( recipe_result &out )
 {
     const bind_result r = permanent_render_target_bind( renderer, nullptr,
-        shared_variant_pass_or_null() );
+                          shared_variant_pass_or_null() );
     if( r == bind_result::failed_in_switch ) {
         out = { recipe_outcome::restart_required, renderer_recovery_severity::device_lost };
         return false;
@@ -412,8 +412,8 @@ recipe_result renderer_resource_coordinator::recipe_device_reset()
 bool renderer_resource_coordinator::install_renderer_with_fallback()
 {
     for( const bool software : {
-        software_renderer_, true
-    } ) {
+             software_renderer_, true
+         } ) {
         if( check_pause_abort() ) {
             return false;
         }

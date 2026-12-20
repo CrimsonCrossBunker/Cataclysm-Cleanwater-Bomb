@@ -230,34 +230,6 @@ void options_manager::add_options_performance()
                          "0 = auto (one fewer than the available hardware threads).  "
                          "Lower this to reserve capacity for other programs.  Requires a restart." ),
          0, 64, 0 );
-    add( "FRAME_RATE_LIMIT", "performance",
-         to_translation( "Frame rate limit" ),
-         to_translation( "Target frame rate for smooth animations and camera panning.  "
-                         "Auto matches the current display refresh rate on desktop." ),
-#if defined(__ANDROID__)
-    {
-        { "60", to_translation( "60 FPS" ) },
-        { "30", to_translation( "30 FPS (power saver)" ) },
-        { "auto", to_translation( "Auto (display refresh)" ) },
-        { "120", to_translation( "120 FPS" ) },
-        { "unlimited", to_translation( "Unlimited" ) }
-    },
-         "60",
-#else
-    {
-        { "auto", to_translation( "Auto (display refresh)" ) },
-        { "30", to_translation( "30 FPS" ) },
-        { "60", to_translation( "60 FPS" ) },
-        { "120", to_translation( "120 FPS" ) },
-        { "unlimited", to_translation( "Unlimited" ) }
-    },
-         "auto",
-#endif
-         options_manager::COPT_CURSES_HIDE );
-    add( "PERF_OVERLAY", "performance",
-         to_translation( "Performance overlay" ),
-         to_translation( "Show FPS, frame time bar, phase breakdown, and recent stutter spikes in the top-right corner." ),
-         false, options_manager::COPT_CURSES_HIDE );
 }
 
 void options_manager::add_options_world_default()

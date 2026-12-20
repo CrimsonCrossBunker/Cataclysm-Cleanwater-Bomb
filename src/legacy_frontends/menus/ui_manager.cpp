@@ -423,8 +423,8 @@ void ui_adaptor::redraw_invalidated( )
     // normal path: end_frame()/abort_frame() clear imgui_frame_started first.
     on_out_of_scope imgui_frame_balance( [] {
         if( imgui_frame_started )
-        {
-            imclient->abort_frame();
+    {
+        imclient->abort_frame();
             imgui_frame_started = false;
         }
     } );

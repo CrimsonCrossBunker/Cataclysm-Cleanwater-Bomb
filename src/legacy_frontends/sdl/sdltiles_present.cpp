@@ -164,7 +164,7 @@ void present_android_hud_minimap()
         return;
     }
     const auto scale_edge = []( const int value, const int source_size,
-                                const int target_size ) {
+    const int target_size ) {
         return static_cast<int>( std::lround(
                                      static_cast<double>( value ) * target_size / source_size ) );
     };
@@ -176,7 +176,7 @@ void present_android_hud_minimap()
                                    hud_minimap.viewport_height, output_height );
     tilecontext->draw_minimap( point( left, top ),
     { get_player_character().pos_bub().xy(), g->ter_view_p.z() },
-                               std::max( 1, right - left ), std::max( 1, bottom - top ), true );
+    std::max( 1, right - left ), std::max( 1, bottom - top ), true );
 }
 #endif
 
@@ -246,11 +246,10 @@ bool present_gate()
 
 void try_sdl_update()
 {
-    ccb::frame_clock::sync_from_options();
     bool due = ccb::frame_clock::present_due();
 #if defined(__ANDROID__)
     if( !due && android_imgui_fast_frames_requested() ) {
-        const uint32_t now = GetTicks();
+        const uint32_t now = static_cast<uint32_t>( ccb::frame_clock::monotonic_now_ms() );
         due = ( now - lastupdate ) >= android_imgui_frame_interval;
     }
 #endif
@@ -290,7 +289,7 @@ void reset_display_buffer_scope_for_test()
 void refresh_display()
 {
     needupdate = false;
-    lastupdate = GetTicks();
+    lastupdate = static_cast<uint32_t>( ccb::frame_clock::monotonic_now_ms() );
 
     if( test_mode ) {
         return;
@@ -344,8 +343,10 @@ void refresh_display()
     }
     const int64_t now_us = ccb::frame_clock::monotonic_now_us();
     ccb::frame_clock::record_present( now_us, present_dur_us );
-    lastupdate = GetTicks();
-    ccb::frame_profiler::profiler().end_frame( now_us );
+    lastupdate = static_cast<uint32_t>( now_us / 1000 );
+    if( ccb::frame_profiler::profiler().enabled() ) {
+        ccb::frame_profiler::profiler().end_frame( now_us );
+    }
 }
 
 void drain_renderer_recovery()

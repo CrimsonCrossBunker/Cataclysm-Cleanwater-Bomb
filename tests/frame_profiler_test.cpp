@@ -159,4 +159,28 @@ TEST_CASE( "frame_profiler_csv_export_writes_expected_header_and_rows", "[frame_
            "dominant_phase" );
 }
 
+TEST_CASE( "frame_profiler_overflow_depth_and_enabled_gate", "[frame_profiler]" )
+{
+    ccb::frame_profiler::frame_profiler prof;
+    CHECK_FALSE( prof.enabled() );
+    prof.set_overlay_enabled( true );
+    CHECK( prof.enabled() );
+    prof.set_overlay_enabled( false );
+    CHECK_FALSE( prof.enabled() );
+
+    // Nest more than kMaxScopeDepth (16) scopes; inner overflow must not pop outer scopes.
+    prof.begin_scope( ccb::frame_profiler::frame_phase::draw_terrain, 1000 );
+    for( int i = 0; i < 20; ++i ) {
+        prof.begin_scope( ccb::frame_profiler::frame_phase::draw_entities, 1000 + i * 10 );
+    }
+    for( int i = 0; i < 20; ++i ) {
+        prof.end_scope( ccb::frame_profiler::frame_phase::draw_entities, 2000 + i * 10 );
+    }
+    prof.end_scope( ccb::frame_profiler::frame_phase::draw_terrain, 5000 );
+    prof.end_frame( 5000 );
+    const ccb::frame_profiler::frame_record *rec = prof.latest_frame();
+    REQUIRE( rec != nullptr );
+    CHECK( rec->phase_ms( ccb::frame_profiler::frame_phase::draw_terrain ) > 0.0 );
+}
+
 #endif // TILES
