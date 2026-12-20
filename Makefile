@@ -588,7 +588,7 @@ CXXFLAGS += $(WARNINGS) $(DEBUG) $(DEBUGSYMS) $(PROFILE) $(OTHERS)
 TOOL_CXXFLAGS = -DCATA_IN_TOOL
 DEFINES += -DZSTD_STATIC_LINKING_ONLY -DZSTD_DISABLE_ASM -DFMT_USE_LOCALE=0
 
-BINDIST_EXTRAS += README.md data doc LICENSE.txt LICENSE-OFL-Terminus-Font.txt VERSION.txt $(JSON_FORMATTER_BIN)
+BINDIST_EXTRAS += README.md data doc LICENSE.txt LICENSE-OFL-Terminus-Font.txt VERSION.txt
 BINDIST    = $(BUILD_PREFIX)cataclysmdda-$(VERSION).tar.gz
 W32BINDIST = $(BUILD_PREFIX)cataclysmdda-$(VERSION).zip
 BINDIST_CMD    = tar --transform=s@^$(BINDIST_DIR)@cataclysmdda-$(VERSION)@ -czvf $(BINDIST) $(BINDIST_DIR)
@@ -1570,6 +1570,7 @@ endif
 ifeq ($(CATA_ENABLE_LUA_PLATFORM),1)
 	cp -R data/lua $(APPDATADIR)
 endif
+	rm -rf $(APPDATADIR)/mods/TEST_DATA $(APPDATADIR)/lua/reference $(APPDATADIR)/lua/types $(APPDATADIR)/cache $(APPDATADIR)/reference $(APPDATADIR)/screenshots
 ifdef LANGUAGES
 	$(MAKE) -C lang
 	mkdir -p $(APPRESOURCESDIR)/lang/mo/
@@ -1619,6 +1620,14 @@ endif  # ifeq ($(NATIVE), osx)
 $(BINDIST): distclean version $(TARGET) $(ZZIP_BIN) $(L10N) $(BINDIST_EXTRAS) $(BINDIST_LOCALE) $(SHADERS_STAMP)
 	mkdir -p $(BINDIST_DIR)
 	cp -R $(TARGET) $(ZZIP_BIN) $(BINDIST_EXTRAS) $(BINDIST_DIR)
+	rm -rf $(BINDIST_DIR)/data/cache $(BINDIST_DIR)/data/mods/TEST_DATA $(BINDIST_DIR)/data/lua/reference $(BINDIST_DIR)/data/lua/types $(BINDIST_DIR)/data/reference $(BINDIST_DIR)/data/screenshots
+ifeq ($(RELEASE), 1)
+  ifndef DEBUG_SYMBOLS
+    ifneq ($(NATIVE), emscripten)
+	$(STRIP) -S $(BINDIST_DIR)/$(notdir $(TARGET)) $(BINDIST_DIR)/$(notdir $(ZZIP_BIN))
+    endif
+  endif
+endif
 	$(foreach lib,$(INSTALL_EXTRAS),install --strip $(lib) $(BINDIST_DIR);)
 ifdef LANGUAGES
 	cp -R --parents lang/mo $(BINDIST_DIR)

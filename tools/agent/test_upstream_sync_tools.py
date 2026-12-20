@@ -86,9 +86,20 @@ class UpstreamReleaseToolsTests(unittest.TestCase):
             with self.subTest(tag=tag), \
                     tempfile.TemporaryDirectory() as directory:
                 directory = Path(directory)
-                (directory / "translations").mkdir()
-                translation = directory / "translations/zh_CN.mo"
-                translation.write_text("fixture translation")
+                trans_root = directory / "translations"
+                mo_dir = trans_root.joinpath(
+                    "lang", "mo", "zh_CN", "LC_MESSAGES"
+                )
+                mo_dir.mkdir(parents=True)
+                (mo_dir / "cataclysm-dda.mo").write_text(
+                    "fixture translation"
+                )
+                po_dir = trans_root.joinpath("lang", "po")
+                po_dir.mkdir(parents=True)
+                (po_dir / "zh_CN.po").write_text("source po")
+                src_dir = trans_root / "src"
+                src_dir.mkdir(parents=True)
+                (src_dir / "lang_stats.inc").write_text("stats")
                 command = directory / "gh"
                 command.write_text(
                     "#!" + sys.executable + "\nimport json, os, sys\n"
@@ -105,7 +116,14 @@ class UpstreamReleaseToolsTests(unittest.TestCase):
                 args = json.loads(record.read_text())
                 self.assertEqual(args[:3], ["release", "upload", tag])
                 with tarfile.open(directory / args[3]) as archive:
-                    entry = archive.getmember("zh_CN.mo")
+                    member_names = set(archive.getnames())
+                    mo_member = (
+                        "lang/mo/zh_CN/LC_MESSAGES/cataclysm-dda.mo"
+                    )
+                    self.assertIn(mo_member, member_names)
+                    self.assertNotIn("lang/po/zh_CN.po", member_names)
+                    self.assertNotIn("src/lang_stats.inc", member_names)
+                    entry = archive.getmember(mo_member)
                     self.assertEqual(entry.uid, 0)
                     self.assertEqual(entry.gid, 0)
                     content = archive.extractfile(entry).read()

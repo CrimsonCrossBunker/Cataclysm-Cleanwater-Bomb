@@ -166,7 +166,7 @@ jobs:
         run: |
           set -euo pipefail
           archive="ccb-translations-${RELEASE_TIMESTAMP}.tar.gz"
-          (cd translations && tar --sort=name --owner=0 --group=0 --numeric-owner -czf "../${archive}" -- *)
+          (cd translations && tar --sort=name --owner=0 --group=0 --numeric-owner -czf "../${archive}" -- lang/mo)
           gh release upload "$RELEASE_TAG" "$archive"
 
   # Compile GLSL -> spv/dxil/msl once on Linux and share with every SDL3
@@ -330,6 +330,7 @@ jobs:
     env:
         ZSTD_CLEVEL: 17
         CATA_ENABLE_LUA_PLATFORM: 1
+        RELEASE_LANGUAGES: "zh_CN zh_TW"
     steps:
       - name: Maximize build space (mac)
         if: ${{ runner.os == 'macos' && matrix.android == '' }}
@@ -372,6 +373,28 @@ jobs:
             fi
           fi
           echo "Found $count translation .po file(s)."
+      - name: Prune bundled translations to release languages
+        shell: bash
+        run: |
+          available=""
+          for lang in ${RELEASE_LANGUAGES}; do
+            if [ -f "lang/po/${lang}.po" ]; then
+              available="${available:+${available} }${lang}"
+            fi
+          done
+          if [ -z "$available" ]; then
+            if [ "$GITHUB_REF_NAME" = "master" ]; then
+              echo "::error::Requested release languages (${RELEASE_LANGUAGES}) missing from lang/po."
+              exit 1
+            fi
+            available="all"
+            echo "::warning::Requested release languages (${RELEASE_LANGUAGES}) not found in lang/po; falling back to all available .po files."
+          fi
+          echo "BUNDLED_LANGUAGES=${available}" >> "$GITHUB_ENV"
+          if [ -d lang/mo ] && [ "$available" != "all" ]; then
+            find lang/mo -mindepth 1 -maxdepth 1 -type d ! -name 'zh_CN' ! -name 'zh_TW' -exec rm -rf {} +
+          fi
+          echo "Bundled release languages: ${available}"
       - name: Fetch shader artifacts into build (SDL3)
         if: matrix.sdl3 == 1
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -506,7 +529,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
-          lang/compile_mo.sh all
+          mkdir -p lang/mo
+          find lang/mo -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
+          lang/compile_mo.sh ${BUNDLED_LANGUAGES}
       - name: Build libbacktrace
         if: matrix.libbacktrace == 1
         run: |
@@ -524,7 +549,7 @@ jobs:
             export PKG_CONFIG_PATH="$RUNNER_WORKSPACE/sdl3_prefix/lib/pkgconfig:$RUNNER_WORKSPACE/sdl3_prefix/lib/x86_64-linux-gnu/pkgconfig"
             export LD_LIBRARY_PATH="$RUNNER_WORKSPACE/sdl3_prefix/lib:$RUNNER_WORKSPACE/sdl3_prefix/lib/x86_64-linux-gnu"
           fi
-          make COMPILER=clang++-18 -j$((`nproc`+0)) TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} SDL3=${{ matrix.sdl3 == 1 && '1' || '0' }} RELEASE=1 LOCALIZE=1 LANGUAGES=all BACKTRACE=1 LIBBACKTRACE=${{ matrix.libbacktrace }} WARN_STALE_DATA=1 PCH=0 bindist
+          make COMPILER=clang++-18 -j$((`nproc`+0)) TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} SDL3=${{ matrix.sdl3 == 1 && '1' || '0' }} RELEASE=1 LOCALIZE=1 LANGUAGES="${BUNDLED_LANGUAGES}" BACKTRACE=1 LIBBACKTRACE=${{ matrix.libbacktrace }} WARN_STALE_DATA=1 PCH=0 bindist
           mv cataclysmdda-0.J.tar.gz ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.tar.gz
       - name: Build CDDA (windows msvc, SDL3)
         if: runner.os == 'Windows' && matrix.sdl3 == 1
@@ -534,7 +559,7 @@ jobs:
           CDDA_RELEASE_BUILD: 1
           VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}\.github\vcpkg_triplets
         run: |
-          msbuild -m -p:Configuration=Release -p:Platform=${{ matrix.arch }} -p:UseSDL3=true -p:VcpkgManifestInstall=false "-target:Cataclysm-vcpkg-static;JsonFormatter-vcpkg-static;zzip" msvc-full-features\Cataclysm-vcpkg-static.sln
+          msbuild -m -p:Configuration=Release -p:Platform=${{ matrix.arch }} -p:UseSDL3=true -p:VcpkgManifestInstall=false "-target:Cataclysm-vcpkg-static;zzip" msvc-full-features\Cataclysm-vcpkg-static.sln
       - name: Build Windows co-op runtime
         if: runner.os == 'Windows' && matrix.sdl3 == 1
         run: python build-scripts/build-coop-runtime.py --target x86_64-pc-windows-msvc --target-dir coop-rust --library-dir .
@@ -555,7 +580,7 @@ jobs:
           # so the mpg123 (and friends) dylibs get pulled into the bundle.
           DYLIBBUNDLER_SEARCH_PATHS: ${{ github.workspace }}/../sdl3_prefix/lib /opt/local/lib
         run: |
-          make -j3 TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} SDL3=1 RELEASE=1 LOCALIZE=1 LANGUAGES=all BACKTRACE=0 PCH=0 USE_HOME_DIR=1 UNIVERSAL_BINARY=1 WARN_STALE_DATA=1 dmgdist
+          make -j3 TILES=${{ matrix.tiles }} SOUND=${{ matrix.tiles }} SDL3=1 RELEASE=1 LOCALIZE=1 LANGUAGES="${BUNDLED_LANGUAGES}" BACKTRACE=0 PCH=0 USE_HOME_DIR=1 UNIVERSAL_BINARY=1 WARN_STALE_DATA=1 dmgdist
           # LGPL gate: mpg123 must ship as a standalone dylib in the bundle so
           # it stays user-replaceable. Empty match means dylibbundler did not
           # bundle it and the build must fail rather than ship a violation.
@@ -591,7 +616,7 @@ jobs:
           chmod +x gradlew
           if [ ${{ matrix.android }} = arm64 ]
           then
-               ./gradlew -Pj=$((`nproc`+0)) -Pabi_arm_32=false -Pprebuilt_shaders=true assembleExperimentalRelease
+               ./gradlew -Pj=$((`nproc`+0)) -Pabi_arm_32=false -Pprebuilt_shaders=true -Planguages="${BUNDLED_LANGUAGES}" assembleExperimentalRelease
                mv ./app/build/outputs/apk/experimental/release/*.apk ../ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.apk
           fi
       - run: |
