@@ -656,6 +656,7 @@
     <ClInclude Include="..\src\domains\npc\npctalk_rules.h" />
     <ClInclude Include="..\src\domains\npc\npctrade.h" />
     <ClInclude Include="..\src\domains\npc\npctrade_utils.h" />
+    <ClInclude Include="..\src\domains\savegame\async_save_writer.h" />
     <ClInclude Include="..\src\domains\savegame\character_component_codec.h" />
     <ClInclude Include="..\src\domains\savegame\save_snapshot.h" />
     <ClInclude Include="..\src\domains\savegame\savegame.h" />
@@ -758,6 +759,7 @@
     <ClInclude Include="..\src\domains\systems\json_loader.h" />
     <ClInclude Include="..\src\domains\systems\json_loader_buffer.h" />
     <ClInclude Include="..\src\domains\systems\json_out.h" />
+    <ClInclude Include="..\src\domains\systems\json_out_tuples.h" />
     <ClInclude Include="..\src\domains\systems\lang_stats.h" />
     <ClInclude Include="..\src\domains\systems\list.h" />
     <ClInclude Include="..\src\domains\systems\loading_ui.h" />
@@ -958,6 +960,7 @@
     <ClInclude Include="..\src\sim\scripting\domain_script_types.h" />
     <ClInclude Include="..\src\sim\scripting\script_hook_registry.h" />
     <ClInclude Include="..\src\sim\session\legacy_runtime_bridge.h" />
+    <ClInclude Include="..\src\sim\session\save_writer_port.h" />
     <ClInclude Include="..\src\sim\session\session_domain_ops.h" />
     <ClInclude Include="..\src\sim\session\sim_session.h" />
     <ClInclude Include="..\src\sim\session\viewport_presentation_port.h" />
@@ -1667,6 +1670,7 @@
     <ClCompile Include="..\src\domains\game\game_interact_doors.cpp" />
     <ClCompile Include="..\src\domains\game\game_inventory_items.cpp" />
     <ClCompile Include="..\src\domains\game\game_io.cpp" />
+    <ClCompile Include="..\src\domains\game\game_io_async_save.cpp" />
     <ClCompile Include="..\src\domains\game\game_io_save.cpp" />
     <ClCompile Include="..\src\domains\game\game_io_snapshots.cpp" />
     <ClCompile Include="..\src\domains\game\game_lifecycle.cpp" />
@@ -1949,6 +1953,7 @@
     <ClCompile Include="..\src\domains\map\map_vehicle_keys.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_cache.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_collision.cpp" />
+    <ClCompile Include="..\src\domains\map\map_vehicles_idle.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_move.cpp" />
     <ClCompile Include="..\src\domains\map\map_viewpoint.cpp" />
     <ClCompile Include="..\src\domains\map\map_vision_los.cpp" />
@@ -2132,6 +2137,7 @@
     <ClCompile Include="..\src\domains\systems\json_errors_read.cpp" />
     <ClCompile Include="..\src\domains\systems\json_loader.cpp" />
     <ClCompile Include="..\src\domains\systems\json_object.cpp" />
+    <ClCompile Include="..\src\domains\systems\json_out.cpp" />
     <ClCompile Include="..\src\domains\systems\json_text_in.cpp" />
     <ClCompile Include="..\src\domains\systems\lang_stats.cpp" />
     <ClCompile Include="..\src\domains\systems\localized_comparator.cpp" />
@@ -2288,6 +2294,7 @@
     <ClCompile Include="..\src\sim\scripting\domain_script_port_ext.cpp" />
     <ClCompile Include="..\src\sim\scripting\script_hook_registry.cpp" />
     <ClCompile Include="..\src\sim\session\legacy_runtime_bridge.cpp" />
+    <ClCompile Include="..\src\sim\session\save_writer_port.cpp" />
     <ClCompile Include="..\src\sim\session\sim_session.cpp" />
     <ClCompile Include="..\src\sim\session\viewport_presentation_port.cpp" />
     <ClCompile Include="..\src\sim\session\viewport_presentation_port_audio.cpp" />

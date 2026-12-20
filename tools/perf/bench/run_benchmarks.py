@@ -1,0 +1,688 @@
+#!/usr/bin/env python3
+"""Fixed-seed CCB benchmark, real vehicle drive, autosave stress, and determinism runner."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import common  # noqa: E402
+import make_fixture  # noqa: E402
+
+
+def run_scene_a_urban(
+    worktree: Path,
+    binary: Path,
+    base_ud: Path,
+    out_dir: Path,
+    world_name: str,
+    *,
+    night: bool,
+) -> dict[str, Any]:
+    common.setup_sys_path(worktree)
+    import analyze_frame_profile  # type: ignore
+
+    name = "scene_a_night" if night else "scene_a_day"
+    csv_path = out_dir / f"{name}.csv"
+    ud = common.clone_fixture(base_ud, out_dir, f"ud_{name}", common.DEFAULT_DESKTOP_OPTIONS)
+    bc = common.BenchClient(worktree, binary, profile_csv=csv_path)
+    try:
+        bc.launch_and_connect(ud, world=world_name, extra_args=["--world", world_name])
+        bc.enter_loaded_world()
+        city_ms = common.find_city_or_road_anchor(bc.client)
+        if city_ms is not None:
+            bc.client.call_tool(
+                "ccb_zeus_command",
+                {
+                    "action": "teleport_entity",
+                    "target_kind": "actor",
+                    "id": 1,
+                    "dest_x": city_ms["x"],
+                    "dest_y": city_ms["y"],
+                    "dest_z": city_ms["z"],
+                },
+            )
+        if night:
+            bc.client.call_tool(
+                "ccb_zeus_command",
+                {"action": "set_environment", "turn_delta": 50400, "weather_id": "clear"},
+            )
+        else:
+            bc.client.call_tool(
+                "ccb_zeus_command",
+                {"action": "set_environment", "weather_id": "clear"},
+            )
+        bc.client.call_tool("ccb_debug_action", {"action": "heal_all"})
+        info = common.walk_cardinal(bc.client, steps=300)
+        end_st = bc.client.call_tool("ccb_status", {})
+    finally:
+        bc.close()
+    rows = analyze_frame_profile.read_frame_csv(csv_path)
+    dbg_log = ud / "config/debug.log"
+    return {
+        "scene": name,
+        "csv": str(csv_path),
+        "info": info,
+        "end_pos": end_st["player"]["pos_abs"],
+        "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
+        "in_world_summary": common.summarize_in_world(worktree, rows, top_n=10),
+        "log": analyze_frame_profile.parse_slow_turn_log(dbg_log) if dbg_log.is_file() else None,
+    }
+
+
+def run_scene_b_idle(
+    worktree: Path,
+    binary: Path,
+    base_ud: Path,
+    out_dir: Path,
+    world_name: str,
+    *,
+    rain: bool,
+) -> dict[str, Any]:
+    common.setup_sys_path(worktree)
+    import analyze_frame_profile  # type: ignore
+
+    name = "scene_b_idle_rain" if rain else "scene_b_idle_clear"
+    csv_path = out_dir / f"{name}.csv"
+    ud = common.clone_fixture(base_ud, out_dir, f"ud_{name}", common.DEFAULT_DESKTOP_OPTIONS)
+    bc = common.BenchClient(worktree, binary, profile_csv=csv_path)
+    idle_duration_s = 12.0
+    try:
+        bc.launch_and_connect(ud, world=world_name, extra_args=["--world", world_name])
+        bc.enter_loaded_world()
+        bc.client.call_tool("ccb_debug_action", {"action": "teleport_rel", "dx": 15, "dy": 0, "dz": 0})
+        bc.client.call_tool("ccb_debug_action", {"action": "clear_monsters", "radius": 60})
+        bc.client.call_tool(
+            "ccb_zeus_command",
+            {"action": "set_environment", "weather_id": "rain" if rain else "clear"},
+        )
+        bc.client.call_tool("ccb_send_keys", {"keys": ["."], "wait_ms": 5000})
+        time.sleep(2.0)
+        t_idle_start = time.monotonic()
+        time.sleep(idle_duration_s)
+        t_setup_end = time.monotonic()
+    finally:
+        bc.close()
+    rows = analyze_frame_profile.read_frame_csv(csv_path)
+    tail_rows = (
+        [
+            r
+            for r in rows[:-1]
+            if r.timestamp_ms >= rows[-2].timestamp_ms - int((t_setup_end - t_idle_start) * 1000)
+        ]
+        if len(rows) >= 2
+        else []
+    )
+    dbg_log = ud / "config/debug.log"
+    return {
+        "scene": name,
+        "csv": str(csv_path),
+        "idle_window_s": round(t_setup_end - t_idle_start, 2),
+        "tail_idle_frames": len(tail_rows),
+        "tail_idle_fps": round(len(tail_rows) / max(0.1, t_setup_end - t_idle_start), 2),
+        "tail_idle_lightmap_fills": sum(1 for r in tail_rows if r.lightmap_filled_layers > 0),
+        "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
+        "in_world_summary": common.summarize_in_world(worktree, rows, top_n=10),
+        "log": analyze_frame_profile.parse_slow_turn_log(dbg_log) if dbg_log.is_file() else None,
+    }
+
+
+def _clear_drive_corridor(client: Any, pos: dict[str, int], dx_ahead: int = 44) -> None:
+    lua = f"""
+local ccb = require("ccb")
+local s = ccb.services
+local m = s.map
+local pav = s.types.id("terrain", "t_pavement")
+for dx = -6, {dx_ahead} do
+    for dy = -3, 3 do
+        local p = s.coords.tripoint_abs_ms({pos['x']} + dx, {pos['y']} + dy, {pos['z']})
+        local tk = m.tile(p)
+        if tk.ok and tk.value then
+            local sn = m.snapshot(tk.value)
+            if sn.ok and sn.value then
+                local ch = {{ terrain = pav, furniture_clear = true }}
+                m.edit(tk.value, sn.value.revision, ch)
+            end
+        end
+    end
+end
+return "ok"
+"""
+    client.call_tool("ccb_eval_lua", {"code": lua})
+
+
+def run_scene_c_real_drive(
+    worktree: Path,
+    binary: Path,
+    base_ud: Path,
+    out_dir: Path,
+    world_name: str,
+    *,
+    target_distance: int = 2000,
+) -> dict[str, Any]:
+    """Drive an actual powered electric_car east across >=2 km of terrain & boundaries."""
+    common.setup_sys_path(worktree)
+    import analyze_frame_profile  # type: ignore
+
+    name = "scene_c_real_drive"
+    csv_path = out_dir / f"{name}.csv"
+    ud = common.clone_fixture(base_ud, out_dir, f"ud_{name}", common.DEFAULT_DESKTOP_OPTIONS)
+    bc = common.BenchClient(worktree, binary, profile_csv=csv_path)
+    turns_start = 0
+    turns_end = 0
+    controlling_checks = 0
+    quicksaves = 0
+    try:
+        bc.launch_and_connect(ud, world=world_name, extra_args=["--world", world_name])
+        bc.enter_loaded_world()
+        # Move slightly outside starter shelter onto open ground, then clear lane.
+        bc.client.call_tool("ccb_debug_action", {"action": "teleport_rel", "dx": 20, "dy": 0, "dz": 0})
+        bc.client.call_tool("ccb_debug_action", {"action": "clear_monsters", "radius": 60})
+        bc.client.call_tool("ccb_debug_action", {"action": "heal_all"})
+        start_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        _clear_drive_corridor(bc.client, start_pos, dx_ahead=48)
+
+        # Spawn intact fully-fueled humvee (unlocked multi-tile vehicle) facing east, then board CONTROLS.
+        setup_lua = f"""
+local ccb = require("ccb")
+local s = ccb.services
+local target = s.coords.tripoint_abs_ms({start_pos['x']} + 5, {start_pos['y']}, {start_pos['z']})
+local res = s.vehicles.spawn(
+    s.types.id("vehicle_prototype", "humvee"),
+    target,
+    {{ status = 0, fuel_percent = 100, rotation_degrees = 0 }}
+)
+if not res.ok then return "SPAWN_ERR:" .. tostring(res.error and res.error.message or "") end
+local veh = res.value.handle
+local parts = s.vehicles.parts(veh, {{ offset = 0, limit = 150 }})
+local ctrl_pos = nil
+if parts.ok and parts.value and parts.value.items then
+    for _, pt in ipairs(parts.value.items) do
+        local pid = tostring(pt.id)
+        if pid == "controls" or string.find(pid, "controls") then
+            ctrl_pos = pt.position
+            break
+        end
+    end
+end
+if not ctrl_pos then return "NO_CTRL" end
+return string.format("OK:%d,%d,%d", ctrl_pos.x, ctrl_pos.y, ctrl_pos.z)
+"""
+        setup_res = bc.client.call_tool("ccb_eval_lua", {"code": setup_lua})
+        out = setup_res.get("output", "").strip().strip('"')
+        if not out.startswith("OK:"):
+            raise RuntimeError(f"Failed spawning humvee: {out}")
+        cx, cy, cz = (int(v) for v in out[3:].split(","))
+        # Place player on the open interior seat directly behind controls (cx-1, cy)
+        # and step RIGHT onto CONTROLS so board_vehicle runs with no closed door in the way.
+        bc.client.call_tool(
+            "ccb_zeus_command",
+            {
+                "action": "teleport_entity",
+                "target_kind": "actor",
+                "id": 1,
+                "dest_x": cx - 1,
+                "dest_y": cy,
+                "dest_z": cz,
+            },
+        )
+        bc.client.call_tool("ccb_send_keys", {"keys": ["RIGHT"], "wait_ms": 5000})
+        cur_p = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        if cur_p["x"] < cx:
+            bc.client.call_tool("ccb_send_keys", {"keys": ["RIGHT"], "wait_ms": 3000})
+
+        # Grab controls ('^' takes control directly on unlocked humvee).
+        bc.client.call_tool("ccb_send_keys", {"keys": ["^"], "wait_ms": 5000})
+        st = bc.client.call_tool("ccb_status", {})
+        if st.get("ui_stack_depth", 1) > 1:
+            bc.client.call_tool("ccb_send_keys", {"keys": ["y", "ENTER", "ESCAPE"], "wait_ms": 5000})
+
+        cruise_lua = """
+local ccb = require("ccb")
+local s = ccb.services
+local p = s.world.players({ limit = 1 }).value.items[1].pos_abs
+local loaded = s.vehicles.loaded({ radius = 12 })
+if not loaded.ok or not loaded.value then return "NO_LOADED" end
+local items = loaded.value.items or loaded.value
+local best_h = nil
+local best_d = 999999
+for _, item in ipairs(items) do
+    local vp = (item.vehicle and item.vehicle.position) or item.position
+    local h = item.handle
+    if vp and h then
+        local d = math.abs(vp.x - p.x) + math.abs(vp.y - p.y)
+        if d < best_d then
+            best_d = d
+            best_h = h
+        end
+    end
+end
+if not best_h then return "NO_VEH" end
+local parts = s.vehicles.parts(best_h, { offset = 0, limit = 150 })
+if parts.ok and parts.value and parts.value.items then
+    for _, pt in ipairs(parts.value.items) do
+        local pid = tostring(pt.id)
+        if pt.handle and (pt.engine ~= nil or string.find(pid, "headlight")) then
+            pcall(s.vehicles.set_part_enabled, best_h, pt.handle, true)
+        end
+    end
+end
+s.vehicles.set_cruise_velocity(best_h, 4500)
+local ctrl = s.vehicles.is_player_controlling(best_h)
+return tostring(ctrl.ok and ctrl.value)
+"""
+        bc.client.call_tool("ccb_eval_lua", {"code": cruise_lua})
+        bc.client.call_tool("ccb_send_keys", {"keys": ["UP", "."], "wait_ms": 10000})
+
+        turns_start = bc.client.call_tool("ccb_status", {})["turn"]
+        cur_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        for leg in range(120):
+            dist = cur_pos["x"] - start_pos["x"]
+            if dist >= target_distance:
+                break
+            _clear_drive_corridor(bc.client, cur_pos, dx_ahead=52)
+            chk = bc.client.call_tool("ccb_eval_lua", {"code": cruise_lua})
+            if chk.get("output", "").strip().strip('"') == "true":
+                controlling_checks += 1
+            else:
+                bc.client.call_tool("ccb_send_keys", {"keys": ["^"], "wait_ms": 3000})
+                st_m = bc.client.call_tool("ccb_status", {})
+                if st_m.get("ui_stack_depth", 1) > 1:
+                    bc.client.call_tool("ccb_send_keys", {"keys": ["y", "ENTER", "ESCAPE"], "wait_ms": 3000})
+                bc.client.call_tool("ccb_eval_lua", {"code": cruise_lua})
+            bc.client.call_tool("ccb_send_keys", {"keys": [".", ".", "."], "wait_ms": 15000})
+            st = bc.client.call_tool("ccb_status", {})
+            if st.get("ui_stack_depth", 1) > 1:
+                bc.client.call_tool("ccb_send_keys", {"keys": ["ESCAPE", "n", "ESCAPE"], "wait_ms": 5000})
+            if leg % 30 == 29:
+                bc.client.call_tool("ccb_debug_action", {"action": "quicksave"})
+                quicksaves += 1
+            cur_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        turns_end = bc.client.call_tool("ccb_status", {})["turn"]
+        end_pos = cur_pos
+    finally:
+        bc.close()
+    rows = analyze_frame_profile.read_frame_csv(csv_path)
+    dbg_log = ud / "config/debug.log"
+    return {
+        "scene": name,
+        "csv": str(csv_path),
+        "distance_dx": end_pos["x"] - start_pos["x"],
+        "turns_elapsed": turns_end - turns_start,
+        "controlling_checks": controlling_checks,
+        "quicksaves": quicksaves,
+        "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
+        "in_world_summary": common.summarize_in_world(worktree, rows, top_n=10),
+        "log": analyze_frame_profile.parse_slow_turn_log(dbg_log) if dbg_log.is_file() else None,
+    }
+
+
+def run_scene_c2_boundary_teleport(
+    worktree: Path,
+    binary: Path,
+    base_ud: Path,
+    out_dir: Path,
+    world_name: str,
+) -> dict[str, Any]:
+    """Legacy Step 1/2 boundary-crossing jump+walk benchmark for A/B comparability."""
+    common.setup_sys_path(worktree)
+    import analyze_frame_profile  # type: ignore
+
+    name = "scene_c2_boundary_teleport"
+    csv_path = out_dir / f"{name}.csv"
+    ud = common.clone_fixture(base_ud, out_dir, f"ud_{name}", common.DEFAULT_DESKTOP_OPTIONS)
+    bc = common.BenchClient(worktree, binary, profile_csv=csv_path)
+    try:
+        bc.launch_and_connect(ud, world=world_name, extra_args=["--world", world_name])
+        bc.enter_loaded_world()
+        start_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        spawn_lua = f"""
+local ccb = require("ccb")
+local s = ccb.services
+local target = s.coords.tripoint_abs_ms({start_pos['x']}, {start_pos['y']}, {start_pos['z']})
+local res = s.vehicles.spawn(s.types.id("vehicle_prototype", "bicycle"), target, {{ status = 0, rotation_degrees = 0 }})
+return tostring(res.ok)
+"""
+        bc.client.call_tool("ccb_eval_lua", {"code": spawn_lua})
+        for leg in range(60):
+            jump_dx = 36 if leg % 3 == 0 else 12
+            bc.client.call_tool("ccb_debug_action", {"action": "teleport_rel", "dx": jump_dx, "dy": 0, "dz": 0})
+            bc.client.call_tool("ccb_send_keys", {"keys": ["RIGHT", "RIGHT", "RIGHT", "RIGHT"], "wait_ms": 15000})
+            st = bc.client.call_tool("ccb_status", {})
+            if st.get("ui_stack_depth", 1) > 1:
+                bc.client.call_tool("ccb_send_keys", {"keys": ["ESCAPE", "n", "ESCAPE"], "wait_ms": 5000})
+            if leg % 20 == 19:
+                bc.client.call_tool("ccb_debug_action", {"action": "quicksave"})
+        end_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+    finally:
+        bc.close()
+    rows = analyze_frame_profile.read_frame_csv(csv_path)
+    dbg_log = ud / "config/debug.log"
+    return {
+        "scene": name,
+        "csv": str(csv_path),
+        "distance_dx": end_pos["x"] - start_pos["x"],
+        "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
+        "in_world_summary": common.summarize_in_world(worktree, rows, top_n=10),
+        "log": analyze_frame_profile.parse_slow_turn_log(dbg_log) if dbg_log.is_file() else None,
+    }
+
+
+def run_scene_d_overmap(
+    worktree: Path,
+    binary: Path,
+    base_ud: Path,
+    out_dir: Path,
+    world_name: str,
+) -> dict[str, Any]:
+    common.setup_sys_path(worktree)
+    import analyze_frame_profile  # type: ignore
+
+    name = "scene_d_overmap"
+    csv_path = out_dir / f"{name}.csv"
+    ud = common.clone_fixture(base_ud, out_dir, f"ud_{name}", common.DEFAULT_DESKTOP_OPTIONS)
+    bc = common.BenchClient(worktree, binary, profile_csv=csv_path)
+    try:
+        bc.launch_and_connect(ud, world=world_name, extra_args=["--world", world_name])
+        bc.enter_loaded_world()
+        bc.client.call_tool("ccb_send_keys", {"keys": ["m"], "wait_ms": 10000})
+        pan_keys = (["RIGHT"] * 12) + (["DOWN"] * 12) + (["LEFT"] * 12) + (["UP"] * 12)
+        for i in range(0, len(pan_keys), 12):
+            bc.client.call_tool("ccb_send_keys", {"keys": pan_keys[i : i + 12], "wait_ms": 10000})
+        bc.client.call_tool("ccb_send_keys", {"keys": ["z", "z", "RIGHT", "RIGHT", "Z", "Z", "ESCAPE"], "wait_ms": 10000})
+    finally:
+        bc.close()
+    rows = analyze_frame_profile.read_frame_csv(csv_path)
+    dbg_log = ud / "config/debug.log"
+    return {
+        "scene": name,
+        "csv": str(csv_path),
+        "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
+        "in_world_summary": common.summarize_in_world(worktree, rows, top_n=10),
+        "log": analyze_frame_profile.parse_slow_turn_log(dbg_log) if dbg_log.is_file() else None,
+    }
+
+
+def run_scene_e_autosave_stress(
+    worktree: Path,
+    binary: Path,
+    base_ud: Path,
+    out_dir: Path,
+    world_name: str,
+) -> dict[str, Any]:
+    common.setup_sys_path(worktree)
+    import analyze_frame_profile  # type: ignore
+
+    name = "scene_e_autosave_stress"
+    csv_path = out_dir / f"{name}.csv"
+    opts = {
+        **common.DEFAULT_DESKTOP_OPTIONS,
+        "AUTOSAVE": "true",
+        "AUTOSAVE_TURNS": "10",
+        "AUTOSAVE_MINUTES": "0",
+    }
+    ud = common.clone_fixture(base_ud, out_dir, f"ud_{name}", opts)
+    bc = common.BenchClient(worktree, binary, profile_csv=csv_path)
+    try:
+        bc.launch_and_connect(ud, world=world_name, extra_args=["--world", world_name])
+        bc.enter_loaded_world()
+        bc.client.call_tool("ccb_debug_action", {"action": "clear_monsters", "radius": 60})
+        t0 = bc.client.call_tool("ccb_status", {})["turn"]
+        for _ in range(10):
+            bc.client.call_tool("ccb_debug_action", {"action": "teleport_rel", "dx": 14, "dy": 0, "dz": 0})
+            bc.client.call_tool("ccb_send_keys", {"keys": ["."] * 10, "wait_ms": 15000})
+            st = bc.client.call_tool("ccb_status", {})
+            if st.get("ui_stack_depth", 1) > 1:
+                bc.client.call_tool("ccb_send_keys", {"keys": ["ESCAPE", "n", "ESCAPE"], "wait_ms": 5000})
+        t1 = bc.client.call_tool("ccb_status", {})["turn"]
+    finally:
+        bc.close()
+    rows = analyze_frame_profile.read_frame_csv(csv_path)
+    iw = common.summarize_in_world(worktree, rows, top_n=10)
+    dbg_log = ud / "config/debug.log"
+    dbg_text = dbg_log.read_text(encoding="utf-8", errors="replace") if dbg_log.is_file() else ""
+    autosave_errs = [
+        ln
+        for ln in dbg_text.splitlines()
+        if "async" in ln.lower() and ("error" in ln.lower() or "fail" in ln.lower())
+    ]
+    save_dir = ud / "save" / world_name
+    saved_files = sorted(p.name for p in save_dir.rglob("*") if p.is_file())
+    return {
+        "scene": name,
+        "csv": str(csv_path),
+        "turns_elapsed": t1 - t0,
+        "saved_files_count": len(saved_files),
+        "has_player_sav_zzip": any(n.endswith(".sav.zzip") for n in saved_files),
+        "autosave_error_lines": autosave_errs,
+        "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
+        "in_world_summary": iw,
+        "log": analyze_frame_profile.parse_slow_turn_log(dbg_log) if dbg_log.is_file() else None,
+    }
+
+
+def run_determinism(
+    worktree: Path,
+    binary: Path,
+    dense_ud: Path,
+    out_dir: Path,
+    world_name: str,
+    *,
+    seed: int = common.DEFAULT_SEED,
+) -> dict[str, Any]:
+    common.setup_sys_path(worktree)
+    import replay_ab  # type: ignore
+
+    replay_file = out_dir / "det_workers.replay"
+    if replay_file.exists():
+        replay_file.unlink()
+    rec_ud = common.clone_fixture(dense_ud, out_dir, "ud_det_rec", common.DEFAULT_DESKTOP_OPTIONS)
+    bc = common.BenchClient(worktree, binary, profile_csv=None)
+    try:
+        bc.launch_and_connect(
+            rec_ud,
+            world=world_name,
+            extra_args=["--seed", str(seed), "--world", world_name, "--replay-record", str(replay_file)],
+        )
+        bc.enter_loaded_world()
+        keys = ["RIGHT", "RIGHT", ".", "DOWN", ".", "LEFT", "UP", "."] * 10
+        for i in range(0, len(keys), 10):
+            bc.client.call_tool("ccb_send_keys", {"keys": keys[i : i + 10], "wait_ms": 15000})
+    finally:
+        bc.close(graceful_quit=False)
+
+    configs = {
+        "serial_0": {
+            "VISION_PREPARATION_WORKERS": "0",
+            "RENDER_PREPARATION_WORKERS": "0",
+            "AI_REACHABILITY_WORKERS": "0",
+            "MULTITHREADING_ENABLED": "false",
+            "THREAD_POOL_WORKERS": "0",
+        },
+        "workers_4": {
+            "VISION_PREPARATION_WORKERS": "4",
+            "RENDER_PREPARATION_WORKERS": "4",
+            "AI_REACHABILITY_WORKERS": "2",
+            "MULTITHREADING_ENABLED": "false",
+            "THREAD_POOL_WORKERS": "0",
+        },
+    }
+    runs: dict[str, Any] = {}
+    for cfg_name, opts in configs.items():
+        ud = common.clone_fixture(dense_ud, out_dir, f"ud_det_{cfg_name}", opts)
+        rep = out_dir / f"det_{cfg_name}.json"
+        if rep.exists():
+            rep.unlink()
+        cmd = [
+            str(binary),
+            "--basepath",
+            "",
+            "--noverify",
+            "--userdir",
+            str(ud) + "/",
+            "--world",
+            world_name,
+            "--replay-play",
+            str(replay_file),
+            "--replay-report",
+            str(rep),
+        ]
+        t0 = time.perf_counter()
+        proc = subprocess.run(
+            cmd,
+            cwd=worktree,
+            env=common.make_env(profile_csv=out_dir / f"det_{cfg_name}.csv"),
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        wall_s = time.perf_counter() - t0
+        if proc.returncode != 0:
+            raise RuntimeError(f"Replay {cfg_name} failed rc={proc.returncode}: {proc.stderr}")
+        rep_json = json.loads(rep.read_text(encoding="utf-8"))
+        det_view = {
+            k: v for k, v in rep_json.items() if k not in ("turn_wall_ns", "completion_wall_ns")
+        }
+        saves = replay_ab.player_saves(replay_ab.tree_manifest(ud / "save"))
+        canon_hashes = {
+            rel: common.canonical_player_sav_hash(ud / "save" / rel)
+            for rel in sorted(saves.keys())
+        }
+        runs[cfg_name] = {
+            "wall_s": round(wall_s, 3),
+            "turns": len(rep_json.get("turn_positions", [])),
+            "deterministic_fields": det_view,
+            "raw_sav_zzip_hashes": {k: v["sha256"] for k, v in saves.items()},
+            "canonical_player_json_sha256": canon_hashes,
+        }
+    base = runs["serial_0"]
+    w4 = runs["workers_4"]
+    return {
+        "serial_0": {k: v for k, v in base.items() if k != "deterministic_fields"},
+        "workers_4": {k: v for k, v in w4.items() if k != "deterministic_fields"},
+        "report_match_serial": w4["deterministic_fields"] == base["deterministic_fields"],
+        "canonical_player_json_match_serial": (
+            w4["canonical_player_json_sha256"] == base["canonical_player_json_sha256"]
+        ),
+        "raw_sav_zzip_sha256_match_serial": (
+            w4["raw_sav_zzip_hashes"] == base["raw_sav_zzip_hashes"]
+        ),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--worktree", type=Path, default=common.REPO_ROOT)
+    parser.add_argument("--binary", type=Path, default=None)
+    parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--fixture", type=Path, default=None)
+    parser.add_argument("--dense-fixture", type=Path, default=None)
+    parser.add_argument("--world", type=str, default=None)
+    parser.add_argument("--seed", type=int, default=common.DEFAULT_SEED)
+    parser.add_argument("--out-json", type=Path, default=None)
+    parser.add_argument(
+        "--scenes",
+        nargs="+",
+        default=[
+            "A_day",
+            "A_night",
+            "B_idle_clear",
+            "B_idle_rain",
+            "C_real_drive",
+            "C2_boundary_teleport",
+            "D_overmap",
+            "E_autosave_stress",
+            "determinism",
+        ],
+    )
+    args = parser.parse_args(argv)
+
+    worktree = args.worktree.resolve()
+    binary = args.binary.resolve() if args.binary else common.default_binary(worktree)
+    out_dir = args.out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.fixture:
+        base_ud = args.fixture.resolve()
+        meta_path = base_ud / "fixture_meta.json"
+        if args.world:
+            world_name = args.world
+        elif meta_path.is_file():
+            world_name = str(json.loads(meta_path.read_text(encoding="utf-8"))["world_name"])
+        else:
+            world_name = common.DEFAULT_WORLD_NAME
+    else:
+        base_ud, world_name = make_fixture.create_base_fixture(
+            worktree, binary, out_dir / f"fixture_seed{args.seed}", seed=args.seed
+        )
+
+    dense_ud: Path | None = None
+    if "determinism" in args.scenes:
+        if args.dense_fixture:
+            dense_ud = args.dense_fixture.resolve()
+        else:
+            dense_ud = make_fixture.create_dense_city_fixture(
+                worktree, binary, base_ud, out_dir / "fixture_dense_city", world_name
+            )
+
+    scenes: dict[str, Any] = {}
+    det: dict[str, Any] | None = None
+    wanted = set(args.scenes)
+
+    if "A_day" in wanted:
+        print("[bench] A_day...", flush=True)
+        scenes["A_day"] = run_scene_a_urban(worktree, binary, base_ud, out_dir, world_name, night=False)
+    if "A_night" in wanted:
+        print("[bench] A_night...", flush=True)
+        scenes["A_night"] = run_scene_a_urban(worktree, binary, base_ud, out_dir, world_name, night=True)
+    if "B_idle_clear" in wanted:
+        print("[bench] B_idle_clear...", flush=True)
+        scenes["B_idle_clear"] = run_scene_b_idle(worktree, binary, base_ud, out_dir, world_name, rain=False)
+    if "B_idle_rain" in wanted:
+        print("[bench] B_idle_rain...", flush=True)
+        scenes["B_idle_rain"] = run_scene_b_idle(worktree, binary, base_ud, out_dir, world_name, rain=True)
+    if "C_real_drive" in wanted:
+        print("[bench] C_real_drive...", flush=True)
+        scenes["C_real_drive"] = run_scene_c_real_drive(worktree, binary, base_ud, out_dir, world_name)
+    if "C2_boundary_teleport" in wanted:
+        print("[bench] C2_boundary_teleport...", flush=True)
+        scenes["C2_boundary_teleport"] = run_scene_c2_boundary_teleport(
+            worktree, binary, base_ud, out_dir, world_name
+        )
+    if "D_overmap" in wanted:
+        print("[bench] D_overmap...", flush=True)
+        scenes["D_overmap"] = run_scene_d_overmap(worktree, binary, base_ud, out_dir, world_name)
+    if "E_autosave_stress" in wanted:
+        print("[bench] E_autosave_stress...", flush=True)
+        scenes["E_autosave_stress"] = run_scene_e_autosave_stress(
+            worktree, binary, base_ud, out_dir, world_name
+        )
+    if "determinism" in wanted and dense_ud is not None:
+        print("[bench] determinism...", flush=True)
+        det = run_determinism(worktree, binary, dense_ud, out_dir, world_name, seed=args.seed)
+
+    results = {
+        "binary": str(binary),
+        "world_name": world_name,
+        "seed": args.seed,
+        "desktop_defaults": common.DEFAULT_DESKTOP_OPTIONS,
+        "determinism": det,
+        "scenes": scenes,
+    }
+    out_json = args.out_json.resolve() if args.out_json else (out_dir / "bench_results.json")
+    out_json.write_text(json.dumps(results, indent=2), encoding="utf-8")
+    print(f"Wrote {out_json}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

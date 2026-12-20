@@ -477,6 +477,7 @@
     <ClInclude Include="..\src\legacy_frontends\sdl\view_snapshot.h" />
     <ClInclude Include="..\src\legacy_frontends\talker_avatar.h" />
     <ClInclude Include="..\src\legacy_frontends\tileset_bridge.h" />
+    <ClInclude Include="..\src\legacy_frontends\turn_timing.h" />
     <ClInclude Include="..\src\legacy_frontends\ui_prompt_hook.h" />
     <ClInclude Include="..\src\legacy_frontends\uistate.h" />
     <ClInclude Include="..\src\legacy_frontends\worldfactory_ui.h" />
@@ -636,6 +637,9 @@
     <ClInclude Include="..\src\scripting\lua_platform\worldgen\types.h" />
     <ClInclude Include="..\src\scripting\lua_platform\worldgen\types_common.h" />
     <ClInclude Include="..\src\scripting\lua_platform\zones\zones_internal.h" />
+    <ClInclude Include="..\src\session\async_save_internal.h" />
+    <ClInclude Include="..\src\session\async_save_writer_backend.h" />
+    <ClInclude Include="..\src\session\async_save_writer_test_hooks.h" />
     <ClInclude Include="..\src\session\command_router.h" />
     <ClInclude Include="..\src\session\dev_bridge.h" />
     <ClInclude Include="..\src\session\dev_bridge_internal.h" />
@@ -822,6 +826,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_components.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_crossings.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_spans.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_urban.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_water_raster.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_atlas_connections.cpp" />
@@ -847,6 +852,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_mongroups.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_noise.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_notes_extras.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_save_io.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_special.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_special_fixed.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_special_mutable.cpp" />
@@ -1603,6 +1609,9 @@
     <ClCompile Include="..\src\scripting\lua_platform\zones\zone_definitions.cpp" />
     <ClCompile Include="..\src\scripting\lua_platform\zones\zone_mutations.cpp" />
     <ClCompile Include="..\src\session\ai_reachability.cpp" />
+    <ClCompile Include="..\src\session\async_save_io.cpp" />
+    <ClCompile Include="..\src\session\async_save_queue.cpp" />
+    <ClCompile Include="..\src\session\async_save_worker.cpp" />
     <ClCompile Include="..\src\session\command_router.cpp" />
     <ClCompile Include="..\src\session\compute_budget.cpp" />
     <ClCompile Include="..\src\session\dev_bridge.cpp" />
