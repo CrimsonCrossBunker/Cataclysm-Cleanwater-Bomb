@@ -1,3 +1,8 @@
+if (UNIX)
+    set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+    set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+endif ()
+
 include(${CMAKE_SOURCE_DIR}/CMakeModules/CoopRuntime.cmake)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/third-party)
 if (CATA_ENABLE_LUA_PLATFORM)

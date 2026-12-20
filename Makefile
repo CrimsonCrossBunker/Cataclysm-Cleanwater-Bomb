@@ -1003,7 +1003,16 @@ ifeq ($(MSYS2),1)
 endif
 
 CFLAGS += $(C_STD) $(WARNINGS) -fvisibility=hidden
-CXXFLAGS += $(CXX_STD) $(CXX_WARNINGS) -fvisibility=hidden
+CXXFLAGS += $(CXX_STD) $(CXX_WARNINGS) -fvisibility=hidden -fvisibility-inlines-hidden
+ifeq ($(RELEASE), 1)
+  CFLAGS += -ffunction-sections -fdata-sections
+  CXXFLAGS += -ffunction-sections -fdata-sections
+  ifeq ($(TARGETSYSTEM), LINUX)
+    LDFLAGS += -Wl,--gc-sections
+  else ifeq ($(NATIVE), osx)
+    LDFLAGS += -Wl,-dead_strip
+  endif
+endif
 ifeq ($(CATA_ENABLE_LUA_PLATFORM),1)
   DEFINES += -DCATA_ENABLE_LUA_PLATFORM=1
   CXXFLAGS += -I$(SRC_DIR)/lua
@@ -1351,6 +1360,11 @@ $(ODIR)/%.o: $(SRC_DIR)/%.cpp $(PCH_P)
 
 $(ODIR)/legacy_frontends/%.o $(ODIR)/legacy_frontends/%.inc: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
 $(ODIR)/main.o $(ODIR)/main.inc: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
+ifeq ($(RELEASE), 1)
+  ifeq ($(PCH), 0)
+    $(ODIR)/scripting/lua_platform/%.o: CXXFLAGS += -Os
+  endif
+endif
 
 # Some GCC/PCH dependency files omit this header; keep route callers in sync.
 $(addprefix $(ODIR)/,domains/game/game_io.o scripting/lua_platform/lua_platform_overmap.o domains/missions/mission_start.o domains/missions/mission_util.o domains/missions/mission_util_target.o domains/npc/npctalk.o domains/systems/overmapbuffer.o): $(SRC_DIR)/domains/systems/overmapbuffer.h

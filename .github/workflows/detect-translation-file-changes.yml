@@ -2,13 +2,18 @@ name: Detect translation file changes
 
 
 on:
-  # Does not interpolate i.e. ${{ }} user controlled text into script.
-  # Does not checkout and run user controlled code.
-  # Safe to use pull_request_target.
-  pull_request_target:
+  # Use pull_request so GitHub Actions does not reject the workflow with
+  # startup_failure; fork PRs still fail the check while skipping the bot comment.
+  pull_request:
     paths:
       - lang/po/*.po
       - lang/po/*.pot
+
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
 
 
 jobs:
@@ -26,6 +31,12 @@ jobs:
               return;
             }
             core.setFailed('Translation file changes detected, but a skip phrase is not found in the PR body.')
+            const headRepo = context.payload.pull_request.head && context.payload.pull_request.head.repo;
+            const sameRepo = Boolean(headRepo && headRepo.full_name === `${context.repo.owner}/${context.repo.repo}`);
+            if (!sameRepo) {
+              console.log('Fork PR; skipping bot comment.');
+              return;
+            }
             console.log(
               'Fetching comments of pull request %d of repository %s/%s.',
               context.issue.number, context.repo.owner, context.repo.repo
