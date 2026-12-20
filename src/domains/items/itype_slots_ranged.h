@@ -151,6 +151,14 @@ struct islot_gun : common_ranged_data {
     int chamber_capacity = -1;
 
     /**
+     * When true, a single reload fills the integral magazine AND tops off the chamber
+     * (e.g. rimmed 4+1 Mosin-Nagant loading 5 rounds from a clip or loose ammo at once).
+     * When false (default), reloading fills the magazine first (e.g. M1903 5+0/5) and a
+     * second reload chambers the +1 round (5+1/5).
+     */
+    bool reload_fills_chamber = false;
+
+    /**
      * Base moves spent cycling a manual bolt action (or manually chambering a round). 0 uses action default.
      */
     int bolt_cycle_time = 0;

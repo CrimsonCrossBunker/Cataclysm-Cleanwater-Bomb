@@ -133,14 +133,16 @@ void ccb::domains::items::ItemReloadOption::qty( int val )
                              ? integral_pocket->remaining_ammo_capacity( cap_ammo.ammo_type() )
                              : 0;
         if( target->is_gun() && cap_is_ammo && ccb::domains::items::supports_chamber( *target ) ) {
-            remaining_capacity += ccb::domains::items::chamber_reload_space( *target );
+            remaining_capacity += ccb::domains::items::chamber_topoff_allowance(
+                                      *target, remaining_capacity );
         }
     } else {
         remaining_capacity = ccb::domains::items::is_watertight_container( *(target) ) ?
                              ccb::domains::items::get_remaining_capacity_for_liquid( *(target),  ammo_obj, true ) :
                              ccb::domains::items::remaining_ammo_capacity( *(target) );
         if( target->is_gun() && cap_is_ammo && ccb::domains::items::supports_chamber( *( target ) ) ) {
-            remaining_capacity += ccb::domains::items::chamber_reload_space( *( target ) );
+            remaining_capacity += ccb::domains::items::chamber_topoff_allowance(
+                                      *target, remaining_capacity );
         }
     }
     if( cap_is_ammo && cap_ammo.type->ammo ) {
@@ -234,7 +236,8 @@ bool reload_integral_magazine_pocket( item &target, item_pocket *target_pocket, 
     const ammotype loose_type = source().ammo_type();
     const int mag_limit = target_pocket->remaining_ammo_capacity( loose_type );
     const bool use_chamber = target.is_gun() && ccb::domains::items::supports_chamber( target );
-    const int ch_space = use_chamber ? ccb::domains::items::chamber_reload_space( target ) : 0;
+    const int ch_space = use_chamber ? ccb::domains::items::chamber_topoff_allowance(
+                             target, mag_limit ) : 0;
     if( mag_limit + ch_space <= 0 ) {
         return false;
     }
@@ -391,8 +394,7 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
         limit = std::max( 0, ccb::domains::items::ammo_capacity( target, source().ammo_type(), false, wr ) -
                           mag_only );
         if( target.is_gun() && ccb::domains::items::supports_chamber( target ) ) {
-            limit += ccb::domains::items::chamber_free_capacity( target ) +
-                     ( ccb::domains::items::has_spent_chamber_casing( target ) ? 1 : 0 );
+            limit += ccb::domains::items::chamber_topoff_allowance( target, limit );
         }
     }
 

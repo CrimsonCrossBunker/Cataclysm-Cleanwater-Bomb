@@ -169,6 +169,22 @@ int chamber_reload_space( const item &gun )
     return chamber_free_capacity( gun ) + ( has_spent_chamber_casing( gun ) ? 1 : 0 );
 }
 
+bool reload_fills_chamber( const item &gun )
+{
+    return gun.is_gun() && gun.type->gun->reload_fills_chamber;
+}
+
+int chamber_topoff_allowance( const item &gun, int mag_remaining_cap )
+{
+    if( !supports_chamber( gun ) ) {
+        return 0;
+    }
+    if( mag_remaining_cap <= 0 || reload_fills_chamber( gun ) ) {
+        return chamber_reload_space( gun );
+    }
+    return 0;
+}
+
 bool can_reload_integral_with_chamber( const item &gun, const item_pocket &pocket,
                                        const item &ammo, bool now )
 {

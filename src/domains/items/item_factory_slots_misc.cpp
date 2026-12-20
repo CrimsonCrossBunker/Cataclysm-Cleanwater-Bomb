@@ -354,6 +354,7 @@ void islot_gun::deserialize( const JsonObject &jo )
     optional( jo, was_loaded, "open_bolt", open_bolt, false );
     optional( jo, was_loaded, "chamber_capacity", chamber_capacity,
               numeric_bound_reader<int> { -1, 1 }, -1 );
+    optional( jo, was_loaded, "reload_fills_chamber", reload_fills_chamber, false );
     optional( jo, was_loaded, "bolt_cycle_time", bolt_cycle_time, not_negative, 0 );
     optional( jo, was_loaded, "bolt_cycle_noise", bolt_cycle_noise,
               to_translation( "chk-clack." ) );

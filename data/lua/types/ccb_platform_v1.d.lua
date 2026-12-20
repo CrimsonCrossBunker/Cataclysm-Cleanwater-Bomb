@@ -9890,6 +9890,7 @@ function CcbPlatformContent.Item(options) end
 ---@field reload_noise_volume? integer
 ---@field open_bolt? boolean Open-bolt firearm: cannot hold a +1 round in the chamber or single-load without a magazine.
 ---@field chamber_capacity? integer Max chamber rounds (-1 = auto, 0 = disabled, 1 = enabled, e.g. Mosin 4+1 or Kar98k 5+1).
+---@field reload_fills_chamber? boolean When true, one reload fills both the integral magazine and chamber (e.g. Mosin 4+1 loads 5 at once); default false fills magazine first then +1 on a second reload (e.g. M1903).
 ---@field bolt_cycle_time? integer Base moves required to cycle a manual bolt or chamber a round (0 uses action default).
 ---@field bolt_cycle_noise? string|LocalizedText Sound description emitted when cycling the bolt or chambering.
 ---@field bolt_cycle_noise_volume? integer Volume of the bolt-cycling / chambering sound.
