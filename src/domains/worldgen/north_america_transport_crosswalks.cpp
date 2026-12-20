@@ -27,6 +27,7 @@
 #include "sim/world/world_runtime.h"
 
 static const oter_type_str_id oter_type_road( "road" );
+static const oter_type_str_id oter_type_atlas_raised_bridge_deck( "atlas_raised_bridge_deck" );
 static const oter_str_id oter_road_nesw_manhole( "road_nesw_manhole" );
 
 namespace north_america::transport_detail
@@ -44,6 +45,28 @@ std::size_t road_links_at( const oter_id &terrain )
 bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt )
 {
     return in_urban_footprint( omt.xy() ) || omb.is_in_city( omt );
+}
+
+bool is_underpass_crossroads( overmapbuffer &omb, const tripoint_abs_omt &omt )
+{
+    if( omt.z() != 0 ||
+        omb.ter_existing( tripoint_abs_omt( omt.xy(), 1 ) )->get_type_id() !=
+        oter_type_atlas_raised_bridge_deck ) {
+        return false;
+    }
+    const oter_id center = omb.ter_existing( omt );
+    if( !is_junction_road( center ) || road_links_at( center ) != om_direction::bits ) {
+        return false;
+    }
+    // A deck above the crossing does not itself supply any ground-level approaches.
+    for( const om_direction::type dir : om_direction::all ) {
+        const oter_id arm = omb.ter_existing( omt + om_direction::displace( dir ) );
+        if( !is_junction_road( arm ) ||
+            !om_lines::has_segment( road_links_at( arm ), om_direction::opposite( dir ) ) ) {
+            return false;
+        }
+    }
+    return true;
 }
 
 namespace
@@ -498,13 +521,13 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
 
 junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
                                        overmapbuffer &omb, const tripoint_abs_omt &omt,
-                                       bool mapped, bool arterials )
+                                       bool mapped, bool arterials, bool underpasses_only )
 {
     junction_markings marks{};
     constexpr int radius = max_road_flanks + 1;
     constexpr int side = 2 * radius + 1;
     const point_abs_omt origin = omt.xy() - point( radius, radius );
-    const auto network = road_network( world, origin, side, side, arterials );
+    std::vector<road_cell> network;
     const point local_origin = project_to<coords::ms>( omt.xy() ).raw();
     std::map<point, std::vector<point>> paths;
     bool sampled_routes = false;
@@ -519,11 +542,16 @@ junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
             if( std::bitset<4>( links ).count() < 3 ) {
                 continue;
             }
-            const road_cell &cell = network[y * side + x];
-            const std::size_t wide = arterials ? links & cell.arterial_connections &
-                                     ~cell.mapped_wide_connections : 0;
-            if( ( wide == 0 && square_dist( junction.xy(), omt.xy() ) > 1 ) ||
-                !is_urban_junction( omb, junction ) ) {
+            if( !is_underpass_crossroads( omb, junction ) &&
+                ( underpasses_only || !is_urban_junction( omb, junction ) ) ) {
+                continue;
+            }
+            if( arterials && network.empty() ) {
+                network = road_network( world, origin, side, side, arterials );
+            }
+            const std::size_t wide = arterials ? links & network[y * side + x].arterial_connections &
+                                     ~network[y * side + x].mapped_wide_connections : 0;
+            if( wide == 0 && square_dist( junction.xy(), omt.xy() ) > 1 ) {
                 continue;
             }
             if( wide != 0 && !sampled_routes ) {

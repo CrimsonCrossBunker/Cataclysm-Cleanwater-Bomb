@@ -335,9 +335,10 @@ std::size_t service_lane_links( const mapgendata &dat );
 bool is_junction_road( const oter_id &terrain );
 std::size_t road_links_at( const oter_id &terrain );
 bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt );
+bool is_underpass_crossroads( overmapbuffer &omb, const tripoint_abs_omt &omt );
 junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
                                        overmapbuffer &omb, const tripoint_abs_omt &omt,
-                                       bool mapped, bool arterials );
+                                       bool mapped, bool arterials, bool underpasses_only );
 void filter_local_road_controls( mapgendata &dat, std::size_t lane_links );
 void paint_junction_controls( mapgendata &dat );
 void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links );
