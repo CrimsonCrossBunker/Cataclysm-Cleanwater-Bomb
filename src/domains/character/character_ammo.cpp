@@ -162,8 +162,11 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
             }
         }
         for( item_location &ammo : ccb::domains::character::find_ammo( *this,  *p, empty, ammo_search_range ) ) {
+            const bool chamber_loose = targeted_well != nullptr && p->is_gun() && ammo->is_ammo() &&
+                                       ccb::domains::items::chamber_reload_space( *p ) > 0 &&
+                                       p->ammo_types().count( ammo->ammo_type() ) != 0;
             const bool well_accepts = targeted_well != nullptr
-                                      ? targeted_well->can_reload_with( *ammo, false )
+                                      ? ( targeted_well->can_reload_with( *ammo, false ) || chamber_loose )
                                       : p.can_reload_with( ammo, false );
             if( well_accepts ) {
                 // Record that there's a matching ammo type,
@@ -176,7 +179,7 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
                 ammo_match_found = p.can_reload_with( ammo, false );
             }
             const bool emit = targeted_well != nullptr
-                              ? targeted_well->can_reload_with( *ammo, true )
+                              ? ( targeted_well->can_reload_with( *ammo, true ) || chamber_loose )
                               : ccb::domains::character::can_reload( *this,  *p, ammo.get_item() );
             if( emit ) {
                 ammo_list.emplace_back( this, p, std::move( ammo ), entry.pocket_index );
@@ -367,8 +370,15 @@ bool sim_reload_target_accepts( const sim_reload_target &rt, const item_location
         } ) ) {
             if( idx == rt.pocket_index ) {
                 if( rt.kind == sim_reload_target::kind_t::well ) {
-                    return p->is_type( pocket_type::MAGAZINE_WELL ) &&
-                           p->can_reload_with( *ammo, true );
+                    if( !p->is_type( pocket_type::MAGAZINE_WELL ) ) {
+                        return false;
+                    }
+                    if( p->can_reload_with( *ammo, true ) ) {
+                        return true;
+                    }
+                    return rt.owner->is_gun() && ammo->is_ammo() &&
+                           ccb::domains::items::chamber_reload_space( *rt.owner ) > 0 &&
+                           rt.owner->ammo_types().count( ammo->ammo_type() ) != 0;
                 }
                 return p->is_type( pocket_type::MAGAZINE ) &&
                        ccb::domains::items::can_reload_integral_with_chamber(

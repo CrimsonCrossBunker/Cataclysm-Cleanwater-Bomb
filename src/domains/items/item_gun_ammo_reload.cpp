@@ -308,10 +308,13 @@ bool reload_targeted_pocket( item &target, Character *who, item_location &ammo, 
             return !who || who->i_add_or_drop( e );
         } );
     }
+    const bool chamber_loose = !integral_magazine && target.is_gun() && source().is_ammo() &&
+                               ccb::domains::items::chamber_reload_space( target ) > 0 &&
+                               target.ammo_types().count( source().ammo_type() ) != 0;
     const bool pocket_ok = integral_magazine
                            ? ccb::domains::items::can_reload_integral_with_chamber(
                                  target, *target_pocket, source(), true )
-                           : target_pocket->can_reload_with( source(), true );
+                           : ( target_pocket->can_reload_with( source(), true ) || chamber_loose );
     if( !pocket_ok ) {
         return false;
     }
@@ -321,6 +324,20 @@ bool reload_targeted_pocket( item &target, Character *who, item_location &ammo, 
     if( integral_magazine ) {
         return reload_integral_magazine_pocket( target, target_pocket, who, ammo, qty,
                                                 preview_ammo, removed_preview, ammo_from_map );
+    }
+    if( chamber_loose ) {
+        eject_spent_chamber_casing( target, who );
+        if( !ccb::domains::items::load_round_into_chamber( target, source().typeId() ) ) {
+            return false;
+        }
+        source().charges -= 1;
+        if( source().charges == 0 ) {
+            remove_reload_ammo( who, ammo, source(), removed_preview );
+        }
+        if( ammo_from_map ) {
+            who->invalidate_weight_carried_cache();
+        }
+        return true;
     }
 
     std::optional<item> magazine_removed;

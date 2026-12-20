@@ -459,6 +459,10 @@ bool ccb::domains::items::is_reloadable( const item &item_self )
         return false;
     }
 
+    if( item_self.is_gun() && ccb::domains::items::chamber_reload_space( item_self ) > 0 ) {
+        return true;
+    }
+
     for( const item_pocket *pocket : item_self.get_contents().get_all_reloadable_pockets() ) {
         if( pocket->is_type( pocket_type::MAGAZINE_WELL ) ) {
             if( pocket->empty() || !ccb::domains::items::is_magazine_full( pocket->front() ) ) {
