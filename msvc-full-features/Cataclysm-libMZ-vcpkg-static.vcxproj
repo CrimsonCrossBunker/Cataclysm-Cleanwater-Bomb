@@ -683,6 +683,7 @@
     <ClInclude Include="..\src\session\multiplayer\mp_unload.h" />
     <ClInclude Include="..\src\session\multiplayer\mp_world_session.h" />
     <ClInclude Include="..\src\session\multiplayer\mp_world_state.h" />
+    <ClInclude Include="..\src\session\render_snapshot_channel.h" />
     <ClInclude Include="..\src\session\thread_pool.h" />
   </ItemGroup>
   <ItemGroup>

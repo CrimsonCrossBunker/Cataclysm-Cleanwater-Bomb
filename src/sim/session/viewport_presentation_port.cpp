@@ -111,6 +111,14 @@ bool take_screenshot()
     return false;
 }
 
+bool take_screenshot_to_path( const std::string_view path )
+{
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->take_screenshot_to_path( path );
+    }
+    return false;
+}
+
 void set_window_title( const std::string &title )
 {
     if( viewport_port_storage() != nullptr ) {

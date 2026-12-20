@@ -79,6 +79,9 @@ class IViewportPresentationPort
         virtual void load_tileset() = 0;
         virtual void reload_tileset() = 0;
         virtual bool take_screenshot() = 0;
+        virtual bool take_screenshot_to_path( std::string_view /*path*/ ) {
+            return false;
+        }
         virtual void set_window_title( const std::string &title ) = 0;
         virtual std::vector<std::string> capture_curses_screen_text() = 0;
         virtual bool show_crash_error_dialog(
@@ -216,6 +219,7 @@ void toggle_pixel_minimap();
 void load_tileset();
 void reload_tileset();
 bool take_screenshot();
+bool take_screenshot_to_path( std::string_view path );
 void set_window_title( const std::string &title );
 std::vector<std::string> capture_curses_screen_text();
 bool show_crash_error_dialog(

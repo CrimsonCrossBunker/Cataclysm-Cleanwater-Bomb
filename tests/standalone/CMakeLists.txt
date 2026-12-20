@@ -444,3 +444,10 @@ target_include_directories(async_save_writer_test PRIVATE "${CCB_ROOT}/src")
 target_link_libraries(async_save_writer_test PRIVATE Threads::Threads)
 add_test(NAME async_save_writer COMMAND async_save_writer_test)
 set_tests_properties(async_save_writer PROPERTIES TIMEOUT 15)
+
+add_executable(render_snapshot_channel_test
+    render_snapshot_channel_test.cpp)
+target_include_directories(render_snapshot_channel_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(render_snapshot_channel_test PRIVATE Threads::Threads)
+add_test(NAME render_snapshot_channel COMMAND render_snapshot_channel_test)
+set_tests_properties(render_snapshot_channel PROPERTIES TIMEOUT 30)

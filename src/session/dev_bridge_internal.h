@@ -107,6 +107,7 @@ std::string handle_ping();
 std::string handle_status();
 std::string handle_drain_errors();
 std::string handle_screen_text();
+std::string handle_screenshot( const JsonObject &params );
 std::string handle_snapshot( const JsonObject &params );
 std::string handle_eval_lua( const JsonObject &params );
 std::string handle_reload_lua();

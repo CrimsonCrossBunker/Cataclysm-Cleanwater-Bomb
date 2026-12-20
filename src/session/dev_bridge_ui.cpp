@@ -429,6 +429,25 @@ std::string handle_screen_text()
     return os.str();
 }
 
+std::string handle_screenshot( const JsonObject &params )
+{
+    const std::string path = params.get_string( "path", "" );
+    if( path.empty() ) {
+        throw std::runtime_error( "screenshot requires non-empty 'path'" );
+    }
+    const bool ok = ccb::sim::session::take_screenshot_to_path( path );
+    if( !ok ) {
+        throw std::runtime_error( "take_screenshot_to_path failed for: " + path );
+    }
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "path", path );
+    js.end_object();
+    return os.str();
+}
+
 static const char *prompt_kind_name( const ccb::sim::prompts::ScriptedPromptKind kind )
 {
     switch( kind ) {

@@ -565,6 +565,8 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
             result_json = handle_drain_errors();
         } else if( cmd->method == "screen_text" ) {
             result_json = handle_screen_text();
+        } else if( cmd->method == "screenshot" ) {
+            result_json = handle_screenshot( params );
         } else if( cmd->method == "debug_action" ) {
             ScopedDevBridgePromptHooks prompt_guard;
             result_json = handle_debug_action( params );

@@ -163,6 +163,13 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         bool take_screenshot() override {
             return g ? g->take_screenshot() : false;
         }
+        bool take_screenshot_to_path( const std::string_view path ) override {
+            if( !g || path.empty() ) {
+                return false;
+            }
+            ui_manager::redraw();
+            return g->take_screenshot( path );
+        }
         void set_window_title( const std::string &title ) override {
             ::set_title( title );
         }
