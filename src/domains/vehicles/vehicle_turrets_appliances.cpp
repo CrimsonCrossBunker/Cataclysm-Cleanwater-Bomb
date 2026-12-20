@@ -95,7 +95,8 @@ enum class thermal_appliance_kind {
 bool is_auto_dryable_item( const item &it )
 {
     return ccb::domains::items::is_smokable( it ) && !it.has_flag( flag_SMOKED ) &&
-           !it.get_comestible()->smoking_result.is_empty() && !rotten( it );
+           !it.get_comestible()->smoking_result.is_empty() &&
+           !ccb::domains::items::rotten( it );
 }
 
 int dryer_target_energy_kj( const item &it )

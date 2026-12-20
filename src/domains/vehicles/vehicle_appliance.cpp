@@ -103,7 +103,8 @@ bool is_cookable_item( const item &food )
 bool is_dryable_item( const item &food )
 {
     return ccb::domains::items::is_smokable( food ) && !food.has_flag( flag_SMOKED ) &&
-           !food.get_comestible()->smoking_result.is_empty() && !rotten( food );
+           !food.get_comestible()->smoking_result.is_empty() &&
+           !ccb::domains::items::rotten( food );
 }
 
 bool cookable( const item &food )
