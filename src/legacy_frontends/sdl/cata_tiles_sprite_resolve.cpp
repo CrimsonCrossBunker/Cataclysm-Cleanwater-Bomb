@@ -117,19 +117,20 @@ uint32_t normalize_wall_line_symbol( const uint32_t sym )
 void lookup_ascii_symbol_for_category( const std::string &id, const std::string &found_id,
                                        TILE_CATEGORY category, int &subtile, int &rota,
                                        lit_level ll, const std::string &variant,
+                                       season_type season,
                                        bool &is_linear, uint32_t &sym, nc_color &col )
 {
     if( category == TILE_CATEGORY::FURNITURE ) {
         const furn_str_id fid( found_id );
         if( fid.is_valid() ) {
-            sym = fid.obj().symbol( calendar::turn );
-            col = fid.obj().color( calendar::turn );
+            sym = fid.obj().symbol( season );
+            col = fid.obj().color( season );
         }
     } else if( category == TILE_CATEGORY::TERRAIN ) {
         const ter_str_id tid( found_id );
         if( tid.is_valid() ) {
-            sym = tid.obj().symbol( calendar::turn );
-            col = tid.obj().color( calendar::turn );
+            sym = tid.obj().symbol( season );
+            col = tid.obj().color( season );
         }
     } else if( category == TILE_CATEGORY::MONSTER ) {
         const mtype_id mid( found_id );
@@ -380,8 +381,10 @@ bool cata_tiles::try_draw_ascii_fallback( const std::string &id, const std::stri
     bool is_linear = false;
     uint32_t sym = UNKNOWN_UNICODE;
     nc_color col = c_white;
+    const season_type season = active_snapshot_ != nullptr ? active_snapshot_->header.season
+                               : season_of_year( calendar::turn );
     lookup_ascii_symbol_for_category( id, found_id, category, subtile, rota, ll, variant,
-                                      is_linear, sym, col );
+                                      season, is_linear, sym, col );
     if( sym == 0 || sym >= 256 ) {
         return false;
     }

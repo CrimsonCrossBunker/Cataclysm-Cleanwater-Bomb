@@ -199,13 +199,13 @@ bool frame_profiler::enable_csv( const std::string &path )
     }
     flush_csv();
     csv_path_ = path;
-    csv_enabled_ = true;
+    csv_enabled_.store( true, std::memory_order_release );
     csv_header_written_ = false;
     csv_buffer_.clear();
     csv_buffered_rows_ = 0;
     std::ofstream trunc_out( csv_path_, std::ios::binary | std::ios::trunc );
     if( !trunc_out.good() ) {
-        csv_enabled_ = false;
+        csv_enabled_.store( false, std::memory_order_release );
         csv_path_.clear();
         return false;
     }
@@ -217,7 +217,7 @@ bool frame_profiler::enable_csv( const std::string &path )
 void frame_profiler::disable_csv()
 {
     flush_csv();
-    csv_enabled_ = false;
+    csv_enabled_.store( false, std::memory_order_release );
     csv_header_written_ = false;
     csv_path_.clear();
     csv_buffer_.clear();
@@ -226,7 +226,7 @@ void frame_profiler::disable_csv()
 
 void frame_profiler::flush_csv()
 {
-    if( !csv_enabled_ || csv_buffer_.empty() || csv_path_.empty() ) {
+    if( !csv_enabled_.load( std::memory_order_acquire ) || csv_buffer_.empty() || csv_path_.empty() ) {
         return;
     }
     std::ofstream out( csv_path_, std::ios::binary | std::ios::app );
@@ -238,9 +238,62 @@ void frame_profiler::flush_csv()
     csv_buffered_rows_ = 0;
 }
 
+void frame_profiler::pin_owner_thread_current() noexcept
+{
+    owner_thread_ = std::this_thread::get_id();
+    owner_pinned_.store( true, std::memory_order_release );
+}
+
+void frame_profiler::unpin_owner_thread() noexcept
+{
+    owner_pinned_.store( false, std::memory_order_release );
+}
+
+bool frame_profiler::is_bg_thread() const noexcept
+{
+    return owner_pinned_.load( std::memory_order_acquire ) &&
+           std::this_thread::get_id() != owner_thread_;
+}
+
+namespace
+{
+struct bg_thread_scope_state {
+    static constexpr std::size_t kMaxDepth = 16;
+    struct entry {
+        frame_phase phase = frame_phase::input_poll;
+        int64_t start_us = 0;
+        int64_t child_deduct_us = 0;
+        bool out_of_turn = false;
+        bool reentrant = false;
+    };
+    std::array<entry, kMaxDepth> stack{};
+    std::size_t depth = 0;
+    std::size_t overflow_depth = 0;
+};
+
+thread_local bg_thread_scope_state tls_bg_scopes;
+} // namespace
+
 void frame_profiler::begin_scope( const frame_phase p, const int64_t now_us,
                                   const bool out_of_turn ) noexcept
 {
+    if( is_bg_thread() ) {
+        if( tls_bg_scopes.depth >= bg_thread_scope_state::kMaxDepth ) {
+            ++tls_bg_scopes.overflow_depth;
+            return;
+        }
+        bool reentrant = false;
+        for( std::size_t i = 0; i < tls_bg_scopes.depth; ++i ) {
+            if( tls_bg_scopes.stack[i].phase == p ) {
+                reentrant = true;
+                break;
+            }
+        }
+        tls_bg_scopes.stack[tls_bg_scopes.depth++] = bg_thread_scope_state::entry{
+            p, now_us, 0, out_of_turn, reentrant
+        };
+        return;
+    }
     const std::thread::id tid = std::this_thread::get_id();
     if( owner_thread_ == std::thread::id{} ) {
         owner_thread_ = tid;
@@ -265,6 +318,39 @@ void frame_profiler::begin_scope( const frame_phase p, const int64_t now_us,
 
 void frame_profiler::end_scope( const frame_phase p, const int64_t now_us ) noexcept
 {
+    if( is_bg_thread() ) {
+        if( tls_bg_scopes.overflow_depth > 0 ) {
+            --tls_bg_scopes.overflow_depth;
+            return;
+        }
+        if( tls_bg_scopes.depth == 0 ) {
+            return;
+        }
+        const bg_thread_scope_state::entry entry = tls_bg_scopes.stack[--tls_bg_scopes.depth];
+        if( entry.reentrant || entry.phase != p ) {
+            return;
+        }
+        const int64_t total_us = std::max<int64_t>( 0, now_us - entry.start_us );
+        const int64_t net_us = std::max<int64_t>( 0, total_us - entry.child_deduct_us );
+        if( net_us > 0 ) {
+            bg_phase_us_[phase_idx( p )].fetch_add( net_us, std::memory_order_relaxed );
+            if( entry.out_of_turn && p == frame_phase::map_shift_gen ) {
+                bg_out_of_turn_shift_us_.fetch_add( net_us, std::memory_order_relaxed );
+            }
+        }
+        if( tls_bg_scopes.depth > 0 ) {
+            bg_thread_scope_state::entry &parent = tls_bg_scopes.stack[tls_bg_scopes.depth - 1];
+            const bool nested_lfill_in_lighting =
+                ( p == frame_phase::draw_lightmap_fill && parent.phase == frame_phase::draw_lighting );
+            const bool nested_sim_sub =
+                ( parent.phase == frame_phase::sim_turn &&
+                  ( p == frame_phase::save_io || p == frame_phase::map_shift_gen ) );
+            if( !nested_lfill_in_lighting && !nested_sim_sub ) {
+                parent.child_deduct_us += total_us;
+            }
+        }
+        return;
+    }
     if( owner_thread_ != std::thread::id{} ) {
         cata_assert( owner_thread_ == std::this_thread::get_id() );
     }
@@ -302,6 +388,16 @@ void frame_profiler::add_phase_ms( const frame_phase p, const double ms,
     if( ms <= 0.0 || !std::isfinite( ms ) ) {
         return;
     }
+    if( is_bg_thread() ) {
+        const int64_t us = static_cast<int64_t>( ms * 1000.0 );
+        if( us > 0 ) {
+            bg_phase_us_[phase_idx( p )].fetch_add( us, std::memory_order_relaxed );
+            if( out_of_turn && p == frame_phase::map_shift_gen ) {
+                bg_out_of_turn_shift_us_.fetch_add( us, std::memory_order_relaxed );
+            }
+        }
+        return;
+    }
     current_.phases_ms[phase_idx( p )] += ms;
     if( out_of_turn && p == frame_phase::map_shift_gen ) {
         current_.out_of_turn_map_shift_gen_ms += ms;
@@ -310,6 +406,9 @@ void frame_profiler::add_phase_ms( const frame_phase p, const double ms,
 
 void frame_profiler::record_idle_sleep_ms( const double ms ) noexcept
 {
+    if( is_bg_thread() ) {
+        return;
+    }
     if( ms > 0.0 && std::isfinite( ms ) ) {
         current_.idle_sleep_ms += ms;
     }
@@ -317,13 +416,22 @@ void frame_profiler::record_idle_sleep_ms( const double ms ) noexcept
 
 void frame_profiler::note_lightmap_fill( const int layers ) noexcept
 {
-    if( layers > 0 ) {
-        current_.lightmap_filled_layers += layers;
+    if( layers <= 0 ) {
+        return;
     }
+    if( is_bg_thread() ) {
+        bg_lightmap_layers_.fetch_add( layers, std::memory_order_relaxed );
+        return;
+    }
+    current_.lightmap_filled_layers += layers;
 }
 
 void frame_profiler::note_draw_cache_rebuild() noexcept
 {
+    if( is_bg_thread() ) {
+        bg_cache_rebuilt_.store( true, std::memory_order_relaxed );
+        return;
+    }
     current_.draw_cache_rebuilt = true;
 }
 
@@ -353,6 +461,23 @@ void frame_profiler::end_frame( const int64_t now_us )
     rec.frame_ms = rec.work_ms + rec.phase_ms( frame_phase::present );
     rec.dominant = compute_dominant_phase( rec );
 
+    // Drain background sim-thread phase telemetry into CSV phase columns without
+    // polluting main/render-thread work_ms or frame_ms.
+    for( std::size_t i = 0; i < kPhaseCount; ++i ) {
+        const int64_t bg_us = bg_phase_us_[i].exchange( 0, std::memory_order_relaxed );
+        if( bg_us > 0 ) {
+            rec.phases_ms[i] += static_cast<double>( bg_us ) / 1000.0;
+        }
+    }
+    const int64_t bg_oot = bg_out_of_turn_shift_us_.exchange( 0, std::memory_order_relaxed );
+    if( bg_oot > 0 ) {
+        rec.out_of_turn_map_shift_gen_ms += static_cast<double>( bg_oot ) / 1000.0;
+    }
+    rec.lightmap_filled_layers += bg_lightmap_layers_.exchange( 0, std::memory_order_relaxed );
+    if( bg_cache_rebuilt_.exchange( false, std::memory_order_relaxed ) ) {
+        rec.draw_cache_rebuilt = true;
+    }
+
     history_[history_head_] = rec;
     history_head_ = ( history_head_ + 1 ) % kWindowSize;
     if( history_count_ < kWindowSize ) {
@@ -367,7 +492,7 @@ void frame_profiler::end_frame( const int64_t now_us )
         }
     }
 
-    if( csv_enabled_ ) {
+    if( csv_enabled_.load( std::memory_order_relaxed ) ) {
         append_csv_row( rec );
     }
 
@@ -463,10 +588,17 @@ void frame_profiler::maybe_log_periodic_summary( const int64_t now_us )
 void frame_profiler::reset_for_test()
 {
     disable_csv();
-    overlay_enabled_ = false;
+    overlay_enabled_.store( false, std::memory_order_relaxed );
     scope_depth_ = 0;
     scope_overflow_depth_ = 0;
     owner_thread_ = std::thread::id{};
+    owner_pinned_.store( false, std::memory_order_release );
+    for( std::atomic<int64_t> &v : bg_phase_us_ ) {
+        v.store( 0, std::memory_order_relaxed );
+    }
+    bg_out_of_turn_shift_us_.store( 0, std::memory_order_relaxed );
+    bg_lightmap_layers_.store( 0, std::memory_order_relaxed );
+    bg_cache_rebuilt_.store( false, std::memory_order_relaxed );
     frame_epoch_ = 1;
     current_ = frame_record{};
     next_frame_idx_ = 1;

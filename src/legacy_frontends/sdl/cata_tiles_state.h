@@ -112,6 +112,7 @@ struct cata_tiles_render_state {
     color_block_overlay_container color_blocks_cache_;
     std::shared_ptr<const std::multimap<point, formatted_text>> overlay_strings_shared_;
     std::shared_ptr<const color_block_overlay_container> color_blocks_shared_;
+    std::shared_ptr<const ccb::session::RenderSidebarSnapshot> last_sidebar_snapshot_;
     // Platform-owned sprite descriptors are populated during mod loading.
     // Keep the bound descriptor revision alongside the renderer revisions so
     // a cached atlas cannot outlive a descriptor change.

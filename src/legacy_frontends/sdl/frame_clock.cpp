@@ -98,6 +98,7 @@ void frame_clock_state::begin_frame( const int64_t now_us )
     const int64_t raw_dt_ms = snapshot_.raw_dt_us / 1000;
     snapshot_.dt_ms = std::clamp<int64_t>( raw_dt_ms, 0, 50 );
     snapshot_.effect_dt_ms = std::clamp<int64_t>( raw_dt_ms, 0, 66 );
+    snapshot_.sim_step = sim_step_atomic_.load( std::memory_order_acquire );
 }
 
 void frame_clock_state::end_frame_scope() noexcept
@@ -109,8 +110,7 @@ void frame_clock_state::end_frame_scope() noexcept
 
 void frame_clock_state::advance_sim_step() noexcept
 {
-    ++snapshot_.sim_step;
-    snapshot_.sim_alpha = 1.0;
+    sim_step_atomic_.fetch_add( 1, std::memory_order_release );
 }
 
 void frame_clock_state::set_sim_alpha( const double alpha ) noexcept
@@ -228,7 +228,18 @@ void frame_clock_state::reset_anim_pacing() noexcept
 
 void frame_clock_state::reset_for_test() noexcept
 {
-    *this = frame_clock_state();
+    sim_step_atomic_.store( 0, std::memory_order_relaxed );
+    snapshot_ = frame_clock_snapshot{};
+    config_ = frame_pacing_config{};
+    pacing_ = resolve_frame_pacing( config_ );
+    frame_scope_depth_ = 0;
+    has_prev_frame_ = false;
+    prev_frame_us_ = 0;
+    last_frame_start_us_ = 0;
+    has_presented_ = false;
+    last_present_us_ = 0;
+    next_anim_deadline_us_ = 0;
+    has_anim_deadline_ = false;
 }
 
 frame_clock_state &instance()

@@ -330,6 +330,24 @@ void pixel_minimap::collect_minimap_geometry_from_snapshot(
         std::max( static_cast<int>( std::lround( native_beacon_w * transform_.scale_x ) ), 1 ),
         std::max( static_cast<int>( std::lround( native_beacon_h * transform_.scale_y ) ), 1 ) );
 
+    bool has_run = false;
+    int run_x = 0;
+    int run_y = 0;
+    int run_end_x = 0;
+    int run_h = 0;
+    SDL_Color run_color{};
+    const auto flush_run = [&]() {
+        if( !has_run ) {
+            return;
+        }
+        geometry_batch_.append_quad( static_cast<float>( run_x ),
+                                     static_cast<float>( run_y ),
+                                     static_cast<float>( run_end_x - run_x ),
+                                     static_cast<float>( run_h ),
+                                     to_fcolor( run_color ) );
+        has_run = false;
+    };
+
     for( const ccb::session::RenderMinimapTile &tile : snap.tiles ) {
         const point native_pos = projector->get_tile_pos(
                                      { static_cast<int>( tile.grid_x ), static_cast<int>( tile.grid_y ) },
@@ -348,14 +366,22 @@ void pixel_minimap::collect_minimap_geometry_from_snapshot(
             screen_pos.y + quad_size.y > clip_top && screen_pos.y < clip_bottom ) {
             const SDL_Color color = rgba8_to_sdl( tile.color );
             if( color != bg_color ) {
-                geometry_batch_.append_quad( static_cast<float>( screen_pos.x ),
-                                             static_cast<float>( screen_pos.y ),
-                                             static_cast<float>( quad_size.x ),
-                                             static_cast<float>( quad_size.y ),
-                                             to_fcolor( color ) );
+                if( has_run && color == run_color && screen_pos.y == run_y &&
+                    quad_size.y == run_h && screen_pos.x == run_end_x ) {
+                    run_end_x = screen_pos.x + quad_size.x;
+                } else {
+                    flush_run();
+                    has_run = true;
+                    run_x = screen_pos.x;
+                    run_y = screen_pos.y;
+                    run_end_x = screen_pos.x + quad_size.x;
+                    run_h = quad_size.y;
+                    run_color = color;
+                }
             }
         }
     }
+    flush_run();
 
     for( const ccb::session::RenderMinimapBeacon &b : snap.beacons ) {
         if( indicator_length > 0 ) {

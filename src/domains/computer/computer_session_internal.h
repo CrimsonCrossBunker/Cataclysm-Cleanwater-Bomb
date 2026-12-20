@@ -11,6 +11,7 @@
 #include "domains/computer/computer_session.h" // IWYU pragma: export
 #include "domains/systems/output_text.h" // IWYU pragma: export
 #include "sim/prompts/gameplay_prompt_port.h" // IWYU pragma: export
+#include "sim/session/viewport_presentation_port.h" // IWYU pragma: export
 #include "domains/systems/string_formatter.h" // IWYU pragma: export
 #include "domains/character/character.h" // IWYU pragma: export
 #include "item.h" // IWYU pragma: export
@@ -29,7 +30,7 @@ bool computer_session::query_any( const std::string &text, Args &&... args )
     print_indented_line( 0, width, "%s", msg );
     return ccb::sim::prompts::wait_terminal_any_key(
     "computer_session::query_any", msg, []() {
-        ccb::sim::prompts::redraw_gameplay_ui();
+        ccb::sim::session::redraw_viewport();
     } );
 }
 
@@ -44,7 +45,7 @@ computer_session::ynq computer_session::prompt_ynq( const std::string &text, Arg
         print_indented_line( 0, width, "%s", line );
     },
     []() {
-        ccb::sim::prompts::redraw_gameplay_ui();
+        ccb::sim::session::redraw_viewport();
     } );
     if( res == 0 ) {
         return ynq::yes;

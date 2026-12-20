@@ -200,7 +200,6 @@ bool cata_tiles::draw_from_published_snapshot(
         geometry->rect( renderer, clipRect, SDL_Color{ 0, 0, 0, 255 } );
     }
 
-    init_light();
     const tripoint_bub_ms &center = snap.header.center;
     tile_layer_view layer_capture{ std::string{}, TILE_CATEGORY::NONE, std::string{}, center,
                                    0, 0, lit_level::LIT, false, snap.header.abs_pos( center ) };

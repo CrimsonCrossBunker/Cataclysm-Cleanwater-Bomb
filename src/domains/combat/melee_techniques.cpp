@@ -259,13 +259,20 @@ ret_val<void> Character::active_technique_availability( const matec_id &techniqu
 
 std::string ccb::domains::character::active_technique_cooldowns_text( const Character &char_self )
 {
+    const time_point now = calendar::now( char_self.world() );
+    if( !char_self.progression().martial_arts_data->has_active_technique_cooldowns( now ) ) {
+        return std::string();
+    }
+    // Pure HUD display query: must never consume or mutate the simulation RNG stream
+    // via bodypart::get_limb_techs() during sidebar redraws or snapshot captures.
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( char_self.world() ) );
     std::string text;
     int shown = 0;
     int hidden = 0;
     for( const matec_id &technique : ccb::domains::character::active_techniques( char_self,  true ) ) {
         const time_duration remaining =
             char_self.progression().martial_arts_data->technique_cooldown_remaining( technique,
-                    calendar::now( char_self.world() ) );
+                    now );
         if( remaining <= 0_turns ) {
             continue;
         }

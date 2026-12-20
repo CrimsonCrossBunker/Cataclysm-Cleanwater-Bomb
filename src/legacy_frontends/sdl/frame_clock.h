@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_LEGACY_FRONTENDS_SDL_FRAME_CLOCK_H
 #define CATA_SRC_LEGACY_FRONTENDS_SDL_FRAME_CLOCK_H
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -93,6 +94,7 @@ class frame_clock_state
         void reset_for_test() noexcept;
 
     private:
+        std::atomic<uint64_t> sim_step_atomic_{ 0 };
         frame_clock_snapshot snapshot_;
         frame_pacing_config config_;
         frame_pacing_target pacing_ = resolve_frame_pacing( config_ );

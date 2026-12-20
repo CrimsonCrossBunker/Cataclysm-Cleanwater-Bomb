@@ -14,7 +14,7 @@ std::optional<ccb::protocol::world_coord> choose_scripting_map_square(
         return std::nullopt;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->choose_scripting_map_square( center, message, allow_vertical );
+        return detail::ui_call( [&]() { return port->choose_scripting_map_square( center, message, allow_vertical ); } );
     }
     return std::nullopt;
 }
@@ -27,7 +27,7 @@ std::optional<ccb::protocol::world_coord> choose_scripting_visible_map_square(
         return std::nullopt;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->choose_scripting_visible_map_square( message, range );
+        return detail::ui_call( [&]() { return port->choose_scripting_visible_map_square( message, range ); } );
     }
     return std::nullopt;
 }
@@ -42,7 +42,7 @@ choose_scripting_area(
         return std::nullopt;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->choose_scripting_area( center, message, allow_vertical );
+        return detail::ui_call( [&]() { return port->choose_scripting_area( center, message, allow_vertical ); } );
     }
     return std::nullopt;
 }
@@ -56,7 +56,7 @@ std::optional<ccb::protocol::world_coord> choose_scripting_overmap_point(
         return std::nullopt;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->choose_scripting_overmap_point( message, center, distance );
+        return detail::ui_call( [&]() { return port->choose_scripting_overmap_point( message, center, distance ); } );
     }
     return std::nullopt;
 }
@@ -67,7 +67,7 @@ bool confirm_scripting_interaction( const char *const source, const std::string 
         return *ans;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->confirm_scripting_interaction( source, message );
+        return detail::ui_call( [&]() { return port->confirm_scripting_interaction( source, message ); } );
     }
     return false;
 }
@@ -83,7 +83,7 @@ std::optional<std::string> prompt_scripting_text_input(
         return scripted;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->prompt_scripting_text_input( source, spec );
+        return detail::ui_call( [&]() { return port->prompt_scripting_text_input( source, spec ); } );
     }
     return std::nullopt;
 }
@@ -99,7 +99,7 @@ std::optional<int> prompt_scripting_number_input(
         return scripted;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->prompt_scripting_number_input( source, description, default_value );
+        return detail::ui_call( [&]() { return port->prompt_scripting_number_input( source, description, default_value ); } );
     }
     return std::nullopt;
 }
@@ -114,7 +114,7 @@ int choose_scripting_menu(
         return *chosen;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->choose_scripting_menu( source, config, options );
+        return detail::ui_call( [&]() { return port->choose_scripting_menu( source, config, options ); } );
     }
     return detail::non_interactive_menu_fallback( config, options );
 }
@@ -130,7 +130,7 @@ int choose_scripting_simple_menu(
         return *chosen;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->choose_scripting_simple_menu( source, title, labels, allow_cancel );
+        return detail::ui_call( [&]() { return port->choose_scripting_simple_menu( source, title, labels, allow_cancel ); } );
     }
     return detail::non_interactive_label_fallback( labels, allow_cancel );
 }
@@ -141,7 +141,7 @@ void notify_scripting_popup( const char *const source, const std::string &messag
         return;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        port->notify_scripting_popup( source, message );
+        detail::ui_call( [&]() { port->notify_scripting_popup( source, message ); } );
     }
 }
 
@@ -155,7 +155,7 @@ void choose_scripting_inventory_item_into(
         return;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        port->choose_scripting_inventory_item_into( who, title, filter, out_selected );
+        detail::ui_call( [&]() { port->choose_scripting_inventory_item_into( who, title, filter, out_selected ); } );
     }
 }
 
@@ -169,7 +169,7 @@ void choose_scripting_inventory_items_into(
         return;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        port->choose_scripting_inventory_items_into( who, title, filter, emit_selected );
+        detail::ui_call( [&]() { port->choose_scripting_inventory_items_into( who, title, filter, emit_selected ); } );
     }
 }
 
@@ -186,8 +186,8 @@ void choose_scripting_map_inventory_items_into(
         return;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        port->choose_scripting_map_inventory_items_into(
-            who, title, positions, accessible, multiple, filter, emit_selected );
+        detail::ui_call( [&]() { port->choose_scripting_map_inventory_items_into(
+            who, title, positions, accessible, multiple, filter, emit_selected ); } );
     }
 }
 
@@ -196,7 +196,7 @@ void canvas_draw_rect_ui(
     const float r, const float g, const float b, const float a )
 {
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        port->canvas_draw_rect_ui( x, y, w, h, r, g, b, a );
+        detail::ui_call( [&]() { port->canvas_draw_rect_ui( x, y, w, h, r, g, b, a ); } );
     }
 }
 
@@ -205,7 +205,7 @@ void canvas_draw_text_ui(
     const float r, const float g, const float b, const float a )
 {
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        port->canvas_draw_text_ui( x, y, value, r, g, b, a );
+        detail::ui_call( [&]() { port->canvas_draw_text_ui( x, y, value, r, g, b, a ); } );
     }
 }
 
@@ -213,7 +213,7 @@ bool canvas_draw_sprite_ui(
     const std::string &id, const float x, const float y, const float w, const float h )
 {
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->canvas_draw_sprite_ui( id, x, y, w, h );
+        return detail::ui_call( [&]() { return port->canvas_draw_sprite_ui( id, x, y, w, h ); } );
     }
     return false;
 }
@@ -223,7 +223,7 @@ bool canvas_draw_button_ui(
     const float x, const float y, const float w, const float h, const bool request_focus )
 {
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->canvas_draw_button_ui( id, label, x, y, w, h, request_focus );
+        return detail::ui_call( [&]() { return port->canvas_draw_button_ui( id, label, x, y, w, h, request_focus ); } );
     }
     return false;
 }
@@ -234,7 +234,7 @@ bool canvas_ui_available()
         return false;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->canvas_ui_available();
+        return detail::ui_call( [&]() { return port->canvas_ui_available(); } );
     }
     return false;
 }
@@ -251,8 +251,8 @@ bool run_platform_canvas_window_ui(
         return false;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->run_platform_canvas_window_ui(
-                   title, width, height, allow_quit, music_asset, on_frame );
+        return detail::ui_call( [&]() { return port->run_platform_canvas_window_ui(
+                   title, width, height, allow_quit, music_asset, on_frame ); } );
     }
     return false;
 }
@@ -263,7 +263,7 @@ void presentation_notice_ui( const char *const source, const std::string &messag
         return;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        port->presentation_notice_ui( source, message );
+        detail::ui_call( [&]() { port->presentation_notice_ui( source, message ); } );
     }
 }
 
@@ -273,7 +273,7 @@ int presentation_notice_any_key_ui( const char *const source, const std::string 
         return 0;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->presentation_notice_any_key_ui( source, message );
+        return detail::ui_call( [&]() { return port->presentation_notice_any_key_ui( source, message ); } );
     }
     return 0;
 }
@@ -284,7 +284,7 @@ int presentation_notice_top_ui( const char *const source, const std::string &mes
         return 0;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->presentation_notice_top_ui( source, message );
+        return detail::ui_call( [&]() { return port->presentation_notice_top_ui( source, message ); } );
     }
     return 0;
 }
@@ -295,7 +295,7 @@ int presentation_notice_large_ui( const char *const source, const std::string &m
         return 0;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->presentation_notice_large_ui( source, message );
+        return detail::ui_call( [&]() { return port->presentation_notice_large_ui( source, message ); } );
     }
     return 0;
 }
@@ -306,7 +306,7 @@ bool presentation_confirm_ui( const char *const source, const std::string &quest
         return *ans;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->presentation_confirm_ui( source, question );
+        return detail::ui_call( [&]() { return port->presentation_confirm_ui( source, question ); } );
     }
     return false;
 }
@@ -341,7 +341,7 @@ int presentation_choose_ui(
         return chosen;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->presentation_choose_ui( source, prompt, choices );
+        return detail::ui_call( [&]() { return port->presentation_choose_ui( source, prompt, choices ); } );
     }
     return -1;
 }
@@ -362,8 +362,8 @@ std::optional<std::string> presentation_input_text_ui(
         return scripted;
     }
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->presentation_input_text_ui(
-                   source, prompt, initial, description, width, maximum, only_digits );
+        return detail::ui_call( [&]() { return port->presentation_input_text_ui(
+                   source, prompt, initial, description, width, maximum, only_digits ); } );
     }
     return std::nullopt;
 }

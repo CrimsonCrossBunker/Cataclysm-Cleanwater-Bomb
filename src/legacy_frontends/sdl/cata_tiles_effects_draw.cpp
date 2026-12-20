@@ -516,9 +516,12 @@ void cata_tiles::draw_footsteps_frame( const tripoint_bub_ms &center )
     static const std::string id_footstep = "footstep";
     static const std::string id_footstep_above = "footstep_above";
     static const std::string id_footstep_below = "footstep_below";
+    if( active_snapshot_ == nullptr || active_snapshot_->footstep_markers.empty() ) {
+        return;
+    }
     const tile_type *tl_above = tileset_ptr->find_tile_type( id_footstep_above );
     const tile_type *tl_below = tileset_ptr->find_tile_type( id_footstep_below );
-    for( const tripoint_bub_ms &pos : sounds::get_footstep_markers() ) {
+    for( const tripoint_bub_ms &pos : active_snapshot_->footstep_markers ) {
         if( pos.z() > center.z() && tl_above ) {
             draw_from_id_string( id_footstep_above, pos, 0, 0, lit_level::LIT, false );
         } else if( pos.z() < center.z() && tl_below ) {

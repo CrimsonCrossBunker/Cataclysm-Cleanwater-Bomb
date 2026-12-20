@@ -20,7 +20,9 @@
 #include "domains/map/field.h"
 #include "domains/items/itype.h"
 #include "domains/map/map.h"
+#include "domains/map/map_vision_ops.h"
 #include "domains/map/mapdata.h"
+#include "domains/game/world_ops.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
@@ -700,6 +702,13 @@ core::status live_zeus_adapter::set_environment( const protocol::set_environment
             ( cmd.weather_id == "auto" || cmd.weather_id == "clear_override" )
             ? WEATHER_NULL : weather_type_id( cmd.weather_id );
         weather.set_nextweather( calendar::now( rt ) );
+    }
+    ccb::domains::game::reset_light_level( rt );
+    if( map *const here = rt.primary_map() ) {
+        for( int z = here->min_z(); z <= here->max_z(); ++z ) {
+            ccb::domains::maps::set_lightmap_cache_dirty( *here, z );
+        }
+        here->invalidate_visibility_cache();
     }
     return core::status::success();
 }

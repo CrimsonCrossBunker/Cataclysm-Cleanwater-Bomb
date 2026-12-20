@@ -382,7 +382,10 @@ void cata_tiles::capture_sim_snapshot(
     cap_req.upper_wall_points = upper_wall_points_shared_;
     cap_req.overlay_strings = overlay_strings_shared_;
     cap_req.color_blocks = color_blocks_shared_;
-    cap_req.sidebar = std::move( sidebar );
+    if( sidebar ) {
+        last_sidebar_snapshot_ = std::move( sidebar );
+    }
+    cap_req.sidebar = last_sidebar_snapshot_;
     cap_req.terrain_override = snapshot_non_empty_map( terrain_override );
     cap_req.furniture_override = snapshot_non_empty_map( furniture_override );
     cap_req.graffiti_override = snapshot_non_empty_map( graffiti_override );

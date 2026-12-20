@@ -45,6 +45,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/options.h"
 #include "domains/systems/profiling.h"
+#include "domains/systems/sounds.h"
 #include "domains/systems/units_utility.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
@@ -442,17 +443,26 @@ void capture_tile_override_layers( map &here, const avatar &you, const tile_rend
     render_tile_override_views views;
     const tile_layer_capture_input input{ pos, var.ll, var.invisible, var, nv_active, legacy_no_fog };
     if( ter_hit ) {
-        views.terrain = capture_terrain_layer( here, you, input, *req.terrain_override );
+        static const std::map<tripoint_bub_ms, ter_id> empty_ter_ov;
+        views.terrain = capture_terrain_layer(
+                            here, you, input,
+                            req.terrain_override != nullptr ? *req.terrain_override : empty_ter_ov );
     }
     if( furn_hit ) {
-        views.furniture = capture_furniture_layer( here, you, input, *req.furniture_override );
+        static const std::map<tripoint_bub_ms, furn_id> empty_furn_ov;
+        views.furniture = capture_furniture_layer(
+                              here, you, input,
+                              req.furniture_override != nullptr ? *req.furniture_override : empty_furn_ov );
     }
     if( trap_hit ) {
-        views.trap = capture_trap_layer( here, you, input, *req.trap_override );
+        static const std::map<tripoint_bub_ms, trap_id> empty_trap_ov;
+        views.trap = capture_trap_layer(
+                         here, you, input,
+                         req.trap_override != nullptr ? *req.trap_override : empty_trap_ov );
     }
-    if( graf_hit ) {
+    if( graf_hit && req.graffiti_override != nullptr ) {
         const auto git = req.graffiti_override->find( pos );
-        if( git->second ) {
+        if( git != req.graffiti_override->end() && git->second ) {
             views.has_graffiti_override = true;
             views.graffiti_text = ccb::domains::maps::graffiti_at( here, pos );
             views.graffiti_rotation = here.passable( pos ) ? 1 : 0;
@@ -744,6 +754,7 @@ void capture_and_publish_render_world_snapshot(
         producer.cached_memory_tiles = mem_map;
     }
     snap.memory_tiles = producer.cached_memory_tiles;
+    snap.footstep_markers = sounds::get_footstep_markers();
 
     if( req.capture_minimap ) {
         const tripoint_bub_ms mm_center( snap.header.observer_pos.xy(), snap.header.ter_view_p.z() );

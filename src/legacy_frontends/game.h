@@ -136,6 +136,8 @@ class game
         void void_blink_curses();
         bool has_blink_curses();
         void draw_panels( bool force_draw = false );
+        void reset_panel_draw_cache();
+        void publish_gameplay_render_snapshot( bool map_cache_ready = false );
         std::optional<tripoint_rel_ms> get_veh_dir_indicator_location( bool next ) const;
         void draw_veh_dir_indicator( bool next );
 

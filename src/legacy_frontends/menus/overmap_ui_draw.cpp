@@ -152,7 +152,8 @@ void add_npc_marker( std::unordered_map<tripoint_abs_omt, oter_display_options::
         npc_color[pos] = { color, 1 };
     } else {
         iter->second.count++;
-        if( iter->second.color != color && one_in( iter->second.count ) ) {
+        if( iter->second.color != color &&
+            rng_visual( 0, iter->second.count - 1 ) == 0 ) {
             iter->second.color = color;
         }
     }

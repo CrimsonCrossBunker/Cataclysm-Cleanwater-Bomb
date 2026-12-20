@@ -24,7 +24,7 @@ action_id display_keybindings_menu( const bool permit_execute_action )
         return static_cast<action_id>( 0 );
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->display_keybindings_menu( permit_execute_action );
+        return detail::ui_call( [&]() { return port->display_keybindings_menu( permit_execute_action ); } );
     }
     return static_cast<action_id>( 0 );
 }
@@ -38,7 +38,7 @@ void run_computer_terminal_ui(
     }
     if( active_scripted_prompt_driver() == nullptr ) {
         if( ISessionPromptPort *const port = session_prompt_port() ) {
-            port->run_computer_terminal_ui( run_body, on_redraw );
+            detail::ui_call( [&]() { port->run_computer_terminal_ui( run_body, on_redraw ); } );
             return;
         }
     }
@@ -56,7 +56,7 @@ void inv_map_splice_item_into(
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->inv_map_splice_item_into( filter, title, radius, none_message, out_selected );
+        detail::ui_call( [&]() { port->inv_map_splice_item_into( filter, title, radius, none_message, out_selected ); } );
     }
 }
 
@@ -71,7 +71,7 @@ void inv_map_splice_loc_into(
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->inv_map_splice_loc_into( filter, title, radius, none_message, out_selected );
+        detail::ui_call( [&]() { port->inv_map_splice_loc_into( filter, title, radius, none_message, out_selected ); } );
     }
 }
 
@@ -81,7 +81,7 @@ void reload_item_menu()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->reload_item_menu();
+        detail::ui_call( [&]() { port->reload_item_menu(); } );
     }
 }
 
@@ -91,7 +91,7 @@ void item_action_menu_default()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->item_action_menu_default();
+        detail::ui_call( [&]() { port->item_action_menu_default(); } );
     }
 }
 
@@ -101,7 +101,7 @@ void item_action_menu_for( const item_location &loc )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->item_action_menu_for( loc );
+        detail::ui_call( [&]() { port->item_action_menu_for( loc ); } );
     }
 }
 
@@ -111,7 +111,7 @@ std::vector<ccb::protocol::world_coord> run_target_ui( const TargetUiRequest &re
         return {};
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->run_target_ui( req );
+        return detail::ui_call( [&]() { return port->run_target_ui( req ); } );
     }
     return {};
 }
@@ -122,7 +122,7 @@ std::optional<ccb::protocol::world_coord> look_around_simple()
         return std::nullopt;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->look_around_simple();
+        return detail::ui_call( [&]() { return port->look_around_simple(); } );
     }
     return std::nullopt;
 }
@@ -138,7 +138,7 @@ void look_around_ext_into(
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->look_around_ext_into( req, out_res, out_selection );
+        detail::ui_call( [&]() { port->look_around_ext_into( req, out_res, out_selection ); } );
         return;
     }
     ( void )out_selection;
@@ -149,7 +149,7 @@ void run_dialogue_conversation_loop(
     dialogue &d, const DialogueSessionUiConfig &cfg )
 {
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->run_dialogue_conversation_loop( d, cfg );
+        detail::ui_call( [&]() { port->run_dialogue_conversation_loop( d, cfg ); } );
     }
 }
 
@@ -159,7 +159,7 @@ spell *select_known_spell_ptr( known_magic &km, Character &guy )
         return nullptr;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->select_known_spell_ptr( km, guy );
+        return detail::ui_call( [&]() { return port->select_known_spell_ptr( km, guy ); } );
     }
     return nullptr;
 }
@@ -187,7 +187,7 @@ std::optional<MartialStyleChoiceDto> query_martial_style_choice_dto(
         }
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->query_martial_style_choice_dto( who, activating_bionic );
+        return detail::ui_call( [&]() { return port->query_martial_style_choice_dto( who, activating_bionic ); } );
     }
     return std::nullopt;
 }
@@ -199,7 +199,7 @@ std::optional<ccb::protocol::world_coord> choose_teleport_location(
         return std::nullopt;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->choose_teleport_location( known_teleporters );
+        return detail::ui_call( [&]() { return port->choose_teleport_location( known_teleporters ); } );
     }
     return std::nullopt;
 }
@@ -213,7 +213,7 @@ bool play_videogame_ui(
         return false;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->play_videogame_ui( function_name, game_data, score );
+        return detail::ui_call( [&]() { return port->play_videogame_ui( function_name, game_data, score ); } );
     }
     return false;
 }
@@ -224,7 +224,7 @@ void show_character_info( Character &who, const bool customize_character )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_character_info( who, customize_character );
+        detail::ui_call( [&]() { port->show_character_info( who, customize_character ); } );
     }
 }
 
@@ -234,7 +234,7 @@ bool show_medical_menu( Character &who )
         return false;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->show_medical_menu( who );
+        return detail::ui_call( [&]() { return port->show_medical_menu( who ); } );
     }
     return false;
 }
@@ -245,7 +245,7 @@ void show_power_bionics( Character &who )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_power_bionics( who );
+        detail::ui_call( [&]() { port->show_power_bionics( who ); } );
     }
 }
 
@@ -255,7 +255,7 @@ void show_power_mutations( Character &who )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_power_mutations( who );
+        detail::ui_call( [&]() { port->show_power_mutations( who ); } );
     }
 }
 
@@ -265,7 +265,7 @@ void show_missions_list()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_missions_list();
+        detail::ui_call( [&]() { port->show_missions_list(); } );
     }
 }
 
@@ -279,7 +279,7 @@ void show_morale_ui(
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_morale_ui( morale, focus_eq, pain_penalty, sleepiness_penalty );
+        detail::ui_call( [&]() { port->show_morale_ui( morale, focus_eq, pain_penalty, sleepiness_penalty ); } );
     }
 }
 
@@ -289,7 +289,7 @@ void show_factions_ui( const faction_manager &mgr )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_factions_ui( mgr );
+        detail::ui_call( [&]() { port->show_factions_ui( mgr ); } );
     }
 }
 
@@ -299,7 +299,7 @@ void show_diary_ui( diary *const d )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_diary_ui( d );
+        detail::ui_call( [&]() { port->show_diary_ui( d ); } );
     }
 }
 
@@ -309,7 +309,7 @@ void show_help_ui( const help &h )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_help_ui( h );
+        detail::ui_call( [&]() { port->show_help_ui( h ); } );
     }
 }
 
@@ -319,7 +319,7 @@ void show_scores_ui()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_scores_ui();
+        detail::ui_call( [&]() { port->show_scores_ui(); } );
     }
 }
 
@@ -329,7 +329,7 @@ std::string show_end_screen_ui( end_screen_data &es, const bool actually_dead )
         return {};
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->show_end_screen_ui( es, actually_dead );
+        return detail::ui_call( [&]() { return port->show_end_screen_ui( es, actually_dead ); } );
     }
     return {};
 }
@@ -340,7 +340,7 @@ void poll_activity_interrupt_ui( const int timeout_ms )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->poll_activity_interrupt_ui( timeout_ms );
+        detail::ui_call( [&]() { port->poll_activity_interrupt_ui( timeout_ms ); } );
     }
 }
 
@@ -350,7 +350,7 @@ void show_bodygraph( const Character &u, const std::string &bg_id )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_bodygraph( u, bg_id );
+        detail::ui_call( [&]() { port->show_bodygraph( u, bg_id ); } );
     }
 }
 
@@ -360,7 +360,7 @@ void show_follower_rules_ui( npc *const guy )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_follower_rules_ui( guy );
+        detail::ui_call( [&]() { port->show_follower_rules_ui( guy ); } );
     }
 }
 
@@ -370,7 +370,7 @@ void show_safemode_ui( safemode &sm )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_safemode_ui( sm );
+        detail::ui_call( [&]() { port->show_safemode_ui( sm ); } );
     }
 }
 
@@ -381,7 +381,7 @@ void show_safemode_custom_ui(
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_safemode_custom_ui( sm, custom_name, is_safemode );
+        detail::ui_call( [&]() { port->show_safemode_custom_ui( sm, custom_name, is_safemode ); } );
     }
 }
 
@@ -391,7 +391,7 @@ void show_auto_pickup_player_ui()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_auto_pickup_player_ui();
+        detail::ui_call( [&]() { port->show_auto_pickup_player_ui(); } );
     }
 }
 
@@ -402,7 +402,7 @@ void show_auto_pickup_npc_ui(
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_auto_pickup_npc_ui( settings, name );
+        detail::ui_call( [&]() { port->show_auto_pickup_npc_ui( settings, name ); } );
     }
 }
 
@@ -412,7 +412,7 @@ void show_auto_note_ui()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_auto_note_ui();
+        detail::ui_call( [&]() { port->show_auto_note_ui(); } );
     }
 }
 
@@ -422,7 +422,7 @@ void show_color_manager_ui( color_manager &cm )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_color_manager_ui( cm );
+        detail::ui_call( [&]() { port->show_color_manager_ui( cm ); } );
     }
 }
 
@@ -432,7 +432,7 @@ void show_distraction_manager_ui()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_distraction_manager_ui();
+        detail::ui_call( [&]() { port->show_distraction_manager_ui(); } );
     }
 }
 
@@ -442,7 +442,7 @@ void show_panel_adm_ui()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_panel_adm_ui();
+        detail::ui_call( [&]() { port->show_panel_adm_ui(); } );
     }
 }
 
@@ -455,7 +455,7 @@ std::string show_options_ui(
         return {};
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->show_options_ui( ingame, world_options_only, with_tabs );
+        return detail::ui_call( [&]() { return port->show_options_ui( ingame, world_options_only, with_tabs ); } );
     }
     return {};
 }
@@ -466,7 +466,7 @@ void show_active_world_mods_ui( const std::vector<std::string> &mod_ids )
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_active_world_mods_ui( mod_ids );
+        detail::ui_call( [&]() { port->show_active_world_mods_ui( mod_ids ); } );
     }
 }
 
@@ -476,7 +476,7 @@ void show_debug_menu()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->show_debug_menu();
+        detail::ui_call( [&]() { port->show_debug_menu(); } );
     }
 }
 
@@ -486,7 +486,7 @@ void open_mp_chat()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->open_mp_chat();
+        detail::ui_call( [&]() { port->open_mp_chat(); } );
     }
 }
 
@@ -496,14 +496,14 @@ void open_mp_session_menu()
         return;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->open_mp_session_menu();
+        detail::ui_call( [&]() { port->open_mp_session_menu(); } );
     }
 }
 
 bool prompt_worldgen_setup( WorldgenPromptData &data )
 {
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->prompt_worldgen_setup( data );
+        return detail::ui_call( [&]() { return port->prompt_worldgen_setup( data ); } );
     }
     return false;
 }

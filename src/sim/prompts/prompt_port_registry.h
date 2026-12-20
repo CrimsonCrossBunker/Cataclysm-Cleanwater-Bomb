@@ -14,6 +14,7 @@
 #include "sim/prompts/scripting_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 namespace ccb::sim::prompts
 {
@@ -93,6 +94,12 @@ bool has_interactive_prompt_ports() noexcept;
 
 namespace detail
 {
+
+template<typename Fn>
+auto ui_call( Fn &&fn ) -> decltype( fn() )
+{
+    return ccb::sim::session::marshal_to_ui_if_on_sim( std::forward<Fn>( fn ) );
+}
 
 std::optional<bool> try_scripted_confirm_yn( const char *source, const std::string &msg );
 std::optional<int> try_scripted_confirm_ynq( const char *source, const std::string &msg );

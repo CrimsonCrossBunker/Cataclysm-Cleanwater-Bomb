@@ -19,6 +19,9 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/options_helpers.h"
+#if defined(SDL_SOUND)
+    #include "legacy_frontends/audio/sdlsound.h"
+#endif
 #if defined(TILES)
     #include "legacy_frontends/sdl/frame_clock.h"
     #include "legacy_frontends/sdl/frame_profiler.h"
@@ -313,7 +316,7 @@ void register_legacy_frontend_option_pages( options_manager &mgr )
 void post_load_legacy_options( options_manager &mgr )
 {
 #if defined(SDL_SOUND)
-    sounds::sound_enabled = mgr.get_option<bool>( "SOUND_ENABLED" );
+    sync_sound_enabled_state( mgr.get_option<bool>( "SOUND_ENABLED" ) );
 #else
     ( void )mgr;
 #endif

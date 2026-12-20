@@ -129,6 +129,7 @@ struct render_world_snapshot {
     std::unordered_map<tripoint_bub_ms, render_dynamic_tile_extras> dynamic_extras;
     std::unordered_map<tripoint_bub_ms, render_tile_override_views> override_views;
     std::shared_ptr<const std::unordered_map<tripoint_bub_ms, memorized_tile>> memory_tiles;
+    std::vector<tripoint_bub_ms> footstep_markers;
     std::shared_ptr<const ccb::session::RenderMinimapSnapshot> minimap;
     std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar;
     render_hud_summary hud;

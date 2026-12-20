@@ -409,7 +409,7 @@ void export_save_archive_and_game_report( ccb::sim::WorldRuntime *const rt )
 
     ccb::sim::prompts::ScopedGameplayStatusPopup status_popup;
     status_popup.update( _( "Writing archive, this may take a while." ) );
-    ccb::sim::prompts::redraw_gameplay_ui();
+    ccb::sim::session::redraw_viewport();
     ccb::sim::session::refresh_display();
 
     write_min_archive( rt );

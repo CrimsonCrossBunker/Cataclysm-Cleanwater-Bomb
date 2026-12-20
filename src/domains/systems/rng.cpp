@@ -253,7 +253,7 @@ cata_default_random_engine &ccb::sim::random::engine( const WorldRuntime *const 
         worker.has_value() ) {
         return *worker;
     }
-    thread_local cata_default_random_engine detached_fallback( rng_get_first_seed() );
+    static cata_default_random_engine detached_fallback( rng_get_first_seed() );
     return detached_fallback;
 }
 

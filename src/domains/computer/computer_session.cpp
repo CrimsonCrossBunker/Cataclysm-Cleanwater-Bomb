@@ -24,6 +24,7 @@
 #include "domains/items/game_inventory.h"
 #include "domains/items/item_location.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "domains/map/line.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/map/mapdata.h"
@@ -645,7 +646,7 @@ bool computer_session::query_any()
 {
     return ccb::sim::prompts::wait_terminal_any_key(
     "computer_session::query_any", "", []() {
-        ccb::sim::prompts::redraw_gameplay_ui();
+        ccb::sim::session::redraw_viewport();
     } );
 }
 

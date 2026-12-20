@@ -523,7 +523,7 @@ bool cata_tiles::defer_or_offset_subtile_critter(
     const render_world_snapshot &snap, const tripoint_bub_ms &p, const lit_level ll,
     const int height_3d, const std::array<bool, 5> &invisible, point &off )
 {
-    if( !monster_override.empty() ) {
+    if( snap.monster_override && !snap.monster_override->empty() ) {
         return false;
     }
     const render_creature_entry *const crit = snap.find_creature( p );

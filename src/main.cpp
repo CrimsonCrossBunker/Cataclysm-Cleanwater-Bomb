@@ -46,6 +46,7 @@
     #include "sdl/sdl_allocator.h"
 #endif
 #include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/cata_utility.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #if defined(__ANDROID__)
@@ -76,6 +77,14 @@
 #include "domains/game/init.h"
 #include "legacy_frontends/input/input.h"
 #include "session/input_replay.h"
+#include "session/multiplayer/mp_world_session.h"
+#include "session/sim_thread_runner.h"
+#include "sim/session/viewport_presentation_port.h"
+#if defined(TILES)
+    #include "legacy_frontends/menus/ui_manager.h"
+    #include "legacy_frontends/sdl/frame_clock.h"
+    #include "legacy_frontends/sdl/frame_profiler.h"
+#endif
 #include "domains/systems/json.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -1199,7 +1208,51 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         ccb::legacy_frontends::menus::scoped_main_ui_bridge ui;
         dev_bridge::scoped_in_world bridge_world_guard( g != nullptr ? &g->runtime() : nullptr );
         get_event_bus().send<event_type::game_begin>( getVersionString() );
-        if( input_replay::is_replaying() ) {
+        const bool use_sim_thread =
+            ccb::session::sim_thread_enabled_from_env() && !test_mode && g != nullptr &&
+            !cata_mp::is_session_active( g->multiplayer_session() );
+        if( use_sim_thread ) {
+#if defined(TILES)
+            {
+                restore_on_out_of_scope restore_should_draw( g->should_draw );
+                g->should_draw = false;
+                ui_manager::redraw();
+            }
+            init_gameplay_viewport_geometry_for_sim_thread();
+            ccb::frame_profiler::profiler().pin_owner_thread_current();
+            on_out_of_scope unpin_profiler( []() {
+                ccb::sim::session::set_time_slowed_hint( false );
+                ccb::frame_profiler::profiler().unpin_owner_thread();
+            } );
+            const int64_t period_ms = ccb::frame_clock::target_frame_period_ms();
+            const std::chrono::microseconds frame_period(
+                period_ms > 0 ? period_ms * 1000 : 16667 );
+            const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
+                [&]() {
+                    if( input_replay::is_replaying() ) {
+                        run_replay_turns( replay_result );
+                    } else {
+                        while( !g->do_turn() ) {}
+                    }
+                },
+                []( bool &rendered ) {
+                    rendered = present_published_gameplay_frame_from_ui_loop();
+                },
+                frame_period );
+            DebugLog( D_INFO, D_MAIN )
+                << "sim_thread_summary: ui_frames_total=" << stats.ui_frames_total
+                << " ui_frames_while_sim_busy=" << stats.ui_frames_while_sim_busy
+                << " sync_ui_calls=" << stats.sync_ui_calls
+                << " async_ui_tasks=" << stats.async_ui_tasks
+                << " render_sim_mutex_waits=" << stats.render_sim_mutex_waits;
+#else
+            if( input_replay::is_replaying() ) {
+                run_replay_turns( replay_result );
+            } else {
+                while( !g->do_turn() ) {}
+            }
+#endif
+        } else if( input_replay::is_replaying() ) {
             run_replay_turns( replay_result );
         } else {
             while( !g->do_turn() ) {}

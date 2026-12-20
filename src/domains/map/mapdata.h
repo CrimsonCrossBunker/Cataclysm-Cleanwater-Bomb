@@ -326,8 +326,14 @@ struct map_data_common_t {
 
         int symbol( const time_point &now,
                     const ccb::sim::WorldRuntime *world = nullptr ) const;
+        int symbol( const season_type season ) const noexcept {
+            return symbol_[season];
+        }
         nc_color color( const time_point &now,
                         const ccb::sim::WorldRuntime *world = nullptr ) const;
+        nc_color color( const season_type season ) const noexcept {
+            return color_[season];
+        }
 
         const harvest_id &get_harvest( const time_point &now,
                                        const ccb::sim::WorldRuntime *world = nullptr ) const;

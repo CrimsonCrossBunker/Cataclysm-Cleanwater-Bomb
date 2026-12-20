@@ -3,6 +3,7 @@
 #include <chrono>
 
 #include "sim/world/world_session_hooks.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/event_bus.h"
 #include "sim/vehicles/vehicle_ops.h"
@@ -249,7 +250,7 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
             } );
             if( can_pace && ccb::sim::session::present_vehicle_substep( paced_step++, more ) ) {
                 last_mid_redraw = std::chrono::steady_clock::now();
-            } else if( count > 0 &&
+            } else if( count > 0 && !ccb::sim::session::on_sim_thread() &&
                        std::chrono::steady_clock::now() - last_mid_redraw >= std::chrono::milliseconds( 40 ) ) {
                 ccb::sim::session::invalidate_main_ui();
                 ccb::sim::session::redraw_viewport();
@@ -619,7 +620,9 @@ void finalize_vehicle_move( map &map_self, vehicle &veh, Character *player_chara
     if( player_character != nullptr && !player_character->mind().activity &&
         ( seen || sees_veh( *player_character, veh, true ) ) ) {
         ccb::sim::session::invalidate_main_ui();
-        handle_key_blocking_activity();
+        if( !ccb::sim::session::on_sim_thread() ) {
+            handle_key_blocking_activity();
+        }
     }
 }
 

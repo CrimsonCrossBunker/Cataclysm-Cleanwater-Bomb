@@ -20,6 +20,7 @@
 #include "domains/systems/type_id.h"
 #include "item.h"
 #include "legacy_frontends/sdl/frame_clock.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
 
@@ -372,7 +373,8 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, const trip
 std::optional<tile_lookup_res>
 cata_tiles::find_tile_with_season( const std::string &id ) const
 {
-    const season_type season = season_of_year( calendar::turn );
+    const season_type season = active_snapshot_ != nullptr ? active_snapshot_->header.season
+                               : season_of_year( calendar::turn );
     return tileset_ptr->find_tile_type_by_season( id, season );
 }
 
@@ -390,8 +392,11 @@ cata_tiles::find_tile_looks_like( const std::string &id, TILE_CATEGORY category,
     if( lookup_frame_ ) {
         return lookup_frame_->find( id, category, variant, looks_like_jumps_limit );
     }
-    tile_lookup_frame query( tileset_ptr, season_of_year( calendar::turn ), false,
-                             foliage_season_of_year( calendar::turn ) );
+    const season_type season = active_snapshot_ != nullptr ? active_snapshot_->header.season
+                               : season_of_year( calendar::turn );
+    const season_type foliage = active_snapshot_ != nullptr ? active_snapshot_->header.foliage_season
+                                : foliage_season_of_year( calendar::turn );
+    tile_lookup_frame query( tileset_ptr, season, false, foliage );
     return query.find( id, category, variant, looks_like_jumps_limit );
 }
 

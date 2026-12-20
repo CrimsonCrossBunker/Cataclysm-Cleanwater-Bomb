@@ -687,6 +687,9 @@
     <ClInclude Include="..\src\session\multiplayer\mp_world_state.h" />
     <ClInclude Include="..\src\session\render_snapshot_channel.h" />
     <ClInclude Include="..\src\session\render_snapshot_types.h" />
+    <ClInclude Include="..\src\session\sim_thread_bridge.h" />
+    <ClInclude Include="..\src\session\sim_thread_runner.h" />
+    <ClInclude Include="..\src\session\spsc_event_ring.h" />
     <ClInclude Include="..\src\session\thread_pool.h" />
   </ItemGroup>
   <ItemGroup>
@@ -1689,6 +1692,8 @@
     <ClCompile Include="..\src\session\multiplayer\mp_unload.cpp" />
     <ClCompile Include="..\src\session\multiplayer\mp_world_session.cpp" />
     <ClCompile Include="..\src\session\opaque_sync.cpp" />
+    <ClCompile Include="..\src\session\sim_thread_bridge.cpp" />
+    <ClCompile Include="..\src\session\sim_thread_runner.cpp" />
     <ClCompile Include="..\src\session\submap_prefetch.cpp" />
     <ClCompile Include="..\src\session\thread_pool.cpp" />
     <ClCompile Include="..\src\session\thread_pool_game.cpp" />

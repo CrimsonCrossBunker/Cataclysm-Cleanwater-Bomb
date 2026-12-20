@@ -1,4 +1,5 @@
 #include "sim/world/world_runtime.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -203,7 +204,9 @@ protocol::ChoiceAnswer WorldRuntime::invoke_interactive_choice(
         return cancelled;
     }
     const InteractiveChoiceHandler handler = interactive_choice_handler_;
-    protocol::ChoiceAnswer ans = handler( spec );
+    protocol::ChoiceAnswer ans = session::marshal_to_ui_if_on_sim( [&]() {
+        return handler( spec );
+    } );
     if( ans.choice_id.empty() ) {
         ans.choice_id = spec.choice_id;
     }

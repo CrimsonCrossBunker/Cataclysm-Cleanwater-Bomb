@@ -44,6 +44,7 @@
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
@@ -54,7 +55,10 @@
 #include "domains/worldgen/weather.h"
 #include "legacy_frontends/turn_timing.h"
 #if defined(TILES)
+    #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/frame_clock.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
+    #include "session/render_snapshot_types.h"
 #endif
 
 static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );
@@ -484,12 +488,59 @@ bool game::do_avatar_action_loop()
     return false;
 }
 
+void game::publish_gameplay_render_snapshot( const bool map_cache_ready )
+{
+#if defined(TILES)
+    if( test_mode || !use_tiles || !tilecontext ) {
+        return;
+    }
+    map &here = runtime().current_map();
+    avatar &u = sim_world().u;
+    const int prev_z = u.posz();
+    ter_view_p = u.pos_bub( here ) + u.mind().view_offset;
+    if( !map_cache_ready || ter_view_p.z() != prev_z ) {
+        ccb::domains::maps::build_map_cache( here, ter_view_p.z() );
+        here.update_visibility_cache( ter_view_p.z() );
+    }
+    auto sidebar = std::make_shared<ccb::session::RenderSidebarSnapshot>();
+    {
+        ScopedSidebarCapture cap( *sidebar );
+        draw_panels( true );
+    }
+    tilecontext->capture_sim_snapshot_async( ter_view_p, std::move( sidebar ) );
+#else
+    ( void )map_cache_ready;
+#endif
+}
+
 void game::present_turn()
 {
     CATA_PROFILE_SCOPE();
 
-    if( sim_world().u.get_moves() < 0 &&
-        options_manager::get_option<bool>( runtime().options(), "FORCE_REDRAW" ) ) {
+    const avatar &u = sim_world().u;
+    const bool slowed_time = sim_world().uquit == QUIT_NO &&
+                             std::max( u.get_speed(), 100 ) * 2 < u.get_moves();
+    ccb::sim::session::set_time_slowed_hint( slowed_time );
+
+    if( ccb::sim::session::on_sim_thread() ) {
+        static std::chrono::steady_clock::time_point s_last_async_pub{};
+        const bool next_turn_skips_mid_step =
+            ( u.get_moves() + u.get_speed() <= 0 ) ||
+            u.has_effect( effect_sleep ) ||
+            static_cast<bool>( u.mind().activity ) ||
+            sim_world().uquit == QUIT_WATCH ||
+            ccb::domains::character::has_distant_destination( u );
+        if( next_turn_skips_mid_step ) {
+            const auto now = std::chrono::steady_clock::now();
+            if( std::chrono::duration_cast<std::chrono::milliseconds>(
+                    now - s_last_async_pub ).count() >= 16 ) {
+                publish_gameplay_render_snapshot();
+                ccb::sim::session::request_viewport_invalidation_from_sim();
+                s_last_async_pub = now;
+            }
+        }
+    } else if( sim_world().u.get_moves() < 0 &&
+               options_manager::get_option<bool>( runtime().options(), "FORCE_REDRAW" ) ) {
         ccb::sim::prompts::redraw_gameplay_ui();
         ccb::sim::session::refresh_display();
     }
@@ -519,18 +570,27 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
     ccb::domains::maps::build_map_cache( m, u.posz() );
     m.update_visibility_cache( u.posz() );
 
+    const bool slowed_time = sim_world().uquit == QUIT_NO &&
+                             std::max( u.get_speed(), 100 ) * 2 < u.get_moves();
+    ccb::sim::session::set_time_slowed_hint( slowed_time );
+
     if( !skip_mid_step_render ) {
         wait_popup_reset();
-        const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
-            "ANIMATIONS" ) &&
-                                       !u.has_destination() && !u.has_destination_activity() &&
-                                       !uistate.open_menu &&
-                                       !cata_mp::is_hosting( *runtime().multiplayer_session() ) &&
-                                       !cata_mp::is_client_mode( *runtime().multiplayer_session() );
-        if( input_owns_redraw && !queue_screenshot ) {
-            ccb::sim::session::invalidate_main_ui();
+        if( ccb::sim::session::on_sim_thread() ) {
+            publish_gameplay_render_snapshot( /*map_cache_ready=*/true );
+            ccb::sim::session::request_viewport_invalidation_from_sim();
         } else {
-            ccb::sim::prompts::redraw_gameplay_ui();
+            const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
+                "ANIMATIONS" ) &&
+                                           !u.has_destination() && !u.has_destination_activity() &&
+                                           !uistate.open_menu &&
+                                           !cata_mp::is_hosting( *runtime().multiplayer_session() ) &&
+                                           !cata_mp::is_client_mode( *runtime().multiplayer_session() );
+            if( input_owns_redraw && !queue_screenshot ) {
+                ccb::sim::session::invalidate_main_ui();
+            } else {
+                ccb::sim::prompts::redraw_gameplay_ui();
+            }
         }
     }
 

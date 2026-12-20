@@ -3,6 +3,9 @@
 #define CATA_SRC_SIM_SESSION_SIM_UI_MARSHAL_PORT_H
 
 #include <functional>
+#include <optional>
+#include <type_traits>
+#include <utility>
 
 namespace ccb::sim::session
 {
@@ -39,6 +42,27 @@ bool on_sim_thread() noexcept;
 void invoke_sync_on_ui_thread( std::function<void()> fn );
 void post_async_to_ui_thread( std::function<void()> fn );
 void request_viewport_invalidation_from_sim() noexcept;
+
+template<typename Fn>
+auto marshal_to_ui_if_on_sim( Fn &&fn ) -> decltype( fn() )
+{
+    using ReturnT = decltype( fn() );
+    if( !on_sim_thread() ) {
+        return fn();
+    }
+    if constexpr( std::is_void_v<ReturnT> ) {
+        invoke_sync_on_ui_thread( [&]() {
+            fn();
+        } );
+        return;
+    } else {
+        std::optional<ReturnT> result;
+        invoke_sync_on_ui_thread( [&]() {
+            result.emplace( fn() );
+        } );
+        return std::move( *result );
+    }
+}
 
 class ScopedSimUiMarshaler
 {

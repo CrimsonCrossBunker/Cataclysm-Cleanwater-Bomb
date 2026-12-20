@@ -620,4 +620,21 @@ void clear_window_area( const catacurses::window &win_ )
                     win->width * fontwidth, win->height * fontheight, color_as_sdl( catacurses::black ) );
 }
 
+bool present_published_gameplay_frame_from_ui_loop()
+{
+    if( test_mode || !use_tiles || !tilecontext ) {
+        return false;
+    }
+    SDL_PumpEvents();
+    drain_renderer_recovery();
+    if( renderer_should_abort_frame() ) {
+        return false;
+    }
+    if( !render_published_gameplay_frame() ) {
+        return false;
+    }
+    refresh_display();
+    return true;
+}
+
 #endif // TILES

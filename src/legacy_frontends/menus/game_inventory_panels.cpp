@@ -1,6 +1,7 @@
 #define MP_ENABLED
 #include "domains/items/game_inventory.h"
 
+#include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "domains/systems/coordinates.h"
 #include <imgui/imgui.h>
@@ -220,11 +221,20 @@ void draw_footsteps( const catacurses::window &window, const tripoint_rel_ms &of
 
 } // namespace
 
+namespace
+{
+int g_panels_previous_turn = -1;
+} // namespace
+
+void game::reset_panel_draw_cache()
+{
+    g_panels_previous_turn = -1;
+}
+
 void game::draw_panels( bool force_draw )
 {
-    static int previous_turn = -1;
     const int current_turn = to_turns<int>( calendar::turn - calendar::turn_zero );
-    const bool draw_this_turn = current_turn > previous_turn || force_draw;
+    const bool draw_this_turn = current_turn > g_panels_previous_turn || force_draw;
     panel_manager &mgr = panel_manager::get_manager();
     const auto &panels = mgr.get_current_layout().panels();
     if( !draw_this_turn && !show_panel_adm &&
@@ -267,7 +277,9 @@ void game::draw_panels( bool force_draw )
         }
         y += h;
     }
-    previous_turn = current_turn;
+    if( !cata_cursesport::is_capturing_sidebar_snapshot() ) {
+        g_panels_previous_turn = current_turn;
+    }
 }
 
 void game::draw_ter( const bool draw_sounds )

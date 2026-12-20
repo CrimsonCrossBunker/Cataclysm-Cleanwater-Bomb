@@ -61,6 +61,8 @@
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/session/sim_ui_marshal_port.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/frame_profiler.h"
@@ -89,6 +91,35 @@ namespace
 {
 
 using ccb::legacy_frontends::scoped_sim_turn_phase;
+
+bool is_hot_sim_only_action( const action_id act ) noexcept
+{
+    switch( act ) {
+        case ACTION_MOVE_FORTH:
+        case ACTION_MOVE_FORTH_RIGHT:
+        case ACTION_MOVE_RIGHT:
+        case ACTION_MOVE_BACK_RIGHT:
+        case ACTION_MOVE_BACK:
+        case ACTION_MOVE_BACK_LEFT:
+        case ACTION_MOVE_LEFT:
+        case ACTION_MOVE_FORTH_LEFT:
+        case ACTION_MOVE_DOWN:
+        case ACTION_MOVE_UP:
+        case ACTION_PAUSE:
+        case ACTION_TIMEOUT:
+        case ACTION_QUICKSAVE:
+        case ACTION_CYCLE_MOVE:
+        case ACTION_CYCLE_MOVE_REVERSE:
+        case ACTION_RESET_MOVE:
+        case ACTION_TOGGLE_RUN:
+        case ACTION_TOGGLE_CROUCH:
+        case ACTION_TOGGLE_PRONE:
+        case ACTION_TOGGLE_AUTO_TRAVEL_MODE:
+            return true;
+        default:
+            return false;
+    }
+}
 
 } // namespace
 
@@ -327,7 +358,9 @@ bool game::handle_action()
     action_id act = ACTION_NULL;
     ccb::internal::combat_split::user_turn current_turn( &runtime() );
     avatar &player_character = sim_world().u;
-    if( !handle_pending_world_or_menu_turn( *this, player_character, act, ctxt, action ) ) {
+    if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+        return handle_pending_world_or_menu_turn( *this, player_character, act, ctxt, action );
+    } ) ) {
         return false;
     }
 
@@ -344,12 +377,16 @@ bool game::handle_action()
 
     // Remove asynchronous animations if any action taken before the input timeout
     // Otherwise repeated input can cause animations to accumulate as the timeout is never reached
-    void_async_anim_curses();
-    if( ccb::legacy_frontends::is_tileset_build_enabled() ) {
-        ccb::legacy_frontends::void_tileset_async_anim_bridge();
-    } else {
-        // Curses does not redraw itself so do it here
-        invalidate_main_ui_adaptor();
+    if( !ccb::sim::session::on_sim_thread() ) {
+        void_async_anim_curses();
+        if( ccb::legacy_frontends::is_tileset_build_enabled() ) {
+            ccb::legacy_frontends::void_tileset_async_anim_bridge();
+        } else {
+            // Curses does not redraw itself so do it here
+            invalidate_main_ui_adaptor();
+        }
+    } else if( ccb::legacy_frontends::is_tileset_build_enabled() ) {
+        ccb::sim::session::void_tileset_async_anim();
     }
 
     std::optional<tripoint_bub_ms> mouse_target;
@@ -358,13 +395,29 @@ bool game::handle_action()
         return false;
     }
 
-    if( act == ACTION_NULL &&
-        !resolve_menu_and_mouse_action( *this, here, player_character, ctxt, act, mouse_target, action ) ) {
-        return false;
+    if( act == ACTION_NULL ) {
+        const action_id peeked = look_up_action( action );
+        if( ccb::sim::session::on_sim_thread() && is_hot_sim_only_action( peeked ) ) {
+            act = peeked;
+            if( can_action_change_worldstate( act ) ) {
+                runtime().increment_user_action_counter();
+            }
+            if( act != ACTION_TIMEOUT ) {
+                ccb::domains::character::clear_destination( player_character );
+                destination_preview.clear();
+            }
+        } else if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+            return resolve_menu_and_mouse_action( *this, here, player_character, ctxt, act,
+                                                  mouse_target, action );
+        } ) ) {
+            return false;
+        }
     }
 
     if( act == ACTION_NULL ) {
-        log_unknown_command( ctxt );
+        ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+            log_unknown_command( ctxt );
+        } );
         return false;
     }
 
@@ -387,7 +440,12 @@ bool game::handle_action()
 
     // actions allowed only while alive
     if( !player_character.is_dead_state() ) {
-        if( !do_regular_action( act, player_character, mouse_target ) ) {
+        const bool ok = is_hot_sim_only_action( act )
+                        ? do_regular_action( act, player_character, mouse_target )
+                        : ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+                              return do_regular_action( act, player_character, mouse_target );
+                          } );
+        if( !ok ) {
             return false;
         }
     }

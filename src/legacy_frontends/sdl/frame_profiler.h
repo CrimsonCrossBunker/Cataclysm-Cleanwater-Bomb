@@ -3,6 +3,7 @@
 #define CATA_SRC_LEGACY_FRONTENDS_SDL_FRAME_PROFILER_H
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -94,17 +95,21 @@ class frame_profiler
         void disable_csv();
         void flush_csv();
         bool csv_enabled() const noexcept {
-            return csv_enabled_;
+            return csv_enabled_.load( std::memory_order_relaxed );
         }
         void set_overlay_enabled( bool enabled ) noexcept {
-            overlay_enabled_ = enabled;
+            overlay_enabled_.store( enabled, std::memory_order_relaxed );
         }
         bool overlay_enabled() const noexcept {
-            return overlay_enabled_;
+            return overlay_enabled_.load( std::memory_order_relaxed );
         }
         bool enabled() const noexcept {
-            return csv_enabled_ || overlay_enabled_;
+            return csv_enabled_.load( std::memory_order_relaxed ) ||
+                   overlay_enabled_.load( std::memory_order_relaxed );
         }
+
+        void pin_owner_thread_current() noexcept;
+        void unpin_owner_thread() noexcept;
 
         void begin_scope( frame_phase p, int64_t now_us, bool out_of_turn = false ) noexcept;
         void end_scope( frame_phase p, int64_t now_us ) noexcept;
@@ -140,7 +145,15 @@ class frame_profiler
         std::size_t scope_depth_ = 0;
         std::size_t scope_overflow_depth_ = 0;
         std::thread::id owner_thread_{};
+        std::atomic<bool> owner_pinned_{ false };
         uint64_t frame_epoch_ = 1;
+
+        std::array<std::atomic<int64_t>, kPhaseCount> bg_phase_us_{};
+        std::atomic<int64_t> bg_out_of_turn_shift_us_{ 0 };
+        std::atomic<int> bg_lightmap_layers_{ 0 };
+        std::atomic<bool> bg_cache_rebuilt_{ false };
+
+        bool is_bg_thread() const noexcept;
 
         frame_record current_{};
         uint64_t next_frame_idx_ = 1;
@@ -155,8 +168,8 @@ class frame_profiler
         std::size_t spikes_head_ = 0;
         std::size_t spikes_count_ = 0;
 
-        bool csv_enabled_ = false;
-        bool overlay_enabled_ = false;
+        std::atomic<bool> csv_enabled_{ false };
+        std::atomic<bool> overlay_enabled_{ false };
         bool csv_header_written_ = false;
         std::string csv_path_;
         std::string csv_buffer_;

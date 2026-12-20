@@ -31,6 +31,9 @@ namespace
 
 thread_local ccb::session::RenderSidebarSnapshot *tls_sidebar_capture_target = nullptr;
 point last_terrain_win_pos = point::zero;
+std::weak_ptr<const ccb::session::RenderSidebarSnapshot> last_rendered_sidebar_snap;
+std::weak_ptr<const ccb::session::RenderMinimapSnapshot> last_rendered_minimap_snap;
+uint64_t last_rendered_sidebar_epoch = 0;
 
 unsigned char map_box_drawing_unicode( int codepoint, unsigned char fallback,
                                        bool &use_draw_ascii_lines_routine );
@@ -123,7 +126,8 @@ void draw_sidebar_snapshot_window_row( Font_Ptr &font_ptr,
 }
 
 void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &sidebar,
-                                    const display_buffer_draw_scope &draw_scope )
+                                    const display_buffer_draw_scope &draw_scope,
+                                    const bool draw_text, const bool draw_minimap )
 {
     ccb::frame_profiler::scoped_phase prof_ui( ccb::frame_profiler::frame_phase::draw_sidebar_ui );
     if( !unbind_sprite_shader() ) {
@@ -139,7 +143,7 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
             continue;
         }
         if( win.is_pixel_minimap && pixel_minimap_option ) {
-            if( !draw_scope.should_draw() || !tilecontext ) {
+            if( !draw_minimap || !draw_scope.should_draw() || !tilecontext ) {
                 continue;
             }
             const SDL_Rect bg_rect{
@@ -150,6 +154,9 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
             tilecontext->draw_minimap_from_latest_snapshot(
                 point( win.pos_x * fontwidth, win.pos_y * fontheight ),
                 win.width * font->width, win.height * font->height );
+            continue;
+        }
+        if( !draw_text ) {
             continue;
         }
         const point offset( win.pos_x * fontwidth, win.pos_y * fontheight );
@@ -498,6 +505,24 @@ ScopedSidebarCapture::~ScopedSidebarCapture() noexcept
     cata_cursesport::set_capturing_sidebar_snapshot( prev_flag_ );
 }
 
+void init_gameplay_viewport_geometry_for_sim_thread()
+{
+    if( !use_tiles || !tilecontext || !font || !g ) {
+        return;
+    }
+    const cata_cursesport::WINDOW *const win =
+        game_windows( *g ).w_terrain.get<cata_cursesport::WINDOW>();
+    if( win != nullptr ) {
+        last_terrain_win_pos = win->pos;
+    }
+    const point dest( last_terrain_win_pos.x * fontwidth, last_terrain_win_pos.y * fontheight );
+    const int width = TERRAIN_WINDOW_TERM_WIDTH * font->width;
+    const int height = TERRAIN_WINDOW_TERM_HEIGHT * font->height;
+    tilecontext->publish_viewport_geometry( dest, width, height );
+    last_rendered_sidebar_snap.reset();
+    last_rendered_minimap_snap.reset();
+}
+
 bool render_published_gameplay_frame()
 {
     if( !use_tiles || !tilecontext || !font || !tilecontext->has_published_snapshot() ) {
@@ -525,7 +550,18 @@ bool render_published_gameplay_frame()
     draw_terrain_overlay_strings_at( last_terrain_win_pos, overlay_strings );
     if( const std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar =
             tilecontext->latest_sidebar_snapshot() ) {
-        draw_sidebar_snapshot_windows( *sidebar, draw_scope );
+        const std::shared_ptr<const ccb::session::RenderMinimapSnapshot> minimap =
+            tilecontext->latest_minimap_snapshot();
+        const bool epoch_match = ( last_rendered_sidebar_epoch == cata_cursesport::curses_render_epoch );
+        const bool draw_text = !epoch_match || last_rendered_sidebar_snap.lock() != sidebar;
+        const bool draw_minimap = !epoch_match || last_rendered_minimap_snap.lock() != minimap ||
+                                  tilecontext->has_blinking_minimap();
+        if( draw_text || draw_minimap ) {
+            draw_sidebar_snapshot_windows( *sidebar, draw_scope, draw_text, draw_minimap );
+            last_rendered_sidebar_snap = sidebar;
+            last_rendered_minimap_snap = minimap;
+            last_rendered_sidebar_epoch = cata_cursesport::curses_render_epoch;
+        }
     }
     needupdate = true;
     return true;
@@ -537,6 +573,8 @@ void cata_cursesport::curses_drawwindow( const catacurses::window &w )
         capture_window_into_sidebar_snapshot( w, *tls_sidebar_capture_target );
         return;
     }
+    last_rendered_sidebar_snap.reset();
+    last_rendered_minimap_snap.reset();
     display_buffer_draw_scope draw_scope;
     if( !draw_scope.should_draw() ) {
         return;

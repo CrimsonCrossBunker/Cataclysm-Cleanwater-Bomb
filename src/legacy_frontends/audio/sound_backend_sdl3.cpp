@@ -49,6 +49,29 @@ std::array<sfx::group, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reser
 std::array<float, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_base_pitch{};
 std::array<float, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_base_gain{};
 std::array<float, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_distance_scale{};
+std::array<std::atomic<uint8_t>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_playing_mirror{};
+std::array<std::atomic<uint8_t>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_fading_out_mirror{};
+std::array<std::atomic<int>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_volume_mirror{};
+
+void clear_reserved_mirrors() noexcept
+{
+    for( size_t i = 0; i < g_reserved_playing_mirror.size(); ++i ) {
+        g_reserved_playing_mirror[i].store( 0, std::memory_order_release );
+        g_reserved_fading_out_mirror[i].store( 0, std::memory_order_release );
+        g_reserved_volume_mirror[i].store( 128, std::memory_order_release );
+    }
+}
+
+void sync_reserved_mirror_slot( const size_t idx ) noexcept
+{
+    MIX_Track *const t = g_reserved_tracks[idx];
+    const bool playing = t != nullptr && MIX_TrackPlaying( t );
+    const bool fading_out = playing && MIX_GetTrackFadeFrames( t ) < 0;
+    g_reserved_playing_mirror[idx].store( playing ? 1 : 0, std::memory_order_release );
+    g_reserved_fading_out_mirror[idx].store( fading_out ? 1 : 0, std::memory_order_release );
+    g_reserved_volume_mirror[idx].store(
+        static_cast<int>( g_reserved_base_gain[idx] * 128.0f ), std::memory_order_release );
+}
 
 // One-shot tracks are created per play. The stopped callback fires
 // on the mixer's audio thread while the mixer is still iterating
@@ -194,6 +217,7 @@ bool init( int frequency, int out_channels, int chunk_size,
         g_reserved_base_gain[i] = 1.0f;
         g_reserved_distance_scale[i] = 1.0f;
     }
+    clear_reserved_mirrors();
 
     g_music_track = MIX_CreateTrack( g_mixer );
     return true;
@@ -207,6 +231,7 @@ void shutdown()
         }
     }
     g_reserved_tracks.fill( nullptr );
+    clear_reserved_mirrors();
 
     // Snapshot under the lock, destroy outside it: calling MIX_* while
     // holding g_oneshots_mutex deadlocks against the mixer thread.
@@ -333,6 +358,7 @@ void play_reserved( sfx_audio *a, sfx::channel slot, const play_opts &opts )
                                      ? distance_to_scale( opts.distance )
                                      : 1.0f;
     configure_and_play( track, opts );
+    sync_reserved_mirror_slot( idx );
 }
 
 void play_oneshot( sfx_audio *a, const play_opts &opts )
@@ -386,10 +412,12 @@ void stop_reserved( sfx::channel slot, int fade_out_ms )
         // below lets an in-progress fade-out finish on its original
         // schedule.
         if( MIX_GetTrackFadeFrames( track ) < 0 ) {
+            sync_reserved_mirror_slot( static_cast<size_t>( slot ) );
             return;
         }
         MIX_StopTrack( track, MIX_TrackMSToFrames( track, fade_out_ms ) );
     }
+    sync_reserved_mirror_slot( static_cast<size_t>( slot ) );
 }
 
 bool is_reserved_playing( sfx::channel slot )
@@ -426,6 +454,7 @@ int set_reserved_volume( sfx::channel slot, int vol )
     const float prev_base = g_reserved_base_gain[idx];
     g_reserved_base_gain[idx] = volume_to_gain( vol );
     MIX_SetTrackGain( track, g_reserved_base_gain[idx] * g_reserved_distance_scale[idx] );
+    sync_reserved_mirror_slot( idx );
     return static_cast<int>( prev_base * 128.0f );
 }
 
@@ -447,6 +476,33 @@ int get_reserved_volume( sfx::channel slot )
         return 0;
     }
     return static_cast<int>( g_reserved_base_gain[idx] * 128.0f );
+}
+
+bool is_reserved_playing_cached( sfx::channel slot ) noexcept
+{
+    const int idx = static_cast<int>( slot );
+    if( idx < 0 || idx >= static_cast<int>( sfx::channel::MAX_CHANNEL ) ) {
+        return false;
+    }
+    return g_reserved_playing_mirror[idx].load( std::memory_order_acquire ) != 0;
+}
+
+bool is_reserved_fading_out_cached( sfx::channel slot ) noexcept
+{
+    const int idx = static_cast<int>( slot );
+    if( idx < 0 || idx >= static_cast<int>( sfx::channel::MAX_CHANNEL ) ) {
+        return false;
+    }
+    return g_reserved_fading_out_mirror[idx].load( std::memory_order_acquire ) != 0;
+}
+
+int get_reserved_volume_cached( sfx::channel slot ) noexcept
+{
+    const int idx = static_cast<int>( slot );
+    if( idx < 0 || idx >= static_cast<int>( sfx::channel::MAX_CHANNEL ) ) {
+        return 0;
+    }
+    return g_reserved_volume_mirror[idx].load( std::memory_order_acquire );
 }
 
 void set_reserved_position( sfx::channel slot, int angle_deg, int distance )
@@ -523,6 +579,9 @@ void stop_all_sfx( int fade_out_ms )
         return;
     }
     MIX_StopTag( g_mixer, SFX_TAG, fade_out_ms );
+    for( size_t i = 0; i < g_reserved_tracks.size(); ++i ) {
+        sync_reserved_mirror_slot( i );
+    }
 }
 
 void fade_group( sfx::group g, int ms )
@@ -552,6 +611,7 @@ void fade_group( sfx::group g, int ms )
             }
             MIX_StopTrack( t, MIX_TrackMSToFrames( t, ms ) );
         }
+        sync_reserved_mirror_slot( i );
     }
 }
 
@@ -563,6 +623,7 @@ void poll()
         if( t != nullptr ) {
             MIX_SetTrackFrequencyRatio( t, ( 1.0f / g_reserved_base_pitch[i] ) * slow );
         }
+        sync_reserved_mirror_slot( i );
     }
     // oneshot_stopped_cb locks g_oneshots_mutex from the mixer thread while
     // the mixer holds its own lock, so calling MIX_* under our lock is a
