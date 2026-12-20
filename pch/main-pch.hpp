@@ -86,6 +86,12 @@
 #include <fmt/format.h>
 #include <fmt/printf.h>
 
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/map/point.h"
+
 #if defined(_MSC_VER)
     #include "domains/systems/platform_win.h"
 #endif
