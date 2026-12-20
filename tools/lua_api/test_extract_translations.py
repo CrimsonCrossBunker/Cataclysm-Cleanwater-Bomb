@@ -307,7 +307,8 @@ local sp = string.format(
         self.assertIn('msgid "coin"\nmsgid_plural "coins"', output)
         self.assertIn('#, lua-format\nmsgid "%d hit"', output)
         self.assertIn(
-            '#, lua-format\nmsgctxt "ammo"\nmsgid "%d arrow"\nmsgid_plural "%d arrows"',
+            '#, lua-format\nmsgctxt "ammo"\n'
+            'msgid "%d arrow"\nmsgid_plural "%d arrows"',
             output,
         )
 
