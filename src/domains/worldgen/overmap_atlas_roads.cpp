@@ -53,6 +53,16 @@ struct atlas_road_context {
                halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1].covered_by_span;
     }
 
+    bool road_overpass_for( const tripoint_om_omt &p, om_direction::type dir ) const {
+        if( halo_bridges.empty() ) {
+            return false;
+        }
+        const north_america::wide_bridge_cell &c =
+            halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1];
+        return ( dir == om_direction::type::north || dir == om_direction::type::south ) ?
+               c.overpass_ns : c.overpass_ew;
+    }
+
     bool viaduct_underpass( const tripoint_om_omt &p ) const {
         return !halo_bridges.empty() &&
                halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1].elevated_underpass;
@@ -172,11 +182,12 @@ std::size_t collect_atlas_street_links(
             blocked_stub[p.y() * OMAPX + p.x()] = true;
             continue;
         }
-        const bool elevated_pass = ctx.has_grade_separation( next ) || ctx.has_grade_separation( p ) ||
-                                   ctx.viaduct_underpass( next ) || underpass;
+        const bool road_overpass_pass = ctx.road_overpass_for( next, direction ) ||
+                                        ctx.road_overpass_for( p, direction );
+        const bool elevated_pass = road_overpass_pass || ctx.viaduct_underpass( next ) || underpass;
         if( ( ctx.on_highway( next ) && !ctx.viaduct_underpass( next ) &&
               ( !arterial_arm || !elevated_pass ) ) ||
-            ( highway && arterial_arm && !ctx.has_grade_separation( p ) && !underpass ) ) {
+            ( highway && arterial_arm && !road_overpass_pass && !underpass ) ) {
             blocked_stub[p.y() * OMAPX + p.x()] = true;
             continue;
         }

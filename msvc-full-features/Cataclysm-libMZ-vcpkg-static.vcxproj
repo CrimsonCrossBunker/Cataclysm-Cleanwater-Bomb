@@ -817,6 +817,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_routes.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_streets.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_surfaces.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_transport_viaduct_queries.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_viaducts.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_components.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_crossings.cpp" />

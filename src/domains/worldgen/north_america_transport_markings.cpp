@@ -320,6 +320,9 @@ marking_adjustment resolve_corridor_markings( const std::vector<active_corridor>
             if( other.route.auxiliary || other.route.ramp ) {
                 continue;
             }
+            if( chosen.route.controlled_access && !other.route.controlled_access ) {
+                continue;
+            }
             const route_projection op = project_to_corridor( other.stroke,
                                         absolute.x + 0.5 - other.route.begin.x,
                                         absolute.y + 0.5 - other.route.begin.y,
@@ -480,7 +483,8 @@ static void paint_junction_cell( map &here, point_bub_ms pos, crosswalk_tile mar
     }
 }
 
-void paint_junction_controls( mapgendata &dat )
+void paint_junction_controls( mapgendata &dat,
+                              const std::array<bool, road_span *road_span> *protected_freeway )
 {
     if( !allows_junction_markings( dat.terrain_type() ) || dat.m.world() == nullptr ||
         dat.m.world()->overmaps() == nullptr ) {
@@ -497,6 +501,9 @@ void paint_junction_controls( mapgendata &dat )
                                             underpasses_only );
     for( int y = 0; y < road_span; ++y ) {
         for( int x = 0; x < road_span; ++x ) {
+            if( protected_freeway != nullptr && ( *protected_freeway )[y * road_span + x] ) {
+                continue;
+            }
             paint_junction_cell( dat.m, point_bub_ms( x, y ), marks[y * road_span + x] );
         }
     }

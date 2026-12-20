@@ -340,7 +340,8 @@ junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
                                        overmapbuffer &omb, const tripoint_abs_omt &omt,
                                        bool mapped, bool arterials, bool underpasses_only );
 void filter_local_road_controls( mapgendata &dat, std::size_t lane_links );
-void paint_junction_controls( mapgendata &dat );
+void paint_junction_controls( mapgendata &dat,
+                              const std::array<bool, road_span *road_span> *protected_freeway = nullptr );
 void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links );
 void paint_service_lane_edges( mapgendata &dat );
 point boundary_local( point outward, int across, int depth );
