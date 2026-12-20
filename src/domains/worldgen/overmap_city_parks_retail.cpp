@@ -462,41 +462,97 @@ const urban_buildings &buildings_for( urban_zone zone )
     return buildings[static_cast<std::size_t>( zone )];
 }
 
-int regional_park_per_mille( const north_america::place &owner, point_abs_omt pos )
+namespace
 {
-    static constexpr std::array<std::string_view, 11> high_park_cities = {
-        "New York", "Washington", "San Francisco", "Seattle", "Minneapolis",
-        "Boston", "Vancouver", "Portland", "Victoria", "Ottawa", "Montreal"
-    };
+int city_park_override_per_mille( std::string_view city_name )
+{
+    // Empirical municipal parkland share benchmarks (TPL ParkScore 2024-2025 & Canadian municipal data).
+    if( city_name == "Washington" ) {
+        return 215;
+    }
+    if( city_name == "New York" || city_name == "Minneapolis" || city_name == "St. Paul" ||
+        city_name == "Saint Paul" || city_name == "San Francisco" || city_name == "Seattle" ||
+        city_name == "Portland" || city_name == "Boston" || city_name == "Cincinnati" ||
+        city_name == "Irvine" || city_name == "Ottawa" ) {
+        return 155;
+    }
+    if( city_name == "Toronto" || city_name == "Vancouver" || city_name == "Victoria" ||
+        city_name == "Calgary" ) {
+        return 135;
+    }
+    if( city_name == "Montreal" || city_name == "Montr\u00e9al" || city_name == "Edmonton" ||
+        city_name == "San Antonio" ) {
+        return 96;
+    }
+    if( city_name == "Winnipeg" ) {
+        return 75;
+    }
     static constexpr std::array<std::string_view, 11> low_park_cities = {
         "Phoenix", "Mesa", "Fresno", "Oklahoma City", "El Paso",
         "Tucson", "Las Vegas", "Bakersfield", "Lubbock", "Guadalajara", "Monterrey"
     };
-    if( std::find( high_park_cities.begin(), high_park_cities.end(),
-                   owner.name ) != high_park_cities.end() ) {
-        return 155;
-    }
     if( std::find( low_park_cities.begin(), low_park_cities.end(),
-                   owner.name ) != low_park_cities.end() ) {
-        return 50;
+                   city_name ) != low_park_cities.end() ) {
+        return 52;
     }
+    return -1;
+}
+
+int jurisdiction_park_base_per_mille( std::string_view code )
+{
+    if( code == "US-DC" ) {
+        return 210;
+    }
+    if( code_in( code, {
+        "US-MN", "US-OR", "US-WA", "US-NY", "US-MA", "US-VT", "US-NH", "US-ME", "US-CT",
+        "US-RI", "US-MD", "US-CO", "US-AK", "CA-BC", "CA-ON", "CA-AB", "CA-NS", "CA-NB",
+        "CA-NL", "CA-PE"
+    } ) ) {
+        return 125;
+    }
+    if( code_in( code, {
+        "US-CA", "US-NJ", "US-PA", "US-VA", "US-WI", "US-MI", "US-OH", "US-IL", "US-IN",
+        "US-IA", "US-MO", "US-KY", "US-TN", "US-NC", "US-SC", "US-GA", "US-FL", "US-DE",
+        "US-WV", "US-HI", "US-MT", "US-ID", "US-UT", "CA-QC"
+    } ) ) {
+        return 98;
+    }
+    if( code_in( code, {
+        "US-TX", "US-OK", "US-KS", "US-NE", "US-SD", "US-ND", "US-WY", "US-AR", "US-LA",
+        "US-MS", "US-AL", "CA-MB", "CA-SK"
+    } ) ) {
+        return 78;
+    }
+    if( code_in( code, { "US-AZ", "US-NV", "US-NM" } ) ) {
+        return 58;
+    }
+    if( has_code_prefix( code, "MX-" ) ) {
+        return 54;
+    }
+    return 94;
+}
+} // namespace
+
+int regional_park_per_mille( const north_america::place &owner, point_abs_omt pos )
+{
+    const int override_val = city_park_override_per_mille( owner.name );
+    if( override_val >= 0 ) {
+        return override_val;
+    }
+    const std::string_view code = north_america::jurisdiction_at( project_to<coords::ms>( pos ) );
+    int rate = jurisdiction_park_base_per_mille( code );
     const std::string eco = north_america::ecoregion_code( pos );
     auto starts_with = [&eco]( std::string_view prefix ) {
         return eco.compare( 0, prefix.size(), prefix ) == 0;
     };
     if( eco == "9.3" || eco == "9.4" || eco == "9.6" ||
         starts_with( "10." ) || starts_with( "12." ) || starts_with( "14." ) ) {
-        return 58;
+        rate -= 14;
+    } else if( starts_with( "4." ) || eco == "5.1" || eco == "5.2" ||
+               starts_with( "6." ) || starts_with( "7." ) || eco == "8.1" || eco == "8.4" ) {
+        rate += 10;
     }
-    if( starts_with( "4." ) || eco == "5.1" || eco == "5.2" ||
-        starts_with( "6." ) || starts_with( "7." ) || eco == "8.1" || eco == "8.4" ) {
-        return 128;
-    }
-    if( starts_with( "9." ) || starts_with( "8." ) || starts_with( "5." ) ||
-        starts_with( "11." ) || starts_with( "13." ) || starts_with( "15." ) ) {
-        return 94;
-    }
-    return 98;
+    return std::clamp( rate, 42, 220 );
 }
 
 } // namespace ccb::internal::overmap_city
