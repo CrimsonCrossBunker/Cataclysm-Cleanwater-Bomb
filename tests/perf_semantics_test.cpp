@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -11,9 +13,11 @@
 #include "domains/character/character.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/creatures/ai_reachability.h"
+#include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/map/shadowcasting.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_path.h"
@@ -22,6 +26,7 @@
 #include "domains/systems/filesystem.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/type_id.h"
+#include "domains/systems/vision_preparation.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
@@ -253,5 +258,101 @@ TEST_CASE( "north_america_transport_fast_parser_parity_and_malformed_rejection",
         transport_atlas a;
         CHECK_FALSE( load_transport_segments_fast(
                          cata_path( cata_path::root_path::unknown, f.path ), a ) );
+    }
+}
+
+TEST_CASE( "vision_preparation_bounded_boxes_and_zlight_cache_exact_parity",
+           "[vision][shadowcasting][perf_semantics]" )
+{
+    auto snap = std::make_unique<vision_preparation::snapshot>();
+    for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+        for( int x = 0; x < MAPSIZE_X; ++x ) {
+            for( int y = 0; y < MAPSIZE_Y; ++y ) {
+                const unsigned h = static_cast<unsigned>( x * 73856093U ^ y * 19349663U ^ z * 83492791U );
+                if( ( h & 31U ) == 0U ) {
+                    snap->transparency[z][x][y] = LIGHT_TRANSPARENCY_SOLID;
+                } else if( ( h & 15U ) == 1U ) {
+                    snap->transparency[z][x][y] = LIGHT_TRANSPARENCY_OPEN_AIR * 2.5f;
+                } else {
+                    snap->transparency[z][x][y] = LIGHT_TRANSPARENCY_OPEN_AIR;
+                }
+                snap->floors[z][x][y] = ( z == OVERMAP_DEPTH ) ? ( ( h & 7U ) != 0U ) : ( ( h & 3U ) == 0U );
+            }
+        }
+    }
+
+    array_of_grids_of<const float> in_ptrs;
+    array_of_grids_of<const bool> floor_ptrs;
+    for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+        in_ptrs[z] = &snap->transparency[z];
+        floor_ptrs[z] = &snap->floors[z];
+    }
+
+    const std::array<tripoint_bub_ms, 2> origins = {
+        tripoint_bub_ms( 66, 66, 0 ),
+        tripoint_bub_ms( 8, 124, -1 )
+    };
+    const std::array<vertical_direction, 3> dirs = {
+        vertical_direction::UP,
+        vertical_direction::DOWN,
+        vertical_direction::BOTH
+    };
+
+    auto serial_seen = std::make_unique<vision_preparation::output>();
+    auto serial_wall = std::make_unique<vision_preparation::output>();
+    auto par_seen = std::make_unique<vision_preparation::output>();
+    auto par_wall = std::make_unique<vision_preparation::output>();
+    vision_preparation::frame worker_frame( 4 );
+
+    for( const tripoint_bub_ms &origin : origins ) {
+        for( const vertical_direction dir : dirs ) {
+            for( const bool use_trig : { false, true } ) {
+                const bool prev_trig = trigdist;
+                trigdist = use_trig;
+
+                array_of_grids_of<float> s_out;
+                array_of_grids_of<float> s_wall;
+                array_of_grids_of<float> p_out;
+                array_of_grids_of<float> p_wall;
+                for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+                    std::fill_n( &( *serial_seen )[z][0][0], MAPSIZE_X * MAPSIZE_Y, LIGHT_TRANSPARENCY_SOLID );
+                    std::fill_n( &( *serial_wall )[z][0][0], MAPSIZE_X * MAPSIZE_Y, LIGHT_TRANSPARENCY_SOLID );
+                    std::fill_n( &( *par_seen )[z][0][0], MAPSIZE_X * MAPSIZE_Y, LIGHT_TRANSPARENCY_SOLID );
+                    std::fill_n( &( *par_wall )[z][0][0], MAPSIZE_X * MAPSIZE_Y, LIGHT_TRANSPARENCY_SOLID );
+                    s_out[z] = &( *serial_seen )[z];
+                    s_wall[z] = &( *serial_wall )[z];
+                    p_out[z] = &( *par_seen )[z];
+                    p_wall[z] = &( *par_wall )[z];
+                }
+
+                cast_zlight<float, sight_calc, sight_check, accumulate_transparency>(
+                    s_out, in_ptrs, floor_ptrs, origin, 0, 1.0f, dir, nullptr, &s_wall );
+
+                auto lease = worker_frame.try_acquire( MAX_VIEW_DISTANCE );
+                REQUIRE( static_cast<bool>( lease ) );
+                vision_preparation::snapshot &cap = worker_frame.capture();
+                cap = *snap;
+                cap.origin = origin;
+                cap.offset_distance = 0;
+                cap.numerator = 1.0f;
+                cap.direction = dir;
+                cap.trig_distance = use_trig;
+                REQUIRE( worker_frame.prepare( true ) );
+                REQUIRE( worker_frame.apply( p_out, lease, &p_wall ) );
+                vision_preparation::cast_vertical(
+                    p_out, in_ptrs, floor_ptrs, origin, 0, 1.0f, dir, use_trig, &p_wall );
+
+                trigdist = prev_trig;
+
+                for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+                    for( int x = 0; x < MAPSIZE_X; ++x ) {
+                        for( int y = 0; y < MAPSIZE_Y; ++y ) {
+                            REQUIRE( ( *par_seen )[z][x][y] == ( *serial_seen )[z][x][y] );
+                            REQUIRE( ( *par_wall )[z][x][y] == ( *serial_wall )[z][x][y] );
+                        }
+                    }
+                }
+            }
+        }
     }
 }

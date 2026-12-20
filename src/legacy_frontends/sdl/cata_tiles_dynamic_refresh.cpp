@@ -78,15 +78,17 @@ void cata_tiles::refresh_dynamic_tile_entry( map &here, const avatar & /*you*/,
         }
     }
 
-    const auto ov = vpart_override.find( tri.view.pos );
-    if( ov != vpart_override.end() && std::get<0>( ov->second ) ) {
-        const char part_mod = std::get<1>( ov->second );
-        var->set_vpart_content( std::get<0>( ov->second ),
-                                part_mod == 1 ? open_ : part_mod == 2 ? broken : 0,
-                                angle_to_dir4( std::get<2>( ov->second ) - 270_degrees ),
-                                std::string{}, std::string{}, std::get<3>( ov->second ) != 0,
-                                std::nullopt );
-        return;
+    if( !vpart_override.empty() ) {
+        const auto ov = vpart_override.find( tri.view.pos );
+        if( ov != vpart_override.end() && std::get<0>( ov->second ) ) {
+            const char part_mod = std::get<1>( ov->second );
+            var->set_vpart_content( std::get<0>( ov->second ),
+                                    part_mod == 1 ? open_ : part_mod == 2 ? broken : 0,
+                                    angle_to_dir4( std::get<2>( ov->second ) - 270_degrees ),
+                                    std::string{}, std::string{}, std::get<3>( ov->second ) != 0,
+                                    std::nullopt );
+            return;
+        }
     }
     if( !var->invisible[0] ) {
         const optional_vpart_position ovp = here.veh_at( tri.view.pos );

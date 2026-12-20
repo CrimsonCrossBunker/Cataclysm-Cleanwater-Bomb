@@ -90,6 +90,7 @@ std::vector<int> vehicle::parts_at_relative( const tripoint_rel_ms &dp, const bo
     } else {
         const auto &iter = relative_parts.find( dp.xy() );
         if( iter != relative_parts.end() ) {
+            res.reserve( iter->second.size() );
             for( const int vp : iter->second ) {
                 if( parts[vp].mount_level == dp.z() &&
                     ( include_fake || !parts[vp].is_fake ) ) {
@@ -112,20 +113,21 @@ int vehicle::part_with_feature( int part, vpart_bitflags flag, bool unbroken,
     if( vp.info().has_flag( flag ) && !( unbroken && vp.is_broken() ) ) {
         return part;
     }
-    for( const int p : parts_at_relative( vp.mount_pos3(), /* use_cache = */ true, include_fake ) ) {
-        const vehicle_part &vp_here = this->part( p );
-        if( vp_here.info().has_flag( flag ) && !( unbroken && vp_here.is_broken() ) ) {
-            return p;
-        }
-    }
-    return -1;
+    return part_with_feature( vp.mount_pos3(), flag, unbroken, include_fake );
 }
 
 int vehicle::part_with_feature( const tripoint_rel_ms &pt, vpart_bitflags f, bool unbroken,
                                 bool include_fake ) const
 {
-    for( const int p : parts_at_relative( pt, /* use_cache = */ true, include_fake ) ) {
-        const vehicle_part &vp_here = this->part( p );
+    const auto iter = relative_parts.find( pt.xy() );
+    if( iter == relative_parts.end() ) {
+        return -1;
+    }
+    for( const int p : iter->second ) {
+        const vehicle_part &vp_here = parts[p];
+        if( vp_here.mount_level != pt.z() || ( !include_fake && vp_here.is_fake ) ) {
+            continue;
+        }
         if( vp_here.info().has_flag( f ) && !( unbroken && vp_here.is_broken() ) ) {
             return p;
         }
@@ -136,10 +138,27 @@ int vehicle::part_with_feature( const tripoint_rel_ms &pt, vpart_bitflags f, boo
 int vehicle::part_with_feature( const tripoint_rel_ms &pt, const std::string &flag, bool unbroken,
                                 bool include_fake ) const
 {
-    for( const int p : parts_at_relative( pt, /* use_cache = */ false, include_fake ) ) {
-        const vehicle_part &vp_here = this->part( p );
-        if( vp_here.info().has_flag( flag ) && !( unbroken && vp_here.is_broken() ) ) {
-            return p;
+    const auto check_part = [&]( const vpart_reference & vpr ) -> int {
+        const vehicle_part &vp_here = vpr.part();
+        if( vpr.mount_pos3() == pt && !vp_here.removed &&
+            vp_here.info().has_flag( flag ) && !( unbroken && vp_here.is_broken() ) ) {
+            return static_cast<int>( vpr.part_index() );
+        }
+        return -1;
+    };
+    if( include_fake ) {
+        for( const vpart_reference &vpr : get_all_parts_with_fakes() ) {
+            const int found = check_part( vpr );
+            if( found >= 0 ) {
+                return found;
+            }
+        }
+    } else {
+        for( const vpart_reference &vpr : get_all_parts() ) {
+            const int found = check_part( vpr );
+            if( found >= 0 ) {
+                return found;
+            }
         }
     }
     return -1;

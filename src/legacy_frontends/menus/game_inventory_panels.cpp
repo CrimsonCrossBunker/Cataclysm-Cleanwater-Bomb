@@ -226,12 +226,19 @@ void game::draw_panels( bool force_draw )
     const int current_turn = to_turns<int>( calendar::turn - calendar::turn_zero );
     const bool draw_this_turn = current_turn > previous_turn || force_draw;
     panel_manager &mgr = panel_manager::get_manager();
+    const auto &panels = mgr.get_current_layout().panels();
+    if( !draw_this_turn && !show_panel_adm &&
+        std::none_of( panels.begin(), panels.end(), []( const window_panel & p ) {
+            return p.always_draw && p.toggle;
+        } ) ) {
+        return;
+    }
     const bool sidebar_right = get_option<std::string>( "SIDEBAR_POSITION" ) == "right";
     const int spacer = get_option<bool>( "SIDEBAR_SPACERS" ) ? 1 : 0;
     int log_height = compute_panel_log_height( mgr, spacer );
     int y = 0;
 
-    for( const window_panel &panel : mgr.get_current_layout().panels() ) {
+    for( const window_panel &panel : panels ) {
         if( !panel.render() || !panel.toggle ) {
             continue;
         }

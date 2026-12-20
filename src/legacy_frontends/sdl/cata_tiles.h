@@ -472,6 +472,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                const half_open_rectangle<point> &cur_any_tile_range,
                                const level_cache &zlev_cache, bool zlev_has_color, bool iso,
                                bool shader_tint, bool captured_frame, bool do_draw_shadow,
+                               const std::vector<decltype( &cata_tiles::draw_furniture )> &drawing_layers,
                                std::size_t &preparation_index,
                                std::vector<row_sprite_entry> &row_sprites,
                                std::vector<tinted_tile_scratch> &row_tinted,
@@ -480,6 +481,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                std::optional<int> &invalid_silhouette_sprite );
         void draw_single_row_layers( map &here, const tripoint_bub_ms &center, int cur_zlevel,
                                      bool iso, bool shader_tint, bool do_draw_shadow,
+                                     const std::vector<decltype( &cata_tiles::draw_furniture )> &drawing_layers,
                                      draw_points_cache_t::row_vec &points,
                                      std::vector<row_sprite_entry> &row_sprites,
                                      std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell );

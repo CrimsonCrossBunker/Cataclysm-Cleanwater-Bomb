@@ -320,6 +320,7 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
     std::vector<row_sprite_entry> row_sprites;
     std::vector<tinted_tile_scratch> row_tinted;
     std::unordered_map<tripoint_abs_omt, snow_cover> snow_cover_for_cell;
+    const auto drawing_layers = build_drawing_layers( tileset_ptr );
     const bool iso = is_isometric();
 
     while( cur_zlevel <= center.z() && !draw_aborted ) {
@@ -332,9 +333,9 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
                                            tileset_ptr->get_tile_width() );
         lit_level_height_3d = ( cur_zlevel - center.z() ) * zlevel_height;
         draw_zlevel_rows( here, center, cur_zlevel, cur_any_tile_range, zlev_cache, zlev_has_color,
-                          iso, shader_tint, captured_frame, do_draw_shadow, preparation_index,
-                          row_sprites, row_tinted, snow_cover_for_cell, command_frame, draw_aborted,
-                          invalid_silhouette_sprite );
+                          iso, shader_tint, captured_frame, do_draw_shadow, drawing_layers,
+                          preparation_index, row_sprites, row_tinted, snow_cover_for_cell,
+                          command_frame, draw_aborted, invalid_silhouette_sprite );
         flush_subtile_pass_for_z();
         draw_deferred_glide_vparts_for_z( false );
         draw_deferred_glide_critters_for_z();
@@ -367,7 +368,9 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
 void cata_tiles::draw_zlevel_rows( map &here, const tripoint_bub_ms &center, const int cur_zlevel,
                                    const half_open_rectangle<point> &cur_any_tile_range, const level_cache &zlev_cache,
                                    const bool zlev_has_color, const bool iso, const bool shader_tint,
-                                   const bool captured_frame, const bool do_draw_shadow, std::size_t &preparation_index,
+                                   const bool captured_frame, const bool do_draw_shadow,
+                                   const std::vector<decltype( &cata_tiles::draw_furniture )> &drawing_layers,
+                                   std::size_t &preparation_index,
                                    std::vector<row_sprite_entry> &row_sprites, std::vector<tinted_tile_scratch> &row_tinted,
                                    std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell,
                                    sprite_command_frame &command_frame, bool &draw_aborted,
@@ -386,7 +389,7 @@ void cata_tiles::draw_zlevel_rows( map &here, const tripoint_bub_ms &center, con
                                        zlev_has_color, captured_frame, preparation_index,
                                        row_sprites, row_tinted );
         draw_single_row_layers( here, center, cur_zlevel, iso, shader_tint, do_draw_shadow,
-                                *points, row_sprites, snow_cover_for_cell );
+                                drawing_layers, *points, row_sprites, snow_cover_for_cell );
         m_cur_bounds = nullptr;
         m_cur_tint_sprites = nullptr;
         m_cur_tile = nullptr;
@@ -403,10 +406,10 @@ void cata_tiles::draw_zlevel_rows( map &here, const tripoint_bub_ms &center, con
 
 void cata_tiles::draw_single_row_layers( map &here, const tripoint_bub_ms &center,
         const int cur_zlevel, const bool iso, const bool shader_tint, const bool do_draw_shadow,
+        const std::vector<decltype( &cata_tiles::draw_furniture )> &drawing_layers,
         draw_points_cache_t::row_vec &points, std::vector<row_sprite_entry> &row_sprites,
         std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell )
 {
-    const auto drawing_layers = build_drawing_layers( tileset_ptr );
     auto draw_one_sprite = [&]( row_sprite_entry & entry, const tile_render_info::sprite & var,
                                 auto f, const bool track_bounds ) {
         tile_render_info &p = *entry.tile;

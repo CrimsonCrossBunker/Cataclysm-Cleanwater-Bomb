@@ -89,6 +89,17 @@ class frame
         bool used_workers() const;
         double horizontal_cost_ms() const;
     private:
+        struct chunk_box {
+            int z_lo = 1;
+            int z_hi = 0;
+            int x_lo = 1;
+            int x_hi = 0;
+            int y_lo = 1;
+            int y_hi = 0;
+            bool empty() const noexcept {
+                return z_lo > z_hi || x_lo > x_hi || y_lo > y_hi;
+            }
+        };
         void assert_owner() const;
         const std::uint64_t owner_thread_;
         compute_ptr<snapshot> snapshot_;
@@ -99,6 +110,8 @@ class frame
         std::uint64_t ready_generation_ = 0;
         // One distinct scalar per chunk, read by the owner only after joining.
         std::array<double, 4> horizontal_costs_ms_{};
+        std::array<chunk_box, 4> chunk_boxes_{};
+        unsigned prepared_chunks_ = 0;
         bool leased_ = false;
         bool used_workers_ = false;
         bool captured_floor_blocked_ = false;

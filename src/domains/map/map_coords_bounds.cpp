@@ -5,24 +5,6 @@
 #include "sim/world/world_session_hooks.h"
 
 
-bool map::inbounds( const tripoint_abs_ms &p ) const
-{
-    return inbounds( get_bub( p ) );
-}
-
-
-bool map::inbounds( const tripoint_bub_ms &p ) const
-{
-    return p.x() >= 0 && p.x() < grid_view_.mapsize() * SEEX &&
-           p.y() >= 0 && p.y() < grid_view_.mapsize() * SEEY &&
-           p.z() >= min_z() && p.z() <= max_z();
-    // && ( zlevels || p.z == get_abs_sub().z() );
-    // Cannot actually let inbounds check the bounds for maps not supporting Z levels, as
-    // tests explicitly expect other Z level coordinates to return t_null when read
-    // and write terrain to the Z level of the map rather than fail or do nothing.
-}
-
-
 bool map::inbounds( const tripoint_abs_omt &p ) const
 {
     const tripoint_abs_omt map_origin = project_to<coords::omt>( abs_sub );
@@ -53,18 +35,6 @@ bool map::has_loaded_submap( const tripoint_abs_sm &p ) const
 //////////
 ///// coordinate helpers
 
-tripoint_abs_ms map::get_abs( const tripoint_bub_ms &p ) const
-{
-    return tripoint_abs_ms{ p.x() + abs_ms.x(), p.y() + abs_ms.y(), p.z() };
-}
-
-
-tripoint_bub_ms map::get_bub( const tripoint_abs_ms &p ) const
-{
-    return tripoint_bub_ms { p.x() - abs_ms.x(), p.y() - abs_ms.y(), p.z()};
-}
-
-
 void map::set_abs_sub( const tripoint_abs_sm &p )
 {
     cache_state_.context_lifetime_.reset();
@@ -74,12 +44,6 @@ void map::set_abs_sub( const tripoint_abs_sm &p )
     abs_sub = p;
     grid_view_.set_origin( p.x(), p.y(), p.z() );
     abs_ms = point_abs_ms{ project_to<coords::ms>( abs_sub.xy() ) };
-}
-
-
-tripoint_abs_sm map::get_abs_sub() const
-{
-    return abs_sub;
 }
 
 
@@ -100,20 +64,6 @@ const submap *map::getsubmap( const size_t grididx ) const
         return nullptr;
     }
     return grid_view_.at( grididx );
-}
-
-
-submap *map::unsafe_get_submap_at( const tripoint_bub_ms &p )
-{
-    cata_assert( inbounds( p ) );
-    return grid_view_.submap_at_tile( p.x(), p.y(), p.z() );
-}
-
-
-const submap *map::unsafe_get_submap_at( const tripoint_bub_ms &p ) const
-{
-    cata_assert( inbounds( p ) );
-    return grid_view_.submap_at_tile( p.x(), p.y(), p.z() );
 }
 
 

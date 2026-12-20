@@ -113,11 +113,17 @@ ccb::domains::maps::apparent_light_info apparent_light_helper( const level_cache
         };
 
         four_quadrants seen_from( 0 );
+        unsigned qmask = 0;
         // Hoist loop-invariant player position and vision range out of the
         // 8-neighbour loop (player does not move within a single helper call).
         const point_bub_ms u_xy = observer.position.xy();
         const int u_range = observer.unimpaired_range;
         for( const offset_and_quadrants &oq : adjacent_offsets ) {
+            const unsigned bit0 = 1U << static_cast<int>( oq.quadrants[0] );
+            const unsigned bit1 = 1U << static_cast<int>( oq.quadrants[1] );
+            if( ( qmask & ( bit0 | bit1 ) ) == ( bit0 | bit1 ) ) {
+                continue;
+            }
             const point_bub_ms neighbour = p.xy() + oq.offset;
 
             if( !lightmap_boundaries.contains( neighbour ) ) {
@@ -141,6 +147,10 @@ ccb::domains::maps::apparent_light_info apparent_light_helper( const level_cache
             // quadrants
             seen_from[oq.quadrants[0]] = vis;
             seen_from[oq.quadrants[1]] = vis;
+            qmask |= bit0 | bit1;
+            if( qmask == 0xFU ) {
+                break;
+            }
         }
 
         apparent_light = ( seen_from * map_cache.lm[p.x()][p.y()] ).max();
@@ -270,6 +280,10 @@ void rebuild_visibility_cache_grid( const map &here, level_cache &map_cache, con
         return;
     }
     const light_observer observer( here, here.world()->player() );
+    const bool is_aiming = observer.character.body_state().recoil < MAX_RECOIL;
+    const bool has_clairvoyance = variables.u_clairvoyance > 0;
+    const bool has_clairvoyance_field = variables.clairvoyance_field.has_value();
+    const bool simple_unseen_skip = !is_aiming && !has_clairvoyance && !has_clairvoyance_field;
     const auto has_clairvoyant_field = [&]( const tripoint_bub_ms & p ) {
         const submap *const sm = field_submaps[p.x() / SEEX][p.y() / SEEY];
         // Preserve the point-query fallback for small maps and unloaded cells,
@@ -279,17 +293,35 @@ void rebuild_visibility_cache_grid( const map &here, level_cache &map_cache, con
                               here.field_at( p );
         return fields.find_field( *variables.clairvoyance_field ) != nullptr;
     };
-    for( int x = 0; x < MAPSIZE_X; ++x ) {
-        for( int y = 0; y < MAPSIZE_Y; ++y ) {
-            const tripoint_bub_ms p( x, y, zlev );
-            const int dist = rl_dist( observer.position, p );
-            const bool clairvoyant = ( variables.u_clairvoyance > 0 &&
-                                       dist <= variables.u_clairvoyance ) ||
-                                     ( variables.clairvoyance_field && has_clairvoyant_field( p ) );
-            const lit_level ll = clairvoyant ? lit_level::BRIGHT :
-                                 ::apparent_light_at( map_cache, p, variables, observer, dist );
-            map_cache.visibility_cache[x][y] = ll;
-            sm_squares_seen[x / SEEX][y / SEEY] += ( ll == lit_level::BRIGHT || ll == lit_level::LIT );
+    const auto &seen_cache = map_cache.seen_cache;
+    const auto &camera_cache = map_cache.camera_cache;
+    auto &visibility_cache = map_cache.visibility_cache;
+    for( int smx = 0; smx < MAPSIZE; ++smx ) {
+        const int x0 = smx * SEEX;
+        for( int smy = 0; smy < MAPSIZE; ++smy ) {
+            const int y0 = smy * SEEY;
+            int seen_count = 0;
+            for( int sx = 0; sx < SEEX; ++sx ) {
+                const int x = x0 + sx;
+                for( int sy = 0; sy < SEEY; ++sy ) {
+                    const int y = y0 + sy;
+                    if( simple_unseen_skip && seen_cache[x][y] == 0.0f &&
+                        camera_cache[x][y] == 0.0f ) {
+                        visibility_cache[x][y] = lit_level::BLANK;
+                        continue;
+                    }
+                    const tripoint_bub_ms p( x, y, zlev );
+                    const int dist = rl_dist( observer.position, p );
+                    const bool clairvoyant = ( has_clairvoyance &&
+                                               dist <= variables.u_clairvoyance ) ||
+                                             ( has_clairvoyance_field && has_clairvoyant_field( p ) );
+                    const lit_level ll = clairvoyant ? lit_level::BRIGHT :
+                                         ::apparent_light_at( map_cache, p, variables, observer, dist );
+                    visibility_cache[x][y] = ll;
+                    seen_count += ( ll == lit_level::BRIGHT || ll == lit_level::LIT );
+                }
+            }
+            sm_squares_seen[smx][smy] += seen_count;
         }
     }
 }
@@ -417,7 +449,14 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
                     values.numerator = 1.0f;
                     values.direction = directions_to_cast;
                     values.trig_distance = trigdist;
-                    for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+                    const int radius = std::max( 0, MAX_VIEW_DISTANCE - penalty );
+                    const int oz = origin.z() + OVERMAP_DEPTH;
+                    const int z_lo = directions_to_cast == vertical_direction::UP ?
+                                     std::max( 0, oz ) : std::max( 0, oz - radius );
+                    const int z_hi = directions_to_cast == vertical_direction::DOWN ?
+                                     std::min( OVERMAP_LAYERS - 1, oz ) :
+                                     std::min( OVERMAP_LAYERS - 1, oz + radius );
+                    for( int z = z_lo; z <= z_hi; ++z ) {
                         values.transparency[z] = *transparency_caches[z];
                         values.floors[z] = *floor_caches[z];
                     }
@@ -568,7 +607,10 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
     cast_vision_to_seen_caches( map_self, seen_caches, transparency_caches, floor_caches,
                                 window_origin, penalty, directions_to_cast,
                                 capture_floor_blocked ? &floor_blocked_caches : nullptr );
-    ccb::domains::maps::seen_cache_process_ledges( map_self, seen_caches, floor_caches, std::nullopt );
+    if( cumulative || directions_to_cast != vertical_direction::UP ) {
+        ccb::domains::maps::seen_cache_process_ledges( map_self, seen_caches, floor_caches,
+                std::nullopt );
+    }
     // set here too: the early return inside mirror pass skips the final set
     map_self.cache_state().seen_cache_generation = next_cache_generation();
 

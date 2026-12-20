@@ -123,17 +123,26 @@ void cata_tiles_effects::void_monster_override()
     monster_override.clear();
 }
 
+bool cata_tiles_effects::has_any_draw_override() const
+{
+    return !radiation_override.empty() || !terrain_override.empty() ||
+           !furniture_override.empty() || !graffiti_override.empty() ||
+           !trap_override.empty() || !field_override.empty() ||
+           !item_override.empty() || !vpart_override.empty() ||
+           !monster_override.empty();
+}
+
 bool cata_tiles_effects::has_draw_override( const tripoint_bub_ms &p ) const
 {
-    return radiation_override.find( p ) != radiation_override.end() ||
-           terrain_override.find( p ) != terrain_override.end() ||
-           furniture_override.find( p ) != furniture_override.end() ||
-           graffiti_override.find( p ) != graffiti_override.end() ||
-           trap_override.find( p ) != trap_override.end() ||
-           field_override.find( p ) != field_override.end() ||
-           item_override.find( p ) != item_override.end() ||
-           vpart_override.find( p ) != vpart_override.end() ||
-           monster_override.find( p ) != monster_override.end();
+    return ( !radiation_override.empty() && radiation_override.find( p ) != radiation_override.end() ) ||
+           ( !terrain_override.empty() && terrain_override.find( p ) != terrain_override.end() ) ||
+           ( !furniture_override.empty() && furniture_override.find( p ) != furniture_override.end() ) ||
+           ( !graffiti_override.empty() && graffiti_override.find( p ) != graffiti_override.end() ) ||
+           ( !trap_override.empty() && trap_override.find( p ) != trap_override.end() ) ||
+           ( !field_override.empty() && field_override.find( p ) != field_override.end() ) ||
+           ( !item_override.empty() && item_override.find( p ) != item_override.end() ) ||
+           ( !vpart_override.empty() && vpart_override.find( p ) != vpart_override.end() ) ||
+           ( !monster_override.empty() && monster_override.find( p ) != monster_override.end() );
 }
 
 void cata_tiles::draw_explosion_frame()

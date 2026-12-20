@@ -591,14 +591,14 @@ void cata_tiles::rebuild_draw_cache_column( map &here, avatar &you,
 {
     const bool outside_view = tile_pt.y < min_visible.y || tile_pt.y > max_visible.y ||
                               tile_pt.x < min_visible.x || tile_pt.x > max_visible.x;
+    const bool any_override = has_any_draw_override();
     for( int zlevel = center.z(); zlevel >= draw_min_z; --zlevel ) {
         const tripoint_bub_ms pos( point_bub_ms( tile_pt ), zlevel );
         const level_cache &ch2 = *draw_levels[center.z() - zlevel];
         lit_level ll = lit_level::DARK;
         std::array<bool, 5> invisible{};
-
-        if( !resolve_rebuild_visibility( here, you, ch2, pos, outside_view,
-                                         has_draw_override( pos ), ll, invisible ) ) {
+        const bool pos_has_override = any_override && has_draw_override( pos );
+        if( !resolve_rebuild_visibility( here, you, ch2, pos, outside_view, pos_has_override, ll, invisible ) ) {
             if( would_apply_vision_effects( offscreen_type ) ) {
                 draw_points_cache_.tiles[zlevel][row].emplace_back(
                     tile_render_info::tile_view_data{ pos },
@@ -618,7 +618,7 @@ void cata_tiles::rebuild_draw_cache_column( map &here, avatar &you,
                 const bool has_special_vis = critter &&
                                              ( critter->has_flag( mon_flag_ALWAYS_VISIBLE ) ||
                                                ccb::domains::character::sees_with_specials( you, *critter ) );
-                if( has_draw_override( pos ) || you.has_memory_at( here.get_abs( pos ) ) ||
+                if( pos_has_override || you.has_memory_at( here.get_abs( pos ) ) ||
                     has_special_vis ) {
                     invisible[0] = true;
                 } else {

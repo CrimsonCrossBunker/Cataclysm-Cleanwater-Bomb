@@ -185,6 +185,7 @@ class cata_tiles_effects
                                          bool more, Creature::Attitude att );
         void void_monster_override();
 
+        bool has_any_draw_override() const;
         bool has_draw_override( const tripoint_bub_ms &p ) const;
         void set_disable_occlusion( bool val );
 
