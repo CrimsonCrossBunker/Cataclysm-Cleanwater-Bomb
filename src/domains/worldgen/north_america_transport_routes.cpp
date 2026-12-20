@@ -391,6 +391,21 @@ void visit_road_raster( point begin, point end, point low, point high,
     }
 }
 
+void emit_arterial_routes_from_network( const ccb::sim::WorldRuntime *const world,
+                                        point_abs_omt origin, int width, int height,
+                                        const std::vector<road_cell> &network,
+                                        bool use_placed_streets,
+                                        const std::function<void( const wide_route & )> &visit )
+{
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
+    for( int row = 0; row < height; ++row ) {
+        for( int column = 0; column < width; ++column ) {
+            emit_placed_arterial_tile( world, omb, origin + point( column, row ),
+                                       network[row * width + column], use_placed_streets, visit );
+        }
+    }
+}
+
 void visit_wide_routes( const ccb::sim::WorldRuntime *const world, point_abs_omt origin, int width,
                         int height, bool mapped, bool arterials, bool use_placed_streets,
                         const std::function<void( const wide_route & )> &visit, bool connections )
@@ -415,14 +430,9 @@ void visit_wide_routes( const ccb::sim::WorldRuntime *const world, point_abs_omt
     if( !arterials ) {
         return;
     }
-    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     const std::vector<road_cell> streets = road_network_impl( world, origin, width, height, true, 4 );
-    for( int row = 0; row < height; ++row ) {
-        for( int column = 0; column < width; ++column ) {
-            emit_placed_arterial_tile( world, omb, origin + point( column, row ),
-                                       streets[row * width + column], use_placed_streets, visit );
-        }
-    }
+    emit_arterial_routes_from_network( world, origin, width, height, streets, use_placed_streets,
+                                       visit );
 }
 
 void visit_mapped_narrow_routes( point_abs_omt origin, int width, int height,

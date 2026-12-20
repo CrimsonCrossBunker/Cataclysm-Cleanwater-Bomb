@@ -392,9 +392,14 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
     }
 
     // Catch up auto cookers that were running while the vehicle was off-map.
-    for( const vpart_reference &vp : veh_self.get_all_parts() ) {
-        if( vp.info().has_flag( VPFLAG_AUTO_COOKER ) && vp.part().enabled ) {
-            ccb::domains::vehicles::interaction::catch_up_auto_cooker( veh_self,  here, vp.part_index(), elapsed );
+    for( size_t idx = 0; idx < veh_self.parts.size(); ++idx ) {
+        const vehicle_part &vp = veh_self.parts[idx];
+        if( vp.removed || vp.is_fake || !vp.enabled ) {
+            continue;
+        }
+        if( vp.info().has_flag( VPFLAG_AUTO_COOKER ) ) {
+            ccb::domains::vehicles::interaction::catch_up_auto_cooker(
+                veh_self, here, static_cast<int>( idx ), elapsed );
         }
     }
 }

@@ -161,6 +161,9 @@ void vehicle::add_effect( const effect_source &source, const efftype_id &eff_id,
 
 void vehicle::process_effects()
 {
+    if( effects.empty() ) {
+        return;
+    }
     // id's of all effects to be removed.
     std::vector<efftype_id> rem_ids;
 

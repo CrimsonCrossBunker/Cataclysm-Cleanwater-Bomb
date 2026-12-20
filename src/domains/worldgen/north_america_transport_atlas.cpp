@@ -2,12 +2,19 @@
 #include "domains/worldgen/north_america_transport_internal.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
+#include <string>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -19,6 +26,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/native_file_path.h"
 #include "domains/systems/path_info.h"
 #include "domains/worldgen/north_america.h"
 
@@ -221,8 +229,156 @@ void transport_atlas::join_highway_gaps()
     }
 }
 
+namespace
+{
+
+void skip_ascii_ws( const char *&p, const char *const end )
+{
+    while( p < end && ( *p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' ) ) {
+        ++p;
+    }
+}
+
+bool parse_signed_int( const char *&p, const char *const end, int &out )
+{
+    skip_ascii_ws( p, end );
+    if( p >= end ) {
+        return false;
+    }
+    bool neg = false;
+    if( *p == '-' ) {
+        neg = true;
+        ++p;
+    }
+    if( p >= end || *p < '0' || *p > '9' ) {
+        return false;
+    }
+    if( *p == '0' && p + 1 < end && p[1] >= '0' && p[1] <= '9' ) {
+        // RFC 8259 forbids leading zeros such as 00 or -01; fall back to JSON parser.
+        return false;
+    }
+    std::uint64_t mag = 0;
+    const std::uint64_t neg_limit =
+        static_cast<std::uint64_t>( std::numeric_limits<int>::max() ) + 1ULL;
+    const std::uint64_t limit = neg
+                                ? neg_limit
+                                : static_cast<std::uint64_t>( std::numeric_limits<int>::max() );
+    while( p < end && *p >= '0' && *p <= '9' ) {
+        const std::uint64_t digit = static_cast<std::uint64_t>( *p - '0' );
+        if( mag > ( limit - digit ) / 10ULL ) {
+            return false;
+        }
+        mag = mag * 10ULL + digit;
+        ++p;
+    }
+    if( neg ) {
+        out = mag == neg_limit ? std::numeric_limits<int>::min() : -static_cast<int>( mag );
+    } else {
+        out = static_cast<int>( mag );
+    }
+    return true;
+}
+
+} // namespace
+
+bool load_transport_segments_fast( const cata_path &path, transport_atlas &atlas )
+{
+    std::ifstream input( native_file_path( path.get_unrelative_path() ),
+                         std::ios::binary | std::ios::ate );
+    if( !input ) {
+        return false;
+    }
+    const std::streamoff fsize = input.tellg();
+    if( fsize <= 0 ) {
+        return false;
+    }
+    std::string buf( static_cast<std::size_t>( fsize ), '\0' );
+    input.seekg( 0 );
+    if( !input.read( buf.data(), fsize ) ) {
+        return false;
+    }
+
+    const char *p = buf.data();
+    const char *const end = p + buf.size();
+    skip_ascii_ws( p, end );
+    if( p >= end || *p != '[' ) {
+        return false;
+    }
+    ++p;
+    skip_ascii_ws( p, end );
+
+    std::vector<road_segment> parsed;
+    parsed.reserve( buf.size() / 36 );
+    while( p < end && *p != ']' ) {
+        if( *p != '[' ) {
+            return false;
+        }
+        ++p;
+        std::array<int, 5> vals{};
+        for( std::size_t i = 0; i < vals.size(); ++i ) {
+            if( !parse_signed_int( p, end, vals[i] ) ) {
+                return false;
+            }
+            skip_ascii_ws( p, end );
+            const char expected_sep = ( i + 1 < vals.size() ) ? ',' : ']';
+            if( p >= end || *p != expected_sep ) {
+                return false;
+            }
+            ++p;
+        }
+        if( vals[0] < 0 ) {
+            return false;
+        }
+        parsed.push_back( road_segment{
+            point( vals[1], vals[2] ), point( vals[3], vals[4] ), static_cast<unsigned>( vals[0] ) } );
+        skip_ascii_ws( p, end );
+        if( p < end && *p == ',' ) {
+            ++p;
+            skip_ascii_ws( p, end );
+            if( p >= end || *p == ']' ) {
+                return false;
+            }
+        } else if( p >= end || *p != ']' ) {
+            return false;
+        }
+    }
+    if( p >= end || *p != ']' ) {
+        return false;
+    }
+    ++p;
+    skip_ascii_ws( p, end );
+    if( p != end ) {
+        return false;
+    }
+    atlas.segments.reserve( atlas.segments.size() + parsed.size() );
+    for( const road_segment &segment : parsed ) {
+        atlas.add_segment( segment );
+    }
+    return true;
+}
+
 transport_atlas::transport_atlas()
 {
+    const cata_path raw = PATH_INFO::datadir_path() / "raw";
+    constexpr std::array<const char *, 2> kTransportFiles = {
+        "north_america.transport", "north_america_nyc.transport"
+    };
+    constexpr std::size_t kAvgBytesPerSegment = 36U;
+    std::uintmax_t total_bytes = 0;
+    for( const char *filename : kTransportFiles ) {
+        std::error_code ec;
+        const std::uintmax_t sz = std::filesystem::file_size( ( raw / filename ).get_unrelative_path(), ec );
+        if( !ec ) {
+            total_bytes += sz;
+        }
+    }
+    if( total_bytes > 0 ) {
+        const std::size_t est_segments =
+            static_cast<std::size_t>( total_bytes / kAvgBytesPerSegment ) + 1024U;
+        segments.reserve( est_segments );
+        buckets.reserve( std::max<std::size_t>( 4096U, est_segments / 6U ) );
+        endpoint_segments.reserve( est_segments + est_segments / 4U );
+    }
     const auto load_segments = [this]( const JsonValue & value ) {
         for( const JsonValue row : value.get_array() ) {
             const JsonArray entry = row.get_array();
@@ -233,9 +389,12 @@ transport_atlas::transport_atlas()
             add_segment( segment );
         }
     };
-    const cata_path raw = PATH_INFO::datadir_path() / "raw";
-    read_from_file_json( raw / "north_america.transport", load_segments );
-    read_from_file_json( raw / "north_america_nyc.transport", load_segments );
+    for( const char *filename : kTransportFiles ) {
+        const cata_path file_path = raw / filename;
+        if( !load_transport_segments_fast( file_path, *this ) ) {
+            read_from_file_json( file_path, load_segments );
+        }
+    }
     join_highway_gaps();
 }
 

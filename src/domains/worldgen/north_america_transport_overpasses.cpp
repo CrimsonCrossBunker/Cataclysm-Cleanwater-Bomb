@@ -594,13 +594,14 @@ void append_highway_overpasses( const ccb::sim::WorldRuntime *const world,
     }
     const highway_route_index highways( routes, origin.raw() * road_span - point( 128, 128 ),
                                         ( origin.raw() + point( side, side ) ) * road_span + point( 128, 128 ), 256 );
+    const auto network = road_network( world, origin, side, side, city_streets );
     if( city_streets ) {
-        visit_wide_routes( world, origin, side, side, false, true, false,
-        [&routes, &highways]( const wide_route & route ) {
+        emit_arterial_routes_from_network( world, origin, side, side, network, false,
+                                           [&routes, &highways]( const wide_route & route ) {
             if( !highways.nearby_routes( ( route.begin + route.end ) / 2 ).empty() ) {
                 routes.push_back( route );
             }
-        }, false );
+        } );
     }
     const std::size_t mapped_count = routes.size();
     const auto water = raster( origin, side, side );
@@ -609,7 +610,6 @@ void append_highway_overpasses( const ccb::sim::WorldRuntime *const world,
         return tile.x >= 16 && tile.y >= 16 && tile.x < side - 16 && tile.y < side - 16 &&
                water[tile.y * side + tile.x] == terrain::land;
     };
-    const auto network = road_network( world, origin, side, side, city_streets );
     for( int y = 0; y < side; ++y ) {
         for( int x = 0; x < side; ++x ) {
             const road_cell &cell = network[y * side + x];

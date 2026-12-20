@@ -308,6 +308,7 @@ struct TransportWorldCache {
 TransportWorldCache *get_transport_cache( const ccb::sim::WorldRuntime *world );
 std::uint32_t street_hash( std::uint32_t value );
 const transport_atlas &get_transport_atlas();
+bool load_transport_segments_fast( const cata_path &path, transport_atlas &atlas );
 int highway_half_width( unsigned lanes );
 highway_stroke make_highway_stroke( const wide_route &segment );
 point highway_alignment( const road_segment &route );
@@ -352,6 +353,11 @@ void visit_wide_routes( const ccb::sim::WorldRuntime *world, point_abs_omt origi
                         int height, bool mapped, bool arterials, bool use_placed_streets,
                         const std::function<void( const wide_route & )> &visit,
                         bool connections = true );
+void emit_arterial_routes_from_network( const ccb::sim::WorldRuntime *world, point_abs_omt origin,
+                                        int width, int height,
+                                        const std::vector<road_cell> &network,
+                                        bool use_placed_streets,
+                                        const std::function<void( const wide_route & )> &visit );
 void visit_local_road_routes( const ccb::sim::WorldRuntime *world, point_abs_omt origin,
                               int width, int height, bool mapped, bool arterials,
                               bool use_placed_streets,

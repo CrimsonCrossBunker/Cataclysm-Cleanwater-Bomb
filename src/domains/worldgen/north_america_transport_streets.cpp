@@ -272,6 +272,7 @@ urban_road urban_link( const street_layout &layout, point p, bool east )
 
 struct urban_tile {
     const place *owner = nullptr;
+    const street_layout *layout = nullptr;
     int density = 0;
 };
 
@@ -318,17 +319,19 @@ void stamp_district_tiles( point first, point_abs_omt origin, int width, int hei
     if( end.x <= -1 || end.y <= -1 || start.x > width || start.y > height ) {
         return;
     }
-    if( layouts.find( owner ) == layouts.end() ) {
+    auto it = layouts.find( owner );
+    if( it == layouts.end() ) {
         street_layout layout = layout_for( *owner );
         layout.rows.seed = street_hash( owner->position.x() );
         layout.columns.seed = street_hash( owner->position.y() );
-        layouts.emplace( owner, layout );
+        it = layouts.emplace( owner, layout ).first;
     }
+    const street_layout *const layout_ptr = &it->second;
     const int stride = width + 2;
     for( int row = std::max( start.y, -1 ); row < std::min( end.y, height + 1 ); ++row ) {
         for( int col = std::max( start.x, -1 ); col < std::min( end.x, width + 1 ); ++col ) {
             const point p( col, row );
-            tiles[( p.y + 1 ) * stride + p.x + 1] = { owner, urban_density( district, origin + p ) };
+            tiles[( p.y + 1 ) * stride + p.x + 1] = { owner, layout_ptr, urban_density( district, origin + p ) };
         }
     }
 }
@@ -352,7 +355,6 @@ void collect_urban_tiles( point_abs_omt origin, int width, int height,
 
 void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_omt origin,
                            int width, int height, const std::vector<urban_tile> &tiles,
-                           const std::unordered_map<const place *, street_layout> &layouts,
                            const std::vector<terrain> &water, bool grade_streets,
                            point p, point q, std::vector<road_cell> &roads )
 {
@@ -360,19 +362,19 @@ void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_
     const auto index = [stride]( point pt ) {
         return ( pt.y + 1 ) * stride + pt.x + 1;
     };
-    const place *owner = tiles[index( p )].owner;
-    const place *other = tiles[index( q )].owner;
-    if( !owner || !other ) {
+    const urban_tile &tp = tiles[index( p )];
+    const urban_tile &tq = tiles[index( q )];
+    if( !tp.owner || !tq.owner ) {
         return;
     }
     const bool east = q.x != p.x;
     const point absolute = origin.raw() + p;
-    urban_road street = urban_link( layouts.at( owner ), absolute - owner->position.raw(), east );
-    if( owner != other ) {
-        street = std::max( street, urban_link( layouts.at( other ), absolute - other->position.raw(),
+    urban_road street = urban_link( *tp.layout, absolute - tp.owner->position.raw(), east );
+    if( tp.owner != tq.owner ) {
+        street = std::max( street, urban_link( *tq.layout, absolute - tq.owner->position.raw(),
                                                east ) );
     }
-    const int density = std::min( tiles[index( p )].density, tiles[index( q )].density );
+    const int density = std::min( tp.density, tq.density );
     const int minimum = street == urban_road::arterial ? 6 :
                         street == urban_road::collector ? 13 : 24;
     if( street == urban_road::none || density < minimum ) {
@@ -389,7 +391,6 @@ void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_
 
 void link_urban_streets( const ccb::sim::WorldRuntime *const world, point_abs_omt origin,
                          int width, int height, const std::vector<urban_tile> &tiles,
-                         const std::unordered_map<const place *, street_layout> &layouts,
                          std::vector<road_cell> &roads )
 {
     const int stride = width + 2;
@@ -400,9 +401,9 @@ void link_urban_streets( const ccb::sim::WorldRuntime *const world, point_abs_om
     for( int y = -1; y < height; ++y ) {
         for( int x = -1; x < width; ++x ) {
             const point p( x, y );
-            try_link_street_pair( world, origin, width, height, tiles, layouts, water,
+            try_link_street_pair( world, origin, width, height, tiles, water,
                                   grade_streets, p, p + point::east, roads );
-            try_link_street_pair( world, origin, width, height, tiles, layouts, water,
+            try_link_street_pair( world, origin, width, height, tiles, water,
                                   grade_streets, p, p + point::south, roads );
         }
     }
@@ -444,7 +445,7 @@ std::vector<road_cell> road_network_impl( const ccb::sim::WorldRuntime *const wo
     if( layouts.empty() ) {
         return roads;
     }
-    link_urban_streets( world, origin, width, height, tiles, layouts, roads );
+    link_urban_streets( world, origin, width, height, tiles, roads );
     return roads;
 }
 } // namespace transport_detail

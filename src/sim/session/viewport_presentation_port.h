@@ -325,6 +325,12 @@ inline void snap_smooth_motion()
     }
 }
 
+inline bool can_pace_vehicle_substep( const int step_index ) noexcept
+{
+    constexpr int kMaxPacedVehicleSubsteps = 6;
+    return step_index < kMaxPacedVehicleSubsteps && viewport_presentation_port() != nullptr;
+}
+
 inline bool present_vehicle_substep( const int step_index, const bool has_more_steps )
 {
     if( IViewportPresentationPort *const port = viewport_presentation_port() ) {

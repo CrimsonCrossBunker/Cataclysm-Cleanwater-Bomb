@@ -12,9 +12,12 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/vehicle_uid.h"
+#include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <queue>
 #include <tuple>
 #include <unordered_set>
 #include <utility>
@@ -164,21 +167,39 @@ std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, V
     }
 
     std::map < Vehicle *, float > distances; // distance represents sum of cable losses
-    std::vector < Vehicle * > queue;
-    const auto can_conduct_power = []( const vehicle &veh ) {
+    struct queue_entry {
+        float dist;
+        Vehicle *veh;
+        bool operator>( const queue_entry &rhs ) const {
+            if( dist != rhs.dist ) {
+                return dist > rhs.dist;
+            }
+            if( veh->pos_abs() != rhs.veh->pos_abs() ) {
+                return rhs.veh->pos_abs() < veh->pos_abs();
+            }
+            return std::greater<const Vehicle *> {}( veh, rhs.veh );
+        }
+    };
+    std::priority_queue<queue_entry, std::vector<queue_entry>, std::greater<queue_entry>> queue;
+    const auto can_conduct_power = []( const vehicle & veh ) {
         return !veh.is_appliance() || !veh.cable_ports.empty() || !veh.batteries.empty();
     };
 
-    distances[start] = 0;
+    distances[start] = 0.0f;
     if( !can_conduct_power( *start ) ) {
         return distances;
     }
-    queue.emplace_back( start );
+    queue.push( { 0.0f, start } );
     constexpr float infinity_distance = 10000.0f; // should be enough to represent "infinity"
 
     while( !queue.empty() ) {
-        Vehicle *const veh = queue.back();
-        queue.pop_back();
+        const queue_entry top = queue.top();
+        queue.pop();
+        Vehicle *const veh = top.veh;
+        const float cur_dist = top.dist;
+        if( cur_dist > distances[veh] ) {
+            continue;
+        }
 
         for( const int part_idx : veh->loose_parts ) { // graph "edges" are POWER_TRANSFER parts
             const vehicle_part &vp = veh->part( part_idx );
@@ -191,13 +212,14 @@ std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, V
             if( v_next == nullptr || !can_conduct_power( *v_next ) ) {
                 continue;
             }
-            distances.insert( { v_next, infinity_distance } );
+            const auto [it_next, inserted] = distances.emplace( v_next, infinity_distance );
+            ( void )inserted;
 
-            const float loss = units::to_kilowatt < float > ( vpi.epower ) / 100.0f;
-            const float new_dist = loss + distances[veh];
-            if( distances[v_next] > new_dist ) {
-                distances[v_next] = new_dist;
-                queue.emplace_back( v_next );
+            const float loss = std::max( 0.0f, units::to_kilowatt < float > ( vpi.epower ) / 100.0f );
+            const float new_dist = loss + cur_dist;
+            if( it_next->second > new_dist ) {
+                it_next->second = new_dist;
+                queue.push( { new_dist, v_next } );
             }
         }
     }
