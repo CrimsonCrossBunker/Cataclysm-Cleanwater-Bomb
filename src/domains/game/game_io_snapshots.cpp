@@ -205,8 +205,23 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
 
     //perform save
     bool saved = false;
+    const bool use_async_pipeline =
+        !sw.dimension_checkpoint_pending &&
+        ccb::domains::savegame::get_async_save_writer_or_null( wr ) != nullptr;
     if( automatic && !sw.dimension_checkpoint_pending ) {
         saved = save_async_background( wr );
+    } else if( use_async_pipeline ) {
+        ccb::sim::prompts::with_gameplay_static_popup(
+            _( "Saving game, this may take a while." ),
+            [&]() {
+            ccb::sim::session::redraw_viewport();
+            ccb::sim::session::refresh_display();
+            saved = save_async_background( wr );
+            if( saved ) {
+                saved = ccb::domains::savegame::flush_async_saves( &wr );
+            }
+            ccb::internal::game_io_split::poll_async_save_completion( wr );
+        } );
     } else {
         ccb::sim::prompts::with_gameplay_static_popup(
             _( "Saving game, this may take a while." ),
@@ -221,9 +236,12 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
     }
     if( !automatic ) {
         discard_dimension_rollback_snapshot( wr );
+        sw.moves_since_last_save = 0;
+    } else {
+        // Automatic async saves reset moves_since_last_save once master.gsav commits on disk;
+        // poll immediately in case the worker already drained or fell back synchronously.
+        ccb::internal::game_io_split::poll_async_save_completion( wr );
     }
-    //Now reset counters for autosaving, so we don't immediately autosave after a quicksave or autosave.
-    sw.moves_since_last_save = 0;
     sw.last_save_timestamp = now;
 }
 
@@ -232,6 +250,7 @@ void quickload( ccb::sim::WorldRuntime &wr )
     if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
         debugmsg( "Failed to flush pending async saves before quickload." );
     }
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
         return;

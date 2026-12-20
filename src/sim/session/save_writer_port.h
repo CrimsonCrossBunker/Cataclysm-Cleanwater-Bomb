@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -82,6 +83,12 @@ class ISaveWriterPort
                                          double compact_bloat_factor = kDefaultZzipCompactBloatFactor,
                                          std::function<void()> on_path_drained = {} ) = 0;
 
+        virtual bool enqueue_zzip_stack_batch( const std::filesystem::path &stack_dir,
+                                               const std::filesystem::path &dict_path,
+                                               std::vector<zzip_entry_op> ops,
+                                               double compact_bloat_factor = 3.0,
+                                               std::function<void()> on_path_drained = {} ) = 0;
+
         virtual pending_lookup_status lookup_pending( const std::filesystem::path &path,
                 const std::filesystem::path &entry_name,
                 std::shared_ptr<const std::string> &out ) const = 0;
@@ -93,6 +100,9 @@ class ISaveWriterPort
         [[nodiscard]] virtual bool flush() = 0;
 
         virtual bool flush_for_terminate( std::chrono::milliseconds timeout ) noexcept = 0;
+
+        virtual void note_generation_committed( std::uint64_t generation ) noexcept = 0;
+        virtual std::uint64_t committed_generation() const noexcept = 0;
 
         virtual bool has_error() const = 0;
         virtual bool has_failed_entries() const = 0;
@@ -111,6 +121,12 @@ class ISaveWriterBackend
         virtual std::shared_ptr<ISaveWriterPort> create_writer(
             std::size_t max_pending_bytes ) = 0;
         virtual void flush_all_for_terminate( std::chrono::milliseconds timeout ) noexcept = 0;
+        virtual ISaveWriterPort *active_file_sink() const noexcept {
+            return nullptr;
+        }
+        virtual ISaveWriterPort *swap_active_file_sink( ISaveWriterPort * ) noexcept {
+            return nullptr;
+        }
 };
 
 /** Canonical path key shared across save writer and submap prefetcher. */
@@ -131,6 +147,42 @@ ISaveWriterPort *find_save_writer( ccb::sim::WorldRuntime *wr );
 /** Bounded, deadlock-safe terminate flush across all live writers (no-op if no L2 backend). */
 void flush_all_async_saves_on_terminate(
     std::chrono::milliseconds timeout = std::chrono::milliseconds( 2000 ) ) noexcept;
+
+/**
+ * Thread-local RAII sink redirecting `write_to_file` auxiliary save payloads on the calling
+ * thread into `ISaveWriterPort` while an asynchronous save pass is active.
+ */
+ISaveWriterPort *active_async_file_sink() noexcept;
+
+class scoped_async_file_sink
+{
+    public:
+        explicit scoped_async_file_sink( ISaveWriterPort *writer ) noexcept;
+        ~scoped_async_file_sink() noexcept;
+        scoped_async_file_sink( const scoped_async_file_sink & ) = delete;
+        scoped_async_file_sink &operator=( const scoped_async_file_sink & ) = delete;
+    private:
+        ISaveWriterPort *previous_ = nullptr;
+};
+
+/** Per-world generational consistency & deferred async save completion tracking (sim-thread owned). */
+struct save_generation_state {
+    std::uint64_t current_generation = 0;
+    std::uint64_t loaded_master_generation = 0;
+    std::uint64_t loaded_player_generation = 0;
+    std::uint64_t loaded_dimension_generation = 0;
+    std::uint64_t pending_async_gen = 0;
+    int pending_moves_snapshot = 0;
+    bool pending_platform_ok = true;
+    std::string pending_platform_error;
+};
+
+save_generation_state &get_save_generation_state( const ccb::sim::WorldRuntime *wr );
+void reset_save_generation_state( const ccb::sim::WorldRuntime *wr );
+
+/** True if `path` has a pending write in `wr`'s async save writer (or active sink). */
+bool has_pending_async_save_path( const ccb::sim::WorldRuntime *wr,
+                                  const std::filesystem::path &path );
 
 } // namespace ccb::domains::savegame
 

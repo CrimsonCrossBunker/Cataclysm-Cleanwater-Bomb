@@ -37,6 +37,7 @@ class mock_save_writer final : public sp::ISaveWriterPort
         int terminate_calls = 0;
         bool has_err = false;
         bool has_failed = false;
+        std::uint64_t committed_gen = 0;
         std::string last_err;
 
         bool enqueue_file_write( const std::filesystem::path &,
@@ -63,6 +64,15 @@ class mock_save_writer final : public sp::ISaveWriterPort
             }
             return true;
         }
+        bool enqueue_zzip_stack_batch( const std::filesystem::path &,
+                                       const std::filesystem::path &,
+                                       std::vector<sp::zzip_entry_op>, double,
+                                       std::function<void()> on_drained ) override {
+            if( on_drained ) {
+                on_drained();
+            }
+            return true;
+        }
         sp::pending_lookup_status lookup_pending(
             const std::filesystem::path &, const std::filesystem::path &,
             std::shared_ptr<const std::string> &out_payload ) const override {
@@ -82,6 +92,14 @@ class mock_save_writer final : public sp::ISaveWriterPort
         bool flush_for_terminate( std::chrono::milliseconds ) noexcept override {
             ++terminate_calls;
             return true;
+        }
+        void note_generation_committed( const std::uint64_t gen ) noexcept override {
+            if( gen > committed_gen ) {
+                committed_gen = gen;
+            }
+        }
+        std::uint64_t committed_generation() const noexcept override {
+            return committed_gen;
         }
         bool has_error() const override {
             return has_err;

@@ -267,7 +267,6 @@ bool run_save_component_writes( ccb::sim::WorldRuntime &wr,
     if( ( wr.mp_hooks() != nullptr && !wr.mp_hooks()->mp_save_remote_player( wr ) ) ||
         !save_player_data( wr ) ||
         !save_achievements( wr ) ||
-        !save_factions_missions_npcs( wr ) ||
         !save_external_options_record( wr ) ||
         !save_dimension_data( wr ) ||
         !save_maps( wr ) ||
@@ -276,7 +275,8 @@ bool run_save_component_writes( ccb::sim::WorldRuntime &wr,
         !get_safemode( wr ).save_character( &wr ) ||
         !wr.zones()->save_zones() ||
         ( wr.services().save_session_ui_state != nullptr &&
-          !wr.services().save_session_ui_state( wr ) ) ) {
+          !wr.services().save_session_ui_state( wr ) ) ||
+        !save_factions_missions_npcs( wr ) ) {
         debugmsg( "game not saved" );
         if( script_port.is_enabled() ) {
             script_port.after_save( false, "main game save failed" );
@@ -403,6 +403,30 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
     }
 
     ccb::sim::session::loading_ui_done();
+    {
+        ccb::domains::savegame::save_generation_state &gen_state =
+            ccb::domains::savegame::get_save_generation_state( &wr );
+        const std::uint64_t mg = gen_state.loaded_master_generation;
+        const std::uint64_t pg = gen_state.loaded_player_generation;
+        const std::uint64_t dg = gen_state.loaded_dimension_generation;
+        gen_state.current_generation = std::max( { mg, pg, dg } );
+        const bool mismatch =
+            ( mg > 0 && pg > 0 && mg != pg ) ||
+            ( mg > 0 && dg > 0 && mg != dg ) ||
+            ( pg > 0 && dg > 0 && pg != dg );
+        if( mismatch ) {
+            dbg( D_WARNING ) << "Save generation mismatch on load (master=" << mg
+                             << ", player=" << pg << ", dimension=" << dg << ")";
+            ccb::sim::messages::push(
+                here.world(), m_warning, "%s",
+                string_format(
+                    _( "Save files have mismatched generations (master=%llu, player=%llu, dimension=%llu); "
+                       "the previous save may have been interrupted before completing." ),
+                    static_cast<unsigned long long>( mg ),
+                    static_cast<unsigned long long>( pg ),
+                    static_cast<unsigned long long>( dg ) ) );
+        }
+    }
     if( recovering_transition ) {
         ccb::sim::messages::push( here.world(), m_warning,
                                   _( "Interrupted dimension travel was recovered from the pre-travel rollback save." ) );
@@ -652,6 +676,8 @@ bool save( ccb::sim::WorldRuntime &wr )
             }
             return false;
         }
+        ccb::internal::game_io_split::poll_async_save_completion( wr );
+        ++ccb::domains::savegame::get_save_generation_state( &wr ).current_generation;
         if( !run_save_component_writes( wr, script_port ) ) {
             return false;
         }

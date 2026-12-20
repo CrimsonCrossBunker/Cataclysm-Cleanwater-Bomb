@@ -2,6 +2,7 @@
 #include "session/async_save_writer_test_hooks.h"
 
 #include <algorithm>
+#include <array>
 #include <exception>
 #include <utility>
 
@@ -115,7 +116,7 @@ void async_save_writer_impl::pop_next_task_locked(
     ++in_flight_ops_;
 
     const auto pend_it = pending_entries_.find( work.path_key );
-    if( work.kind != queued_task::kind_t::zzip_batch ) {
+    if( !is_archive_batch_kind( work.kind ) ) {
         work_bytes = work.file_bytes;
         std::uint64_t gen = 0;
         if( pend_it != pending_entries_.end() ) {
@@ -151,6 +152,9 @@ bool async_save_writer_impl::execute_queued_task( const queued_task &work,
         }
         if( work.kind == queued_task::kind_t::file_delete ) {
             return delete_raw_file( work.target_path, hooks, error_msg );
+        }
+        if( work.kind == queued_task::kind_t::zzip_stack_batch ) {
+            return execute_zzip_stack_batch( work, hooks, error_msg );
         }
         return execute_zzip_batch_atomic( work, rw_ctx, hooks, error_msg );
     } catch( const std::exception &err ) {
@@ -369,7 +373,55 @@ class session_save_writer_backend final : public ISaveWriterBackend
             }
         }
 
+        ISaveWriterPort *active_file_sink() const noexcept override {
+            if( active_sink_count_.load( std::memory_order_acquire ) == 0 ) {
+                return nullptr;
+            }
+            std::scoped_lock<std::mutex> lock( sink_mutex_ );
+            const std::thread::id tid = std::this_thread::get_id();
+            for( const sink_slot &slot : sink_slots_ ) {
+                if( slot.sink != nullptr && slot.tid == tid ) {
+                    return slot.sink;
+                }
+            }
+            return nullptr;
+        }
+
+        ISaveWriterPort *swap_active_file_sink( ISaveWriterPort *const next ) noexcept override {
+            std::scoped_lock<std::mutex> lock( sink_mutex_ );
+            const std::thread::id tid = std::this_thread::get_id();
+            for( sink_slot &slot : sink_slots_ ) {
+                if( slot.sink != nullptr && slot.tid == tid ) {
+                    ISaveWriterPort *const prev = slot.sink;
+                    slot.sink = next;
+                    if( next == nullptr ) {
+                        slot.tid = std::thread::id{};
+                        active_sink_count_.fetch_sub( 1, std::memory_order_release );
+                    }
+                    return prev;
+                }
+            }
+            if( next != nullptr ) {
+                for( sink_slot &slot : sink_slots_ ) {
+                    if( slot.sink == nullptr ) {
+                        slot.tid = tid;
+                        slot.sink = next;
+                        active_sink_count_.fetch_add( 1, std::memory_order_release );
+                        break;
+                    }
+                }
+            }
+            return nullptr;
+        }
+
     private:
+        struct sink_slot {
+            std::thread::id tid;
+            ISaveWriterPort *sink = nullptr;
+        };
+        mutable std::mutex sink_mutex_;
+        std::atomic<int> active_sink_count_{ 0 };
+        std::array<sink_slot, 8> sink_slots_{};
         std::mutex registry_mutex_;
         std::vector<std::weak_ptr<async_save_writer_impl>> live_writers_;
 };

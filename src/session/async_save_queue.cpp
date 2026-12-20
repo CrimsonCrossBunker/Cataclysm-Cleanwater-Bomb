@@ -66,7 +66,7 @@ void async_save_writer_impl::supersede_failed_entry_locked(
         return;
     }
     queued_task &ft = it->second;
-    if( ft.kind != queued_task::kind_t::zzip_batch ) {
+    if( !is_archive_batch_kind( ft.kind ) ) {
         failed_tasks_.erase( it );
         return;
     }
@@ -86,12 +86,12 @@ void async_save_writer_impl::park_failed_task_locked( queued_task work )
 {
     const std::string pkey = work.path_key;
     work.retry_count = 0;
-    if( work.kind != queued_task::kind_t::zzip_batch ) {
+    if( !is_archive_batch_kind( work.kind ) ) {
         failed_tasks_[pkey] = std::move( work );
         return;
     }
     auto &dst = failed_tasks_[pkey];
-    if( dst.path_key.empty() || dst.kind != queued_task::kind_t::zzip_batch ) {
+    if( dst.path_key.empty() || dst.kind != work.kind ) {
         dst = std::move( work );
         return;
     }
@@ -119,7 +119,7 @@ void async_save_writer_impl::requeue_failed_for_path_locked( const std::string &
     }
     queued_task task = std::move( it->second );
     failed_tasks_.erase( it );
-    if( task.kind == queued_task::kind_t::zzip_batch ) {
+    if( is_archive_batch_kind( task.kind ) ) {
         std::vector<zzip_queued_entry> compacted;
         task.zzip_entry_index.clear();
         for( zzip_queued_entry &op : task.zzip_ops ) {
@@ -245,6 +245,25 @@ bool async_save_writer_impl::enqueue_zzip_batch( const std::filesystem::path &zz
         const std::filesystem::path &dict_path, std::vector<zzip_entry_op> ops,
         const double compact_bloat_factor, std::function<void()> on_path_drained )
 {
+    return enqueue_archive_batch( queued_task::kind_t::zzip_batch, zzip_path, dict_path,
+                                  std::move( ops ), compact_bloat_factor,
+                                  std::move( on_path_drained ) );
+}
+
+bool async_save_writer_impl::enqueue_zzip_stack_batch( const std::filesystem::path &stack_dir,
+        const std::filesystem::path &dict_path, std::vector<zzip_entry_op> ops,
+        const double compact_bloat_factor, std::function<void()> on_path_drained )
+{
+    return enqueue_archive_batch( queued_task::kind_t::zzip_stack_batch, stack_dir, dict_path,
+                                  std::move( ops ), compact_bloat_factor,
+                                  std::move( on_path_drained ) );
+}
+
+bool async_save_writer_impl::enqueue_archive_batch( const queued_task::kind_t kind,
+        const std::filesystem::path &zzip_path,
+        const std::filesystem::path &dict_path, std::vector<zzip_entry_op> ops,
+        const double compact_bloat_factor, std::function<void()> on_path_drained )
+{
     const std::string pkey = normalize_save_path_key( zzip_path );
     if( pkey.empty() ) {
         return false;
@@ -282,12 +301,11 @@ bool async_save_writer_impl::enqueue_zzip_batch( const std::filesystem::path &zz
     }
 
     queued_task *existing = find_queued_task_locked( pkey );
-    const bool can_coalesce = existing != nullptr &&
-                              existing->kind == queued_task::kind_t::zzip_batch;
+    const bool can_coalesce = existing != nullptr && existing->kind == kind;
     queued_task local_task;
     queued_task &target = can_coalesce ? *existing : local_task;
     if( !can_coalesce ) {
-        target.kind = queued_task::kind_t::zzip_batch;
+        target.kind = kind;
         target.target_path = zzip_path;
         target.path_key = pkey;
         target.dict_path = dict_path;
@@ -424,6 +442,21 @@ bool async_save_writer_impl::flush_for_terminate(
     } catch( ... ) {
         return false;
     }
+}
+
+void async_save_writer_impl::note_generation_committed(
+    const std::uint64_t generation ) noexcept
+{
+    std::uint64_t prev = committed_generation_.load( std::memory_order_relaxed );
+    while( prev < generation &&
+           !committed_generation_.compare_exchange_weak(
+               prev, generation, std::memory_order_release, std::memory_order_relaxed ) ) {
+    }
+}
+
+std::uint64_t async_save_writer_impl::committed_generation() const noexcept
+{
+    return committed_generation_.load( std::memory_order_acquire );
 }
 
 bool async_save_writer_impl::has_error() const

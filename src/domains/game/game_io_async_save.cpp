@@ -1,6 +1,7 @@
 #include "domains/game/world_ops.h"
 
 #include <chrono>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <functional>
@@ -53,6 +54,43 @@ using ccb::internal::game_io_split::current_dimension_save_path;
 using ccb::internal::game_io_split::player_base_save_path;
 using ccb::internal::game_io_split::world_base_save_path;
 
+double async_save_slow_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        if( raw == nullptr || raw[0] == '\0' ) {
+            return 0.0;
+        }
+        char *end = nullptr;
+        const double val = std::strtod( raw, &end );
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
+
+struct async_save_timings {
+    double player_ms = 0.0;
+    double mem_ms = 0.0;
+    double dim_ms = 0.0;
+    double om_ms = 0.0;
+    double sm_ms = 0.0;
+    double aux_ms = 0.0;
+    double master_ms = 0.0;
+};
+
+template<typename Fn>
+auto timed_step( const double slow_ms, double &out_ms, Fn &&fn )
+{
+    if( slow_ms <= 0.0 ) {
+        return fn();
+    }
+    const auto t0 = std::chrono::steady_clock::now();
+    auto res = fn();
+    out_ms += std::chrono::duration<double, std::milli>(
+                  std::chrono::steady_clock::now() - t0 ).count();
+    return res;
+}
+
 std::string build_external_options_payload( ccb::sim::WorldRuntime &wr )
 {
     std::string out;
@@ -75,31 +113,31 @@ std::string build_external_options_payload( ccb::sim::WorldRuntime &wr )
 }
 
 bool enqueue_player_payloads( ccb::sim::WorldRuntime &wr,
-                              ccb::domains::savegame::async_save_writer &writer )
+                              ccb::domains::savegame::async_save_writer &writer,
+                              const double slow_ms, async_save_timings &timings )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const cata_path playerfile = player_base_save_path( wr );
     WORLD *const cur = wr.current_world();
-    auto player_payload = std::make_shared<std::string>();
-    serialize_json( wr, *player_payload );
-
-    bool queued = false;
-    if( cur != nullptr && cur->has_compression_enabled() ) {
-        const std::filesystem::path save_path =
-            ( playerfile + SAVE_EXTENSION + zzip_suffix ).get_unrelative_path();
-        std::vector<ccb::domains::savegame::zzip_entry_op> ops;
-        ops.push_back( {
-            ( playerfile + SAVE_EXTENSION ).get_unrelative_path().filename(),
-            std::move( player_payload ),
-            false,
-            false
-        } );
-        queued = writer.enqueue_zzip_batch( save_path, {}, std::move( ops ), 2.0 );
-    } else {
-        queued = writer.enqueue_file_write(
-                     ( playerfile + SAVE_EXTENSION ).get_unrelative_path(),
-                     std::move( player_payload ), true );
-    }
+    const bool queued = timed_step( slow_ms, timings.player_ms, [&]() {
+        auto player_payload = std::make_shared<std::string>();
+        serialize_json( wr, *player_payload );
+        if( cur != nullptr && cur->has_compression_enabled() ) {
+            const std::filesystem::path save_path =
+                ( playerfile + SAVE_EXTENSION + zzip_suffix ).get_unrelative_path();
+            std::vector<ccb::domains::savegame::zzip_entry_op> ops;
+            ops.push_back( {
+                ( playerfile + SAVE_EXTENSION ).get_unrelative_path().filename(),
+                std::move( player_payload ),
+                false,
+                false
+            } );
+            return writer.enqueue_zzip_batch( save_path, {}, std::move( ops ), 2.0 );
+        }
+        return writer.enqueue_file_write(
+                   ( playerfile + SAVE_EXTENSION ).get_unrelative_path(),
+                   std::move( player_payload ), true );
+    } );
     if( !queued ) {
         return false;
     }
@@ -120,45 +158,68 @@ bool enqueue_player_payloads( ccb::sim::WorldRuntime &wr,
         return false;
     }
 #endif
-    const bool saved_memory = ccb::domains::character::save_map_memory( sw.u );
+    const bool saved_memory = timed_step( slow_ms, timings.mem_ms, [&]() {
+        return ccb::domains::character::save_map_memory( sw.u );
+    } );
     const bool saved_diary = ccb::domains::character::get_avatar_diary( sw.u )->store();
     return saved_memory && saved_diary;
 }
 
 bool enqueue_world_and_map_payloads( ccb::sim::WorldRuntime &wr,
-                                     ccb::domains::savegame::async_save_writer &writer )
+                                     ccb::domains::savegame::async_save_writer &writer,
+                                     const double slow_ms, async_save_timings &timings )
 {
-    auto master_payload = std::make_shared<std::string>();
-    serialize_master( wr, *master_payload );
-    if( !writer.enqueue_file_write(
-            ( world_base_save_path( &wr ) / SAVE_MASTER ).get_unrelative_path(),
-            std::move( master_payload ), true ) ) {
-        return false;
-    }
-
-    auto dim_payload = std::make_shared<std::string>();
-    serialize_dimension_data( wr, *dim_payload );
-    if( !writer.enqueue_file_write(
-            ( current_dimension_save_path( wr ) / SAVE_DIMENSION_DATA ).get_unrelative_path(),
-            std::move( dim_payload ), true ) ) {
-        return false;
-    }
-
-    if( !writer.enqueue_file_write(
-            ( world_base_save_path( &wr ) / PATH_INFO::external_options() ).get_unrelative_path(),
-            std::make_shared<std::string>( build_external_options_payload( wr ) ), true ) ) {
+    const bool dim_ok = timed_step( slow_ms, timings.dim_ms, [&]() {
+        auto dim_payload = std::make_shared<std::string>();
+        serialize_dimension_data( wr, *dim_payload );
+        if( !writer.enqueue_file_write(
+                ( current_dimension_save_path( wr ) / SAVE_DIMENSION_DATA ).get_unrelative_path(),
+                std::move( dim_payload ), true ) ) {
+            return false;
+        }
+        return writer.enqueue_file_write(
+                   ( world_base_save_path( &wr ) / PATH_INFO::external_options() ).get_unrelative_path(),
+                   std::make_shared<std::string>( build_external_options_payload( wr ) ), true );
+    } );
+    if( !dim_ok ) {
         return false;
     }
 
     const std::vector<std::reference_wrapper<const map>> resident =
         ccb::internal::game_io_split::save_and_collect_resident_maps( wr );
-    wr.overmaps()->save( true );
-    wr.submaps()->save_async( false, resident );
+    ( void )timed_step( slow_ms, timings.om_ms, [&]() {
+        wr.overmaps()->save( true );
+        return true;
+    } );
+    ( void )timed_step( slow_ms, timings.sm_ms, [&]() {
+        wr.submaps()->save_async( false, resident );
+        return true;
+    } );
     return true;
+}
+
+bool enqueue_master_commit_record( ccb::sim::WorldRuntime &wr,
+                                   ccb::domains::savegame::async_save_writer &writer,
+                                   const std::uint64_t save_gen )
+{
+    auto master_payload = std::make_shared<std::string>();
+    serialize_master( wr, *master_payload );
+    const std::weak_ptr<void> weak_slot =
+        wr.domain_slot( ccb::sim::WorldDomainSlot::async_save_writer );
+    return writer.enqueue_file_write(
+               ( world_base_save_path( &wr ) / SAVE_MASTER ).get_unrelative_path(),
+               std::move( master_payload ), true,
+    [weak_slot, save_gen]() {
+        if( const std::shared_ptr<void> locked = weak_slot.lock() ) {
+            static_cast<ccb::domains::savegame::ISaveWriterPort *>( locked.get() )
+            ->note_generation_committed( save_gen );
+        }
+    } );
 }
 
 bool save_aux_metadata_and_finalize( ccb::sim::WorldRuntime &wr,
                                      const std::chrono::seconds total_time_played,
+                                     const std::uint64_t save_gen,
                                      ccb::domains::savegame::async_save_writer &writer,
                                      ccb::sim::scripting::IDomainScriptPort &script_port )
 {
@@ -204,9 +265,20 @@ bool save_aux_metadata_and_finalize( ccb::sim::WorldRuntime &wr,
         return false;
     }
 
-    if( script_port.is_enabled() ) {
-        script_port.after_save( platform_state_saved, platform_state_error );
+    // Generational commit barrier: master.gsav is always enqueued LAST for this generation.
+    if( !enqueue_master_commit_record( wr, writer, save_gen ) ) {
+        if( script_port.is_enabled() ) {
+            script_port.after_save( false, "failed to enqueue master save commit" );
+        }
+        return false;
     }
+
+    ccb::domains::savegame::save_generation_state &gen_state =
+        ccb::domains::savegame::get_save_generation_state( &wr );
+    gen_state.pending_async_gen = save_gen;
+    gen_state.pending_moves_snapshot = sw.moves_since_last_save;
+    gen_state.pending_platform_ok = platform_state_saved;
+    gen_state.pending_platform_error = std::move( platform_state_error );
     return true;
 }
 
@@ -223,10 +295,24 @@ bool save_async_background( ccb::sim::WorldRuntime &wr )
         return save( wr );
     }
 
+    const double slow_ms = async_save_slow_ms();
+    async_save_timings timings;
     const auto started = std::chrono::steady_clock::now();
     on_out_of_scope record_save_io( [&]() {
-        wr.transient_state().turn_save_io_ms += std::chrono::duration<double, std::milli>(
-                std::chrono::steady_clock::now() - started ).count();
+        const double total_ms = std::chrono::duration<double, std::milli>(
+                                    std::chrono::steady_clock::now() - started ).count();
+        wr.transient_state().turn_save_io_ms += total_ms;
+        if( slow_ms > 0.0 && total_ms >= slow_ms ) {
+            DebugLog( D_WARNING, DC_ALL )
+                    << "slow async_save_detail: total_ms=" << total_ms
+                    << " player_ms=" << timings.player_ms
+                    << " mem_ms=" << timings.mem_ms
+                    << " dim_ms=" << timings.dim_ms
+                    << " om_ms=" << timings.om_ms
+                    << " sm_ms=" << timings.sm_ms
+                    << " aux_ms=" << timings.aux_ms
+                    << " master_ms=" << timings.master_ms;
+        }
     } );
 
     restore_on_out_of_scope restore_saving( sw.save_in_progress );
@@ -258,6 +344,7 @@ bool save_async_background( ccb::sim::WorldRuntime &wr )
         return save( wr );
     }
     ccb::domains::savegame::async_save_writer &writer = *writer_ptr;
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
     if( writer.has_error() ) {
         const std::string prev_err = writer.take_last_error();
         if( !prev_err.empty() ) {
@@ -267,16 +354,23 @@ bool save_async_background( ccb::sim::WorldRuntime &wr )
         }
     }
 
+    ccb::domains::savegame::save_generation_state &gen_state =
+        ccb::domains::savegame::get_save_generation_state( &wr );
+    const std::uint64_t save_gen = ++gen_state.current_generation;
+    ccb::domains::savegame::scoped_async_file_sink async_sink( &writer );
+
     try {
         if( ( wr.mp_hooks() != nullptr && !wr.mp_hooks()->mp_save_remote_player( wr ) ) ||
-            !enqueue_player_payloads( wr, writer ) ||
-            !enqueue_world_and_map_payloads( wr, writer ) ) {
+            !enqueue_player_payloads( wr, writer, slow_ms, timings ) ||
+            !enqueue_world_and_map_payloads( wr, writer, slow_ms, timings ) ) {
             if( script_port.is_enabled() ) {
                 script_port.after_save( false, "background async save failed" );
             }
             return false;
         }
-        return save_aux_metadata_and_finalize( wr, total_time_played, writer, script_port );
+        return timed_step( slow_ms, timings.aux_ms, [&]() {
+            return save_aux_metadata_and_finalize( wr, total_time_played, save_gen, writer, script_port );
+        } );
     } catch( const std::exception &err ) {
         if( script_port.is_enabled() ) {
             script_port.after_save( false, err.what() );
@@ -287,3 +381,72 @@ bool save_async_background( ccb::sim::WorldRuntime &wr )
 }
 
 } // namespace ccb::domains::game
+
+namespace ccb::internal::game_io_split
+{
+
+void poll_async_save_completion( ccb::sim::WorldRuntime &wr )
+{
+    ccb::domains::savegame::save_generation_state &gen_state =
+        ccb::domains::savegame::get_save_generation_state( &wr );
+    if( gen_state.pending_async_gen == 0 ) {
+        return;
+    }
+    ccb::domains::savegame::async_save_writer *const writer =
+        ccb::domains::savegame::find_async_save_writer( &wr );
+    if( writer == nullptr ) {
+        gen_state.pending_async_gen = 0;
+        return;
+    }
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    auto &script_port = ccb::sim::scripting::domain_script_port( &wr );
+    if( writer->committed_generation() >= gen_state.pending_async_gen ) {
+        const bool had_err = writer->has_error() || writer->has_failed_entries();
+        const bool plat_ok = gen_state.pending_platform_ok;
+        const std::string plat_err = std::move( gen_state.pending_platform_error );
+        const int moves_snapshot = gen_state.pending_moves_snapshot;
+        gen_state.pending_async_gen = 0;
+        gen_state.pending_moves_snapshot = 0;
+        gen_state.pending_platform_ok = true;
+        gen_state.pending_platform_error.clear();
+        if( had_err ) {
+            const std::string err = writer->take_last_error();
+            if( !err.empty() ) {
+                ccb::sim::messages::push(
+                    &wr, m_warning, "%s",
+                    string_format( _( "Background save completed with errors: %s" ), err ) );
+            }
+            if( script_port.is_enabled() ) {
+                script_port.after_save( false, err.empty() ? "background save error" : err );
+            }
+            return;
+        }
+        if( sw.moves_since_last_save >= moves_snapshot ) {
+            sw.moves_since_last_save -= moves_snapshot;
+        } else {
+            sw.moves_since_last_save = 0;
+        }
+        if( script_port.is_enabled() ) {
+            script_port.after_save( plat_ok, plat_err );
+        }
+        return;
+    }
+    if( writer->has_error() && writer->inspect().queued_ops == 0 &&
+        writer->inspect().in_flight_ops == 0 ) {
+        const std::string err = writer->take_last_error();
+        gen_state.pending_async_gen = 0;
+        gen_state.pending_moves_snapshot = 0;
+        gen_state.pending_platform_ok = true;
+        gen_state.pending_platform_error.clear();
+        if( !err.empty() ) {
+            ccb::sim::messages::push(
+                &wr, m_warning, "%s",
+                string_format( _( "Background save failed: %s" ), err ) );
+        }
+        if( script_port.is_enabled() ) {
+            script_port.after_save( false, err.empty() ? "background save error" : err );
+        }
+    }
+}
+
+} // namespace ccb::internal::game_io_split

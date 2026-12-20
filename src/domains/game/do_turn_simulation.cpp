@@ -41,6 +41,7 @@
 #include "domains/systems/filesystem.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/game_io_internal.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/game_constants.h"
@@ -541,6 +542,7 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     }
     sw.debug_hour_timer.print_time( &wr );
     sw.local_player_control_ptr->update_body();
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
     const double autosave_ms = ( !is_client &&
                                  options_manager::get_option<bool>( wr.options(), "AUTOSAVE" ) &&
                                  !sw.u.is_dead_state() )

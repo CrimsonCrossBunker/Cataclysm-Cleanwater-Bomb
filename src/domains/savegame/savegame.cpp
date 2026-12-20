@@ -1,5 +1,6 @@
 #include "sim/session/viewport_presentation_port.h"
 
+#include "domains/savegame/async_save_writer.h"
 #include "domains/savegame/savegame.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
@@ -88,6 +89,11 @@ void serialize_json_body( ccb::sim::WorldRuntime &wr, JsonOut &json )
     json.start_object();
     // basic game state information.
     json.member( "savegame_loading_version", savegame_version );
+    const std::uint64_t save_gen =
+        ccb::domains::savegame::get_save_generation_state( &wr ).current_generation;
+    if( save_gen > 0 ) {
+        json.member( "save_generation", save_gen );
+    }
     json.member( "turn", calendar::now( wr ) );
     json.member( "debug_mode", debug_mode );
     json.member( "calendar_start", calendar::start_of_cataclysm_for( wr ) );
@@ -381,6 +387,13 @@ void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
         if( data.has_member( legacy_key ) ) {
             static_cast<void>( data.get_member( legacy_key ) );
         }
+    }
+    if( data.has_member( "save_generation" ) ) {
+        std::uint64_t player_gen = 0;
+        data.read( "save_generation", player_gen );
+        ccb::domains::savegame::get_save_generation_state( &wr ).loaded_player_generation = player_gen;
+    } else {
+        ccb::domains::savegame::get_save_generation_state( &wr ).loaded_player_generation = 0;
     }
     sw.global_variables_instance.unserialize( data );
     data.read( "unique_npcs", sw.unique_npcs );

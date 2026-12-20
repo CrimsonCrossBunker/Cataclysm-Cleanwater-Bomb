@@ -204,6 +204,7 @@ void reset_game_state( ccb::sim::WorldRuntime &wr )
     if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
         debugmsg( "Failed to flush pending async saves before resetting game state." );
     }
+    ccb::domains::savegame::reset_save_generation_state( &wr );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr ) {
         wr.mp_hooks()->prepare_for_world_load( wr );

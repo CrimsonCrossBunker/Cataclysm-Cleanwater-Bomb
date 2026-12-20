@@ -22,6 +22,7 @@
 #include "domains/creatures/monster.h"
 #include "domains/npc/npc.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/game_io_internal.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_identity.h"
 #include "domains/game/world_ops.h"
@@ -326,8 +327,13 @@ TEST_CASE( "automatic_quicksave_runs_async_and_reloads_cleanly", "[save][async_s
     REQUIRE( capture_debugmsg_during( [&]() {
         ccb::domains::game::quicksave( g->runtime(), true );
     } ).empty() );
-    CHECK( g->sim_world().moves_since_last_save == 0 );
     REQUIRE( ccb::domains::savegame::flush_async_saves( &g->runtime() ) );
+    ccb::internal::game_io_split::poll_async_save_completion( g->runtime() );
+    CHECK( g->sim_world().moves_since_last_save == 0 );
+    const ccb::domains::savegame::save_generation_state gen_after_save =
+        ccb::domains::savegame::get_save_generation_state( &g->runtime() );
+    CHECK( gen_after_save.current_generation >= 1 );
+    CHECK( gen_after_save.pending_async_gen == 0 );
 
     // Mutate memory state, then verify reload restores the asynchronously persisted save.
     you.set_str_base( 7 );
@@ -336,6 +342,11 @@ TEST_CASE( "automatic_quicksave_runs_async_and_reloads_cleanly", "[save][async_s
     } ).empty() );
     CHECK( get_avatar().identity().name == "Async Quicksaver" );
     CHECK( get_avatar().get_str_base() == 13 );
+    const ccb::domains::savegame::save_generation_state gen_after_load =
+        ccb::domains::savegame::get_save_generation_state( &g->runtime() );
+    CHECK( gen_after_load.loaded_master_generation == gen_after_save.current_generation );
+    CHECK( gen_after_load.loaded_player_generation == gen_after_save.current_generation );
+    CHECK( gen_after_load.loaded_dimension_generation == gen_after_save.current_generation );
 
     overmap &om = g->runtime().overmaps()->get( point_abs_om{} );
     std::ostringstream om_stream;

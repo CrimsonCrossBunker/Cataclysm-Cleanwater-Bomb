@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
 
 #include "sim/world/world_runtime.h"
 
@@ -14,6 +15,13 @@ ISaveWriterBackend *&backend_storage() noexcept
 {
     static ISaveWriterBackend *backend = nullptr;
     return backend;
+}
+
+std::unordered_map<const ccb::sim::WorldRuntime *, save_generation_state> &
+generation_state_map()
+{
+    static std::unordered_map<const ccb::sim::WorldRuntime *, save_generation_state> states;
+    return states;
 }
 
 } // namespace
@@ -68,6 +76,47 @@ void flush_all_async_saves_on_terminate( const std::chrono::milliseconds timeout
     if( backend != nullptr ) {
         backend->flush_all_for_terminate( timeout );
     }
+}
+
+ISaveWriterPort *active_async_file_sink() noexcept
+{
+    ISaveWriterBackend *const backend = backend_storage();
+    return backend != nullptr ? backend->active_file_sink() : nullptr;
+}
+
+scoped_async_file_sink::scoped_async_file_sink( ISaveWriterPort *const writer ) noexcept
+{
+    ISaveWriterBackend *const backend = backend_storage();
+    previous_ = backend != nullptr ? backend->swap_active_file_sink( writer ) : nullptr;
+}
+
+scoped_async_file_sink::~scoped_async_file_sink() noexcept
+{
+    ISaveWriterBackend *const backend = backend_storage();
+    if( backend != nullptr ) {
+        ( void )backend->swap_active_file_sink( previous_ );
+    }
+}
+
+save_generation_state &get_save_generation_state( const ccb::sim::WorldRuntime *const wr )
+{
+    return generation_state_map()[wr];
+}
+
+void reset_save_generation_state( const ccb::sim::WorldRuntime *const wr )
+{
+    generation_state_map().erase( wr );
+}
+
+bool has_pending_async_save_path( const ccb::sim::WorldRuntime *const wr,
+                                  const std::filesystem::path &path )
+{
+    ISaveWriterPort *const sink = active_async_file_sink();
+    if( sink != nullptr && sink->has_pending_path( path ) ) {
+        return true;
+    }
+    ISaveWriterPort *const writer = find_save_writer( const_cast<ccb::sim::WorldRuntime *>( wr ) );
+    return writer != nullptr && writer->has_pending_path( path );
 }
 
 } // namespace ccb::domains::savegame

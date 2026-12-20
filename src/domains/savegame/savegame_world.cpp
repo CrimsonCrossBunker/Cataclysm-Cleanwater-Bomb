@@ -1,6 +1,7 @@
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/session/viewport_presentation_port.h"
 
+#include "domains/savegame/async_save_writer.h"
 #include "domains/savegame/savegame.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
@@ -116,9 +117,14 @@ void unserialize_master( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     wr.item_wakeups()->clear();
     sw.north_america_world = false;
+    ccb::domains::savegame::save_generation_state &gen_state =
+        ccb::domains::savegame::get_save_generation_state( &wr );
+    gen_state.loaded_master_generation = 0;
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
-        if( name == "next_mission_id" ) {
+        if( name == "save_generation" ) {
+            jsin.read( gen_state.loaded_master_generation );
+        } else if( name == "next_mission_id" ) {
             sw.next_mission_id = jsin.get_int();
         } else if( name == "next_npc_id" ) {
             sw.next_npc_id.deserialize( jsin );
@@ -220,6 +226,7 @@ void unserialize_dimension_data( ccb::sim::WorldRuntime &wr, const JsonValue &jv
         require_world_save_array( networks, "networks" );
     }
     wr.power_networks()->clear();
+    ccb::domains::savegame::get_save_generation_state( &wr ).loaded_dimension_generation = 0;
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
         if( name == "weather" ) {
@@ -230,6 +237,9 @@ void unserialize_dimension_data( ccb::sim::WorldRuntime &wr, const JsonValue &jv
             wr.overmaps()->deserialize_placed_unique_specials( jsin );
         } else if( name == "power_networks" ) {
             wr.power_networks()->deserialize( jsin );
+        } else if( name == "save_generation" ) {
+            jsin.read( ccb::domains::savegame::get_save_generation_state( &wr )
+                       .loaded_dimension_generation );
         }
     }
 }
@@ -422,6 +432,11 @@ void serialize_master_body( ccb::sim::WorldRuntime &wr, JsonOut &json )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     json.start_object();
 
+    const std::uint64_t save_gen =
+        ccb::domains::savegame::get_save_generation_state( &wr ).current_generation;
+    if( save_gen > 0 ) {
+        json.member( "save_generation", save_gen );
+    }
     json.member( "next_mission_id", sw.next_mission_id );
     json.member( "next_npc_id", sw.next_npc_id );
     json.member( "next_item_uid", wr.next_item_uid() );
@@ -454,6 +469,11 @@ void serialize_dimension_data_body( ccb::sim::WorldRuntime &wr, JsonOut &json )
 {
     json.start_object();
 
+    const std::uint64_t save_gen =
+        ccb::domains::savegame::get_save_generation_state( &wr ).current_generation;
+    if( save_gen > 0 ) {
+        json.member( "save_generation", save_gen );
+    }
     json.member( "overmapbuffer" );
     wr.overmaps()->global_state.serialize( json );
 

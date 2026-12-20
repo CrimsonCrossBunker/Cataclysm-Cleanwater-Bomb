@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_SESSION_ASYNC_SAVE_INTERNAL_H
 #define CATA_SRC_SESSION_ASYNC_SAVE_INTERNAL_H
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -42,6 +43,7 @@ struct queued_task {
         file_write,
         file_delete,
         zzip_batch,
+        zzip_stack_batch,
     };
 
     kind_t kind = kind_t::file_write;
@@ -78,10 +80,20 @@ bool delete_raw_file( const std::filesystem::path &target,
                       const io_test_hooks &hooks,
                       std::string &error_out );
 
+inline bool is_archive_batch_kind( const queued_task::kind_t kind ) noexcept
+{
+    return kind == queued_task::kind_t::zzip_batch ||
+           kind == queued_task::kind_t::zzip_stack_batch;
+}
+
 bool execute_zzip_batch_atomic( const queued_task &work,
                                 zzip_rw_context &rw_ctx,
                                 const io_test_hooks &hooks,
                                 std::string &error_out );
+
+bool execute_zzip_stack_batch( const queued_task &work,
+                               const io_test_hooks &hooks,
+                               std::string &error_out );
 
 class async_save_writer_impl final : public ccb::domains::savegame::ISaveWriterPort
 {
@@ -103,6 +115,12 @@ class async_save_writer_impl final : public ccb::domains::savegame::ISaveWriterP
                                  double compact_bloat_factor,
                                  std::function<void()> on_path_drained ) override;
 
+        bool enqueue_zzip_stack_batch( const std::filesystem::path &stack_dir,
+                                       const std::filesystem::path &dict_path,
+                                       std::vector<ccb::domains::savegame::zzip_entry_op> ops,
+                                       double compact_bloat_factor,
+                                       std::function<void()> on_path_drained ) override;
+
         ccb::domains::savegame::pending_lookup_status lookup_pending(
             const std::filesystem::path &path,
             const std::filesystem::path &entry_name,
@@ -112,6 +130,8 @@ class async_save_writer_impl final : public ccb::domains::savegame::ISaveWriterP
         bool flush_path( const std::filesystem::path &path ) override;
         bool flush() override;
         bool flush_for_terminate( std::chrono::milliseconds timeout ) noexcept override;
+        void note_generation_committed( std::uint64_t generation ) noexcept override;
+        std::uint64_t committed_generation() const noexcept override;
         bool has_error() const override;
         bool has_failed_entries() const override;
         std::string take_last_error() override;
@@ -156,6 +176,12 @@ class async_save_writer_impl final : public ccb::domains::savegame::ISaveWriterP
                             bool is_delete,
                             bool atomic,
                             std::function<void()> on_path_drained );
+        bool enqueue_archive_batch( queued_task::kind_t kind,
+                                    const std::filesystem::path &archive_path,
+                                    const std::filesystem::path &dict_path,
+                                    std::vector<ccb::domains::savegame::zzip_entry_op> ops,
+                                    double compact_bloat_factor,
+                                    std::function<void()> on_path_drained );
         void shutdown() noexcept;
         void pop_next_task_locked( queued_task &work,
                                    std::vector<std::pair<std::string, std::uint64_t>> &batch_gens,
@@ -196,6 +222,7 @@ class async_save_writer_impl final : public ccb::domains::savegame::ISaveWriterP
         bool error_latched_ = false;
         bool unacked_failure_ = false;
         std::string last_error_;
+        std::atomic<std::uint64_t> committed_generation_{ 0 };
         std::thread::id worker_id_;
         std::thread worker_;
 };

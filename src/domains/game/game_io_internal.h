@@ -21,6 +21,7 @@ cata_path player_base_save_path( const ccb::sim::WorldRuntime &wr );
 cata_path current_dimension_save_path( const ccb::sim::WorldRuntime &wr );
 std::vector<std::reference_wrapper<const map>> save_and_collect_resident_maps(
             ccb::sim::WorldRuntime &wr );
+void poll_async_save_completion( ccb::sim::WorldRuntime &wr );
 } // namespace ccb::internal::game_io_split
 
 #endif // CATA_SRC_GAME_IO_INTERNAL_H

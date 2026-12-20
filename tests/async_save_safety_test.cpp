@@ -31,6 +31,8 @@
 #include "domains/systems/filesystem.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/zzip.h"
+#include "domains/systems/zzip_stack.h"
+#include "domains/systems/cata_utility.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "session/async_save_writer_test_hooks.h"
@@ -393,3 +395,47 @@ TEST_CASE( "async_save_deterministic_sigkill_before_rename_preserves_zzip",
     CHECK( read_bytes( plain_state ) == "STATE:0\n" );
 }
 #endif
+
+TEST_CASE( "async_save_zzip_stack_batch_and_scoped_file_sink_roundtrip",
+           "[save][async_save][zzip]" )
+{
+    safety_temp_dir dir( "stack" );
+    const std::filesystem::path stack_dir = dir.path / "mm1";
+    const std::filesystem::path aux_file = dir.path / "diary.json";
+    auto writer = ccb::session::make_async_save_writer();
+
+    ccb::session::pause_async_save_writer_for_test( *writer );
+    {
+        ds::scoped_async_file_sink sink( writer.get() );
+        REQUIRE( write_to_file( aux_file.generic_u8string(), []( std::ostream & os ) {
+            os << "{\"diary\":true}";
+        }, "test diary" ) );
+        std::vector<ds::zzip_entry_op> ops;
+        ops.push_back( { std::filesystem::path( "0.0.0.mmr" ),
+                         std::make_shared<std::string>( "{\"v\":1}" ), false, false } );
+        REQUIRE( writer->enqueue_zzip_stack_batch( stack_dir, {}, std::move( ops ), 3.0 ) );
+        std::vector<ds::zzip_entry_op> ops2;
+        ops2.push_back( { std::filesystem::path( "0.0.0.mmr" ),
+                          std::make_shared<std::string>( "{\"v\":2}" ), false, false } );
+        REQUIRE( writer->enqueue_zzip_stack_batch( stack_dir, {}, std::move( ops2 ), 3.0 ) );
+    }
+
+    // While paused, read-through must return the coalesced RAM payload and aux file must be pending.
+    std::shared_ptr<const std::string> pending_mmr;
+    CHECK( writer->lookup_pending( stack_dir, std::filesystem::path( "0.0.0.mmr" ), pending_mmr ) ==
+           ds::pending_lookup_status::payload_ready );
+    REQUIRE( pending_mmr != nullptr );
+    CHECK( *pending_mmr == "{\"v\":2}" );
+    CHECK( writer->has_pending_path( aux_file ) );
+    CHECK_FALSE( std::filesystem::exists( aux_file ) );
+
+    ccb::session::resume_async_save_writer_for_test( *writer );
+    REQUIRE( writer->flush() );
+    CHECK( read_bytes( aux_file ) == "{\"diary\":true}" );
+
+    std::shared_ptr<zzip_stack> loaded = zzip_stack::load( stack_dir );
+    REQUIRE( loaded != nullptr );
+    REQUIRE( loaded->has_file( std::filesystem::path( "0.0.0.mmr" ) ) );
+    const std::vector<std::byte> raw = loaded->get_file( std::filesystem::path( "0.0.0.mmr" ) );
+    CHECK( std::string( reinterpret_cast<const char *>( raw.data() ), raw.size() ) == "{\"v\":2}" );
+}

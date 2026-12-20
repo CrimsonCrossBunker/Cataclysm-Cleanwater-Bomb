@@ -10,6 +10,7 @@
 #include <tuple>
 #include <utility>
 
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_path.h"
@@ -57,6 +58,18 @@ static cata_path find_mm_dir( const ccb::sim::WorldRuntime *world )
 static std::string find_region_filename( const tripoint &p )
 {
     return string_format( "%d.%d.%d.mmr", p.x, p.y, p.z );
+}
+
+static bool region_is_dirty( const mm_region &reg )
+{
+    for( size_t y = 0; y < MM_REG_SIZE; y++ ) {
+        for( size_t x = 0; x < MM_REG_SIZE; x++ ) {
+            if( reg.submaps[x][y] && reg.submaps[x][y]->is_dirty() ) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 static bool world_compression_enabled( const ccb::sim::WorldRuntime *world )
@@ -470,26 +483,55 @@ shared_ptr_fast<mm_submap> map_memory::load_submap( const tripoint_abs_sm &sm_po
     };
 
     try {
-
-        if( !private_store && world_compression_enabled( world ) ) {
-            if( !reader ) {
-                reader = zzip_stack::load( mm_dir.get_unrelative_path(),
-                                           ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path() );
-            }
-            if( !reader ) {
-                return nullptr;
-            }
-            if( !read_from_zzip_optional( reader, mm_filename, [&]( std::string_view sv ) {
-                JsonValue jsin = json_loader::from_string( std::string( sv ) );
+        const bool compressed = !private_store && world_compression_enabled( world );
+        ccb::domains::savegame::async_save_writer *const writer =
+            ccb::domains::savegame::find_async_save_writer(
+                const_cast<ccb::sim::WorldRuntime *>( world ) );
+        bool loaded_from_pending = false;
+        if( writer != nullptr ) {
+            const std::filesystem::path pending_target =
+                compressed ? mm_dir.get_unrelative_path()
+                : ( mm_dir / mm_filename ).get_unrelative_path();
+            const std::filesystem::path pending_entry =
+                compressed ? mm_filename : std::filesystem::path{};
+            std::shared_ptr<const std::string> pending_payload;
+            const ccb::domains::savegame::pending_lookup_status pstatus =
+                writer->lookup_pending( pending_target, pending_entry, pending_payload );
+            if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready &&
+                pending_payload ) {
+                JsonValue jsin = json_loader::from_string( *pending_payload );
                 loader( jsin );
-            } ) ) {
+                loaded_from_pending = true;
+            } else if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
                 return nullptr;
+            } else if( compressed && writer->has_pending_path( pending_target ) ) {
+                if( !writer->flush_path( pending_target ) ) {
+                    debugmsg( "Failed flushing pending memory map archive before reading region (%d,%d,%d)",
+                              p.reg.x, p.reg.y, p.reg.z );
+                }
             }
-        } else {
+        }
 
-            if( !read_from_file_optional_json( mm_dir / mm_filename, loader ) ) {
-                // Region not found
-                return nullptr;
+        if( !loaded_from_pending ) {
+            if( compressed ) {
+                if( !reader ) {
+                    reader = zzip_stack::load( mm_dir.get_unrelative_path(),
+                                               ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path() );
+                }
+                if( !reader ) {
+                    return nullptr;
+                }
+                if( !read_from_zzip_optional( reader, mm_filename, [&]( std::string_view sv ) {
+                    JsonValue jsin = json_loader::from_string( std::string( sv ) );
+                    loader( jsin );
+                } ) ) {
+                    return nullptr;
+                }
+            } else {
+                if( !read_from_file_optional_json( mm_dir / mm_filename, loader ) ) {
+                    // Region not found
+                    return nullptr;
+                }
             }
         }
 
@@ -600,37 +642,66 @@ bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime 
                   rect_keep.p_min << "->" << rect_keep.p_max;
 
     bool result = true;
+    ccb::domains::savegame::ISaveWriterPort *const async_sink =
+        ccb::domains::savegame::active_async_file_sink();
+    const std::filesystem::path mmr_dict =
+        ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path();
 
     std::shared_ptr<zzip_stack> z;
-    if( compressed ) {
-        z = zzip_stack::load( dirname.get_unrelative_path(),
-                              ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path() );
+    std::vector<ccb::domains::savegame::zzip_entry_op> async_stack_ops;
+    std::vector<tripoint> async_stack_reg_coords;
+    if( compressed && async_sink == nullptr ) {
+        if( ccb::domains::savegame::async_save_writer *const existing =
+                ccb::domains::savegame::find_async_save_writer(
+                    const_cast<ccb::sim::WorldRuntime *>( world ) ) ) {
+            if( !existing->flush_path( dirname.get_unrelative_path() ) ) {
+                result = false;
+            }
+        }
+        z = zzip_stack::load( dirname.get_unrelative_path(), mmr_dict );
     }
     for( auto &it : regions ) {
         const tripoint &regp = it.first;
         mm_region &reg = it.second;
         bool written = true;
-        if( !reg.is_empty() ) {
+        if( !reg.is_empty() && region_is_dirty( reg ) ) {
             const std::filesystem::path mm_filename = std::filesystem::u8path( find_region_filename( regp ) );
-            const std::string descr = string_format(
-                                          _( "memory map region for (%d,%d,%d)" ),
-                                          regp.x, regp.y, regp.z
-                                      );
-            std::string mm_str = serialize_wrapper( [&]( JsonOut & jsout ) {
+            auto mm_payload = std::make_shared<std::string>();
+            mm_payload->reserve( 8192U );
+            {
+                JsonOut jsout( *mm_payload, false );
                 reg.serialize( jsout );
-            } );
+            }
 
             if( compressed ) {
-                written = z && z->add_file( mm_filename, mm_str );
+                if( async_sink != nullptr ) {
+                    async_stack_ops.push_back( { mm_filename, std::move( mm_payload ), false, false } );
+                    async_stack_reg_coords.push_back( regp );
+                    written = true;
+                } else {
+                    written = z && z->add_file( mm_filename, *mm_payload );
+                }
+            } else if( async_sink != nullptr ) {
+                written = async_sink->enqueue_file_write(
+                              ( dirname / mm_filename ).get_unrelative_path(),
+                              std::move( mm_payload ), true );
             } else {
                 const cata_path path = dirname / mm_filename;
+                const std::string descr = string_format(
+                                              _( "memory map region for (%d,%d,%d)" ),
+                                              regp.x, regp.y, regp.z
+                                          );
                 const auto writer = [&]( std::ostream & fout ) -> void {
-                    fout << mm_str;
+                    fout.write( mm_payload->data(), static_cast<std::streamsize>( mm_payload->size() ) );
                 };
 
                 written = write_to_file( path, writer, descr.c_str() );
             }
             result = written && result;
+        }
+        if( compressed && async_sink != nullptr ) {
+            // Defer keep/drop & mark_clean until the single zzip_stack batch enqueue result is known.
+            continue;
         }
         const tripoint_abs_sm regp_sm( mmr_to_sm_copy( regp ) );
         const half_open_rectangle<point_abs_sm> rect_reg(
@@ -653,6 +724,37 @@ bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime 
             }
         } else {
             dbg( D_INFO ) << "Dropping mm_region " << regp << " [" << regp_sm << "]";
+        }
+    }
+    if( compressed && async_sink != nullptr ) {
+        bool batch_queued = true;
+        if( !async_stack_ops.empty() ) {
+            batch_queued = async_sink->enqueue_zzip_stack_batch(
+                               dirname.get_unrelative_path(), mmr_dict,
+                               std::move( async_stack_ops ), 3.0 );
+            result = batch_queued && result;
+        }
+        for( auto &it : regions ) {
+            const tripoint &regp = it.first;
+            mm_region &reg = it.second;
+            const bool dirty_region = !reg.is_empty() && region_is_dirty( reg );
+            const bool written = !dirty_region || batch_queued;
+            const tripoint_abs_sm regp_sm( mmr_to_sm_copy( regp ) );
+            const half_open_rectangle<point_abs_sm> rect_reg(
+                regp_sm.xy(),
+                regp_sm.xy() + point( MM_REG_SIZE, MM_REG_SIZE ) );
+            if( !written || rect_reg.overlaps( rect_keep ) ) {
+                for( size_t y = 0; y < MM_REG_SIZE; y++ ) {
+                    for( size_t x = 0; x < MM_REG_SIZE; x++ ) {
+                        const tripoint_abs_sm p = regp_sm + tripoint( x, y, 0 );
+                        shared_ptr_fast<mm_submap> &sm = reg.submaps[x][y];
+                        if( written ) {
+                            sm->mark_clean();
+                        }
+                        submaps.insert( std::make_pair( p, sm ) );
+                    }
+                }
+            }
         }
     }
     if( z ) {

@@ -16,6 +16,7 @@
 #include "domains/crafting/craft_reservation.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/filesystem.h"
 #include "domains/items/flag.h"
 #include "domains/systems/flat_set.h"
@@ -496,7 +497,11 @@ bool player_settings::save( const ccb::sim::WorldRuntime *const world, const boo
         const cata_path player_save = PATH_INFO::player_base_save_path( world ) + ".sav";
         const cata_path player_save_zzip = player_save + zzip_suffix;
         //Character not saved yet.
-        if( !file_exist( player_save ) && !file_exist( player_save_zzip ) ) {
+        if( !file_exist( player_save ) && !file_exist( player_save_zzip ) &&
+            !ccb::domains::savegame::has_pending_async_save_path(
+                world, player_save.get_unrelative_path() ) &&
+            !ccb::domains::savegame::has_pending_async_save_path(
+                world, player_save_zzip.get_unrelative_path() ) ) {
             return true;
         }
     }

@@ -20,6 +20,7 @@
 #include "domains/systems/filesystem.h"
 #include "domains/systems/std_hash_fs_path.h"
 #include "domains/systems/zzip.h"
+#include "domains/systems/zzip_stack.h"
 
 namespace ccb::session::async_save_detail
 {
@@ -294,6 +295,58 @@ bool execute_zzip_batch_atomic( const queued_task &work,
     if( publish_path != stage_path ) {
         std::error_code rm_ec;
         std::filesystem::remove( stage_path, rm_ec );
+    }
+    return true;
+}
+
+bool execute_zzip_stack_batch( const queued_task &work,
+                               const io_test_hooks &hooks,
+                               std::string &error_out )
+{
+    if( hooks.inject_failure ) {
+        const std::string injected = hooks.inject_failure( work.target_path );
+        if( !injected.empty() ) {
+            error_out = injected;
+            return false;
+        }
+    }
+    if( !assure_dir_exist( work.target_path ) ) {
+        error_out = "Failed creating zzip_stack directory \"" +
+                    work.target_path.generic_u8string() + "\"";
+        return false;
+    }
+    std::shared_ptr<zzip_stack> stack = zzip_stack::load( work.target_path, work.dict_path );
+    if( !stack ) {
+        error_out = "Failed opening zzip_stack \"" + work.target_path.generic_u8string() + "\"";
+        return false;
+    }
+    std::unordered_set<std::filesystem::path, std_fs_path_hash> to_delete;
+    for( const zzip_queued_entry &op : work.zzip_ops ) {
+        if( op.remove ) {
+            if( !op.remove_only_if_exists || stack->has_file( op.entry_name ) ) {
+                to_delete.insert( op.entry_name );
+            }
+            continue;
+        }
+        const std::string_view content =
+            op.payload ? std::string_view( *op.payload ) : std::string_view();
+        if( !stack->add_file( op.entry_name, content ) ) {
+            error_out = "Failed writing entry \"" + op.entry_name.generic_u8string() +
+                        "\" to zzip_stack \"" + work.target_path.generic_u8string() + "\"";
+            return false;
+        }
+    }
+    if( !to_delete.empty() && !stack->delete_files( to_delete ) ) {
+        error_out = "Failed deleting entries from zzip_stack \"" +
+                    work.target_path.generic_u8string() + "\"";
+        return false;
+    }
+    if( work.compact_bloat_factor >= 0.0 ) {
+        if( !stack->compact( work.compact_bloat_factor ) ) {
+            error_out = "Failed compacting zzip_stack \"" +
+                        work.target_path.generic_u8string() + "\"";
+            return false;
+        }
     }
     return true;
 }
