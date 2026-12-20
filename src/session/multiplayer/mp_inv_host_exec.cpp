@@ -331,8 +331,7 @@ std::string serialize_inventory_activity_result( Character &who, map &here,
         who.progression().magic->store_casting_state( out );
     }
     out.member( "combat" );
-    *out.get_stream() << combat;
-    out.set_need_separator();
+    out.write_raw_value( combat );
     out.end_object();
     return stream.str();
 }

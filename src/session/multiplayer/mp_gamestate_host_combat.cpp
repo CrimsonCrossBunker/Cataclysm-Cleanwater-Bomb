@@ -381,8 +381,7 @@ void handle_remote_firearm( ccb::sim::WorldRuntime &rt, remote_player_session &r
     if( outcome != firearm_outcome::aiming || intent.action == "prepare" || intent.ammo ) {
         const std::string combat = make_combat_result( *remote, recipient.pickup );
         out.member( "combat" );
-        *out.get_stream() << combat;
-        out.set_need_separator();
+        out.write_raw_value( combat );
     } else {
         ++recipient.pickup.revision;
     }

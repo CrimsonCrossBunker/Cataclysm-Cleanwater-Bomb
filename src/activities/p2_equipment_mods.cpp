@@ -403,9 +403,7 @@ void wear_activity_actor::serialize( JsonOut &jsout ) const
     if( owned_selection_json ) {
         jsout.member( "operator_id", operator_id );
         jsout.member( "owned_selection" );
-        jsout.write_separator();
-        *jsout.get_stream() << *owned_selection_json;
-        jsout.set_need_separator();
+        jsout.write_raw_value( *owned_selection_json );
     }
 
     jsout.end_object();
@@ -428,9 +426,7 @@ std::unique_ptr<activity_actor> wear_activity_actor::deserialize( JsonValue &jsi
         for( const JsonValue &elem : data.get_array( "owned_selection" ) ) {
             JsonObject eo = elem.get_object();
             eo.allow_omitted_members();
-            jsout.write_separator();
-            *jsout.get_stream() << eo.str();
-            jsout.set_need_separator();
+            jsout.write_raw_value( eo.str() );
         }
         jsout.end_array();
         actor.owned_selection_json = os.str();

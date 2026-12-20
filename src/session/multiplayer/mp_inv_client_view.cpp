@@ -473,11 +473,7 @@ void handle_client_post_construction_prompts( ccb::sim::WorldRuntime &rt,
                     out.member( "decision", view.craft_decision );
                     out.member( "selection", *selection );
                     if( !serialized_plans.empty() ) {
-                        if( out.get_need_separator() ) {
-                            out.write_separator();
-                        }
-                        *out.get_stream() << serialized_plans;
-                        out.set_need_separator();
+                        out.write_raw_value( serialized_plans );
                     }
                 } );
             }

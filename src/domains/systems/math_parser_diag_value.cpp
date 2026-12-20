@@ -293,16 +293,8 @@ void _serialize( diag_value::impl_t const &data, JsonOut &jsout )
         [&jsout]( double v )
         {
             if( std::isfinite( v ) ) {
-                std::ostream *const out = jsout.get_stream();
-                if( out != nullptr && v != 0.0 &&
-                    ( std::abs( v ) < 1e-4 || std::trunc( v * 1e6 ) != v * 1e6 ) ) {
-                    const std::ios_base::fmtflags prev_flags = out->flags();
-                    const std::streamsize prev_precision = out->precision();
-                    out->unsetf( std::ios_base::floatfield );
-                    out->precision( 17 );
-                    jsout.write( v );
-                    out->flags( prev_flags );
-                    out->precision( prev_precision );
+                if( v != 0.0 && ( std::abs( v ) < 1e-4 || std::trunc( v * 1e6 ) != v * 1e6 ) ) {
+                    jsout.write_general_double( v );
                 } else {
                     jsout.write( v );
                 }

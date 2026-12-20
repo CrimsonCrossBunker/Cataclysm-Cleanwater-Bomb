@@ -466,8 +466,7 @@ std::optional<std::string> make_inventory_turn_update( Character &who,
         out.start_object();
         out.member( "uid", entry.first );
         out.member( "state" );
-        *out.get_stream() << entry.second;
-        out.set_need_separator();
+        out.write_raw_value( entry.second );
         out.end_object();
     }
     out.end_array();

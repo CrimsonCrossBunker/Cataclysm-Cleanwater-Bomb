@@ -81,8 +81,7 @@ void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
     const std::string encoded = appearance_text.str();
     if( appearance_baseline != encoded ) {
         out.member( "appearance" );
-        *out.get_stream() << encoded;
-        out.set_need_separator();
+        out.write_raw_value( encoded );
         appearance_baseline = encoded;
     }
     out.end_object();
@@ -284,8 +283,7 @@ void write_npc_view( JsonOut &out, const npc &actor, const Character &viewer,
     const std::string encoded = appearance_text.str();
     if( appearance_baseline != encoded ) {
         out.member( "appearance" );
-        *out.get_stream() << encoded;
-        out.set_need_separator();
+        out.write_raw_value( encoded );
         appearance_baseline = encoded;
     }
     out.end_object();

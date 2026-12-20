@@ -429,8 +429,7 @@ void character_script_state::serialize( JsonOut &json ) const
         std::ostringstream encoded;
         write_persistent_state( encoded, values );
         json.member( mod_id );
-        *json.get_stream() << encoded.str();
-        json.set_need_separator();
+        json.write_raw_value( encoded.str() );
     }
     json.end_object();
 }

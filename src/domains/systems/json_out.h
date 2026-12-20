@@ -2,6 +2,13 @@
 #ifndef CATA_SRC_JSON_OUT_H
 #define CATA_SRC_JSON_OUT_H
 
+#include <charconv>
+#include <cstddef>
+#include <cstring>
+#include <string>
+#include <string_view>
+#include <type_traits>
+
 #include "domains/systems/json_core.h" // IWYU pragma: export
 
 /* JsonOut
@@ -35,14 +42,35 @@
 class JsonOut
 {
     private:
-        std::ostream *stream;
+        std::ostream *stream = nullptr;
+        std::string *direct_out = nullptr;
         bool pretty_print;
         std::vector<bool> need_wrap;
         int indent_level = 0;
         bool need_separator = false;
 
+        void write_raw( const char *data, std::size_t len ) {
+            if( len == 0 ) {
+                return;
+            }
+            if( direct_out != nullptr ) {
+                direct_out->append( data, len );
+            } else {
+                stream->write( data, static_cast<std::streamsize>( len ) );
+            }
+        }
+        void write_char( char c ) {
+            if( direct_out != nullptr ) {
+                direct_out->push_back( c );
+            } else {
+                stream->put( c );
+            }
+        }
+        void write_floating( double val );
+
     public:
         explicit JsonOut( std::ostream &stream, bool pretty_print = false, int depth = 0 );
+        explicit JsonOut( std::string &target, bool pretty_print = false, int depth = 0 );
         JsonOut( const JsonOut & ) = delete;
         JsonOut &operator=( const JsonOut & ) = delete;
 
@@ -50,16 +78,32 @@ class JsonOut
         void write_indent();
         void write_separator();
         void write_member_separator();
+        void write_raw_newline() {
+            write_char( '\n' );
+        }
+        // Emit an already-encoded JSON value (object/array/scalar), managing
+        // separators automatically for both stream and direct-string backends.
+        void write_raw_value( std::string_view raw_json ) {
+            if( need_separator ) {
+                write_separator();
+            }
+            write_raw( raw_json.data(), raw_json.size() );
+            need_separator = true;
+        }
+        // Fast typed tuple writers that respect pretty_print and separator state.
+        void write_point_array( int x, int y );
+        void write_tripoint_array( int x, int y, int z );
+        void write_string_int_pair( std::string_view str, int count );
+        void write_tripoint_int_pair( int x, int y, int z, int value );
+        void write_general_double( double val );
         bool get_need_separator() const {
             return need_separator;
         }
         void set_need_separator() {
             need_separator = true;
         }
-        std::ostream *get_stream() {
-            return stream;
-        }
         int tell();
+        // On direct-string backends this truncates the target string to `pos`.
         void seek( int pos );
         void start_pretty();
         void end_pretty();
@@ -72,13 +116,55 @@ class JsonOut
         // write data to the output stream as JSON
         void write_null();
 
-        template <typename T, std::enable_if_t<std::is_fundamental_v<T>, int> = 0>
-        void write( T val ) {
+        void write( bool val ) {
             if( need_separator ) {
+                if( !pretty_print ) {
+                    write_raw( val ? ",true" : ",false", val ? 5 : 6 );
+                    need_separator = true;
+                    return;
+                }
                 write_separator();
             }
-            *stream << val;
+            write_raw( val ? "true" : "false", val ? 4 : 5 );
             need_separator = true;
+        }
+
+        template < typename T, std::enable_if_t <
+                       std::is_integral_v<T> &&
+                       !std::is_same_v<T, bool> &&
+                       !std::is_same_v<T, char> &&
+                       !std::is_same_v<T, signed char> &&
+                       !std::is_same_v<T, unsigned char> &&
+                       !std::is_same_v<T, wchar_t> &&
+                       !std::is_same_v<T, char16_t> &&
+                       !std::is_same_v<T, char32_t>,
+                       int > = 0 >
+        void write( T val ) {
+            char buf[32];
+            char *p = buf;
+            if( need_separator ) {
+                if( !pretty_print ) {
+                    *p++ = ',';
+                } else {
+                    write_separator();
+                }
+            }
+            const auto res = std::to_chars( p, buf + sizeof( buf ), val );
+            write_raw( buf, static_cast<std::size_t>( res.ptr - buf ) );
+            need_separator = true;
+        }
+
+        template <typename T, std::enable_if_t<std::is_floating_point_v<T>, int> = 0>
+        void write( T val ) {
+            if( direct_out == nullptr ) {
+                if( need_separator ) {
+                    write_separator();
+                }
+                *stream << val;
+                need_separator = true;
+                return;
+            }
+            write_floating( static_cast<double>( val ) );
         }
 
         /// Overload that calls a global function `serialize(const T&,JsonOut&)`, if available.
@@ -108,7 +194,7 @@ class JsonOut
         // strings need escaping and quoting
         void write( std::string_view val );
         void write( const char *val ) {
-            write( std::string( val ) );
+            write( val != nullptr ? std::string_view( val ) : std::string_view() );
         }
 
         // char should always be written as an unquoted numeral
@@ -266,5 +352,8 @@ class JsonOut
             write_as_string( value );
         }
 };
+
+// Append `val` as a JSON-quoted and escaped string directly into `out`.
+void json_append_escaped( std::string &out, std::string_view val );
 
 #endif // CATA_SRC_JSON_OUT_H

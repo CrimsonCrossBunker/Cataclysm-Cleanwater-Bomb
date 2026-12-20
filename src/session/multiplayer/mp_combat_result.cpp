@@ -22,8 +22,7 @@ std::string make_combat_result( const Character &actor, pickup_host_state &state
     out.start_object();
     out.member( "type", "combat_result" );
     out.member( "inventory" );
-    *out.get_stream() << inventory;
-    out.set_need_separator();
+    out.write_raw_value( inventory );
     out.member( "stamina", actor.get_stamina() );
     out.member( "focus", ccb::domains::character::get_focus_pool( actor ) );
     out.member( "recoil", actor.body_state().recoil );
