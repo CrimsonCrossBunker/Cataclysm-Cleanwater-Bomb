@@ -595,7 +595,7 @@ bool save_screenshot( const std::string &file_path )
                       "save_screenshot: cannot read data from SDL_Renderer." ) ) {
         return false;
     }
-    if( printErrorIf( IMG_SavePNG( surface.get(), file_path.c_str() ) != 0,
+    if( printErrorIf( !IMG_SavePNG( surface.get(), file_path.c_str() ),
                       std::string( "save_screenshot: cannot save screenshot file: " + file_path ).c_str() ) ) {
         return false;
     }
