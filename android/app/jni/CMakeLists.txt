@@ -24,6 +24,13 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Hide internal C++ symbols so liblua's --export-dynamic only exposes
+# Lua's public C API, SDL_main, and JNIEXPORT entry points.
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+add_compile_options(-ffunction-sections -fdata-sections)
+
 get_filename_component(CATA_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.."
                        ABSOLUTE)
 
@@ -69,10 +76,13 @@ file(GLOB_RECURSE CATA_MODULAR_SOURCES CONFIGURE_DEPENDS
      ${CATA_REPO_ROOT}/src/domains/*.cpp
      ${CATA_REPO_ROOT}/src/legacy_frontends/*.cpp
      ${CATA_REPO_ROOT}/src/activities/*.cpp)
+file(GLOB_RECURSE CATA_LUA_PLATFORM_SOURCES CONFIGURE_DEPENDS
+     ${CATA_REPO_ROOT}/src/scripting/lua_platform/*.cpp)
 file(GLOB_RECURSE CATA_LEGACY_FRONTEND_SOURCES CONFIGURE_DEPENDS
      ${CATA_REPO_ROOT}/src/legacy_frontends/*.cpp)
 list(APPEND CATA_SOURCES ${CATA_MODULAR_SOURCES})
 list(REMOVE_ITEM CATA_SOURCES ${CATA_REPO_ROOT}/src/session/headless_main.cpp)
+list(REMOVE_ITEM CATA_SOURCES ${CATA_LUA_PLATFORM_SOURCES})
 set_source_files_properties(
   ${CATA_LEGACY_FRONTEND_SOURCES} ${CATA_REPO_ROOT}/src/main.cpp
   PROPERTIES INCLUDE_DIRECTORIES "${CATA_REPO_ROOT}/src/legacy_frontends")
@@ -130,11 +140,38 @@ set(
 if(CATA_ENABLE_LUA_PLATFORM)
   add_subdirectory(${CATA_REPO_ROOT}/src/lua lua)
   add_subdirectory(${CATA_REPO_ROOT}/src/sol sol)
-  list(REMOVE_ITEM CATA_SOURCES
+  list(REMOVE_ITEM CATA_LUA_PLATFORM_SOURCES
        ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_disabled.cpp)
 else()
-  list(REMOVE_ITEM CATA_SOURCES ${LUA_PLATFORM_ENABLED_SOURCES})
+  list(REMOVE_ITEM CATA_LUA_PLATFORM_SOURCES ${LUA_PLATFORM_ENABLED_SOURCES})
 endif()
+
+add_library(ccb_lua_platform OBJECT ${CATA_LUA_PLATFORM_SOURCES})
+add_dependencies(ccb_lua_platform builtin_mod_manifest)
+if(CATA_ANDROID_PCH AND NOT CMAKE_EXPORT_COMPILE_COMMANDS)
+  target_precompile_headers(
+    ccb_lua_platform
+    PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CATA_REPO_ROOT}/pch/lua-platform-pch.hpp>")
+endif()
+target_include_directories(
+  ccb_lua_platform PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${CATA_REPO_ROOT}/src
+                           ${CATA_REPO_ROOT}/src/third-party)
+target_compile_definitions(
+  ccb_lua_platform
+  PRIVATE TILES
+          SDL_SOUND
+          CCB_ANDROID_NEW_UI=$<BOOL:${CCB_ANDROID_NEW_UI}>
+          CATA_ENABLE_LUA_PLATFORM=$<BOOL:${CATA_ENABLE_LUA_PLATFORM}>
+          CMAKE
+          BACKTRACE
+          LOCALIZE
+          ZSTD_STATIC_LINKING_ONLY
+          ZSTD_DISABLE_ASM)
+target_compile_options(
+  ccb_lua_platform
+  PRIVATE -fsigned-char -Wall -Wextra
+          $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Os>)
+target_link_libraries(ccb_lua_platform PRIVATE third-party libsol)
 
 add_library(main SHARED ${CATA_SOURCES})
 add_dependencies(main builtin_mod_manifest)
@@ -197,10 +234,12 @@ target_compile_definitions(
           ZSTD_DISABLE_ASM)
 
 target_compile_options(main PRIVATE -fsigned-char -Wall -Wextra)
+target_link_options(main PRIVATE "LINKER:--gc-sections" "LINKER:--icf=safe")
 
 target_link_libraries(
   main
-  PRIVATE third-party
+  PRIVATE ccb_lua_platform
+          third-party
           SDL3::SDL3
           SDL3_image::SDL3_image
           SDL3_ttf::SDL3_ttf

@@ -1,7 +1,7 @@
 name: "Pull Request Labeler"
 on:
-  # Permissions are manually scoped down so safe to use pull_request_target.
-  - pull_request_target
+  # Use pull_request (guarded to same-repo PRs below) to avoid pull_request_target startup_failure.
+  - pull_request
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   triage:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read  # for actions/labeler to determine modified files
       pull-requests: write  # for actions/labeler to add labels to PRs

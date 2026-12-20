@@ -8,6 +8,9 @@ set -exo pipefail
 # Android build is its own separate thing, only bundled here for invocation convenience
 if [ -n "$ANDROID" ]
 then
+    ccache --zero-stats
+    ccache -M "${CCACHE_LIMIT:-4G}"
+    ccache --show-stats --verbose
     cd ./android
     chmod +x gradlew
     if [ ${ANDROID} = "arm64" ]
@@ -23,6 +26,7 @@ then
         echo "Unexpected value of ANDROID env var - '${ANDROID}'"
         exit 1
     fi
+    ccache --show-stats --verbose
     exit 0  # no fallthrough
 fi
 

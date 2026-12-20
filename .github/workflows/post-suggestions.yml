@@ -5,6 +5,11 @@ on:
     workflows: ["IWYU (include-what-you-use)", "Code Style Reviewer"]
     types: [completed]
 
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
 jobs:
   post-suggestions:
     if: ${{ github.event.workflow_run.head_branch != 'master' && github.event.workflow_run.conclusion == 'failure' }}
