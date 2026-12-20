@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/player_session_state.h"
@@ -148,6 +149,9 @@ void toggle_language_to_en( ccb::sim::WorldRuntime &wr )
  */
 bool setup( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before world setup." );
+    }
     // Establish durable world identity before replacing the current registries.
     // Menu/load callers already handle setup failures; activation itself stays
     // free of I/O and cannot publish an identity whose write failed.
@@ -197,6 +201,9 @@ bool setup( ccb::sim::WorldRuntime &wr )
 // (quickload / snapshot restore) which deliberately skip JSON/mod reloading.
 void reset_game_state( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before resetting game state." );
+    }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr ) {
         wr.mp_hooks()->prepare_for_world_load( wr );

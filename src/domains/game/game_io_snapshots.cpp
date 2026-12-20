@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/systems/calendar.h"
@@ -204,13 +205,17 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
 
     //perform save
     bool saved = false;
-    ccb::sim::prompts::with_gameplay_static_popup(
-        _( "Saving game, this may take a while." ),
-    [&]() {
-        ccb::sim::session::redraw_viewport();
-        ccb::sim::session::refresh_display();
-        saved = save( wr );
-    } );
+    if( automatic && !sw.dimension_checkpoint_pending ) {
+        saved = save_async_background( wr );
+    } else {
+        ccb::sim::prompts::with_gameplay_static_popup(
+            _( "Saving game, this may take a while." ),
+            [&]() {
+            ccb::sim::session::redraw_viewport();
+            ccb::sim::session::refresh_display();
+            saved = save( wr );
+        } );
+    }
     if( !saved ) {
         return;
     }
@@ -224,6 +229,9 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
 
 void quickload( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before quickload." );
+    }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
         return;
@@ -295,7 +303,8 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
         }
 
         if( sel.action == save_snapshot::menu_action::create ) {
-            // Persist current progress, then snapshot the whole world directory.
+            // Persist current progress (save() drains pending async saves), then
+            // snapshot the whole world directory.
             if( !save( wr ) ) {
                 ccb::sim::messages::push(
                     &wr, m_info, "%s",
@@ -317,6 +326,12 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
             if( ccb::sim::prompts::confirm_gameplay_yn(
                     "game_io::snapshot_delete",
                     string_format( _( "Permanently delete snapshot \"%s\"?" ), sel.chosen.name ) ) ) {
+                if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+                    ccb::sim::messages::push(
+                        &wr, m_warning, "%s",
+                        _( "Background save failed while flushing before deleting snapshot." ) );
+                    continue;
+                }
                 save_snapshot::delete_snapshot( world_dir, sel.chosen.dir_name );
             }
             continue;
@@ -330,6 +345,9 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
             continue;
         }
 
+        if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+            debugmsg( "Failed to flush pending async saves before restoring snapshot." );
+        }
         // Drop in-memory map/overmap buffers BEFORE touching the files on disk.
         // On Windows the prefetcher can hold mmap handles on maps/*.zzip, which
         // would make the restore's deletes fail; clearing here releases them.
@@ -391,6 +409,9 @@ void quit_to_last_snapshot( ccb::sim::WorldRuntime &wr )
         return;
     }
 
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before quitting to snapshot." );
+    }
     // Drop in-memory buffers and the live map BEFORE touching files: it releases
     // any mmap handles (so the restore's deletes succeed on Windows) and avoids
     // leaving the map holding freed submap pointers.
@@ -433,6 +454,12 @@ void save_pending_dimension_checkpoint( ccb::sim::WorldRuntime &wr )
 
 void ensure_dimension_rollback_snapshot( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        ccb::sim::messages::push(
+            &wr, m_warning,
+            _( "Background save failed before creating the dimension rollback snapshot." ) );
+        return;
+    }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     WORLD *cur = wr.current_world();
     if( cur == nullptr || cur->world_saves.empty() ) {

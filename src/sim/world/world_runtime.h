@@ -63,6 +63,7 @@ enum class WorldDomainSlot : std::size_t {
     dialogue_ui_window,
     monster_path_batch,
     monster_scent_batch,
+    async_save_writer,
     count
 };
 

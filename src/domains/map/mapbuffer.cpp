@@ -1,7 +1,6 @@
 #include "domains/map/mapbuffer.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstddef>
 #include <exception>
 #include <filesystem>
@@ -28,12 +27,12 @@
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"
 #include "domains/systems/json_loader_buffer.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_storage_context.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/point.h"
 #include "domains/systems/profiling.h"
@@ -112,6 +111,7 @@ const map_storage_context &mapbuffer::storage()
 
 void mapbuffer::clear()
 {
+    flush_async_writes_before_teardown();
     // Drop any pending/completed background reads first: their captured paths
     // belong to the world being torn down and must not be consumed afterward.
     prefetcher_.clear();
@@ -220,48 +220,6 @@ bool mapbuffer::evict_unmodified_submap( const tripoint_abs_sm &p, const map &re
     return true;
 }
 
-bool mapbuffer::save_and_evict_omt_column( const tripoint_abs_omt &p, const map &resident )
-{
-    scoped_prefetch_pause prefetch_pause( prefetcher_ );
-    ccb::sim::OpaqueLock lk( submaps_mutex_ );
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        const tripoint_abs_sm base = project_to<coords::sm>( tripoint_abs_omt( p.xy(), z ) );
-        for( int dx = 0; dx <= 1; ++dx ) {
-            for( int dy = 0; dy <= 1; ++dy ) {
-                if( resident.has_loaded_submap( base + point_rel_sm( dx, dy ) ) ) {
-                    return false;
-                }
-            }
-        }
-    }
-
-    std::list<tripoint_abs_sm> submaps_to_delete;
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        const tripoint_abs_omt om_addr( p.xy(), z );
-        const tripoint_abs_sm base = project_to<coords::sm>( om_addr );
-        bool any_loaded = false;
-        for( int dx = 0; dx <= 1; ++dx ) {
-            for( int dy = 0; dy <= 1; ++dy ) {
-                any_loaded = any_loaded || submaps.count( base + point_rel_sm( dx, dy ) ) != 0;
-            }
-        }
-        if( any_loaded ) {
-            const cata_path dirname = find_dirname( om_addr );
-            save_quad( dirname, dirname / quad_file_name( om_addr ),
-                       om_addr, submaps_to_delete, true );
-            if( storage().compressed() ) {
-                cata_path zzip_name = dirname;
-                zzip_name += zzip_suffix;
-                zzip_listing_cache.erase( zzip_name.get_unrelative_path().generic_u8string() );
-            }
-        }
-    }
-    for( const tripoint_abs_sm &addr : submaps_to_delete ) {
-        remove_submap( addr );
-    }
-    return true;
-}
-
 submap *mapbuffer::lookup_submap( const tripoint_abs_sm &p )
 {
     return lookup_submap( p, true );
@@ -317,10 +275,34 @@ bool mapbuffer::submap_exists_approx( const tripoint_abs_sm &p )
             const tripoint_abs_omt om_addr = project_to<coords::omt>( p );
             const cata_path dirname = find_dirname( om_addr );
             std::string file_name = quad_file_name( om_addr );
+            const bool compressed = storage().compressed();
+            cata_path zzip_name = dirname;
+            zzip_name += zzip_suffix;
+            const std::filesystem::path target_path =
+                compressed ? zzip_name.get_unrelative_path()
+                : ( dirname / file_name ).get_unrelative_path();
+            const std::filesystem::path entry_path =
+                compressed ? std::filesystem::u8path( file_name ) : std::filesystem::path();
+            if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() ) {
+                std::shared_ptr<const std::string> pending_payload;
+                const ccb::domains::savegame::pending_lookup_status pstatus =
+                    writer->lookup_pending( target_path, entry_path, pending_payload );
+                if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
+                    return true;
+                }
+                if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
+                    return false;
+                }
+                if( compressed && writer->has_pending_path( target_path ) ) {
+                    if( !writer->flush_path( target_path ) ) {
+                        debugmsg( "Failed to flush pending archive %s before submap existence check",
+                                  target_path.generic_u8string() );
+                    }
+                    zzip_listing_cache.erase( target_path.generic_u8string() );
+                }
+            }
 
-            if( storage().compressed() ) {
-                cata_path zzip_name = dirname;
-                zzip_name += zzip_suffix;
+            if( compressed ) {
                 // Route through the cached entry listing instead of a fresh
                 // zzip::load + has_file on every call: same answer, no per-call
                 // mmap + footer parse, and it shares one code path with
@@ -389,132 +371,6 @@ submap_prefetcher::status mapbuffer::prefetch_status() const
     return prefetcher_.inspect();
 }
 
-void mapbuffer::save( bool delete_after_save,
-                      const std::vector<std::reference_wrapper<const map>> &resident_maps )
-{
-    storage();
-    // The prefetch worker reads the same zzip archives this loop rewrites. Park it
-    // (and force it to drop any cached archive handle) for the duration of the save
-    // so the save path is the sole writer. Resumes on scope exit, even on throw.
-    scoped_prefetch_pause prefetch_pause( prefetcher_ );
-    // A failed save may already have rewritten earlier quads. Cached listings
-    // must be invalidated on both success and failure; buffered maps stay owned.
-    on_out_of_scope invalidate_listings( [this]() {
-        zzip_listing_cache.clear();
-    } );
-
-    if( !assure_dir_exist( storage().directory() / "maps" ) ) {
-        throw std::runtime_error( "Cannot create map storage directory" );
-    }
-    int num_saved_submaps = 0;
-    int num_total_submaps = submaps.size();
-
-    ccb::sim::prompts::ScopedGameplayStatusPopup status_popup;
-
-    // A set of already-saved submaps, in global overmap coordinates.
-    std::set<tripoint_abs_omt> saved_submaps;
-    std::list<tripoint_abs_sm> submaps_to_delete;
-    static constexpr std::chrono::milliseconds update_interval( 500 );
-    std::chrono::steady_clock::time_point last_update = std::chrono::steady_clock::now();
-
-    for( auto &elem : submaps ) {
-        std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-        if( last_update + update_interval < now ) {
-            status_popup.update(
-                string_format( _( "Please wait as the map saves [%d/%d]" ),
-                               num_saved_submaps, num_total_submaps ),
-                true );
-            last_update = now;
-        }
-        // Whatever the coordinates of the current submap are,
-        // we're saving a 2x2 quad of submaps at a time.
-        // Submaps are generated in quads, so we know if we have one member of a quad,
-        // we have the rest of it, if that assumption is broken we have REAL problems.
-        const tripoint_abs_omt om_addr = project_to<coords::omt>( elem.first );
-        if( saved_submaps.count( om_addr ) != 0 ) {
-            // Already handled this one.
-            continue;
-        }
-        saved_submaps.insert( om_addr );
-
-        // A segment is a chunk of 32x32 submap quads.
-        // We're breaking them into subdirectories so there aren't too many files per directory.
-        // Might want to make a set for this one too so it's only checked once per save().
-        const cata_path dirname = find_dirname( om_addr );
-        const cata_path quad_path = dirname / quad_file_name( om_addr );
-
-        const bool outside_resident_maps = !resident_maps.empty() &&
-                                           std::none_of( resident_maps.begin(), resident_maps.end(),
-        [&]( const map & resident ) {
-            return ccb::domains::maps::inbounds( resident, om_addr );
-        } );
-        save_quad( dirname, quad_path, om_addr, submaps_to_delete,
-                   delete_after_save || outside_resident_maps );
-        num_saved_submaps += 4;
-    }
-    for( auto &elem : submaps_to_delete ) {
-        remove_submap( elem );
-    }
-}
-
-std::size_t mapbuffer::trim(
-    const std::vector<std::reference_wrapper<const map>> &resident_maps,
-    const std::size_t max_quads )
-{
-    if( resident_maps.empty() || max_quads == 0 ) {
-        return 0;
-    }
-    std::set<tripoint_abs_omt> candidates;
-    for( const auto &entry : submaps ) {
-        const tripoint_abs_omt quad = project_to<coords::omt>( entry.first );
-        const tripoint_abs_sm base = project_to<coords::sm>( quad );
-        const bool retained = std::any_of( resident_maps.begin(), resident_maps.end(),
-        [&]( const map & resident ) {
-            const tripoint_abs_sm origin = resident.get_abs_sub();
-            const int width = resident.getmapsize();
-            // Test the whole quad, including odd map origins. Keep all z-levels
-            // and one quad of look-ahead to avoid immediate reloads on reversal.
-            return base.x() + 1 >= origin.x() - 2 && base.x() < origin.x() + width + 2 &&
-                   base.y() + 1 >= origin.y() - 2 && base.y() < origin.y() + width + 2;
-        } );
-        if( !retained ) {
-            candidates.insert( quad );
-            if( candidates.size() >= max_quads ) {
-                break;
-            }
-        }
-    }
-    if( candidates.empty() ) {
-        return 0;
-    }
-    scoped_prefetch_pause prefetch_pause( prefetcher_ );
-    on_out_of_scope invalidate_listings( [this]() {
-        zzip_listing_cache.clear();
-    } );
-    if( !assure_dir_exist( storage().directory() / "maps" ) ) {
-        throw std::runtime_error( "Cannot create map storage directory" );
-    }
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds( 8 );
-    std::size_t removed = 0;
-    for( const tripoint_abs_omt &quad : candidates ) {
-        const cata_path dirname = find_dirname( quad );
-        std::list<tripoint_abs_sm> pending;
-        save_quad( dirname, dirname / quad_file_name( quad ), quad, pending, true );
-        // A failed write throws before ownership changes. Earlier successful
-        // quads are already released, so a later failure does not pin the batch.
-        for( const tripoint_abs_sm &pos : pending ) {
-            remove_submap( pos );
-            ++removed;
-        }
-        if( std::chrono::steady_clock::now() >= deadline ) {
-            break;
-        }
-    }
-    return removed;
-}
-
-
-
 const std::unordered_set<std::string> *mapbuffer::zzip_listing( const cata_path &zzip_path )
 {
     const std::string key = zzip_path.get_unrelative_path().generic_u8string();
@@ -554,6 +410,44 @@ submap *mapbuffer::unserialize_submaps( const tripoint_abs_sm &p, bool restore_u
     cata_path quad_path = dirname / file_name;
 
     bool read = [&] {
+        const bool compressed = storage().compressed();
+        cata_path zzip_name = dirname;
+        zzip_name += zzip_suffix;
+        const std::filesystem::path target_path =
+            compressed ? zzip_name.get_unrelative_path() : quad_path.get_unrelative_path();
+        const std::filesystem::path entry_path =
+            compressed ? file_name_path : std::filesystem::path();
+        if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() )
+        {
+            std::shared_ptr<const std::string> pending_payload;
+            const ccb::domains::savegame::pending_lookup_status pstatus =
+            writer->lookup_pending( target_path, entry_path, pending_payload );
+            if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
+                ( void )prefetcher_.take( om_addr );
+                return false;
+            }
+            if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
+                ( void )prefetcher_.take( om_addr );
+                try {
+                    JsonValue jsin = json_loader::from_string( *pending_payload );
+                    deserialize( jsin );
+                    return true;
+                } catch( std::exception &err ) {
+                    debugmsg( _( "Failed to read from \"%1$s\": %2$s" ),
+                              target_path.generic_u8string() + ":" + file_name, err.what() );
+                    return false;
+                }
+            }
+            if( compressed && writer->has_pending_path( target_path ) ) {
+                if( !writer->flush_path( target_path ) ) {
+                    debugmsg( "Failed to flush pending archive %s before loading submap %s",
+                              target_path.generic_u8string(), file_name );
+                    return false;
+                }
+                zzip_listing_cache.erase( target_path.generic_u8string() );
+            }
+        }
+
         // Fast path: the background prefetcher may have already read+decompressed
         // this quad's bytes off the main thread. Parsing (deserialize) still happens
         // here on the main thread, because it builds submap/string_id state that is
@@ -572,10 +466,8 @@ submap *mapbuffer::unserialize_submaps( const tripoint_abs_sm &p, bool restore_u
             }
         }
 
-        if( storage().compressed() )
+        if( compressed )
         {
-            cata_path zzip_name = dirname;
-            zzip_name += zzip_suffix;
             // Consult the cached entry listing before touching the archive: a column
             // walked back over re-probes ~84 absent quads, and without this each one
             // paid a fresh zzip::load (mmap + footer parse). nullptr == archive missing.

@@ -65,6 +65,7 @@
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
 #include "domains/game/worldfactory.h"
+#include "session/async_save_writer_backend.h"
 #include "session/input_replay.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -520,6 +521,7 @@ int main( int argc, const char *argv[] )
             deinitDebug();
         } };
     Catch::Session session;
+    ccb::session::ensure_async_save_writer_backend_registered();
 
     std::vector<const char *> arg_vec( argv, argv + argc );
 

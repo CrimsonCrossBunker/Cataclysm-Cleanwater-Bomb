@@ -356,47 +356,94 @@ bool zzip::extract_to_folder( std::filesystem::path const &folder )
 }
 
 
-bool zzip::compact_to( std::filesystem::path const &dest, double bloat_factor )
+namespace
 {
-    zzip_footer footer{ footer_ };
+bool needs_compaction( JsonObject const &footer_json, const double bloat_factor,
+                       const size_t file_len )
+{
+    zzip_footer footer{ footer_json };
     std::optional<zzip_meta> meta_opt = footer.get_meta();
     if( !meta_opt.has_value() ) {
         return false;
     }
 
-    zzip_meta &meta = *meta_opt;
-
+    const zzip_meta &meta = *meta_opt;
     if( bloat_factor > 0 ) {
-        size_t max_allowed_size = meta.total_content_size * bloat_factor + kFixedSizeOverhead;
-        // Are we even going to try to compact?
-        if( file_->len() < max_allowed_size ) {
+        const size_t max_allowed_size =
+            static_cast<size_t>( meta.total_content_size * bloat_factor ) + kFixedSizeOverhead;
+        if( file_len < max_allowed_size ) {
             return false;
         }
-
-        // Can we save at least one physical page?
-        size_t delta = file_->len() - ( meta.total_content_size + kFixedSizeOverhead );
+        const size_t delta = file_len - ( meta.total_content_size + kFixedSizeOverhead );
         if( delta < kAssumedPageSize ) {
             return false;
         }
     }
+    return true;
+}
 
-    std::unique_ptr<mmap_file> compacted_file = mmap_file::map_writeable_file( dest );
+bool compact_into_loaded( zzip const &src, std::optional<zzip> &new_zip,
+                          std::shared_ptr<mmap_file> const &dest )
+{
+    if( !new_zip ) {
+        return false;
+    }
+    const bool success = new_zip->copy_files( src.get_entries(), src, /* shrink_to_fit = */ true );
+    dest->flush();
+    return success;
+}
+} // namespace
+
+bool zzip::compact_to( std::filesystem::path const &dest, double bloat_factor )
+{
+    if( !needs_compaction( footer_, bloat_factor, file_->len() ) ) {
+        return false;
+    }
+    std::shared_ptr<mmap_file> compacted_file = mmap_file::map_writeable_file( dest );
     if( !compacted_file ) {
         return false;
     }
-
-    return compact_to( std::move( compacted_file ) );
+    return compact_to( compacted_file );
 }
 
 bool zzip::compact_to( std::shared_ptr<mmap_file> const &dest ) const
 {
     std::optional<zzip> new_zip = zzip::load( dest );
-    if( !new_zip ) {
-        return false;
+    return compact_into_loaded( *this, new_zip, dest );
+}
+
+zzip::compact_status zzip::compact_to_with_context_status( std::filesystem::path const &dest,
+        double bloat_factor,
+        zzip_rw_context &rw_ctx )
+{
+    if( !needs_compaction( footer_, bloat_factor, file_->len() ) ) {
+        return compact_status::not_needed;
     }
-    bool success = new_zip->copy_files( get_entries(), *this, /* shrink_to_fit = */ true );
-    dest->flush();
-    return success;
+    std::shared_ptr<mmap_file> compacted_file = mmap_file::map_writeable_file( dest );
+    if( !compacted_file ) {
+        return compact_status::failed;
+    }
+    if( !compact_to_with_context( compacted_file, rw_ctx ) ) {
+        compacted_file.reset();
+        std::error_code ec;
+        std::filesystem::remove( dest, ec );
+        return compact_status::failed;
+    }
+    return compact_status::compacted;
+}
+
+bool zzip::compact_to_with_context( std::filesystem::path const &dest, double bloat_factor,
+                                    zzip_rw_context &rw_ctx )
+{
+    return compact_to_with_context_status( dest, bloat_factor, rw_ctx ) ==
+           compact_status::compacted;
+}
+
+bool zzip::compact_to_with_context( std::shared_ptr<mmap_file> const &dest,
+                                    zzip_rw_context &rw_ctx ) const
+{
+    std::optional<zzip> new_zip = zzip::load_with_context( dest, {}, rw_ctx );
+    return compact_into_loaded( *this, new_zip, dest );
 }
 
 bool zzip::clear()

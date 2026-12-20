@@ -56,6 +56,8 @@
 #include "domains/systems/color.h"
 #include "domains/systems/compatibility.h"
 #include "domains/systems/coordinates.h"
+#include "domains/savegame/async_save_writer.h"
+#include "session/async_save_writer_backend.h"
 #include "domains/systems/crash.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/systems/debug.h"
@@ -183,6 +185,9 @@ namespace
 #endif
     if( g ) {
         cata_mp::mp_on_world_exit();
+        if( !ccb::domains::savegame::flush_async_saves( &g->runtime() ) ) {
+            DebugLog( D_ERROR, D_MAIN ) << "Failed to flush pending async saves during shutdown.";
+        }
     }
     // exit() below runs static destructors without unwinding main()'s stack,
     // so the json_member_reporting_guard RAII object never fires. Disable the
@@ -1367,6 +1372,7 @@ int main( int argc, const char *argv[] )
     }
 
     DynamicDataLoader::get_instance().bind_options( &get_options() );
+    ccb::session::ensure_async_save_writer_backend_registered();
     world_generator = std::make_unique<worldfactory>();
     world_generator->bind_options( &get_options() );
     std::unique_ptr<game> initial_game = std::make_unique<game>( &MAPBUFFER, &overmap_buffer,

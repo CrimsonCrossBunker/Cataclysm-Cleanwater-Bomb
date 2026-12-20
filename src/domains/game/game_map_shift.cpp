@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/player_session_state.h"
 
@@ -190,7 +191,9 @@ bool prepare_source_dimension_for_shift( ccb::sim::WorldRuntime &wr,
         out.vehicle_ref = ccb::domains::maps::detach_vehicle( here, veh );
     }
     // Make sure we don't mess up savedata if for some reason maps can't be saved
-    if( !save_maps( wr ) || !save_dimension_data( wr ) ) {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ||
+        !save_maps( wr ) || !save_dimension_data( wr ) ||
+        !ccb::domains::savegame::flush_async_saves( &wr ) ) {
         return false;
     }
     bool saved_memory = false;
@@ -219,6 +222,11 @@ bool travel_to_dimension( ccb::sim::WorldRuntime &wr, dimension_id dimension_des
                           const std::optional<tripoint_bub_ms> item_travellers_location,
                           vehicle *veh )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        ccb::sim::messages::push( &wr, m_warning,
+                                  _( "Could not flush pending saves before dimension travel." ) );
+        return false;
+    }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
         return false;

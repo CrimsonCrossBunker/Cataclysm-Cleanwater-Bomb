@@ -85,6 +85,7 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name );
 void load_map( ccb::sim::WorldRuntime &wr, const tripoint_abs_sm &pos_sm,
                bool pump_events = false );
 bool save( ccb::sim::WorldRuntime &wr );
+bool save_async_background( ccb::sim::WorldRuntime &wr );
 void quicksave( ccb::sim::WorldRuntime &wr, bool automatic = false );
 bool save_factions_missions_npcs( ccb::sim::WorldRuntime &wr );
 bool save_maps( ccb::sim::WorldRuntime &wr );

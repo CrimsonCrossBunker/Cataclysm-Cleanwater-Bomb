@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "domains/items/ammo.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/systems/cached_options.h"
@@ -424,6 +425,9 @@ void load_map( ccb::sim::WorldRuntime &wr, const tripoint_abs_sm &pos_sm,
 
 void move_save_to_graveyard( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before moving save to graveyard." );
+    }
     const cata_path save_dir      = world_base_save_path( &wr );
     const cata_path graveyard_dir = PATH_INFO::graveyarddir_path() / timestamp_now();
     const std::string prefix      =
@@ -487,6 +491,9 @@ bool world_has_save_data( const cata_path &worldpath )
 
 bool load_master( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before loading master save." );
+    }
     const cata_path worldpath = world_base_save_path( &wr );
     const cata_path datafile = worldpath / SAVE_MASTER;
     WORLD *const cur = wr.current_world();
@@ -509,6 +516,9 @@ bool load_master( ccb::sim::WorldRuntime &wr )
 
 bool load_dimension_data( ccb::sim::WorldRuntime &wr, bool allow_new_dimension )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before loading dimension data." );
+    }
     const cata_path dimensionpath = current_dimension_save_path( wr );
     const cata_path datafile = dimensionpath / SAVE_DIMENSION_DATA;
     const bool exists = file_exist( datafile );

@@ -21,6 +21,7 @@
 #include "domains/game/sim_world_bootstrap.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/mapbuffer.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/event_bus.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -110,16 +111,20 @@ game::~game()
     if( debug_menu::debug_capture::is_initialized() ) {
         debug_menu::debug_capture::instance().on_game_shutdown();
     }
-    // Tear down map and static buffer vehicles/submaps before world_runtime_ptr is destroyed.
+    // Flush pending async saves and tear down map and static buffer vehicles/submaps
+    // before world_runtime_ptr is destroyed.
     if( world_runtime_ptr ) {
+        ( void )ccb::domains::savegame::flush_async_saves( world_runtime_ptr.get() );
         if( world_runtime_ptr->sim_world() != nullptr ) {
             world_runtime_ptr->sim_world()->m = map();
         }
         if( world_runtime_ptr->submaps() != nullptr ) {
             world_runtime_ptr->submaps()->clear();
+            world_runtime_ptr->submaps()->bind_world( nullptr );
         }
         if( world_runtime_ptr->overmaps() != nullptr ) {
             world_runtime_ptr->overmaps()->clear();
+            world_runtime_ptr->overmaps()->bind_world( nullptr );
         }
     }
 }

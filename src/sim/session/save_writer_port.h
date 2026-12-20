@@ -1,0 +1,137 @@
+#pragma once
+#ifndef CATA_SRC_SIM_SESSION_SAVE_WRITER_PORT_H
+#define CATA_SRC_SIM_SESSION_SAVE_WRITER_PORT_H
+
+#include <chrono>
+#include <cstddef>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
+namespace ccb::domains::savegame
+{
+
+constexpr std::size_t kDefaultMaxPendingSaveBytes = 128U * 1024U * 1024U;
+constexpr double kDefaultZzipCompactBloatFactor = 2.0;
+
+/**
+ * Single entry update queued inside a compressed zzip archive batch.
+ */
+struct zzip_entry_op {
+    std::filesystem::path entry_name;
+    std::shared_ptr<const std::string> payload;
+    bool remove = false;
+    bool remove_only_if_exists = false;
+};
+
+/**
+ * Result of checking the in-memory write-behind buffer for an uncommitted file or archive entry.
+ */
+enum class pending_lookup_status {
+    not_pending,
+    payload_ready,
+    pending_delete,
+};
+
+struct save_writer_status {
+    std::size_t queued_ops = 0;
+    std::size_t in_flight_ops = 0;
+    std::size_t pending_bytes = 0;
+    std::size_t completed_batches = 0;
+    std::size_t coalesced_ops = 0;
+    std::size_t failed_ops = 0;
+    std::size_t failed_entries = 0;
+    bool worker_alive = false;
+};
+
+/**
+ * Pure-L1 asynchronous write-behind save port owned per WorldRuntime (implemented in L2).
+ *
+ * Contract:
+ * - Same target path executes strictly in FIFO order; redundant unpopped overwrites coalesce.
+ * - Failed writes retain their entries in the read-through buffer (`lookup_pending`) until a
+ *   subsequent write succeeds, so callers never silently lose uncommitted save data.
+ * - Drain callbacks (`on_path_drained`) run on the worker thread and MUST NOT call back into
+ *   any enqueue/flush method on the same writer (would deadlock).
+ */
+class ISaveWriterPort
+{
+    public:
+        using status = save_writer_status;
+
+        virtual ~ISaveWriterPort() noexcept = default;
+
+        virtual bool enqueue_file_write( const std::filesystem::path &path,
+                                         std::shared_ptr<const std::string> payload,
+                                         bool atomic = true,
+                                         std::function<void()> on_path_drained = {} ) = 0;
+
+        virtual bool enqueue_file_delete( const std::filesystem::path &path,
+                                          std::function<void()> on_path_drained = {} ) = 0;
+
+        virtual bool enqueue_zzip_batch( const std::filesystem::path &zzip_path,
+                                         const std::filesystem::path &dict_path,
+                                         std::vector<zzip_entry_op> ops,
+                                         double compact_bloat_factor = kDefaultZzipCompactBloatFactor,
+                                         std::function<void()> on_path_drained = {} ) = 0;
+
+        virtual pending_lookup_status lookup_pending( const std::filesystem::path &path,
+                const std::filesystem::path &entry_name,
+                std::shared_ptr<const std::string> &out ) const = 0;
+
+        virtual bool has_pending_path( const std::filesystem::path &path ) const = 0;
+
+        [[nodiscard]] virtual bool flush_path( const std::filesystem::path &path ) = 0;
+
+        [[nodiscard]] virtual bool flush() = 0;
+
+        virtual bool flush_for_terminate( std::chrono::milliseconds timeout ) noexcept = 0;
+
+        virtual bool has_error() const = 0;
+        virtual bool has_failed_entries() const = 0;
+        virtual std::string take_last_error() = 0;
+        virtual void retry_failed() = 0;
+        virtual status inspect() const = 0;
+};
+
+/**
+ * L2 backend factory registered once by session startup; pure L0/L1 builds run cleanly without it.
+ */
+class ISaveWriterBackend
+{
+    public:
+        virtual ~ISaveWriterBackend() noexcept = default;
+        virtual std::shared_ptr<ISaveWriterPort> create_writer(
+            std::size_t max_pending_bytes ) = 0;
+        virtual void flush_all_for_terminate( std::chrono::milliseconds timeout ) noexcept = 0;
+};
+
+/** Canonical path key shared across save writer and submap prefetcher. */
+std::string normalize_save_path_key( const std::filesystem::path &path );
+
+void register_save_writer_backend( ISaveWriterBackend *backend ) noexcept;
+ISaveWriterBackend *save_writer_backend() noexcept;
+
+/** Return (and lazily initialize via the L2 backend) the per-world writer, or nullptr if unregistered. */
+ISaveWriterPort *get_save_writer_or_null( ccb::sim::WorldRuntime &wr );
+
+/** Return the per-world writer if already initialized, or nullptr. */
+ISaveWriterPort *find_save_writer( ccb::sim::WorldRuntime *wr );
+
+/** Flush pending background saves on `wr` if initialized; returns false on any unrecovered I/O error. */
+[[nodiscard]] bool flush_async_saves( ccb::sim::WorldRuntime *wr );
+
+/** Bounded, deadlock-safe terminate flush across all live writers (no-op if no L2 backend). */
+void flush_all_async_saves_on_terminate(
+    std::chrono::milliseconds timeout = std::chrono::milliseconds( 2000 ) ) noexcept;
+
+} // namespace ccb::domains::savegame
+
+#endif // CATA_SRC_SIM_SESSION_SAVE_WRITER_PORT_H

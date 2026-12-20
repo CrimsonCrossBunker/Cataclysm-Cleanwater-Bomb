@@ -11,12 +11,16 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <string>
 #include <thread>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 #include "domains/systems/cata_assert.h"
 
 #include "core/compute_budget.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/filesystem.h"
 #include "domains/systems/zzip.h"
 
@@ -57,21 +61,34 @@ std::shared_ptr<char[]> allocate_payload( byte_budget &budget, std::size_t size 
 }
 } // namespace
 
-struct submap_prefetcher::impl {
+struct submap_prefetcher::impl : std::enable_shared_from_this<submap_prefetcher::impl> {
     struct queued_request {
         request_t request;
         std::uint64_t ticket;
     };
+    struct pending_entry {
+        std::uint64_t ticket = 0;
+        std::string target_key;
+    };
     struct ready_data {
         data result;
         int priority;
+        std::string target_key;
     };
     using queue_type = std::multimap<int, queued_request, std::less<int>,
           compute_allocator<std::pair<const int, queued_request>>>;
-    using pending_type = std::map<tripoint_abs_omt, std::uint64_t, std::less<tripoint_abs_omt>,
-          compute_allocator<std::pair<const tripoint_abs_omt, std::uint64_t>>>;
+    using pending_type = std::map<tripoint_abs_omt, pending_entry, std::less<tripoint_abs_omt>,
+          compute_allocator<std::pair<const tripoint_abs_omt, pending_entry>>>;
     using ready_type = std::map<tripoint_abs_omt, ready_data, std::less<tripoint_abs_omt>,
           compute_allocator<std::pair<const tripoint_abs_omt, ready_data>>>;
+
+    static std::string normalize_path_key( const std::filesystem::path &path ) {
+        return ccb::domains::savegame::normalize_save_path_key( path );
+    }
+
+    static std::string request_target_key( const request_t &req ) {
+        return normalize_path_key( req.compressed ? req.zzip_path : req.quad_path );
+    }
 
     explicit impl( byte_budget &budget, std::size_t max_entries ) :
         owner_thread_( std::this_thread::get_id() ), budget_( budget ), max_entries_( max_entries ),
@@ -141,6 +158,10 @@ struct submap_prefetcher::impl {
         }
         {
             std::scoped_lock lock( mutex_ );
+            const std::string key = request_target_key( req );
+            if( blocked_paths_.count( key ) != 0 ) {
+                return false;
+            }
             if( pending_.count( req.om ) || completed_.count( req.om ) ) {
                 return true;
             }
@@ -151,7 +172,7 @@ struct submap_prefetcher::impl {
             try {
                 const std::uint64_t ticket = ++next_ticket_;
                 queued = queue_.emplace( priority, queued_request{ req, ticket } );
-                pending_.emplace( req.om, ticket );
+                pending_.emplace( req.om, pending_entry{ ticket, key } );
                 if( !started_ ) {
                     running_ = true;
                     worker_parked_ = false;
@@ -252,6 +273,80 @@ struct submap_prefetcher::impl {
         cv_.notify_all();
     }
 
+    std::function<void()> block_archive_path( const std::filesystem::path &path ) {
+        assert_owner();
+        const std::string key = normalize_path_key( path );
+        {
+            std::unique_lock<std::mutex> lock( mutex_ );
+            ++blocked_paths_[key];
+            for( auto it = queue_.begin(); it != queue_.end(); ) {
+                if( request_target_key( it->second.request ) == key ) {
+                    pending_.erase( it->second.request.om );
+                    it = queue_.erase( it );
+                } else {
+                    ++it;
+                }
+            }
+            for( auto it = completed_.begin(); it != completed_.end(); ) {
+                if( it->second.target_key == key ) {
+                    it = completed_.erase( it );
+                } else {
+                    ++it;
+                }
+            }
+            for( auto it = pending_.begin(); it != pending_.end(); ) {
+                if( it->second.target_key == key ) {
+                    it = pending_.erase( it );
+                } else {
+                    ++it;
+                }
+            }
+            const bool needs_release = started_ && running_ && !worker_parked_ &&
+                                       ( active_read_key_ == key || open_archive_keys_.count( key ) != 0 );
+            if( needs_release ) {
+                ++release_waiters_;
+                cv_.notify_all();
+                parked_cv_.wait( lock, [this, &key]() {
+                    return !running_ || worker_parked_ ||
+                           ( active_read_key_ != key && open_archive_keys_.count( key ) == 0 );
+                } );
+                if( release_waiters_ > 0 ) {
+                    --release_waiters_;
+                }
+                cv_.notify_all();
+            }
+        }
+        std::weak_ptr<impl> weak_self = weak_from_this();
+        auto fired = std::make_shared<std::atomic<bool>>( false );
+        return [weak_self, path, fired]() {
+            if( fired->exchange( true ) ) {
+                return;
+            }
+            if( std::shared_ptr<impl> locked = weak_self.lock() ) {
+                locked->unblock_archive_path( path );
+            }
+        };
+    }
+
+    void unblock_archive_path( const std::filesystem::path &path ) {
+        const std::string key = normalize_path_key( path );
+        std::scoped_lock<std::mutex> lock( mutex_ );
+        const auto it = blocked_paths_.find( key );
+        if( it == blocked_paths_.end() ) {
+            return;
+        }
+        if( --( it->second ) <= 0 ) {
+            blocked_paths_.erase( it );
+        }
+        cv_.notify_all();
+    }
+
+    bool is_archive_blocked( const std::filesystem::path &path ) const {
+        const std::string key = normalize_path_key( path );
+        std::scoped_lock<std::mutex> lock( mutex_ );
+        return blocked_paths_.count( key ) != 0;
+    }
+
     void clear() {
         assert_owner();
         // Stop the worker before dropping the queues. clear() runs at every world
@@ -301,10 +396,31 @@ struct submap_prefetcher::impl {
             while( running_ ) {
                 queued_request work;
                 int priority = 0;
+                std::string work_key;
                 {
                     std::unique_lock lock( mutex_ );
+                    // Release only blocked archive handles without parking the worker
+                    // when unrelated work remains queued.
+                    if( !open_archive_keys_.empty() && !blocked_paths_.empty() ) {
+                        bool released_any = false;
+                        for( auto it = archives.begin(); it != archives.end(); ) {
+                            const std::string arch_key = normalize_path_key( it->first );
+                            if( blocked_paths_.count( arch_key ) != 0 ) {
+                                open_archive_keys_.erase( arch_key );
+                                it = archives.erase( it );
+                                released_any = true;
+                            } else {
+                                ++it;
+                            }
+                        }
+                        if( released_any ) {
+                            parked_cv_.notify_all();
+                        }
+                    }
                     if( paused_ > 0 || queue_.empty() ) {
                         archives.clear();
+                        open_archive_keys_.clear();
+                        active_read_key_.clear();
                         if( paused_ > 0 ) {
                             dctx.reset();
                             dictionary.clear();
@@ -323,21 +439,34 @@ struct submap_prefetcher::impl {
                     priority = it->first;
                     work = std::move( it->second );
                     queue_.erase( it );
+                    work_key = request_target_key( work.request );
+                    if( blocked_paths_.count( work_key ) != 0 ) {
+                        const auto pend_it = pending_.find( work.request.om );
+                        if( pend_it != pending_.end() && pend_it->second.ticket == work.ticket ) {
+                            pending_.erase( pend_it );
+                        }
+                        continue;
+                    }
+                    active_read_key_ = work_key;
                 }
 
                 const request_t &req = work.request;
                 data result;
+                std::string opened_archive_key;
+                std::string evicted_archive_key;
                 try {
                     if( req.compressed ) {
                         auto archive = archives.find( req.zzip_path );
                         if( archive == archives.end() && file_exist( req.zzip_path ) ) {
                             // Retain at most two mapped segments, never a whole route.
                             if( archives.size() == 2 ) {
+                                evicted_archive_key = normalize_path_key( archives.begin()->first );
                                 archives.erase( archives.begin() );
                             }
                             auto opened = zzip::load_readonly_unshared( req.zzip_path );
                             if( opened ) {
                                 archive = archives.emplace( req.zzip_path, std::move( *opened ) ).first;
+                                opened_archive_key = work_key;
                             }
                         }
                         if( archive != archives.end() ) {
@@ -382,12 +511,34 @@ struct submap_prefetcher::impl {
                 }
                 {
                     std::scoped_lock lock( mutex_ );
+                    if( !evicted_archive_key.empty() ) {
+                        open_archive_keys_.erase( evicted_archive_key );
+                    }
+                    if( !opened_archive_key.empty() ) {
+                        if( blocked_paths_.count( opened_archive_key ) != 0 ) {
+                            archives.erase( req.zzip_path );
+                        } else {
+                            open_archive_keys_.insert( opened_archive_key );
+                        }
+                    }
+                    // If this path was blocked while we were reading it, release its handle now.
+                    if( blocked_paths_.count( work_key ) != 0 ) {
+                        if( req.compressed ) {
+                            archives.erase( req.zzip_path );
+                            open_archive_keys_.erase( work_key );
+                        }
+                    }
+                    active_read_key_.clear();
+                    if( release_waiters_ > 0 ) {
+                        parked_cv_.notify_all();
+                    }
                     const auto pending = pending_.find( req.om );
-                    if( pending != pending_.end() && pending->second == work.ticket ) {
+                    const bool not_blocked = blocked_paths_.count( work_key ) == 0;
+                    if( pending != pending_.end() && pending->second.ticket == work.ticket ) {
                         pending_.erase( pending );
-                        if( result.bytes && running_ ) {
+                        if( result.bytes && running_ && not_blocked ) {
                             try {
-                                completed_.emplace( req.om, ready_data{ std::move( result ), priority } );
+                                completed_.emplace( req.om, ready_data{ std::move( result ), priority, work_key } );
                             } catch( ... ) {
                                 // Publishing itself can allocate. A miss uses the
                                 // synchronous owner path, without terminating a worker.
@@ -404,6 +555,8 @@ struct submap_prefetcher::impl {
             queue_.clear();
             pending_.clear();
             completed_.clear();
+            open_archive_keys_.clear();
+            active_read_key_.clear();
             running_ = false;
             worker_parked_ = true;
             parked_cv_.notify_all();
@@ -428,6 +581,10 @@ struct submap_prefetcher::impl {
     // Number of active pause() holders; worker parks before each new read
     // while > 0 so mapbuffer::save can write the archives unopposed.
     int paused_ = 0;
+    int release_waiters_ = 0;
+    std::unordered_map<std::string, int> blocked_paths_;
+    std::unordered_set<std::string> open_archive_keys_;
+    std::string active_read_key_;
     // Set by the worker whenever it is blocked at a wait with NO archive handle
     // held (either idle-empty-queue or paused). pause() waits for this so it
     // only returns once no handle can be open. Cleared the instant the worker
@@ -439,9 +596,14 @@ struct submap_prefetcher::impl {
 submap_prefetcher::submap_prefetcher() : submap_prefetcher( prefetch_budget(), 128 ) {}
 
 submap_prefetcher::submap_prefetcher( byte_budget &budget, std::size_t max_entries ) :
-    impl_( std::make_unique<impl>( budget, max_entries ) ) {}
+    impl_( std::make_shared<impl>( budget, max_entries ) ) {}
 
-submap_prefetcher::~submap_prefetcher() = default;
+submap_prefetcher::~submap_prefetcher()
+{
+    if( impl_ ) {
+        impl_->clear();
+    }
+}
 
 submap_prefetcher::status submap_prefetcher::inspect() const
 {
@@ -476,4 +638,19 @@ void submap_prefetcher::resume()
 void submap_prefetcher::clear()
 {
     impl_->clear();
+}
+
+std::function<void()> submap_prefetcher::block_archive_path( const std::filesystem::path &path )
+{
+    return impl_->block_archive_path( path );
+}
+
+void submap_prefetcher::unblock_archive_path( const std::filesystem::path &path )
+{
+    impl_->unblock_archive_path( path );
+}
+
+bool submap_prefetcher::is_archive_blocked( const std::filesystem::path &path ) const
+{
+    return impl_->is_archive_blocked( path );
 }

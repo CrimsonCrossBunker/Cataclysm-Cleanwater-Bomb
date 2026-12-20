@@ -6,8 +6,10 @@
 #include <string_view>
 
 #include "core/cata_allocator.h"
+#include "domains/savegame/async_save_writer.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "scripting/lua_platform/lua_script_hook_adapter.h"
+#include "session/async_save_writer_backend.h"
 #include "session/live_sim_session.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "sim/world/headless_verify_ops.h"
@@ -149,12 +151,14 @@ int main( int argc, char **argv )
         return 0;
     }
 
+    ccb::session::ensure_async_save_writer_backend_registered();
     auto mp_session = std::make_shared<cata_mp::world_session>();
     auto on_ready = []( ccb::sim::WorldRuntime & rt ) {
         cata::lua_platform::mount_lua_script_hook_registry( &rt );
         ccb::session::shared_live_sim_session().bind_runtime( &rt );
     };
     auto on_shutdown = []( ccb::sim::WorldRuntime & rt ) {
+        ( void )ccb::domains::savegame::flush_async_saves( &rt );
         ccb::session::shared_live_sim_session().bind_runtime( nullptr );
         cata::lua_platform::unmount_lua_script_hook_registry( &rt );
         cata::lua_platform::shutdown();

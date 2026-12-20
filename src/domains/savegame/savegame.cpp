@@ -74,7 +74,9 @@ int savegame_loading_version = savegame_version;
 namespace ccb::domains::game
 {
 
-void serialize_json( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+namespace
+{
+void serialize_json_body( ccb::sim::WorldRuntime &wr, JsonOut &json )
 {
     /*
      * Format version 12: Fully json, save the header. Weather and memorial exist elsewhere.
@@ -82,7 +84,6 @@ void serialize_json( ccb::sim::WorldRuntime &wr, std::ostream &fout )
      */
     // Header
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    JsonOut json( fout, true ); // pretty-print
 
     json.start_object();
     // basic game state information.
@@ -141,6 +142,20 @@ void serialize_json( ccb::sim::WorldRuntime &wr, std::ostream &fout )
     ccb::sim::messages::serialize( &wr, json );
     json.member( "unique_npcs", sw.unique_npcs );
     json.end_object();
+}
+} // namespace
+
+void serialize_json( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+{
+    JsonOut json( fout, true ); // pretty-print
+    serialize_json_body( wr, json );
+}
+
+void serialize_json( ccb::sim::WorldRuntime &wr, std::string &out )
+{
+    out.reserve( 131072U );
+    JsonOut json( out, true ); // pretty-print
+    serialize_json_body( wr, json );
 }
 
 } // namespace ccb::domains::game

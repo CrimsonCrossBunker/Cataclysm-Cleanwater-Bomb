@@ -79,9 +79,62 @@ struct cached_zstd_context {
     }
 };
 
-std::unordered_map<std::string, cached_zstd_context> cached_contexts;
+using zstd_context_cache = std::unordered_map<std::string, cached_zstd_context>;
+
+std::pair<ZSTD_CCtx *, ZSTD_DCtx *> resolve_zstd_contexts(
+    zstd_context_cache &contexts,
+    std::filesystem::path const &dictionary_path,
+    bool &failed_dictionary_out )
+{
+    failed_dictionary_out = false;
+    if( auto it = contexts.find( dictionary_path.generic_u8string() ); it != contexts.end() ) {
+        return { it->second.cctx, it->second.dctx };
+    }
+    std::vector<char> dictionary;
+    if( !dictionary_path.empty() ) {
+        std::shared_ptr<const mmap_file> dictionary_file = mmap_file::map_file( dictionary_path );
+        if( !dictionary_file ) {
+            failed_dictionary_out = true;
+            return { nullptr, nullptr };
+        }
+        dictionary.resize( dictionary_file->len() );
+        memcpy( dictionary.data(), dictionary_file->base(), dictionary_file->len() );
+    }
+    ZSTD_CCtx *const cctx = ZSTD_createCCtx();
+    ZSTD_CCtx_setParameter( cctx, ZSTD_c_compressionLevel, 7 );
+    ZSTD_DCtx *const dctx = ZSTD_createDCtx();
+    if( !dictionary.empty() ) {
+        ZSTD_CCtx_loadDictionary_byReference( cctx, dictionary.data(), dictionary.size() );
+        ZSTD_DCtx_loadDictionary_byReference( dctx, dictionary.data(), dictionary.size() );
+    }
+    contexts.emplace( dictionary_path.generic_u8string(),
+                      cached_zstd_context{ std::move( dictionary ), cctx, dctx } );
+    return { cctx, dctx };
+}
 
 } // namespace
+
+struct zzip::context_cache {
+    zstd_context_cache contexts;
+};
+
+namespace
+{
+zzip::context_cache &global_zzip_context_cache()
+{
+    static zzip::context_cache cache;
+    return cache;
+}
+} // namespace
+
+struct zzip_rw_context::impl {
+    zzip::context_cache cache;
+};
+
+zzip_rw_context::zzip_rw_context() : impl_( std::make_unique<impl>() ) {}
+zzip_rw_context::~zzip_rw_context() noexcept = default;
+zzip_rw_context::zzip_rw_context( zzip_rw_context && ) noexcept = default;
+zzip_rw_context &zzip_rw_context::operator=( zzip_rw_context && ) noexcept = default;
 
 namespace zzip_detail
 {
@@ -189,8 +242,9 @@ zzip::~zzip() noexcept
 zzip::zzip( zzip && ) noexcept = default;
 zzip &zzip::operator=( zzip && ) noexcept = default;
 
-std::optional<zzip> zzip::load( std::filesystem::path const &path,
-                                std::filesystem::path const &dictionary_path )
+namespace
+{
+std::shared_ptr<mmap_file> open_writable_with_retry( std::filesystem::path const &path )
 {
     std::shared_ptr<mmap_file> file = mmap_file::map_writeable_file( path );
     int retries = 0;
@@ -201,16 +255,17 @@ std::optional<zzip> zzip::load( std::filesystem::path const &path,
         ccb::sim::sleep_for_ms( 32 );
         file = mmap_file::map_writeable_file( path );
     }
-    if( !file ) {
-        return {};
-    }
-
-    return load( std::move( file ), dictionary_path );
+    return file;
 }
-std::optional<zzip> zzip::load(
+
+} // namespace
+
+std::optional<zzip> zzip::load_internal(
     std::shared_ptr<mmap_file> file,
-    std::filesystem::path const &dictionary_path )
+    std::filesystem::path const &dictionary_path,
+    context_cache &cache )
 {
+    zstd_context_cache &contexts = cache.contexts;
     flexbuffers::Reference root;
     std::shared_ptr<parsed_flexbuffer> flexbuffer;
     JsonObject footer;
@@ -240,43 +295,58 @@ std::optional<zzip> zzip::load(
         }
     }
 
-    std::optional<zzip> ret{ std::in_place, zzip{std::move( file ), std::move( footer )} };
-    zzip &zip = ret.value();
-
-    ZSTD_CCtx *cctx;
-    ZSTD_DCtx *dctx;
-    if( auto it = cached_contexts.find( dictionary_path.generic_u8string() );
-        it != cached_contexts.end() ) {
-        cctx = it->second.cctx;
-        dctx = it->second.dctx;
-    } else {
-        std::vector<char> dictionary;
-        if( !dictionary_path.empty() ) {
-            std::shared_ptr<const mmap_file> dictionary_file = mmap_file::map_file( dictionary_path );
-            if( !dictionary_file ) {
-                return std::nullopt;
-            }
-            dictionary.resize( dictionary_file->len() );
-            memcpy( dictionary.data(), dictionary_file->base(), dictionary_file->len() );
-        }
-        cctx = ZSTD_createCCtx();
-        ZSTD_CCtx_setParameter( cctx, ZSTD_c_compressionLevel, 7 );
-        dctx = ZSTD_createDCtx();
-        if( !dictionary.empty() ) {
-            ZSTD_CCtx_loadDictionary_byReference( cctx, dictionary.data(), dictionary.size() );
-            ZSTD_DCtx_loadDictionary_byReference( dctx, dictionary.data(), dictionary.size() );
-        }
-
-        cached_contexts.emplace( dictionary_path.generic_u8string(), cached_zstd_context{ std::move( dictionary ), cctx, dctx } );
+    bool dict_failed = false;
+    const auto [cctx, dctx] = resolve_zstd_contexts( contexts, dictionary_path, dict_failed );
+    if( dict_failed ) {
+        return std::nullopt;
     }
 
+    std::optional<zzip> ret{ std::in_place, zzip{std::move( file ), std::move( footer )} };
+    zzip &zip = ret.value();
+    // Set ctx_ before rewrite_footer() in case recovery calls write_file_at().
+    zip.ctx_ = std::make_unique<zzip::context>( cctx, dctx );
     if( needs_footer && !zip.rewrite_footer() ) {
         ret.reset();
         return ret;
     }
 
-    zip.ctx_ = std::make_unique<zzip::context>( cctx, dctx );
     return ret;
+}
+
+std::optional<zzip> zzip::load( std::filesystem::path const &path,
+                                std::filesystem::path const &dictionary_path )
+{
+    std::shared_ptr<mmap_file> file = open_writable_with_retry( path );
+    if( !file ) {
+        return {};
+    }
+
+    return load( std::move( file ), dictionary_path );
+}
+
+std::optional<zzip> zzip::load(
+    std::shared_ptr<mmap_file> file,
+    std::filesystem::path const &dictionary_path )
+{
+    return zzip::load_internal( std::move( file ), dictionary_path, global_zzip_context_cache() );
+}
+
+std::optional<zzip> zzip::load_with_context( std::filesystem::path const &path,
+        std::filesystem::path const &dictionary,
+        zzip_rw_context &rw_ctx )
+{
+    std::shared_ptr<mmap_file> file = open_writable_with_retry( path );
+    if( !file ) {
+        return {};
+    }
+    return load_with_context( std::move( file ), dictionary, rw_ctx );
+}
+
+std::optional<zzip> zzip::load_with_context( std::shared_ptr<mmap_file> file,
+        std::filesystem::path const &dictionary,
+        zzip_rw_context &rw_ctx )
+{
+    return zzip::load_internal( std::move( file ), dictionary, rw_ctx.impl_->cache );
 }
 
 std::optional<zzip> zzip::load_readonly_unshared( std::filesystem::path const &path )

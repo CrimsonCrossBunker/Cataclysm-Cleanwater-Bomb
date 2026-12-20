@@ -38,6 +38,7 @@
 
 #include "core/android_ui_mode.h"
 #include "domains/items/auto_pickup.h"
+#include "domains/savegame/async_save_writer.h"
 #include "avatar.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -444,6 +445,11 @@ void main_menu_detail::clear_world_saves( main_menu &m, const std::string &world
     const bool shift_last_world_pos = m.last_world_pos > 0 && removed_world != world_names.end() &&
                                       static_cast<size_t>( std::distance( world_names.begin(), removed_world ) ) <= m.last_world_pos;
 
+    if( g && !ccb::domains::savegame::flush_async_saves( &g->runtime() ) && do_delete ) {
+        popup( _( "Unable to flush pending saves for world \"%s\" before deleting it.  "
+                  "Try again after resolving disk errors." ), worldname );
+        return;
+    }
     m.savegames.clear();
     MAPBUFFER.clear();
     overmap_buffer.clear();

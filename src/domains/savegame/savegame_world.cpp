@@ -415,11 +415,11 @@ void timed_event_manager::unserialize_all( const JsonArray &ja )
 namespace ccb::domains::game
 {
 
-void serialize_master( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+namespace
 {
-    fout << "# version " << savegame_version << std::endl;
+void serialize_master_body( ccb::sim::WorldRuntime &wr, JsonOut &json )
+{
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    JsonOut json( fout, true ); // pretty-print
     json.start_object();
 
     json.member( "next_mission_id", sw.next_mission_id );
@@ -450,10 +450,8 @@ void serialize_master( ccb::sim::WorldRuntime &wr, std::ostream &fout )
     json.end_object();
 }
 
-void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+void serialize_dimension_data_body( ccb::sim::WorldRuntime &wr, JsonOut &json )
 {
-    fout << "# version " << savegame_version << std::endl;
-    JsonOut json( fout, true ); // pretty-print
     json.start_object();
 
     json.member( "overmapbuffer" );
@@ -466,6 +464,41 @@ void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::ostream &fout )
     wr.power_networks()->serialize( json );
 
     json.end_object();
+}
+} // namespace
+
+void serialize_master( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+{
+    fout << "# version " << savegame_version << std::endl;
+    JsonOut json( fout, true ); // pretty-print
+    serialize_master_body( wr, json );
+}
+
+void serialize_master( ccb::sim::WorldRuntime &wr, std::string &out )
+{
+    out.reserve( 65536U );
+    out.append( "# version " );
+    out.append( std::to_string( savegame_version ) );
+    out.push_back( '\n' );
+    JsonOut json( out, true ); // pretty-print
+    serialize_master_body( wr, json );
+}
+
+void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::ostream &fout )
+{
+    fout << "# version " << savegame_version << std::endl;
+    JsonOut json( fout, true ); // pretty-print
+    serialize_dimension_data_body( wr, json );
+}
+
+void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::string &out )
+{
+    out.reserve( 65536U );
+    out.append( "# version " );
+    out.append( std::to_string( savegame_version ) );
+    out.push_back( '\n' );
+    JsonOut json( out, true ); // pretty-print
+    serialize_dimension_data_body( wr, json );
 }
 
 } // namespace ccb::domains::game

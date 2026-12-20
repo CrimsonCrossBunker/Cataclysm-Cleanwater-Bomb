@@ -417,3 +417,30 @@ add_executable(stage5b_isolation_test
 target_include_directories(stage5b_isolation_test PRIVATE "${CCB_ROOT}/src")
 target_link_libraries(stage5b_isolation_test PRIVATE Threads::Threads)
 add_test(NAME stage5b_isolation COMMAND stage5b_isolation_test)
+
+add_executable(async_save_writer_test
+    async_save_writer_test.cpp
+    "${CCB_ROOT}/src/sim/session/save_writer_port.cpp"
+    "${CCB_ROOT}/src/protocol/command.cpp"
+    "${CCB_ROOT}/src/protocol/command_json.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_ext.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_writer.cpp"
+    "${CCB_ROOT}/src/sim/world/choice_session.cpp"
+    "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
+    "${CCB_ROOT}/src/sim/world/component_codec.cpp"
+    "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/world/turn_scheduler.cpp"
+    "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
+    "${CCB_ROOT}/src/sim/world/content_database.cpp"
+    "${CCB_ROOT}/src/sim/world/sim_config.cpp"
+    "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp"
+    "${CCB_ROOT}/src/sim/world/message_sink.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port_ext.cpp"
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp"
+    "${CCB_ROOT}/src/session/opaque_sync.cpp"
+    "${CCB_ROOT}/src/session/thread_pool.cpp")
+target_include_directories(async_save_writer_test PRIVATE "${CCB_ROOT}/src")
+target_link_libraries(async_save_writer_test PRIVATE Threads::Threads)
+add_test(NAME async_save_writer COMMAND async_save_writer_test)
+set_tests_properties(async_save_writer PROPERTIES TIMEOUT 15)

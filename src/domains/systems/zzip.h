@@ -16,6 +16,7 @@
 
 class mmap_file;
 class byte_budget;
+class zzip_rw_context;
 struct std_fs_path_hash;
 /**
  * A 'zstandard zip'. A basic implementation of an archive consisting of independently decompressable entries.
@@ -78,6 +79,18 @@ class zzip
          */
         static std::optional<zzip> load( std::shared_ptr<mmap_file> file,
                                          std::filesystem::path const &dictionary = {} );
+
+        /**
+         * Thread-safe variants of load() that store ZSTD compression and
+         * decompression contexts inside the caller-owned `rw_ctx` rather than
+         * the process-global cache. Safe to use on a dedicated background I/O thread.
+         */
+        static std::optional<zzip> load_with_context( std::filesystem::path const &path,
+                std::filesystem::path const &dictionary,
+                zzip_rw_context &rw_ctx );
+        static std::optional<zzip> load_with_context( std::shared_ptr<mmap_file> file,
+                std::filesystem::path const &dictionary,
+                zzip_rw_context &rw_ctx );
 
         /**
          * Opens an archive for READ-ONLY access from a background (non-main) thread
@@ -206,6 +219,27 @@ class zzip
         bool compact_to( std::shared_ptr<mmap_file> const &dest ) const;
 
         /**
+         * Tri-state outcome for compaction requests so callers distinguish
+         * "archive not bloated enough to compact" from genuine I/O failure.
+         */
+        enum class compact_status {
+            not_needed,
+            compacted,
+            failed,
+        };
+
+        /**
+         * Thread-safe variants of compact_to() using caller-owned `rw_ctx`.
+         */
+        compact_status compact_to_with_context_status( std::filesystem::path const &dest,
+                double bloat_factor,
+                zzip_rw_context &rw_ctx );
+        bool compact_to_with_context( std::filesystem::path const &dest, double bloat_factor,
+                                      zzip_rw_context &rw_ctx );
+        bool compact_to_with_context( std::shared_ptr<mmap_file> const &dest,
+                                      zzip_rw_context &rw_ctx ) const;
+
+        /**
          * Removes all contents and resets to a default initialized empty zzip.
          * Returns true on success, false on error.
          */
@@ -236,6 +270,7 @@ class zzip
         bool extract_to_folder( std::filesystem::path const &folder );
 
         struct compressed_entry;
+        struct context_cache;
 
         /**
          * Returns an unsorted vector describing the live entries and their positions in the file.
@@ -275,6 +310,30 @@ class zzip
 
         struct context;
         std::unique_ptr<context> ctx_;
+
+        static std::optional<zzip> load_internal( std::shared_ptr<mmap_file> file,
+                std::filesystem::path const &dictionary_path, context_cache &cache );
+};
+
+/**
+ * Caller-owned ZSTD compression/decompression context cache (keyed by dictionary path)
+ * for zzip::load_with_context() and zzip::compact_to_with_context().
+ */
+class zzip_rw_context
+{
+    public:
+        zzip_rw_context();
+        ~zzip_rw_context() noexcept;
+
+        zzip_rw_context( const zzip_rw_context & ) = delete;
+        zzip_rw_context &operator=( const zzip_rw_context & ) = delete;
+        zzip_rw_context( zzip_rw_context && ) noexcept;
+        zzip_rw_context &operator=( zzip_rw_context && ) noexcept;
+
+    private:
+        friend class zzip;
+        struct impl;
+        std::unique_ptr<impl> impl_;
 };
 
 #endif // CATA_SRC_ZZIP_H

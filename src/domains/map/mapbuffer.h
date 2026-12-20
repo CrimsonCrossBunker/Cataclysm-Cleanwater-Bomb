@@ -28,6 +28,11 @@ namespace ccb::sim
 {
 class WorldRuntime;
 } // namespace ccb::sim
+namespace ccb::domains::savegame
+{
+class ISaveWriterPort;
+using async_save_writer = ISaveWriterPort;
+} // namespace ccb::domains::savegame
 
 /**
  * Store, buffer, save and load the entire world map.
@@ -61,6 +66,14 @@ class mapbuffer
         // An empty list retains all quads unless delete_after_save is set.
         void save( bool delete_after_save = false,
                    const std::vector<std::reference_wrapper<const map>> &resident_maps = {} );
+        // Enqueue dirty quads to the world's background async_save_writer without
+        // blocking on archive compression or displaying a modal status popup.
+        void save_async( bool delete_after_save = false,
+                         const std::vector<std::reference_wrapper<const map>> &resident_maps = {} );
+        void set_async_save_writer_for_test(
+            ccb::domains::savegame::async_save_writer *writer ) noexcept {
+            async_writer_override_ = writer;
+        }
 
         // Call between simulation phases with every live map supplied.
         // Saves before releasing distant quads; retains a resident-map halo.
@@ -171,6 +184,20 @@ class mapbuffer
             const cata_path &dirname, const cata_path &filename,
             const tripoint_abs_omt &om_addr, std::list<tripoint_abs_sm> &submaps_to_delete,
             bool delete_after_save );
+        struct prepared_quad_write;
+        ccb::domains::savegame::async_save_writer *find_async_writer() const;
+        ccb::domains::savegame::async_save_writer *ensure_async_writer() const;
+        void flush_async_writes_before_teardown() noexcept;
+        std::optional<prepared_quad_write> prepare_quad_write(
+            const cata_path &dirname, const cata_path &filename,
+            const tripoint_abs_omt &om_addr, std::list<tripoint_abs_sm> &submaps_to_delete,
+            bool delete_after_save );
+        bool dispatch_prepared_quads_async(
+            ccb::domains::savegame::async_save_writer &writer,
+            std::vector<prepared_quad_write> &prepared );
+        void save_internal( bool delete_after_save,
+                            const std::vector<std::reference_wrapper<const map>> &resident_maps,
+                            bool flush_and_throw, bool show_progress_popup );
         // Per-zzip listing cache: maps a maps zzip archive's absolute path to the
         // set of entry filenames (e.g. "12.34.-10.map") it contains. Lets the hot
         // existence-check path (submap_exists / unserialize_submaps) answer "is this
@@ -193,6 +220,8 @@ class mapbuffer
         uniform_terrain_lookup uniform_terrain_;
         // Destroy/join the worker before releasing its owner's context and maps.
         submap_prefetcher prefetcher_;
+        ccb::domains::savegame::async_save_writer *async_writer_override_ =
+            nullptr; // NOLINT(cata-serialize)
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
