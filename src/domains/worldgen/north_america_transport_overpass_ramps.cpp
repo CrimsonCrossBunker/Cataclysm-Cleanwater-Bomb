@@ -264,25 +264,28 @@ void build_service_interchange_ramps( const ccb::sim::WorldRuntime *const world,
         const double local_station = ( local.x - center.x ) * main.east +
                                      ( local.y - center.y ) * main.south;
         const double bridge_half = ( span.high - span.low ) * 0.5;
-        const double nose_offset = std::max( 165.0,
-                                             bridge_half * std::abs( main.east * span.east +
-                                                     main.south * span.south ) + 95.0 );
+        const double min_flare = std::max( 180.0,
+                                           bridge_half * std::abs( main.east * span.east +
+                                                   main.south * span.south ) + 110.0 );
         for( const int along : {
                  -1, 1
              } ) {
-            const double anchor_s = along < 0 ? std::min( local_station - 165.0, -nose_offset ) :
-                                    std::max( local_station + 165.0, nose_offset );
+            // Symmetric diamond interchange ramps flare cleanly from both sides of the
+            // highway shoulder to meet the crossing road right outside the bridge landing.
+            const double anchor_s = along < 0 ? std::min( local_station - 150.0, -min_flare ) :
+                                    std::max( local_station + 150.0, min_flare );
             const point nose = append_auxiliary_taper( span.connections, center, main, anchor_s,
                                along, normal_side, 4, 48.0, 32.0 );
-            const point terminal = local + point( std::lround( along * 5.0 * main.east ),
-                                                  std::lround( along * 5.0 * main.south ) );
-            const point control_a = nose - point( std::lround( along * 72.0 * main.east ),
-                                                  std::lround( along * 72.0 * main.south ) );
-            const point control_b = terminal + point(
-                                        std::lround( along * 46.0 * main.east + normal_side * 12.0 * main.south ),
-                                        std::lround( along * 46.0 * main.south - normal_side * 12.0 * main.east ) );
-            append_bezier_ramp( span.connections, nose, control_a, control_b, terminal, 4, 24 );
-            span.connections.push_back( { terminal, local, 2, false, 5, true, false, false } );
+            const point control_a = nose - point( std::lround( along * 52.0 * main.east ),
+                                                  std::lround( along * 52.0 * main.south ) );
+            const point control_b = local + point(
+                                        std::lround( along * 26.0 * main.east + normal_side * 34.0 * main.south ),
+                                        std::lround( along * 26.0 * main.south - normal_side * 34.0 * main.east ) );
+            const point mid( ( nose.x + control_a.x + control_b.x + local.x ) / 4,
+                             ( nose.y + control_a.y + control_b.y + local.y ) / 4 );
+            if( dry( mid ) ) {
+                append_bezier_ramp( span.connections, nose, control_a, control_b, local, 4, 24 );
+            }
         }
     }
 }

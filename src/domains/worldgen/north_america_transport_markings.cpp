@@ -418,8 +418,13 @@ static bool allows_junction_markings( const oter_id &terrain )
 static bool uses_atlas_junction_controls( const mapgendata &dat, overmapbuffer &omb,
         bool mapped, bool arterials )
 {
-    return is_urban_junction( omb, dat.pos() ) &&
-           !( mapped && controlled_highway_at( dat.m.world(), dat.pos().xy(), arterials ) );
+    if( !is_urban_junction( omb, dat.pos() ) ) {
+        return false;
+    }
+    if( !mapped || !controlled_highway_at( dat.m.world(), dat.pos().xy(), arterials ) ) {
+        return true;
+    }
+    return is_viaduct_underpass( dat.m.world(), dat.pos().xy(), dat.terrain_type() );
 }
 
 void filter_local_road_controls( mapgendata &dat, std::size_t lane_links )

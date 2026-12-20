@@ -378,6 +378,13 @@ void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_
     if( street == urban_road::none || density < minimum ) {
         return;
     }
+    // Keep local and collector streets from dead-ending into grounded highways as bogus T-junctions;
+    // arterials bridge over grounded highways, and streets still pass underneath elevated viaducts.
+    if( street != urban_road::arterial &&
+        ( grounded_controlled_highway_at( world, origin + p ) ||
+          grounded_controlled_highway_at( world, origin + q ) ) ) {
+        return;
+    }
     if( grade_streets && water[index( p )] == terrain::land &&
         water[index( q )] == terrain::land &&
         road_edge_grade( world, origin + p, origin + q ) > 0.12 ) {

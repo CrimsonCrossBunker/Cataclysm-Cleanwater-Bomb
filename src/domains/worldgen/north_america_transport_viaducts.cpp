@@ -318,47 +318,165 @@ viaduct_chain_rank compute_viaduct_chain_rank( const viaduct_graph &graph, std::
     return rank;
 }
 
-void trim_viaduct_interval_at_end( const viaduct_graph &graph, interval_list &seg_intervals,
-                                   std::size_t idx, bool at_begin )
+bool interval_touches_end( const viaduct_graph &graph, const interval_list &seg_intervals,
+                          std::size_t id, bool at_beg )
 {
-    const highway_stroke &stroke = graph.strokes[idx];
-    const double margin = urban_viaduct_ramp + stroke.half_width + highway_shoulder + road_span;
-    std::vector<std::pair<double, double>> kept;
-    for( auto iv : seg_intervals[idx] ) {
-        if( at_begin && iv.first < margin ) {
-            iv.first = margin;
-        } else if( !at_begin && iv.second > stroke.length - margin ) {
-            iv.second = stroke.length - margin;
+    const double len = graph.strokes[id].length;
+    return std::any_of( seg_intervals[id].begin(), seg_intervals[id].end(),
+    [at_beg, len]( const std::pair<double, double> &iv ) {
+        return at_beg ? ( iv.first <= 1.0 ) : ( iv.second >= len - 1.0 );
+    } );
+}
+
+void elevate_aligned_run_in_city( const viaduct_graph &graph, interval_list &seg_intervals,
+                                  std::size_t seed, bool seed_at_begin )
+{
+    std::vector<std::size_t> queue{ seed };
+    std::unordered_set<std::size_t> seen{ seed };
+    const auto hub_pt = seed_at_begin ? graph.routes[seed].begin : graph.routes[seed].end;
+    const std::optional<std::size_t> hub_city =
+        dominant_urban_city( project_to<coords::omt>( point_abs_ms( hub_pt ) ) );
+    if( !hub_city ) {
+        return;
+    }
+    for( std::size_t q = 0; q < queue.size(); ++q ) {
+        const std::size_t idx = queue[q];
+        if( !seg_intervals[idx].empty() ) {
+            continue;
         }
-        if( iv.second - iv.first >= 2.0 * road_span ) {
-            kept.push_back( iv );
+        const wide_route &route = graph.routes[idx];
+        const highway_stroke &stroke = graph.strokes[idx];
+        constexpr double step_len = road_span / 2.0;
+        const int steps = std::max( 1, static_cast<int>( std::ceil( stroke.length / step_len ) ) );
+        bool inside = false;
+        double run_start = 0.0;
+        int gap_steps = 0;
+        for( int s = 0; s <= steps; ++s ) {
+            const double along = std::min( s * step_len, stroke.length );
+            const point pt = route.begin + point( std::lround( along * stroke.east ),
+                                                  std::lround( along * stroke.south ) );
+            const point_abs_omt tile = project_to<coords::omt>( point_abs_ms( pt ) );
+            const bool active = in_urban_footprint( tile, 2 ) &&
+                                dominant_urban_city( tile ) == hub_city;
+            if( active ) {
+                if( !inside ) {
+                    inside = true;
+                    run_start = along;
+                }
+                gap_steps = 0;
+            } else if( inside && ++gap_steps > 6 ) {
+                const double run_end = std::max( run_start, ( s - gap_steps ) * step_len );
+                if( run_end - run_start >= 4.0 * road_span ) {
+                    seg_intervals[idx].emplace_back( run_start, run_end );
+                }
+                inside = false;
+            }
+        }
+        if( inside ) {
+            seg_intervals[idx].emplace_back( run_start, stroke.length );
+        }
+        if( interval_touches_end( graph, seg_intervals, idx, true ) ) {
+            for( const viaduct_seg_link &lk : graph.links_begin[idx] ) {
+                if( lk.aligned && seen.insert( lk.other ).second ) {
+                    queue.push_back( lk.other );
+                }
+            }
+        }
+        if( interval_touches_end( graph, seg_intervals, idx, false ) ) {
+            for( const viaduct_seg_link &lk : graph.links_end[idx] ) {
+                if( lk.aligned && seen.insert( lk.other ).second ) {
+                    queue.push_back( lk.other );
+                }
+            }
         }
     }
-    seg_intervals[idx] = std::move( kept );
+}
+
+void elevate_urban_hub_winners( const viaduct_graph &graph, interval_list &seg_intervals,
+                                std::vector<std::optional<viaduct_chain_rank>> &ranks )
+{
+    const std::size_t n = graph.routes.size();
+    for( std::size_t i = 0; i < n; ++i ) {
+        for( const bool at_beg : {
+                 true, false
+             } ) {
+            const point hub_pt = at_beg ? graph.routes[i].begin : graph.routes[i].end;
+            if( !in_urban_footprint( project_to<coords::omt>( point_abs_ms( hub_pt ) ), 2 ) ) {
+                continue;
+            }
+            const auto &adj = at_beg ? graph.links_begin[i] : graph.links_end[i];
+            for( const viaduct_seg_link &lk : adj ) {
+                if( lk.aligned || lk.other < i ) {
+                    continue;
+                }
+                if( interval_touches_end( graph, seg_intervals, i, at_beg ) ||
+                    interval_touches_end( graph, seg_intervals, lk.other, lk.touches_other_begin ) ) {
+                    continue;
+                }
+                const auto ri = compute_viaduct_chain_rank( graph, i, ranks );
+                const auto rk = compute_viaduct_chain_rank( graph, lk.other, ranks );
+                if( ri >= rk ) {
+                    elevate_aligned_run_in_city( graph, seg_intervals, i, at_beg );
+                } else {
+                    elevate_aligned_run_in_city( graph, seg_intervals, lk.other,
+                                                 lk.touches_other_begin );
+                }
+            }
+        }
+    }
+}
+
+void erase_viaduct_run( const viaduct_graph &graph, interval_list &seg_intervals,
+                        std::size_t seed, bool seed_at_begin )
+{
+    std::vector<std::pair<std::size_t, bool>> queue{ { seed, seed_at_begin } };
+    std::set<std::pair<std::size_t, bool>> seen{ { seed, seed_at_begin } };
+    while( !queue.empty() ) {
+        const auto [idx, at_beg] = queue.back();
+        queue.pop_back();
+        const double len = graph.strokes[idx].length;
+        bool reached_opposite = false;
+        std::vector<std::pair<double, double>> kept;
+        for( const auto &iv : seg_intervals[idx] ) {
+            const bool touches = at_beg ? ( iv.first <= 1.0 ) : ( iv.second >= len - 1.0 );
+            if( touches ) {
+                if( at_beg ? ( iv.second >= len - 1.0 ) : ( iv.first <= 1.0 ) ) {
+                    reached_opposite = true;
+                }
+                continue;
+            }
+            kept.push_back( iv );
+        }
+        seg_intervals[idx] = std::move( kept );
+        if( !reached_opposite ) {
+            continue;
+        }
+        const auto &opp_adj = at_beg ? graph.links_end[idx] : graph.links_begin[idx];
+        for( const viaduct_seg_link &lk : opp_adj ) {
+            if( lk.aligned && seen.emplace( lk.other, lk.touches_other_begin ).second ) {
+                queue.emplace_back( lk.other, lk.touches_other_begin );
+            }
+        }
+    }
 }
 
 void resolve_viaduct_hub_conflicts( const viaduct_graph &graph, interval_list &seg_intervals )
 {
     const std::size_t n = graph.routes.size();
     std::vector<std::optional<viaduct_chain_rank>> ranks( n );
-    const auto touches_end = [&]( std::size_t id, bool at_beg ) {
-        const double len = graph.strokes[id].length;
-        return std::any_of( seg_intervals[id].begin(), seg_intervals[id].end(),
-        [at_beg, len]( const std::pair<double, double> &iv ) {
-            return at_beg ? ( iv.first <= 1.0 ) : ( iv.second >= len - 1.0 );
-        } );
-    };
+    elevate_urban_hub_winners( graph, seg_intervals, ranks );
     std::vector<std::pair<std::size_t, bool>> to_trim;
     for( std::size_t i = 0; i < n; ++i ) {
         for( const bool at_beg : {
                  true, false
              } ) {
-            if( !touches_end( i, at_beg ) ) {
+            if( !interval_touches_end( graph, seg_intervals, i, at_beg ) ) {
                 continue;
             }
             const auto &adj = at_beg ? graph.links_begin[i] : graph.links_end[i];
             for( const viaduct_seg_link &lk : adj ) {
-                if( lk.aligned || !touches_end( lk.other, lk.touches_other_begin ) ) {
+                if( lk.aligned || !interval_touches_end( graph, seg_intervals, lk.other,
+                        lk.touches_other_begin ) ) {
                     continue;
                 }
                 const auto ri = compute_viaduct_chain_rank( graph, i, ranks );
@@ -370,7 +488,9 @@ void resolve_viaduct_hub_conflicts( const viaduct_graph &graph, interval_list &s
         }
     }
     for( const auto &entry : to_trim ) {
-        trim_viaduct_interval_at_end( graph, seg_intervals, entry.first, entry.second );
+        // Ground the losing chain's entire contiguous urban viaduct run so no
+        // abrupt z=1 -> z=0 ramp lands inside adjacent hub arterial junctions.
+        erase_viaduct_run( graph, seg_intervals, entry.first, entry.second );
     }
 }
 
@@ -552,6 +672,31 @@ bool is_viaduct_underpass( const ccb::sim::WorldRuntime *const world, point_abs_
     const oter_id &deck = omb->ter_existing( tripoint_abs_omt( tile, 1 ) );
     return deck && deck->get_type_id() == oter_type_atlas_raised_bridge_deck &&
            raster( tile, 1, 1 ).front() == terrain::land;
+}
+
+bool grounded_controlled_highway_at( const ccb::sim::WorldRuntime *const world, point_abs_omt tile )
+{
+    if( highway_footprint_at( world, tile, true, false, true ) == 0 ) {
+        return false;
+    }
+    const urban_viaduct_registry &reg = get_urban_viaduct_registry();
+    const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), 64 ) * 64;
+    const point tile_center = tile.raw() * road_span + point( SEEX, SEEY );
+    for( int dy = -64; dy <= 64; dy += 64 ) {
+        for( int dx = -64; dx <= 64; dx += 64 ) {
+            const auto found = reg.by_bucket.find( bucket + point( dx, dy ) );
+            if( found == reg.by_bucket.end() ) {
+                continue;
+            }
+            for( const urban_viaduct_entry &entry : found->second ) {
+                if( entry.span.contains( tile_center ) &&
+                    entry.span.ramp_distance( tile_center ) >= 2.0 ) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
 }
 
 } // namespace north_america::transport_detail
