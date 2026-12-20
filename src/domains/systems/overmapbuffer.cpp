@@ -1,3 +1,4 @@
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/overmapbuffer.h"
 
 #include "domains/systems/cata_path.h"
@@ -270,16 +271,9 @@ void overmapbuffer::fix_npcs( overmap &new_overmap )
     }
 }
 
-void overmapbuffer::save()
-{
-    for( auto &omp : overmaps ) {
-        // Note: this may throw io errors from std::ofstream
-        omp.second->save();
-    }
-}
-
 void overmapbuffer::reset()
 {
+    ( void )ccb::domains::savegame::flush_async_saves( world() );
     platform_npc_index_.clear();
     platform_authoritative_missing_npcs_.clear();
     overmaps.clear();
@@ -289,6 +283,7 @@ void overmapbuffer::reset()
 
 void overmapbuffer::clear()
 {
+    ( void )ccb::domains::savegame::flush_async_saves( world() );
     platform_npc_index_.clear();
     platform_authoritative_missing_npcs_.clear();
     overmaps.clear();
@@ -713,7 +708,7 @@ bool overmapbuffer::passable( const tripoint_abs_ms &p )
     return om->passable( offset );
 }
 
-std::shared_ptr<map_data_summary> overmapbuffer::get_omt_summary( const tripoint_abs_omt &p )
+std::shared_ptr<const map_data_summary> overmapbuffer::get_omt_summary( const tripoint_abs_omt &p )
 {
     point_abs_om loc;
     tripoint_om_omt offset;

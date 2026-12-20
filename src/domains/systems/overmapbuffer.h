@@ -68,7 +68,7 @@ class overmapbuffer
          * compared with the position of the overmap.
          */
         overmap &get( const point_abs_om & );
-        void save();
+        void save( bool async_io = false );
         /**
          * Just drop the generated overmaps without resetting
          * the members tracking which specials we've placed.
@@ -393,7 +393,7 @@ class overmapbuffer
             return get_extras( z, pattern ); // filter with pattern
         }
         bool passable( const tripoint_abs_ms &p );
-        std::shared_ptr<map_data_summary> get_omt_summary( const tripoint_abs_omt &p );
+        std::shared_ptr<const map_data_summary> get_omt_summary( const tripoint_abs_omt &p );
         void set_passable( const tripoint_abs_ms &p, bool new_passable );
         void set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24> &new_passable );
         /**

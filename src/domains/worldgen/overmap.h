@@ -47,7 +47,7 @@ class overmap
         static bool guess_has_lake( const ccb::sim::WorldRuntime *rt, const point_abs_om &p,
                                     double noise_threshold, int tile_count );
 
-        void save() const;
+        void save( bool async_io = false ) const;
 
         // Return local OMT of a random matching terrain, or tripoint_om_omt::invalid.
         tripoint_om_omt find_random_omt( const std::pair<std::string, ot_match_type> &target,
@@ -101,7 +101,7 @@ class overmap
 
         // Access cache of map data for agents operating at overmap scale.
         bool passable( const tripoint_om_ms &p );
-        std::shared_ptr<map_data_summary> get_omt_summary( const tripoint_om_omt &p );
+        std::shared_ptr<const map_data_summary> get_omt_summary( const tripoint_om_omt &p ) const;
         void set_passable( const tripoint_om_ms &p, bool new_passable );
         void set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24> &new_passable );
     private:
@@ -293,11 +293,17 @@ class overmap
         // Parse per-player overmap view data.
         void unserialize_view( const cata_path &file_name, std::istream &fin );
         void unserialize_view( const JsonObject &jsobj );
-        // Save data in an opened overmap file
+        // Save data in an opened overmap file.
+        // Read-only contract: serialize_to_string() and serialize_view_to_string() must not
+        // mutate shared overmap/world state when called on parallel-safe overmaps (no NPCs,
+        // no live monster_data in hordes/mongroups).
         void serialize( std::ostream &fout ) const;
+        void serialize_to_string( std::string &out ) const;
         // Save per-player overmap view data.
         void serialize_view( std::ostream &fout ) const;
+        void serialize_view_to_string( std::string &out ) const;
     private:
+        void serialize_view_body( JsonOut &json ) const;
         void generate( const std::vector<const overmap *> &neighbor_overmaps,
                        overmap_special_batch &enabled_specials );
         bool generate_sub( int z );

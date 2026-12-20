@@ -209,6 +209,7 @@ struct map_layer {
     cata::mdarray<std::shared_ptr<map_data_summary>, point_om_omt> map_cache;
     std::vector<om_note> notes;
     std::vector<om_map_extra> extras;
+    bool has_custom_map_data = false; // NOLINT(cata-serialize)
 };
 
 struct om_special_sectors {

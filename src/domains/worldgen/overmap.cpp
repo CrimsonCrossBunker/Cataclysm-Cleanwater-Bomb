@@ -45,6 +45,7 @@ void overmap::init_layers()
         l.explored.fill( false );
         // Verify this isn't copying!
         l.map_cache.fill( default_passable );
+        l.has_custom_map_data = false;
     }
 }
 
@@ -278,17 +279,17 @@ bool overmap::passable( const tripoint_om_ms &p )
     return hordes.entity_at( p ) == nullptr;
 }
 
-std::shared_ptr<map_data_summary> overmap::get_omt_summary( const tripoint_om_omt &p )
+std::shared_ptr<const map_data_summary> overmap::get_omt_summary( const tripoint_om_omt &p ) const
 {
     if( !inbounds( p ) ) {
         return nullptr;
     }
-    std::shared_ptr<map_data_summary> &ptr = layer[p.z() +
+    const std::shared_ptr<map_data_summary> &ptr = layer[p.z() +
         OVERMAP_DEPTH].map_cache[p.xy()];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
-        return std::shared_ptr<map_data_summary>();
+        return std::shared_ptr<const map_data_summary>();
     }
     return ptr;
 }
@@ -313,6 +314,7 @@ void overmap::set_passable( const tripoint_om_ms &p, bool new_passable )
         ptr = std::make_shared<map_data_summary>( ptr->passable );
     }
     ptr->passable[index.y() * 24 + index.x()] = new_passable;
+    layer[index.z() + OVERMAP_DEPTH].has_custom_map_data = true;
 }
 
 // For internal use only, just overwrite the pointer.
@@ -324,6 +326,9 @@ void overmap::set_passable( const tripoint_abs_omt &p,
     std::tie( overmap_coord, omt_coord ) = project_remain<coords::om>( p );
     if( overmap_coord != loc || !inbounds( omt_coord ) ) {
         return;
+    }
+    if( new_passable && !new_passable->placeholder ) {
+        layer[omt_coord.z() + OVERMAP_DEPTH].has_custom_map_data = true;
     }
     layer[omt_coord.z() + OVERMAP_DEPTH].map_cache[omt_coord.xy()] = std::move( new_passable );
 }
@@ -361,6 +366,7 @@ void overmap::set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24
         // Promote to error later.
         return;
     }
+    layer[omt_coord.z() + OVERMAP_DEPTH].has_custom_map_data = true;
     ptr = std::make_shared<map_data_summary>( new_passable );
 }
 

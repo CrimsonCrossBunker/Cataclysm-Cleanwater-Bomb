@@ -516,7 +516,7 @@ void map::on_unload( const tripoint_rel_sm &loc )
         return;
     }
     overmapbuffer &omb = *world()->overmaps();
-    std::shared_ptr<map_data_summary> const_summary = omb.get_omt_summary( omt_abs_origin );
+    std::shared_ptr<const map_data_summary> const_summary = omb.get_omt_summary( omt_abs_origin );
     if( !const_summary ) {
         return;
     }

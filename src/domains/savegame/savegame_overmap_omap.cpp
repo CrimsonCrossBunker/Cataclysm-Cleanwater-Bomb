@@ -363,11 +363,8 @@ static void serialize_array_to_compacted_sequence( JsonOut &json, const MdArray 
     json.end_array();
 }
 
-void overmap::serialize_view( std::ostream &fout ) const
+void overmap::serialize_view_body( JsonOut &json ) const
 {
-    fout << "# version " << savegame_version << std::endl;
-
-    JsonOut json( fout, false );
     json.start_object();
 
     json.member( "visible" );
@@ -376,7 +373,7 @@ void overmap::serialize_view( std::ostream &fout ) const
         json.start_array();
         serialize_enum_array_to_compacted_sequence( json, layer[z].visible );
         json.end_array();
-        fout << std::endl;
+        json.write_raw_newline();
     }
     json.end_array();
 
@@ -386,7 +383,7 @@ void overmap::serialize_view( std::ostream &fout ) const
         json.start_array();
         serialize_array_to_compacted_sequence( json, layer[z].explored );
         json.end_array();
-        fout << std::endl;
+        json.write_raw_newline();
     }
     json.end_array();
 
@@ -402,7 +399,7 @@ void overmap::serialize_view( std::ostream &fout ) const
             json.write( i.dangerous );
             json.write( i.danger_radius );
             json.end_array();
-            fout << std::endl;
+            json.write_raw_newline();
         }
         json.end_array();
     }
@@ -418,11 +415,30 @@ void overmap::serialize_view( std::ostream &fout ) const
             json.write( i.p.y() );
             json.write( i.id );
             json.end_array();
-            fout << std::endl;
+            json.write_raw_newline();
         }
         json.end_array();
     }
     json.end_array();
 
     json.end_object();
+}
+
+void overmap::serialize_view( std::ostream &fout ) const
+{
+    fout << "# version " << savegame_version << '\n';
+
+    JsonOut json( fout, false );
+    serialize_view_body( json );
+}
+
+void overmap::serialize_view_to_string( std::string &out ) const
+{
+    out.reserve( 8192U );
+    out.append( "# version " );
+    out.append( std::to_string( savegame_version ) );
+    out.push_back( '\n' );
+
+    JsonOut json( out, false );
+    serialize_view_body( json );
 }
