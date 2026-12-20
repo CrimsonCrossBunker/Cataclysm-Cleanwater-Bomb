@@ -380,6 +380,10 @@ const urban_viaduct_registry &get_urban_viaduct_registry();
 bool is_viaduct_underpass( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
                            const oter_id &ground );
 bool grounded_controlled_highway_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile );
+bool spans_obb_overlap( const wide_bridge_span &a, const wide_bridge_span &b, double pad = 0.0 );
+bool span_conflicts_viaducts( const urban_viaduct_registry &viaduct_reg,
+                              const wide_bridge_span &span, double pad = 0.0 );
+bool arterial_blocked_by_highway_hub( const ccb::sim::WorldRuntime *world, point_abs_omt tile );
 
 // Water crossings & spans
 bool span_cross_section_wet( point p, double east, double south, double half_width,

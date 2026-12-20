@@ -121,6 +121,7 @@ void attach_local_crossing_roads( const wide_route &route_j, const highway_strok
 bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, point center,
                                  const wide_route &route_j, const highway_stroke &upper,
                                  double half_length, int local_sides, bool is_perim_exit,
+                                 const urban_viaduct_registry &viaduct_reg,
                                  const std::map<point, synthetic_exit_plan> &synthetic_exits,
                                  std::vector<wide_bridge_span> &spans,
                                  std::vector<overpass_span_meta> &meta )
@@ -138,13 +139,19 @@ bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, po
         if( same_axis &&
             std::abs( st - ( existing.low + existing.high ) * 0.5 ) <
             ( existing.high - existing.low ) * 0.5 + half_length + road_span ) {
-            existing.low = std::min( existing.low, st - half_length );
-            existing.high = std::max( existing.high, st + half_length );
-            existing.deck_height = std::max( existing.deck_height,
-                                             surface_elevation( world, point_abs_ms( center ) ) + 5.0 );
+            wide_bridge_span candidate = existing;
+            candidate.low = std::min( candidate.low, st - half_length );
+            candidate.high = std::max( candidate.high, st + half_length );
+            candidate.deck_height = std::max( candidate.deck_height,
+                                              surface_elevation( world, point_abs_ms( center ) ) + 5.0 );
+            recompute_overpass_approaches( world, candidate );
+            if( !route_j.controlled_access &&
+                span_conflicts_viaducts( viaduct_reg, candidate, 2.0 ) ) {
+                return true;
+            }
+            existing = std::move( candidate );
             meta[k].is_perimeter_exit = meta[k].is_perimeter_exit || is_perim_exit;
             meta[k].local_sides |= local_sides;
-            recompute_overpass_approaches( world, existing );
             if( !route_j.controlled_access && !meta[k].b.controlled_access &&
                 synthetic_exits.find( meta[k].center ) == synthetic_exits.end() ) {
                 const double low_end = ( ( meta[k].local_sides & 1 ) != 0 ) ?
@@ -271,7 +278,7 @@ void process_crossing_candidate( const ccb::sim::WorldRuntime *const world, std:
                                  std::abs( upper.east * lower.east + upper.south * lower.south ) ) /
                                std::abs( cross ) + road_span;
     if( merge_existing_overpass_span( world, center, routes[j], upper, half_length, local_sides,
-                                      is_perim_exit, synthetic_exits, spans, meta ) ) {
+                                      is_perim_exit, viaduct_reg, synthetic_exits, spans, meta ) ) {
         return;
     }
     wide_bridge_span span;
@@ -286,6 +293,23 @@ void process_crossing_candidate( const ccb::sim::WorldRuntime *const world, std:
     span.across_high = normal + upper.half_width + highway_shoulder;
     span.deck_height = surface_elevation( world, point_abs_ms( center ) ) + 5;
     recompute_overpass_approaches( world, span );
+    if( !routes[j].controlled_access ) {
+        // Never emit a z=1 road overpass whose deck or ramps collide with an elevated
+        // highway viaduct or another non-collinear overpass on the same z=1 level.
+        if( span_conflicts_viaducts( viaduct_reg, span, 2.0 ) ) {
+            return;
+        }
+        for( std::size_t k = 0; k < spans.size(); ++k ) {
+            if( meta[k].connections_only || meta[k].is_viaduct ) {
+                continue;
+            }
+            const bool collinear = std::abs( spans[k].east * span.east +
+                                             spans[k].south * span.south ) > 0.995;
+            if( !collinear && spans_obb_overlap( span, spans[k], 2.0 ) ) {
+                return;
+            }
+        }
+    }
     attach_local_crossing_roads( routes[j], upper, lower, center, local_sides, synthetic_exits, dry,
                                  routes[i], a, span );
     spans.push_back( std::move( span ) );

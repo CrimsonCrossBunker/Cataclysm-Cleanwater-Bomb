@@ -14,6 +14,7 @@
 
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
+#include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
@@ -302,6 +303,91 @@ void select_perimeter_exits( const ccb::sim::WorldRuntime *const world, bool cit
             ++count;
         }
     }
+}
+
+bool spans_obb_overlap( const wide_bridge_span &a, const wide_bridge_span &b, double pad )
+{
+    struct obb {
+        double cx;
+        double cy;
+        double ux;
+        double uy;
+        double hl;
+        double hw;
+    };
+    const auto to_obb = [pad]( const wide_bridge_span & s ) -> obb {
+        const double lo_s = s.low - ( s.has_low_ramp ? s.low_approach : 0.0 );
+        const double hi_s = s.high + ( s.has_high_ramp ? s.high_approach : 0.0 );
+        const double mid_s = 0.5 * ( lo_s + hi_s );
+        const double mid_a = 0.5 * ( s.across_low + s.across_high );
+        const double cx = mid_s * s.east - mid_a * s.south;
+        const double cy = mid_s * s.south + mid_a * s.east;
+        return { cx, cy, s.east, s.south, 0.5 * ( hi_s - lo_s ) + pad,
+                 0.5 * ( s.across_high - s.across_low ) + pad };
+    };
+    const obb oa = to_obb( a );
+    const obb ob = to_obb( b );
+    const double dx = ob.cx - oa.cx;
+    const double dy = ob.cy - oa.cy;
+    const auto separated = [&]( double ax, double ay ) {
+        const double dist = std::abs( dx * ax + dy * ay );
+        const double ra = oa.hl * std::abs( oa.ux * ax + oa.uy * ay ) +
+                          oa.hw * std::abs( -oa.uy * ax + oa.ux * ay );
+        const double rb = ob.hl * std::abs( ob.ux * ax + ob.uy * ay ) +
+                          ob.hw * std::abs( -ob.uy * ax + ob.ux * ay );
+        return dist >= ra + rb;
+    };
+    return !separated( oa.ux, oa.uy ) && !separated( -oa.uy, oa.ux ) &&
+           !separated( ob.ux, ob.uy ) && !separated( -ob.uy, ob.ux );
+}
+
+bool span_conflicts_viaducts( const urban_viaduct_registry &viaduct_reg,
+                              const wide_bridge_span &span, double pad )
+{
+    const double mid_s = 0.5 * ( span.low + span.high );
+    const point mid_omt = project_to<coords::omt>( point_abs_ms( span.at( mid_s ) ) ).raw();
+    const point bucket = divide_xy_round_to_minus_infinity( mid_omt, 64 ) * 64;
+    for( int dy = -64; dy <= 64; dy += 64 ) {
+        for( int dx = -64; dx <= 64; dx += 64 ) {
+            const auto found = viaduct_reg.by_bucket.find( bucket + point( dx, dy ) );
+            if( found == viaduct_reg.by_bucket.end() ) {
+                continue;
+            }
+            for( const urban_viaduct_entry &entry : found->second ) {
+                if( spans_obb_overlap( span, entry.span, pad ) ) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool arterial_blocked_by_highway_hub( const ccb::sim::WorldRuntime *const world, point_abs_omt tile )
+{
+    if( !grounded_controlled_highway_at( world, tile ) ) {
+        return false;
+    }
+    const urban_viaduct_registry &reg = get_urban_viaduct_registry();
+    const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), 64 ) * 64;
+    const point tc = tile.raw() * road_span + point( SEEX, SEEY );
+    // A bridge carrying an arterial over a grounded highway extends ~200 ms with ramps;
+    // suppress crossing links that would collide on z=1 with a nearby elevated viaduct.
+    constexpr double hub_clear = urban_viaduct_ramp + 5.0 * road_span;
+    for( int dy = -64; dy <= 64; dy += 64 ) {
+        for( int dx = -64; dx <= 64; dx += 64 ) {
+            const auto found = reg.by_bucket.find( bucket + point( dx, dy ) );
+            if( found == reg.by_bucket.end() ) {
+                continue;
+            }
+            for( const urban_viaduct_entry &entry : found->second ) {
+                if( entry.span.contains( tc, hub_clear ) ) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 } // namespace north_america::transport_detail
