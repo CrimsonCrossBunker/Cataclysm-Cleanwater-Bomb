@@ -1,6 +1,7 @@
 #if defined(TILES)
 
 #include "legacy_frontends/sdl/cata_tiles_internal.h"
+#include "session/render_snapshot_types.h"
 
 #include <algorithm>
 #include <chrono>
@@ -158,7 +159,8 @@ effect_handle cata_tiles_effects::start_creature_move_anim( const tripoint_abs_m
     return h;
 }
 
-void cata_tiles_effects::advance_creature_move_anims()
+void cata_tiles_effects::advance_creature_move_anims(
+    const ccb::session::RenderFrameHeader *const hdr )
 {
     if( m_creature_anims.empty() && m_creature_hit_anims.empty() &&
         m_creature_attack_anims.empty() ) {
@@ -177,12 +179,11 @@ void cata_tiles_effects::advance_creature_move_anims()
     }
     constexpr int64_t max_step_ms = 1000 / 15;
     const int64_t dt = std::min( dt_raw, max_step_ms );
-    map &here = get_map();
     auto advance_map = [&]( auto & anim_map ) {
         for( auto it = anim_map.begin(); it != anim_map.end(); ) {
             it->second.progress += it->second.per_ms * static_cast<float>( dt );
             bool erase_this = it->second.progress >= 1.0f;
-            if( !erase_this && !here.inbounds( here.get_bub( it->first ) ) ) {
+            if( !erase_this && hdr != nullptr && !hdr->in_bubble( hdr->bub_pos( it->first ) ) ) {
                 erase_this = true;
             }
             if( erase_this ) {

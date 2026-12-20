@@ -167,6 +167,13 @@ struct tile_render_info {
 
         using subtile_vpart_entry = vehicle_part_sprite;
         std::vector<subtile_vpart_entry> subtile_vparts;
+        uint64_t vpart_vehicle_id = 0;
+        point_rel_ms vpart_mount_pos;
+        bool has_revivable_corpse = false;
+        bool dont_draw_lower_floor = false;
+        bool has_subtile_vehicle = false;
+        int8_t relief_shade = 0;
+        uint8_t ground_snow = 0;
 
         sprite( const lit_level ll, const std::array<bool, 5> &inv )
             : ll( ll ), invisible( inv ) {}
@@ -217,6 +224,9 @@ struct tile_render_info {
             vpart_carried_furn = carried_furn;
             vpart_has_cargo = has_cargo;
             vpart_tint = tint;
+            vpart_vehicle_id = 0;
+            vpart_mount_pos = point_rel_ms::zero;
+            has_subtile_vehicle = false;
             subtile_vparts.clear();
         }
     };
@@ -254,6 +264,25 @@ class draw_points_cache_t
         class row_vec
         {
             public:
+                row_vec() = default;
+                row_vec( const row_vec &other )
+                    : entries_( other.entries_ ), sprite_indices_( other.sprite_indices_ ) {}
+                row_vec( row_vec && ) noexcept = default;
+                row_vec &operator=( row_vec && ) noexcept = default;
+                row_vec &operator=( const row_vec &other ) {
+                    if( this != &other ) {
+                        copy_from( other );
+                    }
+                    return *this;
+                }
+                void copy_from( const row_vec &other ) {
+                    entries_.clear();
+                    entries_.reserve( other.entries_.size() );
+                    for( const tile_render_info &item : other.entries_ ) {
+                        entries_.emplace_back( item );
+                    }
+                    sprite_indices_ = other.sprite_indices_;
+                }
                 template<typename... Args>
                 void emplace_back( Args &&...args ) {
                     entries_.emplace_back( std::forward<Args>( args )... );
@@ -292,6 +321,9 @@ class draw_points_cache_t
                     return entries_.size();
                 }
                 tile_render_info &operator[]( std::size_t index ) {
+                    return entries_[index];
+                }
+                const tile_render_info &operator[]( std::size_t index ) const {
                     return entries_[index];
                 }
                 const std::vector<std::size_t> &sprite_indices() const {
@@ -352,6 +384,21 @@ class draw_points_cache_t
                     const size_t index = static_cast<size_t>( row - row_base );
                     return index < rows.size() && rows[index].size() > 0 ? &rows[index] : nullptr;
                 }
+                const row_vec *find( const int row ) const {
+                    if( !initialized || row < row_base ) {
+                        return nullptr;
+                    }
+                    const size_t index = static_cast<size_t>( row - row_base );
+                    return index < rows.size() && rows[index].size() > 0 ? &rows[index] : nullptr;
+                }
+                void copy_from( const level_rows &other ) {
+                    row_base = other.row_base;
+                    initialized = other.initialized;
+                    rows.resize( other.rows.size() );
+                    for( std::size_t i = 0; i < other.rows.size(); ++i ) {
+                        rows[i].copy_from( other.rows[i] );
+                    }
+                }
                 void soft_clear() {
                     for( row_vec &r : rows ) {
                         r.clear(); // keep capacity
@@ -400,6 +447,15 @@ class draw_points_cache_t
         }
         level_rows &operator[]( const int zlevel ) {
             return levels[zlevel - first_z];
+        }
+        const level_rows &operator[]( const int zlevel ) const {
+            return levels[zlevel - first_z];
+        }
+        void copy_from( const draw_points_cache_t &other ) {
+            first_z = other.first_z;
+            for( int i = 0; i < OVERMAP_LAYERS; ++i ) {
+                levels[i].copy_from( other.levels[i] );
+            }
         }
         void soft_clear() {
             for( level_rows &lr : levels ) {

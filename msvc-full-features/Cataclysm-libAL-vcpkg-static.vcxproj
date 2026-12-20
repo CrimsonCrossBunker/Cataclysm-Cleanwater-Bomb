@@ -963,6 +963,7 @@
     <ClInclude Include="..\src\sim\session\save_writer_port.h" />
     <ClInclude Include="..\src\sim\session\session_domain_ops.h" />
     <ClInclude Include="..\src\sim\session\sim_session.h" />
+    <ClInclude Include="..\src\sim\session\sim_ui_marshal_port.h" />
     <ClInclude Include="..\src\sim\session\viewport_presentation_port.h" />
     <ClInclude Include="..\src\sim\stats\modifier_stack.h" />
     <ClInclude Include="..\src\sim\vehicles\vehicle_ops.h" />
@@ -2296,6 +2297,7 @@
     <ClCompile Include="..\src\sim\session\legacy_runtime_bridge.cpp" />
     <ClCompile Include="..\src\sim\session\save_writer_port.cpp" />
     <ClCompile Include="..\src\sim\session\sim_session.cpp" />
+    <ClCompile Include="..\src\sim\session\sim_ui_marshal_port.cpp" />
     <ClCompile Include="..\src\sim\session\viewport_presentation_port.cpp" />
     <ClCompile Include="..\src\sim\session\viewport_presentation_port_audio.cpp" />
     <ClCompile Include="..\src\sim\stats\modifier_stack.cpp" />

@@ -22,6 +22,7 @@
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/sdl/shockwave.h"
@@ -47,11 +48,12 @@ void cata_tiles_effects::advance_highlights()
     if( dt <= 0 ) {
         return;
     }
-    map &here = get_map();
     for( auto it = m_highlights.begin(); it != m_highlights.end(); ) {
         it->life_ms -= static_cast<float>( dt );
         bool erase_this = it->life_ms <= 0.0f;
-        if( !erase_this && !here.inbounds( it->pos ) ) {
+        if( !erase_this && ( it->pos.x() < 0 || it->pos.x() >= MAPSIZE_X ||
+                             it->pos.y() < 0 || it->pos.y() >= MAPSIZE_Y ||
+                             it->pos.z() < -OVERMAP_DEPTH || it->pos.z() > OVERMAP_HEIGHT ) ) {
             erase_this = true;
         }
         if( erase_this ) {
@@ -382,24 +384,31 @@ void cata_tiles_effects::void_bullet_anim()
 
 void cata_tiles::draw_hit_frame()
 {
+    if( active_snapshot_ == nullptr ) {
+        return;
+    }
     const std::string hit_overlay = "animation_hit";
     for( const hit_animation &hit : hit_animations ) {
-        const shared_ptr_fast<Creature> creature = hit.creature_ptr.lock();
-        if( !creature ) {
+        const std::optional<tripoint_bub_ms> live_pos =
+            active_snapshot_->find_creature_pos_by_id( hit.creature_stable_id );
+        const tripoint_bub_ms draw_pos =
+            live_pos ? *live_pos : active_snapshot_->header.bub_pos( hit.fallback_abs_pos );
+        if( !active_snapshot_->header.in_bubble( draw_pos ) ) {
             continue;
         }
-        draw_from_id_string( hit_overlay, creature->pos_bub(), 0, 0, lit_level::LIT, false );
+        draw_from_id_string( hit_overlay, draw_pos, 0, 0, lit_level::LIT, false );
     }
 }
 
 void cata_tiles::draw_line()
 {
-    map &here = get_map();
     if( line_trajectory.empty() ) {
         return;
     }
     static std::string line_overlay = "animation_line";
-    if( !is_target_line || get_player_view().sees( here, line_pos ) ) {
+    const bool line_visible = !is_target_line ||
+                              ( active_snapshot_ != nullptr && active_snapshot_->header.line_pos_seen );
+    if( line_visible ) {
         for( auto it = line_trajectory.begin(); it != line_trajectory.end() - 1; ++it ) {
             draw_from_id_string( line_overlay, *it, 0, 0, lit_level::LIT, false );
         }
@@ -441,8 +450,11 @@ void cata_tiles::draw_weather_frame()
 
 void cata_tiles::draw_sct_frame( std::multimap<point, formatted_text> &overlay_strings )
 {
+    if( active_snapshot_ == nullptr ) {
+        return;
+    }
     const bool use_font = get_option<bool>( "ANIMATION_SCT_USE_FONT" );
-    const tripoint_bub_ms player_pos = get_player_character().pos_bub();
+    const tripoint_bub_ms player_pos = active_snapshot_->header.observer_pos;
 
     for( const scrollingcombattext::cSCT &sct : SCT.vSCT ) {
         const point iD( sct.getPosX(), sct.getPosY() );
@@ -477,7 +489,10 @@ void cata_tiles::draw_sct_frame( std::multimap<point, formatted_text> &overlay_s
 
 void cata_tiles::draw_zones_frame()
 {
-    const tripoint_bub_ms player_pos = get_player_character().pos_bub();
+    if( active_snapshot_ == nullptr ) {
+        return;
+    }
+    const tripoint_bub_ms player_pos = active_snapshot_->header.observer_pos;
     for( int iY = zone_start.y(); iY <= zone_end.y(); ++iY ) {
         for( int iX = zone_start.x(); iX <= zone_end.x(); ++iX ) {
             draw_from_id_string( "highlight", TILE_CATEGORY::NONE, empty_string,

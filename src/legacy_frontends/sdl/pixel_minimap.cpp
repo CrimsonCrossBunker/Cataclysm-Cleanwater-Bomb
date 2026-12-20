@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "avatar.h"
 #include "domains/character/character.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
@@ -101,22 +102,30 @@ SDL_Color lit_minimap_color( const map &here, const tripoint_bub_ms &p,
     return adjust_color_brightness( color, brightness );
 }
 
-SDL_Color get_critter_color( Creature *critter, int flicker, int mixture )
+ccb::session::Rgba8 sdl_to_rgba8( const SDL_Color &c ) noexcept
 {
-    SDL_Color result = curses_color_to_SDL( critter->symbol_color() );
+    return ccb::session::Rgba8{ c.r, c.g, c.b, c.a };
+}
 
-    if( const monster *m = dynamic_cast<monster *>( critter ) ) {
-        // faction status (attacking or tracking) determines if red highlights get applied to creature
-        const monster_attitude matt = m->attitude( &get_player_character() );
+SDL_Color rgba8_to_sdl( const ccb::session::Rgba8 &c ) noexcept
+{
+    return SDL_Color{ c.r, c.g, c.b, c.a };
+}
 
-        if( ( MATT_ATTACK == matt || MATT_FOLLOW == matt ) &&
-            !m->has_flag( mon_flag_APPEARS_NEUTRAL ) ) {
-            const SDL_Color red_pixel = SDL_Color{ 0xFF, 0x0, 0x0, 0xFF };
-            result = adjust_color_brightness( mix_colors( result, red_pixel, mixture ), flicker );
-        }
+bool is_hostile_beacon_critter( const Creature &critter, const avatar &you )
+{
+    if( const monster *const m = dynamic_cast<const monster *>( &critter ) ) {
+        const monster_attitude matt = m->attitude( &you );
+        return ( MATT_ATTACK == matt || MATT_FOLLOW == matt ) &&
+               !m->has_flag( mon_flag_APPEARS_NEUTRAL );
     }
+    return false;
+}
 
-    return result;
+std::uint64_t hash_combine_u64( std::uint64_t h, const std::uint64_t v ) noexcept
+{
+    h ^= v + 0x9e3779b97f4a7c15ULL + ( h << 6 ) + ( h >> 2 );
+    return h;
 }
 
 void compute_beacon_pulse( const int indicator_length, int &flicker, int &mixture )
@@ -136,6 +145,108 @@ void compute_beacon_pulse( const int indicator_length, int &flicker, int &mixtur
 }
 
 } // namespace
+
+std::shared_ptr<const ccb::session::RenderMinimapSnapshot> capture_minimap_snapshot(
+    const map &here, const avatar &you, const creature_tracker &creatures,
+    const tripoint_bub_ms &center, const int brightness,
+    std::uint64_t &cached_tile_key,
+    std::shared_ptr<const ccb::session::RenderMinimapSnapshot> &cached_snap )
+{
+    const level_cache &access_cache = here.access_cache( center.z() );
+    const bool nv_goggle = ccb::domains::character::get_vision_modes( you )[NV_GOGGLES];
+    const tripoint_abs_ms abs_origin = here.get_abs( tripoint_bub_ms::zero );
+    std::uint64_t tile_key = 0x517cc1b727220a95ULL;
+    tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( center.x() ) );
+    tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( center.y() ) );
+    tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( center.z() ) );
+    tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( abs_origin.x() ) );
+    tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( abs_origin.y() ) );
+    tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( to_turn<int>( calendar::turn ) ) );
+    tile_key = hash_combine_u64( tile_key, access_cache.lightmap_generation );
+    tile_key = hash_combine_u64( tile_key, access_cache.visibility_generation );
+    tile_key = hash_combine_u64( tile_key, here.seen_generation() );
+    tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( brightness ) );
+    tile_key = hash_combine_u64( tile_key, nv_goggle ? 1ULL : 0ULL );
+    tile_key = hash_combine_u64( tile_key,
+                                 static_cast<std::uint64_t>( season_of_year( calendar::turn ) ) );
+
+    const point_rel_ms start( center.x() - total_tiles_count.x / 2,
+                              center.y() - total_tiles_count.y / 2 );
+    std::vector<ccb::session::RenderMinimapBeacon> beacons;
+    for( int y = 0; y < total_tiles_count.y; ++y ) {
+        for( int x = 0; x < total_tiles_count.x; ++x ) {
+            const tripoint_bub_ms p = start + tripoint_bub_ms( x, y, center.z() );
+            if( !here.inbounds( p ) ) {
+                continue;
+            }
+            const lit_level lighting = access_cache.visibility_cache[p.x()][p.y()];
+            if( lighting == lit_level::DARK || lighting == lit_level::BLANK ) {
+                continue;
+            }
+            const Creature *const critter = creatures.creature_at( p, true );
+            if( critter == nullptr || !you.sees( here, *critter ) ) {
+                continue;
+            }
+            ccb::session::RenderMinimapBeacon b;
+            b.grid_x = static_cast<std::uint16_t>( x );
+            b.grid_y = static_cast<std::uint16_t>( y );
+            b.base_color = sdl_to_rgba8( curses_color_to_SDL( critter->symbol_color() ) );
+            b.hostile_pulse = is_hostile_beacon_critter( *critter, you );
+            beacons.push_back( b );
+        }
+    }
+
+    const bool tiles_fresh = cached_snap && cached_tile_key == tile_key;
+    if( tiles_fresh && cached_snap->beacons.size() == beacons.size() ) {
+        bool same_beacons = true;
+        for( std::size_t i = 0; i < beacons.size(); ++i ) {
+            const auto &a = cached_snap->beacons[i];
+            const auto &b = beacons[i];
+            if( a.grid_x != b.grid_x || a.grid_y != b.grid_y ||
+                a.base_color != b.base_color || a.hostile_pulse != b.hostile_pulse ) {
+                same_beacons = false;
+                break;
+            }
+        }
+        if( same_beacons ) {
+            return cached_snap;
+        }
+    }
+
+    auto snap = std::make_shared<ccb::session::RenderMinimapSnapshot>();
+    snap->center = center;
+    snap->grid_width = total_tiles_count.x;
+    snap->grid_height = total_tiles_count.y;
+    snap->cache_key = tile_key;
+    if( tiles_fresh ) {
+        snap->tiles = cached_snap->tiles;
+    } else {
+        snap->tiles.reserve( 2048 );
+        for( int y = 0; y < total_tiles_count.y; ++y ) {
+            for( int x = 0; x < total_tiles_count.x; ++x ) {
+                const tripoint_bub_ms p = start + tripoint_bub_ms( x, y, center.z() );
+                if( !here.inbounds( p ) ) {
+                    continue;
+                }
+                const lit_level lighting = access_cache.visibility_cache[p.x()][p.y()];
+                if( lighting == lit_level::DARK || lighting == lit_level::BLANK ) {
+                    continue;
+                }
+                const SDL_Color color = lit_minimap_color(
+                                            here, p, lighting, nv_goggle, brightness );
+                snap->tiles.push_back( ccb::session::RenderMinimapTile{
+                    static_cast<std::uint16_t>( x ),
+                    static_cast<std::uint16_t>( y ),
+                    sdl_to_rgba8( color )
+                } );
+            }
+        }
+    }
+    snap->beacons = std::move( beacons );
+    cached_tile_key = tile_key;
+    cached_snap = snap;
+    return snap;
+}
 
 pixel_minimap::pixel_minimap( const SDL_Renderer_Ptr &renderer,
                               const GeometryRenderer_Ptr &/* geometry */ ) :
@@ -198,28 +309,20 @@ void pixel_minimap::reset()
     beacons_.clear();
 }
 
-void pixel_minimap::collect_minimap_geometry( const tripoint_bub_ms &center,
-        const SDL_Rect &effective_clip, const SDL_Color &bg_color )
+void pixel_minimap::collect_minimap_geometry_from_snapshot(
+    const ccb::session::RenderMinimapSnapshot &snap,
+    const SDL_Rect &effective_clip, const SDL_Color &bg_color )
 {
     const int clip_left = effective_clip.x;
     const int clip_top = effective_clip.y;
     const int clip_right = effective_clip.x + effective_clip.w;
     const int clip_bottom = effective_clip.y + effective_clip.h;
 
-    const map &here = get_map();
-    const level_cache &access_cache = here.access_cache( center.z() );
-    const bool nv_goggle = ccb::domains::character::get_vision_modes(
-                               get_player_character() )[NV_GOGGLES];
-    const viewer &player_view = get_player_view();
-    creature_tracker &creatures = get_creature_tracker();
-
     const int indicator_length = settings.beacon_blink_interval * 200;
     int flicker = 100;
     int mixture = 0;
     compute_beacon_pulse( indicator_length, flicker, mixture );
 
-    const point_rel_ms start( center.x() - total_tiles_count.x / 2,
-                              center.y() - total_tiles_count.y / 2 );
     const point tile_size = projector->get_tile_size();
     const int native_beacon_w = std::max( tile_size.x * settings.beacon_size / 2, 2 );
     const int native_beacon_h = std::max( tile_size.y * settings.beacon_size / 2, 2 );
@@ -227,69 +330,66 @@ void pixel_minimap::collect_minimap_geometry( const tripoint_bub_ms &center,
         std::max( static_cast<int>( std::lround( native_beacon_w * transform_.scale_x ) ), 1 ),
         std::max( static_cast<int>( std::lround( native_beacon_h * transform_.scale_y ) ), 1 ) );
 
-    for( int y = 0; y < total_tiles_count.y; ++y ) {
-        for( int x = 0; x < total_tiles_count.x; ++x ) {
-            const tripoint_bub_ms p = start + tripoint_bub_ms( x, y, center.z() );
-            if( !here.inbounds( p ) ) {
-                // p might be out-of-bounds when peeking at submap boundary.
-                continue;
+    for( const ccb::session::RenderMinimapTile &tile : snap.tiles ) {
+        const point native_pos = projector->get_tile_pos(
+                                     { static_cast<int>( tile.grid_x ), static_cast<int>( tile.grid_y ) },
+                                     total_tiles_count );
+        const point screen_pos(
+            snap_to_pixel( transform_.origin_x, transform_.scale_x, native_pos.x ),
+            snap_to_pixel( transform_.origin_y, transform_.scale_y, native_pos.y ) );
+        const point screen_end(
+            snap_to_pixel( transform_.origin_x, transform_.scale_x,
+                           native_pos.x + pixel_size.x ),
+            snap_to_pixel( transform_.origin_y, transform_.scale_y,
+                           native_pos.y + pixel_size.y ) );
+        const point quad_size( std::max( screen_end.x - screen_pos.x, 1 ),
+                               std::max( screen_end.y - screen_pos.y, 1 ) );
+        if( screen_pos.x + quad_size.x > clip_left && screen_pos.x < clip_right &&
+            screen_pos.y + quad_size.y > clip_top && screen_pos.y < clip_bottom ) {
+            const SDL_Color color = rgba8_to_sdl( tile.color );
+            if( color != bg_color ) {
+                geometry_batch_.append_quad( static_cast<float>( screen_pos.x ),
+                                             static_cast<float>( screen_pos.y ),
+                                             static_cast<float>( quad_size.x ),
+                                             static_cast<float>( quad_size.y ),
+                                             to_fcolor( color ) );
             }
-            const lit_level lighting = access_cache.visibility_cache[p.x()][p.y()];
-            if( lighting == lit_level::DARK || lighting == lit_level::BLANK ) {
-                continue;
-            }
+        }
+    }
 
-            const point native_pos = projector->get_tile_pos( { x, y }, total_tiles_count );
-            const point screen_pos(
-                snap_to_pixel( transform_.origin_x, transform_.scale_x, native_pos.x ),
-                snap_to_pixel( transform_.origin_y, transform_.scale_y, native_pos.y ) );
-            const point screen_end(
-                snap_to_pixel( transform_.origin_x, transform_.scale_x,
-                               native_pos.x + pixel_size.x ),
-                snap_to_pixel( transform_.origin_y, transform_.scale_y,
-                               native_pos.y + pixel_size.y ) );
-            const point quad_size( std::max( screen_end.x - screen_pos.x, 1 ),
-                                   std::max( screen_end.y - screen_pos.y, 1 ) );
-
-            if( screen_pos.x + quad_size.x > clip_left && screen_pos.x < clip_right &&
-                screen_pos.y + quad_size.y > clip_top && screen_pos.y < clip_bottom ) {
-                const SDL_Color color = lit_minimap_color(
-                                            here, p, lighting, nv_goggle, settings.brightness );
-                if( color != bg_color ) {
-                    geometry_batch_.append_quad( static_cast<float>( screen_pos.x ),
-                                                 static_cast<float>( screen_pos.y ),
-                                                 static_cast<float>( quad_size.x ),
-                                                 static_cast<float>( quad_size.y ),
-                                                 to_fcolor( color ) );
-                }
+    for( const ccb::session::RenderMinimapBeacon &b : snap.beacons ) {
+        if( indicator_length > 0 ) {
+            has_blinking_beacons_ = true;
+        }
+        const point native_pos = projector->get_tile_pos(
+                                     { static_cast<int>( b.grid_x ), static_cast<int>( b.grid_y ) },
+                                     total_tiles_count );
+        const point screen_pos(
+            snap_to_pixel( transform_.origin_x, transform_.scale_x, native_pos.x ),
+            snap_to_pixel( transform_.origin_y, transform_.scale_y, native_pos.y ) );
+        if( screen_pos.x + scaled_beacon_size.x >= clip_left &&
+            screen_pos.x - scaled_beacon_size.x < clip_right &&
+            screen_pos.y + scaled_beacon_size.y >= clip_top &&
+            screen_pos.y - scaled_beacon_size.y < clip_bottom ) {
+            const SDL_Rect critter_rect{
+                screen_pos.x, screen_pos.y, scaled_beacon_size.x, scaled_beacon_size.y
+            };
+            SDL_Color critter_color = rgba8_to_sdl( b.base_color );
+            if( b.hostile_pulse ) {
+                const SDL_Color red_pixel = SDL_Color{ 0xFF, 0x0, 0x0, 0xFF };
+                critter_color = adjust_color_brightness(
+                                    mix_colors( critter_color, red_pixel, mixture ), flicker );
             }
-
-            Creature *critter = creatures.creature_at( p, true );
-            if( critter == nullptr || !player_view.sees( here, *critter ) ) {
-                continue;
-            }
-            if( indicator_length > 0 ) {
-                has_blinking_beacons_ = true;
-            }
-            if( screen_pos.x + scaled_beacon_size.x >= clip_left &&
-                screen_pos.x - scaled_beacon_size.x < clip_right &&
-                screen_pos.y + scaled_beacon_size.y >= clip_top &&
-                screen_pos.y - scaled_beacon_size.y < clip_bottom ) {
-                const SDL_Rect critter_rect{
-                    screen_pos.x, screen_pos.y, scaled_beacon_size.x, scaled_beacon_size.y
-                };
-                const SDL_Color critter_color = get_critter_color( critter, flicker, mixture );
-                beacons_.push_back( beacon{ critter_rect, critter_color } );
-            }
+            beacons_.push_back( beacon{ critter_rect, critter_color } );
         }
     }
 }
 
-// The main call for drawing the pixel minimap to the screen
-void pixel_minimap::draw( const SDL_Rect &screen_rect, const tripoint_bub_ms &center,
-                          const bool force_scale_to_fit )
+void pixel_minimap::draw_from_snapshot( const SDL_Rect &screen_rect,
+                                        const ccb::session::RenderMinimapSnapshot &snap,
+                                        const bool force_scale_to_fit )
 {
-    if( !g || !renderer || screen_rect.w <= 0 || screen_rect.h <= 0 ) {
+    if( !renderer || screen_rect.w <= 0 || screen_rect.h <= 0 ) {
         return;
     }
 
@@ -341,7 +441,7 @@ void pixel_minimap::draw( const SDL_Rect &screen_rect, const tripoint_bub_ms &ce
                                  static_cast<float>( transform_.dest_rect.h ),
                                  to_fcolor( bg_color ) );
 
-    collect_minimap_geometry( center, effective_clip, bg_color );
+    collect_minimap_geometry_from_snapshot( snap, effective_clip, bg_color );
 
     for( const beacon &b : beacons_ ) {
         append_beacon( geometry_batch_, b.rect, b.color, 3 );
@@ -366,6 +466,23 @@ void pixel_minimap::draw( const SDL_Rect &screen_rect, const tripoint_bub_ms &ce
         SetRenderDrawBlendMode( renderer, desired_blend );
     }
     render_quad_batch( renderer, geometry_batch_ );
+}
+
+// Legacy single-threaded fallback (captures snapshot then renders from it)
+void pixel_minimap::draw( const SDL_Rect &screen_rect, const tripoint_bub_ms &center,
+                          const bool force_scale_to_fit )
+{
+    if( !g || !renderer || screen_rect.w <= 0 || screen_rect.h <= 0 ) {
+        return;
+    }
+    std::uint64_t tmp_key = 0;
+    std::shared_ptr<const ccb::session::RenderMinimapSnapshot> tmp_snap;
+    const auto snap = capture_minimap_snapshot(
+                          get_map(), get_avatar(), get_creature_tracker(),
+                          center, settings.brightness, tmp_key, tmp_snap );
+    if( snap ) {
+        draw_from_snapshot( screen_rect, *snap, force_scale_to_fit );
+    }
 }
 
 std::unique_ptr<pixel_minimap_projector> pixel_minimap::create_projector(

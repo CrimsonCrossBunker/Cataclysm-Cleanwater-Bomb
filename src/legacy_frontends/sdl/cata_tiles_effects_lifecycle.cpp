@@ -228,7 +228,9 @@ void cata_tiles_effects::advance_explosion_lights()
     for( auto it = m_explosion_lights.begin(); it != m_explosion_lights.end(); ) {
         it->progress += it->per_ms * static_cast<float>( dt );
         bool erase_this = it->progress >= it->end_progress;
-        if( !erase_this && !get_map().inbounds( it->center ) ) {
+        if( !erase_this && ( it->center.x() < 0 || it->center.x() >= MAPSIZE_X ||
+                             it->center.y() < 0 || it->center.y() >= MAPSIZE_Y ||
+                             it->center.z() < -OVERMAP_DEPTH || it->center.z() > OVERMAP_HEIGHT ) ) {
             erase_this = true;
         }
         if( erase_this ) {
@@ -338,17 +340,19 @@ void cata_tiles_effects::init_draw_bullets( const std::vector<tripoint_bub_ms> &
     bul_rotation.insert( bul_rotation.end(), rotations.begin(), rotations.end() );
 }
 
-void cata_tiles_effects::init_draw_hit( const Creature &critter, float damage_fraction,
-                                const point &dir_tiles, bool dead )
+void cata_tiles_effects::init_draw_hit( const std::uint64_t creature_stable_id,
+                                        const tripoint_abs_ms &abs_pos, const float damage_fraction,
+                                        const point &dir_tiles, const bool dead,
+                                        const bool is_avatar )
 {
     hit_animation hit;
     hit.timestamp_ms = ccb::frame_clock::now_ms();
-    hit.creature_ptr = g->shared_from( critter );
+    hit.creature_stable_id = creature_stable_id;
+    hit.fallback_abs_pos = abs_pos;
     do_draw_hit = true;
     hit_animations.push_front( hit );
     if( !dead ) {
-        start_creature_hit_anim( critter.pos_abs(), damage_fraction, dir_tiles,
-                                 &critter == &get_avatar() );
+        start_creature_hit_anim( abs_pos, damage_fraction, dir_tiles, is_avatar );
     }
 }
 
@@ -534,12 +538,13 @@ void cata_tiles_effects::advance_sct()
         return;
     }
     const float dt_s = static_cast<float>( dt ) / 1000.0f;
-    map &here = get_map();
     for( auto it = m_sct_effects.begin(); it != m_sct_effects.end(); ) {
         it->elapsed_ms += static_cast<float>( dt );
         it->screen_y_offset -= it->rise_speed_px_per_s * dt_s;
         bool erase_this = it->elapsed_ms >= it->duration_ms;
-        if( !erase_this && !here.inbounds( it->pos ) ) {
+        if( !erase_this && ( it->pos.x() < 0 || it->pos.x() >= MAPSIZE_X ||
+                             it->pos.y() < 0 || it->pos.y() >= MAPSIZE_Y ||
+                             it->pos.z() < -OVERMAP_DEPTH || it->pos.z() > OVERMAP_HEIGHT ) ) {
             erase_this = true;
         }
         if( erase_this ) {
@@ -651,18 +656,19 @@ void cata_tiles_effects::cancel_effect( effect_handle h )
 
 bool cata_tiles_effects::any_tile_in_bubble( const std::vector<tripoint_bub_ms> &tiles ) const
 {
-    map &here = get_map();
     for( const tripoint_bub_ms &t : tiles ) {
-        if( here.inbounds( t ) ) {
+        if( t.x() >= 0 && t.x() < MAPSIZE_X && t.y() >= 0 && t.y() < MAPSIZE_Y &&
+            t.z() >= -OVERMAP_DEPTH && t.z() <= OVERMAP_HEIGHT ) {
             return true;
         }
     }
     return false;
 }
 
-void cata_tiles_effects::advance_all_transient_effects()
+void cata_tiles_effects::advance_all_transient_effects(
+    const ccb::session::RenderFrameHeader *const hdr )
 {
-    advance_creature_move_anims();
+    advance_creature_move_anims( hdr );
     advance_explosion_lights();
     advance_bullet_anims();
     advance_sct();

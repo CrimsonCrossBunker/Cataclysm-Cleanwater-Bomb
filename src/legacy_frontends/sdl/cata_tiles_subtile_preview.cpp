@@ -185,7 +185,7 @@ std::optional<point_rel_ms> cata_tiles::vehicle_preview_click_delta(
     if( !bounds.contains( coord_px ) ) {
         return std::nullopt;
     }
-    const int saved_zoom = g->get_zoom();
+    const int saved_zoom = current_draw_scale_;
     on_out_of_scope restore_scale( [this, saved_zoom]() {
         set_draw_scale( saved_zoom );
     } );

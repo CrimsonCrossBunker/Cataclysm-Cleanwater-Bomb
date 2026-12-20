@@ -5,6 +5,7 @@
 // IWYU pragma: private, include "legacy_frontends/sdl/cata_tiles.h"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -27,15 +28,59 @@
 #include "legacy_frontends/sdl/smooth_lighting.h"
 #include "legacy_frontends/sdl/tile_preparation.h"
 #include "legacy_frontends/sdl/view_snapshot.h"
+#include "session/render_snapshot_types.h"
 
 class sprite_command_frame;
 class tile_lookup_frame;
 enum class lit_level : uint8_t;
 struct sprite_screen_bounds;
+struct render_world_snapshot;
+struct render_world_snapshot_producer;
 struct tile_layer_view;
 struct tile_render_info;
 struct tile_tint;
 struct tint_sprite_record;
+
+struct render_viewport_seqlock {
+    struct payload {
+        ccb::session::RenderViewportGeometry geom;
+        half_open_rectangle<point> max_tile_extent;
+        int zlevel_height = 0;
+        int posx = 0;
+        int posy = 0;
+        bool smooth_lighting_available = false;
+        bool has_shadow_tile = false;
+        bool valid = false;
+    };
+
+    std::atomic<std::uint64_t> seq{ 0 };
+    payload data{};
+
+    void publish( const payload &next ) noexcept {
+        const std::uint64_t s = seq.load( std::memory_order_relaxed );
+        seq.store( s + 1, std::memory_order_relaxed );
+        std::atomic_thread_fence( std::memory_order_release );
+        data = next;
+        std::atomic_thread_fence( std::memory_order_release );
+        seq.store( s + 2, std::memory_order_release );
+    }
+
+    payload load() const noexcept {
+        payload copy{};
+        for( ;; ) {
+            const std::uint64_t s1 = seq.load( std::memory_order_acquire );
+            if( ( s1 & 1ULL ) != 0 ) {
+                continue;
+            }
+            copy = data;
+            std::atomic_thread_fence( std::memory_order_acquire );
+            const std::uint64_t s2 = seq.load( std::memory_order_relaxed );
+            if( s1 == s2 ) {
+                return copy;
+            }
+        }
+    }
+};
 
 struct cata_tiles_render_state {
     // Variant pass is process-lifetime, owned alongside the renderer.
@@ -46,18 +91,27 @@ struct cata_tiles_render_state {
     tile_lookup_frame *lookup_frame_ = nullptr;
     // Synchronous preparation boundary; owns buffers/workers, never world data.
     std::unique_ptr<tile_preparation::frame> preparation_;
+    // Wait-free triple-buffered snapshot producer & active reader view for the draw pass.
+    std::unique_ptr<render_world_snapshot_producer> snapshot_producer_;
+    const render_world_snapshot *active_snapshot_ = nullptr;
+    render_viewport_seqlock viewport_geom_;
+    std::atomic<bool> external_draw_cache_dirty_{ true };
+
     // View-local working buffers; the map only supplies a change revision.
     map_view_cache_state draw_cache_state_;
     view_snapshot draw_points_cache_;
     // Terrain-only snapshots for visible wall faces above the observer.
     // Kept separate so no upper-level furniture/item/creature layers run.
     draw_points_cache_t upper_wall_points_;
+    std::shared_ptr<const draw_points_cache_t> upper_wall_points_shared_;
     point_rel_ms prev_top_left_;
     point_rel_ms prev_bottom_right_;
     point prev_o_;
     bool prev_underwater_ = false;
     std::multimap<point, formatted_text> overlay_strings_cache_;
     color_block_overlay_container color_blocks_cache_;
+    std::shared_ptr<const std::multimap<point, formatted_text>> overlay_strings_shared_;
+    std::shared_ptr<const color_block_overlay_container> color_blocks_shared_;
     // Platform-owned sprite descriptors are populated during mod loading.
     // Keep the bound descriptor revision alongside the renderer revisions so
     // a cached atlas cannot outlive a descriptor change.
@@ -67,6 +121,7 @@ struct cata_tiles_render_state {
     // height is tile_width / 2 while tile_height is the default sprite height).
     int tile_height = 0;
     int tile_width = 0;
+    int current_draw_scale_ = 16;
     // The scaled maximum extent of loaded sprites.
     half_open_rectangle<point> max_tile_extent;
     int zlevel_height = 0;
@@ -100,10 +155,6 @@ struct cata_tiles_render_state {
     float pending_part_scale_x_ = 1.0f;
     float pending_part_scale_y_ = 1.0f;
     std::optional<SDL_Color> pending_gray_overlay_ = std::nullopt;
-
-    // Per-draw creature caches rebuilt once per draw() from g->all_creatures().
-    std::unordered_set<tripoint_bub_ms> m_creature_positions;
-    std::unordered_set<point_bub_ms> m_creature_columns;
 
     // Gliding critters deferred until after the z-level row loop.
     struct deferred_glide_critter {

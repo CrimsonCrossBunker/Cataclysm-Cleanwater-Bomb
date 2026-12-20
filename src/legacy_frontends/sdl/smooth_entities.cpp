@@ -71,7 +71,8 @@ point offset_tiles_to_px( const double ex, const double ey, const int tile_w,
 point advance_actor_track(
     std::unordered_map<std::uintptr_t, smooth_actor_track> &tracks,
     const std::uintptr_t key, const tripoint_abs_ms &target_abs,
-    const double snap_dist_tiles, const bool lock_to_camera )
+    const double snap_dist_tiles, const bool lock_to_camera,
+    const std::optional<tripoint_abs_ms> &prev_abs = std::nullopt )
 {
     if( !smooth_entities_enabled() || key == 0 ||
         g_entities.tile_w <= 0 || g_entities.tile_h <= 0 ) {
@@ -84,7 +85,21 @@ point advance_actor_track(
     const double tx = static_cast<double>( target_abs.x() );
     const double ty = static_cast<double>( target_abs.y() );
     const bool first_seen = track.last_frame_id == 0;
-    const bool need_snap = first_seen || target_abs.z() != track.last_z ||
+    if( first_seen && prev_abs && *prev_abs != target_abs && prev_abs->z() == target_abs.z() ) {
+        const double px = static_cast<double>( prev_abs->x() );
+        const double py = static_cast<double>( prev_abs->y() );
+        if( std::hypot( tx - px, ty - py ) <= snap_dist_tiles ) {
+            track.cur_x = px;
+            track.cur_y = py;
+            track.last_z = prev_abs->z();
+        } else {
+            track.cur_x = tx;
+            track.cur_y = ty;
+            track.last_z = target_abs.z();
+        }
+    }
+    const bool need_snap = ( first_seen && ( !prev_abs || *prev_abs == target_abs ) ) ||
+                           target_abs.z() != track.last_z ||
                            std::hypot( tx - track.cur_x, ty - track.cur_y ) > snap_dist_tiles;
     track.last_frame_id = g_entities.frame_id;
     track.last_seen_ms = g_entities.now_ms;
@@ -187,6 +202,15 @@ point smooth_creature_offset_px(
                g_entities.creatures, key, target_abs, 8.0, is_camera_target );
 }
 
+point smooth_creature_offset_px_snapshot(
+    const std::uint64_t stable_id, const tripoint_abs_ms &prev_abs,
+    const tripoint_abs_ms &target_abs, const bool is_camera_target )
+{
+    return advance_actor_track(
+               g_entities.creatures, static_cast<std::uintptr_t>( stable_id ), target_abs, 8.0,
+               is_camera_target, prev_abs );
+}
+
 void smooth_creature_snap_to( const std::uintptr_t key, const tripoint_abs_ms &target_abs )
 {
     if( key == 0 || !smooth_entities_enabled() ) {
@@ -207,6 +231,15 @@ point smooth_vehicle_offset_px(
 {
     return advance_actor_track(
                g_entities.vehicles, key, target_abs, 10.0, is_player_vehicle );
+}
+
+point smooth_vehicle_offset_px_snapshot(
+    const std::uint64_t stable_id, const tripoint_abs_ms &prev_abs,
+    const tripoint_abs_ms &target_abs, const bool is_player_vehicle )
+{
+    return advance_actor_track(
+               g_entities.vehicles, static_cast<std::uintptr_t>( stable_id ), target_abs, 10.0,
+               is_player_vehicle, prev_abs );
 }
 
 bool smooth_entities_active()

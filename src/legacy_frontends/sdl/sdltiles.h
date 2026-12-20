@@ -210,6 +210,35 @@ class display_buffer_draw_scope
         bool active_ = false;
 };
 
+namespace ccb::session
+{
+struct RenderSidebarSnapshot;
+} // namespace ccb::session
+
+/**
+ * Thread-local capture guard for building an immutable RenderSidebarSnapshot
+ * from catacurses panel draws on the simulation thread with zero SDL calls.
+ */
+class ScopedSidebarCapture
+{
+    public:
+        explicit ScopedSidebarCapture( ccb::session::RenderSidebarSnapshot &target ) noexcept;
+        ~ScopedSidebarCapture() noexcept;
+
+        ScopedSidebarCapture( const ScopedSidebarCapture & ) = delete;
+        ScopedSidebarCapture &operator=( const ScopedSidebarCapture & ) = delete;
+
+    private:
+        ccb::session::RenderSidebarSnapshot *prev_target_ = nullptr;
+        bool prev_flag_ = false;
+};
+
+/**
+ * Render the latest published terrain, overlay, sidebar, and minimap snapshots
+ * on the UI/render thread with zero live world reads and zero simulation mutex waits.
+ */
+bool render_published_gameplay_frame();
+
 #endif // TILES
 
 // Text level, valid only for a point relative to the window, not a point in overall space.

@@ -26,6 +26,10 @@
 #include "legacy_frontends/sdl/shockwave.h"
 
 class nc_color;
+namespace ccb::session
+{
+struct RenderFrameHeader;
+} // namespace ccb::session
 
 class cata_tiles_effects
 {
@@ -84,7 +88,7 @@ class cata_tiles_effects
         }
 
         // Unified real-time advance for all transient effects and screen shake.
-        void advance_all_transient_effects();
+        void advance_all_transient_effects( const ccb::session::RenderFrameHeader *hdr = nullptr );
         void advance_screen_shake_frame();
         static int64_t capped_frame_dt_ms( std::optional<int64_t> &last_ms );
 
@@ -93,15 +97,16 @@ class cata_tiles_effects
                                 const std::vector<std::string> &names, const std::vector<int> &rotations );
         void void_bullet();
 
-        void init_draw_hit( const Creature &critter, float damage_fraction = 1.0f,
-                            const point &dir_tiles = point::zero, bool dead = false );
+        void init_draw_hit( std::uint64_t creature_stable_id, const tripoint_abs_ms &abs_pos,
+                            float damage_fraction = 1.0f, const point &dir_tiles = point::zero,
+                            bool dead = false, bool is_avatar = false );
         void void_hit();
         bool expire_hit_animations();
 
         // Creature move, hit, and attack animations.
         effect_handle start_creature_move_anim( const tripoint_abs_ms &from_abs,
                                                 const tripoint_abs_ms &to_abs, bool is_player );
-        void advance_creature_move_anims();
+        void advance_creature_move_anims( const ccb::session::RenderFrameHeader *hdr = nullptr );
         bool has_creature_move_anim() const {
             return !m_creature_anims.empty();
         }
@@ -296,7 +301,8 @@ class cata_tiles_effects
         std::vector<int> bul_rotation;
 
         struct hit_animation {
-            weak_ptr_fast<Creature> creature_ptr;
+            std::uint64_t creature_stable_id = 0;
+            tripoint_abs_ms fallback_abs_pos;
             int64_t timestamp_ms = 0;
         };
         std::deque<hit_animation> hit_animations;

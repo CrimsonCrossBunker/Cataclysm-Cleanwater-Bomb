@@ -23,6 +23,7 @@
 #include "domains/worldgen/weather.h"
 #include "game.h"
 #include "legacy_frontends/sdl/frame_profiler.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
@@ -41,7 +42,7 @@ bool has_tile_override( const MapT &m, const tripoint_bub_ms &pos )
 }
 
 tile_preparation::input capture_tile_prep_input(
-    const tile_render_info &p, const level_cache &level, const bool colored,
+    const tile_render_info &p, const render_light_z_slice &slice, const bool colored,
     const std::map<tripoint_bub_ms, bool> &graffiti_ov,
     const std::map<tripoint_bub_ms, trap_id> &trap_ov,
     const std::map<tripoint_bub_ms, field_type_id> &field_ov,
@@ -75,13 +76,13 @@ tile_preparation::input capture_tile_prep_input(
     values.shadow = do_draw_shadow &&
                     creature_columns.find( p.view.pos.xy() ) != creature_columns.end();
     values.creature_override = has_tile_override( monster_ov, p.view.pos );
-    if( colored && var->ll != lit_level::DARK && var->ll != lit_level::BLANK &&
-        var->ll != lit_level::MEMORIZED ) {
-        const auto &light = level.light_color_cache[p.view.pos.x()][p.view.pos.y()];
-        values.tint_eligible = light.is_colored();
-        if( values.tint_eligible ) {
-            values.light = {{ light.r, light.g, light.b }};
-            values.scalar_light = level.lm[p.view.pos.x()][p.view.pos.y()].max();
+    if( colored && slice.colored_cells && var->ll != lit_level::DARK &&
+        var->ll != lit_level::BLANK && var->ll != lit_level::MEMORIZED ) {
+        const auto it = slice.colored_cells->find( p.view.pos.xy() );
+        if( it != slice.colored_cells->end() ) {
+            values.tint_eligible = true;
+            values.light = it->second.rgb;
+            values.scalar_light = it->second.scalar_light;
         }
     }
     return values;
@@ -124,7 +125,7 @@ unsigned cata_tiles::sparse_layer_for( decltype( &cata_tiles::draw_furniture ) f
 }
 
 std::vector<decltype( &cata_tiles::draw_furniture )> cata_tiles::build_drawing_layers(
-    const std::shared_ptr<const tileset> &tileset_ptr )
+    const std::shared_ptr<const tileset> &tileset_ptr, const bool zones_manager_open )
 {
     std::vector<decltype( &cata_tiles::draw_furniture )> layers = {
         &cata_tiles::draw_terrain,
@@ -137,7 +138,7 @@ std::vector<decltype( &cata_tiles::draw_furniture )> cata_tiles::build_drawing_l
         &cata_tiles::draw_vpart_roof,
         &cata_tiles::draw_critter_at,
     };
-    if( g->is_zones_manager_open() ) {
+    if( zones_manager_open ) {
         layers.push_back( &cata_tiles::draw_zone_mark );
     }
     if( tileset_ptr->find_tile_type( ZOMBIE_REVIVAL_INDICATOR ) ) {
@@ -230,7 +231,7 @@ void build_ortho_tint_mask_phase( const SDL_Renderer_Ptr &renderer,
 } // namespace
 
 tile_preparation::frame::lease cata_tiles::acquire_and_run_tile_preparation(
-    map &here, const tripoint_bub_ms &center, const int cur_zlevel,
+    const render_world_snapshot &snap, const tripoint_bub_ms &center, const int cur_zlevel,
     const half_open_rectangle<point> &top_any_tile_range,
     const std::vector<half_open_rectangle<point>> &z_any_tile_range,
     const bool tint_overlay )
@@ -245,7 +246,7 @@ tile_preparation::frame::lease cata_tiles::acquire_and_run_tile_preparation(
         for( int z = cur_zlevel; z <= center.z(); ++z ) {
             const auto &range = is_isometric() ? z_any_tile_range[center.z() - z] : top_any_tile_range;
             for( int row = range.p_min.y; row < range.p_max.y; ++row ) {
-                if( const auto *points = draw_points_cache_.tiles[z].find( row ) ) {
+                if( const auto *points = snap.draw_points_cache.tiles[z].find( row ) ) {
                     preparation_tiles += points->size();
                 }
             }
@@ -261,19 +262,20 @@ tile_preparation::frame::lease cata_tiles::acquire_and_run_tile_preparation(
         CATA_PROFILE_SCOPE_NAMED( "tiles.capture_preparation" );
         for( int z = cur_zlevel; z <= center.z(); ++z ) {
             const auto &range = is_isometric() ? z_any_tile_range[center.z() - z] : top_any_tile_range;
-            const level_cache &level = here.access_cache( z );
-            const bool colored = level.has_colored_lights && tint_overlay;
+            const render_light_z_slice &slice = snap.light_layer( z );
+            const bool colored = slice.has_colored_lights && tint_overlay;
             for( int row = range.p_min.y; row < range.p_max.y; ++row ) {
-                const auto *points = draw_points_cache_.tiles[z].find( row );
+                const auto *points = snap.draw_points_cache.tiles[z].find( row );
                 if( !points ) {
                     continue;
                 }
                 for( const tile_render_info &tile : *points ) {
                     inputs.push_back( capture_tile_prep_input(
-                                          tile, level, colored, graffiti_override, trap_override,
-                                          field_override, item_override, vpart_override,
-                                          monster_override, m_creature_positions,
-                                          m_creature_columns, do_draw_shadow ) );
+                                          tile, slice, colored, snap.graffiti_overrides(),
+                                          snap.trap_overrides(), snap.field_overrides(),
+                                          snap.item_overrides(), snap.vpart_overrides(),
+                                          snap.monster_overrides(), snap.creature_positions,
+                                          snap.creature_columns, do_draw_shadow ) );
                 }
             }
         }
@@ -285,8 +287,9 @@ tile_preparation::frame::lease cata_tiles::acquire_and_run_tile_preparation(
     return lease;
 }
 
-void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &center,
-        const int width, const int height, const half_open_rectangle<point> &top_any_tile_range,
+void cata_tiles::draw_z_levels_and_overlays( render_world_snapshot &snap,
+        const tripoint_bub_ms &center, const int width, const int height,
+        const half_open_rectangle<point> &top_any_tile_range,
         const std::vector<half_open_rectangle<point>> &z_any_tile_range,
         sprite_command_frame &command_frame, bool &draw_aborted,
         std::optional<int> &invalid_silhouette_sprite )
@@ -302,8 +305,7 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
     m_deferred_subtile_tiles.clear();
     m_deferred_subtile_critters.clear();
     m_deferring_subtile_pass = true;
-    int cur_zlevel = std::max( center.z() - ccb::domains::maps::observer_z_range( here, get_avatar() ),
-                               here.min_z() );
+    int cur_zlevel = std::max( center.z() - snap.header.observer_z_range, snap.header.min_z );
     const cata_shader::variant_pass *const tint_vp = get_shared_variant_pass();
     const bool shader_tint = tint_vp && tint_vp->tint_available();
     const bool tint_overlay = !tint_overlay_disabled() && !smooth_lighting_active &&
@@ -314,27 +316,25 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
     } );
 
     tile_preparation::frame::lease preparation_lease = acquire_and_run_tile_preparation(
-            here, center, cur_zlevel, top_any_tile_range, z_any_tile_range, tint_overlay );
+            snap, center, cur_zlevel, top_any_tile_range, z_any_tile_range, tint_overlay );
     const bool captured_frame = static_cast<bool>( preparation_lease );
     std::size_t preparation_index = 0;
     std::vector<row_sprite_entry> row_sprites;
     std::vector<tinted_tile_scratch> row_tinted;
-    std::unordered_map<tripoint_abs_omt, snow_cover> snow_cover_for_cell;
-    const auto drawing_layers = build_drawing_layers( tileset_ptr );
+    const auto drawing_layers = build_drawing_layers( tileset_ptr, snap.header.zones_manager_open );
     const bool iso = is_isometric();
 
     while( cur_zlevel <= center.z() && !draw_aborted ) {
         const half_open_rectangle<point> &cur_any_tile_range = iso
             ? z_any_tile_range[center.z() - cur_zlevel] : top_any_tile_range;
-        const level_cache &zlev_cache = here.access_cache( cur_zlevel );
-        const bool zlev_has_color = zlev_cache.has_colored_lights && tint_overlay;
+        const bool zlev_has_color = snap.light_layer( cur_zlevel ).has_colored_lights && tint_overlay;
         m_zlev_tint_bound = shader_tint && zlev_has_color;
         lit_ground_dy = divide_round_down( -( cur_zlevel - center.z() ) * zlevel_height * tile_width,
                                            tileset_ptr->get_tile_width() );
         lit_level_height_3d = ( cur_zlevel - center.z() ) * zlevel_height;
-        draw_zlevel_rows( here, center, cur_zlevel, cur_any_tile_range, zlev_cache, zlev_has_color,
+        draw_zlevel_rows( snap, center, cur_zlevel, cur_any_tile_range, zlev_has_color,
                           iso, shader_tint, captured_frame, do_draw_shadow, drawing_layers,
-                          preparation_index, row_sprites, row_tinted, snow_cover_for_cell,
+                          preparation_index, row_sprites, row_tinted,
                           command_frame, draw_aborted, invalid_silhouette_sprite );
         flush_subtile_pass_for_z();
         draw_deferred_glide_vparts_for_z( false );
@@ -343,7 +343,7 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
         m_deferring_subtile_pass = true;
         cur_zlevel += 1;
     }
-    draw_upper_wall_points_pass( here, cur_zlevel, center, width, height, top_any_tile_range,
+    draw_upper_wall_points_pass( snap, cur_zlevel, center, width, height, top_any_tile_range,
                                  command_frame, draw_aborted );
     m_collecting_glide_critters = false;
     m_deferred_glide_critters.clear();
@@ -365,14 +365,14 @@ void cata_tiles::draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &c
     }
 }
 
-void cata_tiles::draw_zlevel_rows( map &here, const tripoint_bub_ms &center, const int cur_zlevel,
-                                   const half_open_rectangle<point> &cur_any_tile_range, const level_cache &zlev_cache,
+void cata_tiles::draw_zlevel_rows( render_world_snapshot &snap, const tripoint_bub_ms &center,
+                                   const int cur_zlevel,
+                                   const half_open_rectangle<point> &cur_any_tile_range,
                                    const bool zlev_has_color, const bool iso, const bool shader_tint,
                                    const bool captured_frame, const bool do_draw_shadow,
                                    const std::vector<decltype( &cata_tiles::draw_furniture )> &drawing_layers,
                                    std::size_t &preparation_index,
                                    std::vector<row_sprite_entry> &row_sprites, std::vector<tinted_tile_scratch> &row_tinted,
-                                   std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell,
                                    sprite_command_frame &command_frame, bool &draw_aborted,
                                    std::optional<int> &invalid_silhouette_sprite )
 {
@@ -381,15 +381,15 @@ void cata_tiles::draw_zlevel_rows( map &here, const tripoint_bub_ms &center, con
             draw_aborted = true;
             return;
         }
-        draw_points_cache_t::row_vec *points = draw_points_cache_.tiles[cur_zlevel].find( row );
+        draw_points_cache_t::row_vec *points = snap.draw_points_cache.tiles[cur_zlevel].find( row );
         if( !points ) {
             continue;
         }
-        prepare_row_sprites_and_tints( *points, zlev_cache, cur_zlevel, center.z(),
+        prepare_row_sprites_and_tints( *points, snap, cur_zlevel, center.z(),
                                        zlev_has_color, captured_frame, preparation_index,
                                        row_sprites, row_tinted );
-        draw_single_row_layers( here, center, cur_zlevel, iso, shader_tint, do_draw_shadow,
-                                drawing_layers, *points, row_sprites, snow_cover_for_cell );
+        draw_single_row_layers( snap, center, cur_zlevel, iso, shader_tint, do_draw_shadow,
+                                drawing_layers, *points, row_sprites );
         m_cur_bounds = nullptr;
         m_cur_tint_sprites = nullptr;
         m_cur_tile = nullptr;
@@ -404,11 +404,11 @@ void cata_tiles::draw_zlevel_rows( map &here, const tripoint_bub_ms &center, con
     }
 }
 
-void cata_tiles::draw_single_row_layers( map &here, const tripoint_bub_ms &center,
-        const int cur_zlevel, const bool iso, const bool shader_tint, const bool do_draw_shadow,
+void cata_tiles::draw_single_row_layers( const render_world_snapshot &snap,
+        const tripoint_bub_ms &center, const int cur_zlevel, const bool iso,
+        const bool shader_tint, const bool do_draw_shadow,
         const std::vector<decltype( &cata_tiles::draw_furniture )> &drawing_layers,
-        draw_points_cache_t::row_vec &points, std::vector<row_sprite_entry> &row_sprites,
-        std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell )
+        draw_points_cache_t::row_vec &points, std::vector<row_sprite_entry> &row_sprites )
 {
     auto draw_one_sprite = [&]( row_sprite_entry & entry, const tile_render_info::sprite & var,
                                 auto f, const bool track_bounds ) {
@@ -426,7 +426,7 @@ void cata_tiles::draw_single_row_layers( map &here, const tripoint_bub_ms &cente
             }
         } else if( f == &cata_tiles::draw_critter_at ) {
             if( !( this->*f )( p.view.pos, var.ll, p.scratch.height_3d, var.invisible ) &&
-                do_draw_shadow && ccb::domains::maps::dont_draw_lower_floor( here, p.view.pos ) ) {
+                do_draw_shadow && var.dont_draw_lower_floor ) {
                 draw_critter_above( p.view.pos, var.ll, p.scratch.height_3d, var.invisible );
             }
         } else {
@@ -437,8 +437,7 @@ void cata_tiles::draw_single_row_layers( map &here, const tripoint_bub_ms &cente
     for( const auto f : drawing_layers ) {
         const unsigned required_layer = sparse_layer_for( f );
         if( f == &cata_tiles::draw_furniture && cur_zlevel >= 0 ) {
-            draw_ground_snow_row( here, cur_zlevel, center.z(), iso, row_sprites,
-                                  snow_cover_for_cell );
+            draw_ground_snow_row( snap, cur_zlevel, center.z(), iso, row_sprites );
         }
         const bool track_bounds = !iso && f != &cata_tiles::draw_zone_mark &&
                                   f != &cata_tiles::draw_zombie_revival_indicators;
@@ -472,7 +471,7 @@ void cata_tiles::draw_single_row_layers( map &here, const tripoint_bub_ms &cente
 }
 
 void cata_tiles::prepare_row_sprites_and_tints( draw_points_cache_t::row_vec &row_points,
-        const level_cache &zlev_cache, const int cur_zlevel, const int center_z,
+        const render_world_snapshot &snap, const int cur_zlevel, const int center_z,
         const bool zlev_has_color, const bool captured_frame, std::size_t &preparation_index,
         std::vector<row_sprite_entry> &row_sprites,
         std::vector<tinted_tile_scratch> &row_tinted )
@@ -486,16 +485,18 @@ void cata_tiles::prepare_row_sprites_and_tints( draw_points_cache_t::row_vec &ro
         row_tinted.reserve( row_points.size() );
     }
     const bool shadow_available = find_tile_looks_like( "shadow", TILE_CATEGORY::NONE, "" ).has_value();
+    const render_light_z_slice &slice = snap.light_layer( cur_zlevel );
     for( const std::size_t index : row_points.sprite_indices() ) {
         tile_render_info &p = row_points[index];
         p.scratch.height_3d = ( cur_zlevel - center_z ) * zlevel_height;
         const tile_preparation::result prepared = captured_frame ?
             preparation_->results()[preparation_index + index] :
             tile_preparation::prepare( capture_tile_prep_input(
-                                           p, zlev_cache, zlev_has_color, graffiti_override,
-                                           trap_override, field_override, item_override,
-                                           vpart_override, monster_override,
-                                           m_creature_positions, m_creature_columns,
+                                           p, slice, zlev_has_color, snap.graffiti_overrides(),
+                                           snap.trap_overrides(), snap.field_overrides(),
+                                           snap.item_overrides(), snap.vpart_overrides(),
+                                           snap.monster_overrides(),
+                                           snap.creature_positions, snap.creature_columns,
                                            shadow_available ) );
         row_sprites.push_back( { &p, nullptr, prepared.layers } );
         if( prepared.tint[3] == 0 ) {

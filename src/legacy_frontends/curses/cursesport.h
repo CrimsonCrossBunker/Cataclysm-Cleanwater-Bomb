@@ -84,6 +84,8 @@ extern std::array<pairs, 100> colorpairs;
 extern unsigned curses_render_epoch;
 void bump_curses_render_epoch();
 void curses_drawwindow( const catacurses::window &win );
+bool is_capturing_sidebar_snapshot() noexcept;
+void set_capturing_sidebar_snapshot( bool active ) noexcept;
 
 } // namespace cata_cursesport
 

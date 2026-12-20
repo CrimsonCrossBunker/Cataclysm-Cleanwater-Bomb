@@ -54,6 +54,59 @@ struct cata_tiles::row_sprite_entry {
     unsigned sparse_layers = 0;
 };
 
+struct cata_tiles::sim_viewport_proj {
+    point o;
+    point op;
+    int tile_width = 0;
+    int tile_height = 0;
+    int screentile_width = 0;
+    int screentile_height = 0;
+    int zlevel_height = 0;
+    bool iso = false;
+    half_open_rectangle<point> max_tile_extent;
+
+    half_open_rectangle<point> any_tile_range( const point &size, const int z ) const {
+        if( iso ) {
+            const int z_height = zlevel_height * z;
+            const int col_beg = divide_round_down( ( tile_width - max_tile_extent.p_max.x ) * 2,
+                                                   tile_width );
+            const int col_end = divide_round_up( ( size.x - max_tile_extent.p_min.x ) * 2,
+                                                 tile_width ) + 1;
+            const int row_beg = divide_round_down( ( z_height + tile_height
+                                                   - max_tile_extent.p_max.y ) * 4, tile_width );
+            const int row_end = divide_round_up( ( size.y + z_height
+                                                   - max_tile_extent.p_min.y + tile_height ) * 4,
+                                                 tile_width ) - 1;
+            return { { col_beg, row_beg }, { col_end, row_end } };
+        }
+        const int col_beg = divide_round_down( tile_width - max_tile_extent.p_max.x, tile_width );
+        const int col_end = divide_round_up( size.x - max_tile_extent.p_min.x, tile_width );
+        const int row_beg = divide_round_down( tile_height - max_tile_extent.p_max.y, tile_height );
+        const int row_end = divide_round_up( size.y - max_tile_extent.p_min.y, tile_height );
+        return { { col_beg, row_beg }, { col_end, row_end } };
+    }
+
+    std::optional<point> tile_to_player( const point &colrow ) const {
+        const std::optional<point_bub_ms> ret = cata_tiles::tile_to_player(
+                colrow, point_bub_ms( o ), point( screentile_width, screentile_height ), iso );
+        return ret.has_value() ? std::optional<point>( ret->raw() ) : std::nullopt;
+    }
+
+    point player_to_screen( const point_bub_ms &pos ) const {
+        const point colrow = iso
+                             ? point( pos.y() + pos.x() + screentile_width / 2 - o.y - o.x,
+                                      pos.y() - pos.x() + screentile_height / 2 - o.y + o.x )
+                             : pos.raw() - o;
+        if( iso ) {
+            return op + point{
+                divide_round_down( ( colrow.x - 1 ) * tile_width, 2 ),
+                divide_round_down( ( colrow.y + 1 ) * tile_width, 4 ) - tile_height,
+            };
+        }
+        return op + point{ colrow.x * tile_width, colrow.y * tile_height };
+    }
+};
+
 inline const itype_id itype_corpse( "corpse" );
 inline const trap_str_id tr_unfinished_construction( "tr_unfinished_construction" );
 inline const vpart_location_id vpart_location_structure( "structure" );

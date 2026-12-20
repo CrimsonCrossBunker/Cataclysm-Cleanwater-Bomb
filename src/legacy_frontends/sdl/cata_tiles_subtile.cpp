@@ -32,6 +32,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
@@ -130,7 +131,8 @@ void collect_subtile_z_entries(
 
 } // namespace
 
-void capture_subtile_vpart( const optional_vpart_position &ovp, const tile_render_info &tri,
+void capture_subtile_vpart( const optional_vpart_position &ovp, Character &you,
+                            const tile_render_info &tri,
                             tile_render_info::sprite *const var,
                             const std::optional<RGBColor> &tint )
 {
@@ -145,7 +147,7 @@ void capture_subtile_vpart( const optional_vpart_position &ovp, const tile_rende
     var->set_vpart_content( vd.id, subtile, rot4, vd.variant.id, vd.carried_furn,
                             vd.has_cargo, tint );
     var->subtile_vparts = veh.get_subtile_sprites(
-                              world_rel, !veh.is_passenger( get_player_character() ) );
+                              world_rel, !veh.is_passenger( you ) );
     for( vehicle_part_sprite &entry : var->subtile_vparts ) {
         entry.sort_y = static_cast<float>( tri.view.pos.y() ) + entry.offset_y;
     }
@@ -365,23 +367,21 @@ void cata_tiles::flush_subtile_pass_for_z()
     sort_deferred_subtile_items( roof_items );
 
     std::map<tripoint_bub_ms, int> subtile_heights;
-    const map &here = get_map();
-    const optional_vpart_position player_ovp = here.veh_at( get_avatar().pos_bub() );
-    const auto resolve_subtile_veh_off = [&]( const tripoint_bub_ms & pos,
+    const auto resolve_subtile_veh_off = [&]( const tile_render_info::sprite & cap,
         const lit_level ll ) -> point {
-        if( ll == lit_level::MEMORIZED || !smooth_entities_enabled() )
+        if( ll == lit_level::MEMORIZED || !smooth_entities_enabled() ||
+            cap.vpart_vehicle_id == 0 || active_snapshot_ == nullptr )
         {
             return point::zero;
         }
-        const optional_vpart_position ovp = here.veh_at( pos );
-        if( !ovp )
+        const render_vehicle_entry *const veh =
+            active_snapshot_->find_vehicle( cap.vpart_vehicle_id );
+        if( veh == nullptr )
         {
             return point::zero;
         }
-        const vehicle &veh = ovp->vehicle();
-        const bool is_player_veh = player_ovp && &player_ovp->vehicle() == &veh;
-        return smooth_vehicle_offset_px(
-                   reinterpret_cast<std::uintptr_t>( &veh ), veh.pos_abs(), is_player_veh );
+        return smooth_vehicle_offset_px_snapshot(
+                   veh->stable_id, veh->prev_abs_pos, veh->abs_pos, veh->is_player_vehicle );
     };
     const auto draw_vpart_layers = [this, &subtile_heights, &resolve_subtile_veh_off](
                                        const std::vector<deferred_subtile_item> &items, const bool roof ) {
@@ -397,13 +397,15 @@ void cata_tiles::flush_subtile_pass_for_z()
                     const deferred_subtile_item &it = items[i];
                     m_cur_tile = it.src->tile;
                     const tripoint_bub_ms &pos = it.src->tile->view.pos;
+                    const tile_render_info::sprite &cap =
+                        std::get<tile_render_info::sprite>( it.src->tile->var );
                     int h3d = it.src->height_3d;
                     const auto hit = subtile_heights.find( pos );
                     if( roof && hit != subtile_heights.end() ) {
                         h3d = std::max( h3d, hit->second );
                     }
                     restore_on_out_of_scope restore_entity_offset( m_entity_draw_offset );
-                    m_entity_draw_offset += resolve_subtile_veh_off( pos, it.src->ll );
+                    m_entity_draw_offset += resolve_subtile_veh_off( cap, it.src->ll );
                     if( draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d, pass ) &&
                         !roof && pass == subtile_vpart_pass::foreground ) {
                         auto [iter, inserted] = subtile_heights.emplace( pos, h3d );
@@ -518,51 +520,31 @@ std::pair<point_bub_ms, point> cata_tiles::screen_to_player_subtile(
 }
 
 bool cata_tiles::defer_or_offset_subtile_critter(
-    const map &here, const tripoint_bub_ms &p, const lit_level ll, const int height_3d,
-    const std::array<bool, 5> &invisible, point &off )
+    const render_world_snapshot &snap, const tripoint_bub_ms &p, const lit_level ll,
+    const int height_3d, const std::array<bool, 5> &invisible, point &off )
 {
     if( !monster_override.empty() ) {
         return false;
     }
-    bool near_subtile = false;
-    bool inside_subtile = false;
-    float subtile_sort_y = static_cast<float>( p.y() );
-    if( const optional_vpart_position ovp = here.veh_at( p );
-        ovp && ovp->vehicle().is_subtile() ) {
-        near_subtile = true;
-        const vehicle &veh = ovp->vehicle();
-        const Creature *crit = get_creature_tracker().creature_at( p );
-        const Character *ch = crit ? crit->as_character() : nullptr;
-        const int p_idx = ch ? veh.find_passenger_part( *ch ) : -1;
-        if( p_idx >= 0 ) {
-            inside_subtile = true;
-            const vehicle_part &pvp = veh.part( p_idx );
-            const double dx = pvp.world_offset[0].x - pvp.precalc[0].x();
-            const double dy = pvp.world_offset[0].y - pvp.precalc[0].y();
-            subtile_sort_y = static_cast<float>( p.y() + dy );
-            if( is_isometric() ) {
-                off.x += static_cast<int>( std::lround( ( dx - dy ) * tile_width * 0.5 ) );
-                off.y += static_cast<int>( std::lround( ( dx + dy ) * tile_width * 0.25 ) );
-            } else {
-                off.x += static_cast<int>( std::lround( dx * tile_width ) );
-                off.y += static_cast<int>( std::lround( dy * tile_height ) );
-            }
+    const render_creature_entry *const crit = snap.find_creature( p );
+    if( crit == nullptr || !crit->near_subtile_vehicle ) {
+        return false;
+    }
+    if( crit->inside_subtile_vehicle ) {
+        const double dx = crit->subtile_dx;
+        const double dy = crit->subtile_dy;
+        if( is_isometric() ) {
+            off.x += static_cast<int>( std::lround( ( dx - dy ) * tile_width * 0.5 ) );
+            off.y += static_cast<int>( std::lround( ( dx + dy ) * tile_width * 0.25 ) );
+        } else {
+            off.x += static_cast<int>( std::lround( dx * tile_width ) );
+            off.y += static_cast<int>( std::lround( dy * tile_height ) );
         }
     }
-    if( m_deferring_subtile_pass && !near_subtile ) {
-        for( const tripoint_bub_ms &nb : here.points_in_radius( p, 1 ) ) {
-            if( nb == p ) {
-                continue;
-            }
-            const optional_vpart_position nvp = here.veh_at( nb );
-            if( nvp && nvp->vehicle().is_subtile() ) {
-                near_subtile = true;
-                break;
-            }
-        }
-    }
-    if( m_deferring_subtile_pass && near_subtile ) {
-        m_deferred_subtile_critters.push_back( { p, ll, height_3d, invisible, subtile_sort_y, inside_subtile } );
+    if( m_deferring_subtile_pass ) {
+        m_deferred_subtile_critters.push_back( {
+            p, ll, height_3d, invisible, crit->subtile_sort_y, crit->inside_subtile_vehicle
+        } );
         return true;
     }
     return false;

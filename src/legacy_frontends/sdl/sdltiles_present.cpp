@@ -174,9 +174,17 @@ void present_android_hud_minimap()
                                   hud_minimap.viewport_width, output_width );
     const int bottom = scale_edge( hud_minimap.origin.y + hud_minimap.height,
                                    hud_minimap.viewport_height, output_height );
-    tilecontext->draw_minimap( point( left, top ),
-    { get_player_character().pos_bub().xy(), g->ter_view_p.z() },
-    std::max( 1, right - left ), std::max( 1, bottom - top ), true );
+    const point mm_dest( left, top );
+    const int mm_w = std::max( 1, right - left );
+    const int mm_h = std::max( 1, bottom - top );
+    if( !tilecontext->draw_minimap_from_latest_snapshot( mm_dest, mm_w, mm_h, true ) ) {
+        const auto hdr = tilecontext->latest_snapshot_header();
+        const tripoint_bub_ms mm_center = hdr.has_value()
+                                          ? tripoint_bub_ms( hdr->observer_pos.xy(),
+                                                  hdr->ter_view_p.z() )
+                                          : tripoint_bub_ms::zero;
+        tilecontext->draw_minimap( mm_dest, mm_center, mm_w, mm_h, true );
+    }
 }
 #endif
 

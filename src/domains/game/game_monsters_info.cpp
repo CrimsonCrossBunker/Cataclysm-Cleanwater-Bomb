@@ -587,6 +587,28 @@ void cleanup_dead( ccb::sim::WorldRuntime &wr )
         }
     }
 
+    if( sw.displaying_visibility_creature != nullptr &&
+        sw.displaying_visibility_creature != &sw.u ) {
+        bool still_alive = false;
+        for( const auto &n : sw.critter_tracker->active_npc ) {
+            if( n.get() == sw.displaying_visibility_creature ) {
+                still_alive = true;
+                break;
+            }
+        }
+        if( !still_alive ) {
+            for( const auto &mon : sw.critter_tracker->get_monsters_list() ) {
+                if( mon.get() == sw.displaying_visibility_creature ) {
+                    still_alive = true;
+                    break;
+                }
+            }
+        }
+        if( !still_alive ) {
+            sw.displaying_visibility_creature = nullptr;
+        }
+    }
+
     sw.critter_died = false;
 }
 
