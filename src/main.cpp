@@ -1224,7 +1224,7 @@ int APIENTRY WinMain( _In_ HINSTANCE /* hInstance */, _In_opt_ HINSTANCE /* hPre
     int argc = __argc;
     char **argv = __argv;
 #elif defined(__ANDROID__)
-extern "C" int SDL_main( int argc, char **argv ) {
+extern "C" SDL_DECLSPEC int SDL_main( int argc, char **argv ) {
 #else
 int main( int argc, const char *argv[] )
 {

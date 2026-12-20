@@ -308,6 +308,12 @@ android {
         archivesName = "cataclysmdda-" + new File("$version_header_path").text.split('\"')[1]
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     defaultConfig {
         minSdkVersion override_minSdkVersion
         targetSdkVersion override_targetSdkVersion
