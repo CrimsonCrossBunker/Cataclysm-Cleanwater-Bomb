@@ -215,6 +215,30 @@ std::string ccb::domains::character::weapname_ammo( const Character &char_self )
         std::string mag_ammo;
 
         if( !no_mode && ( ccb::domains::items::uses_magazine( *(current_mode) ) || ccb::domains::items::magazine_integral( *(current_mode) ) ) ) {
+            if( ccb::domains::items::supports_chamber( *(current_mode) ) ) {
+                const bool has_mag = !ccb::domains::items::uses_magazine( *current_mode ) ||
+                                     ccb::domains::items::magazine_current( *current_mode ) != nullptr;
+                const int cur_ammo = current_mode->ammo_remaining();
+                int max_ammo = 0;
+                if( has_mag ) {
+                    if( cur_ammo == 0 ) {
+                        max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
+                                   item( current_mode->ammo_default() ).ammo_type(), false, char_self.world() );
+                    } else if( const itype *adata = ccb::domains::items::ammo_data( *current_mode ) ) {
+                        max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
+                                   adata->ammo->type, false, char_self.world() );
+                    }
+                }
+                const int mag_count = has_mag ?
+                                      std::max( 0, cur_ammo - ccb::domains::items::chamber_ammo_count( *current_mode ) ) :
+                                      0;
+                mag_ammo = ccb::domains::items::format_chamber_ammo_display(
+                               *current_mode, mag_count, max_ammo, "" );
+                if( !mag_ammo.empty() && mag_ammo.front() == ' ' ) {
+                    mag_ammo.erase( 0, 1 );
+                }
+                return mag_ammo;
+            }
             if( ccb::domains::items::uses_magazine( *(current_mode) ) && !ccb::domains::items::magazine_current( *(current_mode) ) ) {
                 mag_ammo = _( "(empty)" );
             } else {

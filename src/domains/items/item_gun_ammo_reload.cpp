@@ -121,21 +121,30 @@ void ccb::domains::items::ItemReloadOption::qty( int val )
 
     // Checking ammo capacity implicitly limits guns with removable magazines to capacity 0.
     // This gets rounded up to 1 later.
+    const bool is_clip = ammo->has_flag( flag_SPEEDLOADER ) ||
+                         ammo->has_flag( flag_SPEEDLOADER_CLIP );
+    const item &cap_ammo = ( is_clip && ammo_obj.ammo_remaining() > 0 )
+                           ? ccb::domains::items::loaded_ammo( ammo_obj )
+                           : ammo_obj;
+    const bool cap_is_ammo = !cap_ammo.is_null() && cap_ammo.is_ammo();
     int remaining_capacity;
     if( integral_pocket != nullptr ) {
-        remaining_capacity = ammo_obj.is_ammo()
-                             ? integral_pocket->remaining_ammo_capacity( ammo_obj.ammo_type() )
+        remaining_capacity = cap_is_ammo
+                             ? integral_pocket->remaining_ammo_capacity( cap_ammo.ammo_type() )
                              : 0;
+        if( target->is_gun() && cap_is_ammo && ccb::domains::items::supports_chamber( *target ) ) {
+            remaining_capacity += ccb::domains::items::chamber_reload_space( *target );
+        }
     } else {
         remaining_capacity = ccb::domains::items::is_watertight_container( *(target) ) ?
                              ccb::domains::items::get_remaining_capacity_for_liquid( *(target),  ammo_obj, true ) :
                              ccb::domains::items::remaining_ammo_capacity( *(target) );
-        if( target->is_gun() && ammo_obj.is_ammo() && ccb::domains::items::supports_chamber( *( target ) ) ) {
-            remaining_capacity += ccb::domains::items::chamber_free_capacity( *( target ) );
+        if( target->is_gun() && cap_is_ammo && ccb::domains::items::supports_chamber( *( target ) ) ) {
+            remaining_capacity += ccb::domains::items::chamber_reload_space( *( target ) );
         }
     }
-    if( ammo_obj.type->ammo ) {
-        if( ammo_obj.ammo_type() == ammo_plutonium ) {
+    if( cap_is_ammo && cap_ammo.type->ammo ) {
+        if( cap_ammo.ammo_type() == ammo_plutonium ) {
             remaining_capacity = remaining_capacity / PLUTONIUM_CHARGES +
                                  ( remaining_capacity % PLUTONIUM_CHARGES != 0 );
         }
@@ -143,7 +152,7 @@ void ccb::domains::items::ItemReloadOption::qty( int val )
 
     bool ammo_by_charges = ammo_obj.is_ammo() || ammo_in_liquid_container;
     int available_ammo;
-    if( ammo->has_flag( flag_SPEEDLOADER ) || ammo->has_flag( flag_SPEEDLOADER_CLIP ) ) {
+    if( is_clip ) {
         available_ammo = ammo_obj.ammo_remaining( );
     } else {
         available_ammo = ammo_by_charges ? ammo_obj.charges : ammo_obj.count();
@@ -202,6 +211,68 @@ void unwrap_reload_speedloader( item_location &ammo, item *&preview_ammo )
     }
 }
 
+void eject_spent_chamber_casing( item &target, Character *who )
+{
+    if( !target.is_gun() || !ccb::domains::items::has_spent_chamber_casing( target ) ) {
+        return;
+    }
+    const itype_id spent = ccb::domains::items::spent_chamber_ammo_id( target );
+    ccb::domains::items::set_spent_chamber_casing( target, itype_id::NULL_ID() );
+    if( who && !spent.is_null() && spent->ammo && spent->ammo->casing ) {
+        item casing( *spent->ammo->casing );
+        who->i_add_or_drop( casing );
+    }
+}
+
+bool reload_integral_magazine_pocket( item &target, item_pocket *target_pocket, Character *who,
+                                      item_location &ammo, int qty, item *&preview_ammo,
+                                      int64_t *removed_preview, bool ammo_from_map )
+{
+    const auto source = [&]() -> item & {
+        return preview_ammo ? *preview_ammo : *ammo;
+    };
+    const ammotype loose_type = source().ammo_type();
+    const int mag_limit = target_pocket->remaining_ammo_capacity( loose_type );
+    const bool use_chamber = target.is_gun() && ccb::domains::items::supports_chamber( target );
+    const int ch_space = use_chamber ? ccb::domains::items::chamber_reload_space( target ) : 0;
+    if( mag_limit + ch_space <= 0 ) {
+        return false;
+    }
+    const int allowed = std::min( { qty, source().charges, mag_limit + ch_space } );
+    if( allowed <= 0 ) {
+        return false;
+    }
+    if( use_chamber ) {
+        eject_spent_chamber_casing( target, who );
+    }
+    const int mag_take = std::min( allowed, mag_limit );
+    if( mag_take > 0 ) {
+        item item_copy( source() );
+        item_copy.charges = mag_take;
+        ret_val<item *> ins = target_pocket->insert_item( item_copy );
+        if( !ins.success() ) {
+            return false;
+        }
+        source().charges -= mag_take;
+    }
+    bool loaded_chamber = false;
+    if( use_chamber && allowed > mag_take && source().charges > 0 &&
+        ccb::domains::items::load_round_into_chamber( target, source().typeId() ) ) {
+        source().charges -= 1;
+        loaded_chamber = true;
+    }
+    if( mag_take <= 0 && !loaded_chamber ) {
+        return false;
+    }
+    if( source().charges == 0 ) {
+        remove_reload_ammo( who, ammo, source(), removed_preview );
+    }
+    if( ammo_from_map ) {
+        who->invalidate_weight_carried_cache();
+    }
+    return true;
+}
+
 bool reload_targeted_pocket( item &target, Character *who, item_location &ammo, int qty,
                              int pocket_index, item *&preview_ammo, int64_t *removed_preview )
 {
@@ -234,36 +305,19 @@ bool reload_targeted_pocket( item &target, Character *who, item_location &ammo, 
             return !who || who->i_add_or_drop( e );
         } );
     }
-    if( !target_pocket->can_reload_with( source(), true ) ) {
+    const bool pocket_ok = integral_magazine
+                           ? ccb::domains::items::can_reload_integral_with_chamber(
+                                 target, *target_pocket, source(), true )
+                           : target_pocket->can_reload_with( source(), true );
+    if( !pocket_ok ) {
         return false;
     }
     const bool ammo_from_map = who && !ammo.held_by( *who );
     unwrap_reload_speedloader( ammo, preview_ammo );
 
     if( integral_magazine ) {
-        const ammotype loose_type = source().ammo_type();
-        const int limit = target_pocket->remaining_ammo_capacity( loose_type );
-        if( limit <= 0 ) {
-            return false;
-        }
-        const int take = std::min( { qty, source().charges, limit } );
-        if( take <= 0 ) {
-            return false;
-        }
-        item item_copy( source() );
-        item_copy.charges = take;
-        ret_val<item *> ins = target_pocket->insert_item( item_copy );
-        if( !ins.success() ) {
-            return false;
-        }
-        source().charges -= take;
-        if( source().charges == 0 ) {
-            remove_reload_ammo( who, ammo, source(), removed_preview );
-        }
-        if( ammo_from_map ) {
-            who->invalidate_weight_carried_cache();
-        }
-        return true;
+        return reload_integral_magazine_pocket( target, target_pocket, who, ammo, qty,
+                                                preview_ammo, removed_preview, ammo_from_map );
     }
 
     std::optional<item> magazine_removed;
@@ -352,12 +406,7 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
         return !who || who->i_add_or_drop( e );
     } );
     if( target.is_gun() && ccb::domains::items::has_spent_chamber_casing( target ) ) {
-        const itype_id spent = ccb::domains::items::spent_chamber_ammo_id( target );
-        ccb::domains::items::set_spent_chamber_casing( target, itype_id::NULL_ID() );
-        if( who && !spent.is_null() && spent->ammo && spent->ammo->casing ) {
-            item casing( *spent->ammo->casing );
-            who->i_add_or_drop( casing );
-        }
+        eject_spent_chamber_casing( target, who );
     }
 
     if( target.is_gun() && source().is_ammo() && ccb::domains::items::supports_chamber( target ) &&

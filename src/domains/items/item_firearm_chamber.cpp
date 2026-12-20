@@ -161,6 +161,49 @@ int chamber_free_capacity( const item &gun )
              !has_spent_chamber_casing( gun ) ) ? 1 : 0;
 }
 
+int chamber_reload_space( const item &gun )
+{
+    if( !supports_chamber( gun ) ) {
+        return 0;
+    }
+    return chamber_free_capacity( gun ) + ( has_spent_chamber_casing( gun ) ? 1 : 0 );
+}
+
+bool can_reload_integral_with_chamber( const item &gun, const item_pocket &pocket,
+                                       const item &ammo, bool now )
+{
+    if( pocket.can_reload_with( ammo, now ) ) {
+        return true;
+    }
+    if( !gun.is_gun() || !pocket.is_type( pocket_type::MAGAZINE ) || !supports_chamber( gun ) ) {
+        return false;
+    }
+    const int ch_space = chamber_reload_space( gun );
+    if( now && ch_space <= 0 ) {
+        return false;
+    }
+    if( ammo.is_ammo() ) {
+        return pocket.is_compatible( ammo ).success();
+    }
+    const bool is_speedloader = ammo.has_flag( flag_SPEEDLOADER );
+    const bool is_clip = ammo.has_flag( flag_SPEEDLOADER_CLIP );
+    if( !is_speedloader && !is_clip ) {
+        return false;
+    }
+    if( !pocket.allows_speedloader( ammo.typeId() ) || ammo.ammo_remaining() <= 0 ) {
+        return false;
+    }
+    const item &clip_ammo = loaded_ammo( ammo );
+    if( clip_ammo.is_null() || !pocket.is_compatible( clip_ammo ).success() ) {
+        return false;
+    }
+    if( !now ) {
+        return true;
+    }
+    const int total_free = pocket.remaining_ammo_capacity( clip_ammo.ammo_type() ) + ch_space;
+    return is_clip ? ( total_free > 0 ) : ( total_free >= ammo.ammo_remaining() );
+}
+
 void set_chambered_ammo( item &gun, const itype_id &ammo_id )
 {
     if( ammo_id.is_null() ) {

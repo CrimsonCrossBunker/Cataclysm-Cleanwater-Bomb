@@ -205,6 +205,9 @@ bool has_chamber_round( const item &gun );
 bool has_spent_chamber_casing( const item &gun );
 int chamber_ammo_count( const item &gun );
 int chamber_free_capacity( const item &gun );
+int chamber_reload_space( const item &gun );
+bool can_reload_integral_with_chamber( const item &gun, const item_pocket &pocket,
+                                       const item &ammo, bool now );
 void set_chambered_ammo( item &gun, const itype_id &ammo_id );
 void set_spent_chamber_casing( item &gun, const itype_id &ammo_id );
 void clear_chamber( item &gun );

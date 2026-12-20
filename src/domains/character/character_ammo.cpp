@@ -371,7 +371,8 @@ bool sim_reload_target_accepts( const sim_reload_target &rt, const item_location
                            p->can_reload_with( *ammo, true );
                 }
                 return p->is_type( pocket_type::MAGAZINE ) &&
-                       p->can_reload_with( *ammo, true );
+                       ccb::domains::items::can_reload_integral_with_chamber(
+                           *rt.owner, *p, *ammo, true );
             }
             ++idx;
         }
