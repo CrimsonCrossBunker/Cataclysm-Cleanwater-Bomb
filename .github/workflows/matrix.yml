@@ -469,7 +469,13 @@ jobs:
         commit sha: ${GITHUB_SHA}
         commit url: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}
         EOL
-        make CCACHE=1 CROSS="${CROSS_COMPILATION:-}" LINTJSON=0 DEBUG_SYMBOLS=1 LANGUAGES=all bindist
+        pr_langs="all"
+        if [ -f lang/po/zh_CN.po ] && [ -f lang/po/zh_TW.po ]; then
+          pr_langs="zh_CN zh_TW"
+          mkdir -p lang/mo
+          find lang/mo -mindepth 1 -maxdepth 1 -type d ! -name 'zh_CN' ! -name 'zh_TW' -exec rm -rf {} +
+        fi
+        make CCACHE=1 CROSS="${CROSS_COMPILATION:-}" LINTJSON=0 DEBUG_SYMBOLS=1 LANGUAGES="${pr_langs}" bindist
         cp -- cataclysmdda-0.J.tar.gz "ccb-pr-linux-tiles-${PR_NUMBER}.tar.gz"
     - name: upload PR Linux tiles artifact
       id: upload-pr-linux-tiles
@@ -490,7 +496,13 @@ jobs:
       shell: bash
       run: |
         set -eo pipefail
-        make -j1 CCACHE=1 LINTJSON=0 DEBUG_SYMBOLS=1 NATIVE=osx TILES=1 SOUND=1 SDL3=1 RELEASE=1 LOCALIZE=1 LANGUAGES=all BACKTRACE=1 PCH=0 UNIVERSAL_BINARY=1 WARN_STALE_DATA=0 dmgdist
+        pr_langs="all"
+        if [ -f lang/po/zh_CN.po ] && [ -f lang/po/zh_TW.po ]; then
+          pr_langs="zh_CN zh_TW"
+          mkdir -p lang/mo
+          find lang/mo -mindepth 1 -maxdepth 1 -type d ! -name 'zh_CN' ! -name 'zh_TW' -exec rm -rf {} +
+        fi
+        make -j3 CCACHE=1 LINTJSON=0 DEBUG_SYMBOLS=1 NATIVE=osx TILES=1 SOUND=1 SDL3=1 RELEASE=1 LOCALIZE=1 LANGUAGES="${pr_langs}" BACKTRACE=1 PCH=0 UNIVERSAL_BINARY=1 WARN_STALE_DATA=0 dmgdist
         lipo Cataclysm.app/Contents/Resources/libccb_bevy_ecs_coop.dylib -verify_arch x86_64 arm64
         cp -- Cataclysm.dmg "ccb-pr-macos-tiles-${PR_NUMBER}.dmg"
     - name: upload PR macOS tiles artifact

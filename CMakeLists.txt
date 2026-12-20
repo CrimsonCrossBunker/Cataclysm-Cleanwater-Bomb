@@ -497,6 +497,20 @@ endif ()
 
 if (MSVC)
     add_link_options(/OPT:NOICF)
+    add_compile_options(
+        $<$<CONFIG:Release,MinSizeRel,RelWithDebInfo>:/Gw>
+        $<$<CONFIG:Release,MinSizeRel,RelWithDebInfo>:/GF>
+    )
+elseif (UNIX)
+    add_compile_options(
+        $<$<CONFIG:Release,MinSizeRel>:-ffunction-sections>
+        $<$<CONFIG:Release,MinSizeRel>:-fdata-sections>
+    )
+    if (APPLE)
+        add_link_options($<$<CONFIG:Release,MinSizeRel>:LINKER:-dead_strip>)
+    else ()
+        add_link_options($<$<CONFIG:Release,MinSizeRel>:LINKER:--gc-sections>)
+    endif ()
 endif ()
 
 include_directories(${CMAKE_SOURCE_DIR}/src/domains/systems)

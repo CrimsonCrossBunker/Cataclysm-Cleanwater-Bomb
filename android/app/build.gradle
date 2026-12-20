@@ -308,6 +308,12 @@ android {
         archivesName = "cataclysmdda-" + new File("$version_header_path").text.split('\"')[1]
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     defaultConfig {
         minSdkVersion override_minSdkVersion
         targetSdkVersion override_targetSdkVersion
@@ -419,6 +425,14 @@ android {
                     storePassword keystoreProperties.getProperty("storePassword")
                     keyAlias keystoreProperties.getProperty("keyAlias")
                     keyPassword keystoreProperties.getProperty("keyPassword")
+                    if (buildAsApplication) {
+                        // AGP 8 disables JAR (v1) signing when minSdk >= 24;
+                        // enable v1 + v2 + v3 so all installers and verifiers
+                        // recognize release APKs as signed.
+                        enableV1Signing = true
+                        enableV2Signing = true
+                        enableV3Signing = true
+                    }
                 }
             } else {
                 throw new GradleException("Keystore file " + keystoreProperties.getProperty("storeFile") + " was not found.\n")
