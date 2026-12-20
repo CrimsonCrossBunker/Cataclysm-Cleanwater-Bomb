@@ -740,6 +740,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_security_locks.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_selector.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_shell_armor.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_splitting.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_collision.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_geom.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_interior.cpp" />
