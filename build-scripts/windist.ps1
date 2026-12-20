@@ -9,8 +9,6 @@ if (Test-path bindist) {
 mkdir bindist
 cp cataclysm-tiles.exe bindist/cataclysm-tiles.exe
 Copy-Item -LiteralPath 'ccb_bevy_ecs_coop.dll' -Destination bindist/
-cp cataclysm-tiles.stripped.pdb bindist/cataclysm-tiles.pdb
-cp tools/format/json_formatter.exe bindist/json_formatter.exe
 cp zzip.exe bindist/zzip.exe
 
 # SDL3 dynamic-links mpg123 (LGPL). Stage the mpg123 family DLLs
@@ -62,5 +60,18 @@ cp -r lang/mo bindist/lang
 $extras = "data", "doc", "gfx", "LICENSE.txt", "LICENSE-OFL-Terminus-Font.txt", "README.md", "VERSION.txt"
 ForEach ($extra in $extras) {
 	cp -r $extra bindist
+}
+$pruneDataDirs = @(
+	'bindist/data/cache',
+	'bindist/data/mods/TEST_DATA',
+	'bindist/data/lua/reference',
+	'bindist/data/lua/types',
+	'bindist/data/reference',
+	'bindist/data/screenshots'
+)
+ForEach ($dir in $pruneDataDirs) {
+	if (Test-Path -LiteralPath $dir) {
+		Remove-Item -LiteralPath $dir -Recurse -Force
+	}
 }
 Compress-Archive -Force -Path bindist/* -DestinationPath "cataclysmdda-0.J.zip"

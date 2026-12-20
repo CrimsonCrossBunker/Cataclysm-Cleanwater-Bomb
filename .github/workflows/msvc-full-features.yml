@@ -5,6 +5,16 @@ on:
     branches:
     - master
     paths-ignore:
+    - '**/*.md'
+    - '.agents/**'
+    - '.claude/**'
+    - '.codex/**'
+    - '.gemini/**'
+    - '.github/ISSUE_TEMPLATE/**'
+    - '.github/*.yml'
+    - '.github/workflows/**'
+    - '!.github/workflows/msvc-full-features.yml'
+    - 'ai/**'
     - 'android/**'
     - 'build-data/osx/**'
     - 'doc/**'
@@ -19,6 +29,16 @@ on:
     branches:
     - master
     paths-ignore:
+    - '**/*.md'
+    - '.agents/**'
+    - '.claude/**'
+    - '.codex/**'
+    - '.gemini/**'
+    - '.github/ISSUE_TEMPLATE/**'
+    - '.github/*.yml'
+    - '.github/workflows/**'
+    - '!.github/workflows/msvc-full-features.yml'
+    - 'ai/**'
     - 'android/**'
     - 'build-data/osx/**'
     - 'doc/**'
@@ -235,7 +255,15 @@ jobs:
       if: ${{ github.ref_name != 'master' }}
       shell: msys2 {0}
       run: |
-          make -C lang -j2
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.run_tests }}" = "true" ]; then
+              make -C lang -j2
+          elif [ -f lang/po/zh_CN.po ] && [ -f lang/po/zh_TW.po ]; then
+              mkdir -p lang/mo
+              find lang/mo -mindepth 1 -maxdepth 1 -type d ! -name 'zh_CN' ! -name 'zh_TW' -exec rm -rf {} +
+              make -C lang -j2 LANGUAGES="zh_CN zh_TW"
+          else
+              make -C lang -j2
+          fi
           mkdir -p ./data/mods/TEST_DATA/lang/mo/ru/LC_MESSAGES
           msgfmt -f -o ./data/mods/TEST_DATA/lang/mo/ru/LC_MESSAGES/TEST_DATA.mo ./data/mods/TEST_DATA/lang/po/ru.po
 
