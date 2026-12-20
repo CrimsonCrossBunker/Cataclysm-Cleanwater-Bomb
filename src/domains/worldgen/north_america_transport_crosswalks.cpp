@@ -49,17 +49,26 @@ bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt )
 
 bool is_underpass_crossroads( overmapbuffer &omb, const tripoint_abs_omt &omt )
 {
-    if( omt.z() != 0 ||
-        omb.ter_existing( tripoint_abs_omt( omt.xy(), 1 ) )->get_type_id() !=
-        oter_type_atlas_raised_bridge_deck ) {
+    if( omt.z() != 0 ) {
+        return false;
+    }
+    const oter_id deck = omb.ter_existing( tripoint_abs_omt( omt.xy(), 1 ) );
+    if( !deck || deck->get_type_id() != oter_type_atlas_raised_bridge_deck ) {
         return false;
     }
     const oter_id center = omb.ter_existing( omt );
-    if( !is_junction_road( center ) || road_links_at( center ) != om_direction::bits ) {
+    if( !is_junction_road( center ) ) {
+        return false;
+    }
+    const std::size_t links = without_service_lane_links( omb, omt, road_links_at( center ) );
+    if( std::bitset<4>( links ).count() < 3 ) {
         return false;
     }
     // A deck above the crossing does not itself supply any ground-level approaches.
     for( const om_direction::type dir : om_direction::all ) {
+        if( !om_lines::has_segment( links, dir ) ) {
+            continue;
+        }
         const oter_id arm = omb.ter_existing( omt + om_direction::displace( dir ) );
         if( !is_junction_road( arm ) ||
             !om_lines::has_segment( road_links_at( arm ), om_direction::opposite( dir ) ) ) {

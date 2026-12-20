@@ -185,7 +185,7 @@ bool corridor_elevated_at( const viaduct_graph &graph, std::size_t idx, point_ab
                     continue;
                 }
                 const highway_stroke &sv = graph.strokes[lk.other];
-                if( std::abs( su.east * sv.east + su.south * sv.south ) > 0.5 &&
+                if( std::abs( su.east * sv.east + su.south * sv.south ) > 0.85 &&
                     route_touches_city( graph, lk.other, *city ) ) {
                     visited.insert( lk.other );
                     comp.push_back( lk.other );
@@ -270,8 +270,108 @@ bool continues_elevated_at( const viaduct_graph &graph, const interval_list &seg
     };
     const auto &adj = at_begin ? graph.links_begin[idx] : graph.links_end[idx];
     return std::any_of( adj.begin(), adj.end(), [&]( const viaduct_seg_link & lk ) {
-        return endpoint_has_deck( lk.other, lk.touches_other_begin );
+        return lk.aligned && endpoint_has_deck( lk.other, lk.touches_other_begin );
     } );
+}
+
+using viaduct_chain_rank = std::tuple<unsigned, double, std::pair<point, point>>;
+
+viaduct_chain_rank compute_viaduct_chain_rank( const viaduct_graph &graph, std::size_t seed,
+        std::vector<std::optional<viaduct_chain_rank>> &cache )
+{
+    if( cache[seed] ) {
+        return *cache[seed];
+    }
+    std::vector<std::size_t> comp{ seed };
+    std::unordered_set<std::size_t> visited{ seed };
+    unsigned max_lanes = 0;
+    double total_len = 0.0;
+    std::pair<point, point> min_ep = canonical_route_endpoints( graph.routes[seed] );
+    for( std::size_t cur = 0; cur < comp.size(); ++cur ) {
+        const std::size_t u = comp[cur];
+        const highway_stroke &su = graph.strokes[u];
+        max_lanes = std::max( max_lanes, graph.routes[u].lanes );
+        total_len += su.length;
+        min_ep = std::min( min_ep, canonical_route_endpoints( graph.routes[u] ) );
+        const auto explore = [&]( const std::vector<viaduct_seg_link> &adj ) {
+            for( const viaduct_seg_link &lk : adj ) {
+                if( visited.count( lk.other ) ) {
+                    continue;
+                }
+                const highway_stroke &sv = graph.strokes[lk.other];
+                if( std::abs( su.east * sv.east + su.south * sv.south ) > 0.85 ) {
+                    visited.insert( lk.other );
+                    comp.push_back( lk.other );
+                }
+            }
+        };
+        explore( graph.links_begin[u] );
+        explore( graph.links_end[u] );
+    }
+    // Larger lanes and longer aligned corridor win; smaller canonical endpoints break ties.
+    const viaduct_chain_rank rank{ max_lanes, total_len,
+                                   std::make_pair( point( -min_ep.first.x, -min_ep.first.y ),
+                                           point( -min_ep.second.x, -min_ep.second.y ) ) };
+    for( std::size_t member : comp ) {
+        cache[member] = rank;
+    }
+    return rank;
+}
+
+void trim_viaduct_interval_at_end( const viaduct_graph &graph, interval_list &seg_intervals,
+                                   std::size_t idx, bool at_begin )
+{
+    const highway_stroke &stroke = graph.strokes[idx];
+    const double margin = urban_viaduct_ramp + stroke.half_width + highway_shoulder + road_span;
+    std::vector<std::pair<double, double>> kept;
+    for( auto iv : seg_intervals[idx] ) {
+        if( at_begin && iv.first < margin ) {
+            iv.first = margin;
+        } else if( !at_begin && iv.second > stroke.length - margin ) {
+            iv.second = stroke.length - margin;
+        }
+        if( iv.second - iv.first >= 2.0 * road_span ) {
+            kept.push_back( iv );
+        }
+    }
+    seg_intervals[idx] = std::move( kept );
+}
+
+void resolve_viaduct_hub_conflicts( const viaduct_graph &graph, interval_list &seg_intervals )
+{
+    const std::size_t n = graph.routes.size();
+    std::vector<std::optional<viaduct_chain_rank>> ranks( n );
+    const auto touches_end = [&]( std::size_t id, bool at_beg ) {
+        const double len = graph.strokes[id].length;
+        return std::any_of( seg_intervals[id].begin(), seg_intervals[id].end(),
+        [at_beg, len]( const std::pair<double, double> &iv ) {
+            return at_beg ? ( iv.first <= 1.0 ) : ( iv.second >= len - 1.0 );
+        } );
+    };
+    std::vector<std::pair<std::size_t, bool>> to_trim;
+    for( std::size_t i = 0; i < n; ++i ) {
+        for( const bool at_beg : {
+                 true, false
+             } ) {
+            if( !touches_end( i, at_beg ) ) {
+                continue;
+            }
+            const auto &adj = at_beg ? graph.links_begin[i] : graph.links_end[i];
+            for( const viaduct_seg_link &lk : adj ) {
+                if( lk.aligned || !touches_end( lk.other, lk.touches_other_begin ) ) {
+                    continue;
+                }
+                const auto ri = compute_viaduct_chain_rank( graph, i, ranks );
+                const auto rk = compute_viaduct_chain_rank( graph, lk.other, ranks );
+                if( ri < rk ) {
+                    to_trim.emplace_back( i, at_beg );
+                }
+            }
+        }
+    }
+    for( const auto &entry : to_trim ) {
+        trim_viaduct_interval_at_end( graph, seg_intervals, entry.first, entry.second );
+    }
 }
 
 void trim_viaduct_bend_intervals( const viaduct_graph &graph, interval_list &seg_intervals )
@@ -374,6 +474,7 @@ urban_viaduct_registry build_urban_viaduct_registry()
     collect_urban_viaduct_routes( graph );
     build_viaduct_endpoint_links( graph );
     interval_list seg_intervals = scan_viaduct_intervals( graph );
+    resolve_viaduct_hub_conflicts( graph, seg_intervals );
     trim_viaduct_bend_intervals( graph, seg_intervals );
     urban_viaduct_registry result;
     emit_viaduct_chunks( graph, seg_intervals, result );

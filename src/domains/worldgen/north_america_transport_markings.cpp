@@ -381,12 +381,13 @@ ter_id highway_lane_surface( unsigned lanes, int stripe, bool dashed, bool contr
         return asphalt;
     }
     if( auxiliary ) {
-        return ( !suppress_stripes && ( on_line( half_width - 1 ) || ( on_line( 0 ) && dashed ) ) ) ?
+        return ( !suppress_stripes && ( on_line( half_width - 1 ) ||
+                                        ( half_width >= 8 && on_line( 0 ) && dashed ) ) ) ?
                stripe_white : asphalt;
     }
     if( ramp ) {
         return ( !suppress_stripes && ( on_line( half_width - 1 ) ||
-                                        ( half_width >= 4 && on_line( 0 ) && dashed ) ) ) ?
+                                        ( half_width >= 8 && on_line( 0 ) && dashed ) ) ) ?
                stripe_white : asphalt;
     }
     const int median = controlled ? 2 : 0;

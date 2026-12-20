@@ -91,6 +91,10 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
         return;
     }
     const point center = smeta.center;
+    // Flat z=0 slip and loop ramps slice diagonally across urban street grids and viaducts.
+    if( in_urban_footprint( project_to<coords::omt>( point_abs_ms( center ) ), 2 ) ) {
+        return;
+    }
     const double span_len = smeta.connections_only ?
                             ( 2.0 * ( std::max( main_a.half_width, main_b.half_width ) +
                                       highway_shoulder + road_span / 2.0 ) / std::abs( cross_ab ) ) :
