@@ -79,6 +79,10 @@ void ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,
                                const point_rel_ms &p,
                                tripoint_rel_ms &q )
 {
+    if( !veh_self.is_subtile() ) {
+        ccb::domains::vehicles::topology::coord_translate( veh_self, tileray( dir ), pivot, p, q );
+        return;
+    }
     const point_rel_ms rotated = ccb::domains::vehicles::subtile::rotate_mount_to_tile( veh_self.grid_scale, dir, pivot, p );
     q.x() = rotated.x();
     q.y() = rotated.y();
@@ -87,6 +91,13 @@ void ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,
 void ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,  tileray tdir, const point_rel_ms &pivot, const point_rel_ms &p,
                                tripoint_rel_ms &q )
 {
+    if( !veh_self.is_subtile() ) {
+        tdir.clear_advance();
+        tdir.advance( p.x() - pivot.x() );
+        q.x() = tdir.dx() + tdir.ortho_dx( p.y() - pivot.y() );
+        q.y() = tdir.dy() + tdir.ortho_dy( p.y() - pivot.y() );
+        return;
+    }
     ccb::domains::vehicles::topology::coord_translate( veh_self, tdir.dir(), pivot, p, q );
 }
 
@@ -127,16 +138,31 @@ void ccb::domains::vehicles::topology::precalc_mounts( vehicle &veh_self,  int i
         rl_vec2d world_offset;
     };
     std::unordered_map<tripoint_rel_ms, cached_precalc_entry> mount_to_precalc;
+    const bool is_subtile = veh_self.is_subtile();
+    tileray tdir( dir );
     for( vehicle_part &p : veh_self.parts ) {
         if( p.removed ) {
             continue;
         }
         const auto q = mount_to_precalc.find( p.mount_pos3() );
         if( q == mount_to_precalc.end() ) {
-            const point_rel_ms rotated = ccb::domains::vehicles::subtile::rotate_mount_to_tile( veh_self.grid_scale, dir, pivot, p.mount );
-            p.precalc[idir].x() = rotated.x();
-            p.precalc[idir].y() = rotated.y();
-            p.world_offset[idir] = ccb::domains::vehicles::subtile::coord_translate_exact( veh_self, dir, pivot, p.mount );
+            if( !is_subtile ) {
+                tdir.clear_advance();
+                tdir.advance( p.mount.x() - pivot.x() );
+                const int precalc_x = tdir.dx() + tdir.ortho_dx( p.mount.y() - pivot.y() );
+                const int precalc_y = tdir.dy() + tdir.ortho_dy( p.mount.y() - pivot.y() );
+                p.precalc[idir].x() = precalc_x;
+                p.precalc[idir].y() = precalc_y;
+                p.world_offset[idir] = rl_vec2d( static_cast<float>( precalc_x ),
+                                                 static_cast<float>( precalc_y ) );
+            } else {
+                const point_rel_ms rotated = ccb::domains::vehicles::subtile::rotate_mount_to_tile(
+                                                 veh_self.grid_scale, dir, pivot, p.mount );
+                p.precalc[idir].x() = rotated.x();
+                p.precalc[idir].y() = rotated.y();
+                p.world_offset[idir] = ccb::domains::vehicles::subtile::coord_translate_exact(
+                                           veh_self, dir, pivot, p.mount );
+            }
             mount_to_precalc.emplace( p.mount_pos3(),
                                       cached_precalc_entry{ p.precalc[idir], p.world_offset[idir] } );
         } else {

@@ -1729,9 +1729,9 @@ TEST_CASE( "vision_vehicle_mirrors", "[shadowcasting][vision][vehicle]" )
         {
             "        ",
             "        ",
-            "       M",
+            "        ",
             "       U",
-            "       M",
+            "        ",
             "        ",
             "        ",
         },
@@ -1744,32 +1744,41 @@ TEST_CASE( "vision_vehicle_mirrors", "[shadowcasting][vision][vehicle]" )
             "66666666",
             "66666666",
             "66666666",
-} :
+        } :
         std::vector<std::string> {
             "44444444",
-            "44444444",
+            "66644444",
             "66666644",
             "66666644",
             "66666644",
-            "44444444",
+            "66644444",
             "44444444",
         },
         day_time
     };
     tile_predicate spawn_veh = [&]( map_test_case::tile tile ) {
-        std::optional<units::angle> dir = testcase_veh_dir( {7, 2}, t, tile );
-        if( dir ) {
-            vehicle *v = here.add_vehicle( vehicle_prototype_meth_lab, tile.p, *dir, 0,
-                                           veh_spawn_status::UNDAMAGED );
-            for( const vpart_reference &vp : v->get_avail_parts( "OPENABLE" ) ) {
-                ccb::domains::vehicles::interaction::close( *(v),  here, vp.part_index() );
-            }
+        units::angle dir = 0_degrees;
+        if( tile.p_local == point( 7, 3 ) ) {
+            dir = 0_degrees;
+        } else if( tile.p_local == point( 0, 3 ) ) {
+            dir = 180_degrees;
+        } else if( tile.p_local == point( 3, 0 ) ) {
+            dir = 270_degrees;
+        } else if( tile.p_local == point( 3, 7 ) ) {
+            dir = 90_degrees;
+        } else {
+            FAIL( "Unexpected vehicle spawn coordinate in vision_vehicle_mirrors: " << tile.p_local );
+        }
+        vehicle *v = here.add_vehicle( vehicle_prototype_meth_lab, tile.p, dir, 0,
+                                       veh_spawn_status::UNDAMAGED );
+        for( const vpart_reference &vp : v->get_avail_parts( "OPENABLE" ) ) {
+            ccb::domains::vehicles::interaction::close( *(v),  here, vp.part_index() );
         }
         return true;
     };
     t.flags.blindfold = blindfold;
     t.set_up_tiles =
-        ifchar( 'M', spawn_veh ) ||
+        ifchar( 'U', spawn_veh ) ||
         t.set_up_tiles;
     t.test_all();
     clear_vehicles();

@@ -647,7 +647,8 @@ void populate_atlas_neighborhood_lots(
     const std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors )
 {
     atlas_lot_placer placer{
-        om, origin, blocked_roads, special_placements, owners, city_profiles, city_tiles
+        om, origin, blocked_roads, special_placements, owners, city_profiles, city_tiles,
+        {}, {}, 0, 0, {}, {}
     };
     placer.park_budget = compute_atlas_park_budget( districts, owners, fronts, interiors );
     std::shuffle( fronts.begin(), fronts.end(), ccb::sim::random::engine( om.world() ) );

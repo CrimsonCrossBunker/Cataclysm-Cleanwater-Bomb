@@ -23,6 +23,11 @@ class overmap_test_helper
                 ( OMAPX + 2 ) * ( OMAPY + 2 ), north_america::terrain::land );
             om.place_atlas_roads( network, land );
         }
+        static void place_atlas_roads_on_coast( overmap &om,
+                                                const std::vector<north_america::road_cell> &network,
+                                                const std::vector<north_america::terrain> &coast ) {
+            om.place_atlas_roads( network, coast );
+        }
         static bool generate_atlas_streets_and_buildings( overmap &om ) {
             std::vector<north_america::terrain> coast;
             if( !om.place_north_american_water( coast ) ) {

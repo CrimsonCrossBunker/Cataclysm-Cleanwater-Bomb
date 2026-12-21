@@ -168,8 +168,8 @@ TEST_CASE( "double_decker_rv_has_usable_stairs", "[vehicle][decks]" )
     vehicle *veh = here.add_vehicle( vproto_id( "rv_double_decker" ), tripoint_bub_ms( 60, 60, 0 ),
                                      90_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    const tripoint_bub_ms lower = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, tripoint_rel_ms( -2, 1, 0 ) );
-    const tripoint_bub_ms upper = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, tripoint_rel_ms( -2, 1, 1 ) );
+    const tripoint_bub_ms lower = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, tripoint_rel_ms( -12, 0, 0 ) );
+    const tripoint_bub_ms upper = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, tripoint_rel_ms( -12, 0, 1 ) );
     CHECK( ccb::domains::vehicles::topology::deck_transition( *(veh),  here, lower, 1 ) == upper );
     CHECK( ccb::domains::vehicles::topology::deck_transition( *(veh),  here, upper, -1 ) == lower );
 }

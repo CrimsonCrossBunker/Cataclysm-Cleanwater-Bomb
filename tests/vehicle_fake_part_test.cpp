@@ -33,8 +33,8 @@
 
 static const vproto_id vehicle_prototype_bicycle( "bicycle" );
 static const vproto_id vehicle_prototype_obstacle_test( "obstacle_test" );
-static const vproto_id vehicle_prototype_schoolbus( "schoolbus" );
 static const vproto_id vehicle_prototype_suv( "suv" );
+static const vproto_id vehicle_prototype_test_rv( "test_rv" );
 static const vproto_id vehicle_prototype_test_van( "test_van" );
 
 static void really_clear_map_without_vision()
@@ -78,7 +78,8 @@ static void validate_part_count( const vehicle &veh, const int target_velocity,
 TEST_CASE( "ensure_fake_parts_enable_on_place", "[vehicle] [vehicle_fake]" )
 {
     clear_avatar();
-    const int original_parts = 120;
+    // 120 authored parts in test_van plus 9 auto-configured exhaust_pipe parts.
+    const int original_parts = 129;
     const int fake_parts = 18;
     std::vector<int> active_fakes_by_angle = { 0, 2, 5, 15, 7, 2 };
 
@@ -115,7 +116,8 @@ TEST_CASE( "ensure_fake_parts_enable_on_place", "[vehicle] [vehicle_fake]" )
 TEST_CASE( "ensure_fake_parts_enable_on_turn", "[vehicle] [vehicle_fake]" )
 {
     clear_avatar();
-    const int original_parts = 120;
+    // 120 authored parts in test_van plus 9 auto-configured exhaust_pipe parts.
+    const int original_parts = 129;
     const int fake_parts = 18;
     std::vector<int> active_fakes_by_angle = { 0, 3, 8, 15, 6, 1 };
 
@@ -212,7 +214,7 @@ TEST_CASE( "vehicle_collision_applies_damage_to_fake_parent", "[vehicle] [vehicl
     map &here = get_map();
     GIVEN( "A moving vehicle traveling at a 45 degree angle to the X axis" ) {
         const tripoint_bub_ms test_origin( 30, 30, 0 );
-        vehicle *veh = here.add_vehicle( vehicle_prototype_suv, test_origin, 0_degrees, 100,
+        vehicle *veh = here.add_vehicle( vehicle_prototype_test_van, test_origin, 0_degrees, 100,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
 
@@ -225,16 +227,14 @@ TEST_CASE( "vehicle_collision_applies_damage_to_fake_parent", "[vehicle] [vehicl
         ccb::domains::maps::vehmove( here );
 
         WHEN( "A bashable object is placed in the vehicle's path such that it will hit a fake part" ) {
-            // we know the mount point of the front right headlight is 2,2
-            // that places it's fake mirror at 2,3
-            const point_rel_ms fake_r_hl( 2, 3 );
-            tripoint_bub_ms fake_front_right_headlight = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, fake_r_hl );
-            // we're travelling south east, so placing it SE of the fake headlight mirror
-            // will impact it on next move
-            tripoint_bub_ms obstacle_point = fake_front_right_headlight + tripoint::south_east;
+            // Front-right corner mount (2, 3) places its fake part at (2, 4), leading at 45 degrees.
+            const point_rel_ms real_r_hl( 2, 3 );
+            const point_rel_ms fake_r_hl( 2, 4 );
+            tripoint_bub_ms fake_front_right = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, fake_r_hl );
+            tripoint_bub_ms obstacle_point = fake_front_right + tripoint::south_east;
             here.furn_set( obstacle_point.xy(), furn_id( "f_boulder_large" ) );
 
-            int part_count = veh->parts_at_relative( point_rel_ms( 2, 2 ), true, false ).size();
+            int part_count = veh->parts_at_relative( real_r_hl, true, false ).size();
             THEN( "The collision damage is applied to the fake's parent" ) {
                 ccb::domains::maps::vehmove( here );
                 std::vector<int> damaged_parts;
@@ -242,14 +242,14 @@ TEST_CASE( "vehicle_collision_applies_damage_to_fake_parent", "[vehicle] [vehicl
                 // hitting the boulder should have slowed the vehicle down
                 REQUIRE( veh->velocity < target_velocity );
 
-                std::vector<int> parent_parts = veh->parts_at_relative( point_rel_ms( 2, 2 ), true, false );
+                std::vector<int> parent_parts = veh->parts_at_relative( real_r_hl, true, false );
                 for( int rel : parent_parts ) {
                     vehicle_part &vp = veh->part( rel );
                     if( vp.info().durability > vp.hp() ) {
                         damaged_parts.push_back( rel );
                     }
                 }
-                for( int rel : veh->parts_at_relative( point_rel_ms( 2, 3 ), true, false ) ) {
+                for( int rel : veh->parts_at_relative( fake_r_hl, true, false ) ) {
                     vehicle_part &vp = veh->part( rel );
                     if( vp.info().durability > vp.hp() ) {
                         damaged_fake_parts.push_back( rel );
@@ -284,8 +284,8 @@ TEST_CASE( "vehicle_to_vehicle_collision", "[vehicle] [vehicle_fake]" )
         veh->velocity = veh->cruise_velocity;
         ccb::domains::maps::vehmove( here );
         const tripoint_bub_ms global_move = veh->pos_bub( here );
-        const tripoint_bub_ms obstacle_point = test_origin + 2 * ( global_move - global_origin );
-        vehicle *trg = here.add_vehicle( vehicle_prototype_schoolbus, obstacle_point, 90_degrees, 100,
+        const tripoint_bub_ms obstacle_point = test_origin + 3 * ( global_move - global_origin );
+        vehicle *trg = here.add_vehicle( vehicle_prototype_test_rv, obstacle_point, 90_degrees, 100,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( trg != nullptr );
         trg->name = "crash bus";
@@ -299,7 +299,7 @@ TEST_CASE( "vehicle_to_vehicle_collision", "[vehicle] [vehicle_fake]" )
                 std::vector<int> trg_damaged_parts;
 
                 int moves = 0;
-                while( veh->velocity == target_velocity  && moves < 3 ) {
+                while( veh->velocity == target_velocity  && moves < 5 ) {
                     ccb::domains::maps::vehmove( here );
                     moves += 1;
                 }

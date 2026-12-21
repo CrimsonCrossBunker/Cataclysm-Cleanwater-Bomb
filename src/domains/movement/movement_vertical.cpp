@@ -560,7 +560,7 @@ bool resolve_and_validate_vertical_target( Character &who, map &here, creature_t
 }
 
 bool check_vertical_move_allowed( Character &who, map &here, const int movez,
-                                const int64_t requested_z )
+                                const int64_t requested_z, const bool force )
 {
     if( ( requested_z < here.min_z() || requested_z > here.max_z() ) &&
         ( ( who.world() == nullptr || who.is_npc() || who.world()->primary_character() != &who ) ||
@@ -578,7 +578,7 @@ bool check_vertical_move_allowed( Character &who, map &here, const int movez,
         who.add_msg_if_player( _( "The way is blocked off." ) );
         return false;
     }
-    if( who.has_flag( json_flag_CANNOT_MOVE ) ) {
+    if( !force && who.has_flag( json_flag_CANNOT_MOVE ) ) {
         return false;
     }
     if( who.is_mounted() ) {
@@ -656,7 +656,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     const auto at_origin = [&]() { return lifetime && who.pos_abs() == origin && who.body_state().mounted_creature == mount; };
     map &here = who.active_map();
     const int64_t requested_z = static_cast<int64_t>( who.posz() ) + movez;
-    if( !check_vertical_move_allowed( who, here, movez, requested_z ) ) {
+    if( !check_vertical_move_allowed( who, here, movez, requested_z, force ) ) {
         return;
     }
 

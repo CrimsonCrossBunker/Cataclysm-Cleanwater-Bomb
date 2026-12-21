@@ -105,6 +105,8 @@ static const vpart_id vpart_test_enchant( "test_enchant" );
 
 static const vproto_id vehicle_prototype_bicycle( "bicycle" );
 static const vproto_id vehicle_prototype_car( "car" );
+static const vproto_id vehicle_prototype_scooter_test( "scooter_test" );
+static const vproto_id vehicle_prototype_test_beetle( "test_beetle" );
 static const vproto_id vehicle_prototype_unicycle_armored_wheel( "unicycle_armored_wheel" );
 static const vproto_id vehicle_prototype_unicycle_bike_wheel( "unicycle_bike_wheel" );
 static const vproto_id vehicle_prototype_unicycle_normal_wheel( "unicycle_normal_wheel" );
@@ -877,28 +879,28 @@ TEST_CASE( "Racking_and_unracking_tests", "[vehicle][bikerack]" )
 {
     // Very weird logic used. The data is set up using relative data and then setup code moves the whole lot into their proper locations.
     std::vector<rack_preset> racking_presets {
-        // basic test; rack bike on car, unrack it, everything should succeed
+        // basic test; rack 3-tile scooter on 1m test_beetle, unrack it, everything should succeed
         {
-            { vehicle_prototype_car, vehicle_prototype_bicycle },
-            { tripoint_bub_ms::zero,         tripoint_bub_ms( -4, 0, 0 ) },
-            { { -3, -1 }, { -3, 0}, { -3, 1}, { -3, 2}},
+            { vehicle_prototype_test_beetle, vehicle_prototype_scooter_test },
+            { tripoint_bub_ms::zero,         tripoint_bub_ms( -2, 0, 0 ) },
+            { { -1, -1 }, { -1, 0 }, { -1, 1 }, { -1, 2 } },
             { 0_degrees,             90_degrees },
 
-            { { 0, tripoint_bub_ms( -3, -1, 0 ), 1, false } }, // rack bicycle to car
-            { { 0, tripoint_bub_ms( -3, -1, 0 ), 1, false } }, // unrack bicycle from car
+            { { 0, tripoint_bub_ms( -1, -1, 0 ), 1, false } }, // rack scooter to test_beetle
+            { { 0, tripoint_bub_ms( -1, -1, 0 ), 1, false } }, // unrack scooter from test_beetle
         },
         // rack test probing for #60453 and #52079
         // racking vehicles with same name on ( potentially ) same rack should expect failures
         {
-            { vehicle_prototype_car, vehicle_prototype_wheelchair, vehicle_prototype_wheelchair },
-            { tripoint_bub_ms::zero,         tripoint_bub_ms( -4, 0, 0 ),         tripoint_bub_ms( -4, 1, 0 )         },
-            { { -3, -1 }, { -3, 0}, { -3, 1}, { -3, 2}},
-            { 0_degrees,             0_degrees,                    0_degrees                    },
+            { vehicle_prototype_test_beetle, vehicle_prototype_unicycle_normal_wheel, vehicle_prototype_unicycle_normal_wheel },
+            { tripoint_bub_ms::zero,         tripoint_bub_ms( -2, 0, 0 ),             tripoint_bub_ms( -2, 1, 0 )             },
+            { { -1, -1 }, { -1, 0 }, { -1, 1 }, { -1, 2 } },
+            { 0_degrees,                     0_degrees,                               0_degrees                               },
 
-            // rack both wheelchairs to car, second rack activation should fail with debugmsg
-            { { 0, tripoint_bub_ms( -3, 0, 0 ), 1, false }, { 0, tripoint_bub_ms( -3, -1, 0 ), 2, true } },
-            // unrack both wheelchairs from car, second rack activation should fail
-            { { 0, tripoint_bub_ms( -3, 0, 0 ), 1, false }, { 0, tripoint_bub_ms( -3, -1, 0 ), 2, true } },
+            // rack both unicycles to test_beetle, second rack activation should fail with debugmsg
+            { { 0, tripoint_bub_ms( -1, 0, 0 ), 1, false }, { 0, tripoint_bub_ms( -1, -1, 0 ), 2, true } },
+            // unrack both unicycles from test_beetle, second rack activation should fail
+            { { 0, tripoint_bub_ms( -1, 0, 0 ), 1, false }, { 0, tripoint_bub_ms( -1, -1, 0 ), 2, true } },
         },
     };
 

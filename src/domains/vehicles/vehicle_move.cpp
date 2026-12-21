@@ -203,7 +203,6 @@ int compute_thrust_load_and_vel_inc( vehicle &veh_self, map &here, int thd, int 
 bool check_road_drivetrain_for_thrust( vehicle &veh_self, map &here, Character *operator_character,
                                        int thd, bool thrusting, int accel, float traction )
 {
-    veh_self.update_transmission( here, thrusting );
     const int gearbox = veh_self.transmission_part();
     if( thrusting && veh_self.engine_on && veh_self.uses_road_transmission() &&
         ( ( gearbox < 0 && veh_self.tags.count( "TRANSMISSION_REQUIRED" ) ) ||
@@ -443,6 +442,7 @@ void ccb::domains::vehicles::kinematics::thrust( vehicle &veh_self,  map &here, 
         ccb::domains::vehicles::power_grid::smart_controller_handle_turn( veh_self,  here, traction );
     }
 
+    veh_self.update_transmission( here, thrusting );
     int accel = ( ccb::domains::vehicles::kinematics::is_aircraft( veh_self, here ) &&
                   ( z != 0 || veh_self.is_flying )
                   ? ccb::domains::vehicles::kinematics::rotor_acceleration( veh_self, here, true,
