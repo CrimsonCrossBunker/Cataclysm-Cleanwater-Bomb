@@ -99,6 +99,8 @@
 #include "domains/character/player_control.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_adrenaline( "adrenaline" );
 static const efftype_id effect_antibiotic( "antibiotic" );

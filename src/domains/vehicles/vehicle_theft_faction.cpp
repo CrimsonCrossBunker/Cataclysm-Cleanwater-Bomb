@@ -64,6 +64,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 using namespace ccb::internal::vehicle_split;
 

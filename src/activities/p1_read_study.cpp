@@ -64,6 +64,8 @@
 #include "domains/systems/rng.h"
 #include "domains/crafting/shearing.h"
 #include "domains/character/skill.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 namespace
 {

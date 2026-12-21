@@ -76,6 +76,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/char_thermal_wounds_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const bionic_id bio_remote( "bio_remote" );

@@ -74,6 +74,7 @@
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/character/character.h"
 
 namespace ccb::domains::game
 {

@@ -72,6 +72,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/character/character.h"
 
 
 static const itype_id itype_apparatus( "apparatus" );

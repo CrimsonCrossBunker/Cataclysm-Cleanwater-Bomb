@@ -77,6 +77,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 

@@ -1,4 +1,5 @@
 #include "domains/crafting/butchery.h"
+#include "domains/crafting/butchery_submenu.h"
 #include "domains/crafting/butchery_internal.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/type_id.h"

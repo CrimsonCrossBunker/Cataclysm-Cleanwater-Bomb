@@ -92,6 +92,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/character/character.h"
 #include "domains/character/player_control.h"
+#include "domains/npc/npc.h"
 
 
 static const material_id material_wool( "wool" );

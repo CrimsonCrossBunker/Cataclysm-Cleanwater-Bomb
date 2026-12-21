@@ -83,6 +83,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "sim/items/inventory_transaction.h"
 #include "domains/items/item_wakeup.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 namespace ccb::internal::crafting_split
 {

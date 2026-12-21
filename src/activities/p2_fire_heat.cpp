@@ -32,6 +32,8 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 static const itype_id itype_battery( "battery" );
 

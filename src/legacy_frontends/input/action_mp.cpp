@@ -130,6 +130,8 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
 #endif

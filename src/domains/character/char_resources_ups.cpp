@@ -110,6 +110,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 
 static const bionic_id bio_targeting( "bio_targeting" );

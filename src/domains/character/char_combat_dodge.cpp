@@ -109,6 +109,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 
 static const bionic_id bio_ods( "bio_ods" );

@@ -71,6 +71,8 @@
 #include "domains/systems/units.h"
 #include "domains/character/vitamin.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 

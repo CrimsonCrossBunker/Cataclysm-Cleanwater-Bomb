@@ -24,6 +24,7 @@
 #include "scripting/lua_platform/hook_registry.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
+#include "domains/character/character.h"
 
 namespace cata::lua_platform
 {

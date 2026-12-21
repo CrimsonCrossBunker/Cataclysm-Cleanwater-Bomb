@@ -15,6 +15,7 @@
 #include "activities/player_activity.h"
 #include "activities/repair_activity.h"
 #include "domains/systems/string_formatter.h"
+#include "domains/character/character.h"
 
 ccb::sim::MutationScope activity_actor::declare_mutations() const
 {

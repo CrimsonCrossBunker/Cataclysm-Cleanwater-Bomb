@@ -82,6 +82,9 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const itype_id itype_water_faucet( "water_faucet" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );

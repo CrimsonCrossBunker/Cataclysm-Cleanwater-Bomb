@@ -64,6 +64,9 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 

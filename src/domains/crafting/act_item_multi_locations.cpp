@@ -69,6 +69,10 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );

@@ -22,6 +22,7 @@
 #include "domains/dialogue/talker.h"
 #include "session/thread_pool.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
 
 class npc;
 

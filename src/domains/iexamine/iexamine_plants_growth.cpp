@@ -101,6 +101,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 namespace
 {

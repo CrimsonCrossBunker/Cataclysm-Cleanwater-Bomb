@@ -64,6 +64,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/character/vitamin.h"
+#include "domains/npc/npc.h"
 
 void npc_personality::deserialize( const JsonObject &data )
 {

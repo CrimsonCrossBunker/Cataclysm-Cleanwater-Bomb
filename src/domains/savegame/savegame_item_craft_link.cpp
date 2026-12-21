@@ -29,6 +29,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
+#include "item.h"
 
 static const char *step_choice_to_string( step_choice c )
 {

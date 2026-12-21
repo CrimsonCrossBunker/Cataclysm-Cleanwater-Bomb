@@ -105,6 +105,10 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );

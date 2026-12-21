@@ -99,6 +99,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/map/map.h"
 
 static const character_modifier_id character_modifier_slip_prevent_mod( "slip_prevent_mod" );
 static const climbing_aid_id climbing_aid_default( "default" );

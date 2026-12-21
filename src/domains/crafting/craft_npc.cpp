@@ -77,6 +77,10 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );

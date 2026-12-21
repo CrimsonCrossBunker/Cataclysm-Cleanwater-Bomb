@@ -81,6 +81,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle.h"
 
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );

@@ -13,6 +13,7 @@
 #include "domains/items/inventory.h"
 #include "item.h"
 #include "domains/character/mutation.h"
+#include "domains/npc/npc.h"
 #include "domains/npc/npc_opinion.h"
 #include "domains/systems/options.h"
 #include "activities/player_activity.h"
@@ -45,11 +46,11 @@ static const itype_id itype_swbodyguard( "swbodyguard" );
 static const profession_id profession_unemployed( "unemployed" );
 
 player_difficulty::player_difficulty()
+    : average( std::make_unique<npc>() )
 {
     // set up an average NPC
-    average = npc();
-    reset_npc( average );
-    average.identity().prof = &profession_unemployed.obj();
+    reset_npc( *average );
+    average->identity().prof = &profession_unemployed.obj();
     ratings = {
         {rating_category::Defense, OP_level::Underpowered},
         {rating_category::Combat, OP_level::Underpowered},
@@ -57,6 +58,14 @@ player_difficulty::player_difficulty()
         {rating_category::Expertise, OP_level::Underpowered},
         {rating_category::Social, OP_level::Underpowered},
     };
+}
+
+player_difficulty::~player_difficulty() = default;
+
+player_difficulty &player_difficulty::getInstance()
+{
+    static player_difficulty instance;
+    return instance;
 }
 
 // creates an npc with similar stats to an avatar for testing
@@ -296,23 +305,23 @@ std::pair<OP_level, std::string> player_difficulty::get_defense_difficulty( cons
     // calculate move cost on simple ground
     float player_run_cost = static_cast<float>( ccb::domains::character::run_cost( u,  100 ) ) / static_cast<float>
                             ( u.get_speed() );
-    float average_run_cost = static_cast<float>( ccb::domains::character::run_cost( average,  100 ) ) / static_cast<float>
-                             ( average.get_speed() );
+    float average_run_cost = static_cast<float>( ccb::domains::character::run_cost( *average,  100 ) ) / static_cast<float>
+                             ( average->get_speed() );
     float per = standard_movement * ( player_run_cost - average_run_cost ) / average_run_cost;
 
     // calculate move cost on simple ground
     player_run_cost = static_cast<float>( ccb::domains::character::run_cost( u,  400 ) ) / static_cast<float>
                       ( u.get_speed() );
-    average_run_cost = static_cast<float>( ccb::domains::character::run_cost( average,  400 ) ) / static_cast<float>
-                       ( average.get_speed() );
+    average_run_cost = static_cast<float>( ccb::domains::character::run_cost( *average,  400 ) ) / static_cast<float>
+                       ( average->get_speed() );
     per += difficult_movement * ( player_run_cost - average_run_cost ) / average_run_cost;
 
     // calculate armor value
     float player_armor = calc_armor_value( u );
-    float average_armor = calc_armor_value( average );
+    float average_armor = calc_armor_value( *average );
     per += armor_value * ( player_armor - average_armor ) / average_armor;
     // calculate dodge
-    per += dodge * ( u.get_dodge() - average.get_dodge() ) / average.get_dodge();
+    per += dodge * ( u.get_dodge() - average->get_dodge() ) / average->get_dodge();
 
     OP_level rating = level_for( percent_band, per );
     ratings[rating_category::Defense] = rating;
@@ -360,7 +369,7 @@ std::pair<OP_level, std::string> player_difficulty::get_combat_difficulty( const
     const float percent_band = 0.5f;
 
     // dps should be multiplied by speed which is a multiplier
-    double npc_dps = calc_dps_value( average ) * average.get_speed();
+    double npc_dps = calc_dps_value( *average ) * average->get_speed();
     double player_dps = calc_dps_value( u ) * u.get_speed();
 
     float per = ( player_dps - npc_dps ) / npc_dps;
@@ -437,11 +446,11 @@ std::pair<OP_level, std::string> player_difficulty::get_expertise_difficulty( co
 
     // sum player skills and proficiencies
     int player_skills = get_character_skill_value( u );
-    int average_skill_ranks = get_character_skill_value( average );
+    int average_skill_ranks = get_character_skill_value( *average );
 
     // every proficiency is worth about the value of 2 skill points
     player_skills += proficiency_value * u.progression()._proficiencies->known_profs().size();
-    average_skill_ranks += proficiency_value * average.progression()._proficiencies->known_profs().size();
+    average_skill_ranks += proficiency_value * average->progression()._proficiencies->known_profs().size();
 
     // skills and professions
     float per = skill_weighting * static_cast<float>( player_skills - average_skill_ranks ) /
@@ -449,16 +458,16 @@ std::pair<OP_level, std::string> player_difficulty::get_expertise_difficulty( co
 
     // focus
     per += focus_weighting * static_cast<float>( ccb::domains::character::calc_focus_equilibrium( u, 
-            true ) - ccb::domains::character::calc_focus_equilibrium( average, 
-            true ) ) / static_cast<float>( ccb::domains::character::calc_focus_equilibrium( average,  true ) );
+            true ) - ccb::domains::character::calc_focus_equilibrium( *average, 
+            true ) ) / static_cast<float>( ccb::domains::character::calc_focus_equilibrium( *average,  true ) );
 
     // reading speed negative is good
-    per -= reading_weighting * static_cast<float>( ccb::domains::character::read_speed( u ) - ccb::domains::character::read_speed( average ) ) /
-           static_cast<float>( ccb::domains::character::read_speed( average ) );
+    per -= reading_weighting * static_cast<float>( ccb::domains::character::read_speed( u ) - ccb::domains::character::read_speed( *average ) ) /
+           static_cast<float>( ccb::domains::character::read_speed( *average ) );
 
     // how much each point of experience is worth to your character
     per += learn_weighting * static_cast<float>( ccb::domains::character::adjust_for_focus( u,  100 ) -
-        ccb::domains::character::adjust_for_focus( average,  100 ) ) / static_cast<float>( ccb::domains::character::adjust_for_focus( average,  100 ) );
+        ccb::domains::character::adjust_for_focus( *average,  100 ) ) / static_cast<float>( ccb::domains::character::adjust_for_focus( *average,  100 ) );
 
     OP_level rating = level_for( percent_band, per );
     ratings[rating_category::Expertise] = rating;
@@ -485,8 +494,8 @@ int player_difficulty::calc_social_value( const Character &u, const npc &compare
 std::pair<OP_level, std::string> player_difficulty::get_social_difficulty( const Character &u )
 {
     // compare the characters social value to an average npc
-    int player_val = calc_social_value( u, average );
-    int average_val = calc_social_value( average, average );
+    int player_val = calc_social_value( u, *average );
+    int average_val = calc_social_value( *average, *average );
 
     const float percent_band = 0.6f;
 
@@ -500,7 +509,7 @@ std::pair<OP_level, std::string> player_difficulty::get_social_difficulty( const
 
 const npc &player_difficulty::get_average_npc()
 {
-    return average;
+    return *average;
 }
 
 std::map<rating_category, OP_level> player_difficulty::get_ratings() const

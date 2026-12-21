@@ -64,6 +64,8 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 std::vector < vehicle_part * > ccb::domains::vehicles::power_grid::lights( vehicle &veh_self )
 {

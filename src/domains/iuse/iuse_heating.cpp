@@ -122,6 +122,8 @@
 #include "domains/character/character.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {

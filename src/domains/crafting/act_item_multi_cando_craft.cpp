@@ -68,6 +68,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const flag_id json_flag_CUT_HARVEST( "CUT_HARVEST" );
 static const itype_id itype_disassembly( "disassembly" );

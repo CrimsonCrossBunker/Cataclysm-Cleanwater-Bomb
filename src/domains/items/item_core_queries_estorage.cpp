@@ -84,6 +84,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/character/character.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
 
 
 static const ammotype ammo_money( "money" );

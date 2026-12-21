@@ -34,6 +34,7 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 namespace
 {

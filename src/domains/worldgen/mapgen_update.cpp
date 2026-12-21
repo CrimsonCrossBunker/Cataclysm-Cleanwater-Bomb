@@ -27,6 +27,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
 
 static const std::string missing_update_operation =
     "missing update operation (not vehicle/appliance)";

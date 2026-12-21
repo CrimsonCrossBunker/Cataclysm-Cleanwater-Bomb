@@ -105,6 +105,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "domains/character/character.h"
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
 namespace ccb::domains::game

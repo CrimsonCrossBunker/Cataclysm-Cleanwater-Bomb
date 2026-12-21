@@ -76,6 +76,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );

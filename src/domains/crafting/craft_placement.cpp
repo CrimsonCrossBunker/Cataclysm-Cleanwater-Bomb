@@ -82,6 +82,9 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using ccb::internal::crafting_split::craft_placement_target;
 using ccb::internal::crafting_split::set_item_inventory;

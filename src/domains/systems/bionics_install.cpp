@@ -85,6 +85,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
 static const efftype_id effect_assisted( "assisted" );

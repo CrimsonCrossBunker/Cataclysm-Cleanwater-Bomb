@@ -42,6 +42,7 @@
 #include "legacy_frontends/uistate.h"
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/items/inventory.h"
 
 namespace
 {

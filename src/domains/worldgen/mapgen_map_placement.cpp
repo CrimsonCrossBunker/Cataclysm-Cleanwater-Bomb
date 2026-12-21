@@ -44,6 +44,8 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 #define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
 

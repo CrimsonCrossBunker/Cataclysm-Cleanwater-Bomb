@@ -119,6 +119,8 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_jointservo( "bio_jointservo" );
 static const damage_type_id damage_bash( "bash" );

@@ -22,6 +22,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/items/gunmod_ui.h"
 #include "domains/items/game_inventory.h"
+#include "domains/items/game_inventory_ammo.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
 #include "legacy_frontends/menus/advanced_inv.h"

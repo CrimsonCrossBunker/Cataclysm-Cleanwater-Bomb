@@ -73,6 +73,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 
 static const itype_id itype_pickaxe( "pickaxe" );

@@ -26,6 +26,7 @@
 #include "domains/systems/timed_event.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace ccb::domains::character
 {

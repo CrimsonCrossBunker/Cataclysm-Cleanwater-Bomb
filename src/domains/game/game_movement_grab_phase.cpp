@@ -98,6 +98,9 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const bionic_id bio_probability_travel( "bio_probability_travel" );
 static const trait_id trait_CENOBITE( "CENOBITE" );

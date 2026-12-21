@@ -36,6 +36,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 static const gun_mode_id gun_mode_BURST( "BURST" );

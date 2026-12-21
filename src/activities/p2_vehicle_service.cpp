@@ -31,6 +31,9 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_work_types.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );

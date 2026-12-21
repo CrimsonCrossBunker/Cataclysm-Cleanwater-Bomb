@@ -47,6 +47,7 @@
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const item_group_id Item_spawn_data_forest( "forest" );

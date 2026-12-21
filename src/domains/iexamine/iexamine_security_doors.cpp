@@ -104,6 +104,9 @@
 #include "domains/game/game_types.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {

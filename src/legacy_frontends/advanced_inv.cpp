@@ -51,6 +51,7 @@
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/vehicles/vehicle.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {

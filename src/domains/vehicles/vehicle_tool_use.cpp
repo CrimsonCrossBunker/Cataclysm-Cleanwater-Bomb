@@ -32,6 +32,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
 
 bool immediate_vehicle_tool_method( const std::string &method )
 {

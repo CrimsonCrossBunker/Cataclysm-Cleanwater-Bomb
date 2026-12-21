@@ -47,6 +47,7 @@
 #include "domains/systems/units.h"
 
 #include "scripting/lua_platform/activities/activities_internal.h"
+#include "domains/character/character.h"
 
 namespace cata::lua_platform::activities_detail
 {

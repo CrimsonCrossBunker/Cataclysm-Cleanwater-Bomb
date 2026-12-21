@@ -50,6 +50,9 @@
 #include "sim/world/world_sim_ops.h"
 #include "scripting/lua_platform/activities/activities_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace cata::lua_platform::activities_detail
 {

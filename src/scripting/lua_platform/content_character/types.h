@@ -64,7 +64,6 @@ enum class sound_t : int;
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
-#include "item.h"
 #include "domains/items/item_group.h"
 #include "domains/systems/json.h"
 #include "domains/systems/json_loader.h"

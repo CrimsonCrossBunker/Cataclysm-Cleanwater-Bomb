@@ -16,6 +16,7 @@
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
 #include "domains/crafting/butchery.h"
+#include "domains/crafting/butchery_submenu.h"
 #include "domains/crafting/butchery_requirements.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
@@ -107,6 +108,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );

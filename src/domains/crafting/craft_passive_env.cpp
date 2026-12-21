@@ -75,6 +75,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_wakeup.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );

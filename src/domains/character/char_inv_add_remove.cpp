@@ -75,6 +75,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 
 int ccb::domains::character::count_softwares( Character &char_self,  const itype_id &id )

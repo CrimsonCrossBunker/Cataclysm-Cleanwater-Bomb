@@ -79,6 +79,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const itype_id itype_pickaxe( "pickaxe" );
 static const itype_id itype_shovel( "shovel" );

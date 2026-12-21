@@ -120,6 +120,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/map/map.h"
 
 enum class direction : unsigned int;
 

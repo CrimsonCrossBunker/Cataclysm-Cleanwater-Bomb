@@ -62,6 +62,7 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const activity_id ACT_GLIDE( "ACT_GLIDE" );
 static const bionic_id bio_painkiller( "bio_painkiller" );

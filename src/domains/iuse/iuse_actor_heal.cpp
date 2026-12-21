@@ -94,6 +94,8 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const efftype_id effect_bandaged( "bandaged" );

@@ -38,6 +38,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_price.h"
+#include "domains/map/map.h"
 
 enum class veh_spawn_status : int;
 

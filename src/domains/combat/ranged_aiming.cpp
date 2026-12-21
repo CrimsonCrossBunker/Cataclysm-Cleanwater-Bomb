@@ -62,6 +62,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const ammo_effect_str_id ammo_effect_MAGIC( "MAGIC" );
 static const efftype_id effect_quadruped_full( "quadruped_full" );

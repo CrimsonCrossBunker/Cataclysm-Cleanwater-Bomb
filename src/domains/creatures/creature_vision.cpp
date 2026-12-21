@@ -43,6 +43,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {

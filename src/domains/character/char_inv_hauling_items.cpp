@@ -78,6 +78,9 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 
 static const activity_id ACT_MOVE_ITEMS( "ACT_MOVE_ITEMS" );

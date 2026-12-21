@@ -70,6 +70,7 @@
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/items/visitable.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_tool_source.h"
 #include "domains/worldgen/weather.h"
 #include "sim/world/world_runtime.h"
 
@@ -81,6 +82,9 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const itype_id itype_brick_oven_pseudo( "brick_oven_pseudo" );
 static const itype_id itype_butchery_tree_pseudo( "butchery_tree_pseudo" );

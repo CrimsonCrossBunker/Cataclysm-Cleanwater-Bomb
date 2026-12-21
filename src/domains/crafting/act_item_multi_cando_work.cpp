@@ -73,6 +73,10 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/npc/npc.h"
 
 static const flag_id json_flag_MOP( "MOP" );
 static const quality_id qual_AXE( "AXE" );

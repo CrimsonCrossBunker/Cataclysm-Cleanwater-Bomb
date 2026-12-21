@@ -63,6 +63,8 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/vehicles/vehicle_subtile.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 

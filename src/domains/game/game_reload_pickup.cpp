@@ -100,6 +100,9 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {

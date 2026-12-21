@@ -230,6 +230,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_work_types.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_position.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_range.h" />
+    <ClInclude Include="..\src\domains\vehicles\vpart_tool_source.h" />
     <ClInclude Include="..\src\domains\worldgen\ascii_art.h" />
     <ClInclude Include="..\src\domains\worldgen\city.h" />
     <ClInclude Include="..\src\domains\worldgen\climate_seasons.h" />

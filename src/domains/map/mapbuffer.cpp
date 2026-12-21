@@ -47,6 +47,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/game/worldfactory.h"
 #include "domains/systems/zzip.h"
+#include "domains/map/map.h"
 
 #define dbg(x) DebugLog((x),D_MAP) << __FILE__ << ":" << __LINE__ << ": "
 

@@ -40,6 +40,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_range.h"
+#include "domains/map/map.h"
 
 // The one and only legacy frontend game instance
 std::unique_ptr<game> g;

@@ -69,7 +69,6 @@ extern "C" {
 #include "domains/items/flag.h"
 #include "domains/systems/generic_factory.h"
 #include "domains/game/init.h"
-#include "item.h"
 #include "domains/items/item_action.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_factory.h"

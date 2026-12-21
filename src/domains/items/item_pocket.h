@@ -133,8 +133,13 @@ class item_pocket
                 bool player_edited = false;
         };
 
-        item_pocket() = default;
-        explicit item_pocket( const pocket_data *data ) : data( data ) {}
+        item_pocket();
+        explicit item_pocket( const pocket_data *data );
+        item_pocket( const item_pocket & );
+        item_pocket( item_pocket && ) noexcept;
+        item_pocket &operator=( const item_pocket & );
+        item_pocket &operator=( item_pocket && ) noexcept;
+        ~item_pocket();
 
         bool stacks_with( const item_pocket &rhs, int depth = 0, int maxdepth = 2 ) const;
         bool is_funnel_container( units::volume &bigger_than ) const;

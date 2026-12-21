@@ -3,10 +3,11 @@
 #define CATA_SRC_PLAYER_DIFFICULTY_H
 
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 
-#include "domains/npc/npc.h"
+#include "core/npc_fwd.h"
 
 class Character;
 
@@ -43,7 +44,7 @@ class player_difficulty
 {
     private:
         player_difficulty();
-        ~player_difficulty() = default;
+        ~player_difficulty();
 
         // Calculate individual properties. Each call updates the `ratings` map to record their current OP_level for that category.
         std::pair<OP_level, std::string> get_defense_difficulty( const Character &u );
@@ -61,7 +62,7 @@ class player_difficulty
         static void reset_npc( Character &dummy );
         static void npc_from_avatar( const Character &u, npc &dummy );
 
-        npc average;
+        std::unique_ptr<npc> average;
 
         std::map<rating_category, OP_level> ratings;
 
@@ -71,10 +72,7 @@ class player_difficulty
         player_difficulty( const player_difficulty & ) = delete;
         player_difficulty &operator= ( const player_difficulty & ) = delete;
 
-        static player_difficulty &getInstance() {
-            static player_difficulty instance;
-            return instance;
-        }
+        static player_difficulty &getInstance();
 
         std::map<rating_category, OP_level> get_ratings() const;
 

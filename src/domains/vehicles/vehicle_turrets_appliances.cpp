@@ -64,6 +64,9 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/npc/npc.h"
 
 using namespace ccb::internal::vehicle_split;
 

@@ -48,6 +48,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/map/map.h"
 
 class emit;
 class proficiency;

@@ -10,7 +10,6 @@
 #include <optional>
 #include <string>
 
-#include "domains/map/map.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/render3d/render3d_context.h"
 

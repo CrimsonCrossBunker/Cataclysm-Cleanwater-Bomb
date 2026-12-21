@@ -75,6 +75,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 class basecamp;

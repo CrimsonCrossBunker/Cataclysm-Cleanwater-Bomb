@@ -1,6 +1,7 @@
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_tool_source.h"
 #include "domains/vehicles/vpart_range.h"
 
 #include "domains/systems/calendar.h"
@@ -63,6 +64,8 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/worldfactory.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 
 item_location vehicle::part_base( int p )

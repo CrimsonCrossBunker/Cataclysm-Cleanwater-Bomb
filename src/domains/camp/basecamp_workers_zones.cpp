@@ -20,6 +20,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const flag_id json_flag_PSEUDO( "PSEUDO" );
 static const zone_type_id zone_type_CAMP_STORAGE( "CAMP_STORAGE" );

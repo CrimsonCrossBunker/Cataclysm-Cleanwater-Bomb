@@ -42,6 +42,7 @@
 #include "domains/vehicles/vpart_range.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/npc/npc.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 

@@ -39,6 +39,7 @@ extern "C" {
 #include "scripting/lua_platform/weather/weather_internal.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
+#include "domains/character/character.h"
 
 namespace cata::lua_platform::weather_detail
 {

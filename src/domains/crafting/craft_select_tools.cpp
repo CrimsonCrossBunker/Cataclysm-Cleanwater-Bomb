@@ -72,6 +72,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/character/character.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 

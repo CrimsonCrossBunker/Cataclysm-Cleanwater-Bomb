@@ -81,6 +81,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "sim/items/inventory_transaction.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_disassembly( "disassembly" );
 static const itype_id itype_plut_cell( "plut_cell" );

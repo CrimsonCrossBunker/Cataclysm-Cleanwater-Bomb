@@ -33,6 +33,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 namespace
 {

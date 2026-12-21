@@ -30,6 +30,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/translations.h"
 #include "domains/movement/vertical_movement.h"
+#include "domains/map/map.h"
 
 namespace
 {

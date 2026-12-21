@@ -26,7 +26,6 @@
 #include "domains/systems/output_text.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
-#include "item.h"
 #include "domains/map/line.h"
 #include "domains/map/point.h"
 #include "domains/systems/string_formatter.h"

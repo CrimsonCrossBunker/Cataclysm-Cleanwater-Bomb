@@ -95,6 +95,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_masked_scent( "masked_scent" );
 static const itype_id itype_syringe( "syringe" );

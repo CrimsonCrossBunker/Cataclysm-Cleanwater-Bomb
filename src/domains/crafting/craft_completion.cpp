@@ -84,6 +84,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 using ccb::internal::crafting_split::craft_loc_for_complete;
 using ccb::internal::crafting_split::set_item_inventory;

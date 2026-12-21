@@ -66,6 +66,7 @@ std::uint64_t submap::next_geometry_identity() noexcept
     return 0;
 }
 
+submap::submap() = default;
 submap::submap( submap && ) noexcept( map_is_noexcept ) = default;
 submap::~submap() = default;
 

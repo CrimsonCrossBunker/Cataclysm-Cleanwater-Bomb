@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "domains/items/active_item_cache.h"
-#include "domains/camp/basecamp.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_type_traits.h"
 #include "domains/systems/colony.h"
@@ -32,10 +31,9 @@
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/vehicles/vehicle.h"
+#include "core/vehicle_fwd.h"
 
-// IWYU pragma: no_forward_declare vehicle // behind unique_ptr
-// IWYU pragma: no_forward_declare basecamp // behind unique_ptr
+class basecamp;
 class JsonOut;
 class JsonValue;
 class map;
@@ -88,7 +86,7 @@ class submap
         ter_id uniform_ter = t_null;
 
     public:
-        submap() = default;
+        submap();
         submap( submap && ) noexcept( map_is_noexcept );
         ~submap();
 

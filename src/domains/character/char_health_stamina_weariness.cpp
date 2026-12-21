@@ -62,6 +62,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 
 static const bionic_id bio_gills( "bio_gills" );

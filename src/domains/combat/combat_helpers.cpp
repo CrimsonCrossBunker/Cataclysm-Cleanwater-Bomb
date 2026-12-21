@@ -40,6 +40,7 @@
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/map/map.h"
 
 namespace
 {

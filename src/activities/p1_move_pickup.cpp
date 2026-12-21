@@ -38,6 +38,7 @@
 #include "domains/map/map_items_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 namespace
 {

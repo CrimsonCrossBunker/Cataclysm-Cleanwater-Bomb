@@ -100,6 +100,7 @@
 
 
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 static const efftype_id effect_masked_scent( "masked_scent" );
 static const json_character_flag json_flag_BIONIC_TOGGLED( "BIONIC_TOGGLED" );
 static const json_character_flag json_flag_NON_THRESH( "NON_THRESH" );
