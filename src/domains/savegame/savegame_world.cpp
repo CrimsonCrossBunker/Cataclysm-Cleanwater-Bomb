@@ -115,6 +115,7 @@ void unserialize_master( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
     }
     // Reset state that has no clear-on-load hook of its own; otherwise a
     // save without the field inherits the previous game's queue.
+    north_america::drain_overmap_prefetch( &wr );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     wr.item_wakeups()->clear();
     sw.north_america_world = false;

@@ -76,6 +76,7 @@
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npc_lifetime.h"
 #include "domains/npc/npctrade.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap.h"
@@ -757,6 +758,7 @@ void update_overmap_seen( ccb::sim::WorldRuntime &wr )
             set_seen( p, om_vision_level::vague );
         }
     }
+    north_america::maybe_prefetch_adjacent_overmap( wr, ompos.xy() );
 }
 
 void shift_destination_preview( ccb::sim::WorldRuntime &wr, const point_rel_ms &delta )

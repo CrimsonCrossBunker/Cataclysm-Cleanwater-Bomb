@@ -11,7 +11,9 @@ static const efftype_id effect_onfire( "onfire" );
 void map::set_transparency_cache_dirty( const int zlev )
 {
     if( inbounds_z( zlev ) ) {
-        get_cache( zlev ).transparency_cache_dirty.set();
+        if( level_cache *const cache = get_cache_lazy( zlev ) ) {
+            cache->transparency_cache_dirty.set();
+        }
         ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  zlev );
     }
 }
@@ -21,7 +23,9 @@ void map::set_transparency_cache_dirty( const tripoint_bub_ms &p, bool field )
 {
     if( inbounds( p ) ) {
         const tripoint_bub_sm smp = coords::project_to<coords::sm>( p );
-        get_cache( smp.z() ).transparency_cache_dirty.set( smp.x() * MAPSIZE + smp.y() );
+        if( level_cache *const cache = get_cache_lazy( smp.z() ) ) {
+            cache->transparency_cache_dirty.set( smp.x() * MAPSIZE + smp.y() );
+        }
         ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  smp.z() );
         if( !field && world() != nullptr && world()->creatures() != nullptr ) {
             world()->creatures()->invalidate_reachability_cache();
@@ -33,13 +37,13 @@ void map::set_transparency_cache_dirty( const tripoint_bub_ms &p, bool field )
 void map::set_seen_cache_dirty( const tripoint_bub_ms &change_location )
 {
     if( inbounds( change_location ) ) {
-        level_cache &cache = get_cache( change_location.z() );
-        if( cache.seen_cache_dirty ) {
+        level_cache *const cache = get_cache_lazy( change_location.z() );
+        if( cache == nullptr || cache->seen_cache_dirty ) {
             return;
         }
-        if( cache.seen_cache[change_location.x()][change_location.y()] != 0.0 ||
-            cache.camera_cache[change_location.x()][change_location.y()] != 0.0 ) {
-            cache.seen_cache_dirty = true;
+        if( cache->seen_cache[change_location.x()][change_location.y()] != 0.0 ||
+            cache->camera_cache[change_location.x()][change_location.y()] != 0.0 ) {
+            cache->seen_cache_dirty = true;
         }
     }
 }
@@ -67,7 +71,9 @@ void map::set_draw_points_cache_dirty()
 void map::set_outside_cache_dirty( const int zlev )
 {
     if( inbounds_z( zlev ) ) {
-        get_cache( zlev ).outside_cache_dirty = true;
+        if( level_cache *const cache = get_cache_lazy( zlev ) ) {
+            cache->outside_cache_dirty = true;
+        }
         ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  zlev );
     }
 }
@@ -85,7 +91,9 @@ void map::set_floor_cache_dirty( const int zlev )
 void ccb::domains::maps::set_lightmap_cache_dirty( map &map_self,  const int zlev )
 {
     if( map_self.inbounds_z( zlev ) ) {
-        map_self.get_cache( zlev ).lightmap_dirty = true;
+        if( level_cache *const cache = map_self.get_cache_lazy( zlev ) ) {
+            cache->lightmap_dirty = true;
+        }
     }
 }
 
@@ -94,7 +102,9 @@ void ccb::domains::maps::set_lightmap_cache_dirty_below( map &map_self,  const i
 {
     for( int z = zlev; z >= map_self.min_z(); z-- ) {
         if( map_self.inbounds_z( z ) ) {
-            map_self.get_cache( z ).lightmap_dirty = true;
+            if( level_cache *const cache = map_self.get_cache_lazy( z ) ) {
+                cache->lightmap_dirty = true;
+            }
         }
     }
 }
@@ -106,7 +116,8 @@ bool ccb::domains::maps::memory_cache_dec_is_dirty( const map &map_self,  const 
         debugmsg( "memory_cache_dec_is_dirty called on out of bounds position" );
         return true;
     }
-    return !map_self.get_cache( p.z() ).map_memory_cache_dec[p.x() + p.y() * MAPSIZE_Y];
+    const level_cache *const cache = map_self.get_cache_lazy( p.z() );
+    return cache == nullptr || !cache->map_memory_cache_dec[p.x() + p.y() * MAPSIZE_Y];
 }
 
 
@@ -117,7 +128,10 @@ void ccb::domains::maps::memory_cache_dec_set_dirty( const map &map_self,  const
         debugmsg( "memory_cache_dec_set_dirty called on out of bounds position" );
         return;
     }
-    map_self.get_cache( p.z() ).map_memory_cache_dec[p.x() + p.y() * MAPSIZE_Y] = !value;
+    level_cache *const cache = value ? map_self.get_cache_lazy( p.z() ) : &map_self.get_cache( p.z() );
+    if( cache != nullptr ) {
+        cache->map_memory_cache_dec[p.x() + p.y() * MAPSIZE_Y] = !value;
+    }
 }
 
 
@@ -127,7 +141,8 @@ bool ccb::domains::maps::memory_cache_ter_is_dirty( const map &map_self,  const 
         debugmsg( "memory_cache_ter_is_dirty called on out of bounds position" );
         return true;
     }
-    return !map_self.get_cache( p.z() ).map_memory_cache_ter[p.x() + p.y() * MAPSIZE_Y];
+    const level_cache *const cache = map_self.get_cache_lazy( p.z() );
+    return cache == nullptr || !cache->map_memory_cache_ter[p.x() + p.y() * MAPSIZE_Y];
 }
 
 
@@ -138,7 +153,10 @@ void ccb::domains::maps::memory_cache_ter_set_dirty( const map &map_self,  const
         debugmsg( "memory_cache_ter_set_dirty called on out of bounds position" );
         return;
     }
-    map_self.get_cache( p.z() ).map_memory_cache_ter[p.x() + p.y() * MAPSIZE_Y] = !value;
+    level_cache *const cache = value ? map_self.get_cache_lazy( p.z() ) : &map_self.get_cache( p.z() );
+    if( cache != nullptr ) {
+        cache->map_memory_cache_ter[p.x() + p.y() * MAPSIZE_Y] = !value;
+    }
 }
 
 

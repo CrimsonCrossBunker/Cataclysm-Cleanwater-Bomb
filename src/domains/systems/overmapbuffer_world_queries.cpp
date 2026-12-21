@@ -351,11 +351,13 @@ int overmapbuffer::get_major_river_count() const
 void overmapbuffer::inc_major_river_count()
 {
     global_state.major_river_count++;
+    worldgen_state_gen_++;
 }
 
 unique_special_deck_state &overmapbuffer::get_deck_state(
     const overmap_special_id &id, int successes, int deck_size )
 {
+    worldgen_state_gen_++;
     auto [it, inserted] = global_state.unique_special_decks.try_emplace( id );
     unique_special_deck_state &deck = it->second;
     // Reset if: new entry, constraints changed (mod update), or saved
@@ -377,6 +379,7 @@ unique_special_deck_state &overmapbuffer::get_deck_state(
 
 void overmapbuffer::consume_deck_placement( const overmap_special_id &id )
 {
+    worldgen_state_gen_++;
     auto it = global_state.unique_special_decks.find( id );
     if( it != global_state.unique_special_decks.end() && it->second.to_place > 0 ) {
         it->second.to_place--;

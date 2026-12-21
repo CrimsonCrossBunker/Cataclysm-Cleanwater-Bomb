@@ -43,6 +43,10 @@ class vehicle;
 enum class cube_direction : int;
 enum class oter_travel_cost_type : int;
 struct pp_resolved_generator;
+namespace ccb::internal::overmap_speculative
+{
+struct SpeculativeOvermapState;
+} // namespace ccb::internal::overmap_speculative
 namespace ccb::sim
 {
 class WorldRuntime;
@@ -54,6 +58,7 @@ class overmapbuffer
 {
     public:
         overmapbuffer();
+        ~overmapbuffer();
 
         bool externally_set_args = false;
         overmap_global_state global_state;
@@ -672,6 +677,19 @@ class overmapbuffer
          */
         std::vector<overmap *> get_overmaps_near( const point_abs_sm &p, int radius );
         std::vector<overmap *> get_overmaps_near( const tripoint_abs_sm &location, int radius );
+    public:
+        void queue_speculative_overmap( const point_abs_om &p );
+        void wait_for_speculative_overmap( const point_abs_om &p );
+        bool has_ready_speculative_overmap( const point_abs_om &p ) const;
+        void drain_speculative_overmaps();
+        std::uint64_t worldgen_state_generation() const noexcept {
+            return worldgen_state_gen_;
+        }
+    private:
+        std::uint64_t worldgen_state_gen_ = 1;
+        bool speculative_destroy_hook_registered_ = false;
+        std::shared_ptr<ccb::internal::overmap_speculative::SpeculativeOvermapState>
+        speculative_state_;
 };
 
 #endif // CATA_SRC_OVERMAPBUFFER_H

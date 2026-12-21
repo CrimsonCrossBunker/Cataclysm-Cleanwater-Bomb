@@ -268,6 +268,7 @@
     <ClInclude Include="..\src\domains\worldgen\overmap_location.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_map_data_cache.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_noise.h" />
+    <ClInclude Include="..\src\domains\worldgen\overmap_speculative_prefetch.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_structures.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_terrain_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_types.h" />
@@ -814,6 +815,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_elevation_surface.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_elevation_terrace.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_habitats.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_prefetch.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_shore_hydrology.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_soil.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport.cpp" />
@@ -870,6 +872,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_specials_place.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_specials_place_batch.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_specials_placement_helpers.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_speculative_prefetch.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain_match.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain_types.cpp" />
