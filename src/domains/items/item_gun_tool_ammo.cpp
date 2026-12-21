@@ -239,6 +239,9 @@ item &item::ammo_set( const itype_id &ammo, int qty )
             put_in( item( mag, calendar::turn_zero, -1, runtime_state_.world ), pocket_type::MAGAZINE_WELL );
         }
         if( item *const mag_cur = ccb::domains::items::magazine_current( *this ) ) {
+            if( is_gun() ) {
+                ccb::domains::items::clear_chamber( *this );
+            }
             mag_cur->ammo_set( ammo, qty );
         }
     }
@@ -254,6 +257,10 @@ item &ccb::domains::items::ammo_unset( item &item_self )
             item_self.charges = 0;
         }
         item_self.get_contents().clear_magazines();
+        if( item_self.is_gun() ) {
+            item_self.charges = 0;
+            ccb::domains::items::clear_chamber( item_self );
+        }
     } else if( ccb::domains::items::magazine_integral( item_self ) ) {
         item_self.charges = 0;
         if( item_self.is_gun() ) {

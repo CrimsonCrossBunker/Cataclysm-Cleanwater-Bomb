@@ -396,6 +396,7 @@ void write_item_gun( native_flex_writer &json, const sol::table &gun )
         { "barrel_volume", "barrel_volume" },
         { "barrel_length", "barrel_length" }, { "energy_drain", "energy_drain" },
         { "bolt_cycle_sound", "bolt_cycle_sound" },
+        { "clip_eject", "clip_eject" },
     } );
     write_item_fields<bool>( json, gun, {
         { "open_bolt", "open_bolt" },

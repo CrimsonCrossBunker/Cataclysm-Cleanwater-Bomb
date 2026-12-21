@@ -159,6 +159,15 @@ struct islot_gun : common_ranged_data {
     bool reload_fills_chamber = false;
 
     /**
+     * When an empty detachable clip/magazine has MAG_EJECT or MAG_DESTROY:
+     * "on_empty" (default) ejects immediately when its last round is stripped into the chamber
+     * (e.g. bolt-action en-bloc clips dropping out the bottom opening).
+     * "on_last_shot" keeps the empty clip seated until that final chambered round is fired,
+     * ejecting it together with the spent casing (e.g. M1 Garand).
+     */
+    std::string clip_eject;
+
+    /**
      * Last-round bolt hold-open: firing the final chambered round locks the bolt/slide open,
      * and inserting a loaded magazine automatically drops it to chamber the first round.
      */

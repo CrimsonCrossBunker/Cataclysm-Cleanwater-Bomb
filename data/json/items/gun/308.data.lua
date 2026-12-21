@@ -107,6 +107,7 @@ ccb.content.define_item {
         reload_noise_volume = 10,
         barrel_length = "559 mm",
         ammunition = { "308" },
+        chamber_capacity = 0,
         skill = "rifle",
         dispersion = 200,
         durability = 9,
@@ -211,6 +212,7 @@ ccb.content.define_item {
     gun = {
         barrel_length = "551 mm",
         dispersion = 200,
+        open_bolt = true,
         durability = 9,
         reload_time = 1000,
         modes = { { id = "DEFAULT", label = ccb.content.text("auto-rpm"), rpm = 650 } },

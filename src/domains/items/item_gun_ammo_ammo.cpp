@@ -181,7 +181,11 @@ int ammo_remaining_impl( const item &item_self, const map *here, const std::set<
     }
 
     if( item_self.is_gun() ) {
-        ret += ccb::domains::items::chamber_ammo_count( item_self );
+        const itype_id ch = ccb::domains::items::chambered_ammo_id( item_self );
+        if( !ch.is_null() &&
+            ( ammo.empty() || ( ch->ammo && ammo.find( ch->ammo->type ) != ammo.end() ) ) ) {
+            ret += 1;
+        }
     }
 
     return ret;
@@ -659,11 +663,17 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, con
             carrier->invalidate_weight_carried_cache();
         }
     }
-    if( consumed_from_chamber && !ccb::domains::items::is_manual_bolt_action( item_self ) ) {
-        if( !ccb::domains::items::feed_chamber_from_magazine( item_self, here, pos, carrier ) &&
-            ccb::domains::items::has_bolt_hold_open( item_self ) ) {
-            ccb::domains::items::set_bolt_locked_open( item_self, true );
+    if( consumed_from_chamber && ccb::domains::items::can_auto_feed_chamber( item_self ) ) {
+        if( !ccb::domains::items::feed_chamber_from_magazine( item_self, here, pos, carrier ) ) {
+            ccb::domains::items::eject_empty_magazine_if_needed(
+                item_self, here, pos, carrier, true );
+            if( ccb::domains::items::has_bolt_hold_open( item_self ) ) {
+                ccb::domains::items::set_bolt_locked_open( item_self, true );
+            }
         }
+    } else if( consumed_from_chamber && !ccb::domains::items::has_chamber_round( item_self ) ) {
+        ccb::domains::items::eject_empty_magazine_if_needed(
+            item_self, here, pos, carrier, true );
     }
 
     // Dirty fix: activating a container of meds leads here, and used to use up all of the charges.

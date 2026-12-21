@@ -380,15 +380,16 @@ static bool can_reload_chamber_now( const item &item_self, const item &ammo, boo
     if( !item_self.is_gun() || !ccb::domains::items::supports_chamber( item_self ) ) {
         return false;
     }
-    const int ch_space = ccb::domains::items::chamber_free_capacity( item_self ) +
-                         ( ccb::domains::items::has_spent_chamber_casing( item_self ) ? 1 : 0 );
-    if( ch_space <= 0 ) {
+    const int ch_space = ccb::domains::items::chamber_reload_space( item_self );
+    if( now && ch_space <= 0 ) {
         return false;
     }
     if( ammo.is_ammo() && item_self.ammo_types().count( ammo.ammo_type() ) != 0 ) {
-        return true;
+        return !now || ch_space > 0;
     }
-    if( !now || !ammo.has_flag( flag_SPEEDLOADER ) || ammo.ammo_remaining() <= 0 ||
+    const bool is_speedloader = ammo.has_flag( flag_SPEEDLOADER );
+    const bool is_clip = ammo.has_flag( flag_SPEEDLOADER_CLIP );
+    if( ( !is_speedloader && !is_clip ) || ammo.ammo_remaining() <= 0 ||
         !ccb::domains::items::allows_speedloader( item_self, ammo.typeId() ) ) {
         return false;
     }
@@ -396,8 +397,13 @@ static bool can_reload_chamber_now( const item &item_self, const item &ammo, boo
     if( clip_ammo.is_null() || item_self.ammo_types().count( clip_ammo.ammo_type() ) == 0 ) {
         return false;
     }
+    if( !now ) {
+        return true;
+    }
     const int pocket_free = ccb::domains::items::remaining_ammo_capacity( item_self );
-    return pocket_free + ch_space >= ammo.ammo_remaining();
+    const int allowed_ch = ccb::domains::items::chamber_topoff_allowance( item_self, pocket_free );
+    const int total_free = pocket_free + allowed_ch;
+    return is_clip ? ( total_free > 0 ) : ( total_free >= ammo.ammo_remaining() );
 }
 
 bool ccb::domains::items::can_reload_with( const item &item_self,  const item &ammo, bool now )

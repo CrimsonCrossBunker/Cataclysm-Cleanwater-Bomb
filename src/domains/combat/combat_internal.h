@@ -65,6 +65,7 @@ bool pl_sees( const Creature &cr );
 bool pl_sees( const optional_vpart_position &ovp );
 aim_type get_default_aim_type();
 int action_time( const Character &p, const itype &firing );
+int action_time( const Character &p, const item &gun );
 int get_action_penalty( const map &here, const Character &guy, const item &gun );
 int roll_firearm_burst_rounds( const Character &shooter, const item &gun, int estimate );
 void do_aim( Character &you, const item &relevant, const Target_attributes &target,

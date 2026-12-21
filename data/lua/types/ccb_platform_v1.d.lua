@@ -9891,6 +9891,7 @@ function CcbPlatformContent.Item(options) end
 ---@field open_bolt? boolean Open-bolt firearm: cannot hold a +1 round in the chamber or single-load without a magazine.
 ---@field chamber_capacity? integer Max chamber rounds (-1 = auto, 0 = disabled, 1 = enabled, e.g. Mosin 4+1 or Kar98k 5+1).
 ---@field reload_fills_chamber? boolean When true, one reload fills both the integral magazine and chamber (e.g. Mosin 4+1 loads 5 at once); default false fills magazine first then +1 on a second reload (e.g. M1903).
+---@field clip_eject? "on_empty"|"on_last_shot" Controls when an empty MAG_EJECT/MAG_DESTROY clip ejects: "on_empty" (default) drops it once the last round is chambered (bolt-action en-bloc), "on_last_shot" ejects it together with the final spent casing (e.g. M1 Garand).
 ---@field bolt_hold_open? boolean When true, firing the last round locks the bolt/slide open; inserting a loaded magazine drops it to chamber the first round without racking. Defaults to false.
 ---@field bolt_cycle_time? integer Base moves required to cycle a manual bolt or chamber a round (0 uses action default).
 ---@field bolt_cycle_noise? string|LocalizedText Sound description emitted when cycling the bolt or chambering.

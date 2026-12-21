@@ -150,7 +150,7 @@ std::string format_multimag_pocket_ammo( const item_pocket &p, const ccb::sim::W
         if( const item *mag = p.magazine_current() ) {
             cur = mag->ammo_remaining();
             const itype *adata = ccb::domains::items::ammo_data( *mag );
-            if( adata != nullptr ) {
+            if( adata != nullptr && adata->ammo != nullptr ) {
                 max = ccb::domains::items::ammo_capacity( *mag, adata->ammo->type, false, world );
             } else if( const std::optional<ammotype> at =
                            ccb::domains::items::ammotype_of( mag->ammo_default() ) ) {
@@ -238,7 +238,8 @@ std::string ccb::domains::character::weapname_ammo( const Character &char_self )
             max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
                        item( current_mode->ammo_default() ).ammo_type(), false, char_self.world() );
         } else if( has_mag ) {
-            if( const itype *adata = ccb::domains::items::ammo_data( *current_mode ) ) {
+            if( const itype *adata = ccb::domains::items::ammo_data( *current_mode );
+                adata != nullptr && adata->ammo != nullptr ) {
                 max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
                            adata->ammo->type, false, char_self.world() );
             }

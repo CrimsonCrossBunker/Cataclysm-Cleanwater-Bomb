@@ -386,8 +386,9 @@ urban_zone neighborhood_zone( const north_america::place &place, point_abs_omt l
             square_dist( location, downtown.center ) >= downtown.radius + 8 ) {
             const int qx = ( location.x() >= 0 ? location.x() / 12 : ( location.x() - 11 ) / 12 );
             const int qy = ( location.y() >= 0 ? location.y() / 12 : ( location.y() - 11 ) / 12 );
-            const unsigned h = static_cast<unsigned>( qx * 73856093 ^ qy * 19349663 ^
-                               place.position.x() * 83492791 );
+            const unsigned h = static_cast<std::uint32_t>( qx ) * 73856093U ^
+                               static_cast<std::uint32_t>( qy ) * 19349663U ^
+                               static_cast<std::uint32_t>( place.position.x() ) * 83492791U;
             if( ( h % 3U ) == 0U ) {
                 return urban_zone::industrial;
             }

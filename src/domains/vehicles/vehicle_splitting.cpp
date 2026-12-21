@@ -92,8 +92,9 @@ vehicle *create_split_target_vehicle( vehicle &veh_self, map &here,
         }
     }
     for( int sp : split_parts ) {
+        const vpart_info &vpi_sp = veh_self.parts[sp].info();
         if( veh_self.parts[sp].mount_level < veh_self.parts[split_part0].mount_level &&
-            veh_self.parts[sp].info().location == vpart_location_structure ) {
+            vpi_sp.location == vpart_location_structure && !vpi_sp.has_flag( "PROTRUSION" ) ) {
             split_part0 = sp;
         }
     }
@@ -147,7 +148,7 @@ void transfer_split_vehicle_parts( vehicle &veh_self, vehicle &new_vehicle,
         vehicle_part &vp_mov = veh_self.part( mov_part );
         const vpart_info &vpi_mov = vp_mov.info();
         point_rel_ms new_mount = vp_mov.mount;
-        if( !split_mounts.empty() ) {
+        if( !split_mounts.empty() && new_part < split_mounts.size() ) {
             new_mount = split_mounts[ new_part ];
         } else {
             new_mount -= mnt_offset;
@@ -231,8 +232,9 @@ bool ccb::domains::vehicles::topology::split_vehicles( vehicle &veh_self, map &h
         if( split_parts.empty() ) {
             continue;
         }
-        const std::vector<point_rel_ms> &split_mounts = new_mounts[ i ];
-        did_split = true;
+        const std::vector<point_rel_ms> empty_mounts;
+        const std::vector<point_rel_ms> &split_mounts =
+            i < new_mounts.size() ? new_mounts[ i ] : empty_mounts;
 
         vehicle *new_vehicle = i < new_vehicles.size() ? new_vehicles[ i ] : nullptr;
         int deck_origin = 0;
@@ -244,6 +246,7 @@ bool ccb::domains::vehicles::topology::split_vehicles( vehicle &veh_self, map &h
                 continue;
             }
         }
+        did_split = true;
 
         decltype( veh_self.labels ) new_labels;
         decltype( veh_self.loot_zones ) new_zones;

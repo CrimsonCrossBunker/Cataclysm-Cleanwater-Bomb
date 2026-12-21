@@ -355,6 +355,10 @@ void islot_gun::deserialize( const JsonObject &jo )
     optional( jo, was_loaded, "chamber_capacity", chamber_capacity,
               numeric_bound_reader<int> { -1, 1 }, -1 );
     optional( jo, was_loaded, "reload_fills_chamber", reload_fills_chamber, false );
+    optional( jo, was_loaded, "clip_eject", clip_eject, std::string( "on_empty" ) );
+    if( clip_eject != "on_empty" && clip_eject != "on_last_shot" ) {
+        jo.throw_error( "Invalid clip_eject value; expected \"on_empty\" or \"on_last_shot\"." );
+    }
     optional( jo, was_loaded, "bolt_hold_open", bolt_hold_open, false );
     optional( jo, was_loaded, "bolt_cycle_time", bolt_cycle_time, not_negative, 0 );
     optional( jo, was_loaded, "bolt_cycle_noise", bolt_cycle_noise,

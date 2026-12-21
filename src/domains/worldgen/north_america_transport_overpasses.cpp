@@ -2,7 +2,6 @@
 #include "domains/worldgen/north_america_transport_internal.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -10,7 +9,6 @@
 #include <limits>
 #include <map>
 #include <optional>
-#include <queue>
 #include <set>
 #include <tuple>
 #include <utility>
@@ -18,13 +16,9 @@
 
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
-#include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
-#include "domains/systems/enums.h"
 #include "domains/worldgen/north_america.h"
-#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_elevation.h"
-#include "domains/worldgen/omdata.h"
 #include "sim/world/world_runtime.h"
 
 namespace north_america::transport_detail
@@ -146,8 +140,20 @@ bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, po
                                               surface_elevation( world, point_abs_ms( center ) ) + 5.0 );
             recompute_overpass_approaches( world, candidate );
             if( !route_j.controlled_access &&
-                span_conflicts_viaducts( viaduct_reg, candidate, 2.0 ) ) {
+                overpass_span_conflicts( viaduct_reg, spans, meta, candidate, k ) ) {
                 return true;
+            }
+            if( route_j.controlled_access ) {
+                for( std::size_t m = 0; m < spans.size(); ++m ) {
+                    if( m == k || meta[m].connections_only || meta[m].is_viaduct ) {
+                        continue;
+                    }
+                    const bool collinear = std::abs( spans[m].east * candidate.east +
+                                                     spans[m].south * candidate.south ) > 0.995;
+                    if( !collinear && spans_obb_overlap( candidate, spans[m], 2.0 ) ) {
+                        return true;
+                    }
+                }
             }
             existing = std::move( candidate );
             meta[k].is_perimeter_exit = meta[k].is_perimeter_exit || is_perim_exit;
@@ -174,7 +180,8 @@ bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, po
 bool overpass_span_conflicts( const urban_viaduct_registry &viaduct_reg,
                               const std::vector<wide_bridge_span> &spans,
                               const std::vector<overpass_span_meta> &meta,
-                              const wide_bridge_span &span )
+                              const wide_bridge_span &span,
+                              std::size_t skip_index = std::numeric_limits<std::size_t>::max() )
 {
     // Never emit a z=1 road overpass whose deck or ramps collide with an elevated
     // highway viaduct or another non-collinear overpass on the same z=1 level.
@@ -182,7 +189,7 @@ bool overpass_span_conflicts( const urban_viaduct_registry &viaduct_reg,
         return true;
     }
     for( std::size_t k = 0; k < spans.size(); ++k ) {
-        if( meta[k].connections_only || meta[k].is_viaduct ) {
+        if( k == skip_index || meta[k].connections_only || meta[k].is_viaduct ) {
             continue;
         }
         const bool collinear = std::abs( spans[k].east * span.east +
@@ -221,14 +228,17 @@ bool surface_crossing_allowed( const wide_route &route_i, const highway_stroke &
     if( too_dense ) {
         return false;
     }
-    kept_crossings.emplace_back( center, a );
     const double cross_span = ( a.half_width + highway_shoulder +
                                 ( b.half_width + highway_shoulder ) *
                                 std::abs( a.east * b.east + a.south * b.south ) ) / std::abs( cross );
     const double ramp_margin = route_j.lanes >= 4
                                ? ( urban_viaduct_ramp * 0.5 + cross_span )
                                : ( urban_viaduct_ramp * 0.5 + 2.0 * road_span + cross_span );
-    return !covered_by_viaduct_registry( viaduct_reg, route_i, center, ramp_margin );
+    if( covered_by_viaduct_registry( viaduct_reg, route_i, center, ramp_margin ) ) {
+        return false;
+    }
+    kept_crossings.emplace_back( center, a );
+    return true;
 }
 
 void process_crossing_candidate( const ccb::sim::WorldRuntime *const world, std::size_t i,

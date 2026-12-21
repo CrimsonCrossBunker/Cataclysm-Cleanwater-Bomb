@@ -137,6 +137,11 @@ void ccb::domains::items::ItemReloadOption::qty( int val )
                                       *target, remaining_capacity );
         }
     } else {
+        if( target->is_gun() && !ccb::domains::items::magazine_integral( *target ) &&
+            cap_is_ammo && ccb::domains::items::supports_chamber( *target ) ) {
+            qty_ = 1;
+            return;
+        }
         remaining_capacity = ccb::domains::items::is_watertight_container( *(target) ) ?
                              ccb::domains::items::get_remaining_capacity_for_liquid( *(target),  ammo_obj, true ) :
                              ccb::domains::items::remaining_ammo_capacity( *(target) );

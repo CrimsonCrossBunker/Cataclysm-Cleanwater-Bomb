@@ -66,6 +66,7 @@ ccb.content.define_item {
         bolt_hold_open = true,
         barrel_length = "610 mm",
         dispersion = 200,
+        clip_eject = "on_last_shot",
         mod_locations = {
             { id = "barrel", count = 1 },
             { id = "bayonet lug", count = 1 },
@@ -158,6 +159,7 @@ ccb.content.define_item {
     gun = {
         barrel_length = "610 mm",
         dispersion = 180,
+        open_bolt = true,
         modes = {
             { id = "DEFAULT", label = ccb.content.text("semi-auto"), quantity = 1 },
             { id = "AUTO", label = ccb.content.text("auto-rpm"), rpm = 600 },
