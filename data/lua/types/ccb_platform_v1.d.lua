@@ -323,7 +323,7 @@ function CcbCoordsApi.box(from, to, max_points) end
 
 ---@class TimeDuration
 ---@field turns integer
----@field value integer
+---@field value fun(self: TimeDuration, unit: string): number
 ---@field display fun(self: TimeDuration): string
 ---@field compare fun(self: TimeDuration, other: TimeDuration): integer
 ---@field scale fun(self: TimeDuration, factor: number): TimeDuration
@@ -411,9 +411,9 @@ function CcbTimeApi.reschedule(key, duration) end
 
 ---@class UnitValue
 ---@field kind string Native unit kind.
----@field value number
+---@field value fun(self: UnitValue, unit: string): number
 ---@field canonical_unit string
----@field is_integral boolean
+---@field is_integral fun(self: UnitValue): boolean
 ---@field add fun(self: UnitValue, other: UnitValue): UnitValue
 ---@field subtract fun(self: UnitValue, other: UnitValue): UnitValue
 ---@field scale fun(self: UnitValue, factor: number): UnitValue
@@ -500,7 +500,7 @@ function CcbTimeApi.reschedule(key, duration) end
 ---@class GameHandle
 ---@field kind 'creature'|'item'|'vehicle'|'vehicle_part'|'camp'|'computer'|'none' Broad native storage kind.
 ---@field subtype 'avatar'|'character'|'npc'|'monster'|'creature'|'item'|'vehicle'|'vehicle_part'|'camp'|'computer' Diagnostic subtype hint; exact domain APIs validate the live subtype again.
----@field locator table<string, any> Bounded locator copied from native identity data.
+---@field locator fun(self: GameHandle): table<string, any> Bounded locator copied from native identity data.
 ---@field identity_generation integer Native identity generation; changes when the referenced object is replaced, relocated, unloaded, or retired.
 ---@field is_valid fun(self: GameHandle): boolean False after owner/runtime/world/entity invalidation.
 ---@field status fun(self: GameHandle): CcbResult Typed status with a fail-closed error when stale, dead, or destroyed.
