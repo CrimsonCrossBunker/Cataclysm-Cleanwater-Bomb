@@ -32,8 +32,9 @@ concurrency:
 # Overall strategy for what sorts of builds to include:
 # Keep PRs fast with a lean 2-leg matrix covering native Linux compilation/focused
 # semantic & Lua acceptance tests plus Android arm64-v8a compilation.
-# Extended builds (Clang 22 ASan, GCC 14 CMake + UBSan, and macOS 15 universal
-# builds) run in `.github/workflows/nightly.yml` on schedule and manual dispatch.
+# Full multi-platform release builds (Windows, macOS universal, Linux, Android)
+# run in `.github/workflows/release.yml` on `master`, while standalone sanitizer
+# coverage runs in `.github/workflows/replay-validation.yml`.
 #
 # | name                                         | OS     | compiler | tiles | sound | sdl3 | localize | mods |
 # | -------------------------------------------- | ------ | -------- | ----- | ----- | ---- | -------- | ---- |
@@ -53,7 +54,7 @@ jobs:
         uses: fkirc/skip-duplicate-actions@68d9818f695f5790eaca026a4c1531c4985ccc4b # master
         with:
           skip_after_successful_duplicate: 'false'
-          paths_ignore: '["**/*.md", "ai/**", ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".github/ISSUE_TEMPLATE/**", ".github/*.yml", ".github/vcpkg_*", ".github/workflows/agent-context.yml", ".github/workflows/clang-tidy.yml", ".github/workflows/cmake-format.yml", ".github/workflows/comment-commands.yml", ".github/workflows/compose-tilesets.yml", ".github/workflows/flake8.yml", ".github/workflows/iwyu.yml", ".github/workflows/label*.yml", ".github/workflows/linter.yml", ".github/workflows/msvc-full-features.yml", ".github/workflows/nightly.yml", ".github/workflows/text-changes-analyzer.yml", ".github/workflows/validate-github-config.yml", "build-data/osx/**", "doc/**", "doxygen_doc/**", "gfx/**", "lgtm/**", "msvc-**", "tools/**", "utilities/**", "data/**", "lang/**"]'
+          paths_ignore: '["**/*.md", "ai/**", ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".github/ISSUE_TEMPLATE/**", ".github/*.yml", ".github/vcpkg_*", ".github/workflows/agent-context.yml", ".github/workflows/clang-tidy.yml", ".github/workflows/cmake-format.yml", ".github/workflows/comment-commands.yml", ".github/workflows/compose-tilesets.yml", ".github/workflows/flake8.yml", ".github/workflows/iwyu.yml", ".github/workflows/label*.yml", ".github/workflows/linter.yml", ".github/workflows/msvc-full-features.yml", ".github/workflows/prune-caches.yml", ".github/workflows/text-changes-analyzer.yml", ".github/workflows/validate-github-config.yml", "build-data/osx/**", "doc/**", "doxygen_doc/**", "gfx/**", "lgtm/**", "msvc-**", "tools/**", "utilities/**", "data/**", "lang/**"]'
   skip-duplicates-data:
     continue-on-error: true
     runs-on: ubuntu-latest
@@ -65,16 +66,18 @@ jobs:
         uses: fkirc/skip-duplicate-actions@68d9818f695f5790eaca026a4c1531c4985ccc4b # master
         with:
           skip_after_successful_duplicate: 'false'
-          paths_ignore: '["**/*.md", "ai/**", ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".github/ISSUE_TEMPLATE/**", ".github/*.yml", ".github/vcpkg_*", ".github/workflows/agent-context.yml", ".github/workflows/clang-tidy.yml", ".github/workflows/cmake-format.yml", ".github/workflows/comment-commands.yml", ".github/workflows/compose-tilesets.yml", ".github/workflows/flake8.yml", ".github/workflows/iwyu.yml", ".github/workflows/label*.yml", ".github/workflows/linter.yml", ".github/workflows/msvc-full-features.yml", ".github/workflows/nightly.yml", ".github/workflows/text-changes-analyzer.yml", ".github/workflows/validate-github-config.yml", "data/lua/reference/**", "data/lua/types/**", "android/**", "build-data/osx/**", "doc/**", "doxygen_doc/**", "gfx/**", "lgtm/**", "msvc-**", "tools/**", "utilities/**"]'
+          paths_ignore: '["**/*.md", "ai/**", ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".github/ISSUE_TEMPLATE/**", ".github/*.yml", ".github/vcpkg_*", ".github/workflows/agent-context.yml", ".github/workflows/clang-tidy.yml", ".github/workflows/cmake-format.yml", ".github/workflows/comment-commands.yml", ".github/workflows/compose-tilesets.yml", ".github/workflows/flake8.yml", ".github/workflows/iwyu.yml", ".github/workflows/label*.yml", ".github/workflows/linter.yml", ".github/workflows/msvc-full-features.yml", ".github/workflows/prune-caches.yml", ".github/workflows/text-changes-analyzer.yml", ".github/workflows/validate-github-config.yml", "data/lua/reference/**", "data/lua/types/**", "android/**", "build-data/osx/**", "doc/**", "doxygen_doc/**", "gfx/**", "lgtm/**", "msvc-**", "tools/**", "utilities/**"]'
   matrix-variables:
     permissions:
-      contents: none
+      contents: read
     continue-on-error: true
     runs-on: ubuntu-latest
     outputs:
       fail_fast: ${{ steps.matrix_vars.outputs.fail_fast }}
       skip_tests: ${{ steps.matrix_vars.outputs.skip_tests }}
       max_parallel: ${{ steps.matrix_vars.outputs.max_parallel }}
+      shaders_cached: ${{ steps.shader-cache.outputs.cache-hit }}
+      shader_cache_key: ${{ steps.shader-key.outputs.key }}
     steps:
       - id: matrix_vars
         env:
@@ -88,6 +91,32 @@ jobs:
             echo "skip_tests=true" >> "$GITHUB_OUTPUT"
           fi
           echo "max_parallel=$([ "$GITHUB_REF_NAME" = "master" -o "$GITHUB_REPOSITORY_OWNER" != "CleverRaven" ] && echo 20 || echo 1)" >> $GITHUB_OUTPUT
+      - name: Checkout shader inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            data/shaders
+            tools/build_shaders.py
+            .github/actions/build-sdl3-shaders/action.yml
+      - name: Compute shader cache key
+        id: shader-key
+        run: |
+          config_hash="$(printf '%s\n' 'data/shaders' 'spv,dxil,msl' 'data/shaders/build-spv-dxil-msl.stamp' | sha256sum | cut -d ' ' -f1)"
+          printf 'key=sdl3-shaders-Linux-%s-%s\n' "$config_hash" "${{ hashFiles('data/shaders/**', 'tools/build_shaders.py', '.github/actions/build-sdl3-shaders/action.yml') }}" >> "$GITHUB_OUTPUT"
+      - name: Check shader cache
+        id: shader-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            data/shaders/*.spv
+            data/shaders/*.dxil
+            data/shaders/*.msl
+            data/shaders/build-*.stamp
+          key: ${{ steps.shader-key.outputs.key }}
+          lookup-only: true
   build-translations:
     needs: [ skip-duplicates-code, skip-duplicates-data ]
     if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'workflow_dispatch' || needs.skip-duplicates-code.outputs.should_skip_code != 'true' || needs.skip-duplicates-data.outputs.should_skip_data != 'true') }}
@@ -99,8 +128,8 @@ jobs:
       TX_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TX_TOKEN || '' }}
   compile-shaders:
     name: Compile shaders
-    needs: [ skip-duplicates-code, skip-duplicates-data ]
-    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'workflow_dispatch' || needs.skip-duplicates-code.outputs.should_skip_code != 'true' || needs.skip-duplicates-data.outputs.should_skip_data != 'true') }}
+    needs: [ skip-duplicates-code, skip-duplicates-data, matrix-variables ]
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'workflow_dispatch' || needs.skip-duplicates-code.outputs.should_skip_code != 'true' || needs.skip-duplicates-data.outputs.should_skip_data != 'true') && needs.matrix-variables.outputs.shaders_cached != 'true' }}
     runs-on: ubuntu-24.04
     steps:
     - name: checkout repository
@@ -203,8 +232,19 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+    - name: restore prebuilt shaders from cache
+      id: restore-shaders
+      if: ${{ env.SKIP == 'false' && ((matrix.tiles == 1 && matrix.sdl3 == 1) || matrix.android != '') && needs.matrix-variables.outputs.shader_cache_key != '' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          data/shaders/*.spv
+          data/shaders/*.dxil
+          data/shaders/*.msl
+          data/shaders/build-*.stamp
+        key: ${{ needs.matrix-variables.outputs.shader_cache_key }}
     - name: download prebuilt shader artifacts
-      if: ${{ env.SKIP == 'false' && ((matrix.tiles == 1 && matrix.sdl3 == 1) || matrix.android != '') }}
+      if: ${{ env.SKIP == 'false' && ((matrix.tiles == 1 && matrix.sdl3 == 1) || matrix.android != '') && steps.restore-shaders.outputs.cache-hit != 'true' }}
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: cdda-shaders
