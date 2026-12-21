@@ -48,6 +48,8 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 
 #include "domains/systems/sounds_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 namespace
 {

@@ -1,4 +1,6 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
 
 namespace debug_menu
 {

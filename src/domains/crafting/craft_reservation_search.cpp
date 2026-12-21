@@ -27,6 +27,7 @@
 #include "domains/items/item_pockets_ops.h"
 
 #include "domains/crafting/craft_reservation_search_internal.h"
+#include "domains/character/character.h"
 
 // Materialised the way form_from_map materialises it, ammo included.
 item furniture_pseudo_item( map &m, const tripoint_bub_ms &p, const furn_id &f )

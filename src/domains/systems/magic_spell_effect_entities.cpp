@@ -78,6 +78,9 @@
 #include "domains/character/player_control.h"
 #include "domains/systems/magic_spell_effect_internal.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_pet( "pet" );
 static const flag_id json_flag_FIT( "FIT" );

@@ -40,6 +40,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_hydraulics( "bio_hydraulics" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );

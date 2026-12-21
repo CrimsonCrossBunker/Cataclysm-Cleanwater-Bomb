@@ -40,6 +40,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
 

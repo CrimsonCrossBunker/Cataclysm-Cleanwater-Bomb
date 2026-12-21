@@ -1,6 +1,9 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "domains/character/player_control.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

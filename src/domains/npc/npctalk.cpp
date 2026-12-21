@@ -4,6 +4,8 @@
 #include "domains/game/world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 using namespace ccb::internal::dialogue_split;
 

@@ -25,6 +25,7 @@
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/uistate.h"
+#include "domains/character/character.h"
 
 namespace ccb::legacy_frontends::menus::crafting_detail
 {

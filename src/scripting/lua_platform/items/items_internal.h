@@ -60,7 +60,6 @@ extern "C" {
 #include "domains/systems/calendar.h" // IWYU pragma: export
 #include "domains/systems/cata_utility.h" // IWYU pragma: export
 #include "domains/systems/catacharset.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/combat/damage.h" // IWYU pragma: export
 #include "domains/npc/faction.h" // IWYU pragma: export
@@ -83,7 +82,6 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_world.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/systems/math_parser_diag_value.h" // IWYU pragma: export
 #include "domains/systems/output_text.h" // IWYU pragma: export
 #include "domains/crafting/requirements.h" // IWYU pragma: export
@@ -93,7 +91,8 @@ extern "C" {
 #include "domains/dialogue/talker_character.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/systems/units.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
+#include "core/character_fwd.h" // IWYU pragma: export
+#include "core/vehicle_fwd.h" // IWYU pragma: export
 
 static const flag_id json_flag_ONE_PER_LAYER( "ONE_PER_LAYER" );
 

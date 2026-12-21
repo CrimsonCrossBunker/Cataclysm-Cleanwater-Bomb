@@ -6,10 +6,6 @@
 #include "domains/map/maptile_fwd.h" // IWYU pragma: export
 #include "sim/map/field_rule_registry.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 class Character;
 class field_entry;

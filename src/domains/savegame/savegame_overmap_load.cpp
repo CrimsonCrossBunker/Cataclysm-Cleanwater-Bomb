@@ -50,6 +50,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/savegame/savegame_stream_internal.h"
+#include "domains/npc/npc.h"
 
 class overmap_connection;
 

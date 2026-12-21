@@ -2,13 +2,13 @@
 #ifndef CATA_SRC_VEH_TYPE_INTERNAL_H
 #define CATA_SRC_VEH_TYPE_INTERNAL_H
 
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 #include <functional>
 #include <optional>
 #include <string>
+#include "domains/vehicles/veh_type.h" // IWYU pragma: export
+
+class JsonObject;
 
 namespace ccb::internal::veh_type_split
 {

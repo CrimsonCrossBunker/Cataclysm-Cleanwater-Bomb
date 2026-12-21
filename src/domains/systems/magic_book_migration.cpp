@@ -64,6 +64,7 @@
 #include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/character/character.h"
 
 struct ccb::domains::registries::spell_migration_catalog_state {
     std::map<spell_id, spell_migration> spell_migrations;

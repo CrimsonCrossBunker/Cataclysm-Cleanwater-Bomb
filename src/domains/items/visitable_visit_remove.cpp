@@ -41,6 +41,8 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 static VisitResponse visit_internal( const std::function<VisitResponse( item *, item * )> &func,
                                      const item *node, item *parent = nullptr )

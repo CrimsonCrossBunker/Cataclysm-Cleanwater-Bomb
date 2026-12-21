@@ -42,6 +42,7 @@
 #include "domains/items/item_thermal_ops.h"
 
 #include "domains/items/item_container_internal.h"
+#include "domains/character/character.h"
 
 class map;
 

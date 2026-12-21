@@ -1,6 +1,8 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "domains/items/item_reload.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

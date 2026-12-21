@@ -39,6 +39,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/map/clzones_internal.h"
+#include "domains/map/map.h"
 
 static const flag_id json_flag_FIREWOOD( "FIREWOOD" );
 static const item_category_id item_category_food( "food" );

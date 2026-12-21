@@ -11,6 +11,9 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_lsd( "lsd" );
 static const itype_id itype_thorazine( "thorazine" );

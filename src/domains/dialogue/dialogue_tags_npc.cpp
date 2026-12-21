@@ -10,6 +10,8 @@
 #include "domains/map/clzones.h"
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const zone_type_id zone_type_NPC_INVESTIGATE_ONLY( "NPC_INVESTIGATE_ONLY" );
 static const zone_type_id zone_type_NPC_NO_INVESTIGATE( "NPC_NO_INVESTIGATE" );

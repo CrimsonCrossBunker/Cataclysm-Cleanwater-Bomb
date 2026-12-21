@@ -4,6 +4,7 @@
 
 #include "domains/game/world_ops.h"
 #include "domains/systems/options.h"
+#include "domains/npc/npc.h"
 void overmap::insert_npc( const shared_ptr_fast<npc> &who )
 {
     if( !who ) {

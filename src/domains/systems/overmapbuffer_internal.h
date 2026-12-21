@@ -3,10 +3,8 @@
 #define CATA_SRC_OVERMAPBUFFER_INTERNAL_H
 
 #include "domains/map/map_scale_constants.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 class overmapbuffer;
 

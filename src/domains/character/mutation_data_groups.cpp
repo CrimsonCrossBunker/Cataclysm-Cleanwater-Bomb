@@ -31,6 +31,7 @@
 #include "domains/systems/translations.h"
 
 #include "domains/character/mutation_data_internal.h"
+#include "domains/npc/npc.h"
 
 static const json_character_flag json_flag_ATTUNEMENT( "ATTUNEMENT" );
 static const json_character_flag json_flag_HERITAGE( "HERITAGE" );

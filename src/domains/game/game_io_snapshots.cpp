@@ -65,6 +65,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/character/character.h"
+#include "domains/map/map.h"
 
 #if defined(_WIN32)
     #if 1 // HACK: Hack to prevent reordering of #include "platform_win.h" by IWYU

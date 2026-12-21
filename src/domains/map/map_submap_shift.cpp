@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle.h"
 
 static const ter_str_id ter_t_open_air( "t_open_air" );
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );

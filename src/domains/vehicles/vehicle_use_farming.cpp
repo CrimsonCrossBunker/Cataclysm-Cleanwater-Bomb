@@ -92,6 +92,9 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_use_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );

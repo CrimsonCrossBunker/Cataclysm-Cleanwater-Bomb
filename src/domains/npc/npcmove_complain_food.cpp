@@ -5,6 +5,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/calendar.h"
+#include "domains/npc/npc.h"
 
 static const bionic_id bio_radscrubber( "bio_radscrubber" );
 static const efftype_id effect_bite( "bite" );

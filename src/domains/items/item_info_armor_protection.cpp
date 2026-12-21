@@ -4,6 +4,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
 
 using namespace ccb::internal::item_sub_split;
 

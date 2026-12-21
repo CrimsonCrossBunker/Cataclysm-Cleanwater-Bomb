@@ -31,6 +31,8 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/items/visitable.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 namespace
 {

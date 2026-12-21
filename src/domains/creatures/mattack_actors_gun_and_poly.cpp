@@ -60,6 +60,7 @@
 
 #include "domains/creatures/mattack_actors_internal.h"
 #include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_laserlocked( "laserlocked" );
 static const efftype_id effect_psi_stunned( "psi_stunned" );

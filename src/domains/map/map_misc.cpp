@@ -4,6 +4,8 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag

@@ -17,6 +17,7 @@
 
 #include "domains/systems/options.h"
 #include "domains/game/init.h"
+#include "domains/npc/npc.h"
 using namespace ccb::internal::item_sub_split;
 
 static const item_category_id item_category_container( "container" );

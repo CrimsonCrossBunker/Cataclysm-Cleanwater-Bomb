@@ -6,7 +6,6 @@
 
 #include "scripting/lua_platform/lua_platform_npcs.h" // IWYU pragma: export
 
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/character/character_id.h" // IWYU pragma: export
 #include "domains/creatures/creature.h" // IWYU pragma: export
 #include "domains/dialogue/dialogue_chatbin.h" // IWYU pragma: export
@@ -44,7 +43,6 @@
 #include "domains/creatures/creature_tracker.h" // IWYU pragma: export
 #include "domains/npc/faction.h" // IWYU pragma: export
 #include "domains/systems/game_constants.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "domains/map/line.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
@@ -53,11 +51,9 @@
 #include "scripting/lua_platform/lua_platform_missions.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_npc_services.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_runtime.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/systems/messages.h" // IWYU pragma: export
 #include "domains/missions/mission.h" // IWYU pragma: export
 #include "domains/missions/mission_companion.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/npc/npc_class.h" // IWYU pragma: export
 #include "domains/npc/npctalk.h" // IWYU pragma: export
 #include "domains/npc/npctalk_rules.h" // IWYU pragma: export
@@ -65,6 +61,9 @@
 #include "domains/dialogue/talker_npc.h" // IWYU pragma: export
 #include "domains/systems/translations.h" // IWYU pragma: export
 #include "domains/game/viewer.h" // IWYU pragma: export
+#include "core/character_fwd.h" // IWYU pragma: export
+#include "core/npc_fwd.h" // IWYU pragma: export
+#include "domains/npc/npc_types.h" // IWYU pragma: export
 
 namespace cata::lua_platform::npcs_detail
 {

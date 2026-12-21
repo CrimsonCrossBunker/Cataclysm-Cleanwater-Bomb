@@ -15,6 +15,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/vehicles/vehicle.h"
 static const damage_type_id damage_bash( "bash" );
 
 

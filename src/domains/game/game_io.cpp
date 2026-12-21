@@ -67,6 +67,7 @@
 #include "domains/game/world_ops.h"
 
 #include "domains/game/game_io_internal.h"
+#include "domains/map/map.h"
 
 static const dimension_id dimension_world_default( "default" );
 

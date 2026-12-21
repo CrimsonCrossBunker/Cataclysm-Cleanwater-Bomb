@@ -1,5 +1,8 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

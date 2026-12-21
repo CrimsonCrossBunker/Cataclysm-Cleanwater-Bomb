@@ -1,5 +1,8 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

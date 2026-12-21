@@ -36,6 +36,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/character.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 

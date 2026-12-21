@@ -63,7 +63,6 @@
 #include "domains/systems/global_vars.h" // IWYU pragma: export
 #include "domains/items/gun_mode.h" // IWYU pragma: export
 #include "domains/items/handle_liquid.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_category.h" // IWYU pragma: export
 #include "domains/items/item_components.h" // IWYU pragma: export
 #include "domains/items/item_contents.h" // IWYU pragma: export
@@ -79,7 +78,6 @@
 #include "domains/systems/json_loader.h" // IWYU pragma: export
 #include "domains/systems/localized_comparator.h" // IWYU pragma: export
 #include "domains/systems/magic_enchantment.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/character/martialarts.h" // IWYU pragma: export
 #include "domains/items/material.h" // IWYU pragma: export
 #include "domains/systems/math_defines.h" // IWYU pragma: export
@@ -87,7 +85,6 @@
 #include "domains/systems/messages.h" // IWYU pragma: export
 #include "domains/systems/mod_manager.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/systems/options.h" // IWYU pragma: export
 #include "domains/systems/output_text.h" // IWYU pragma: export
 #include "domains/systems/path_info.h" // IWYU pragma: export

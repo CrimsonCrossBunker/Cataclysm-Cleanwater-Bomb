@@ -44,6 +44,8 @@
 #include "domains/systems/translations.h"
 #include "domains/game/worldfactory.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 enum class ot_match_type : int;
 

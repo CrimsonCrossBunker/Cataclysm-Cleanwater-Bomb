@@ -10,6 +10,9 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 namespace
 {

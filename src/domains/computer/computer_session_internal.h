@@ -13,9 +13,6 @@
 #include "sim/prompts/gameplay_prompt_port.h" // IWYU pragma: export
 #include "sim/session/viewport_presentation_port.h" // IWYU pragma: export
 #include "domains/systems/string_formatter.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 
 template<typename ...Args>
 bool computer_session::query_bool( const std::string &text, Args &&... args )

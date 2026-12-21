@@ -58,6 +58,7 @@
 #include "domains/systems/translations.h"
 #include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/character/character.h"
 
 struct species_type;
 

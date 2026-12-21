@@ -57,6 +57,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/character.h"
 
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
 static const json_character_flag json_flag_SILENT_SPELL( "SILENT_SPELL" );

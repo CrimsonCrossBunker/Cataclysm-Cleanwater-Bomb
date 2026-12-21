@@ -6,6 +6,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 

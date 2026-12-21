@@ -2,6 +2,9 @@
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 /**
  * Let the group wander aimlessly, unless behaviour is set to city, in which case it will move to the city center.

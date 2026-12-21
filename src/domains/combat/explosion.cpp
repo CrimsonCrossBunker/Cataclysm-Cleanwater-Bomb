@@ -71,6 +71,8 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const ammo_effect_str_id ammo_effect_NULL_SOURCE( "NULL_SOURCE" );
 static const damage_type_id damage_bash( "bash" );

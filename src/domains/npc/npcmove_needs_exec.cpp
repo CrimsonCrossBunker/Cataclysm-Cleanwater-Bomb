@@ -5,6 +5,9 @@
 #include "sim/creatures/ai_planner.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const activity_id ACT_FORAGE( "ACT_FORAGE" );

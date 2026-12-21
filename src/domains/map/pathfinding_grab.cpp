@@ -33,6 +33,8 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 class field;
 

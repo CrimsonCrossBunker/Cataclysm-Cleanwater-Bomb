@@ -57,6 +57,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 namespace explosion_handler
 {

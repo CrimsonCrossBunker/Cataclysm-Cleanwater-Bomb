@@ -3,6 +3,8 @@
 #include "domains/npc/npc_perception_cache.h"
 #include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const efftype_id effect_npc_flee_player( "npc_flee_player" );

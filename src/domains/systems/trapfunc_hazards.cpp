@@ -38,6 +38,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 
 static const damage_type_id damage_cut( "cut" );

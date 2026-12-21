@@ -7,6 +7,13 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
+#include "activities/actor_defs_zone_multi.h"
+#include "activities/actor_defs_sort_mount.h"
+#include "activities/actor_defs_wait_service.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 
 static const efftype_id effect_asked_for_item( "asked_for_item" );
 static const efftype_id effect_bite( "bite" );

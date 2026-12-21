@@ -10,7 +10,6 @@
 #include "domains/items/item_group.h" // IWYU pragma: export
 #include "domains/items/pocket_type.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 
 class item;
 

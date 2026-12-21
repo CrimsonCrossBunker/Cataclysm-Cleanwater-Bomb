@@ -30,6 +30,8 @@
 #include "domains/map/submap.h"  // IWYU pragma: keep
 #include "domains/systems/type_id.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 class Character;
 

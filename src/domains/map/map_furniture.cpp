@@ -7,6 +7,7 @@
 #include "domains/systems/rng.h"
 #include "domains/creatures/monster_pet_ops.h"
 #include "domains/npc/npc.h"
+#include "domains/creatures/monster.h"
 static const efftype_id effect_crushed( "crushed" );
 static const furn_str_id furn_f_clear( "f_clear" );
 static const furn_str_id furn_f_rubble( "f_rubble" );

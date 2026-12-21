@@ -8,6 +8,9 @@
 #include "domains/npc/npc_perception_cache.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );

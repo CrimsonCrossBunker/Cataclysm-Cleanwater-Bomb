@@ -6,6 +6,9 @@
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 
 namespace
 {

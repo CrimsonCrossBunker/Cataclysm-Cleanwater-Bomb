@@ -46,6 +46,8 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/game/init.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );

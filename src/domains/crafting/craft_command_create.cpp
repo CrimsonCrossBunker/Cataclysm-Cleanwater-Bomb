@@ -45,6 +45,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 

@@ -1,5 +1,7 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
 #include "domains/items/item_reload.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

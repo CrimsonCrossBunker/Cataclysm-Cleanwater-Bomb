@@ -3,6 +3,7 @@
 #define CATA_SRC_ACTIVITIES_ACTOR_DEFS_WAIT_SERVICE_H
 
 #include "activities/actor_defs_common.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "item.h"
 
 

@@ -50,6 +50,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/computer/computer_session_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_amigara( "amigara" );
 static const furn_str_id furn_f_console_broken( "f_console_broken" );

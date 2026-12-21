@@ -74,6 +74,7 @@
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/character.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const bionic_id bio_heat_absorb( "bio_heat_absorb" );

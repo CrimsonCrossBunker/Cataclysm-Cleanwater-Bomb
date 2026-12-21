@@ -49,6 +49,9 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 
 #include "domains/items/item_location_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 using ccb::internal::item_location_split::find_index;
 using ccb::internal::item_location_split::retrieve_by_uid;

@@ -52,7 +52,6 @@
 #include "domains/map/flood_fill.h" // IWYU pragma: export
 #include "domains/creatures/horde_entity.h" // IWYU pragma: export
 #include "domains/map/line.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/map/map_extras.h" // IWYU pragma: export
 #include "domains/map/map_iterator.h" // IWYU pragma: export
 #include "domains/map/mapbuffer.h" // IWYU pragma: export
@@ -60,9 +59,7 @@
 #include "domains/systems/math_defines.h" // IWYU pragma: export
 #include "domains/systems/messages.h" // IWYU pragma: export
 #include "domains/creatures/mongroup.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/systems/options.h" // IWYU pragma: export
 #include "domains/worldgen/overmap_connection.h" // IWYU pragma: export
 #include "domains/worldgen/overmap_map_data_cache.h" // IWYU pragma: export

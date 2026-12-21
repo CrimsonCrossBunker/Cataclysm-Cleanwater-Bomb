@@ -52,6 +52,7 @@
 
 enum class ot_match_type : int;
 #include "domains/systems/overmapbuffer_internal.h"
+#include "domains/npc/npc.h"
 
 using ccb::internal::overmapbuffer_split::omt_to_sm_copy;
 

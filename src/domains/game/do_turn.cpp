@@ -80,6 +80,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/systems/input_enums.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/npc/npc.h"
 
 class Creature;
 

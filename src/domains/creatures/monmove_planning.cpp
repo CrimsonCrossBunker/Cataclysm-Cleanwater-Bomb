@@ -61,6 +61,9 @@
 #include "domains/creatures/monmove_internal.h"
 #include "domains/creatures/monster_ops.h"
 #include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 using ccb::internal::monmove_split::target_map;
 

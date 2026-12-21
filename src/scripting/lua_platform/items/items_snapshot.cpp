@@ -1,6 +1,7 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "domains/systems/debug.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/character_types.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

@@ -38,6 +38,7 @@
 #include "domains/crafting/shearing.h"
 #include "domains/systems/type_id.h"
 #include "domains/combat/weakpoint.h"
+#include "item.h"
 
 struct itype;
 

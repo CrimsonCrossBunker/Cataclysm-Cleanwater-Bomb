@@ -7,6 +7,8 @@
 #include "domains/systems/rng.h"
 #include "domains/creatures/monster_pet_ops.h"
 #include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/npc/npc.h"
+#include "domains/creatures/monster.h"
 
 static const efftype_id effect_monster_armor( "monster_armor" );
 static const flag_id json_flag_FILTHY( "FILTHY" );

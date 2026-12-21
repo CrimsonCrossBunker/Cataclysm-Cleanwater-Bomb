@@ -30,6 +30,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/map/lightmap_internal.h"
+#include "domains/map/map.h"
 
 static const half_open_rectangle<point_bub_ms> lightmap_boundaries(
     lightmap_boundary_min, lightmap_boundary_max );

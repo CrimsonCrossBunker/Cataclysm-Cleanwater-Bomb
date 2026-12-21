@@ -1,5 +1,6 @@
 #include "item_sub_internal.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/npc/npc.h"
 
 namespace ccb::internal::item_sub_split
 {

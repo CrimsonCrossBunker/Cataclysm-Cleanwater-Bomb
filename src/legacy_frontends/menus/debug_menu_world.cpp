@@ -1,4 +1,7 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/npc/npc.h"
 
 namespace debug_menu
 {

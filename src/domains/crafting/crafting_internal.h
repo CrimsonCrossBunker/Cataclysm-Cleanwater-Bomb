@@ -13,7 +13,6 @@
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/crafting/requirements.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/crafting/crafting_enums.h" // IWYU pragma: export
 #include "domains/crafting/craft_reservation.h" // IWYU pragma: export
 #include "domains/crafting/craft_reservation_search.h" // IWYU pragma: export

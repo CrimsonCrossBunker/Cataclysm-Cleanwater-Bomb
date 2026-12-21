@@ -2,7 +2,6 @@
 #ifndef CATA_SRC_MUTATION_DATA_INTERNAL_H
 #define CATA_SRC_MUTATION_DATA_INTERNAL_H
 
-#include "domains/npc/npc.h" // IWYU pragma: export
 
 namespace ccb::internal::mutation_data_split
 {

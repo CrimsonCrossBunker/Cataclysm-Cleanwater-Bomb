@@ -5,8 +5,6 @@
 #include <optional> // IWYU pragma: export
 
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 
 struct w_point;
 

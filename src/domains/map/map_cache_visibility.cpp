@@ -4,6 +4,8 @@
 #include "domains/character/player_session_state.h"
 #include "sim/world/world_runtime.h"
 #include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/creatures/monster.h"
 
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );

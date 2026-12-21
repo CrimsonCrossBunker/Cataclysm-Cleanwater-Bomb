@@ -48,6 +48,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/savegame/savegame_stream_internal.h"
 #include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const dimension_id dimension_world_default( "default" );
 

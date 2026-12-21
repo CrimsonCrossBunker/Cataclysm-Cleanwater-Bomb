@@ -47,6 +47,8 @@
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monexamine_internal.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );

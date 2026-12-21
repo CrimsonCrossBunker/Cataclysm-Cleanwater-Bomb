@@ -49,6 +49,9 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 
 #include "domains/items/item_location_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 class item_location::impl::nowhere : public item_location::impl
 {

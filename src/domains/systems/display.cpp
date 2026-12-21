@@ -41,6 +41,8 @@
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 
 static const flag_id json_flag_THERMOMETER( "THERMOMETER" );

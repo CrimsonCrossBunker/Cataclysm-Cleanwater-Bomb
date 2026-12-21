@@ -48,6 +48,8 @@
 #include "domains/map/map_destruction_ops.h"
 
 #include "domains/systems/player_hardcoded_effects_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
 static const efftype_id effect_bleed( "bleed" );

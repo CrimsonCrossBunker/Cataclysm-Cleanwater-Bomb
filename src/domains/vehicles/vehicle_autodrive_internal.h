@@ -23,7 +23,6 @@
 #include "domains/systems/units.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle_kinematics.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 
 namespace vehicle_autodrive_detail
 {

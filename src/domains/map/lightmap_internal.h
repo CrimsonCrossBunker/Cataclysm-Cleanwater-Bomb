@@ -14,10 +14,6 @@
 #include "domains/systems/options.h" // IWYU pragma: export
 #include "domains/map/point.h" // IWYU pragma: export
 #include "domains/map/shadowcasting.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 inline constexpr int LIGHTMAP_CACHE_X = MAPSIZE_X;
 inline constexpr int LIGHTMAP_CACHE_Y = MAPSIZE_Y;

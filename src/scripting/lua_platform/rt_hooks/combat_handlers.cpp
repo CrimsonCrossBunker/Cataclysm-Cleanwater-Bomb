@@ -1,5 +1,8 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

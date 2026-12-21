@@ -46,6 +46,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/systems/rng.h"
 #include "domains/character/martialarts_internal.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_downed( "downed" );
 static const efftype_id effect_incorporeal( "incorporeal" );

@@ -10,6 +10,8 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_ads( "bio_ads" );
 static const bionic_id bio_blade( "bio_blade" );

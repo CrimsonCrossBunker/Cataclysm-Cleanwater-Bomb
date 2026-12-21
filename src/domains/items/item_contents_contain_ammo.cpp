@@ -1,5 +1,6 @@
 #include "item_sub_internal.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map.h"
 
 using namespace ccb::internal::item_sub_split;
 

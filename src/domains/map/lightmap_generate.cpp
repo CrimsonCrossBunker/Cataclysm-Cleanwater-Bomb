@@ -50,6 +50,8 @@
 #include "domains/map/lightmap_internal.h"
 #include "domains/character/character.h"
 #include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const efftype_id effect_onfire( "onfire" );

@@ -7,6 +7,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/options.h"
+#include "domains/npc/npc.h"
 using namespace ccb::internal::item_sub_split;
 
 std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(

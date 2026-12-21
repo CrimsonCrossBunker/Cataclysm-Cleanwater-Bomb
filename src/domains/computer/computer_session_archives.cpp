@@ -58,6 +58,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/computer/computer_session_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_black_box( "black_box" );
 static const itype_id itype_black_box_transcript( "black_box_transcript" );

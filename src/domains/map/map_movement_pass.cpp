@@ -1,6 +1,7 @@
 #include "map_internal.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/worldgen/north_america_elevation.h"
+#include "domains/vehicles/vehicle.h"
 
 static const furn_str_id furn_f_rope_up( "f_rope_up" );
 

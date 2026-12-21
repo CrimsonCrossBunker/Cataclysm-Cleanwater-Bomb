@@ -7,10 +7,10 @@
 
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "core/map_fwd.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
+#include "core/character_fwd.h" // IWYU pragma: export
+#include "core/item_fwd.h" // IWYU pragma: export
+#include "core/vehicle_fwd.h" // IWYU pragma: export
+#include "domains/vehicles/vehicle_control.h" // IWYU pragma: export
 
 class Character;
 class vehicle;

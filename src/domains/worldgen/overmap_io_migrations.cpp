@@ -4,6 +4,7 @@
 #include "domains/worldgen/overmap_speculative_prefetch.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
 
 #include <utility>
 #include <vector>
