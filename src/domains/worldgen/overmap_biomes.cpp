@@ -6,6 +6,47 @@ static const oter_str_id oter_forest( "forest" );
 static const oter_str_id oter_forest_thick( "forest_thick" );
 static const oter_str_id oter_forest_water( "forest_water" );
 
+namespace
+{
+std::vector<point_om_omt> choose_forest_trail_points(
+    const ccb::sim::WorldRuntime *const world,
+    const region_settings_forest_trail &forest_trail,
+    std::vector<point_om_omt> &forest_points,
+    const point_om_omt &actual_center_point,
+    const point_om_omt &northmost, const point_om_omt &southmost,
+    const point_om_omt &westmost, const point_om_omt &eastmost )
+{
+    int max_random_points = forest_trail.random_point_min + forest_points.size() /
+                            forest_trail.random_point_size_scalar;
+    max_random_points = std::min( max_random_points, forest_trail.random_point_max );
+
+    std::vector<point_om_omt> chosen_points = { actual_center_point };
+    int random_point_count = 0;
+    std::shuffle( forest_points.begin(), forest_points.end(), ccb::sim::random::engine( world ) );
+    for( const auto &random_point : forest_points ) {
+        if( random_point_count >= max_random_points ) {
+            break;
+        }
+        random_point_count++;
+        chosen_points.emplace_back( random_point );
+    }
+
+    if( ccb::sim::random::chance( world, forest_trail.border_point_chance ) ) {
+        chosen_points.emplace_back( northmost );
+    }
+    if( ccb::sim::random::chance( world, forest_trail.border_point_chance ) ) {
+        chosen_points.emplace_back( southmost );
+    }
+    if( ccb::sim::random::chance( world, forest_trail.border_point_chance ) ) {
+        chosen_points.emplace_back( westmost );
+    }
+    if( ccb::sim::random::chance( world, forest_trail.border_point_chance ) ) {
+        chosen_points.emplace_back( eastmost );
+    }
+    return chosen_points;
+}
+} // namespace
+
 void overmap::place_forest_trails()
 {
     std::unordered_set<point_om_omt> visited;
@@ -89,39 +130,9 @@ void overmap::place_forest_trails()
                     center_point );
             } );
 
-            // Figure out how many random points we'll add to our trail system, based on the forest
-            // size and our configuration.
-            int max_random_points = forest_trail.random_point_min + forest_points.size() /
-                                    forest_trail.random_point_size_scalar;
-            max_random_points = std::min( max_random_points, forest_trail.random_point_max );
-
-            // Start with the center...
-            std::vector<point_om_omt> chosen_points = { actual_center_point };
-
-            // ...and then add our random points.
-            int random_point_count = 0;
-            std::shuffle( forest_points.begin(), forest_points.end(), ccb::sim::random::engine( world() ) );
-            for( const auto &random_point : forest_points ) {
-                if( random_point_count >= max_random_points ) {
-                    break;
-                }
-                random_point_count++;
-                chosen_points.emplace_back( random_point );
-            }
-
-            // Add our north/south/west/east-most points based on our configuration.
-            if( ccb::sim::random::chance( world(),  forest_trail.border_point_chance ) ) {
-                chosen_points.emplace_back( northmost );
-            }
-            if( ccb::sim::random::chance( world(),  forest_trail.border_point_chance ) ) {
-                chosen_points.emplace_back( southmost );
-            }
-            if( ccb::sim::random::chance( world(),  forest_trail.border_point_chance ) ) {
-                chosen_points.emplace_back( westmost );
-            }
-            if( ccb::sim::random::chance( world(),  forest_trail.border_point_chance ) ) {
-                chosen_points.emplace_back( eastmost );
-            }
+            std::vector<point_om_omt> chosen_points = choose_forest_trail_points(
+                world(), forest_trail, forest_points, actual_center_point,
+                northmost, southmost, westmost, eastmost );
 
             // Finally, connect all the points and make a forest trail out of them.
             const overmap_connection_id &overmap_connection_forest_trail =
@@ -192,6 +203,17 @@ void overmap::place_forests()
     const bool geographic_forest = north_america::active( world() );
 
     if( !geographic_forest ) {
+        if( forest_size_adjust > settings_forest.noise_threshold_forest_thick ) {
+            for( int x = 0; x < OMAPX; x++ ) {
+                for( int y = 0; y < OMAPY; y++ ) {
+                    const tripoint_om_omt p( x, y, 0 );
+                    if( ter( p ) == default_oter_id ) {
+                        ter_set( p, oter_forest_thick );
+                    }
+                }
+            }
+            return;
+        }
         std::vector<uint8_t> forest_tier( OMAPX * OMAPY, 0 );
         for( int x = 0; x < OMAPX; x++ ) {
             for( int y = 0; y < OMAPY; y++ ) {
@@ -199,7 +221,9 @@ void overmap::place_forests()
                 if( ter( p ) != default_oter_id ) {
                     continue;
                 }
-                const float n = f.noise_at( p.xy() ) + forest_size_adjust;
+                const float n = f.noise_at_with_floor(
+                                    p.xy(), forest_size_adjust, settings_forest.noise_threshold_forest ) +
+                                forest_size_adjust;
                 if( n > settings_forest.noise_threshold_forest_thick ) {
                     forest_tier[x * OMAPY + y] = 2;
                 } else if( n > settings_forest.noise_threshold_forest ) {
@@ -231,9 +255,14 @@ void overmap::place_forests()
                 continue;
             }
 
-            const float adjustment = geographic_forest ?
-                                     north_america::forest_adjustment( origin + p.xy().raw() ) : forest_size_adjust;
-            const float n = f.noise_at( p.xy() ) + adjustment;
+            const float adjustment = north_america::forest_adjustment( origin + p.xy().raw() );
+            if( adjustment > settings_forest.noise_threshold_forest_thick ) {
+                ter_set( p, oter_forest_thick );
+                continue;
+            }
+            const float n = f.noise_at_with_floor(
+                                p.xy(), adjustment, settings_forest.noise_threshold_forest ) +
+                            adjustment;
 
             // If the noise here meets our threshold, turn it into a forest.
             if( n > settings_forest.noise_threshold_forest_thick ) {
@@ -294,6 +323,8 @@ bool overmap::guess_has_lake( const ccb::sim::WorldRuntime *const rt,
 
 void overmap::place_swamps()
 {
+    static const oter_str_id oter_field( "field" );
+    static const oter_str_id oter_river_center( "river_center" );
     const region_settings_forest &settings_forest = settings->get_settings_forest();
     // Buffer our river terrains by a variable radius and increment a counter for the location each
     // time it's included in a buffer. It's a floodplain that we'll then intersect later with some
@@ -304,8 +335,13 @@ void overmap::place_swamps()
     for( int x = 0; x < OMAPX; x++ ) {
         for( int y = 0; y < OMAPY; y++ ) {
             const tripoint_om_omt pos( x, y, 0 );
+            const oter_id &tid = ter_unsafe( pos );
             // TODO: Use is_river or similar not a ot match
-            if( is_ot_match( "river", ter_unsafe( pos ), ot_match_type::contains ) ) {
+            const bool is_river_tile = tid == oter_river_center ? true :
+                                       ( tid == oter_field || tid == oter_forest ||
+                                         tid == oter_forest_thick ) ? false :
+                                       is_ot_match( "river", tid, ot_match_type::contains );
+            if( is_river_tile ) {
                 std::vector<point_om_omt> buffered_points =
                     closest_points_first(
                         pos.xy(),
@@ -330,7 +366,12 @@ void overmap::place_swamps()
     for( int x = 0; x < OMAPX; x++ ) {
         for( int y = 0; y < OMAPY; y++ ) {
             const tripoint_om_omt pos( x, y, 0 );
-            if( is_ot_match( "forest", ter( pos ), ot_match_type::contains ) ) {
+            const oter_id &tid = ter( pos );
+            const bool is_forest_match =
+                ( tid == oter_forest || tid == oter_forest_thick ) ? true :
+                tid == oter_field ? false :
+                is_ot_match( "forest", tid, ot_match_type::contains );
+            if( is_forest_match ) {
                 const int idx = x * OMAPY + y;
                 is_forest_tile[idx] = 1;
                 swamp_noise[idx] = f.noise_at( pos.xy() );

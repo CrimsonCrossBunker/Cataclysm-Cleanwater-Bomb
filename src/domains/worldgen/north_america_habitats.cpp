@@ -36,6 +36,10 @@ static const ter_str_id ter_t_grass_long( "t_grass_long" );
 static const ter_str_id ter_t_grass_tall( "t_grass_tall" );
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
+static const oter_type_str_id oter_type_field( "field" );
+static const oter_type_str_id oter_type_forest( "forest" );
+static const oter_type_str_id oter_type_forest_thick( "forest_thick" );
+static const oter_type_str_id oter_type_forest_water( "forest_water" );
 
 namespace north_america
 {
@@ -513,38 +517,50 @@ void draw_profile_habitat_cover( mapgendata &dat, const ecology_profile &profile
 }
 } // namespace detail
 
+namespace
+{
+oter_id native_habitat_terrain_unchecked( point_abs_omt pos, const oter_id &original,
+        bool is_forest_water )
+{
+    const detail::ecology_profile *profile = detail::ecology_profile_at( pos );
+    const habitat *local = habitat_at( pos, profile ? std::string_view( profile->ecoregion ) :
+                                       std::string_view(), is_forest_water );
+    return local && local->terrain.is_valid() ? local->terrain.id() : original;
+}
+} // namespace
+
 oter_id native_habitat_terrain( point_abs_omt pos, const oter_id &original )
 {
-    const std::string &type = original->get_type_id().str();
-    if( type != "field" && type != "forest" && type != "forest_thick" && type != "forest_water" ) {
+    const oter_type_str_id &type = original->get_type_id();
+    const bool is_forest_water = type == oter_type_forest_water;
+    if( !is_forest_water && type != oter_type_field && type != oter_type_forest &&
+        type != oter_type_forest_thick ) {
         return original;
     }
     if( in_urban_footprint( pos ) ) {
         return original;
     }
-    const detail::ecology_profile *profile = detail::ecology_profile_at( pos );
-    const habitat *local = habitat_at( pos, profile ? std::string_view( profile->ecoregion ) :
-                                       std::string_view(),
-                                       type == "forest_water" );
-    return local && local->terrain.is_valid() ? local->terrain.id() : original;
+    return native_habitat_terrain_unchecked( pos, original, is_forest_water );
 }
 
 oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original,
                             const ccb::sim::WorldRuntime *const world )
 {
-    const std::string &type = original->get_type_id().str();
-    if( type != "field" && type != "forest" && type != "forest_thick" && type != "forest_water" ) {
+    const oter_type_str_id &type = original->get_type_id();
+    const bool is_forest_water = type == oter_type_forest_water;
+    if( !is_forest_water && type != oter_type_field && type != oter_type_forest &&
+        type != oter_type_forest_thick ) {
         return original;
     }
     if( in_urban_footprint( pos ) ) {
         return original;
     }
-    if( type != "forest_water" ) {
+    if( !is_forest_water ) {
         if( const std::optional<oter_id> farm = detail::cropland_terrain_at( world, pos, original ) ) {
             return *farm;
         }
     }
-    return native_habitat_terrain( pos, original );
+    return native_habitat_terrain_unchecked( pos, original, is_forest_water );
 }
 
 oter_id canonical_wilderness_terrain( const oter_id &oter )

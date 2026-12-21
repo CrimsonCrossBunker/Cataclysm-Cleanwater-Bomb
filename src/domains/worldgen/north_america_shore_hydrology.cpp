@@ -26,6 +26,8 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/north_america_elevation.h"
+#include "domains/worldgen/north_america_transport.h"
+#include "domains/worldgen/north_america_transport_internal.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/regional_settings.h"
 #include "sim/world/opaque_sync.h"
@@ -76,6 +78,7 @@ struct shore_world_cache {
     ccb::sim::OpaqueMutex mutex;
     lru_cache<point_abs_omt, std::shared_ptr<const shore_plan>> plans;
     lru_cache<point_abs_omt, int> dry_buildings;
+    lru_cache<point_abs_omt, int> dry_roads;
     std::vector<land_bucket> halo_buckets;
     unsigned long long halo_tick = 0;
     shore_world_cache() : halo_buckets( halo_set_count * halo_way_count ) {}
@@ -149,6 +152,62 @@ void smooth_shore_mask( const std::vector<terrain> &mask, std::vector<terrain> &
     }
 }
 
+// Exact smoothed-water test matching shore_plan_at() for margin in {0, 3}:
+// smooth_shore_mask uses a 5x5 stencil (radius 2), so halo = margin + 2 yields
+// identical smoothed tiles over [-margin .. 2*SEEX - 1 + margin].
+bool site_clear_of_smoothed_water( point_abs_omt position, int min_dist_px )
+{
+    const int margin = min_dist_px > 0 ? min_dist_px - 1 : 0;
+    constexpr int smooth_pad = 2;
+    const int halo = margin + smooth_pad;
+    const int width = SEEX * 2 + halo * 2;
+    const int height = SEEY * 2 + halo * 2;
+    const point origin = project_to<coords::ms>( position ).raw() - point( halo, halo );
+    std::vector<terrain> tiles;
+    detail::paint_water_mask( origin, width, height, 1, tiles );
+    if( std::all_of( tiles.begin(), tiles.end(), []( terrain t ) {
+        return t == terrain::land;
+    } ) ) {
+        return true;
+    }
+    const std::vector<terrain> mask = tiles;
+    smooth_shore_mask( mask, tiles, width, height );
+    const int lo_x = halo;
+    const int hi_x = halo + SEEX * 2 - 1;
+    const int lo_y = halo;
+    const int hi_y = halo + SEEY * 2 - 1;
+    if( min_dist_px <= 0 ) {
+        for( int y = lo_y; y <= hi_y; ++y ) {
+            const std::size_t row = static_cast<std::size_t>( y ) * width;
+            for( int x = lo_x; x <= hi_x; ++x ) {
+                if( tiles[row + x] != terrain::land ) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+    const int dist_sq_limit = min_dist_px * min_dist_px;
+    for( int y = smooth_pad; y < height - smooth_pad; ++y ) {
+        const int dy = y < lo_y ? ( lo_y - y ) : ( y > hi_y ? ( y - hi_y ) : 0 );
+        const int dy2 = dy * dy;
+        if( dy2 >= dist_sq_limit ) {
+            continue;
+        }
+        const std::size_t row = static_cast<std::size_t>( y ) * width;
+        for( int x = smooth_pad; x < width - smooth_pad; ++x ) {
+            if( tiles[row + x] == terrain::land ) {
+                continue;
+            }
+            const int dx = x < lo_x ? ( lo_x - x ) : ( x > hi_x ? ( x - hi_x ) : 0 );
+            if( dx * dx + dy2 < dist_sq_limit ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool is_shallow_cell( const std::vector<terrain> &tiles, int width, point p )
 {
     for( int dy = -3; dy <= 3; ++dy ) {
@@ -196,7 +255,8 @@ std::shared_ptr<const shore_plan> shore_plan_at( const ccb::sim::WorldRuntime *w
         }
     }
     constexpr int radius = ( bank_radius + tile_metres - 1 ) / tile_metres + 1;
-    const auto coarse = raster( position - point( radius, radius ), radius * 2 + 1, radius * 2 + 1 );
+    const auto coarse = cached_terrain_rect( world, position - point( radius, radius ),
+                                             radius * 2 + 1, radius * 2 + 1 );
     if( std::all_of( coarse.begin(), coarse.end(), []( terrain t ) {
     return t == terrain::land;
 } ) ) {
@@ -270,11 +330,12 @@ std::uint32_t shore_plant_seed( const ccb::sim::WorldRuntime *world, point_abs_m
     return seed ^ ( seed >> 15 );
 }
 std::array<unsigned char, halo_bucket_size *halo_bucket_size> build_land_halo_bucket(
-    const point &bucket, int margin )
+    const ccb::sim::WorldRuntime *world, const point &bucket, int margin )
 {
     const int grid_side = halo_bucket_size + margin * 2;
-    const std::vector<terrain> grid = raster( point_abs_omt( bucket * halo_bucket_size ) -
-                                      point( margin, margin ), grid_side, grid_side );
+    const std::vector<terrain> grid = cached_terrain_rect(
+                                          world, point_abs_omt( bucket * halo_bucket_size ) - point( margin, margin ),
+                                          grid_side, grid_side );
     std::array<unsigned char, halo_bucket_size *halo_bucket_size> dry{};
     for( int gy = 0; gy < halo_bucket_size; ++gy ) {
         for( int gx = 0; gx < halo_bucket_size; ++gx ) {
@@ -316,7 +377,7 @@ bool all_land_halo( const ccb::sim::WorldRuntime *world, point_abs_omt position 
     }
     // Check a 5x5 OMT halo so smoothed river/lake corners inside shore_plan_at never slip between
     // 24 m OMT center samples.
-    const auto dry = build_land_halo_bucket( bucket, margin );
+    const auto dry = build_land_halo_bucket( world, bucket, margin );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         land_bucket *target = &cache->halo_buckets[base];
@@ -510,11 +571,7 @@ bool dry_building_site( const ccb::sim::WorldRuntime *world, point_abs_omt posit
             return found != 0;
         }
     }
-    const auto plan = shore_plan_at( world, position );
-    const bool dry = std::all_of( plan->squares.begin(), plan->squares.end(),
-    []( const shore_square & square ) {
-        return square.kind == terrain::land && square.distance >= 4.0;
-    } );
+    const bool dry = site_clear_of_smoothed_water( position, 4 );
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
         cache->dry_buildings.insert( 16384, position, dry ? 1 : 0 );
@@ -525,6 +582,30 @@ bool dry_building_site( const ccb::sim::WorldRuntime *world, point_abs_omt posit
 bool dry_building_site( point_abs_omt position )
 {
     return dry_building_site( nullptr, position );
+}
+
+bool dry_road_site( const ccb::sim::WorldRuntime *const world, point_abs_omt position )
+{
+    if( all_land_halo( world, position ) ) {
+        return true;
+    }
+    if( transport_detail::atlas_terrain_at( world, position ) != terrain::land ) {
+        return false;
+    }
+    shore_world_cache *const cache = get_shore_cache( world );
+    if( cache ) {
+        ccb::sim::OpaqueLock lock( cache->mutex );
+        const int found = cache->dry_roads.get( position, -1 );
+        if( found >= 0 ) {
+            return found != 0;
+        }
+    }
+    const bool dry = site_clear_of_smoothed_water( position, 0 );
+    if( cache ) {
+        ccb::sim::OpaqueLock lock( cache->mutex );
+        cache->dry_roads.insert( 16384, position, dry ? 1 : 0 );
+    }
+    return dry;
 }
 
 bool shoreline_water_tiles( const ccb::sim::WorldRuntime *world, point_abs_omt position,

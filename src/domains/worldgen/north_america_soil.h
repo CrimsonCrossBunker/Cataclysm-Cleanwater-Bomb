@@ -7,6 +7,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/type_id.h"
 
+class map;
 class mapgendata;
 
 namespace north_america
@@ -40,6 +41,9 @@ int cropland_coverage_at( point_abs_ms position );
 // Smooth visual density; the observed cell above remains the farm eligibility source.
 double cropland_fraction_at( point_abs_ms position );
 void place_native_soil( mapgendata &dat );
+void place_native_underground_soil_uniform( map &m, point_abs_omt omt_xy, int gridz );
+void prewarm_soil_atlases();
+void prewarm_soil_atlases_async();
 
 // Use these for legacy exact terrain checks and transitions between the two
 // states of a dirt tile. Classic dirt and dirt mounds remain valid inputs.

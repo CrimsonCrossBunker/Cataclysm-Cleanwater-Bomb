@@ -146,14 +146,10 @@ terrain water_terrain_at( const ccb::sim::WorldRuntime * /*world*/,
     return result;
 }
 
-double surface_corner( const ccb::sim::WorldRuntime *world, surface_world_cache *cache,
-                       point_abs_omt corner )
+template<typename TerrainFn>
+double compute_surface_corner_with( const ccb::sim::WorldRuntime *world, point_abs_omt corner,
+                                    TerrainFn &&terrain_fn )
 {
-    if( const auto cached = locked_find( cache, [corner]( const surface_world_cache & c ) {
-    return c.corners.find( corner );
-    } ) ) {
-        return *cached;
-    }
     const point_abs_ms position = project_to<coords::ms>( corner );
     std::optional<water_level> water;
     std::optional<water_level> river;
@@ -161,7 +157,7 @@ double surface_corner( const ccb::sim::WorldRuntime *world, surface_world_cache 
     for( int y = -1; y <= 0; ++y ) {
         for( int x = -1; x <= 0; ++x ) {
             const point_abs_omt adjacent = corner + point( x, y );
-            const terrain kind = water_terrain_at( world, cache, adjacent );
+            const terrain kind = terrain_fn( adjacent );
             if( kind == terrain::land ) {
                 continue;
             }
@@ -183,7 +179,26 @@ double surface_corner( const ccb::sim::WorldRuntime *world, surface_world_cache 
             }
         }
     }
-    const double height = water ? water->metres : land_elevation( world, position ).value_or( 0.0 );
+    return water ? water->metres : land_elevation( world, position ).value_or( 0.0 );
+}
+
+double compute_surface_corner_uncached( const ccb::sim::WorldRuntime *world,
+                                        surface_world_cache *cache, point_abs_omt corner )
+{
+    return compute_surface_corner_with( world, corner, [world, cache]( point_abs_omt adjacent ) {
+        return water_terrain_at( world, cache, adjacent );
+    } );
+}
+
+double surface_corner( const ccb::sim::WorldRuntime *world, surface_world_cache *cache,
+                       point_abs_omt corner )
+{
+    if( const auto cached = locked_find( cache, [corner]( const surface_world_cache & c ) {
+    return c.corners.find( corner );
+    } ) ) {
+        return *cached;
+    }
+    const double height = compute_surface_corner_uncached( world, cache, corner );
     locked_store( cache, [corner, height]( surface_world_cache & c ) {
         c.corners.store( corner, height );
     } );
@@ -224,6 +239,51 @@ point_abs_ms overmap_tile_center( point_abs_omt location )
     return project_to<coords::ms>( location ) + point( SEEX, SEEY );
 }
 
+void collect_missing_corners( surface_world_cache *cache, point_abs_omt origin,
+                              int width, int height,
+                              const std::vector<std::uint8_t> *needed_mask,
+                              std::vector<double> &out, std::vector<std::size_t> &missing )
+{
+    const std::size_t total = static_cast<std::size_t>( width ) * height;
+    const bool use_mask = needed_mask != nullptr && needed_mask->size() == total;
+    if( cache == nullptr ) {
+        for( std::size_t i = 0; i < total; ++i ) {
+            if( !use_mask || ( *needed_mask )[i] != 0 ) {
+                missing.push_back( i );
+            }
+        }
+        return;
+    }
+    ccb::sim::OpaqueLock lock( cache->mutex );
+    for( std::size_t idx = 0; idx < total; ++idx ) {
+        if( use_mask && ( *needed_mask )[idx] == 0 ) {
+            continue;
+        }
+        const int x = static_cast<int>( idx % width );
+        const int y = static_cast<int>( idx / width );
+        if( const auto hit = cache->corners.find( origin + point( x, y ) ) ) {
+            out[idx] = *hit;
+        } else {
+            missing.push_back( idx );
+        }
+    }
+}
+
+void store_computed_corners( surface_world_cache *cache, point_abs_omt origin, int width,
+                             const std::vector<std::size_t> &indices,
+                             const std::vector<double> &values )
+{
+    if( cache == nullptr ) {
+        return;
+    }
+    ccb::sim::OpaqueLock lock( cache->mutex );
+    for( const std::size_t idx : indices ) {
+        const int x = static_cast<int>( idx % width );
+        const int y = static_cast<int>( idx / width );
+        cache->corners.store( origin + point( x, y ), values[idx] );
+    }
+}
+
 } // namespace
 
 double surface_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position )
@@ -261,6 +321,94 @@ double road_edge_grade( const ccb::sim::WorldRuntime *world, point_abs_omt from,
         previous = height;
     }
     return steepest;
+}
+
+void fill_surface_corners( const ccb::sim::WorldRuntime *world, point_abs_omt origin,
+                           int width, int height, std::vector<double> &out,
+                           const std::vector<std::uint8_t> *needed_mask )
+{
+    if( width <= 0 || height <= 0 ) {
+        out.clear();
+        return;
+    }
+    const std::size_t total = static_cast<std::size_t>( width ) * height;
+    out.resize( total );
+    surface_world_cache *const cache = get_surface_cache( world );
+    std::vector<std::size_t> missing;
+    missing.reserve( total / 4 );
+    collect_missing_corners( cache, origin, width, height, needed_mask, out, missing );
+    if( missing.empty() ) {
+        return;
+    }
+    int min_x = width;
+    int max_x = -1;
+    int min_y = height;
+    int max_y = -1;
+    for( const std::size_t idx : missing ) {
+        const int x = static_cast<int>( idx % width );
+        const int y = static_cast<int>( idx / width );
+        min_x = std::min( min_x, x );
+        max_x = std::max( max_x, x );
+        min_y = std::min( min_y, y );
+        max_y = std::max( max_y, y );
+    }
+    const point_abs_omt tile_origin = origin + point( min_x - 1, min_y - 1 );
+    const int tile_stride = max_x - min_x + 2;
+    const std::vector<terrain> terrain_grid =
+        cached_terrain_rect( world, tile_origin, tile_stride, max_y - min_y + 2 );
+    const auto grid_terrain = [&terrain_grid, tile_origin, tile_stride]( point_abs_omt pos ) {
+        const point d = pos.raw() - tile_origin.raw();
+        return terrain_grid[d.y * tile_stride + d.x];
+    };
+    for( const std::size_t idx : missing ) {
+        const int x = static_cast<int>( idx % width );
+        const int y = static_cast<int>( idx / width );
+        out[idx] = compute_surface_corner_with( world, origin + point( x, y ), grid_terrain );
+    }
+    store_computed_corners( cache, origin, width, missing, out );
+}
+
+double surface_elevation_from_corners( const double *corners, int stride, point local_tile )
+{
+    const double c00 = corners[local_tile.y * stride + local_tile.x];
+    const double c10 = corners[local_tile.y * stride + local_tile.x + 1];
+    const double c01 = corners[( local_tile.y + 1 ) * stride + local_tile.x];
+    const double c11 = corners[( local_tile.y + 1 ) * stride + local_tile.x + 1];
+    return interpolate( interpolate( c00, c10, 0.5 ), interpolate( c01, c11, 0.5 ), 0.5 );
+}
+
+double cardinal_edge_grade_from_corners( const double *corners, int stride, point p, point q )
+{
+    const auto cell_corners = [corners, stride]( int cx, int cy ) {
+        return std::array<double, 4> {{
+                corners[cy * stride + cx],
+                corners[cy * stride + cx + 1],
+                corners[( cy + 1 ) * stride + cx],
+                corners[( cy + 1 ) * stride + cx + 1]
+            }};
+    };
+    const auto c_from = cell_corners( p.x, p.y );
+    const double h0 = interpolate( interpolate( c_from[0], c_from[1], 0.5 ),
+                                   interpolate( c_from[2], c_from[3], 0.5 ), 0.5 );
+    const auto c_to = cell_corners( q.x, q.y );
+    double h1 = 0.0;
+    if( q.x > p.x ) {
+        h1 = interpolate( interpolate( c_to[0], c_to[1], 0.0 ),
+                          interpolate( c_to[2], c_to[3], 0.0 ), 0.5 );
+    } else if( q.x < p.x ) {
+        h1 = interpolate( interpolate( c_from[0], c_from[1], 0.0 ),
+                          interpolate( c_from[2], c_from[3], 0.0 ), 0.5 );
+    } else if( q.y > p.y ) {
+        h1 = interpolate( interpolate( c_to[0], c_to[1], 0.5 ),
+                          interpolate( c_to[2], c_to[3], 0.5 ), 0.0 );
+    } else {
+        h1 = interpolate( interpolate( c_from[0], c_from[1], 0.5 ),
+                          interpolate( c_from[2], c_from[3], 0.5 ), 0.0 );
+    }
+    const double h2 = interpolate( interpolate( c_to[0], c_to[1], 0.5 ),
+                                   interpolate( c_to[2], c_to[3], 0.5 ), 0.5 );
+    const double run = static_cast<double>( 2 * SEEX );
+    return std::max( std::abs( h1 - h0 ) * 2.0 / run, std::abs( h2 - h1 ) * 2.0 / run );
 }
 
 int minimum_overmap_z( const ccb::sim::WorldRuntime *world, point_abs_omt location )
