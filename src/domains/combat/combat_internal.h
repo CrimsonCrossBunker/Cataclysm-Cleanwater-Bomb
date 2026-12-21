@@ -75,6 +75,7 @@ void make_gun_sound_effect( const Character &p, bool burst, item *weapon );
 projectile make_gun_projectile( const item &gun, Character &guy );
 void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_bub_ms &pos );
 bool handle_manual_bolt_or_chamber( Character &char_self, map &here, item &gun );
+bool manual_release_or_cycle_bolt( Character &char_self, map &here, item &gun );
 void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, item &gun );
 
 // ---------------------------------------------------------------------------

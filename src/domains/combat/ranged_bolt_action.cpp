@@ -96,4 +96,57 @@ bool handle_manual_bolt_or_chamber( Character &char_self, map &here, item &gun )
     return true;
 }
 
+bool manual_release_or_cycle_bolt( Character &char_self, map &here, item &gun )
+{
+    if( !gun.is_gun() || gun.is_gunmod() ) {
+        return false;
+    }
+    if( ccb::domains::items::is_bolt_locked_open( gun ) ) {
+        const bool fed = ccb::domains::items::feed_chamber_from_magazine(
+                             gun, &here, char_self.pos_bub( here ), &char_self );
+        if( !fed ) {
+            ccb::domains::items::set_bolt_locked_open( gun, false );
+        }
+        const int moves = std::max( 10, ccb::domains::items::bolt_cycle_moves( char_self, gun ) / 3 );
+        char_self.mod_moves( -moves );
+        emit_bolt_cycle_sound( char_self, here, gun );
+        if( fed ) {
+            char_self.add_msg_player_or_npc(
+                m_info,
+                _( "You release the bolt of your %s, chambering a round." ),
+                _( "<npcname> releases the bolt of their %s." ),
+                gun.tname() );
+        } else {
+            char_self.add_msg_player_or_npc(
+                m_info,
+                _( "You release the bolt of your %s." ),
+                _( "<npcname> releases the bolt of their %s." ),
+                gun.tname() );
+        }
+        char_self.body_state().recoil = std::min(
+                                            MAX_RECOIL,
+                                            char_self.body_state().recoil +
+                                            get_action_penalty( here, char_self, gun ) );
+        char_self.mark_aim_cache_dirty();
+        return true;
+    }
+    if( handle_manual_bolt_or_chamber( char_self, here, gun ) ) {
+        return true;
+    }
+    if( !ccb::domains::items::supports_chamber( gun ) ) {
+        char_self.add_msg_if_player( m_info,
+                                     _( "Your %s has no bolt catch or chamber to release." ),
+                                     gun.tname() );
+    } else if( ccb::domains::items::has_chamber_round( gun ) ) {
+        char_self.add_msg_if_player( m_info,
+                                     _( "Your %s already has a round chambered." ),
+                                     gun.tname() );
+    } else {
+        char_self.add_msg_if_player( m_info,
+                                     _( "The bolt on your %s is already closed." ),
+                                     gun.tname() );
+    }
+    return false;
+}
+
 } // namespace ccb::internal::combat_split
