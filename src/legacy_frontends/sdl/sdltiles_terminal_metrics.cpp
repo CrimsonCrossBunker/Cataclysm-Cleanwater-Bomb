@@ -10,6 +10,7 @@
 #include <string>
 
 #include "domains/systems/cached_options.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/color_loader.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/game_constants.h"
@@ -39,6 +40,42 @@ using namespace sdltiles_shared;
 
 namespace
 {
+
+void prewarm_untextured_geometry_pipelines( const SDL_Renderer_Ptr &target_renderer )
+{
+    if( !target_renderer || IsRendererSoftware( target_renderer ) ||
+        renderer_coordinator.should_abort_frame() ) {
+        return;
+    }
+    SDL_Texture_Ptr warmup_target = CreateTexture( target_renderer, SDL_PIXELFORMAT_RGBA32,
+                                    SDL_TEXTUREACCESS_TARGET, 4, 4 );
+    if( !warmup_target ) {
+        return;
+    }
+    scoped_render_target target_scope( target_renderer, warmup_target.get(),
+                                       shared_variant_pass_or_null() );
+    if( !target_scope.is_valid() ) {
+        drain_renderer_recovery();
+        return;
+    }
+    SDL_BlendMode prior_blend = SDL_BLENDMODE_NONE;
+    GetRenderDrawBlendMode( target_renderer, prior_blend );
+    on_out_of_scope restore_blend( [&target_renderer, prior_blend]() {
+        SetRenderDrawBlendMode( target_renderer, prior_blend );
+    } );
+    quad_batch batch;
+    batch.append_quad( 0.0f, 0.0f, 1.0f, 1.0f, SDL_FColor{ 0.0f, 0.0f, 0.0f, 1.0f } );
+    for( const SDL_BlendMode mode : {
+             SDL_BLENDMODE_NONE, SDL_BLENDMODE_BLEND
+         } ) {
+        SetRenderDrawBlendMode( target_renderer, mode );
+        render_quad_batch( target_renderer, batch );
+    }
+    SDL_FlushRenderer( target_renderer.get() );
+    if( !target_scope.restore() ) {
+        drain_renderer_recovery();
+    }
+}
 
 #if !defined(__ANDROID__)
 void probe_max_display_dims( int &max_width, int &max_height )
@@ -421,6 +458,13 @@ void load_tileset()
         overmap_tilecontext->load_tileset( get_option<std::string>( "OVERMAP_TILES" ),
                                            false, false, true, true );
         overmap_tilecontext->do_tile_loading_report();
+    }
+    if( !test_mode ) {
+        tilecontext->prewarm_smooth_lighting();
+        if( font ) {
+            font->prewarm_ascii( renderer );
+        }
+        prewarm_untextured_geometry_pipelines( renderer );
     }
 }
 

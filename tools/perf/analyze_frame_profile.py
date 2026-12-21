@@ -268,6 +268,32 @@ def summarize_frames(
     }
 
 
+def find_in_world_start_idx(rows: Sequence[FrameRow]) -> int:
+    for idx, row in enumerate(rows):
+        if (
+            row.phases_ms["draw_terrain"] > 0.0 or
+            row.phases_ms["sim_turn"] > 0.0
+        ):
+            return idx
+    return len(rows)
+
+
+def split_cold_and_steady_state(
+    rows: Sequence[FrameRow], top_n: int = 10
+) -> Dict[str, object]:
+    start_idx = find_in_world_start_idx(rows)
+    has_in_world = start_idx < len(rows)
+    cold_first = _row_top_dict(rows[start_idx]) if has_in_world else None
+    in_world_rows = rows[start_idx:] if has_in_world else ()
+    steady_rows = rows[start_idx + 1:] if has_in_world else ()
+    return {
+        "in_world_start_idx": start_idx if has_in_world else None,
+        "cold_first_frame": cold_first,
+        "in_world_summary": summarize_frames(in_world_rows, top_n=top_n),
+        "steady_state_summary": summarize_frames(steady_rows, top_n=top_n),
+    }
+
+
 def parse_slow_turn_log(path: Path) -> Dict[str, object]:
     slow_groups: Dict[str, List[Dict[str, float]]] = defaultdict(list)
     periodic_lines: List[str] = []
@@ -517,6 +543,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--json", action="store_true", help="Emit structured JSON output"
     )
+    parser.add_argument(
+        "--split-cold-first-frame",
+        action="store_true",
+        help="Include separate cold_first_frame and steady_state_summary",
+    )
     return parser
 
 
@@ -547,14 +578,44 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     rows = read_frame_csv(Path(args.csv_path))
     summary = summarize_frames(rows, top_n=args.top)
+    split_data = (
+        split_cold_and_steady_state(rows, top_n=args.top)
+        if args.split_cold_first_frame
+        else None
+    )
     log_data = parse_slow_turn_log(args.log) if args.log else None
     if args.json:
         payload = dict(summary)
+        if split_data is not None:
+            payload.update(split_data)
         if log_data is not None:
             payload["log_correlation"] = log_data
         print(json.dumps(payload, indent=2))
     else:
         print(_format_summary_markdown(summary, log_data))
+        if split_data is not None:
+            cold = split_data["cold_first_frame"]
+            print("")
+            print("### Cold First In-World Frame")
+            if cold is None:
+                print("- None detected")
+            else:
+                ph = cold["phases_ms"]
+                print(
+                    f"- frame_idx={cold['frame_idx']}, "
+                    f"frame_ms={cold['frame_ms']:.2f}, "
+                    f"work_ms={cold['work_ms']:.2f}, "
+                    f"lighting={ph['draw_lighting']:.2f}, "
+                    f"sidebar={ph['draw_sidebar_ui']:.2f}, "
+                    f"present={ph['present']:.2f}"
+                )
+            print("")
+            print("### Steady-State Summary (Excl. Cold First Frame)")
+            print(
+                _format_summary_markdown(
+                    split_data["steady_state_summary"], None
+                )
+            )
     return 0
 
 

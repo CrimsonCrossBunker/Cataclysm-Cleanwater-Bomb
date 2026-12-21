@@ -2,6 +2,7 @@
 #include "legacy_frontends/sdl/sdl_font.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
+#include <iterator>
 #include <optional>
 
 #include "legacy_frontends/sdl/font_loader.h"
@@ -26,29 +27,26 @@
 #define dbg(x) DebugLog((x),D_SDL) << __FILE__ << ":" << __LINE__ << ": "
 
 
-    // bitmap font size test
-    // return face index that has this size or below
-    static int test_face_size( const std::string &f, int size, int faceIndex )
+// bitmap font size test
+// return face index that has this size or below
+static int test_face_size( const std::string &f, int size, int faceIndex )
 {
     const TTF_Font_Ptr fnt = OpenFontIndex( f.c_str(), size, faceIndex );
-    if( fnt ) {
-        const char *style = FontFaceStyleName( fnt );
-        if( style != nullptr ) {
-            int faces = FontFaces( fnt );
-            for( int i = faces - 1; i >= 0; i-- ) {
-                const TTF_Font_Ptr tf = OpenFontIndex( f.c_str(), size, i );
-                const char *ts = nullptr;
-                if( tf ) {
-                    if( nullptr != ( ts = FontFaceStyleName( tf ) ) ) {
-                        if( 0 == strcasecmp( ts, style ) && FontHeight( tf ) <= size ) {
-                            return i;
-                        }
-                    }
-                }
-            }
+    if( !fnt ) {
+        return faceIndex;
+    }
+    const char *style = FontFaceStyleName( fnt );
+    if( style == nullptr ) {
+        return faceIndex;
+    }
+    const int faces = FontFaces( fnt );
+    for( int i = faces - 1; i >= 0; i-- ) {
+        const TTF_Font_Ptr tf = OpenFontIndex( f.c_str(), size, i );
+        const char *ts = tf ? FontFaceStyleName( tf ) : nullptr;
+        if( ts != nullptr && strcasecmp( ts, style ) == 0 && FontHeight( tf ) <= size ) {
+            return i;
         }
     }
-
     return faceIndex;
 }
 
@@ -352,15 +350,10 @@ SDL_Surface_Ptr CachedTTFFont::render_glyph_cell( const std::string &ch, int &ce
     return surface;
 }
 
-bool CachedTTFFont::ensure_page( const SDL_Renderer_Ptr &renderer, const int page,
-                                 const int w, const int h )
+bool CachedTTFFont::upload_new_page( const SDL_Renderer_Ptr &renderer, const int w,
+                                     const int h, const SDL_Surface_Ptr &surface )
 {
-    if( page < static_cast<int>( pages.size() ) ) {
-        return true;
-    }
-    // Pages are committed in order, so a missing page is always the next one
-    cata_assert( page == static_cast<int>( pages.size() ) );
-    if( glyph_page_create_fails() ) {
+    if( !surface || glyph_page_create_fails() ) {
         return false;
     }
     SDL_Texture_Ptr tex = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA32,
@@ -369,12 +362,23 @@ bool CachedTTFFont::ensure_page( const SDL_Renderer_Ptr &renderer, const int pag
         return false;
     }
     SetTextureBlendMode( tex, SDL_BLENDMODE_BLEND );
-    // Static textures start undefined, so gaps between cells must be clear
-    if( !UpdateTexture( tex, SDL_Rect{ 0, 0, w, h }, create_surface_32( w, h ) ) ) {
+    if( !UpdateTexture( tex, SDL_Rect{ 0, 0, w, h }, surface ) ) {
         return false;
     }
     pages.push_back( std::move( tex ) );
     return true;
+}
+
+bool CachedTTFFont::ensure_page( const SDL_Renderer_Ptr &renderer, const int page,
+                                 const int w, const int h )
+{
+    if( page < static_cast<int>( pages.size() ) ) {
+        return true;
+    }
+    // Pages are committed in order, so a missing page is always the next one
+    cata_assert( page == static_cast<int>( pages.size() ) );
+    // Static textures start undefined, so gaps between cells must be clear
+    return upload_new_page( renderer, w, h, create_surface_32( w, h ) );
 }
 
 const CachedTTFFont::glyph_entry &CachedTTFFont::glyph_for( const SDL_Renderer_Ptr &renderer,

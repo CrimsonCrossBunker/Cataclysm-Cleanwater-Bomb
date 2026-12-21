@@ -472,6 +472,96 @@ cata_shader::memory_look cata_tiles::memory_look_from_options(
     return look;
 }
 
+namespace
+{
+
+bool record_lighting_failure( smooth_lighting::failure_policy &failures,
+                              const smooth_lighting::lit_failure f,
+                              smooth_lighting::lighting_status &out_status )
+{
+    if( failures.fail( f ) ) {
+        DebugLog( D_ERROR, DC_ALL ) << "smooth lighting off until the renderer is rebuilt: "
+                                    << smooth_lighting::to_string( f );
+        out_status = smooth_lighting::lighting_status::classic_failed;
+        return true;
+    }
+    out_status = smooth_lighting::lighting_status::classic_this_frame;
+    return false;
+}
+
+cata_shader::lit_frame make_lit_frame_state( cata_shader::variant_pass &vp,
+        smooth_lightmap &lightmap, const std::string &mode, const bool iso,
+        const bool night_vision )
+{
+    cata_shader::lit_frame frame;
+    frame.lightmap = lightmap.texture();
+    frame.memory = cata_tiles::memory_look_from_options( vp.active_memory_preset() );
+    frame.blend_memory = get_option<bool>( "LIGHTING_MEMORY_BLEND" );
+    frame.per_tile = ( mode == "smooth" );
+    frame.iso = iso;
+    frame.night_vision = night_vision;
+    return frame;
+}
+
+} // namespace
+
+void cata_tiles::prewarm_smooth_lighting()
+{
+    using smooth_lighting::lighting_status;
+    if( test_mode || !tileset_ptr ) {
+        return;
+    }
+    const std::string &mode = get_option<std::string>( "LIGHTING_MODE" );
+    if( mode == "classic" ) {
+        note_lighting_status( lighting_status::classic_by_option );
+        return;
+    }
+    cata_shader::variant_pass *vp = get_shared_variant_pass();
+    smooth_lightmap *lightmap = get_shared_lightmap();
+    if( !vp || !vp->available() || !lightmap ) {
+        note_lighting_status( lighting_status::classic_no_shader_path );
+        return;
+    }
+    smooth_lighting::failure_policy &failures = lightmap->failures();
+    failures.rebuilt( vp->resource_generation() );
+    if( failures.latched() ) {
+        note_lighting_status( lighting_status::classic_failed );
+        return;
+    }
+    const auto fail_warmup = [&]( const smooth_lighting::lit_failure f ) {
+        lighting_status next_status = lighting_status_;
+        record_lighting_failure( failures, f, next_status );
+        note_lighting_status( next_status );
+    };
+    if( const std::optional<smooth_lighting::lit_failure> f = lightmap->ensure_texture( renderer ) ) {
+        fail_warmup( *f );
+        return;
+    }
+    const cata_shader::lit_frame frame = make_lit_frame_state(
+            *vp, *lightmap, mode, is_isometric(), false );
+    const cata_shader::lit_begin_result begun = vp->begin_lit( frame );
+    switch( cata_shader::action_for( begun.outcome ) ) {
+        case smooth_lighting::lit_frame_action::abort_frame:
+            display_buffer_scope_signal_recovery_required();
+            drain_renderer_recovery();
+            return;
+        case smooth_lighting::lit_frame_action::draw_classic:
+            if( begun.failure ) {
+                fail_warmup( *begun.failure );
+            } else {
+                note_lighting_status( lighting_status::classic_no_shader_path );
+            }
+            return;
+        case smooth_lighting::lit_frame_action::draw_lit:
+            vp->end_lit();
+            if( !vp->flush() ) {
+                display_buffer_scope_signal_recovery_required();
+                drain_renderer_recovery();
+            }
+            return;
+    }
+}
+
 void cata_tiles::note_lighting_status( const smooth_lighting::lighting_status s )
 {
     if( s != lighting_status_ ) {
@@ -504,25 +594,17 @@ bool cata_tiles::begin_smooth_lighting( const render_world_snapshot &snap,
         return false;
     }
     const auto fail_frame = [&]( const smooth_lighting::lit_failure f ) {
-        if( failures.fail( f ) ) {
-            DebugLog( D_ERROR, DC_ALL ) << "smooth lighting off until the renderer is rebuilt: "
-                                        << smooth_lighting::to_string( f );
-            note_lighting_status( lighting_status::classic_failed );
-        } else {
-            note_lighting_status( lighting_status::classic_this_frame );
-        }
+        lighting_status next_status = lighting_status_;
+        record_lighting_failure( failures, f, next_status );
+        note_lighting_status( next_status );
         return false;
     };
     if( const std::optional<smooth_lighting::lit_failure> f = lightmap->ensure_texture( renderer ) ) {
         return fail_frame( *f );
     }
-    cata_shader::lit_frame frame;
-    frame.lightmap = lightmap->texture();
-    frame.memory = memory_look_from_options( vp->active_memory_preset() );
-    frame.blend_memory = get_option<bool>( "LIGHTING_MEMORY_BLEND" );
-    frame.per_tile = mode == "smooth";
-    frame.iso = is_isometric();
-    frame.night_vision = nv_goggles_activated && get_option<bool>( "NV_GREEN_TOGGLE" );
+    const cata_shader::lit_frame frame = make_lit_frame_state(
+            *vp, *lightmap, mode, is_isometric(),
+            nv_goggles_activated && get_option<bool>( "NV_GREEN_TOGGLE" ) );
     const cata_shader::lit_begin_result begun = vp->begin_lit( frame );
     switch( cata_shader::action_for( begun.outcome ) ) {
         case smooth_lighting::lit_frame_action::abort_frame:

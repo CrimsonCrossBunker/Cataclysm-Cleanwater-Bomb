@@ -188,6 +188,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         void draw_async_anim();
         void load_tileset( const std::string &tileset_id, bool precheck = false,
                            bool force = false, bool pump_events = false, bool terrain = false );
+        void prewarm_smooth_lighting();
         void reinit();
         bool is_isometric() const {
             return tileset_ptr->is_isometric();

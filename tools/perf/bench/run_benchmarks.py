@@ -81,15 +81,16 @@ def run_scene_a_urban(
         if dbg_log.is_file()
         else None
     )
+    split = common.summarize_in_world_split(worktree, rows, top_n=10)
     return {
         "scene": name,
         "csv": str(csv_path),
         "info": info,
         "end_pos": end_st["player"]["pos_abs"],
         "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
-        "in_world_summary": common.summarize_in_world(
-            worktree, rows, top_n=10
-        ),
+        "in_world_summary": split["in_world_summary"],
+        "cold_first_frame": split["cold_first_frame"],
+        "steady_state_summary": split["steady_state_summary"],
         "log": log_data,
     }
 
@@ -158,6 +159,7 @@ def run_scene_b_idle(
         if dbg_log.is_file()
         else None
     )
+    split = common.summarize_in_world_split(worktree, rows, top_n=10)
     return {
         "scene": name,
         "csv": str(csv_path),
@@ -166,9 +168,9 @@ def run_scene_b_idle(
         "tail_idle_fps": idle_fps,
         "tail_idle_lightmap_fills": lfill_cnt,
         "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
-        "in_world_summary": common.summarize_in_world(
-            worktree, rows, top_n=10
-        ),
+        "in_world_summary": split["in_world_summary"],
+        "cold_first_frame": split["cold_first_frame"],
+        "steady_state_summary": split["steady_state_summary"],
         "log": log_data,
     }
 
@@ -497,6 +499,7 @@ return string.format("%s,%d", tostring(ctrl.ok and ctrl.value), vel)
         if dbg_log.is_file()
         else None
     )
+    split = common.summarize_in_world_split(worktree, rows, top_n=10)
     return {
         "scene": name,
         "csv": str(csv_path),
@@ -507,9 +510,9 @@ return string.format("%s,%d", tostring(ctrl.ok and ctrl.value), vel)
         "quicksaves": quicksaves,
         "sim_thread_summary": _parse_sim_thread_summary(dbg_log),
         "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
-        "in_world_summary": common.summarize_in_world(
-            worktree, rows, top_n=10
-        ),
+        "in_world_summary": split["in_world_summary"],
+        "cold_first_frame": split["cold_first_frame"],
+        "steady_state_summary": split["steady_state_summary"],
         "log": log_data,
     }
 
@@ -585,14 +588,15 @@ return tostring(res.ok)
         if dbg_log.is_file()
         else None
     )
+    split = common.summarize_in_world_split(worktree, rows, top_n=10)
     return {
         "scene": name,
         "csv": str(csv_path),
         "distance_dx": end_pos["x"] - start_pos["x"],
         "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
-        "in_world_summary": common.summarize_in_world(
-            worktree, rows, top_n=10
-        ),
+        "in_world_summary": split["in_world_summary"],
+        "cold_first_frame": split["cold_first_frame"],
+        "steady_state_summary": split["steady_state_summary"],
         "log": log_data,
     }
 
@@ -647,13 +651,14 @@ def run_scene_d_overmap(
         if dbg_log.is_file()
         else None
     )
+    split = common.summarize_in_world_split(worktree, rows, top_n=10)
     return {
         "scene": name,
         "csv": str(csv_path),
         "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
-        "in_world_summary": common.summarize_in_world(
-            worktree, rows, top_n=10
-        ),
+        "in_world_summary": split["in_world_summary"],
+        "cold_first_frame": split["cold_first_frame"],
+        "steady_state_summary": split["steady_state_summary"],
         "log": log_data,
     }
 
@@ -705,7 +710,7 @@ def run_scene_e_autosave_stress(
     finally:
         bc.close()
     rows = analyze_frame_profile.read_frame_csv(csv_path)
-    iw = common.summarize_in_world(worktree, rows, top_n=10)
+    split = common.summarize_in_world_split(worktree, rows, top_n=10)
     dbg_log = ud / "config/debug.log"
     dbg_text = (
         dbg_log.read_text(encoding="utf-8", errors="replace")
@@ -736,7 +741,9 @@ def run_scene_e_autosave_stress(
         ),
         "autosave_error_lines": autosave_errs,
         "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
-        "in_world_summary": iw,
+        "in_world_summary": split["in_world_summary"],
+        "cold_first_frame": split["cold_first_frame"],
+        "steady_state_summary": split["steady_state_summary"],
         "log": log_data,
     }
 

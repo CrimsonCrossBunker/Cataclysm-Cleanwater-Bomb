@@ -242,6 +242,9 @@ void game::reload_tileset()
         closetilecontext->do_tile_loading_report();
 
         tilecontext = closetilecontext;
+        if( !test_mode && tilecontext ) {
+            tilecontext->prewarm_smooth_lighting();
+        }
     } catch( const std::exception &err ) {
         const std::string msg = string_format( _( "Loading the tileset failed: %s" ), err.what() );
         if( ccb::legacy_frontends::menus::notify_popup( "game::reload_tileset", msg ) ) {

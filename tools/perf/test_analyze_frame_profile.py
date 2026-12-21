@@ -8,8 +8,10 @@ from pathlib import Path
 from analyze_frame_profile import (
     REQUIRED_COLUMNS,
     compare_summaries,
+    find_in_world_start_idx,
     parse_slow_turn_log,
     read_frame_csv,
+    split_cold_and_steady_state,
     summarize_frames,
 )
 
@@ -209,6 +211,91 @@ class AnalyzeFrameProfileTests(unittest.TestCase):
         self.addCleanup(lambda: Path(tmp.name).unlink(missing_ok=True))
         with self.assertRaisesRegex(ValueError, "missing required columns"):
             read_frame_csv(Path(tmp.name))
+
+    def test_split_cold_and_steady_state(self):
+        menu_only = read_frame_csv(
+            self._write_temp_csv(
+                [
+                    _csv_row(
+                        1, 1000, 0.0, 2.0, 0.0, phases={"present_ms": 2.0}
+                    ),
+                ]
+            )
+        )
+        self.assertEqual(find_in_world_start_idx(menu_only), 1)
+        menu_split = split_cold_and_steady_state(menu_only)
+        self.assertIsNone(menu_split["in_world_start_idx"])
+        self.assertIsNone(menu_split["cold_first_frame"])
+        self.assertEqual(menu_split["steady_state_summary"]["total_frames"], 0)
+
+        mixed_csv = self._write_temp_csv(
+            [
+                _csv_row(1, 1000, 0.0, 2.0, 0.0, phases={"present_ms": 2.0}),
+                _csv_row(2, 1002, 2.0, 2.0, 0.0, phases={"present_ms": 2.0}),
+                _csv_row(
+                    3,
+                    1124,
+                    122.0,
+                    124.0,
+                    104.0,
+                    phases={
+                        "draw_terrain_ms": 4.0,
+                        "draw_lighting_ms": 74.0,
+                        "draw_sidebar_ui_ms": 26.0,
+                        "present_ms": 20.0,
+                    },
+                    dominant="draw_lighting",
+                ),
+                _csv_row(
+                    4,
+                    1144,
+                    20.0,
+                    20.0,
+                    4.0,
+                    phases={
+                        "draw_terrain_ms": 3.0,
+                        "draw_sidebar_ui_ms": 1.0,
+                        "present_ms": 16.0,
+                    },
+                ),
+                _csv_row(
+                    5,
+                    1160,
+                    16.0,
+                    16.0,
+                    5.0,
+                    phases={"draw_terrain_ms": 4.0, "present_ms": 11.0},
+                ),
+            ]
+        )
+        rows = read_frame_csv(mixed_csv)
+        self.assertEqual(find_in_world_start_idx(rows), 2)
+        split = split_cold_and_steady_state(rows)
+        self.assertEqual(split["in_world_start_idx"], 2)
+        self.assertEqual(split["cold_first_frame"]["frame_idx"], 3)
+        self.assertEqual(split["in_world_summary"]["total_frames"], 3)
+        self.assertEqual(split["in_world_summary"]["stalls"]["gt100_work"], 1)
+        steady = split["steady_state_summary"]
+        self.assertEqual(steady["total_frames"], 2)
+        self.assertEqual(steady["stalls"]["gt100_work"], 0)
+        self.assertAlmostEqual(steady["work_ms"]["max"], 5.0, places=3)
+
+        script = Path(__file__).resolve().parent / "analyze_frame_profile.py"
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                str(mixed_csv),
+                "--split-cold-first-frame",
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        parsed = json.loads(proc.stdout)
+        self.assertEqual(parsed["cold_first_frame"]["frame_idx"], 3)
+        self.assertEqual(parsed["steady_state_summary"]["total_frames"], 2)
 
 
 if __name__ == "__main__":

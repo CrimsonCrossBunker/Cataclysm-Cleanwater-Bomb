@@ -216,19 +216,20 @@ def summarize_in_world(
     setup_sys_path(worktree)
     import analyze_frame_profile  # type: ignore
 
-    start_idx = next(
-        (
-            i
-            for i, r in enumerate(rows)
-            if (
-                r.phases_ms["draw_terrain"] > 0.0 or
-                r.phases_ms["sim_turn"] > 0.0
-            )
-        ),
-        len(rows),
-    )
+    start_idx = analyze_frame_profile.find_in_world_start_idx(rows)
     return analyze_frame_profile.summarize_frames(
         rows[start_idx:], top_n=top_n
+    )
+
+
+def summarize_in_world_split(
+    worktree: Path, rows: list[Any], top_n: int = 10
+) -> dict[str, Any]:
+    setup_sys_path(worktree)
+    import analyze_frame_profile  # type: ignore
+
+    return analyze_frame_profile.split_cold_and_steady_state(
+        rows, top_n=top_n
     )
 
 

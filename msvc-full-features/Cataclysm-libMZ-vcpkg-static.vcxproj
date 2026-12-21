@@ -1193,6 +1193,7 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\render_world_snapshot.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\screen_shake.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_font.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\sdl_font_prewarm.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_gamepad.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_geometry.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_gpu_options.cpp" />
