@@ -1,5 +1,6 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_wait_service.h"
 
 #include <cmath>
 #include <cstddef>

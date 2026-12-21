@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"

@@ -22,7 +22,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "activities/player_activity.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"

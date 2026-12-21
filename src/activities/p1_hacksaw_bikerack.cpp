@@ -10,7 +10,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "domains/systems/calendar.h"
 #include "domains/crafting/charcoal_kiln.h"
 #include "domains/crafting/smoking_rack.h"

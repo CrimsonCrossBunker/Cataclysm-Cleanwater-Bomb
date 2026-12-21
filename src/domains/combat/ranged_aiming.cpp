@@ -14,7 +14,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"

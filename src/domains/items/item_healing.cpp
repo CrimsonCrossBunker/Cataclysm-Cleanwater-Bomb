@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_scope_helpers.h"

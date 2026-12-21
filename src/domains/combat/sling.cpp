@@ -35,7 +35,6 @@
 #include "sim/scripting/domain_script_port.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/creatures/mtype.h"
 #include "domains/items/pocket_type.h"

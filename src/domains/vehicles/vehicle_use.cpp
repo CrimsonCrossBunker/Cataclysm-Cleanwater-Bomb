@@ -24,7 +24,7 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/map/clzones.h"
 #include "domains/npc/faction.h"
 #include "domains/systems/color.h"
@@ -46,7 +46,6 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/player_control.h"

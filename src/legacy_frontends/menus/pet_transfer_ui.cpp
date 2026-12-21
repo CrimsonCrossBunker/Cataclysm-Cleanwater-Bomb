@@ -25,7 +25,6 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units_utility.h"
-#include "item.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/pet_inventory_ui.h"

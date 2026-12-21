@@ -23,7 +23,6 @@
 #include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
-#include "item.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"

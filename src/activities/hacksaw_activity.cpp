@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <optional>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_scope_helpers.h"

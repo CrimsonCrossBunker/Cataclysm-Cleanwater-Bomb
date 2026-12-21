@@ -8,7 +8,8 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"

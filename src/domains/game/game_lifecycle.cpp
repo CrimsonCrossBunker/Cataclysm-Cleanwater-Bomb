@@ -61,7 +61,6 @@
 #include "domains/missions/mission.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/npc/npc_lifetime.h"

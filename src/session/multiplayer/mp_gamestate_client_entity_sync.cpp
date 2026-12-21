@@ -39,7 +39,6 @@
 #include "domains/npc/npc_opinion.h"
 #include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"
-#include "domains/vehicles/vehicle.h"
 #include "session/multiplayer/mp_player_view.h"
 #include "session/multiplayer/mp_log.h"
 #include "domains/systems/memory_fast.h"

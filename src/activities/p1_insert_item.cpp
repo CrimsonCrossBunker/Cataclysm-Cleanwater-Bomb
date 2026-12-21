@@ -5,7 +5,8 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
 #include "activities/activity_item_handling.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"

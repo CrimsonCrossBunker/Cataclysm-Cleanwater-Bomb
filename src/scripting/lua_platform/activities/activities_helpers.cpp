@@ -34,13 +34,11 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/items/item_location.h"
 #include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include "scripting/lua_platform/lua_platform_bindings_values.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npctalk.h"
 #include "activities/player_activity.h"
 #include "domains/systems/type_id.h"

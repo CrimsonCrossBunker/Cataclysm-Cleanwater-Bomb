@@ -60,7 +60,6 @@
 #include "imgui/imgui.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input_context.h"
-#include "item.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/iteminfo_query.h"
 #include "domains/items/itype.h"

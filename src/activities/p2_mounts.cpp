@@ -1,5 +1,8 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_sort_mount.h"
+#include "activities/actor_defs_wait_service.h"
 
 #include "domains/creatures/monster_uid.h"
 #include "domains/creatures/mounted_charge.h"
@@ -43,7 +46,7 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monster_pet_ops.h"
-#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/veh_type.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_controlled( "controlled" );

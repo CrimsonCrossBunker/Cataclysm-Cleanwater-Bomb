@@ -10,7 +10,8 @@
 #include <string_view>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"

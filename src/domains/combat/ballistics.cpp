@@ -24,7 +24,6 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/options.h"
 #include "domains/character/player_control.h"

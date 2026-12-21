@@ -24,7 +24,6 @@
 #include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npc_autonomy.h"
 #include "domains/combat/projectile.h"
 #include "domains/combat/ranged.h"

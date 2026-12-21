@@ -8,7 +8,8 @@
 #include <string>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "domains/crafting/arc_furnace.h"
 #include "domains/crafting/autoclave.h"
 #include "domains/camp/basecamp.h"

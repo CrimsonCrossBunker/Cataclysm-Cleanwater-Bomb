@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/travel_activity.h"
 #include "activities/activity_item_handling.h"
 #include "activities/activity_type.h"

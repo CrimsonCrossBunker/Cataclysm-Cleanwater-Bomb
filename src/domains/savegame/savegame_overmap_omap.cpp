@@ -23,7 +23,6 @@
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"

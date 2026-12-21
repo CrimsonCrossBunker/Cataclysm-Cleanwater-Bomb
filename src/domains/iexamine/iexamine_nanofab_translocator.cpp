@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/crafting/arc_furnace.h"
 #include "domains/crafting/autoclave.h"
 #include "domains/camp/basecamp.h"

@@ -9,7 +9,13 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_craft_farm.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_vehicle_leisure.h"
+#include "activities/actor_defs_wait_service.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "activities/activity_type.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/calendar.h"

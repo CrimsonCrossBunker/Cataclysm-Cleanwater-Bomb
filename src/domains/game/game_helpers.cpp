@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <string>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/character_attire.h"
 #include "domains/movement/climbing.h"
@@ -28,7 +27,6 @@
 #include "domains/map/map_viewpoint.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/map/pathfinding.h"
 #include "activities/player_activity.h"
 #include "domains/worldgen/start_location.h"

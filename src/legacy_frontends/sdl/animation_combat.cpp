@@ -9,7 +9,6 @@
     #include "legacy_frontends/sdl/render_world_snapshot.h"
 #endif
 #include "avatar.h"
-#include "domains/character/character.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"

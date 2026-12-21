@@ -36,7 +36,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
 #include "domains/items/pocket_type.h"
 #include "domains/character/proficiency.h"

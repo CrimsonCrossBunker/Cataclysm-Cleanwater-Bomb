@@ -24,7 +24,6 @@
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/output_text.h"
 #include "domains/items/pocket_type.h"
 #include "domains/combat/projectile.h"

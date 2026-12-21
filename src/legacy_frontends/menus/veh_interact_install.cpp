@@ -29,7 +29,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/itype.h"
 #include "domains/items/visitable.h"
-#include "domains/map/map.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/point.h"

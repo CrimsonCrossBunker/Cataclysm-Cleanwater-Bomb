@@ -4,7 +4,8 @@
 #include <sstream>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/character/avatar_action.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"

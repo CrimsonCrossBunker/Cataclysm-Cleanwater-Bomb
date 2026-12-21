@@ -11,7 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "activities/player_activity.h"
 #include "avatar.h"
 #include "domains/character/char_inventory_ops.h"

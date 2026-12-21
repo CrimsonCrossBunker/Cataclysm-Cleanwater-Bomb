@@ -19,7 +19,6 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/game_constants.h"
 #include "item.h"
-#include "domains/npc/npc.h"
 #include "domains/items/item_components.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_group.h"

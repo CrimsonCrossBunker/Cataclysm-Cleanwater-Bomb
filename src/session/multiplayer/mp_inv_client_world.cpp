@@ -8,7 +8,11 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_sort_mount.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_wait_service.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_location.h"

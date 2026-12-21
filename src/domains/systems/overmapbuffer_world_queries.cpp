@@ -29,7 +29,6 @@
 #include "domains/missions/mission.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/npc/npc_lifetime.h"
 #include "domains/worldgen/omdata.h"

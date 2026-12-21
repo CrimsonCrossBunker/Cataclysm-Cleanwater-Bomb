@@ -8,8 +8,6 @@
 #include <utility>
 
 #include "domains/systems/calendar.h"
-#include "domains/character/character.h"
-#include "item.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enum_conversions.h"
 #include "domains/items/flag.h"

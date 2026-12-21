@@ -13,8 +13,6 @@
 
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character.h"
-#include "item.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"

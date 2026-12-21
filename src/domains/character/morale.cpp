@@ -8,8 +8,6 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character.h"
-#include "item.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/localized_comparator.h"

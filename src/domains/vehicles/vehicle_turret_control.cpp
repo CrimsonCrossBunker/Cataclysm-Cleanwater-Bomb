@@ -9,7 +9,8 @@
 #include <set>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"

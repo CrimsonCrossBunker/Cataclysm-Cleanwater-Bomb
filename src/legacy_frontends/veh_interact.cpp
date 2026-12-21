@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "activities/player_activity.h"
 #include "avatar.h"
 #include "domains/character/pimpl.h"
@@ -24,7 +24,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/itype.h"
 #include "item.h"
-#include "domains/map/map.h"
 #include "domains/map/point.h"
 #include "domains/npc/faction.h"
 #include "domains/systems/cata_scope_helpers.h"

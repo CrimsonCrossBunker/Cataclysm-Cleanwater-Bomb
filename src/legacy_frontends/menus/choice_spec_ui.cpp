@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/game/sim_world.h"

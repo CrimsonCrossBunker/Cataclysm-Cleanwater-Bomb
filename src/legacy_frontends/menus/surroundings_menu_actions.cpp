@@ -44,7 +44,6 @@
 #include "legacy_frontends/map_draw_ui.h"
 #include "domains/systems/input_enums.h"
 #include "legacy_frontends/menus/input_popup.h"
-#include "item.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_search.h"
@@ -54,11 +53,9 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #ifdef MP_ENABLED
     #include "session/multiplayer/mp_gamestate.h"
 #endif
-#include "domains/npc/npc.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"

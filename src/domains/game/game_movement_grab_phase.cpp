@@ -10,7 +10,8 @@
 #include <string>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
@@ -58,7 +59,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npctrade.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/output_text.h"

@@ -3,7 +3,7 @@
 
 #include <optional>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/systems/coordinates.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"

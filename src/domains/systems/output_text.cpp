@@ -16,7 +16,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
 #include "domains/systems/color.h"
-#include "item.h"
+#include "domains/items/item_types.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/unicode.h"

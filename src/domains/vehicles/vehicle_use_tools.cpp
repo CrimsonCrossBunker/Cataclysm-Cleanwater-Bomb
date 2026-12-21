@@ -45,7 +45,6 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/player_control.h"

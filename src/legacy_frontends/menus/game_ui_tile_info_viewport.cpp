@@ -66,7 +66,6 @@
     #include "legacy_frontends/sdl/smooth_camera.h"
 #endif
 #include "legacy_frontends/input/input_context.h"
-#include "item.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/iteminfo_query.h"
 #include "domains/items/itype.h"
@@ -90,7 +89,6 @@
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/monattack.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
@@ -121,7 +119,6 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/systems/value_ptr.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/game/worldfactory.h"

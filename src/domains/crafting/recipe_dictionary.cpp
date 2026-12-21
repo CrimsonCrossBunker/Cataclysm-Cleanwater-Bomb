@@ -15,7 +15,6 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_algo.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character.h"
 #include "item.h"
 #include "domains/crafting/recipe_categories.h"
 #include "domains/systems/debug.h"

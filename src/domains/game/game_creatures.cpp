@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
@@ -108,7 +107,6 @@
 #include "domains/character/character.h"
 #include "domains/map/map.h"
 #include "domains/npc/npc.h"
-#include "domains/vehicles/vehicle.h"
 
 static const efftype_id effect_downed( "downed" );
 static const string_id<npc_template> npc_template_cyborg_rescued( "cyborg_rescued" );

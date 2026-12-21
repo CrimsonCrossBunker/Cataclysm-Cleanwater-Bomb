@@ -26,7 +26,6 @@
 #include "domains/worldgen/north_america_soil.h"
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
-#include "item.h"
 #include "sim/world/world_runtime.h"
 
 static const ter_str_id ter_t_dirt( "t_dirt" );

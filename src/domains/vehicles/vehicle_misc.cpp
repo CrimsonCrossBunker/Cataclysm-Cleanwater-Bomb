@@ -43,7 +43,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"

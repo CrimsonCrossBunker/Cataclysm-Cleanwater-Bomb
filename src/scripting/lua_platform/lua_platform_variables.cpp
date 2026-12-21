@@ -22,7 +22,6 @@
 #include "domains/dialogue/talker_furniture.h"
 #include "domains/systems/global_vars.h"
 #include "domains/map/map.h"
-#include "domains/vehicles/vehicle.h"
 #include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_values.h"

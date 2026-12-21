@@ -15,7 +15,6 @@
 #include "domains/map/map_iterator.h"
 #include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/map/mapdata.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_pathfinding_ops.h"

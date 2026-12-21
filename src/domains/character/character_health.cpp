@@ -45,7 +45,6 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "domains/character/mutation.h"
 #include "activities/player_activity.h"

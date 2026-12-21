@@ -34,7 +34,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npctalk.h"
 #include "domains/npc/npctrade.h"
 #include "activities/player_activity.h"

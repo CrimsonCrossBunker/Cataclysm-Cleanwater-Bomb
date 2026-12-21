@@ -8,7 +8,9 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "activities/activity_helpers.h"
 #include "activities/activity_liquid_handling.h"
 #include "domains/character/avatar_action.h"

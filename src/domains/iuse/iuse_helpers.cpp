@@ -11,7 +11,6 @@
 #include <array>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/bionics.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/crafting/charcoal_kiln.h"
@@ -46,7 +45,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"

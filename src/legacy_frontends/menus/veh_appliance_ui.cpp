@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "activities/player_activity.h"
 #include "avatar.h"
 #include "domains/character/char_movement_ops.h"

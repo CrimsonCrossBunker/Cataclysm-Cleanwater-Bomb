@@ -38,7 +38,6 @@
 #include "sim/prompts/prompt_port_registry.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/map/map.h"
 

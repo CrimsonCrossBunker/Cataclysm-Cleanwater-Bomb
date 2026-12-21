@@ -52,7 +52,6 @@
 #include "legacy_frontends/menus/live_view.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/systems/magic.h"
-#include "domains/map/map.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"

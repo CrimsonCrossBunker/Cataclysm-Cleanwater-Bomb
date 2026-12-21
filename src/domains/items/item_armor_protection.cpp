@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "domains/character/bodypart.h"
-#include "domains/character/character.h"
 #include "item.h"
 #include "domains/crafting/clothing_mod.h"
 #include "domains/combat/damage.h"

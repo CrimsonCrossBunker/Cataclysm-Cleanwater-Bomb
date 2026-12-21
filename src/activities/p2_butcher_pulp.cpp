@@ -1,5 +1,7 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_wait_service.h"
+#include "activities/actor_defs_zone_multi.h"
 
 #include "domains/systems/cata_scope_helpers.h"
 #include <stdexcept>

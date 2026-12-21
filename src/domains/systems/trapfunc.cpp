@@ -20,7 +20,6 @@
 #include "domains/worldgen/mapgen_functions.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/player_control.h"
 #include "domains/combat/ranged.h"

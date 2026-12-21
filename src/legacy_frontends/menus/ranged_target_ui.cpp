@@ -1,6 +1,5 @@
 #include "legacy_frontends/menus/ranged_target_ui_internal.h"
 #include "domains/map/map.h"
-#include "domains/character/character.h"
 
 namespace ccb::internal::combat_split
 {

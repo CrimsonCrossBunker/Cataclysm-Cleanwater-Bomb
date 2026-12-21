@@ -2,7 +2,6 @@
 #include <string>
 
 #include "domains/creatures/creature_tracker.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/character.h"
 #include "domains/character/morale_types.h"

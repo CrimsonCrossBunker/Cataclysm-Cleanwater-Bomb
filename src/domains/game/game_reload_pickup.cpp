@@ -59,7 +59,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/npc/npctrade.h"

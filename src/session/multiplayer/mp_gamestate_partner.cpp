@@ -25,7 +25,6 @@
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/translations.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/crafting/construction.h"

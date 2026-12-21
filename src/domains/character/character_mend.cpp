@@ -14,7 +14,6 @@
 #include "domains/items/visitable.h"
 
 #include "domains/character/character.h"
-#include "domains/npc/npc.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/player_session_state.h"
 #include "domains/items/item_activation.h"
@@ -31,7 +30,7 @@
 
 #include "domains/game/action.h"
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/character/addiction.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/avatar_action.h"
@@ -70,7 +69,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_session_hooks.h"

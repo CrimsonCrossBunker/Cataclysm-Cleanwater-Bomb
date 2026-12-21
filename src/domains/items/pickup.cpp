@@ -12,7 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"

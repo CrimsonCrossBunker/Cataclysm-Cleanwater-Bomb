@@ -16,7 +16,6 @@
 #include "domains/items/itype.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/map_selector.h"
-#include "domains/creatures/monster.h"
 #include "domains/items/pocket_type.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/ret_val.h"

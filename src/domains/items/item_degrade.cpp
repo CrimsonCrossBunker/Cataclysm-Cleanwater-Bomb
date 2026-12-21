@@ -14,7 +14,6 @@
 #include "domains/character/body_part_set.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
-#include "domains/character/character.h"
 #include "item.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"

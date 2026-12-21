@@ -10,7 +10,6 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character.h"
 #include "domains/systems/color.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "domains/systems/debug.h"

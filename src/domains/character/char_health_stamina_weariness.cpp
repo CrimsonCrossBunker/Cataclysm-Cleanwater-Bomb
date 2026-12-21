@@ -34,7 +34,6 @@
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "domains/movement/move_mode.h"
 #include "domains/character/mutation.h"

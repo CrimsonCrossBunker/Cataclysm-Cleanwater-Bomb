@@ -12,7 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "activities/activity_type.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/cached_options.h"

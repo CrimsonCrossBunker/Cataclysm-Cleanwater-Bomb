@@ -22,7 +22,6 @@
 #include "domains/systems/sounds.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"

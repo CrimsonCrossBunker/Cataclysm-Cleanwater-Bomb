@@ -4,7 +4,8 @@
 #include <string>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
 #include "activities/activity_helpers.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"

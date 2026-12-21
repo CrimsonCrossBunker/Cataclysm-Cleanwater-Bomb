@@ -10,7 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_sort_mount.h"
 #include "domains/crafting/build_reqs.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"

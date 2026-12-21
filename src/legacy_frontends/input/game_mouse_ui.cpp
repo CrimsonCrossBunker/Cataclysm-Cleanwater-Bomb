@@ -15,7 +15,6 @@
 #include "session/multiplayer/mp_gamestate.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/ui_prompt_hook.h"
-#include "domains/map/map.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/input/input_subtile.h"
 #include "domains/systems/input_enums.h"

@@ -25,7 +25,6 @@
 #include "domains/map/map_visibility.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/profiling.h"
 #include "domains/map/point.h"
 #include "sim/world/world_runtime.h"

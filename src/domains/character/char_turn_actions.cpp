@@ -72,7 +72,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/creatures/mtype.h"

@@ -10,7 +10,6 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_variant.h"
-#include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/creatures/creature.h"
 #include "domains/systems/debug.h"
@@ -19,7 +18,6 @@
 #include "domains/items/item_location.h"
 #include "sim/world/world_mutation_log.h"
 #include "domains/dialogue/talker.h"  // IWYU pragma: keep
-#include "domains/vehicles/vehicle.h"
 
 namespace cata::event_detail
 {

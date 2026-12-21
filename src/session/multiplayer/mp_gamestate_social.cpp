@@ -35,7 +35,6 @@
 #include "domains/items/inventory.h"
 #include "domains/items/item_location.h"
 #include "domains/map/line.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
 #include "domains/items/pickup.h"

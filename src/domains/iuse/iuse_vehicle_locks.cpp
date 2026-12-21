@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
 #include "domains/character/character.h"
 #include "domains/iexamine/iexamine.h"
 #include "item.h"

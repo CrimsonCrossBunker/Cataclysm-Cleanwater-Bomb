@@ -19,7 +19,6 @@
 #include "domains/game/world_ops.h"
 #include "domains/iexamine/iexamine.h"
 #include "domains/items/itype.h"
-#include "domains/map/map.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
@@ -38,7 +37,6 @@
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 #include "domains/worldgen/weather_type.h"
-#include "item.h"
 #include "sim/world/world_runtime.h"
 
 namespace

@@ -6,7 +6,8 @@
 #include <optional>
 #include <set>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
 #include "activities/activity_helpers.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"

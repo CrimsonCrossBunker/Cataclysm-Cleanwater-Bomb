@@ -4,7 +4,8 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
 #include "activities/activity_helpers.h"
 #include "activities/activity_item_handling.h"
 #include "activities/activity_liquid_handling.h"
@@ -23,7 +24,6 @@
 #include "domains/systems/json.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/items/pickup.h"
