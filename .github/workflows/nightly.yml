@@ -1,0 +1,297 @@
+name: Nightly extended build matrix
+
+on:
+  schedule:
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: Run the broad C++ test suites after compiling the matrix
+        required: false
+        type: boolean
+        default: true
+      package_artifacts:
+        description: Validate and upload installable packages without publishing a release
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: nightly-build-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  build-translations:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.repository == 'CrimsonCrossBunker/Cataclysm-Cleanwater-Bomb' }}
+    uses: ./.github/workflows/build-translations.yml
+    permissions:
+      actions: read
+      contents: read
+    secrets:
+      TX_TOKEN: ''
+
+  compile-shaders:
+    name: Compile shaders
+    if: ${{ github.event_name == 'workflow_dispatch' || github.repository == 'CrimsonCrossBunker/Cataclysm-Cleanwater-Bomb' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build SDL3 shader artifacts
+        uses: ./.github/actions/build-sdl3-shaders
+
+  extended_builds:
+    needs: [ build-translations, compile-shaders ]
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.repository == 'CrimsonCrossBunker/Cataclysm-Cleanwater-Bomb') && needs.compile-shaders.result == 'success' && needs.build-translations.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: clang++-22
+            os: ubuntu-26.04
+            cmake: 0
+            tiles: 1
+            sound: 0
+            sdl3: 1
+            localize: 1
+            lua_platform: 1
+            native: linux64
+            pch: 1
+            sanitize: address
+            native_tests: true
+            title: Clang 22, Ubuntu, Tiles, ASan
+            ccache_limit: 6G
+            ccache_key: linux-llvm-22-asan
+
+          - compiler: g++-14
+            os: ubuntu-24.04
+            cmake: 1
+            tiles: 1
+            sound: 1
+            sdl3: 1
+            localize: 0
+            lua_platform: 1
+            native: linux64
+            num_build_jobs: 2
+            sanitize: undefined
+            pch: 1
+            native_tests: false
+            title: GCC 14, Ubuntu, Tiles, Sound, CMake, UBSan
+            ccache_limit: 4G
+            ccache_key: linux-gcc-14-cmake-ubsan
+            extra_package: g++-14
+
+          - compiler: clang++
+            os: macos-15
+            cmake: 0
+            native: osx
+            pch: 1
+            tiles: 1
+            sound: 1
+            sdl3: 1
+            localize: 1
+            lua_platform: 1
+            native_tests: false
+            title: macOS 15, Apple Clang 17, Tiles, Sound, SDL3
+            ccache_limit: 12G
+            ccache_key: macos-llvm-17-sdl3
+
+    name: ${{ matrix.title }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    env:
+      ZSTD_CLEVEL: 3
+      CMAKE: ${{ matrix.cmake }}
+      COMPILER: ${{ matrix.compiler }}
+      OS: ${{ matrix.os }}
+      TILES: ${{ matrix.tiles }}
+      SOUND: ${{ matrix.sound }}
+      SDL3: ${{ matrix.sdl3 }}
+      LOCALIZE: ${{ matrix.localize }}
+      CATA_ENABLE_LUA_PLATFORM: ${{ matrix.lua_platform }}
+      SANITIZE: ${{ matrix.sanitize }}
+      TESTS: ${{ (matrix.compiler == 'clang++-22' || (github.event_name == 'workflow_dispatch' && inputs.run_tests && matrix.native_tests == true)) && '1' || '0' }}
+      EXTRA_TEST_OPTS: --error-format=github-action
+      NUM_TEST_JOBS: 2
+      NUM_BUILD_JOBS: ${{ matrix.num_build_jobs }}
+      NATIVE: ${{ matrix.native }}
+      PCH: ${{ matrix.pch }}
+      RELEASE: 1
+      CCACHE_LIMIT: ${{ matrix.ccache_limit }}
+      CCACHE_FILECLONE: true
+      CCACHE_HARDLINK: true
+      CCACHE_NOCOMPRESS: true
+      CCACHE_BASEDIR: ${{ github.workspace }}
+    steps:
+      - name: Maximize build space (ubuntu)
+        if: ${{ runner.os == 'Linux' }}
+        uses: AdityaGarg8/remove-unwanted-software@90e01b21170618765a73370fcc3abbd1684a7793 # v5
+        with:
+          remove-android: true
+
+      - name: Maximize build space (mac)
+        if: ${{ runner.os == 'macOS' }}
+        run: |
+          sudo rm -rf $ANDROID_HOME
+
+      - name: checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: download prebuilt shader artifacts
+        if: ${{ matrix.tiles == 1 && matrix.sdl3 == 1 }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cdda-shaders
+          path: data/shaders
+
+      - name: mark shader artifacts fresh
+        if: ${{ matrix.tiles == 1 && matrix.sdl3 == 1 }}
+        run: |
+          touch data/shaders/build-*.stamp data/shaders/*.spv data/shaders/*.dxil data/shaders/*.msl
+
+      - name: install dependencies (ubuntu)
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache gettext parallel ${{ matrix.extra_package }}
+          sudo locale-gen en_US.UTF-8 de_DE.UTF-8
+
+      - name: setup SDL3 stack (ubuntu)
+        if: ${{ runner.os == 'Linux' && matrix.tiles == 1 && matrix.sdl3 == 1 }}
+        uses: ./.github/actions/setup-sdl3-stack
+        with:
+          cache-key: sdl3-stack-strict-sdl-3.4.10-image-3.4.4-ttf-3.2.2-mixer-3.2.4-ubuntu-24.04-v2
+          prefix: ${{ github.workspace }}/../sdl3_prefix
+
+      - name: install recent ccache on ubuntu
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          ccache --version
+          archive="$RUNNER_TEMP/ccache-4.10.2-linux-x86_64.tar.xz"
+          url="https://github.com/ccache/ccache/releases/download/v4.10.2"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
+            --output "$archive" "$url/ccache-4.10.2-linux-x86_64.tar.xz"
+          sudo apt-get remove --purge -y ccache
+          sudo tar Jxvf "$archive" --strip-components 1 -C /usr/bin \
+            ccache-4.10.2-linux-x86_64/ccache
+          ccache --version
+
+      - name: install build dependencies (mac)
+        if: ${{ runner.os == 'macOS' }}
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=yes HOMEBREW_NO_INSTALL_CLEANUP=yes brew install gettext ccache parallel
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+
+      - name: install nightly dmgdist dependencies (mac)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_artifacts && runner.os == 'macOS' && matrix.tiles == 1 && matrix.sdl3 == 1 }}
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=yes HOMEBREW_NO_INSTALL_CLEANUP=yes brew install dylibbundler
+          pip3 install --break-system-packages dmgbuild biplist
+
+      - name: Setup universal SDL3 stack (mac)
+        if: ${{ runner.os == 'macOS' && matrix.tiles == 1 }}
+        uses: ./.github/actions/setup-sdl3-stack-macos
+        with:
+          prefix: ${{ github.workspace }}/../sdl3_prefix
+
+      - name: prepare
+        run: bash ./build-scripts/requirements.sh
+
+      - name: Fetch translations artifact into build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: translations
+
+      - name: Get ccache vars
+        id: get-vars
+        shell: bash
+        run: |
+          echo "ccache-path=$([ "$RUNNER_OS" = "macOS" ] && echo '/Users/runner/Library/Caches/ccache' || echo '~/.cache/ccache')" >> $GITHUB_OUTPUT
+
+      - name: ccache cache files
+        id: compiler-cache
+        if: ${{ ( runner.os == 'Linux' || runner.os == 'macOS' ) && matrix.ccache_key != '' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.get-vars.outputs.ccache-path }}
+          # double-dash after compiler is not a typo, it is to disambiguate between g++-<date> and g++-11-<date> for restore key prefix matching
+          key: ccache-${{ github.ref_name }}-${{ matrix.ccache_key }}--${{ github.sha }}
+          restore-keys: |
+            ccache-${{ github.ref_name }}-${{ matrix.ccache_key }}--
+            ccache-master-${{ matrix.ccache_key }}--
+
+      - uses: ammaraskar/gcc-problem-matcher@0f9c86f9e693db67dacf53986e1674de5f2e5f28 # master
+
+      - name: Build CDDA
+        run: bash ./build-scripts/gha_compile_only.sh
+
+      - name: post-build ccache manipulation
+        id: trim-compiler-cache
+        if: ${{ always() && !cancelled() && steps.compiler-cache.outcome == 'success' }}
+        run: |
+          ccache --show-stats --verbose
+          ccache -M ${{ env.CCACHE_LIMIT }}
+          ccache -c
+          ccache --show-stats --verbose
+
+      - name: Save compiler cache independently of test results
+        if: ${{ always() && !cancelled() && steps.trim-compiler-cache.outcome == 'success' && steps.compiler-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.get-vars.outputs.ccache-path }}
+          key: ${{ steps.compiler-cache.outputs.cache-primary-key }}
+
+      - name: run tests
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests && matrix.native_tests == true }}
+        run: bash ./build-scripts/gha_test_only.sh
+
+      - name: run advanced inventory activity regressions
+        if: ${{ matrix.compiler == 'clang++-22' && (github.event_name != 'workflow_dispatch' || !inputs.run_tests) }}
+        run: ./tests/cata_test '[advanced_inv][activity]' --rng-seed 1001 --order lex --user-dir=test_user_dir_advanced_inventory --error-format=github-action
+
+      - name: run isolated wait popup cleanup regression
+        if: ${{ matrix.compiler == 'clang++-22' }}
+        run: ./tests/cata_test '[.wait_popup_cleanup]' --rng-seed 20260921 --order lex --user-dir=test_user_dir_wait_popup --error-format=github-action
+
+      - name: upload artifacts if failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-cata_test-${{ matrix.ccache_key }}
+          path: tests/cata_test*
+          if-no-files-found: ignore
+          retention-days: 9
+
+      - name: package nightly macOS tiles artifact
+        id: package-nightly-macos-tiles
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_artifacts && runner.os == 'macOS' && matrix.tiles == 1 && matrix.sdl3 == 1 && success() }}
+        shell: bash
+        run: |
+          set -eo pipefail
+          pr_langs="all"
+          if [ -f lang/po/zh_CN.po ] && [ -f lang/po/zh_TW.po ]; then
+            pr_langs="zh_CN zh_TW"
+            mkdir -p lang/mo
+            find lang/mo -mindepth 1 -maxdepth 1 -type d ! -name 'zh_CN' ! -name 'zh_TW' -exec rm -rf {} +
+          fi
+          make -j3 CCACHE=1 LINTJSON=0 DEBUG_SYMBOLS=1 NATIVE=osx TILES=1 SOUND=1 SDL3=1 RELEASE=1 LOCALIZE=1 LANGUAGES="${pr_langs}" BACKTRACE=1 PCH=0 UNIVERSAL_BINARY=1 WARN_STALE_DATA=0 dmgdist
+          lipo Cataclysm.app/Contents/Resources/libccb_bevy_ecs_coop.dylib -verify_arch x86_64 arm64
+          cp -- Cataclysm.dmg "ccb-nightly-macos-tiles-${GITHUB_RUN_ID}.dmg"
+
+      - name: upload nightly macOS tiles artifact
+        id: upload-nightly-macos-tiles
+        if: ${{ steps.package-nightly-macos-tiles.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ccb-nightly-macos-tiles-${{ github.run_id }}
+          path: ccb-nightly-macos-tiles-${{ github.run_id }}.dmg
+          if-no-files-found: error
+          retention-days: 14
