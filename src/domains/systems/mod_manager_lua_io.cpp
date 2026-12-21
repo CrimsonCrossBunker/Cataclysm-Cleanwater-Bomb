@@ -12,6 +12,7 @@
 #include <functional>
 #include <iterator>
 #include <iostream>
+#include <string_view>
 #include <system_error>
 
 #include "domains/systems/builtin_mods.h" // IWYU pragma: keep
@@ -100,7 +101,8 @@ std::string get_mod_error_source( std::string_view src, const mod_manager *const
     }
 
     const mod_id base_mod = get_mod_base_id_from_src( mod_id( std::string( src ) ) );
-    const MOD_INFORMATION *const mod_ptr = mman->has_mod( base_mod ) ? mman->find_mod( base_mod ) : nullptr;
+    const MOD_INFORMATION *const mod_ptr = mman->has_mod( base_mod ) ? mman->find_mod(
+            base_mod ) : nullptr;
     if( mod_ptr == nullptr ) {
         return {};
     }
@@ -268,7 +270,7 @@ void mod_manager::write_catalog( JsonOut &out ) const
         if( dir_exist( interaction_root.get_unrelative_path() ) ) {
             for( const cata_path &folder : get_directories( interaction_root, false ) ) {
                 interactions.insert( canonical_mod_id( mod_id(
-                                         folder.get_relative_path().filename().u8string() ) ) );
+                        folder.get_relative_path().filename().u8string() ) ) );
             }
         }
         out.member( "interactions", interactions );
@@ -465,7 +467,7 @@ bool validate_lua_mod_extra_fields( const ccb::sim::scripting::ModDefinition &de
 
 bool resolve_lua_mod_entry( const cata_path &root,
                             const ccb::sim::scripting::ModDefinition &definition,
-                            const std::string &platform_error, cata_path &entry,
+                            const std::string_view platform_error, cata_path &entry,
                             std::string &rejection )
 {
     namespace fs = std::filesystem;
@@ -547,22 +549,18 @@ void apply_lua_mod_public_metadata( MOD_INFORMATION &mod, const cata_path &root,
     mod.mod_root_path = root;
     mod.lua_platform_entry = std::move( entry );
     mod.lua_load_with_data = definition.load_with_data;
-    mod.lua_ordered_data_files = definition.ordered_data_files;
+    if( definition.ordered_data_files_set ) {
+        mod.lua_ordered_data_files = definition.ordered_data_files;
+    }
     mod.lua_world_options = std::move( definition.world_options );
     mod.lua_interaction_world_options = std::move( definition.interaction_world_options );
     mod.lua_platform_version = ccb::sim::scripting::active_domain_script_port().platform_version();
     mod.lua_platform_error = std::move( platform_error );
 }
 
-} // namespace
-
-void mod_manager::load_lua_platform_mod( const cata_path &root )
+std::vector<MOD_INFORMATION *> find_legacy_mods_for_root(
+    const cata_path &root, std::map<mod_id, MOD_INFORMATION> &mod_map )
 {
-    const std::string default_id = root.get_relative_path().filename().u8string();
-    ccb::sim::scripting::ModDefinition definition;
-    const bool has_metadata = file_exist( root / "mod.lua" );
-    std::string platform_error;
-
     std::vector<MOD_INFORMATION *> legacy_mods;
     for( auto &known : mod_map ) {
         const cata_path &known_root = known.second.mod_root_path.empty() ?
@@ -572,6 +570,25 @@ void mod_manager::load_lua_platform_mod( const cata_path &root )
             legacy_mods.push_back( &known.second );
         }
     }
+    return legacy_mods;
+}
+
+} // namespace
+
+void mod_manager::load_lua_platform_mod( const cata_path &root,
+        const std::optional<std::string> &configured_entry )
+{
+    const std::string default_id = root.get_relative_path().filename().u8string();
+    ccb::sim::scripting::ModDefinition definition;
+    const bool has_metadata = file_exist( root / "mod.lua" );
+    std::string platform_error;
+
+    if( !has_metadata && configured_entry ) {
+        definition.entry = *configured_entry;
+        definition.entry_set = true;
+    }
+
+    std::vector<MOD_INFORMATION *> legacy_mods = find_legacy_mods_for_root( root, mod_map );
 
     const auto record_rejection = [&]( const std::string & unbounded_reason ) {
         MOD_INFORMATION diagnostic;
@@ -579,12 +596,13 @@ void mod_manager::load_lua_platform_mod( const cata_path &root )
         if( prepare_lua_mod_rejection( root, default_id, unbounded_reason, legacy_mods, mod_map,
                                        diagnostic, diagnostic_name ) ) {
             diagnostic.name_ = no_translation( diagnostic_name );
-            mod_id diagnostic_id = diagnostic.ident;
-            mod_map.emplace( std::move( diagnostic_id ), std::move( diagnostic ) );
+            const mod_id diagnostic_id = diagnostic.ident;
+            mod_map.emplace( diagnostic_id, std::move( diagnostic ) );
         }
     };
 
-    auto &script_port = ccb::sim::scripting::active_domain_script_port();
+    ccb::sim::scripting::IDomainScriptPort &script_port =
+        ccb::sim::scripting::active_domain_script_port();
     if( !script_port.is_enabled() ) {
         record_rejection( "Lua-first Platform is not enabled in this build" );
         return;

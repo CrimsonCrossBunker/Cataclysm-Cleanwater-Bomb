@@ -439,10 +439,33 @@ class ArchBoundariesTests(unittest.TestCase):
                 "src/session/thread_pool.cpp",
                 "thread_local int tl_ok = 1;\n",
             )
+            write_fixture(
+                base,
+                "src/domains/systems/mod_manager.cpp",
+                "static int migrated = 1;\nstatic int removed = 1;\n",
+            )
+            write_fixture(
+                base,
+                "src/sim/scripting/domain_script_types.h",
+                "struct NativeObjectIdentity { inline static int next = 1; "
+                "};\n",
+            )
             self.assertEqual(
                 check_repository(base, strict_target=True).errors, []
             )
 
+            write_fixture(
+                base,
+                "src/domains/systems/mod_manager.cpp",
+                "static int migrated = 1;\nstatic int removed = 1;\n"
+                "static int unexpected = 1;\n",
+            )
+            write_fixture(
+                base,
+                "src/sim/scripting/domain_script_types.h",
+                "struct NativeObjectIdentity { inline static int next = 1; "
+                "inline static int extra = 2; };\n",
+            )
             write_fixture(
                 base,
                 "src/domains/systems/hsv_color.cpp",
@@ -477,9 +500,19 @@ class ArchBoundariesTests(unittest.TestCase):
             report = check_repository(base, strict_target=True)
             joined = "\n".join(report.errors)
             self.assertIn(
+                "mutable static count 3 exceeds audited cap 2", joined
+            )
+            self.assertIn(
                 "mutable static count 2 exceeds audited cap 1", joined
             )
-            self.assertIn("thread_local count 2 exceeds audited cap 1", joined)
+            self.assertIn(
+                "mutable static count 2 exceeds audited cap 1 in "
+                "'src/sim/scripting/domain_script_types.h'",
+                joined,
+            )
+            self.assertIn(
+                "thread_local count 2 exceeds audited cap 1", joined
+            )
             self.assertIn(
                 "src/domains/missions/mission_util.cpp:1: mutable static "
                 "declaration forbidden",

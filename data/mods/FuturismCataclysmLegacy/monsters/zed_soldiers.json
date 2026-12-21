@@ -1,0 +1,49 @@
+[
+  {
+    "abstract": "fcl_abstract_zombie_bio_op",
+    "type": "MONSTER",
+    "name": { "str": "zombie bio-operator" },
+    "description": "This armored soldier zombie appears to have been some sort of special forces agent.  Its malfunctioning equipment sends out occasional showers of sparks.",
+    "copy-from": "mon_zombie_base",
+    "diff": 5,
+    "hp": 120,
+    "speed": 95,
+    "color": "red_cyan",
+    "melee_skill": 7,
+    "melee_dice": 3,
+    "melee_dice_sides": 6,
+    "melee_damage": [ { "damage_type": "electric", "amount": 4 } ],
+    "luminance": 4,
+    "special_attacks": [ { "id": "bio_op_takedown", "cooldown": 20 } ],
+    "special_when_hit": [ "ZAPBACK", 75 ],
+    "death_drops": "fcl_mon_zombie_bio_op_death_drops",
+    "armor": { "bash": 10, "cut": 18, "bullet": 14, "electric": 3 },
+    "harvest": "fcl_zombie_humanoid_burnt_CBM",
+    "dissect": "CBM_OP",
+    "extend": {
+      "weakpoint_sets": [ "wps_humanoid_body_armor", "wps_humanoid_open_helmet", "wps_humanoid_gasmask" ],
+      "families": [ "prof_wp_syn_armored" ],
+      "flags": [ "ELECTRIC", "INFRARED_VISION" ]
+    }
+  },
+  {
+    "id": "mon_zombie_bio_op",
+    "copy-from": "fcl_abstract_zombie_bio_op",
+    "type": "MONSTER"
+  },
+  {
+    "id": "mon_zombie_bio_op2",
+    "type": "MONSTER",
+    "copy-from": "fcl_abstract_zombie_bio_op",
+    "looks_like": "mon_zombie_bio_op",
+    "name": { "str": "elite zombie bio-operator" },
+    "description": "Once a highly trained soldier, various bionics cover this zombie's broken body.  Strangely, it maintains a vague martial arts stance.  Perhaps the residual malfunction of the bionics happened to hijack the twisted nerves of the corpse.",
+    "diff": 10,
+    "hp": 180,
+    "melee_skill": 8,
+    "dodge": 4,
+    "special_attacks": [ { "id": "bio_op_takedown", "cooldown": 18 }, { "id": "BIO_OP_BIOJUTSU", "cooldown": 15 } ],
+    "dissect": "CBM_OP2",
+    "armor": { "bash": 15, "cut": 27, "bullet": 14, "electric": 3 }
+  }
+]

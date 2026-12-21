@@ -297,10 +297,10 @@ def extract_table_fields(
         items.append(cur)
     for entry in items:
         if (
-            len(entry) >= 3
-            and entry[0].kind == "IDENT"
-            and entry[1].kind == "PUNCT"
-            and entry[1].value == "="
+            len(entry) >= 3 and
+            entry[0].kind == "IDENT" and
+            entry[1].kind == "PUNCT" and
+            entry[1].value == "="
         ):
             fields[entry[0].value] = entry[2:]
     return fields
@@ -309,11 +309,11 @@ def extract_table_fields(
 def unwrap_string_literal(tokens: list[LuaToken]) -> str | None:
     trimmed = tokens
     while (
-        len(trimmed) >= 2
-        and trimmed[0].kind == "PUNCT"
-        and trimmed[0].value == "("
-        and trimmed[-1].kind == "PUNCT"
-        and trimmed[-1].value == ")"
+        len(trimmed) >= 2 and
+        trimmed[0].kind == "PUNCT" and
+        trimmed[0].value == "(" and
+        trimmed[-1].kind == "PUNCT" and
+        trimmed[-1].value == ")"
     ):
         trimmed = trimmed[1:-1]
     if len(trimmed) == 1 and trimmed[0].kind == "STRING":
@@ -323,21 +323,21 @@ def unwrap_string_literal(tokens: list[LuaToken]) -> str | None:
 
 def match_require_target(tokens: list[LuaToken], idx: int) -> str | None:
     if (
-        idx + 4 >= len(tokens)
-        or tokens[idx].kind != "IDENT"
-        or tokens[idx].value != "local"
-        or tokens[idx + 1].kind != "IDENT"
-        or tokens[idx + 2].kind != "PUNCT"
-        or tokens[idx + 2].value != "="
-        or tokens[idx + 3].kind != "IDENT"
-        or tokens[idx + 3].value != "require"
+        idx + 4 >= len(tokens) or
+        tokens[idx].kind != "IDENT" or
+        tokens[idx].value != "local" or
+        tokens[idx + 1].kind != "IDENT" or
+        tokens[idx + 2].kind != "PUNCT" or
+        tokens[idx + 2].value != "=" or
+        tokens[idx + 3].kind != "IDENT" or
+        tokens[idx + 3].value != "require"
     ):
         return None
     j = idx + 4
     if (
-        j < len(tokens)
-        and tokens[j].kind == "PUNCT"
-        and tokens[j].value == "("
+        j < len(tokens) and
+        tokens[j].kind == "PUNCT" and
+        tokens[j].value == "("
     ):
         j += 1
     if j < len(tokens) and tokens[j].kind == "STRING":

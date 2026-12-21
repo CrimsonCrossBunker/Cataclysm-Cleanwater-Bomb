@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:20e1611a4e0ab65d8a4d71d91b720a9a95814720e384148e38e5bf5c862b5bf5",
+    "source_fingerprint": "sha256:d0c4efd940d6e785390c8644341d3dabf821525dd2caff59cd71172d4ce1670d",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -17,14 +17,13 @@
   "summary": {
     "registration_calls": 192,
     "registered_types": 191,
-    "observed_types": 67,
-    "registered_and_observed": 67,
+    "observed_types": 79,
+    "registered_and_observed": 79,
     "registered_not_observed": [
       "EXTERNAL_OPTION",
       "ITEM_BLACKLIST",
       "ITEM_CATEGORY",
       "LOOT_ZONE",
-      "MIGRATION",
       "MONSTER_BLACKLIST",
       "MONSTER_WHITELIST",
       "SCENARIO_BLACKLIST",
@@ -34,7 +33,6 @@
       "WORLD_OPTION",
       "ammo_effect",
       "anatomy",
-      "ascii_art",
       "bash_damage_profile",
       "behavior",
       "bionic_migration",
@@ -43,7 +41,6 @@
       "camp_migration",
       "charge_removal_blacklist",
       "city",
-      "city_building",
       "climbing_aid",
       "clothing_mod",
       "colordef",
@@ -70,20 +67,17 @@
       "help",
       "hit_range",
       "item_action",
-      "json_flag",
       "map_extra_collection",
       "mission_definition",
       "mod_migration",
       "mod_tileset",
       "monster_adjustment",
-      "monster_attack",
       "monster_flag",
       "mood_face",
       "morale_type",
       "movement_mode",
       "mutation_type",
       "named_color",
-      "nested_category",
       "omt_placeholder",
       "oter_id_migration",
       "oter_vision",
@@ -99,7 +93,6 @@
       "recipe_category",
       "recipe_group",
       "region_settings",
-      "region_settings_city",
       "region_settings_forest",
       "region_settings_forest_mapgen",
       "region_settings_forest_trail",
@@ -123,20 +116,15 @@
       "skill",
       "skill_display_type",
       "sound_effect_preload",
-      "speech",
       "spell_migration",
-      "start_location",
-      "talk_topic",
       "temperature_removal_blacklist",
       "trait_group",
       "trap",
       "trap_migration",
       "var_migration",
       "vehicle_color_palette",
-      "vehicle_group",
       "vehicle_part_category",
       "vehicle_part_location",
-      "vehicle_part_migration",
       "vehicle_placement",
       "vehicle_spawn",
       "weather_generator",
@@ -146,8 +134,8 @@
       "wound_fix"
     ],
     "observed_not_registered": [],
-    "tracked_json_files": 92,
-    "top_level_objects": 1020,
+    "tracked_json_files": 251,
+    "top_level_objects": 1609,
     "top_level_objects_without_string_type": 0,
     "schema_complete_types": 0
   },
@@ -225,10 +213,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 379,
+        "occurrences": 500,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/acid_contact_armor.json",
+            "path": "data/mods/FuturismCataclysmLegacy/construction/comestibles.json",
             "pointer": "/0"
           }
         ],
@@ -426,8 +414,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 37,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/migration_items_replacecore.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -475,10 +468,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/modinfo.json",
+            "path": "data/mods/FuturismCataclysmLegacy/modinfo.json",
             "pointer": "/0"
           }
         ],
@@ -529,11 +522,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 43,
+        "occurrences": 68,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/magic.json",
-            "pointer": "/10"
+            "path": "data/mods/FuturismCataclysmLegacy/mod_interactions/no_hope/zed_soldiers.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -833,11 +826,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 12,
+        "occurrences": 14,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/magic.json",
-            "pointer": "/1"
+            "path": "data/mods/FuturismCataclysmLegacy/bionic_spells.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -1245,10 +1238,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
+        "occurrences": 5,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/ammo.json",
+            "path": "data/mods/FuturismCataclysmLegacy/items/ammo_types.json",
             "pointer": "/0"
           }
         ],
@@ -1348,8 +1341,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 3,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/ascii_art/battery.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1549,10 +1547,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 9,
+        "occurrences": 21,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/bionics.json",
+            "path": "data/mods/FuturismCataclysmLegacy/bionics.json",
             "pointer": "/0"
           }
         ],
@@ -2005,8 +2003,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 3,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/overmap/multitile_city_buildings.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2299,10 +2302,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 10,
+        "occurrences": 16,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/construction.json",
+            "path": "data/mods/FuturismCataclysmLegacy/construction/appliances.json",
             "pointer": "/0"
           }
         ],
@@ -2402,10 +2405,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
+        "occurrences": 13,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/construction_group.json",
+            "path": "data/mods/FuturismCataclysmLegacy/construction_group.json",
             "pointer": "/0"
           }
         ],
@@ -2456,10 +2459,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
+        "occurrences": 3,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/damage_types.json",
+            "path": "data/mods/FuturismCataclysmLegacy/damage_types.json",
             "pointer": "/1"
           }
         ],
@@ -2510,10 +2513,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
+        "occurrences": 3,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/damage_types.json",
+            "path": "data/mods/FuturismCataclysmLegacy/damage_types.json",
             "pointer": "/0"
           }
         ],
@@ -2809,11 +2812,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 13,
+        "occurrences": 15,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/bionics.json",
-            "pointer": "/11"
+            "path": "data/mods/FuturismCataclysmLegacy/effects.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -2912,11 +2915,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
+        "occurrences": 9,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/bionics.json",
-            "pointer": "/3"
+            "path": "data/mods/FuturismCataclysmLegacy/enchantments.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -3623,11 +3626,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 37,
+        "occurrences": 44,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/furniture.json",
-            "pointer": "/0"
+            "path": "data/mods/FuturismCataclysmLegacy/furniture_and_terrain/appliances.json",
+            "pointer": "/4"
           }
         ],
         "contract_roots": [
@@ -3726,11 +3729,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 3,
+        "occurrences": 16,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/monsters.json",
-            "pointer": "/14"
+            "path": "data/mods/FuturismCataclysmLegacy/harvest.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -3976,11 +3979,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 26,
+        "occurrences": 124,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/container_spawn_test.json",
-            "pointer": "/5"
+            "path": "data/mods/FuturismCataclysmLegacy/itemgroups/Labs/lab_security.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -4030,8 +4033,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 1,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/flags.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4290,11 +4298,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 20,
+        "occurrences": 70,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/basecamp.json",
-            "pointer": "/0"
+            "path": "data/mods/FuturismCataclysmLegacy/mapgen/augmentation_clinic.json",
+            "pointer": "/1"
           }
         ],
         "contract_roots": [
@@ -4665,8 +4673,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 1,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/monster_special_attacks/monster_attacks.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4763,10 +4776,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 14,
+        "occurrences": 34,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/monstergroups.json",
+            "path": "data/mods/FuturismCataclysmLegacy/monstergroups/lab.json",
             "pointer": "/0"
           }
         ],
@@ -5170,8 +5183,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 1,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/recipes/electronics/parts.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5729,11 +5747,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 5,
+        "occurrences": 6,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/mapgen-post-process-test.json",
-            "pointer": "/4"
+            "path": "data/mods/FuturismCataclysmLegacy/overmap/overmap_special/fungal.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -5832,10 +5850,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 14,
+        "occurrences": 18,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/mapgen-post-process-test.json",
+            "path": "data/mods/FuturismCataclysmLegacy/overmap/overmap_terrain/overmap_terrain_commercial.json",
             "pointer": "/0"
           }
         ],
@@ -5886,11 +5904,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2,
+        "occurrences": 6,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/mapgen-test.json",
-            "pointer": "/14"
+            "path": "data/mods/FuturismCataclysmLegacy/mapgen/augmentation_clinic.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -6509,11 +6527,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 93,
+        "occurrences": 125,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/basecamp.json",
-            "pointer": "/1"
+            "path": "data/mods/FuturismCataclysmLegacy/recipes/ammo/rifle.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -6710,8 +6728,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 1,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/region_settings/regional_map_settings.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7396,10 +7419,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
+        "occurrences": 10,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/magic.json",
+            "path": "data/mods/FuturismCataclysmLegacy/requirements/cooking_tools.json",
             "pointer": "/0"
           }
         ],
@@ -7945,10 +7968,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 3,
+        "occurrences": 9,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/mapgen-test.json",
+            "path": "data/mods/FuturismCataclysmLegacy/snippets/newspapers.json",
             "pointer": "/0"
           }
         ],
@@ -8102,8 +8125,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 37,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/speech.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8254,8 +8282,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 1,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/start_locations.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8357,8 +8390,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 8,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/mod_interactions/translate_dialogue/exodii_merchant_talk.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8926,10 +8964,10 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4,
+        "occurrences": 18,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/uncraft.json",
+            "path": "data/mods/FuturismCataclysmLegacy/recipes/recipe_deconstruction.json",
             "pointer": "/0"
           }
         ],
@@ -9029,11 +9067,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 27,
+        "occurrences": 47,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/container_spawn_test.json",
-            "pointer": "/12"
+            "path": "data/mods/FuturismCataclysmLegacy/vehicles/cars.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -9132,8 +9170,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 11,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/vehicles/vehicle_groups.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -9181,11 +9224,11 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 13,
+        "occurrences": 39,
         "examples": [
           {
-            "path": "data/mods/TEST_DATA/appliance.json",
-            "pointer": "/1"
+            "path": "data/mods/FuturismCataclysmLegacy/furniture_and_terrain/appliances.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -9333,8 +9376,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 2,
+        "examples": [
+          {
+            "path": "data/mods/FuturismCataclysmLegacy/migration_vps_replacecore.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",
