@@ -660,7 +660,10 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, con
         }
     }
     if( consumed_from_chamber && !ccb::domains::items::is_manual_bolt_action( item_self ) ) {
-        ccb::domains::items::feed_chamber_from_magazine( item_self, here, pos, carrier );
+        if( !ccb::domains::items::feed_chamber_from_magazine( item_self, here, pos, carrier ) &&
+            ccb::domains::items::has_bolt_hold_open( item_self ) ) {
+            ccb::domains::items::set_bolt_locked_open( item_self, true );
+        }
     }
 
     // Dirty fix: activating a container of meds leads here, and used to use up all of the charges.

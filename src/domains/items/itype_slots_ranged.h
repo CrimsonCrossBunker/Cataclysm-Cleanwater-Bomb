@@ -159,6 +159,12 @@ struct islot_gun : common_ranged_data {
     bool reload_fills_chamber = false;
 
     /**
+     * Last-round bolt hold-open: firing the final chambered round locks the bolt/slide open,
+     * and inserting a loaded magazine automatically drops it to chamber the first round.
+     */
+    bool bolt_hold_open = false;
+
+    /**
      * Base moves spent cycling a manual bolt action (or manually chambering a round). 0 uses action default.
      */
     int bolt_cycle_time = 0;

@@ -560,6 +560,7 @@ ccb.content.define_item {
     flags = { "RELOAD_ONE" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["22"] = 14 } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "483 mm",
         range = 6,
         dispersion = 110,
@@ -736,6 +737,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     pockets = { { magazine_well = "34 ml", kind = "MAGAZINE_WELL", allowed_items = { "mp1522_mag" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "406 mm",
         dispersion = 110,
         barrel_volume = "500 ml",

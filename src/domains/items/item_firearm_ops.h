@@ -207,6 +207,11 @@ int chamber_ammo_count( const item &gun );
 int chamber_free_capacity( const item &gun );
 int chamber_reload_space( const item &gun );
 bool reload_fills_chamber( const item &gun );
+bool has_bolt_hold_open( const item &gun );
+bool is_bolt_locked_open( const item &gun );
+void set_bolt_locked_open( item &gun, bool locked );
+bool release_bolt_lock( item &gun, map *here, const tripoint_bub_ms &pos, Character *carrier );
+void release_bolt_on_reload( item &gun, Character *who );
 int chamber_topoff_allowance( const item &gun, int mag_remaining_cap );
 bool can_reload_integral_with_chamber( const item &gun, const item_pocket &pocket,
                                        const item &ammo, bool now );

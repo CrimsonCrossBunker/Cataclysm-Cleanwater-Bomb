@@ -63,6 +63,7 @@ ccb.content.define_item {
     materials = { "steel", "wood" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "garandclip" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "610 mm",
         dispersion = 200,
         mod_locations = {

@@ -400,6 +400,7 @@ void write_item_gun( native_flex_writer &json, const sol::table &gun )
     write_item_fields<bool>( json, gun, {
         { "open_bolt", "open_bolt" },
         { "reload_fills_chamber", "reload_fills_chamber" },
+        { "bolt_hold_open", "bolt_hold_open" },
     } );
     write_item_fields<int>( json, gun, {
         { "range", "range" }, { "dispersion", "dispersion" }, { "sight_dispersion", "sight_dispersion" },

@@ -41,6 +41,7 @@ ccb.content.define_item {
     },
     melee_damage = { bash = 12 },
     gun = {
+        bolt_hold_open = true,
         reload_noise_volume = 10,
         ammunition = { "NULL" },
         skill = "pistol",

@@ -363,6 +363,7 @@ bool reload_targeted_pocket( item &target, Character *who, item_location &ammo, 
     if( ammo_from_map ) {
         who->invalidate_weight_carried_cache();
     }
+    ccb::domains::items::release_bolt_on_reload( target, who );
     if( who && magazine_removed.has_value() ) {
         who->i_add( *magazine_removed, true, nullptr, nullptr, true, allow_wield );
     }
@@ -504,6 +505,7 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
         if( ammo_from_map ) {
             who->invalidate_weight_carried_cache();
         }
+        ccb::domains::items::release_bolt_on_reload( target, who );
         if( who && magazine_removed.has_value() ) {
             who->i_add( *magazine_removed, true, nullptr, nullptr, true, allow_wield );
         }

@@ -250,6 +250,7 @@ ccb.content.define_item {
     materials = { "steel", "aluminum", "plastic" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 8 } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "470 mm",
         dispersion = 345,
         clip_size = 8,
@@ -291,6 +292,7 @@ ccb.content.define_item {
     materials = { "steel", "aluminum", "plastic" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 5 } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "470 mm",
         dispersion = 345,
         clip_size = 5,
@@ -486,6 +488,7 @@ ccb.content.define_item {
     materials = { "steel", "wood" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 4 } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "660 mm",
         dispersion = 305,
         mod_locations = {
@@ -527,6 +530,7 @@ ccb.content.define_item {
     materials = { "steel", "wood" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 4 } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "711 mm",
         dispersion = 305,
         min_cycle_recoil = 1400,
@@ -785,6 +789,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 15 } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "470 mm",
         dispersion = 320,
         durability = 6,
@@ -917,6 +922,7 @@ ccb.content.define_item {
     materials = { "steel", "aluminum", "plastic" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 4 } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "660 mm",
         clip_size = 4,
         durability = 10,
@@ -1102,6 +1108,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "mka_1919_5", "mka_1919_10", "mka_1919_20" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "469 mm",
         dispersion = 425,
         sight_dispersion = 500,
@@ -1148,6 +1155,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "mka_1919_5", "mka_1919_10", "mka_1919_20" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "469 mm",
         dispersion = 425,
         sight_dispersion = 500,
@@ -1188,6 +1196,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "srm_1216_mag_16" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "470 mm",
         dispersion = 425,
         sight_dispersion = 500,

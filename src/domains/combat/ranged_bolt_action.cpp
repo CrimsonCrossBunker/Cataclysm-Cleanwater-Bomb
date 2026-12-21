@@ -67,18 +67,28 @@ bool handle_manual_bolt_or_chamber( Character &char_self, map &here, item &gun )
     if( ccb::domains::items::has_chamber_round( gun ) ) {
         return false;
     }
+    const bool was_locked_open = ccb::domains::items::is_bolt_locked_open( gun );
     if( !ccb::domains::items::feed_chamber_from_magazine( gun, &here, char_self.pos_bub( here ),
             &char_self ) ) {
         return false;
     }
-    const int moves = ccb::domains::items::bolt_cycle_moves( char_self, gun );
+    const int base_moves = ccb::domains::items::bolt_cycle_moves( char_self, gun );
+    const int moves = was_locked_open ? std::max( 10, base_moves / 3 ) : base_moves;
     char_self.mod_moves( -moves );
     emit_bolt_cycle_sound( char_self, here, gun );
-    char_self.add_msg_player_or_npc(
-        m_info,
-        _( "You chamber a round in your %s." ),
-        _( "<npcname> chambers a round in their %s." ),
-        gun.tname() );
+    if( was_locked_open ) {
+        char_self.add_msg_player_or_npc(
+            m_info,
+            _( "You release the bolt of your %s, chambering a round." ),
+            _( "<npcname> releases the bolt of their %s." ),
+            gun.tname() );
+    } else {
+        char_self.add_msg_player_or_npc(
+            m_info,
+            _( "You chamber a round in your %s." ),
+            _( "<npcname> chambers a round in their %s." ),
+            gun.tname() );
+    }
     char_self.body_state().recoil = std::min(
                                         MAX_RECOIL,
                                         char_self.body_state().recoil + get_action_penalty( here, char_self, gun ) );

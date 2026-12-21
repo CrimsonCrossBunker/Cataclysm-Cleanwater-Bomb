@@ -308,7 +308,12 @@ void append_gun_chamber_info( const item *mod, std::vector<iteminfo> &info,
     if( !ccb::domains::items::supports_chamber( *mod ) ) {
         return;
     }
-    info.emplace_back( "GUN", _( "Action: " ), _( "closed bolt (+1 chamber)" ) );
+    if( ccb::domains::items::has_bolt_hold_open( *mod ) ) {
+        info.emplace_back( "GUN", _( "Action: " ),
+                           _( "closed bolt (+1 chamber, bolt hold-open)" ) );
+    } else {
+        info.emplace_back( "GUN", _( "Action: " ), _( "closed bolt (+1 chamber)" ) );
+    }
     if( ccb::domains::items::has_spent_chamber_casing( *mod ) ) {
         info.emplace_back( "GUN", _( "Chamber: " ),
                            _( "<bad>spent casing (bolt needs cycling)</bad>" ) );
@@ -316,6 +321,9 @@ void append_gun_chamber_info( const item *mod, std::vector<iteminfo> &info,
         const itype_id ch = ccb::domains::items::chambered_ammo_id( *mod );
         info.emplace_back( "GUN", _( "Chamber: " ),
                            string_format( "<stat>%s</stat>", ch->nname( 1 ) ) );
+    } else if( ccb::domains::items::is_bolt_locked_open( *mod ) ) {
+        info.emplace_back( "GUN", _( "Chamber: " ),
+                           _( "<info>empty (bolt locked open)</info>" ) );
     } else {
         info.emplace_back( "GUN", _( "Chamber: " ), _( "empty" ) );
     }
