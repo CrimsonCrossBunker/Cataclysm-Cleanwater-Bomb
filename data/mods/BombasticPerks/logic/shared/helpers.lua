@@ -508,10 +508,10 @@ function M.store_location(actor, key, terrain_id, wopts, z_override)
             return nil
         end
         local wr = services.world.find_location(base_pos, { kind = "terrain", id = tid }, wopts or {})
-        if not (wr and wr.ok and wr.value and wr.value.position) then
+        if not (wr and wr.found and wr.position) then
             return nil
         end
-        base_pos = wr.value.position
+        base_pos = wr.position
     end
     if z_override ~= nil then
         base_pos = services.coords.tripoint_abs_ms(base_pos.x or 0, base_pos.y or 0, z_override)

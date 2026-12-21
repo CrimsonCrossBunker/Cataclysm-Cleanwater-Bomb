@@ -318,19 +318,19 @@ return function(M)
         end
         if wsel ~= nil then
             local wr = services.world.find_location(base_pos, wsel, wopts or {})
-            if not (wr.ok and wr.value and wr.value.position) then
+            if not (wr and wr.found and wr.position) then
                 return nil
             end
-            base_pos = wr.value.position
+            base_pos = wr.position
         elseif wopts and ((wopts.min_radius and wopts.min_radius > 0)
             or (wopts.max_radius and wopts.max_radius > 0)
             or wopts.outdoor_only or wopts.passable_only)
         then
             local wr = services.world.find_location(base_pos, nil, wopts)
-            if not (wr.ok and wr.value and wr.value.position) then
+            if not (wr and wr.found and wr.position) then
                 return nil
             end
-            base_pos = wr.value.position
+            base_pos = wr.position
         end
         if adj then
             local x = (base_pos.x or 0) + (adj.dx or 0)

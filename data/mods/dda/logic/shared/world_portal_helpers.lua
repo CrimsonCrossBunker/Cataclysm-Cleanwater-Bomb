@@ -529,12 +529,12 @@ function M.find_location(actor, opts)
     local resolved = base_pos
     if opts.wsel ~= nil then
         local wr = services.world.find_location(base_pos, opts.wsel, opts.wopts or {})
-        resolved = (wr.ok and wr.value and wr.value.position) or nil
+        resolved = (wr and wr.found and wr.position) or nil
     elseif opts.wopts and ((opts.wopts.min_radius and opts.wopts.min_radius > 0)
         or (opts.wopts.max_radius and opts.wopts.max_radius > 0)
         or opts.wopts.outdoor_only or opts.wopts.passable_only) then
         local wr = services.world.find_location(base_pos, nil, opts.wopts)
-        resolved = (wr.ok and wr.value and wr.value.position) or nil
+        resolved = (wr and wr.found and wr.position) or nil
     end
     if not resolved then return nil end
     if opts.adj then
