@@ -41,6 +41,7 @@ ccb.content.define_item {
     },
     melee_damage = { bash = 12 },
     gun = {
+        bolt_hold_open = true,
         reload_noise_volume = 10,
         ammunition = { "NULL" },
         skill = "pistol",
@@ -71,6 +72,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["44"] = 10 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "508 mm",
         range = 7,
         ammunition = { "44" },
@@ -276,6 +278,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["44"] = 8 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "419 mm",
         range = 5,
         ammunition = { "44" },
@@ -318,6 +321,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["44"] = 10 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "508 mm",
         range = 7,
         ammunition = { "44" },

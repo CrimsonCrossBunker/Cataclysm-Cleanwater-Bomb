@@ -4,8 +4,10 @@
 #include <string>
 
 #include "domains/character/character.h"
+#include "domains/combat/ranged.h"
 #include "domains/items/fault.h"
 #include "domains/items/flag.h"
+#include "domains/items/gun_mode.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_pockets_ops.h"
@@ -15,6 +17,7 @@
 #include "domains/map/map.h"
 #include "domains/systems/color.h"
 #include "domains/systems/messages.h"
+#include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
@@ -24,6 +27,7 @@ namespace
 {
 constexpr const char *CHAMBER_AMMO_VAR = "firearm_chamber_ammo";
 constexpr const char *CHAMBER_SPENT_VAR = "firearm_chamber_spent";
+constexpr const char *BOLT_LOCKED_OPEN_VAR = "firearm_bolt_locked_open";
 
 const ammotype ammo_battery( "battery" );
 const fault_id fault_gun_chamber_spent( "fault_gun_chamber_spent" );
@@ -112,6 +116,23 @@ bool is_open_bolt( const item &gun )
     return gun.is_gun() && gun.type->gun->open_bolt;
 }
 
+bool is_open_bolt_in_current_mode( const item &gun )
+{
+    if( !gun.is_gun() ) {
+        return false;
+    }
+    const islot_gun &g = *gun.type->gun;
+    if( g.open_bolt ) {
+        return true;
+    }
+    if( !g.open_bolt_auto ) {
+        return false;
+    }
+    const gun_mode mode = gun_current_mode( gun );
+    return mode && mode.target == &gun && !mode.melee() &&
+           ( mode.full_auto() || ( mode.fixed_burst() && mode.qty > 1 ) );
+}
+
 int chamber_capacity( const item &gun )
 {
     if( !gun.is_gun() ) {
@@ -140,8 +161,11 @@ bool supports_chamber( const item &gun )
 
 bool is_manual_bolt_action( const item &gun )
 {
-    return gun.is_gun() && gun.has_flag( json_flag_BOLT_ACTION ) && !is_open_bolt( gun ) &&
-           supports_chamber( gun );
+    return gun.is_gun() &&
+           ( gun.has_flag( json_flag_BOLT_ACTION ) ||
+             gun.has_flag( json_flag_PUMP_ACTION ) ||
+             gun.has_flag( json_flag_LEVER_ACTION ) ) &&
+           !is_open_bolt( gun ) && supports_chamber( gun );
 }
 
 itype_id chambered_ammo_id( const item &gun )
@@ -196,6 +220,7 @@ bool ejects_clip_on_last_shot( const item &gun )
 bool can_auto_feed_chamber( const item &gun )
 {
     return gun.is_gun() && !is_manual_bolt_action( gun ) &&
+           !is_open_bolt_in_current_mode( gun ) &&
            !ccb::domains::items::has_fault( gun, fault_gun_chamber_spent );
 }
 
@@ -229,6 +254,17 @@ bool eject_empty_magazine_if_needed( item &gun, map *here, const tripoint_bub_ms
             const std::string mag_name = mag->tname();
             if( here != nullptr ) {
                 here->add_item( pos, *mag );
+                const islot_gun &g = *gun.type->gun;
+                if( g.clip_eject_noise_volume > 0 ) {
+                    sounds::sound( here->world(), pos, g.clip_eject_noise_volume,
+                                   sounds::sound_t::movement, g.clip_eject_noise.translated() );
+                }
+                if( here->is_reality_bubble() && !g.clip_eject_sound.empty() &&
+                    sfx::has_exact_variant_sound( here->world(), "fire_gun", g.clip_eject_sound ) ) {
+                    sfx::play_variant_sound( here->world(), "fire_gun", g.clip_eject_sound,
+                                             sfx::get_heard_volume( here->world(), pos ),
+                                             sfx::get_heard_angle( here->world(), pos ) );
+                }
             } else {
                 carrier->i_add_or_drop( *mag );
             }
@@ -245,6 +281,26 @@ bool eject_empty_magazine_if_needed( item &gun, map *here, const tripoint_bub_ms
         }
     }
     return false;
+}
+
+bool has_bolt_hold_open( const item &gun )
+{
+    return gun.is_gun() && gun.type->gun->bolt_hold_open && !is_open_bolt( gun ) &&
+           supports_chamber( gun ) && !is_manual_bolt_action( gun );
+}
+
+bool is_bolt_locked_open( const item &gun )
+{
+    return has_bolt_hold_open( gun ) && gun.get_var( BOLT_LOCKED_OPEN_VAR ) == "1";
+}
+
+void set_bolt_locked_open( item &gun, bool locked )
+{
+    if( locked && has_bolt_hold_open( gun ) ) {
+        gun.set_var( BOLT_LOCKED_OPEN_VAR, "1" );
+    } else {
+        gun.erase_var( BOLT_LOCKED_OPEN_VAR );
+    }
 }
 
 int chamber_topoff_allowance( const item &gun, int mag_remaining_cap )
@@ -300,6 +356,7 @@ void set_chambered_ammo( item &gun, const itype_id &ammo_id )
         return;
     }
     gun.erase_var( CHAMBER_SPENT_VAR );
+    gun.erase_var( BOLT_LOCKED_OPEN_VAR );
     gun.set_var( CHAMBER_AMMO_VAR, ammo_id.str() );
 }
 
@@ -310,6 +367,7 @@ void set_spent_chamber_casing( item &gun, const itype_id &ammo_id )
         return;
     }
     gun.erase_var( CHAMBER_AMMO_VAR );
+    gun.erase_var( BOLT_LOCKED_OPEN_VAR );
     gun.set_var( CHAMBER_SPENT_VAR, ammo_id.str() );
 }
 
@@ -317,6 +375,7 @@ void clear_chamber( item &gun )
 {
     gun.erase_var( CHAMBER_AMMO_VAR );
     gun.erase_var( CHAMBER_SPENT_VAR );
+    gun.erase_var( BOLT_LOCKED_OPEN_VAR );
 }
 
 bool load_round_into_chamber( item &gun, const itype_id &ammo_id )
@@ -345,6 +404,24 @@ bool feed_chamber_from_magazine( item &gun, map *here, const tripoint_bub_ms &po
     return true;
 }
 
+bool release_bolt_lock( item &gun, map *here, const tripoint_bub_ms &pos, Character *carrier )
+{
+    if( !is_bolt_locked_open( gun ) ) {
+        return false;
+    }
+    // Keep the bolt locked open if the inserted magazine is empty.
+    return feed_chamber_from_magazine( gun, here, pos, carrier );
+}
+
+void release_bolt_on_reload( item &gun, Character *who )
+{
+    if( release_bolt_lock( gun, nullptr, tripoint_bub_ms::zero, who ) && who != nullptr ) {
+        who->add_msg_if_player( m_info,
+                                _( "You release the bolt on your %s, chambering a round." ),
+                                gun.tname() );
+    }
+}
+
 int bolt_cycle_moves( const Character &who, const item &gun )
 {
     if( !gun.is_gun() ) {
@@ -364,18 +441,22 @@ std::string format_chamber_ammo_display( const item &gun, int mag_ammo, int mag_
 {
     const bool spent = has_spent_chamber_casing( gun );
     const bool chambered = has_chamber_round( gun );
+    const bool locked_open = !spent && !chambered && is_bolt_locked_open( gun );
     const std::string ch_str = spent ? "×" : ( chambered ? "1" : "0" );
     const std::string suffix = ammo_label.empty() ? "" : " " + ammo_label;
     const bool has_mag = magazine_current( gun ) != nullptr || magazine_integral( gun );
     if( !has_mag ) {
-        const nc_color col = spent ? c_yellow : ( chambered ? c_light_green : c_light_red );
+        const nc_color col = spent ? c_yellow : ( chambered ? c_light_green :
+                             ( locked_open ? c_light_cyan : c_light_red ) );
         return string_format( " (%s%s)",
                               colorize( string_format( "%s+%s", _( "no mag" ), ch_str ), col ),
                               suffix );
     }
     const int total = mag_ammo + ( chambered ? 1 : 0 );
     nc_color col = c_light_green;
-    if( total == 0 ) {
+    if( locked_open && total == 0 ) {
+        col = c_light_cyan;
+    } else if( total == 0 ) {
         col = c_light_red;
     } else if( spent ) {
         col = c_yellow;
@@ -389,14 +470,18 @@ std::string format_chamber_ammo_display( const item &gun, int mag_ammo, int mag_
             col = c_yellow;
         }
     }
-    if( mag_cap > 0 ) {
-        return string_format( " (%s%s)",
-                              colorize( string_format( "%d+%s/%d", mag_ammo, ch_str, mag_cap ), col ),
+    if( locked_open && total > 0 ) {
+        const std::string tail = mag_cap > 0 ? string_format( "/%d", mag_cap ) : "";
+        return string_format( " (%s%s%s%s)",
+                              colorize( string_format( "%d+", mag_ammo ), col ),
+                              colorize( ch_str, c_light_cyan ),
+                              tail.empty() ? "" : colorize( tail, col ),
                               suffix );
     }
-    return string_format( " (%s%s)",
-                          colorize( string_format( "%d+%s", mag_ammo, ch_str ), col ),
-                          suffix );
+    const std::string body = mag_cap > 0
+                             ? string_format( "%d+%s/%d", mag_ammo, ch_str, mag_cap )
+                             : string_format( "%d+%s", mag_ammo, ch_str );
+    return string_format( " (%s%s)", colorize( body, col ), suffix );
 }
 
 } // namespace ccb::domains::items

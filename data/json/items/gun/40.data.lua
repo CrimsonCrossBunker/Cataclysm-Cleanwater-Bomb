@@ -160,6 +160,7 @@ ccb.content.define_item {
     materials = { "steel" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "smg_40_mag" } } },
     gun = {
+        bolt_hold_open = false,
         barrel_length = "229 mm",
         skill = "smg",
         damage = { type = "bullet", amount = -4 },

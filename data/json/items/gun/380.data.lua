@@ -49,6 +49,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     pockets = { { magazine_well = "60 ml", kind = "MAGAZINE_WELL", allowed_items = { "rugerlcpmag" } } },
     gun = {
+        bolt_hold_open = false,
         barrel_length = "70 mm",
         dispersion = 480,
         mod_locations = {
@@ -125,6 +126,7 @@ ccb.content.define_item {
     pockets = { { magazine_well = "236 ml", kind = "MAGAZINE_WELL", allowed_items = { "hpt3895mag_10rd" } } },
     melee_damage = { bash = 10 },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "419 mm",
         range = 6,
         ammunition = { "380" },

@@ -28,6 +28,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         reload_noise_volume = 10,
         barrel_length = "165 mm",
         range = 1,
@@ -88,6 +89,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "ump45mag" } } },
     melee_damage = { bash = 11 },
     gun = {
+        bolt_hold_open = true,
         skill = "smg",
         barrel_length = "200 mm",
         range = 2,
@@ -185,6 +187,7 @@ ccb.content.define_item {
     materials = { "steel" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "mac10mag", "smg_45_mag" } } },
     gun = {
+        bolt_hold_open = false,
         open_bolt = true,
         barrel_length = "146 mm",
         skill = "smg",
@@ -222,6 +225,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "usc10mag", "usc15mag", "usc20mag" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "406 mm",
         range = 6,
         dispersion = 160,

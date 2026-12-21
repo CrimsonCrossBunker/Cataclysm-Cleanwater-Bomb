@@ -23,6 +23,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["4570"] = 6 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "485 mm",
         ammunition = { "4570" },
         damage = { type = "bullet", amount = 3 },

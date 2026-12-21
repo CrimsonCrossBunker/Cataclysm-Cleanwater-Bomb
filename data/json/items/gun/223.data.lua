@@ -15,6 +15,7 @@ ccb.content.define_item {
     materials = { "aluminum", "steel", "plastic" },
     flags = { "NO_TURRET" },
     gun = {
+        bolt_hold_open = true,
         ammunition = { "NULL" },
         dispersion = 150,
         min_cycle_recoil = 1350,
@@ -45,6 +46,7 @@ ccb.content.define_item {
     flags = { "NO_TURRET" },
     melee_damage = { bash = 9 },
     gun = {
+        bolt_hold_open = true,
         ammunition = { "NULL" },
         dispersion = 150,
         min_cycle_recoil = 1350,
@@ -95,6 +97,7 @@ ccb.content.define_item {
     materials = { "aluminum", "steel", "plastic" },
     flags = { "NO_TURRET" },
     gun = {
+        bolt_hold_open = true,
         ammunition = { "NULL" },
         dispersion = 180,
         min_cycle_recoil = 1350,
@@ -135,6 +138,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "355 mm",
         dispersion = 180,
         modes = {
@@ -202,6 +206,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     pockets = { { magazine_well = "60 ml", kind = "MAGAZINE_WELL", allowed_items = { "sl8mag" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "635 mm",
         dispersion = 150,
         mod_locations = {
@@ -302,6 +307,7 @@ ccb.content.define_item {
     materials = { "aluminum", "steel", "plastic" },
     flags = { "NO_TURRET" },
     gun = {
+        bolt_hold_open = true,
         ammunition = { "NULL" },
         dispersion = 180,
         min_cycle_recoil = 1350,
@@ -408,6 +414,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "406 mm",
         dispersion = 100,
         barrel_volume = "500 ml",
@@ -453,6 +460,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "406 mm",
         dispersion = 180,
         mod_locations = {
@@ -495,6 +503,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "508 mm",
         dispersion = 140,
         modes = {
@@ -588,6 +597,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         ammunition = { "NULL" },
         dispersion = 150,
         min_cycle_recoil = 1250,
@@ -633,6 +643,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "419 mm",
         dispersion = 140,
         default_mods = { "folding_stock", "muzzle_brake" },
@@ -682,6 +693,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "439 mm",
         dispersion = 180,
         sight_dispersion = 500,
@@ -724,6 +736,7 @@ ccb.content.define_item {
     },
     melee_damage = { bash = 12 },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "419 mm",
         dispersion = 140,
         mod_locations = {
@@ -771,6 +784,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "406 mm",
         dispersion = 150,
         mod_locations = {
