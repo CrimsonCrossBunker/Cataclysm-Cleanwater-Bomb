@@ -330,8 +330,7 @@ ccb.content.define_item {
         },
     },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 7 } } },
-    gun = { clip_size = 7 },
-    gun = { chamber_capacity = 1 },
+    gun = { chamber_capacity = 1, clip_size = 7 },
 }
 
 ccb.content.define_item {
