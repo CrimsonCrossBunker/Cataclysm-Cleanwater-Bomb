@@ -573,7 +573,7 @@ void player_activity::do_turn( Character &you )
         // arrival. Resuming now would re-trigger the same fetch/route
         // cycle within the same frame.
         if( !you.has_destination() ) {
-            you.resume_backlog_activity();
+            ccb::domains::character::resume_backlog_activity( you );
         }
         // If whatever activity we were doing forced us to pick something up to
         // handle it, drop any overflow that may have caused

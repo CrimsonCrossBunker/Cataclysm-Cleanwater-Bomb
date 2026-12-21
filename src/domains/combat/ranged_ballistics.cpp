@@ -73,6 +73,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_movement_ops.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );
@@ -522,7 +523,7 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
 
     dispersion.add_range( ccb::domains::character::get_modifier( char_self,  character_modifier_ranged_dispersion_manip_mod ) );
 
-    if( char_self.is_driving() ) {
+    if( ccb::domains::character::is_driving( char_self ) ) {
         // get volume of gun (or for auxiliary gunmods the parent gun)
         const item *parent = char_self.has_item( obj ) ? char_self.find_parent( obj ) : nullptr;
         const int vol = ( parent ? parent->volume() : obj.volume() ) / 250_ml;
@@ -531,7 +532,7 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
         dispersion.add_range( std::max( vol - char_self.get_skill_level( skill_driving ), 1.0f ) * 20 );
     }
 
-    if( char_self.is_mounted() && char_self.get_steed_type() == steed_type::ANIMAL ) {
+    if( char_self.is_mounted() && ccb::domains::character::get_steed_type( char_self ) == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
         int mounted_penalty = std::max( 0,
                                         config.mounted_ranged_dispersion_penalty -
@@ -602,7 +603,8 @@ double ccb::domains::character::gun_value( const Character &char_self,  const it
 {
     // TODO: Mods
     // TODO: Allow using a specified type of ammo rather than default or current
-    if( !weap.type->gun || ammo <= 0 || !char_self.meets_requirements( weap ) ) {
+    if( !weap.type->gun || ammo <= 0 ||
+        !ccb::domains::character::meets_requirements( char_self, weap ) ) {
         return 0.0;
     }
 

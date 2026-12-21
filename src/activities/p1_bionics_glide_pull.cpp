@@ -214,7 +214,7 @@ bool perform_bionic_operation_midpoint( bionic_operation_guard &guard, Character
         if( std::optional<bionic *> bio = who.find_bionic_by_type( upbid ) ) {
             upbio_uid = ( *bio )->get_uid();
         }
-        who.perform_install( bid, upbio_uid, difficulty, result, skill,
+        ccb::domains::character::perform_install( who,  bid, upbio_uid, difficulty, result, skill,
                              installer_name, bid->canceled_mutations, actor_pos, source_item );
         return guard.is_expected();
     }

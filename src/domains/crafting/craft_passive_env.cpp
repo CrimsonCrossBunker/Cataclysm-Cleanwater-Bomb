@@ -74,6 +74,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_wakeup.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
@@ -352,7 +353,7 @@ void fire_step_complete_distraction( ccb::sim::WorldRuntime *rt, const std::stri
             if( !already_working && rt->mp_hooks() != nullptr ) {
                 rt->mp_hooks()->notify_craft_owner(
                     *rt, owner->getID().get_value(),
-                    owner->has_watch() || owner->has_alarm_clock() ? interrupt_msg : no_watch_msg,
+                    ccb::domains::character::has_watch( *owner ) || ccb::domains::character::has_alarm_clock( *owner ) ? interrupt_msg : no_watch_msg,
                     false );
             }
         }
@@ -364,7 +365,7 @@ void fire_step_complete_distraction( ccb::sim::WorldRuntime *rt, const std::stri
     if( activity_is_crafting && we_already_craft_it ) {
         return;
     }
-    if( !u.has_watch() && !u.has_alarm_clock() ) {
+    if( !ccb::domains::character::has_watch( u ) && !ccb::domains::character::has_alarm_clock( u ) ) {
         ccb::sim::messages::push( u.world(),  m_info, no_watch_msg );
         return;
     }

@@ -203,7 +203,7 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
                 REQUIRE( dummy.has_proficiency( proficiency_prof_safecracking ) );
             } else
             {
-                dummy.lose_proficiency( proficiency_prof_safecracking );
+                ccb::domains::character::lose_proficiency( dummy,  proficiency_prof_safecracking );
                 REQUIRE( !dummy.has_proficiency( proficiency_prof_safecracking ) );
             }
         };

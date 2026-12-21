@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "domains/character/char_health_ops.h"
 
 namespace ccb::legacy_frontends::menus::newcharacter_detail
 {
@@ -243,7 +244,7 @@ void character_creator_ui::setup_avatar()
         case CHARCREATOR_STATS:
             u.reset();
             u.reset_stats();
-            u.recalc_speed_bonus();
+            ccb::domains::character::recalc_speed_bonus( u );
             u.set_stored_kcal( u.get_healthy_kcal() );
             // Removes pollution of stats by modifications appearing inside reset_stats().
             // Is reset_stats() even necessary in this context?

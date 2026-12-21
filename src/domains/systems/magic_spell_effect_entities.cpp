@@ -77,6 +77,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/magic_spell_effect_internal.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 static const flag_id json_flag_FIT( "FIT" );
@@ -188,7 +189,7 @@ void spell_effect::recover_energy( const spell &sp, Creature &caster,
             you->mod_pain( -healing );
         }
     } else if( energy_source == "HEALTH" ) {
-        you->mod_livestyle( healing );
+        ccb::domains::character::mod_livestyle( *you,  healing );
     } else {
         debugmsg( "Invalid effect_str %s for spell %s", energy_source, sp.name() );
     }
@@ -615,7 +616,7 @@ void spell_effect::mutate( const spell &sp, Creature &caster, const tripoint_bub
             if( sp.has_flag( spell_flag::MUTATE_TRAIT ) ) {
                 guy->mutate_towards( trait_id( sp.effect_data() ) );
             } else {
-                guy->mutate_category( mutation_category_id( sp.effect_data() ) );
+                ccb::domains::character::mutate_category( *guy,  mutation_category_id( sp.effect_data() ) );
             }
         }
         sp.make_sound( potential_target, caster );

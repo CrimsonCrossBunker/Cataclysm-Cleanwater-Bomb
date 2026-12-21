@@ -244,8 +244,8 @@ std::optional<bool> activate_gun_or_weapon_bionic( const bionic_activation_ctx &
         return false;
     }
     if( ch.inventory_state().weapon.has_flag( flag_NO_UNWIELD ) ) {
-        if( ch.get_weapon_bionic_uid() ) {
-            if( std::optional<bionic *> bio_opt = ch.find_bionic_by_uid( ch.get_weapon_bionic_uid() ) ) {
+        if( ccb::domains::character::get_weapon_bionic_uid( ch ) ) {
+            if( std::optional<bionic *> bio_opt = ch.find_bionic_by_uid( ccb::domains::character::get_weapon_bionic_uid( ch ) ) ) {
                 const bool deactivated = ch.deactivate_bionic( **bio_opt, ctx.eff_only );
                 if( !ctx.lifetime || !ctx.char_ref ) {
                     return false;
@@ -267,7 +267,7 @@ std::optional<bool> activate_gun_or_weapon_bionic( const bionic_activation_ctx &
                 ( **current_activation ).powered = false;
                 return false;
             } else {
-                debugmsg( "Can't find currently activated weapon bionic with UID %d", ch.get_weapon_bionic_uid() );
+                debugmsg( "Can't find currently activated weapon bionic with UID %d", ccb::domains::character::get_weapon_bionic_uid( ch ) );
                 ch.body_state().weapon_bionic_uid = 0;
                 ch.set_wielded_item( item() );
                 ctx.refund_power();
@@ -373,7 +373,7 @@ std::optional<bool> activate_body_and_env_bionic( const bionic_activation_ctx &c
         ch.mod_moves( -100 );
     } else if( bio.id == bio_blood_anal ) {
         ctx.add_msg_activate( bio );
-        ch.conduct_blood_analysis();
+        ccb::domains::character::conduct_blood_analysis( ch );
     } else if( bio.id == bio_torsionratchet ) {
         ctx.add_msg_activate( bio );
         bool has_bionic_limbs = false;
@@ -682,7 +682,8 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             add_msg_if_player( m_info, _( "You don't have the power to activate your %s." ), initial_bio.info().name );
             return false;
         }
-        const bionic_fuels result = bionic_fuel_check( initial_bio, true );
+        const ccb::internal::bionics_split::bionic_fuels result =
+            ccb::internal::bionics_split::bionic_fuel_check( *this, initial_bio, true );
         if( !result.can_be_on ) {
             return false;
         }

@@ -4,6 +4,7 @@
 
 #include "domains/systems/try_parse_integer.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/character/char_health_ops.h"
 
 namespace debug_menu
 {
@@ -401,7 +402,7 @@ void apply_needs_menu_choice( Character &you, int choice, int vitamin_entry_base
                 const vitamin &vit = *std::next( vits.begin(), choice - vitamin_entry_base );
                 value = you.vitamin_get( vit.id );
                 if( query_int( value, true, _( "Set %s to?" ), vit.name() ) ) {
-                    you.vitamin_set( vit.id, value );
+                    ccb::domains::character::vitamin_set( you,  vit.id, value );
                 }
             }
             break;
@@ -433,7 +434,7 @@ void character_edit_needs_menu( Character &you )
     int vitamin_idx = 0;
     for( const vitamin &v : vits ) {
         smenu.addentry( vitamin_entry_base + vitamin_idx, true, 0, _( "%s: daily %d, overall %d" ),
-                        v.name(), you.get_daily_vitamin( v.id ), you.vitamin_get( v.id ) );
+                        v.name(), ccb::domains::character::get_daily_vitamin( you,  v.id ), you.vitamin_get( v.id ) );
         ++vitamin_idx;
     }
     smenu.query();
@@ -586,8 +587,8 @@ void character_edit_desc_menu( Character &you )
                         ccb::domains::character::get_save_id( get_avatar() ) );
     }
     smenu.addentry( 1, true, 'n', "%s: %s", _( "Current pre-Cataclysm name" ), you.identity().name );
-    smenu.addentry( 2, true, 'a', "%s: %d", _( "Current age" ), you.base_age() );
-    smenu.addentry( 3, true, 'h', "%s: %d", _( "Current height in cm" ), you.base_height() );
+    smenu.addentry( 2, true, 'a', "%s: %d", _( "Current age" ), ccb::domains::character::base_age( you ) );
+    smenu.addentry( 3, true, 'h', "%s: %d", _( "Current height in cm" ), ccb::domains::character::base_height( you ) );
     smenu.addentry( 4, true, 'b', "%s: %s", _( "Current blood type" ), current_bloodt );
     smenu.query();
     switch( smenu.ret ) {
@@ -612,7 +613,7 @@ void character_edit_desc_menu( Character &you )
         }
         break;
         case 2: {
-            int result = you.base_age();
+            int result = ccb::domains::character::base_age( you );
             if( query_int( result, true, _( "Enter age in years.  Minimum %d, maximum %d" ), CHARACTER_AGE_MIN,
                            CHARACTER_AGE_MAX ) && result > 0 ) {
                 ccb::domains::character::set_base_age( you,  clamp( result, CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
@@ -620,10 +621,10 @@ void character_edit_desc_menu( Character &you )
         }
         break;
         case 3: {
-            int result = you.base_height();
+            int result = ccb::domains::character::base_height( you );
             if( query_int( result, true, _( "Enter height in centimeters.  Minimum %d, maximum %d" ),
-                           Character::min_height(), Character::max_height() ) && result > 0 ) {
-                you.set_base_height( clamp( result, Character::min_height(), Character::max_height() ) );
+                           ccb::domains::character::min_height(), Character::max_height() ) && result > 0 ) {
+                ccb::domains::character::set_base_height( you,  clamp( result, ccb::domains::character::min_height(), Character::max_height() ) );
             }
         }
         break;

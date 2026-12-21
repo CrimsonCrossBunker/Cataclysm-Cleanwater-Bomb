@@ -307,7 +307,7 @@ bool Character::process_turn()
     if( !ccb::domains::character::suffer( *this ) ) {
         return false;
     }
-    recalc_speed_bonus();
+    ccb::domains::character::recalc_speed_bonus( *this );
     //
     if( !has_effect( effect_ridden ) ) {
         moves += get_speed();

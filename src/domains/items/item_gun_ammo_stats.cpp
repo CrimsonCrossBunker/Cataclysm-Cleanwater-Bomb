@@ -60,6 +60,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const ammotype ammo_bolt( "bolt" );
@@ -706,7 +707,7 @@ int ccb::domains::items::gun_range( const item &item_self,  const Character *p )
     if( p == nullptr ) {
         return ret;
     }
-    if( !p->meets_requirements( item_self ) ) {
+    if( !ccb::domains::character::meets_requirements( *p,  item_self ) ) {
         return 0;
     }
 

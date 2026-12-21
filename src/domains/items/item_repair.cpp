@@ -30,6 +30,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_crafting_ops.h"
 
 namespace item_repair
 {
@@ -166,7 +167,7 @@ item_location resolve_target( Character &who, map &here, const repair_target &se
     if( !veh || source.path.size() != 1 || source.path.front() <= 0 ||
         !ccb::domains::maps::inbounds( here, source.position ) || source.position.z() != selection.origin.z() ||
         veh->magic || std::abs( veh->velocity ) > 100 || who.body_state().controlling_vehicle ||
-        !who.has_morale_to_craft() || veh->get_owner() != selection.vehicle_owner ||
+        !ccb::domains::character::has_morale_to_craft( who ) || veh->get_owner() != selection.vehicle_owner ||
         ( veh->has_owner() && !veh->is_owned_by( who ) && !selection.allow_theft ) ||
         !vehicle_work_in_reach( who, here, *veh ) ) {
         return {};

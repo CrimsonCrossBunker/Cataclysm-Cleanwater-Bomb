@@ -100,6 +100,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 
 static const bionic_id fcl_bio_railgun( "fcl_bio_railgun" );
@@ -441,8 +442,8 @@ int ccb::domains::character::throw_range( const Character &char_self,  const ite
     std::optional<int> throw_assist = std::nullopt;
     if( char_self.is_mounted() ) {
         auto *mons = char_self.body_state().mounted_creature.get();
-        if( mons->mech_str_addition() != 0 ) {
-            throw_assist = mons->mech_str_addition();
+        if( ccb::domains::creatures::mech_str_addition( *mons ) != 0 ) {
+            throw_assist = ccb::domains::creatures::mech_str_addition( *mons );
         }
         str = throw_assist ? *throw_assist : str;
     }
@@ -572,7 +573,7 @@ bool ccb::domains::character::is_fcl_railgun_throw( const Character &char_self, 
         !ccb::domains::items::made_of_any( thrown,  ferric ) ) {
         return false;
     }
-    return !char_self.is_mounted() || char_self.body_state().mounted_creature->mech_str_addition() == 0;
+    return !char_self.is_mounted() || ccb::domains::creatures::mech_str_addition( *char_self.body_state().mounted_creature ) == 0;
 }
 
 float ccb::domains::character::throw_damage_multiplier( const Character &char_self,  const item &thrown )

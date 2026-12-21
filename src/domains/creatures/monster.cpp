@@ -8,6 +8,7 @@
 #include "domains/systems/options.h"
 #include "domains/game/world_ops.h"
 #include "domains/game/worldfactory.h"
+#include "domains/creatures/monster_ops.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_downed( "downed" );
@@ -77,26 +78,26 @@ std::string monster::name( unsigned int quantity ) const
 }
 
 // TODO: MATERIALS put description in materials.json?
-std::string monster::name_with_armor() const
+std::string ccb::domains::creatures::name_with_armor( const monster &mon )
 {
     std::string ret;
-    if( made_of( material_iflesh ) ) {
+    if( mon.made_of( material_iflesh ) ) {
         ret = _( "carapace" );
-    } else if( made_of( material_veggy ) ) {
+    } else if( mon.made_of( material_veggy ) ) {
         ret = _( "thick bark" );
-    } else if( made_of( material_bone ) ) {
+    } else if( mon.made_of( material_bone ) ) {
         ret = _( "exoskeleton" );
-    } else if( made_of( material_flesh ) || made_of( material_hflesh ) ) {
+    } else if( mon.made_of( material_flesh ) || mon.made_of( material_hflesh ) ) {
         ret = _( "thick hide" );
-    } else if( made_of( material_iron ) || made_of( material_steel ) ) {
+    } else if( mon.made_of( material_iron ) || mon.made_of( material_steel ) ) {
         ret = _( "armor plating" );
-    } else if( made_of( phase_id::LIQUID ) ) {
+    } else if( mon.made_of( phase_id::LIQUID ) ) {
         ret = _( "dense jelly mass" );
     } else {
         ret = _( "armor" );
     }
-    if( has_effect( effect_monster_armor ) && !inv.empty() ) {
-        for( const item &armor : inv ) {
+    if( mon.has_effect( effect_monster_armor ) && !mon.inv.empty() ) {
+        for( const item &armor : mon.inv ) {
             if( ccb::domains::items::is_pet_armor( armor,  true ) ) {
                 ret += string_format( _( "wearing %1$s" ), armor.tname( 1 ) );
                 break;
@@ -118,7 +119,7 @@ std::string monster::disp_name( bool possessive, bool capitalize_first ) const
 
 std::string monster::skin_name() const
 {
-    return name_with_armor();
+    return ccb::domains::creatures::name_with_armor( *this );
 }
 
 void monster::get_HP_Bar( nc_color &color, std::string &text ) const
@@ -273,7 +274,7 @@ void append_monster_status_description( const monster &mon, const map &here, Cha
     }
     tmp.emplace_back( difficulty_str );
 
-    std::string eff = mon.get_effect_status();
+    std::string eff = ccb::domains::creatures::get_effect_status( mon );
     if( !eff.empty() ) {
         tmp.emplace_back( string_format( _( "<stat>It is %s.</stat>" ), eff ) );
     }
@@ -513,7 +514,7 @@ nc_color monster::basic_symbol_color() const
 
 nc_color monster::symbol_color() const
 {
-    return color_with_effects();
+    return ccb::domains::creatures::color_with_effects( *this );
 }
 
 bool monster::is_symbol_highlighted() const
@@ -521,19 +522,19 @@ bool monster::is_symbol_highlighted() const
     return friendly != 0;
 }
 
-nc_color monster::color_with_effects() const
+nc_color ccb::domains::creatures::color_with_effects( const monster &mon )
 {
-    nc_color ret = type->color;
-    if( has_effect( effect_beartrap ) || has_effect( effect_stunned ) ||
-        has_effect( effect_psi_stunned ) || has_effect( effect_downed ) ||
-        has_effect( effect_tied ) ||
-        has_effect( effect_lightsnare ) || has_effect( effect_heavysnare ) ) {
+    nc_color ret = mon.type->color;
+    if( mon.has_effect( effect_beartrap ) || mon.has_effect( effect_stunned ) ||
+        mon.has_effect( effect_psi_stunned ) || mon.has_effect( effect_downed ) ||
+        mon.has_effect( effect_tied ) ||
+        mon.has_effect( effect_lightsnare ) || mon.has_effect( effect_heavysnare ) ) {
         ret = hilite( ret );
     }
-    if( has_effect( effect_pacified ) ) {
+    if( mon.has_effect( effect_pacified ) ) {
         ret = invert_color( ret );
     }
-    if( has_effect( effect_onfire ) ) {
+    if( mon.has_effect( effect_onfire ) ) {
         ret = red_background( ret );
     }
     return ret;
@@ -583,7 +584,7 @@ std::string_view monster::creature_bodytype() const
 
 void monster::bind_monster_as_ally( monster &victim ) const
 {
-    victim.make_ally( *this );
+    ccb::domains::creatures::make_ally( victim,  *this );
 }
 
 void Character::bind_monster_as_ally( monster &victim ) const

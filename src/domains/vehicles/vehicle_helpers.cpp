@@ -95,6 +95,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 namespace ccb::internal::vehicle_split
 {
@@ -347,7 +348,7 @@ double vehicle_jack_quality( map &here, const vehicle &veh )
 int available_vehicle_jack_quality( Character &who, map &here, vehicle &target )
 {
     const tripoint_bub_ms origin = who.pos_bub( here );
-    const int mech = who.is_mounted() ? who.body_state().mounted_creature->mech_str_addition() + 10 : 0;
+    const int mech = who.is_mounted() ? ccb::domains::creatures::mech_str_addition( *who.body_state().mounted_creature ) + 10 : 0;
     return std::max( { who.max_quality( qual_JACK ), mech,
                        map_selector( here, origin, pickup_range ).max_quality( qual_JACK ),
                        vehicle_selector( here, origin, 2, true, target ).max_quality( qual_JACK ) } );
@@ -503,7 +504,7 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
     }
     const bool appliance_removal = action == VEHICLE_REMOVE_APPLIANCE;
     const bool debug = who.has_trait( trait_DEBUG_HS );
-    if( !appliance_removal && ( !who.has_morale_to_craft() || who.fine_detail_vision_mod() > 4 ) ) {
+    if( !appliance_removal && ( !ccb::domains::character::has_morale_to_craft( who ) || who.fine_detail_vision_mod() > 4 ) ) {
         return std::nullopt;
     }
     requirement_data requirements;

@@ -2,6 +2,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
 static const species_id species_FERAL( "FERAL" );
@@ -260,7 +261,7 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
                 if( i.mission_id <= 0 ) {
                     placed->try_upgrade( false );
                 }
-                placed->initialize_weather_exposure();
+                ccb::domains::creatures::initialize_weather_exposure( *placed );
             } else if( i.mission_id > 0 ) {
                 ++unplaced;
             }

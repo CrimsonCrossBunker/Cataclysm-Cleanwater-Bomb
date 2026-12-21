@@ -108,6 +108,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 
 static const bionic_id bio_ods( "bio_ods" );
@@ -143,9 +144,9 @@ void Character::mod_free_dodges( int added )
     num_free_dodges += added;
 }
 
-int Character::get_dodges_left() const
+int ccb::domains::character::get_dodges_left( const Character &char_self )
 {
-    return body_state_.dodges_left;
+    return char_self.body_state().dodges_left;
 }
 
 void ccb::domains::character::set_dodges_left( Character &char_self,  int dodges )
@@ -175,7 +176,7 @@ void ccb::domains::character::mod_free_dodges_left( Character &char_self,  int m
 
 void ccb::domains::character::consume_dodge_attempts( Character &char_self )
 {
-    if( char_self.get_dodges_left() > 0 ) {
+    if( ccb::domains::character::get_dodges_left( char_self ) > 0 ) {
         ccb::domains::character::mod_dodges_left( char_self,  -1 );
     }
 }
@@ -184,7 +185,7 @@ ret_val<void> ccb::domains::character::can_try_dodge( const Character &char_self
 {
     //If we're asleep or busy we can't dodge
     if( char_self.in_sleep_state() || char_self.has_effect( effect_narcosis ) ||
-        char_self.has_effect( effect_winded ) || char_self.has_effect( effect_fearparalyze ) || char_self.is_driving() ||
+        char_self.has_effect( effect_winded ) || char_self.has_effect( effect_fearparalyze ) || ccb::domains::character::is_driving( char_self ) ||
         char_self.has_flag( json_flag_CANNOT_MOVE ) ) {
         add_msg_debug( debugmode::DF_MELEE, "Unable to dodge (sleeping, winded, or driving)" );
         return ret_val<void>::make_failure();
@@ -201,7 +202,7 @@ ret_val<void> ccb::domains::character::can_try_dodge( const Character &char_self
                                             _( "<npcname>'s stamina is too low to attempt to dodge." ) );
     }
     // Ensure no attempt to dodge without sources of extra dodges, eg martial arts
-    if( char_self.get_dodges_left() <= 0 && !ignore_dodges_left ) {
+    if( ccb::domains::character::get_dodges_left( char_self ) <= 0 && !ignore_dodges_left ) {
         add_msg_debug( debugmode::DF_MELEE, "No remaining dodge attempts" );
         return ret_val<void>::make_failure();
     }
@@ -289,7 +290,7 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
           &source->world()->current_map() : nullptr );
     if( source != nullptr && here != nullptr &&
         square_dist( pos_bub( *here ), source->pos_bub( *here ) ) == 1 ) {
-        matec_id tec = std::get<0>( pick_technique( *source, used_weapon(), false, true, false ) );
+        matec_id tec = std::get<0>( ccb::domains::character::pick_technique( *this,  *source, used_weapon(), false, true, false ) );
 
         if( tec != tec_none && !is_dead_state() ) {
             if( get_stamina() < get_stamina_max() / 3 ) {
@@ -405,7 +406,7 @@ std::map<damage_type_id, int> Character::smash_ability() const
     bonus += enchantment_cache->get_value_add( enchant_vals::mod::SMASH_BONUS );
     if( is_mounted() ) {
         auto *mon = body_state_.mounted_creature.get();
-        bonus += mon->mech_str_addition() + mon->type->melee_dice * mon->type->melee_sides;
+        bonus += ccb::domains::creatures::mech_str_addition( *mon ) + mon->type->melee_dice * mon->type->melee_sides;
     } else if( get_wielded_item() ) {
         for( const damage_unit &dam : ccb::domains::items::base_damage_melee( *(get_wielded_item()) ) ) {
             int damage = enchantment_cache->modify_melee_damage( dam.type, dam.amount );
@@ -456,7 +457,7 @@ void ccb::domains::character::passive_absorb_hit( const Character &char_self,  c
         du.amount -= bp->damage_resistance( du );
     }
     du.amount -= ccb::domains::character::bionic_armor_bonus( char_self,  bp, du.type ); //Check for passive armor bionics
-    du.amount -= char_self.mabuff_armor_bonus( du.type );
+    du.amount -= ccb::domains::character::mabuff_armor_bonus( char_self,  du.type );
     du.amount = std::max( 0.0f, du.amount );
 }
 

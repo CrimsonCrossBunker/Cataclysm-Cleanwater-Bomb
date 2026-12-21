@@ -102,6 +102,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 
 static const character_modifier_id
@@ -174,7 +175,7 @@ int ccb::domains::character::footstep_sound( const Character &char_self )
         return 0;
     }
 
-    double volume = char_self.is_stealthy() ? 3 : 6;
+    double volume = ccb::domains::character::is_stealthy( char_self ) ? 3 : 6;
     if( volume > 0 ) {
         volume *= char_self.current_movement_mode()->sound_mult();
         if( char_self.is_mounted() ) {
@@ -254,11 +255,11 @@ void ccb::domains::character::set_player_movement_mode( Character &char_self,  c
     }
     map &here = char_self.active_map();
 
-    if( char_self.can_switch_to( new_mode ) ) {
+    if( ccb::domains::character::can_switch_to( char_self,  new_mode ) ) {
         if( char_self.is_hauling() && new_mode->stop_hauling() ) {
             ccb::domains::character::stop_hauling( char_self );
         }
-        char_self.add_msg_if_player( new_mode->change_message( true, char_self.get_steed_type() ) );
+        char_self.add_msg_if_player( new_mode->change_message( true, ccb::domains::character::get_steed_type( char_self ) ) );
         char_self.body_state().move_mode = new_mode;
         // Enchantments based on move modes can stack inappropriately without a recalc here
         char_self.recalculate_enchantment_cache();
@@ -268,7 +269,7 @@ void ccb::domains::character::set_player_movement_mode( Character &char_self,  c
         here.set_seen_cache_dirty( char_self.posz() );
         char_self.body_state().recoil = MAX_RECOIL;
     } else {
-        char_self.add_msg_if_player( new_mode->change_message( false, char_self.get_steed_type() ) );
+        char_self.add_msg_if_player( new_mode->change_message( false, ccb::domains::character::get_steed_type( char_self ) ) );
     }
 }
 
@@ -298,36 +299,36 @@ bool ccb::domains::character::is_waiting_to_change_mode_mode( const Character &c
 
 void ccb::domains::character::set_desired_movement_mode( Character &char_self,  const move_mode_id &new_mode )
 {
-    if( char_self.can_switch_to( new_mode ) ) {
-        char_self.add_msg_if_player( new_mode->prepare_message( char_self.get_steed_type() ) );
+    if( ccb::domains::character::can_switch_to( char_self,  new_mode ) ) {
+        char_self.add_msg_if_player( new_mode->prepare_message( ccb::domains::character::get_steed_type( char_self ) ) );
         char_self.body_state().desired_move_mode = new_mode;
     } else {
-        char_self.add_msg_if_player( new_mode->change_message( false, char_self.get_steed_type() ) );
+        char_self.add_msg_if_player( new_mode->change_message( false, ccb::domains::character::get_steed_type( char_self ) ) );
     }
 }
 
-move_mode_id Character::get_desired_move_mode() const
+move_mode_id ccb::domains::character::get_desired_move_mode( const Character &char_self )
 {
-    return body_state_.desired_move_mode;
+    return char_self.body_state().desired_move_mode;
 }
 
-bool Character::can_switch_to( const move_mode_id &mode ) const
+bool ccb::domains::character::can_switch_to( const Character &char_self,  const move_mode_id &mode )
 {
-    if( get_steed_type() == steed_type::ANIMAL &&
+    if( ccb::domains::character::get_steed_type( char_self ) == steed_type::ANIMAL &&
         ( mode->type() == move_mode_type::PRONE || mode->type() == move_mode_type::CROUCHING ) ) {
         return false;
     }
     // Only running modes are restricted at the moment and only when its your legs doing the running
-    return get_steed_type() != steed_type::NONE || mode->type() != move_mode_type::RUNNING || ccb::domains::character::can_run( *this );
+    return ccb::domains::character::get_steed_type( char_self ) != steed_type::NONE || mode->type() != move_mode_type::RUNNING || ccb::domains::character::can_run( char_self );
 }
 
-int Character::move_mode_switch_cost( const move_mode_id &old_mode,
-                                      const move_mode_id &new_mode ) const
+int ccb::domains::character::move_mode_switch_cost( const Character &char_self,  const move_mode_id &old_mode,
+                                      const move_mode_id &new_mode )
 {
     const int standing_crouch_base_cost = 50;
     const int crouch_prone_base_cost = 100;
-    float weight_ratio = static_cast<float>( weight_carried().value() ) /
-                         static_cast<float>( weight_capacity().value() );
+    float weight_ratio = static_cast<float>( char_self.weight_carried().value() ) /
+                         static_cast<float>( char_self.weight_capacity().value() );
     int move_cost = 0;
     if( ( old_mode->type() == move_mode_type::PRONE && new_mode->type() == move_mode_type::WALKING ) ||
         ( old_mode->type() == move_mode_type::PRONE && new_mode->type() == move_mode_type::RUNNING ) ||
@@ -357,12 +358,12 @@ int Character::move_mode_switch_cost( const move_mode_id &old_mode,
     }
 
     // 50% less cost with deft
-    if( has_trait( trait_DEFT ) ) {
+    if( char_self.has_trait( trait_DEFT ) ) {
         move_cost /= 2;
     }
 
     // 50% more cost with clumsy
-    if( has_trait( trait_CLUMSY ) ) {
+    if( char_self.has_trait( trait_CLUMSY ) ) {
         move_cost *= 1.5;
     }
 
@@ -498,7 +499,7 @@ std::vector<run_cost_effect> ccb::domains::character::run_cost_effects( const Ch
                                char_self.pos_bub() ) && char_self.has_flag( json_flag_WATERWALKING );
 
     if( char_self.is_mounted() ) {
-        if( char_self.get_steed_type() != steed_type::MECH ) {
+        if( ccb::domains::character::get_steed_type( char_self ) != steed_type::MECH ) {
             mul_run_cost_effect( movecost, effects,
                                  1.0 / ccb::domains::character::get_modifier( char_self,
                                          character_modifier_move_mode_move_cost_mod ),
@@ -510,7 +511,7 @@ std::vector<run_cost_effect> ccb::domains::character::run_cost_effects( const Ch
                                                  config.minimum_move_cost_multiplier,
                                                  ( 1.0 + config.mounted_move_cost_penalty -
                                                    char_self.get_skill_level( skill_swimming ) * config.move_cost_skill_reduction ) *
-                                                 char_self.body_state().mounted_creature->pet_equipment_mounted_move_cost_multiplier() );
+                                                 ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( *char_self.body_state().mounted_creature ) );
             mul_run_cost_effect( movecost, effects, riding_multiplier, _( "Mounted movement" ) );
         }
         return effects;

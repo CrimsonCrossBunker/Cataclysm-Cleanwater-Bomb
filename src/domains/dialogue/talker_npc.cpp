@@ -313,7 +313,7 @@ int talker_npc_const::parse_mod( const std::string &attribute, const int factor 
     } else if( attribute == "MISSIONS" ) {
         modifier = me_npc->assigned_missions_value() / OWED_VAL;
     } else if( attribute == "NPC_INTIMIDATE" ) {
-        modifier = me_npc->intimidation();
+        modifier = ccb::domains::character::intimidation( *me_npc );
     } else if( attribute.find( "npc_has_trait" ) != std::string::npos ) {
         // shim/hack, reusing the syntax from EOCs
 
@@ -336,7 +336,7 @@ int talker_npc_const::trial_chance_mod( const std::string &trial_type ) const
         chance += - static_cast<int>( ccb::domains::character::persuade_skill( *(me_npc) ) * 0.5 ) +
                   opinion().trust * 2 + opinion().value;
     } else if( trial_type == "intimidate" ) {
-        chance += - me_npc->intimidation() + opinion().fear * 2 -
+        chance += - ccb::domains::character::intimidation( *me_npc ) + opinion().fear * 2 -
                   me_npc->personality.bravery * 2;
     }
     return chance;

@@ -239,7 +239,7 @@ TEST_CASE( "stage_e_p0_07_p0_08_clean_water_craft_and_unload_container",
         you.invalidate_crafting_inventory();
         REQUIRE( you.charges_of( itype_water_clean ) == 0 );
 
-        you.make_craft( recipe_id( "water_clean_using_water_purifier" ), 1 );
+        ccb::domains::character::make_craft( you,  recipe_id( "water_clean_using_water_purifier" ), 1 );
         REQUIRE( you.mind().activity.id() == ACT_CRAFT );
 
         int liquid_prompts = 0;
@@ -330,7 +330,7 @@ TEST_CASE( "stage_e_p0_06_nearby_book_recipe_and_batch_crafting",
     you.identify( cookbook );
     here.add_item( center, cookbook );
     you.invalidate_crafting_inventory();
-    REQUIRE_FALSE( you.get_learned_recipes().contains( &recipe_test_tallow.obj() ) );
+    REQUIRE_FALSE( ccb::domains::character::get_learned_recipes( you ).contains( &recipe_test_tallow.obj() ) );
 
     bool saw_book_recipe = false;
     const ccb::sim::ScopedInteractiveChoiceHandler handler(

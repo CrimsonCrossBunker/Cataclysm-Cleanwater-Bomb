@@ -42,7 +42,7 @@ static const bionic_id bio_cqb( "bio_cqb" );
 bool ma_requirements::buff_requirements_satisfied( const Character &u ) const
 {
     const auto having_buff = [&u]( const mabuff_id & buff_id ) {
-        return u.has_mabuff( buff_id );
+        return ccb::domains::character::has_mabuff( u,  buff_id );
     };
 
     if( std::any_of( forbid_buffs_any.begin(), forbid_buffs_any.end(), having_buff ) ) {

@@ -202,7 +202,7 @@ void ccb::domains::character::handle_contents_changed( Character &char_self,  co
 void Character::drop( item_location loc, const tripoint_bub_ms &where )
 {
     drop( { std::make_pair( loc, loc->count() ) }, where );
-    invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( *this );
 }
 
 void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,

@@ -55,6 +55,9 @@
 struct bionic;
 
 #include "domains/dialogue/talker_character_internal.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 map &talker_character_target_map( const Character &who )
 {
@@ -287,13 +290,13 @@ bool talker_character_const::has_trait( const trait_id &trait_to_check ) const
 int talker_character_const::get_total_in_category( const mutation_category_id &categ,
         mut_count_type count_type ) const
 {
-    return me_chr_const->get_total_in_category( categ, count_type );
+    return ccb::domains::character::get_total_in_category( *me_chr_const,  categ, count_type );
 }
 
 int talker_character_const::get_total_in_category_char_has( const mutation_category_id &categ,
         mut_count_type count_type ) const
 {
-    return me_chr_const->get_total_in_category_char_has( categ, count_type );
+    return ccb::domains::character::get_total_in_category_char_has( *me_chr_const,  categ, count_type );
 }
 
 bool talker_character_const::is_trait_purifiable( const trait_id &trait_to_check ) const
@@ -313,7 +316,7 @@ void talker_character::learn_recipe( const recipe_id &recipe_to_learn )
 
 void talker_character::forget_recipe( const recipe_id &recipe_to_forget )
 {
-    me_chr->forget_recipe( &*recipe_to_forget );
+    ccb::domains::character::forget_recipe( *me_chr,  &*recipe_to_forget );
 }
 
 bool talker_character_const::is_deaf() const
@@ -334,7 +337,7 @@ void talker_character::mutate( const int &highest_cat_chance, const bool &use_vi
 void talker_character::mutate_category( const mutation_category_id &mut_cat,
                                         const bool &use_vitamins, const bool &true_random )
 {
-    me_chr->mutate_category( mut_cat, use_vitamins, true_random );
+    ccb::domains::character::mutate_category( *me_chr,  mut_cat, use_vitamins, true_random );
 }
 
 void talker_character::mutate_towards( const trait_id &trait, const mutation_category_id &mut_cat,
@@ -412,7 +415,7 @@ int talker_character_const::num_bionics() const
 
 bool talker_character_const::has_max_power() const
 {
-    return me_chr_const->has_max_power();
+    return ccb::domains::character::has_max_power( *me_chr_const );
 }
 
 void talker_character::set_power_cur( units::energy value )

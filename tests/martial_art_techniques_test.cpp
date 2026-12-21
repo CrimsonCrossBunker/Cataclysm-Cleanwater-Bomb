@@ -381,7 +381,7 @@ TEST_CASE( "martial_art_tech_effect_conditions", "[martial_arts][tech_effect]" )
         damage_instance damage;
         int move_cost = 100;
         item_location weapon;
-        dude.perform_technique( technique, target, damage, move_cost, weapon );
+        ccb::domains::character::perform_technique( dude,  technique, target, damage, move_cost, weapon );
     };
 
     SECTION( "an effect without a condition still applies" ) {

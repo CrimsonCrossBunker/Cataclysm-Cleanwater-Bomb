@@ -518,7 +518,7 @@ void advanced_inventory::redraw_sidebar()
     right_print( head, 0, +3, c_white, string_format(
                      _( "< [<color_yellow>%s</color>] keybindings >" ),
                      ctxt.get_desc( "HELP_KEYBINDINGS" ) ) );
-    if( get_player_character().has_watch() ) {
+    if( ccb::domains::character::has_watch( get_player_character() ) ) {
         const std::string time = to_string_time_of_day( calendar::turn );
         mvwprintz( head, point( 2, 0 ), c_white, time );
     }

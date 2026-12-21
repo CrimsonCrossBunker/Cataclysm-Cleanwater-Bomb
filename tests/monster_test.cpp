@@ -77,6 +77,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 using move_statistics = statistics<int>;
 
@@ -781,24 +782,24 @@ TEST_CASE( "pet_equipment_slots_bridge_legacy_and_nested_equipment",
     CHECK( stirrups.type->pet_equipment->melee_hit_multiplier == Approx( 1.1 ) );
     CHECK( stirrups.type->pet_equipment->fear_multiplier == Approx( 1.0 ) );
 
-    REQUIRE_FALSE( horse.pet_slot_available( stirrup_slot ) );
-    REQUIRE( horse.equip_pet_equipment( saddle_slot, item( itype_horse_tack ) ) );
+    REQUIRE_FALSE( ccb::domains::creatures::pet_slot_available( horse,  stirrup_slot ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  saddle_slot, item( itype_horse_tack ) ) );
     CHECK( horse.tack_item );
     CHECK( horse.has_effect( effect_monster_saddled ) );
-    CHECK( horse.pet_equipment_mount_threshold_delta() == -1 );
-    CHECK( horse.pet_slot_available( stirrup_slot ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mount_threshold_delta( horse ) == -1 );
+    CHECK( ccb::domains::creatures::pet_slot_available( horse,  stirrup_slot ) );
 
-    REQUIRE( horse.equip_pet_equipment( stirrup_slot, item( itype_horse_stirrups ) ) );
-    CHECK( horse.pet_equipment_melee_hit_multiplier() == Approx( 1.1 ) );
-    CHECK_FALSE( horse.remove_pet_equipment( saddle_slot ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  stirrup_slot, item( itype_horse_stirrups ) ) );
+    CHECK( ccb::domains::creatures::pet_equipment_melee_hit_multiplier( horse ) == Approx( 1.1 ) );
+    CHECK_FALSE( ccb::domains::creatures::remove_pet_equipment( horse,  saddle_slot ) );
 
-    REQUIRE( horse.equip_pet_equipment( saddlebag_slot, item( itype_saddlebag ) ) );
-    CHECK( horse.get_pet_storage() != nullptr );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  saddlebag_slot, item( itype_saddlebag ) ) );
+    CHECK( ccb::domains::creatures::get_pet_storage( horse ) != nullptr );
     CHECK( horse.has_effect( effect_has_bag ) );
 
-    REQUIRE( horse.remove_pet_equipment( stirrup_slot ) );
-    REQUIRE( horse.remove_pet_equipment( saddlebag_slot ) );
-    REQUIRE( horse.remove_pet_equipment( saddle_slot ) );
+    REQUIRE( ccb::domains::creatures::remove_pet_equipment( horse,  stirrup_slot ) );
+    REQUIRE( ccb::domains::creatures::remove_pet_equipment( horse,  saddlebag_slot ) );
+    REQUIRE( ccb::domains::creatures::remove_pet_equipment( horse,  saddle_slot ) );
     CHECK_FALSE( horse.tack_item );
     CHECK_FALSE( horse.has_effect( effect_monster_saddled ) );
 }
@@ -826,34 +827,34 @@ TEST_CASE( "horse_bridle_and_horseshoes_use_independent_equipment_slots",
         { qual_HAMMER, 1 }, { qual_PRYING_NAIL, 1 }
     };
     CHECK( horseshoes.type->pet_equipment->install_qualities == expected_qualities );
-    CHECK( horse.pet_equipment_mount_threshold_delta() == 0 );
-    CHECK( horse.pet_equipment_spook_multiplier() == Approx( 1.0 ) );
-    CHECK( horse.pet_equipment_mounted_move_cost_multiplier() == Approx( 1.0 ) );
-    REQUIRE( horse.equip_pet_equipment( bridle_slot, bridle ) );
-    CHECK( horse.pet_equipment_mount_threshold_delta() == 0 );
-    CHECK( horse.pet_equipment_spook_multiplier() == Approx( 0.75 ) );
-    CHECK( horse.pet_equipment_fear_multiplier() == Approx( 0.75 ) );
-    REQUIRE( horse.equip_pet_equipment( horseshoes_slot, horseshoes ) );
-    CHECK( horse.pet_equipment_mounted_move_cost_multiplier() == Approx( 0.9 ) );
-    CHECK( horse.get_pet_equipment( bridle_slot ) != nullptr );
-    CHECK( horse.get_pet_equipment( horseshoes_slot ) != nullptr );
+    CHECK( ccb::domains::creatures::pet_equipment_mount_threshold_delta( horse ) == 0 );
+    CHECK( ccb::domains::creatures::pet_equipment_spook_multiplier( horse ) == Approx( 1.0 ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( horse ) == Approx( 1.0 ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  bridle_slot, bridle ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mount_threshold_delta( horse ) == 0 );
+    CHECK( ccb::domains::creatures::pet_equipment_spook_multiplier( horse ) == Approx( 0.75 ) );
+    CHECK( ccb::domains::creatures::pet_equipment_fear_multiplier( horse ) == Approx( 0.75 ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  horseshoes_slot, horseshoes ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( horse ) == Approx( 0.9 ) );
+    CHECK( ccb::domains::creatures::get_pet_equipment( horse,  bridle_slot ) != nullptr );
+    CHECK( ccb::domains::creatures::get_pet_equipment( horse,  horseshoes_slot ) != nullptr );
 
     monster loaded;
     deserialize_wrapper( [&loaded]( const JsonValue & value ) {
         loaded.deserialize( value.get_object() );
     }, serialize( horse ) );
-    REQUIRE( loaded.get_pet_equipment( bridle_slot ) != nullptr );
-    REQUIRE( loaded.get_pet_equipment( horseshoes_slot ) != nullptr );
-    CHECK( loaded.pet_equipment_fear_multiplier() == Approx( 0.75 ) );
-    CHECK( loaded.pet_equipment_spook_multiplier() == Approx( 0.75 ) );
-    CHECK( loaded.pet_equipment_mounted_move_cost_multiplier() == Approx( 0.9 ) );
+    REQUIRE( ccb::domains::creatures::get_pet_equipment( loaded,  bridle_slot ) != nullptr );
+    REQUIRE( ccb::domains::creatures::get_pet_equipment( loaded,  horseshoes_slot ) != nullptr );
+    CHECK( ccb::domains::creatures::pet_equipment_fear_multiplier( loaded ) == Approx( 0.75 ) );
+    CHECK( ccb::domains::creatures::pet_equipment_spook_multiplier( loaded ) == Approx( 0.75 ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( loaded ) == Approx( 0.9 ) );
 
-    REQUIRE( horse.remove_pet_equipment( bridle_slot ) );
-    CHECK( horse.pet_equipment_mount_threshold_delta() == 0 );
-    CHECK( horse.pet_equipment_fear_multiplier() == Approx( 1.0 ) );
-    CHECK( horse.pet_equipment_spook_multiplier() == Approx( 1.0 ) );
-    REQUIRE( horse.remove_pet_equipment( horseshoes_slot ) );
-    CHECK( horse.pet_equipment_mounted_move_cost_multiplier() == Approx( 1.0 ) );
+    REQUIRE( ccb::domains::creatures::remove_pet_equipment( horse,  bridle_slot ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mount_threshold_delta( horse ) == 0 );
+    CHECK( ccb::domains::creatures::pet_equipment_fear_multiplier( horse ) == Approx( 1.0 ) );
+    CHECK( ccb::domains::creatures::pet_equipment_spook_multiplier( horse ) == Approx( 1.0 ) );
+    REQUIRE( ccb::domains::creatures::remove_pet_equipment( horse,  horseshoes_slot ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( horse ) == Approx( 1.0 ) );
 }
 
 TEST_CASE( "mounted_equipment_slots_only_accept_declared_equipment",
@@ -876,7 +877,7 @@ TEST_CASE( "mounted_equipment_slots_only_accept_declared_equipment",
 
     for( const auto &[slot, item_type] : equipment ) {
         INFO( "slot: " << slot.str() );
-        CHECK_FALSE( horse.equip_pet_equipment( slot, unrelated ) );
+        CHECK_FALSE( ccb::domains::creatures::equip_pet_equipment( horse,  slot, unrelated ) );
 
         const item matching( item_type );
         REQUIRE( matching.type->pet_equipment );
@@ -951,7 +952,7 @@ TEST_CASE( "unrestorable_pet_equipment_survives_loading", "[monster][pet_equipme
         slot = pet_slot_removed_pet_slot;
     }
     SECTION( "missing_parent_equipment" ) {
-        REQUIRE_FALSE( original.pet_slot_available( slot ) );
+        REQUIRE_FALSE( ccb::domains::creatures::pet_slot_available( original,  slot ) );
     }
     original.custom_pet_equipment[slot] = cata::make_value<item>( bag );
 
@@ -980,37 +981,37 @@ TEST_CASE( "unrestorable_pet_equipment_survives_loading", "[monster][pet_equipme
 TEST_CASE( "pet_cargo_uses_all_equipped_storage", "[monster][pet_equipment]" )
 {
     monster horse( mon_horse );
-    REQUIRE( horse.equip_pet_equipment( pet_slot_saddle, item( itype_horse_tack ) ) );
-    REQUIRE( horse.equip_pet_equipment( pet_slot_saddlebag, item( itype_saddlebag ) ) );
-    REQUIRE( horse.equip_pet_equipment( pet_slot_storage, item( itype_backpack ) ) );
-    REQUIRE( horse.get_pet_storages().size() == 2 );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_saddle, item( itype_horse_tack ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_saddlebag, item( itype_saddlebag ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_storage, item( itype_backpack ) ) );
+    REQUIRE( ccb::domains::creatures::get_pet_storages( horse ).size() == 2 );
 
-    item *backpack = horse.get_pet_equipment( pet_slot_storage );
-    item *saddlebags = horse.get_pet_equipment( pet_slot_saddlebag );
+    item *backpack = ccb::domains::creatures::get_pet_equipment( horse,  pet_slot_storage );
+    item *saddlebags = ccb::domains::creatures::get_pet_equipment( horse,  pet_slot_saddlebag );
     const item cargo( itype_rock );
-    REQUIRE( horse.find_pet_storage( cargo ) == backpack );
+    REQUIRE( ccb::domains::creatures::find_pet_storage( horse,  cargo ) == backpack );
     int stored = 0;
     while( ccb::domains::items::can_contain_directly( *(backpack),  cargo ).success() ) {
         REQUIRE( ++stored < 200 );
         REQUIRE( backpack->put_in( cargo, pocket_type::CONTAINER ).success() );
     }
     REQUIRE( stored > 0 );
-    REQUIRE( horse.find_pet_storage( cargo ) == saddlebags );
+    REQUIRE( ccb::domains::creatures::find_pet_storage( horse,  cargo ) == saddlebags );
     REQUIRE( saddlebags->put_in( cargo, pocket_type::CONTAINER ).success() );
 
     monster loaded;
     deserialize_wrapper( [&loaded]( const JsonValue & value ) {
         loaded.deserialize( value.get_object() );
     }, serialize( horse ) );
-    REQUIRE( loaded.get_pet_storages().size() == 2 );
+    REQUIRE( ccb::domains::creatures::get_pet_storages( loaded ).size() == 2 );
     int loaded_items = 0;
-    for( const item *storage : loaded.get_pet_storages() ) {
+    for( const item *storage : ccb::domains::creatures::get_pet_storages( loaded ) ) {
         for( const item *stored_item : storage->all_items_top( pocket_type::CONTAINER ) ) {
             loaded_items += stored_item->count();
         }
     }
     CHECK( loaded_items == stored + 1 );
-    CHECK( loaded.find_pet_storage( cargo ) == loaded.get_pet_equipment( pet_slot_saddlebag ) );
+    CHECK( ccb::domains::creatures::find_pet_storage( loaded,  cargo ) == ccb::domains::creatures::get_pet_equipment( loaded,  pet_slot_saddlebag ) );
 }
 
 TEST_CASE( "athletics_reduces_mounted_movement_cost", "[monster][mount][riding]" )
@@ -1073,7 +1074,7 @@ TEST_CASE( "athletics_and_bridle_reduce_mount_spook_chance",
            Approx( untamed_refusal_chance * get_riding_config().tamed_mount_fear_multiplier ) );
     horse.friendly = -1;
 
-    REQUIRE( horse.equip_pet_equipment( pet_slot_bridle,
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_bridle,
                                         item( itype_horse_bridle ) ) );
     const double bridled_chance = ccb::domains::character::mount_spook_chance( player,  threat );
     const double bridled_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,  threat );
@@ -1103,12 +1104,12 @@ TEST_CASE( "horseshoes_reduce_mounted_movement_cost", "[monster][mount][pet_equi
     ccb::domains::character::mount_creature( player,  horse );
     const int bare_cost = ccb::domains::character::run_cost( player,  100, false );
 
-    REQUIRE( horse.equip_pet_equipment( pet_slot_horseshoes,
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_horseshoes,
                                         item( itype_fitted_horseshoes ) ) );
     const int shod_cost = ccb::domains::character::run_cost( player,  100, false );
     CHECK( shod_cost < bare_cost );
 
-    REQUIRE( horse.remove_pet_equipment( pet_slot_horseshoes ) );
+    REQUIRE( ccb::domains::creatures::remove_pet_equipment( horse,  pet_slot_horseshoes ) );
     CHECK( ccb::domains::character::run_cost( player,  100, false ) == bare_cost );
     ccb::domains::character::forced_dismount( player );
 }

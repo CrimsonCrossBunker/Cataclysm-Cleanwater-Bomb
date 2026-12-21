@@ -13,6 +13,7 @@
 
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -37,7 +38,7 @@ void spawn_multi_upgrade_pack( monster &self, map &here,
                 monster *spawned = ccb::domains::game::place_critter_at( *rt, mgr.id, spawn_pos );
                 if( spawned ) {
                     spawned->friendly = self.friendly;
-                    spawned->inherit_weather_exposure( self );
+                    ccb::domains::creatures::inherit_weather_exposure( *spawned,  self );
                 }
             }
         }
@@ -339,7 +340,7 @@ void monster::change_type( const mtype_id &id, bool simulate )
     reproduces = type->reproduces;
     biosignatures = type->biosignatures;
     aggro_character = type->aggro_character;
-    refresh_weather_exposure_if_initialized();
+    ccb::domains::creatures::refresh_weather_exposure_if_initialized( *this );
 }
 
 bool monster::can_upgrade() const
@@ -659,7 +660,7 @@ void monster::on_load()
     };
 
     try_upgrade( false );
-    initialize_weather_exposure();
+    ccb::domains::creatures::initialize_weather_exposure( *this );
     try_reproduce();
     try_biosignature();
 

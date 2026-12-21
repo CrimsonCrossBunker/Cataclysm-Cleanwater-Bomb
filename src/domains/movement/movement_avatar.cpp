@@ -224,7 +224,7 @@ void update_avatar_facing_and_exertion( Character &you, const tripoint_bub_ms &y
         ccb::domains::character::set_activity_level( you,  you.enchantment_cache->modify_value(
                     enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER,
                     you.current_movement_mode()->exertion_level() ) );
-    } else if( you.get_steed_type() == steed_type::ANIMAL ) {
+    } else if( ccb::domains::character::get_steed_type( you ) == steed_type::ANIMAL ) {
         ccb::domains::character::set_activity_level( you,  you.enchantment_cache->modify_value(
                     enchant_vals::mod::MOVEMENT_EXERTION_MODIFIER,
                     you.current_movement_mode()->exertion_level_animal_riding() ) );

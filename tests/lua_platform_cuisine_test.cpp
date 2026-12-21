@@ -64,6 +64,7 @@
 #include "domains/systems/scenario.h"
 #include "domains/systems/shop_cons_rate.h"
 #include "domains/map/trap.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -505,7 +506,7 @@ ccb.content.add(ccb.content.Enchantment {
     restoring_npc.set_pain( 12 );
     CHECK( strength_bonus() == 11 );
     CHECK( bonus( enchant_vals::mod::PERCEPTION ) == -2 );
-    restoring_npc.set_proficiency_practiced_time( proficiency_id( "prof_test" ), 43200 );
+    ccb::domains::character::set_proficiency_practiced_time( restoring_npc,  proficiency_id( "prof_test" ), 43200 );
     restoring_npc.progression().magic->set_spell_level( spell_id( "test_eoc_spell" ), 4, &restoring_npc );
     // The native maximum requires membership in the school. The sum and
     // individual spell level still count a spell learned without that trait.

@@ -51,6 +51,7 @@ extern "C" {
 #include "domains/systems/type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 
 namespace cata::lua_platform::npc_services_detail
@@ -98,7 +99,7 @@ bool rollback_new_assigned_mission( mission *entry, Character &owner )
         return false;
     }
     const int uid = entry->get_id();
-    owner.remove_active_mission( *entry );
+    ccb::domains::character::remove_active_mission( owner,  *entry );
     const ccb::sim::WorldRuntime *const world = owner.world();
     return world != nullptr && world->missions() != nullptr &&
            world->missions()->find( uid, true ) == nullptr;

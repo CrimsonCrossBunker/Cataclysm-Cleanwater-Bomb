@@ -80,6 +80,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/character/char_bionics_ops.h"
 
 
 static const efftype_id effect_incorporeal( "incorporeal" );
@@ -129,13 +130,13 @@ item Character::remove_weapon()
 
 
 
-ret_val<void> Character::can_unwield( const item &it ) const
+ret_val<void> ccb::domains::character::can_unwield( const Character &char_self,  const item &it )
 {
     if( it.has_flag( flag_NO_UNWIELD ) ) {
         // check if "it" is currently wielded fake bionic weapon that can be deactivated
-        std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() );
-        if( !is_wielding( it ) || it.ethereal || !bio_opt ||
-            !can_deactivate_bionic( **bio_opt ).success() ) {
+        std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid( ccb::domains::character::get_weapon_bionic_uid( char_self ) );
+        if( !char_self.is_wielding( it ) || it.ethereal || !bio_opt ||
+            !ccb::domains::character::can_deactivate_bionic( char_self, **bio_opt ).success() ) {
             return ret_val<void>::make_failure( _( "You can't unwield your %s." ), it.tname() );
         }
     }
@@ -143,9 +144,9 @@ ret_val<void> Character::can_unwield( const item &it ) const
     return ret_val<void>::make_success();
 }
 
-void Character::invalidate_inventory_validity_cache()
+void ccb::domains::character::invalidate_inventory_validity_cache( Character &char_self )
 {
-    inventory_.cache_inventory_is_valid = false;
+    char_self.inventory_state().cache_inventory_is_valid = false;
 }
 bool Character::is_wielding( const item &target ) const
 {
@@ -260,7 +261,7 @@ ret_val<void> Character::can_wield( const item &it ) const
                    _( "You can't wield this.  It looks like it has to be attached to a bionic." ) );
     }
 
-    if( is_armed() && !can_unwield( inventory_.weapon ).success() ) {
+    if( is_armed() && !ccb::domains::character::can_unwield( *this,  inventory_.weapon ).success() ) {
         return ret_val<void>::make_failure( _( "The %1$s prevents you from wielding the %2$s." ),
                                             ccb::domains::character::weapname( *this ), it.tname() );
     }
@@ -320,12 +321,12 @@ bool ccb::domains::character::unwield( Character &char_self )
         return true;
     }
 
-    if( !char_self.can_unwield( char_self.inventory_state().weapon ).success() ) {
+    if( !ccb::domains::character::can_unwield( char_self,  char_self.inventory_state().weapon ).success() ) {
         return false;
     }
     // currently the only way to unwield NO_UNWIELD weapon is if it's a bionic that can be deactivated
     if( char_self.inventory_state().weapon.has_flag( flag_NO_UNWIELD ) ) {
-        std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid( char_self.get_weapon_bionic_uid() );
+        std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid( ccb::domains::character::get_weapon_bionic_uid( char_self ) );
         if( !bio_opt || !char_self.deactivate_bionic( **bio_opt ) ) {
             return false;
         }
@@ -399,14 +400,14 @@ bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::
 {
     const character_action_guard lifetime( char_self );
     ccb::domains::items::bind_item_world( it, char_self.world() );
-    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( char_self );
     ccb::domains::character::invalidate_leak_level_cache( char_self );
 
     item_location wielded = char_self.get_wielded_item();
 
     if( char_self.has_wield_conflicts( it ) ) {
         const bool is_unwielding = char_self.is_wielding( it );
-        const auto ret = char_self.can_unwield( it );
+        const auto ret = ccb::domains::character::can_unwield( char_self,  it );
 
         if( !ret.success() ) {
             char_self.add_msg_if_player( m_info, "%s", ret.c_str() );

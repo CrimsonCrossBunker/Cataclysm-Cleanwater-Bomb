@@ -331,9 +331,9 @@ class gunmod_inventory_preset : public inventory_selector_preset
                 return ret.str();
             }
 
-            if( !you.meets_requirements( gunmod, *loc ) ) {
+            if( !ccb::domains::character::meets_requirements( you,  gunmod, *loc ) ) {
                 return string_format( _( "requires at least %s" ),
-                                      you.enumerate_unmet_requirements( gunmod, *loc ) );
+                                      ccb::domains::character::enumerate_unmet_requirements( you,  gunmod, *loc ) );
             }
 
             if( get_odds( loc ).first <= 0 ) {
@@ -380,7 +380,7 @@ class gunmod_remove_inventory_preset : public inventory_selector_preset
     public:
         gunmod_remove_inventory_preset( const Character &you, const item &gun ) : you( you ), gun( gun ) {
             append_cell( [this]( const item_location & loc ) {
-                if( !this->you.meets_requirements( *loc.get_item(), this->gun ) ) {
+                if( !ccb::domains::character::meets_requirements( this->you,  *loc.get_item(), this->gun ) ) {
                     return string_format( "<color_yellow>%s</color>", _( "you lack the skills to reinstall" ) );
                 }
 
@@ -492,7 +492,7 @@ item_location game_menus::inv::ereader_to_use( Character &you )
 std::string game_menus::inv::read_chapter_time( const Character &you, const item &book,
         const Character &reader )
 {
-    const time_duration reading_work = you.time_to_read( book, reader );
+    const time_duration reading_work = ccb::domains::character::time_to_read( you,  book, reader );
     const time_duration normal_work = book.type->book->time * ccb::domains::character::read_speed( reader ) / 100;
     // ACT_READ consumes the activity owner's moves, even when someone else reads aloud.
     const time_duration estimate = time_duration::from_turns( divide_round_up(

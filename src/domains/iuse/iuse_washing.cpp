@@ -104,6 +104,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -362,7 +363,7 @@ int iuse::towel_common( Character *p, item *it, bool )
 
         // dry off from being wet
     } else if( p->has_atleast_one_wet_part() ) {
-        p->rem_morale( morale_wet );
+        ccb::domains::character::rem_morale( *p,  morale_wet );
         p->set_all_parts_wetness( 0 );
         p->add_msg_if_player( _( "You use the %s to dry off, saturating it with water!" ),
                               name );

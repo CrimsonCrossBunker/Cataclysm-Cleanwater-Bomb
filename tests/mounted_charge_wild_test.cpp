@@ -43,6 +43,7 @@
 #include "player_helpers.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const efftype_id effect_downed( "downed" );
 static const efftype_id effect_stunned( "stunned" );
@@ -119,7 +120,7 @@ TEST_CASE( "wild_charge_is_available_without_a_weapon_but_requires_trotting",
     CHECK_FALSE( avatar_action::mounted_charge_available( player, true ) );
     player.set_movement_mode( move_mode_run );
     CHECK( avatar_action::mounted_charge_available( player, true ) );
-    while( horse.get_load_weight() <= horse.weight_capacity() ) {
+    while( ccb::domains::creatures::get_load_weight( horse ) <= horse.weight_capacity() ) {
         horse.add_item( item( itype_anvil ) );
     }
     CHECK_FALSE( avatar_action::mounted_charge_available( player, true ) );

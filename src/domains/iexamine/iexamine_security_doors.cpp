@@ -103,6 +103,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/game/game_types.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 namespace
 {
@@ -425,7 +426,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
         return;
     }
 
-    if( you.get_working_arm_count() < 1 ) {
+    if( ccb::domains::character::get_working_arm_count( you ) < 1 ) {
         ccb::sim::messages::push( you.world(),  m_info,
                                   _( "You can't climb because your arms are too damaged or encumbered." ) );
         return;

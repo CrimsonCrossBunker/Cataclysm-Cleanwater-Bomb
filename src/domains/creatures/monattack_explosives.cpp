@@ -5,6 +5,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
 
 namespace
 {
@@ -306,7 +307,7 @@ static int grenade_helper( monster *const z, Creature *const target, const int d
     const tripoint_bub_ms where{ empty_neighbors.first[get_random_index( empty_neighbor_count, z->world() )] };
 
     if( monster *const hack = ccb::domains::game::place_critter_at( *rt, *mon_type, where ) ) {
-        hack->make_ally( *z );
+        ccb::domains::creatures::make_ally( *hack,  *z );
     }
     return 1;
 }

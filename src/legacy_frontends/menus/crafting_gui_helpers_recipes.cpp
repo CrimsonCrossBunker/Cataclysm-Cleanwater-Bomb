@@ -124,7 +124,7 @@ static void apply_prefixed_recipe_filter(
     }
     if( prefix == 'm' ) {
         // get_learned_recipes lists NO nested_recipes
-        const recipe_subset &learned = crafter.get_learned_recipes();
+        const recipe_subset &learned = ccb::domains::character::get_learned_recipes( crafter );
         recipe_subset temp_subset;
         if( query_is_yes( qry_filter_str ) ) {
             temp_subset = available_recipes.intersection( learned );

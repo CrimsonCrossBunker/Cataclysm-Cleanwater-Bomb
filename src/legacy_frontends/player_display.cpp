@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/player_display_internal.h"
+#include "domains/character/char_mutations_ops.h"
 
 using namespace ccb::legacy_frontends::menus::player_display_detail;
 
@@ -351,7 +352,7 @@ std::string build_disp_race_string( const Character &you, const std::string &cus
     if( !custom_profession.empty() || !you.crossed_threshold() ) {
         return std::string();
     }
-    for( const trait_and_var &mut : you.get_mutations_variants() ) {
+    for( const trait_and_var &mut : ccb::domains::character::get_mutations_variants( you ) ) {
         if( mut.trait->threshold ) {
             return mut.name();
         }
@@ -653,7 +654,7 @@ void Character::disp_info( bool customize_character )
     const unsigned int proficiency_win_size_y_max = 1 +
             ccb::domains::character::display_proficiencies( *this ).size();
 
-    std::vector<trait_and_var> traitslist = get_mutations_variants( false );
+    std::vector<trait_and_var> traitslist = ccb::domains::character::get_mutations_variants( *this,  false );
     std::sort( traitslist.begin(), traitslist.end(), trait_var_display_sort );
     const unsigned int trait_win_size_y_max = 1 + traitslist.size();
 

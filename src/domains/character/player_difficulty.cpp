@@ -122,7 +122,7 @@ void player_difficulty::reset_npc( Character &dummy )
     dummy.set_speed_bonus( 0 );
     dummy.set_sleep_deprivation( 0 );
     for( const proficiency_id &prof : ccb::domains::character::known_proficiencies( dummy ) ) {
-        dummy.lose_proficiency( prof, true );
+        ccb::domains::character::lose_proficiency( dummy,  prof, true );
     }
     ccb::domains::character::add_default_background( dummy );
     ccb::domains::character::set_proficiencies_from_hobbies( dummy );
@@ -469,7 +469,7 @@ int player_difficulty::calc_social_value( const Character &u, const npc &compare
 {
     // weighting skill and underlying values equally
 
-    int social = std::max( u.intimidation(), ccb::domains::character::persuade_skill( u ) );
+    int social = std::max( ccb::domains::character::intimidation( u ), ccb::domains::character::persuade_skill( u ) );
     int lying = ccb::domains::character::lie_skill( u );
 
     npc_opinion npc_opinion = compare.get_opinion_values( u );

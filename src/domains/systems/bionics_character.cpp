@@ -469,7 +469,7 @@ void Character::remove_bionic( const bionic &bio )
     }
 
     for( const proficiency_id &lost : removed_bionic.id->proficiencies ) {
-        lose_proficiency( lost );
+        ccb::domains::character::lose_proficiency( *this,  lost );
         if( !character_reference ) {
             return;
         }

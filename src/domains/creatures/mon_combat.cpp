@@ -7,6 +7,9 @@
 #include "domains/systems/options.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -184,7 +187,7 @@ const weakpoint *monster::absorb_hit( const weakpoint_attack &attack, const body
                        wkpt->armor_penalty.count( elem.type ) > 0 ? wkpt->armor_penalty.at( elem.type ) : 0.f,
                        r.get_effective_resist( elem ) );
         elem.amount -= std::min( r.get_effective_resist( elem ) +
-                                 get_worn_armor_val( elem.type ), elem.amount );
+                                 ccb::domains::creatures::get_worn_armor_val( *this,  elem.type ), elem.amount );
         adjust_taken_damage_by_enchantments_post_absorbed( elem );
     }
 
@@ -203,7 +206,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
     // Note: currently this method must consume move even if attack hasn't actually happen
     // otherwise infinite loop will happen
     mod_moves( -type->attack_cost );
-    if( is_weather_frozen() || is_weather_dormant() || this == &target ||
+    if( ccb::domains::creatures::is_weather_frozen( *this ) || ccb::domains::creatures::is_weather_dormant( *this ) || this == &target ||
         !is_adjacent( &target, true ) ) {
         return false;
     }
@@ -323,7 +326,7 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
             return;
         }
     }
-    if( !is_weather_frozen() && ( du.type == damage_bullet || du.type->edged ) ) {
+    if( !ccb::domains::creatures::is_weather_frozen( *this ) && ( du.type == damage_bullet || du.type->edged ) ) {
         time_duration bleed_dur = 1_minutes * ccb::sim::random::range( world(),  0, adjusted_damage );
         if( du.type == damage_cut ) {
             if( const Creature *src_creature = source.resolve_creature( world() ) ) {
@@ -337,8 +340,8 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
     }
 
     damage_unit frozen_damage = du;
-    if( is_weather_frozen() ) {
-        const bool brittle = is_deep_frozen();
+    if( ccb::domains::creatures::is_weather_frozen( *this ) ) {
+        const bool brittle = ccb::domains::creatures::is_deep_frozen( *this );
         if( du.type == damage_bash ) {
             frozen_damage.damage_multiplier *= brittle ? 1.5f : 1.2f;
         } else if( du.type == damage_cut ) {
@@ -347,7 +350,7 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
             frozen_damage.damage_multiplier *= brittle ? 0.65f : 0.8f;
         }
         if( du.type == damage_type_id( "heat" ) ) {
-            warm_frozen_body( adjusted_damage );
+            ccb::domains::creatures::warm_frozen_body( *this,  adjusted_damage );
         }
     }
     Creature::deal_damage_handle_type( source, frozen_damage, bp, damage, pain, ignition_part );
@@ -380,7 +383,7 @@ void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
         return;
     }
     if( dam > 0 ) {
-        disturb_hibernation();
+        ccb::domains::creatures::disturb_hibernation( *this );
     }
     // Ensure we can try to get at what hit us.
     reset_pathfinding_cd();
@@ -422,7 +425,7 @@ void monster::heal_bp( bodypart_id, int dam )
 
 int monster::get_armor_type( const damage_type_id &dt, bodypart_id /*bp*/ ) const
 {
-    return get_worn_armor_val( dt ) + type->armor.type_resist( dt ) + get_armor_res_bonus( dt );
+    return ccb::domains::creatures::get_worn_armor_val( *this,  dt ) + type->armor.type_resist( dt ) + get_armor_res_bonus( dt );
 }
 
 float monster::get_hit_base() const
@@ -482,7 +485,7 @@ float monster::stability_roll() const
 
 float monster::get_dodge() const
 {
-    if( is_weather_frozen() || is_weather_dormant() || has_effect( effect_downed ) ||
+    if( ccb::domains::creatures::is_weather_frozen( *this ) || ccb::domains::creatures::is_weather_dormant( *this ) || has_effect( effect_downed ) ||
         has_flag( json_flag_CANNOT_MOVE ) ) {
         return 0.0f;
     }
@@ -521,17 +524,17 @@ int monster::get_grab_strength() const
     return type->grab_strength;
 }
 
-void monster::add_grab( bodypart_str_id bp )
+void ccb::domains::creatures::add_grab( monster &mon,  bodypart_str_id bp )
 {
-    add_effect( effect_grabbing, 1_days, true, 1 );
-    grabbed_limbs.insert( bp );
+    mon.add_effect( effect_grabbing, 1_days, true, 1 );
+    mon.grabbed_limbs.insert( bp );
 }
 
-void monster::remove_grab( bodypart_str_id bp )
+void ccb::domains::creatures::remove_grab( monster &mon,  bodypart_str_id bp )
 {
-    grabbed_limbs.erase( bp );
-    if( grabbed_limbs.empty() ) {
-        add_effect( effect_grabbing, 1_days, true, 1 );
+    mon.grabbed_limbs.erase( bp );
+    if( mon.grabbed_limbs.empty() ) {
+        mon.add_effect( effect_grabbing, 1_days, true, 1 );
     }
 }
 

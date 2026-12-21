@@ -14,6 +14,7 @@
 #include "avatar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character_attire.h"
+#include "domains/character/char_inventory_ops.h"
 #include "domains/systems/enums.h"
 #include "domains/items/flag.h"
 #include "item.h"
@@ -528,7 +529,7 @@ units::mass advanced_inventory_pane::free_weight_capacity() const
         }
         return ccb::domains::items::get_remaining_weight_capacity( *(container) );
     } else if( area == AIM_INVENTORY || area == AIM_WORN ) {
-        return get_player_character().free_weight_capacity();
+        return ccb::domains::character::free_weight_capacity( get_player_character() );
     } else {
         return units::mass::max();
     }

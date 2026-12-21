@@ -1,4 +1,5 @@
 #include "npc_talk_test_helpers.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const bionic_id bio_ads( "bio_ads" );
 static const bionic_id bio_power_storage( "bio_power_storage" );
@@ -453,7 +454,7 @@ TEST_CASE( "trait_description_tags_resolve_character_context", "[npc_talk][regre
     npc &partner = prep_test( d );
     avatar &you = get_avatar();
     you.set_mutation( trait_eye_color, &trait_eye_color->variants.at( "blue" ) );
-    you.set_mut_variant( trait_eye_color, &trait_eye_color->variants.at( "blue" ) );
+    ccb::domains::character::set_mut_variant( you,  trait_eye_color, &trait_eye_color->variants.at( "blue" ) );
     partner.set_mutation( trait_eye_color, &trait_eye_color->variants.at( "brown" ) );
     monster target( mon_zombie );
     std::string expected;

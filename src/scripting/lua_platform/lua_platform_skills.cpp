@@ -18,6 +18,7 @@
 #include "scripting/lua_platform/lua_platform_bindings_values.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "domains/character/skill.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -616,7 +617,7 @@ void install_skill_api(
         if( student == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const std::vector<skill_id> offered = teacher->skills_offered_to( student );
+        const std::vector<skill_id> offered = ccb::domains::character::skills_offered_to( *teacher,  student );
         const std::size_t returned = std::min( offered.size(),
                                                static_cast<std::size_t>( maximum_state_limit ) );
         sol::table items = state.create_table();

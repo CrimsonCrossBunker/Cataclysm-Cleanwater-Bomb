@@ -2282,7 +2282,7 @@ TEST_CASE( "zone_sorting_multi_dest_processes_all_items",
         }
         if( dummy.mind().destination_point ) {
             dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-            if( dummy.has_destination_activity() ) {
+            if( ccb::domains::character::has_destination_activity( dummy ) ) {
                 ccb::domains::character::start_destination_activity( dummy );
             } else {
                 ccb::domains::character::clear_destination( dummy );
@@ -2741,7 +2741,7 @@ TEST_CASE( "cancel_activity_clears_auto_resume_for_multi_type",
     // Simulate what cancel_activity_query does when the player presses '.'
     // and confirms: cancel_activity() followed by resume_backlog_activity().
     dummy.cancel_activity();
-    dummy.resume_backlog_activity();
+    ccb::domains::character::resume_backlog_activity( dummy );
 
     // The activity must stay cancelled -- not silently restored.
     CHECK( !dummy.mind().activity );
@@ -2775,7 +2775,7 @@ TEST_CASE( "cancel_non_resumable_sub_blocks_parent_auto_resume",
 
     // cancel + resume -- mirrors cancel_activity_query().
     dummy.cancel_activity();
-    dummy.resume_backlog_activity();
+    ccb::domains::character::resume_backlog_activity( dummy );
 
     CHECK( !dummy.mind().activity );
 }
@@ -3026,7 +3026,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
             }
             if( dummy.mind().destination_point ) {
                 dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-                if( dummy.has_destination_activity() ) {
+                if( ccb::domains::character::has_destination_activity( dummy ) ) {
                     ccb::domains::character::start_destination_activity( dummy );
                 } else {
                     ccb::domains::character::clear_destination( dummy );
@@ -3202,7 +3202,7 @@ TEST_CASE( "zone_sort_skips_spillable_container_in_mixed_source",
         }
         if( dummy.mind().destination_point ) {
             dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-            if( dummy.has_destination_activity() ) {
+            if( ccb::domains::character::has_destination_activity( dummy ) ) {
                 ccb::domains::character::start_destination_activity( dummy );
             } else {
                 ccb::domains::character::clear_destination( dummy );
@@ -3375,7 +3375,7 @@ TEST_CASE( "zone_sort_sealed_liquid_container_is_sorted_normally",
         }
         if( dummy.mind().destination_point ) {
             dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-            if( dummy.has_destination_activity() ) {
+            if( ccb::domains::character::has_destination_activity( dummy ) ) {
                 ccb::domains::character::start_destination_activity( dummy );
             } else {
                 ccb::domains::character::clear_destination( dummy );
@@ -3906,7 +3906,7 @@ TEST_CASE( "avatar_zone_sorting_non_adjacent_personal_zones",
         }
         if( dummy.mind().destination_point ) {
             dummy.setpos( here, here.get_bub( *dummy.mind().destination_point ) );
-            if( dummy.has_destination_activity() ) {
+            if( ccb::domains::character::has_destination_activity( dummy ) ) {
                 ccb::domains::character::start_destination_activity( dummy );
             } else {
                 ccb::domains::character::clear_destination( dummy );
@@ -4586,7 +4586,7 @@ TEST_CASE( "zone_gunmod_removal_preserves_location_and_resumes_sorting",
     CHECK( you.mind().backlog.front().auto_resume );
     you.mind().activity.actor->finish( you.mind().activity, you );
     CHECK( ccb::domains::items::gunmods( *(stored) ).empty() );
-    you.resume_backlog_activity();
+    ccb::domains::character::resume_backlog_activity( you );
     REQUIRE( you.mind().activity.id() == ACT_MOVE_LOOT );
     // With no remaining sortable items, the resumed parent restores the view.
     ccb::domains::character::player_session( you ).zone_sort_viewport.active = true;

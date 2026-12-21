@@ -92,6 +92,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const fault_id fault_bionic_salvaged( "fault_bionic_salvaged" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -391,7 +392,7 @@ std::optional<int> install_bionic_actor::use( Character *p, item &it,
             ccb::domains::character::consume_installation_requirement( *(p),  it.type->bionic->id );
             ccb::domains::character::consume_anesth_requirement( *(p),  *it.type, *p );
         }
-        if( p->install_bionics( *it.type, *p, false, -1, it ) ) {
+        if( ccb::domains::character::install_bionics( *p,  *it.type, *p, false, -1, it ) ) {
             return 1;
         }
     }
@@ -501,7 +502,7 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
     if( mod_index >= 0 ) {
         gun_copy.remove_item( *mods_copy[mod_index] );
 
-        bool confirmed = p->meets_requirements( *mods[mod_index], gun_copy );
+        bool confirmed = ccb::domains::character::meets_requirements( *p,  *mods[mod_index], gun_copy );
         if( !confirmed ) {
             const std::string prompt_msg =
                 _( "Are you sure?  You may be lacking the skills needed to reattach this modification." );

@@ -44,6 +44,7 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monexamine_internal.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const efftype_id effect_harnessed( "harnessed" );
 static const efftype_id effect_leashed( "leashed" );
@@ -83,7 +84,7 @@ bool add_armor( monster &z )
     }
 
     item &armor = *loc;
-    units::mass max_weight = z.weight_capacity() - z.get_carried_weight();
+    units::mass max_weight = z.weight_capacity() - ccb::domains::creatures::get_carried_weight( z );
     if( max_weight <= armor.weight() ) {
         ccb::sim::messages::push( z.world(),  pgettext( "pet armor",
                                   "Your %1$s is too heavy for your %2$s." ), armor.tname( 1 ),
@@ -91,7 +92,7 @@ bool add_armor( monster &z )
         return true;
     }
 
-    if( !z.equip_pet_equipment( pet_slot_armor, armor ) ) {
+    if( !ccb::domains::creatures::equip_pet_equipment( z,  pet_slot_armor, armor ) ) {
         return true;
     }
     ccb::sim::messages::push( z.world(),  pgettext( "pet armor", "You put the %1$s on your %2$s." ),
@@ -116,7 +117,7 @@ void remove_armor( monster &z )
 {
     std::string pet_name = z.get_name();
     if( z.armor_item ) {
-        cata::value_ptr<item> removed = z.remove_pet_equipment( pet_slot_armor );
+        cata::value_ptr<item> removed = ccb::domains::creatures::remove_pet_equipment( z,  pet_slot_armor );
         target_map( z ).add_item_or_charges( z.pos_bub(), *removed );
         ccb::sim::messages::push( z.world(),  pgettext( "pet armor", "You remove the %1$s from %2$s." ),
                                   removed->display_name(),

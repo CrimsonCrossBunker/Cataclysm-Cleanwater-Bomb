@@ -721,7 +721,7 @@ TEST_CASE( "Vitamin_Effects", "[effect][vitamins]" )
 
     // Make sure they have none of these vitamins at the start
     // Except vitv, because the vitamin tick applies immediately when the effect is added
-    subject.vitamin_set( vitv, 0 );
+    ccb::domains::character::vitamin_set( subject,  vitv, 0 );
     REQUIRE( subject.vitamin_get( vitv ) == 0 );
     REQUIRE( subject.vitamin_get( vitx ) == 0 );
 

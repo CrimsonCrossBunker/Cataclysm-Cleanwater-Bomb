@@ -12,6 +12,7 @@
 #include "domains/systems/options.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );
@@ -37,7 +38,7 @@ static void apply_npc_class_traits_and_abilities( npc &who )
     for( const auto &mr : who.myclass->mutation_rounds ) {
         const int rounds = mr.second.roll();
         for( int i = 0; i < rounds; ++i ) {
-            who.mutate_category( mr.first );
+            ccb::domains::character::mutate_category( who,  mr.first );
         }
     }
     for( const auto &bl : who.myclass->bionic_list ) {
@@ -81,7 +82,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         Character::randomize( false );
         starting_inv_passtime();
         if( lifetime.get() ) {
-            notify_gender_change( previous_gender );
+            ccb::domains::character::notify_gender_change( *this,  previous_gender );
         }
         return;
     }
@@ -115,7 +116,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         int_base = tem.intl.value_or( int_base );
         per_base = tem.per.value_or( per_base );
         if( tem.height.has_value() ) {
-            set_base_height( *tem.height );
+            ccb::domains::character::set_base_height( *this,  *tem.height );
         }
         if( tem.age.has_value() ) {
             ccb::domains::character::set_base_age( *this, *tem.age );

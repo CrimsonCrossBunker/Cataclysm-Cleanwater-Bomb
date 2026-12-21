@@ -41,6 +41,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/game/world_identity.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -90,7 +91,7 @@ static void apply_host_mutations( npc &host_npc, const JsonObject &jo )
             + std::to_string( to_unset.size() )
             + " applied " + std::to_string( applied ) );
     std::string ov_log;
-    for( const auto &ov : host_npc.get_overlay_ids() ) {
+    for( const auto &ov : ccb::domains::character::get_overlay_ids( host_npc ) ) {
         ov_log += ov.first + ' ';
     }
     mp_log( "[cdda-mp] host_npc overlays after appearance: [" + ov_log + "]" );

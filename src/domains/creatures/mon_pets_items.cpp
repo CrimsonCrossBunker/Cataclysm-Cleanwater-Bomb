@@ -5,6 +5,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 static const efftype_id effect_monster_armor( "monster_armor" );
 static const flag_id json_flag_FILTHY( "FILTHY" );
@@ -15,45 +17,45 @@ static const pet_slot_id pet_slot_saddle( "saddle" );
 static const pet_slot_id pet_slot_storage( "storage" );
 static const species_id species_ZOMBIE( "ZOMBIE" );
 
-int monster::get_worn_armor_val( const damage_type_id &dt ) const
+int ccb::domains::creatures::get_worn_armor_val( const monster &mon,  const damage_type_id &dt )
 {
-    if( !has_effect( effect_monster_armor ) ) {
+    if( !mon.has_effect( effect_monster_armor ) ) {
         return 0;
     }
-    if( armor_item ) {
-        return ccb::domains::items::resist( *(armor_item),  dt );
+    if( mon.armor_item ) {
+        return ccb::domains::items::resist( *(mon.armor_item),  dt );
     }
     return 0;
 }
 
-const item *monster::get_pet_equipment( const pet_slot_id &slot ) const
+const item *ccb::domains::creatures::get_pet_equipment( const monster &mon,  const pet_slot_id &slot )
 {
     if( slot == pet_slot_saddle ) {
-        return tack_item.get();
+        return mon.tack_item.get();
     }
     if( slot == pet_slot_armor ) {
-        return armor_item.get();
+        return mon.armor_item.get();
     }
     if( slot == pet_slot_storage ) {
-        return storage_item.get();
+        return mon.storage_item.get();
     }
-    const auto iter = custom_pet_equipment.find( slot );
-    return iter == custom_pet_equipment.end() ? nullptr : iter->second.get();
+    const auto iter = mon.custom_pet_equipment.find( slot );
+    return iter == mon.custom_pet_equipment.end() ? nullptr : iter->second.get();
 }
 
-item *monster::get_pet_equipment( const pet_slot_id &slot )
+item *ccb::domains::creatures::get_pet_equipment( monster &mon,  const pet_slot_id &slot )
 {
-    return const_cast<item *>( std::as_const( *this ).get_pet_equipment( slot ) );
+    return const_cast<item *>( ccb::domains::creatures::get_pet_equipment( std::as_const( mon ),  slot ) );
 }
 
-const item *monster::get_pet_storage() const
+const item *ccb::domains::creatures::get_pet_storage( const monster &mon )
 {
-    if( storage_item ) {
-        return storage_item.get();
+    if( mon.storage_item ) {
+        return mon.storage_item.get();
     }
     for( const pet_slot &slot : get_all_pet_slots() ) {
         if( slot.min_storage > 0_ml ) {
-            if( const item *equipment = get_pet_equipment( slot.id ) ) {
+            if( const item *equipment = ccb::domains::creatures::get_pet_equipment( mon, slot.id ) ) {
                 return equipment;
             }
         }
@@ -61,20 +63,20 @@ const item *monster::get_pet_storage() const
     return nullptr;
 }
 
-item *monster::get_pet_storage()
+item *ccb::domains::creatures::get_pet_storage( monster &mon )
 {
-    return const_cast<item *>( std::as_const( *this ).get_pet_storage() );
+    return const_cast<item *>( ccb::domains::creatures::get_pet_storage( std::as_const( mon ) ) );
 }
 
-std::vector<const item *> monster::get_pet_storages() const
+std::vector<const item *> ccb::domains::creatures::get_pet_storages( const monster &mon )
 {
     std::vector<const item *> result;
-    if( storage_item ) {
-        result.push_back( storage_item.get() );
+    if( mon.storage_item ) {
+        result.push_back( mon.storage_item.get() );
     }
     for( const pet_slot &slot : get_all_pet_slots() ) {
         if( slot.id != pet_slot_storage && slot.min_storage > 0_ml ) {
-            if( const item *equipment = get_pet_equipment( slot.id ) ) {
+            if( const item *equipment = ccb::domains::creatures::get_pet_equipment( mon, slot.id ) ) {
                 result.push_back( equipment );
             }
         }
@@ -82,18 +84,18 @@ std::vector<const item *> monster::get_pet_storages() const
     return result;
 }
 
-std::vector<item *> monster::get_pet_storages()
+std::vector<item *> ccb::domains::creatures::get_pet_storages( monster &mon )
 {
     std::vector<item *> result;
-    for( const item *storage : std::as_const( *this ).get_pet_storages() ) {
+    for( const item *storage : ccb::domains::creatures::get_pet_storages( std::as_const( mon ) ) ) {
         result.push_back( const_cast<item *>( storage ) );
     }
     return result;
 }
 
-const item *monster::find_pet_storage( const item &cargo ) const
+const item *ccb::domains::creatures::find_pet_storage( const monster &mon,  const item &cargo )
 {
-    for( const item *storage : get_pet_storages() ) {
+    for( const item *storage : ccb::domains::creatures::get_pet_storages( mon ) ) {
         if( ccb::domains::items::can_contain_directly( *(storage),  cargo ).success() ) {
             return storage;
         }
@@ -101,69 +103,69 @@ const item *monster::find_pet_storage( const item &cargo ) const
     return nullptr;
 }
 
-item *monster::find_pet_storage( const item &cargo )
+item *ccb::domains::creatures::find_pet_storage( monster &mon,  const item &cargo )
 {
-    return const_cast<item *>( std::as_const( *this ).find_pet_storage( cargo ) );
+    return const_cast<item *>( ccb::domains::creatures::find_pet_storage( std::as_const( mon ),  cargo ) );
 }
 
-std::optional<pet_slot_id> monster::get_pet_storage_slot() const
+std::optional<pet_slot_id> ccb::domains::creatures::get_pet_storage_slot( const monster &mon )
 {
-    if( storage_item ) {
+    if( mon.storage_item ) {
         return pet_slot_storage;
     }
     for( const pet_slot &slot : get_all_pet_slots() ) {
         if( slot.id == pet_slot_storage ) {
             continue;
         }
-        if( slot.min_storage > 0_ml && has_pet_equipment( slot.id ) ) {
+        if( slot.min_storage > 0_ml && ccb::domains::creatures::has_pet_equipment( mon, slot.id ) ) {
             return slot.id;
         }
     }
     return std::nullopt;
 }
 
-int monster::pet_storage_count() const
+int ccb::domains::creatures::pet_storage_count( const monster &mon )
 {
     int result = 0;
     for( const pet_slot &slot : get_all_pet_slots() ) {
-        if( slot.min_storage > 0_ml && has_pet_equipment( slot.id ) ) {
+        if( slot.min_storage > 0_ml && ccb::domains::creatures::has_pet_equipment( mon, slot.id ) ) {
             ++result;
         }
     }
     return result;
 }
 
-bool monster::has_pet_equipment( const pet_slot_id &slot ) const
+bool ccb::domains::creatures::has_pet_equipment( const monster &mon,  const pet_slot_id &slot )
 {
-    return get_pet_equipment( slot ) != nullptr;
+    return ccb::domains::creatures::get_pet_equipment( mon, slot ) != nullptr;
 }
 
-bool monster::pet_slot_available( const pet_slot_id &slot ) const
+bool ccb::domains::creatures::pet_slot_available( const monster &mon,  const pet_slot_id &slot )
 {
     if( !slot.is_valid() ) {
         return false;
     }
     const std::optional<pet_slot_id> parent = get_pet_slot_parent( slot );
-    return !parent || has_pet_equipment( *parent );
+    return !parent || ccb::domains::creatures::has_pet_equipment( mon, *parent );
 }
 
-bool monster::equip_pet_equipment( const pet_slot_id &slot, const item &equipment )
+bool ccb::domains::creatures::equip_pet_equipment( monster &mon,  const pet_slot_id &slot, const item &equipment )
 {
-    if( !pet_slot_available( slot ) || has_pet_equipment( slot ) ||
-        !slot.obj().accepts( equipment, *this ) ) {
+    if( !ccb::domains::creatures::pet_slot_available( mon, slot ) || ccb::domains::creatures::has_pet_equipment( mon, slot ) ||
+        !slot.obj().accepts( equipment, mon ) ) {
         return false;
     }
 
     cata::value_ptr<item> equipped = cata::make_value<item>( equipment );
     if( slot == pet_slot_saddle ) {
-        tack_item = std::move( equipped );
+        mon.tack_item = std::move( equipped );
     } else if( slot == pet_slot_armor ) {
         equipped->set_var( "pet_armor", "true" );
-        armor_item = std::move( equipped );
+        mon.armor_item = std::move( equipped );
     } else if( slot == pet_slot_storage ) {
-        storage_item = std::move( equipped );
+        mon.storage_item = std::move( equipped );
     } else {
-        custom_pet_equipment[slot] = std::move( equipped );
+        mon.custom_pet_equipment[slot] = std::move( equipped );
     }
 
     std::set<efftype_id> passive_effects( slot.obj().passive_effects.begin(),
@@ -173,23 +175,23 @@ bool monster::equip_pet_equipment( const pet_slot_id &slot, const item &equipmen
                                 equipment.type->pet_equipment->passive_effects.end() );
     }
     for( const efftype_id &effect : passive_effects ) {
-        add_effect( effect, 1_turns, true );
+        mon.add_effect( effect, 1_turns, true );
     }
     return true;
 }
 
-cata::value_ptr<item> monster::remove_pet_equipment( const pet_slot_id &slot )
+cata::value_ptr<item> ccb::domains::creatures::remove_pet_equipment( monster &mon,  const pet_slot_id &slot )
 {
-    if( !slot.is_valid() || !has_pet_equipment( slot ) ) {
+    if( !slot.is_valid() || !ccb::domains::creatures::has_pet_equipment( mon, slot ) ) {
         return {};
     }
     for( const pet_slot_id &child : slot.obj().sub_slots ) {
-        if( has_pet_equipment( child ) ) {
+        if( ccb::domains::creatures::has_pet_equipment( mon, child ) ) {
             return {};
         }
     }
 
-    const item *installed = get_pet_equipment( slot );
+    const item *installed = ccb::domains::creatures::get_pet_equipment( mon, slot );
     std::set<efftype_id> removed_effects( slot.obj().passive_effects.begin(),
                                           slot.obj().passive_effects.end() );
     if( installed->type->pet_equipment ) {
@@ -199,26 +201,26 @@ cata::value_ptr<item> monster::remove_pet_equipment( const pet_slot_id &slot )
 
     cata::value_ptr<item> removed;
     if( slot == pet_slot_saddle ) {
-        removed = std::move( tack_item );
+        removed = std::move( mon.tack_item );
     } else if( slot == pet_slot_armor ) {
-        armor_item->erase_var( "pet_armor" );
-        removed = std::move( armor_item );
+        mon.armor_item->erase_var( "pet_armor" );
+        removed = std::move( mon.armor_item );
     } else if( slot == pet_slot_storage ) {
-        removed = std::move( storage_item );
+        removed = std::move( mon.storage_item );
     } else {
-        auto iter = custom_pet_equipment.find( slot );
+        auto iter = mon.custom_pet_equipment.find( slot );
         removed = std::move( iter->second );
-        custom_pet_equipment.erase( iter );
+        mon.custom_pet_equipment.erase( iter );
     }
 
     for( const efftype_id &effect : removed_effects ) {
         const bool supplied_elsewhere = std::any_of(
                                             get_all_pet_slots().begin(), get_all_pet_slots().end(),
-        [this, &slot, &effect]( const pet_slot & other ) {
+        [&mon, &slot, &effect]( const pet_slot & other ) {
             if( other.id == slot ) {
                 return false;
             }
-            const item *other_equipment = get_pet_equipment( other.id );
+            const item *other_equipment = ccb::domains::creatures::get_pet_equipment( mon, other.id );
             if( other_equipment == nullptr ) {
                 return false;
             }
@@ -232,17 +234,17 @@ cata::value_ptr<item> monster::remove_pet_equipment( const pet_slot_id &slot )
                               effect ) != item_data->passive_effects.end();
         } );
         if( !supplied_elsewhere ) {
-            remove_effect( effect );
+            mon.remove_effect( effect );
         }
     }
     return removed;
 }
 
-int monster::pet_equipment_mount_threshold_delta() const
+int ccb::domains::creatures::pet_equipment_mount_threshold_delta( const monster &mon )
 {
     int result = 0;
     for( const pet_slot &slot : get_all_pet_slots() ) {
-        if( const item *equipment = get_pet_equipment( slot.id ) ) {
+        if( const item *equipment = ccb::domains::creatures::get_pet_equipment( mon, slot.id ) ) {
             result += slot.mount_threshold_delta;
             if( equipment->type->pet_equipment ) {
                 result += equipment->type->pet_equipment->mount_threshold_delta;
@@ -252,11 +254,11 @@ int monster::pet_equipment_mount_threshold_delta() const
     return result;
 }
 
-double monster::pet_equipment_melee_hit_multiplier() const
+double ccb::domains::creatures::pet_equipment_melee_hit_multiplier( const monster &mon )
 {
     double result = 1.0;
     for( const pet_slot &slot : get_all_pet_slots() ) {
-        if( const item *equipment = get_pet_equipment( slot.id ) ) {
+        if( const item *equipment = ccb::domains::creatures::get_pet_equipment( mon, slot.id ) ) {
             result *= slot.melee_hit_multiplier;
             if( equipment->type->pet_equipment ) {
                 result *= equipment->type->pet_equipment->melee_hit_multiplier;
@@ -266,11 +268,11 @@ double monster::pet_equipment_melee_hit_multiplier() const
     return result;
 }
 
-double monster::pet_equipment_melee_damage_multiplier() const
+double ccb::domains::creatures::pet_equipment_melee_damage_multiplier( const monster &mon )
 {
     double result = 1.0;
     for( const pet_slot &slot : get_all_pet_slots() ) {
-        if( const item *equipment = get_pet_equipment( slot.id ) ) {
+        if( const item *equipment = ccb::domains::creatures::get_pet_equipment( mon, slot.id ) ) {
             result *= slot.melee_damage_multiplier;
             if( equipment->type->pet_equipment ) {
                 result *= equipment->type->pet_equipment->melee_damage_multiplier;
@@ -280,11 +282,11 @@ double monster::pet_equipment_melee_damage_multiplier() const
     return result;
 }
 
-double monster::pet_equipment_fear_multiplier() const
+double ccb::domains::creatures::pet_equipment_fear_multiplier( const monster &mon )
 {
     double result = 1.0;
     for( const pet_slot &slot : get_all_pet_slots() ) {
-        if( const item *equipment = get_pet_equipment( slot.id ) ) {
+        if( const item *equipment = ccb::domains::creatures::get_pet_equipment( mon, slot.id ) ) {
             result *= slot.fear_multiplier;
             if( equipment->type->pet_equipment ) {
                 result *= equipment->type->pet_equipment->fear_multiplier;
@@ -294,11 +296,11 @@ double monster::pet_equipment_fear_multiplier() const
     return result;
 }
 
-double monster::pet_equipment_spook_multiplier() const
+double ccb::domains::creatures::pet_equipment_spook_multiplier( const monster &mon )
 {
     double result = 1.0;
     for( const pet_slot &slot : get_all_pet_slots() ) {
-        if( const item *equipment = get_pet_equipment( slot.id ) ) {
+        if( const item *equipment = ccb::domains::creatures::get_pet_equipment( mon, slot.id ) ) {
             result *= slot.fear_multiplier * slot.spook_multiplier;
             if( equipment->type->pet_equipment ) {
                 result *= equipment->type->pet_equipment->fear_multiplier;
@@ -309,11 +311,11 @@ double monster::pet_equipment_spook_multiplier() const
     return std::clamp( result, 0.1, 2.0 );
 }
 
-double monster::pet_equipment_mounted_move_cost_multiplier() const
+double ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( const monster &mon )
 {
     double result = 1.0;
     for( const pet_slot &slot : get_all_pet_slots() ) {
-        if( const item *equipment = get_pet_equipment( slot.id ) ) {
+        if( const item *equipment = ccb::domains::creatures::get_pet_equipment( mon, slot.id ) ) {
             result *= slot.mounted_move_cost_multiplier;
             if( equipment->type->pet_equipment ) {
                 result *= equipment->type->pet_equipment->mounted_move_cost_multiplier;
@@ -323,38 +325,38 @@ double monster::pet_equipment_mounted_move_cost_multiplier() const
     return std::clamp( result, 0.5, 2.0 );
 }
 
-units::energy monster::use_mech_power( units::energy amt )
+units::energy ccb::domains::creatures::use_mech_power( monster &mon,  units::energy amt )
 {
-    if( is_hallucination() || !has_flag( mon_flag_RIDEABLE_MECH ) || !battery_item ) {
+    if( mon.is_hallucination() || !mon.has_flag( mon_flag_RIDEABLE_MECH ) || !mon.battery_item ) {
         return 0_kJ;
     }
-    const int max_drain = battery_item->ammo_remaining( );
+    const int max_drain = mon.battery_item->ammo_remaining( );
     const int consumption = std::min( static_cast<int>( units::to_kilojoule( amt ) ), max_drain );
-    map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                      &world()->current_map() : nullptr;
-    ccb::domains::items::ammo_consume( *(battery_item), consumption, here, pos_bub(), nullptr );
+    map *const here = ( mon.world() != nullptr && mon.world()->active_map_context() != nullptr ) ?
+                      &mon.world()->current_map() : nullptr;
+    ccb::domains::items::ammo_consume( *(mon.battery_item), consumption, here, mon.pos_bub(), nullptr );
     return units::from_kilojoule( static_cast<std::int64_t>( consumption ) );
 }
 
-int monster::mech_str_addition() const
+int ccb::domains::creatures::mech_str_addition( const monster &mon )
 {
-    return type->mech_str_bonus;
+    return mon.type->mech_str_bonus;
 }
 
-bool monster::check_mech_powered() const
+bool ccb::domains::creatures::check_mech_powered( const monster &mon )
 {
-    if( is_hallucination() || !has_flag( mon_flag_RIDEABLE_MECH ) || !battery_item ) {
+    if( mon.is_hallucination() || !mon.has_flag( mon_flag_RIDEABLE_MECH ) || !mon.battery_item ) {
         return false;
     }
-    if( battery_item->ammo_remaining( ) <= 0 ) {
+    if( mon.battery_item->ammo_remaining( ) <= 0 ) {
         return false;
     }
-    const itype &type = *battery_item->type;
-    if( battery_item->ammo_remaining( ) <= type.magazine->capacity / 10 &&
-        ccb::sim::random::chance( world(),  10 ) ) {
-        ccb::sim::messages::push( world(),  m_bad,
+    const itype &type = *mon.battery_item->type;
+    if( mon.battery_item->ammo_remaining( ) <= type.magazine->capacity / 10 &&
+        ccb::sim::random::chance( mon.world(),  10 ) ) {
+        ccb::sim::messages::push( mon.world(),  m_bad,
                                   _( "Your %s emits a beeping noise as its batteries start to get low." ),
-                                  get_name() );
+                                  mon.get_name() );
     }
     return true;
 }
@@ -393,50 +395,50 @@ void monster::add_item( const item &it )
     inv.push_back( it );
 }
 
-units::mass monster::get_carried_weight() const
+units::mass ccb::domains::creatures::get_carried_weight( const monster &mon )
 {
     units::mass total_weight = 0_gram;
-    if( tack_item ) {
-        total_weight += tack_item->weight();
+    if( mon.tack_item ) {
+        total_weight += mon.tack_item->weight();
     }
-    if( storage_item ) {
-        total_weight += storage_item->weight();
+    if( mon.storage_item ) {
+        total_weight += mon.storage_item->weight();
     }
-    if( armor_item ) {
-        total_weight += armor_item->weight();
+    if( mon.armor_item ) {
+        total_weight += mon.armor_item->weight();
     }
-    for( const auto &[slot, equipment] : custom_pet_equipment ) {
+    for( const auto &[slot, equipment] : mon.custom_pet_equipment ) {
         if( equipment ) {
             total_weight += equipment->weight();
         }
     }
-    for( const item &it : inv ) {
+    for( const item &it : mon.inv ) {
         total_weight += it.weight();
     }
     return total_weight;
 }
 
-units::mass monster::get_load_weight( const Character *rider ) const
+units::mass ccb::domains::creatures::get_load_weight( const monster &mon,  const Character *rider )
 {
-    if( rider == nullptr && has_effect( effect_ridden ) ) {
-        rider = mounted_player;
+    if( rider == nullptr && mon.has_effect( effect_ridden ) ) {
+        rider = mon.mounted_player;
     }
-    return get_carried_weight() + ( rider != nullptr ? rider->get_weight() : 0_gram );
+    return ccb::domains::creatures::get_carried_weight( mon ) + ( rider != nullptr ? rider->get_weight() : 0_gram );
 }
 
-units::volume monster::get_carried_volume() const
+units::volume ccb::domains::creatures::get_carried_volume( const monster &mon )
 {
     units::volume total_volume = 0_ml;
-    for( const item &it : inv ) {
+    for( const item &it : mon.inv ) {
         total_volume += it.volume();
     }
     return total_volume;
 }
 
-void monster::move_special_item_to_inv( cata::value_ptr<item> &it )
+void ccb::domains::creatures::move_special_item_to_inv( monster &mon,  cata::value_ptr<item> &it )
 {
     if( it ) {
-        add_item( *it );
+        mon.add_item( *it );
         it.reset();
     }
 }
@@ -446,7 +448,7 @@ void monster::init_from_item( item &itm )
     if( itm.is_corpse() && in_species( species_ZOMBIE ) &&
         !is_hallucination() && !has_flag( mon_flag_FIREY ) && !has_flag( mon_flag_COLDPROOF.id() ) &&
         itm.temperature > units::from_kelvin( 0 ) ) {
-        init_frozen_temperature( units::to_celsius( itm.temperature ) );
+        ccb::domains::creatures::init_frozen_temperature( *this,  units::to_celsius( itm.temperature ) );
     }
     if( itm.is_corpse() ) {
         set_speed_base( get_speed_base() * 0.8 );

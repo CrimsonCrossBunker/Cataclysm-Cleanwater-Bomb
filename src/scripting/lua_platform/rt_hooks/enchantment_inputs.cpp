@@ -18,6 +18,7 @@
 #include "domains/character/proficiency.h"
 #include "sim/world/world_runtime.h"
 #include "domains/worldgen/weather.h"
+#include "domains/character/char_mutations_ops.h"
 
 namespace cata::lua_platform::detail
 {

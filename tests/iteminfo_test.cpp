@@ -43,6 +43,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const bodypart_str_id body_part_test_alt_arm_l( "test_alt_arm_l" );
 
@@ -2874,7 +2875,7 @@ TEST_CASE( "show_available_recipes_with_item_as_an_ingredient", "[iteminfo][reci
 
     const recipe *purtab = &recipe_pur_tablets.obj();
     recipe_subset &known_recipes = const_cast<recipe_subset &>
-                                   ( player_character.get_learned_recipes() );
+                                   ( ccb::domains::character::get_learned_recipes( player_character ) );
     known_recipes.clear();
 
     // FIXME: Factor out of final_info

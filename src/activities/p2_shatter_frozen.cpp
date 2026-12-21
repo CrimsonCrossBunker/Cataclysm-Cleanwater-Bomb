@@ -27,6 +27,7 @@
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 static const activity_id ACT_SHATTER_FROZEN( "ACT_SHATTER_FROZEN" );
 static const damage_type_id damage_bash( "bash" );
@@ -76,7 +77,7 @@ int shatter_frozen_activity_actor::damage_per_strike( const Character &who, cons
 {
     return std::max( 0, static_cast<int>( ( strike_damage( who ) -
                                             target.get_armor_type( damage_bash, bodypart_id( "torso" ) ) ) *
-                                          ( target.is_deep_frozen() ? 1.5 : 1.2 ) ) );
+                                          ( ccb::domains::creatures::is_deep_frozen( target ) ? 1.5 : 1.2 ) ) );
 }
 
 int shatter_frozen_activity_actor::strike_moves( const Character &who, const monster &target )
@@ -101,7 +102,7 @@ int shatter_frozen_activity_actor::strike_moves( const Character &who, const mon
     frozen = ccb::domains::game::calculate_pulpability( *rt, who, *target.type, frozen );
     // Breaking the whole body apart takes at least the work of pulping the same corpse.
     const double seconds = std::max<double>( ordinary.time_to_pulp,
-                           frozen.time_to_pulp * ( target.is_deep_frozen() ? 1.5 : 2.0 ) );
+                           frozen.time_to_pulp * ( ccb::domains::creatures::is_deep_frozen( target ) ? 1.5 : 2.0 ) );
     const int full_body_hits = std::max( 1, ( target.get_hp_max() + damage - 1 ) / damage );
     const int work_per_hit = static_cast<int>( std::ceil( seconds * to_moves<int>( 1_seconds ) /
                              full_body_hits ) );
@@ -110,7 +111,7 @@ int shatter_frozen_activity_actor::strike_moves( const Character &who, const mon
 
 int shatter_frozen_activity_actor::estimated_moves( const Character &who, const monster &target )
 {
-    if( target.is_dead() || !target.is_weather_frozen() ) {
+    if( target.is_dead() || !ccb::domains::creatures::is_weather_frozen( target ) ) {
         return 0;
     }
     const int damage = damage_per_strike( who, target );
@@ -146,7 +147,7 @@ void shatter_frozen_activity_actor::do_turn( player_activity &act, Character &wh
     }
     const shared_ptr_fast<monster> target = rt->creatures()->find_by_uid( target_uid );
     map &here = rt->current_map();
-    if( !target || target->is_dead() || !target->is_weather_frozen() ||
+    if( !target || target->is_dead() || !ccb::domains::creatures::is_weather_frozen( *target ) ||
         target->posz() != who.posz() || rl_dist( who.pos_bub( here ), target->pos_bub( here ) ) > 1 ||
         !who.sees( here, *target ) ||
         !here.clear_path( who.pos_bub( here ), target->pos_bub( here ), 1, 1, 100 ) ) {
@@ -235,7 +236,7 @@ std::vector<std::pair<std::int64_t, std::string>> collect_targets( const Charact
         return targets;
     }
     for( const monster &mon : rt->creatures()->all_monsters() ) {
-        if( mon.is_weather_frozen() && !mon.is_dead() && mon.posz() == who.posz() &&
+        if( ccb::domains::creatures::is_weather_frozen( mon ) && !mon.is_dead() && mon.posz() == who.posz() &&
             rl_dist( mon.pos_bub( here ), who.pos_bub( here ) ) <= 1 && who.sees( here, mon ) &&
             here.clear_path( who.pos_bub( here ), mon.pos_bub( here ), 1, 1, 100 ) ) {
             targets.emplace_back( mon.uid().get_value(), mon.name() );

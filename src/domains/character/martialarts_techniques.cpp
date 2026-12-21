@@ -383,7 +383,7 @@ bool ma_technique::activation_allowed( const Character &character,
     }
     if( phase != "menu" && !grapple_action.empty() &&
         ( character.has_effect( grapple_cooldown_effect() ) || character.is_mounted() ||
-          character.get_wielded_item() || character.get_working_arm_count() < 2 ||
+          character.get_wielded_item() || ccb::domains::character::get_working_arm_count( character ) < 2 ||
           !ccb::domains::character::has_two_arms_lifting( character ) ||
           character.worn_with_flag( flag_RESTRICT_HANDS ) ||
           character.has_effect( effect_incorporeal ) ||
@@ -435,7 +435,7 @@ bool martial_grapple_blocks_movement( Creature &target )
                                  effect_martial_grapple ).get_source().resolve_creature( target.world() );
     Character *const holder = source ? source->as_character() : nullptr;
     if( holder && !holder->is_dead_state() && target.is_adjacent( holder, false ) &&
-        !holder->is_mounted() && !holder->get_wielded_item() && holder->get_working_arm_count() >= 2 &&
+        !holder->is_mounted() && !holder->get_wielded_item() && ccb::domains::character::get_working_arm_count( *holder ) >= 2 &&
         ccb::domains::character::has_two_arms_lifting( *(holder) ) && !holder->worn_with_flag( flag_RESTRICT_HANDS ) &&
         !holder->has_effect( effect_incorporeal ) &&
         !holder->has_effect( effect_downed ) && !holder->in_sleep_state() &&

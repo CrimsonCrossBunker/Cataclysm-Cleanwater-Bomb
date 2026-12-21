@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -252,7 +253,7 @@ std::optional<game_handle_error> validate_npc_relocation_state( const npc &value
         };
     }
     if( value.is_auto_moving() || value.has_destination() ||
-        value.has_destination_activity() ) {
+        ccb::domains::character::has_destination_activity( value ) ) {
         return game_handle_error{
             "unsupported_state",
             "services.relocation.move does not support an auto-moving NPC or an NPC with a destination"

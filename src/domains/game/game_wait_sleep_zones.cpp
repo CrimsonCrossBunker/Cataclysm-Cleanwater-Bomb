@@ -277,7 +277,7 @@ bool cancel_activity_query( ccb::sim::WorldRuntime &wr, const std::string &text 
                         string_format( "%s %s", text, sw.u.mind().activity.get_stop_phrase() ) ) ) {
         sw.u.cancel_activity();
         ccb::domains::character::abort_automove( sw.u );
-        sw.u.resume_backlog_activity();
+        ccb::domains::character::resume_backlog_activity( sw.u );
         return true;
     }
     return false;

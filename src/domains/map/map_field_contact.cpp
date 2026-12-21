@@ -54,6 +54,7 @@
 #include "domains/map/map_world_ops.h"
 
 #include "domains/map/map_field_internal.h"
+#include "domains/creatures/monster_ops.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_electric( "electric" );
@@ -582,7 +583,7 @@ void mon_field_fungal_haze( map & /*here*/, monster &z, field_entry &cur, int &d
                             bool & /*early_return*/ )
 {
     if( !z.type->in_species( species_FUNGUS ) &&
-        !z.type->has_flag( mon_flag_NO_BREATHE ) && !z.make_fungus() ) {
+        !z.type->has_flag( mon_flag_NO_BREATHE ) && !ccb::domains::creatures::make_fungus( z ) ) {
         const int intensity = cur.get_field_intensity();
         z.mod_moves( -ccb::sim::random::range( z.world(),  10 * intensity, 30 * intensity ) );
         dam += ccb::sim::random::range( z.world(),  0, 10 * intensity );

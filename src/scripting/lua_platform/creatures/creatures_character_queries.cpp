@@ -1,5 +1,6 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -14,7 +15,7 @@ bool character_has_profession(
         return true;
     }
     if( requested.is_valid() && requested->is_hobby() ) {
-        for( const profession *hobby : character.get_hobbies() ) {
+        for( const profession *hobby : ccb::domains::character::get_hobbies( character ) ) {
             if( hobby->get_profession_id() == requested ) {
                 return true;
             }

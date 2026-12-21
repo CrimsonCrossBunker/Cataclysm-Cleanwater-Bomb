@@ -95,8 +95,8 @@ static const material_id fuel_type_sun_light( "sunlight" );
 static const material_id fuel_type_wind( "wind" );
 static const morale_type morale_feeling_good( "morale_feeling_good" );
 
-Character::bionic_fuels Character::bionic_fuel_check( bionic &bio,
-        const bool start )
+ccb::internal::bionics_split::bionic_fuels ccb::internal::bionics_split::bionic_fuel_check(
+    Character &char_self, bionic &bio, const bool start )
 {
     bionic_fuels result;
 
@@ -107,11 +107,11 @@ Character::bionic_fuels Character::bionic_fuel_check( bionic &bio,
     }
 
     if( is_remote_fueled ) {
-        result.connected_vehicles = ccb::domains::character::get_cable_vehicle( *this );
-        result.connected_solar = ccb::domains::character::get_cable_solar( *this );
-        result.connected_fuel = ccb::domains::character::get_cable_ups( *this );
+        result.connected_vehicles = ccb::domains::character::get_cable_vehicle( char_self );
+        result.connected_solar = ccb::domains::character::get_cable_solar( char_self );
+        result.connected_fuel = ccb::domains::character::get_cable_ups( char_self );
     } else {
-        result.connected_fuel = ccb::domains::character::get_bionic_fuels( *this,  bio.id );
+        result.connected_fuel = ccb::domains::character::get_bionic_fuels( char_self,  bio.id );
     }
 
     // There could be multiple fuels. But probably not. So we just check the first.
@@ -121,22 +121,23 @@ Character::bionic_fuels Character::bionic_fuel_check( bionic &bio,
                               bio.id->fuel_opts.front() == fuel_type_metabolism;
 
     if( metabolism_powered ) {
-        int metabolism_charges = get_stored_kcal() - static_cast<int>( 0.8f * get_healthy_kcal() );
+        int metabolism_charges = char_self.get_stored_kcal() - static_cast<int>( 0.8f *
+                                 char_self.get_healthy_kcal() );
         if( metabolism_charges <= 0 ) {
             if( start ) {
-                add_msg_player_or_npc( m_info,
-                                       _( "Your %s cannot be started because your calories are below safe levels." ),
-                                       _( "<npcname>'s %s cannot be started because their calories are below safe levels." ),
-                                       bio.info().name );
+                char_self.add_msg_player_or_npc( m_info,
+                                                 _( "Your %s cannot be started because your calories are below safe levels." ),
+                                                 _( "<npcname>'s %s cannot be started because their calories are below safe levels." ),
+                                                 bio.info().name );
 
             } else if( bio.powered ) {
-                add_msg_player_or_npc( m_info,
-                                       _( "Stored calories are below the safe threshold, your %s shuts down to preserve your health." ),
-                                       _( "Stored calories are below the safe threshold, <npcname>'s %s shuts down to preserve their health." ),
-                                       bio.info().name );
+                char_self.add_msg_player_or_npc( m_info,
+                                                 _( "Stored calories are below the safe threshold, your %s shuts down to preserve your health." ),
+                                                 _( "Stored calories are below the safe threshold, <npcname>'s %s shuts down to preserve their health." ),
+                                                 bio.info().name );
 
                 bio.powered = false;
-                deactivate_bionic( bio, true );
+                char_self.deactivate_bionic( bio, true );
             }
             result.can_be_on = false;
         }
@@ -145,24 +146,24 @@ Character::bionic_fuels Character::bionic_fuel_check( bionic &bio,
                result.connected_fuel.empty() ) {
         if( bio.auto_shutdown ) {
             if( start ) {
-                add_msg_player_or_npc( m_bad, _( "Your %s does not have enough fuel to start." ),
-                                       _( "<npcname>'s %s does not have enough fuel to start." ),
-                                       bio.info().name );
+                char_self.add_msg_player_or_npc( m_bad, _( "Your %s does not have enough fuel to start." ),
+                                                 _( "<npcname>'s %s does not have enough fuel to start." ),
+                                                 bio.info().name );
             } else if( bio.powered ) {
-                add_msg_player_or_npc( m_info,
-                                       _( "Your %s runs out of fuel and turns off." ),
-                                       _( "<npcname>'s %s runs out of fuel and turns off." ),
-                                       bio.info().name );
+                char_self.add_msg_player_or_npc( m_info,
+                                                 _( "Your %s runs out of fuel and turns off." ),
+                                                 _( "<npcname>'s %s runs out of fuel and turns off." ),
+                                                 bio.info().name );
                 bio.powered = false;
-                deactivate_bionic( bio, true );
+                char_self.deactivate_bionic( bio, true );
             }
             result.can_be_on = false;
         } else {
             if( start ) {
-                add_msg_player_or_npc( m_info,
-                                       _( "Your %s does not currently have enough fuel to produce energy." ),
-                                       _( "<npcname>'s %s does not currently have enough fuel to produce energy." ),
-                                       bio.info().name );
+                char_self.add_msg_player_or_npc( m_info,
+                                                 _( "Your %s does not currently have enough fuel to produce energy." ),
+                                                 _( "<npcname>'s %s does not currently have enough fuel to produce energy." ),
+                                                 bio.info().name );
             }
         }
     }
@@ -267,45 +268,46 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
 
 } // namespace
 
-void Character::burn_fuel( bionic &bio )
+void ccb::internal::bionics_split::burn_fuel( Character &char_self, bionic &bio )
 {
-    const safe_reference<Creature> character_reference = get_safe_reference();
+    const safe_reference<Creature> character_reference = char_self.get_safe_reference();
     const bionic_uid bio_uid = bio.get_uid();
     float efficiency;
     if( !bio.powered ) {
-        efficiency = ccb::domains::character::get_effective_efficiency( *this, bio,
+        efficiency = ccb::domains::character::get_effective_efficiency( char_self, bio,
                      bio.info().passive_fuel_efficiency );
         if( efficiency == 0.f ) {
             return;
         }
         return;
     } else {
-        efficiency = ccb::domains::character::get_effective_efficiency( *this, bio,
+        efficiency = ccb::domains::character::get_effective_efficiency( char_self, bio,
                      bio.info().fuel_efficiency );
     }
 
     if( bio.is_safe_fuel_on()
-        && get_power_level() + 1_kJ * efficiency >= get_max_power_level() * std::min( 1.0f,
-                bio.get_safe_fuel_thresh() ) ) {
+        && char_self.get_power_level() + 1_kJ * efficiency >= char_self.get_max_power_level() * std::min(
+            1.0f,
+            bio.get_safe_fuel_thresh() ) ) {
         return;
     }
 
-    bionic_fuels result = bionic_fuel_check( bio, false );
+    bionic_fuels result = bionic_fuel_check( char_self, bio, false );
 
     if( !character_reference ) {
         return;
     }
-    const std::optional<bionic *> current_bionic = find_bionic_by_uid( bio_uid );
+    const std::optional<bionic *> current_bionic = char_self.find_bionic_by_uid( bio_uid );
     if( !current_bionic ) {
         return;
     }
     bionic &current_bio = **current_bionic;
 
     units::energy energy_gain = 0_kJ;
-    if( world() == nullptr || world()->active_map_context() == nullptr ) {
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
         return;
     }
-    map &here = world()->current_map();
+    map &here = char_self.world()->current_map();
 
     if( !result.connected_vehicles.empty() ) {
         for( vehicle *veh : result.connected_vehicles ) {
@@ -318,24 +320,24 @@ void Character::burn_fuel( bionic &bio )
     }
 
     if( energy_gain == 0_J && !result.connected_fuel.empty() &&
-        !burn_connected_fuel_items( *this, current_bio, efficiency, result.connected_fuel,
+        !burn_connected_fuel_items( char_self, current_bio, efficiency, result.connected_fuel,
                                     energy_gain ) ) {
         return;
     }
     if( energy_gain == 0_J &&
-        !burn_ambient_or_metabolic_fuel( *this, here, current_bio, efficiency,
+        !burn_ambient_or_metabolic_fuel( char_self, here, current_bio, efficiency,
                                          result.connected_solar, energy_gain ) ) {
         return;
     }
 
     const emit_id power_generation_emission = current_bio.info().power_gen_emission;
-    ccb::domains::character::mod_power_level( *this, energy_gain * efficiency );
-    ccb::domains::character::heat_emission( *this, current_bio, energy_gain );
+    ccb::domains::character::mod_power_level( char_self, energy_gain * efficiency );
+    ccb::domains::character::heat_emission( char_self, current_bio, energy_gain );
     if( !character_reference ) {
         return;
     }
-    if( world() != nullptr && world()->active_map_context() != nullptr ) {
-        world()->current_map().emit_field( pos_bub(), power_generation_emission );
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+        char_self.world()->current_map().emit_field( char_self.pos_bub(), power_generation_emission );
     }
 }
 
@@ -577,26 +579,26 @@ void process_active_bionic_effects( Character &ch, bionic &bio,
 
 } // namespace
 
-void Character::process_bionic( bionic &initial_bio )
+void ccb::domains::character::process_bionic( Character &char_self,  bionic &initial_bio )
 {
-    const safe_reference<Creature> character_reference = get_safe_reference();
+    const safe_reference<Creature> character_reference = char_self.get_safe_reference();
     const bionic_uid processed_uid = initial_bio.get_uid();
 
     if( !initial_bio.powered ) {
-        burn_fuel( initial_bio );
+        ccb::internal::bionics_split::burn_fuel( char_self,  initial_bio );
         return;
     }
 
-    if( initial_bio.get_uid() == get_weapon_bionic_uid() ) {
-        const bool wrong_weapon_wielded = inventory_.weapon.typeId() != initial_bio.get_weapon().typeId() ||
-                                          !inventory_.weapon.has_flag( flag_NO_UNWIELD );
+    if( initial_bio.get_uid() == ccb::domains::character::get_weapon_bionic_uid( char_self ) ) {
+        const bool wrong_weapon_wielded = char_self.inventory_state().weapon.typeId() != initial_bio.get_weapon().typeId() ||
+                                          !char_self.inventory_state().weapon.has_flag( flag_NO_UNWIELD );
         if( wrong_weapon_wielded ) {
             debugmsg( "Wielded weapon doesn't match the expected weapon equipped from %s",
                       initial_bio.id->name );
-            body_state_.weapon_bionic_uid = 0;
+            char_self.body_state().weapon_bionic_uid = 0;
         }
-        if( inventory_.weapon.is_null() || wrong_weapon_wielded ) {
-            ccb::domains::character::force_bionic_deactivation( *this, initial_bio );
+        if( char_self.inventory_state().weapon.is_null() || wrong_weapon_wielded ) {
+            ccb::domains::character::force_bionic_deactivation( char_self, initial_bio );
             return;
         }
     }
@@ -607,30 +609,30 @@ void Character::process_bionic( bionic &initial_bio )
     initial_bio.charge_timer = std::max( 0_turns, initial_bio.charge_timer - discharge_rate );
     if( initial_bio.charge_timer <= 0_turns && initial_bio.info().charge_time > 0_turns ) {
         if( initial_bio.info().has_flag( json_flag_BIONIC_POWER_SOURCE ) ) {
-            burn_fuel( initial_bio );
+            ccb::internal::bionics_split::burn_fuel( char_self,  initial_bio );
             if( !character_reference ) {
                 return;
             }
-            const std::optional<bionic *> current_bio = find_bionic_by_uid( processed_uid );
+            const std::optional<bionic *> current_bio = char_self.find_bionic_by_uid( processed_uid );
             if( !current_bio ) {
                 return;
             }
             ( **current_bio ).charge_timer = ( **current_bio ).info().charge_time;
         } else {
-            const bool recharged = attempt_recharge( *this, initial_bio, cost );
+            const bool recharged = attempt_recharge( char_self, initial_bio, cost );
             if( !recharged ) {
                 std::optional<ccb::domains::character::pain_reaction_scope> pain_reaction;
                 if( initial_bio.info().has_active_flag(
                         json_character_flag( "POWERED_THERMAL_PAIN_RELIEF" ) ) ) {
-                    pain_reaction.emplace( *this );
+                    pain_reaction.emplace( char_self );
                 }
                 initial_bio.powered = false;
-                add_msg_if_player( m_neutral, _( "Your %s powers down." ), initial_bio.info().name );
-                deactivate_bionic( initial_bio, true );
+                char_self.add_msg_if_player( m_neutral, _( "Your %s powers down." ), initial_bio.info().name );
+                char_self.deactivate_bionic( initial_bio, true );
                 return;
             }
             if( cost > 0_mJ ) {
-                ccb::domains::character::mod_power_level( *this, -cost );
+                ccb::domains::character::mod_power_level( char_self, -cost );
             }
         }
     }
@@ -638,14 +640,14 @@ void Character::process_bionic( bionic &initial_bio )
     if( !character_reference ) {
         return;
     }
-    const std::optional<bionic *> before_callbacks = find_bionic_by_uid( processed_uid );
+    const std::optional<bionic *> before_callbacks = char_self.find_bionic_by_uid( processed_uid );
     if( !before_callbacks ) {
         return;
     }
     const bionic_id processed_bionic_id = ( **before_callbacks ).id;
     const units::energy overtime_cost = ( **before_callbacks ).info().power_over_time;
-    ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook( "on_bionic_processed", {
-        { "character", this },
+    ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook( "on_bionic_processed", {
+        { "character", &char_self },
         { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", processed_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( processed_uid ) },
         {
@@ -656,11 +658,11 @@ void Character::process_bionic( bionic &initial_bio )
     if( !character_reference ) {
         return;
     }
-    const std::optional<bionic *> processed_bionic = find_bionic_by_uid( processed_uid );
+    const std::optional<bionic *> processed_bionic = char_self.find_bionic_by_uid( processed_uid );
     if( !processed_bionic ) {
         return;
     }
-    process_active_bionic_effects( *this, **processed_bionic, character_reference, processed_uid,
+    process_active_bionic_effects( char_self, **processed_bionic, character_reference, processed_uid,
                                    cost );
 }
 

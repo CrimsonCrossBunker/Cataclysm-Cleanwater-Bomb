@@ -70,14 +70,14 @@ int reference_speed_bonus( const Character &who, const int pre_enchant_override 
     }
     total -= ccb::domains::character::get_pain_penalty( who ).speed;
     if( who.get_thirst() > 40 ) {
-        total += who.thirst_speed_penalty( who.get_thirst() );
+        total += ccb::domains::character::thirst_speed_penalty( who.get_thirst() );
     }
-    total += who.kcal_speed_penalty();
+    total += ccb::domains::character::kcal_speed_penalty( who );
     for( const effect &eff : who.get_effects() ) {
         const bool reduced = who.resists_effect( eff );
         total += eff.get_mod( "SPEED", reduced );
     }
-    total += who.mabuff_speed_bonus();
+    total += ccb::domains::character::mabuff_speed_bonus( who );
     if( g != nullptr && who.has_trait( trait_SUNLIGHT_DEPENDENT ) &&
         !g->is_in_sunlight( who.pos_bub() ) ) {
         total -= g->light_level( who.posz() ) >= 12 ? 5 : 10;
@@ -154,7 +154,7 @@ TEST_CASE( "modifier_stack_speed_equivalence", "[modifier_stack][refactor_safety
                 dummy.reset_bonuses();
                 dummy.reset_stats();
                 const int expected_bonus = reference_speed_bonus( dummy, dummy.get_speed_bonus() );
-                dummy.recalc_speed_bonus();
+                ccb::domains::character::recalc_speed_bonus( dummy );
                 CAPTURE( pain, thirst, mode, dummy.get_speed(), expected_bonus );
                 CHECK( dummy.get_speed_bonus() == expected_bonus );
                 CHECK( dummy.get_speed() == dummy.get_speed_base() + expected_bonus );

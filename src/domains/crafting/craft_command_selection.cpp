@@ -40,6 +40,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/crafting/craft_command_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace
 {
@@ -207,7 +208,7 @@ std::optional<std::vector<attention_plan>> read_craft_plans( const Character &wh
             }
         } else if( plan.choice == step_choice::set_timer ) {
             if( rec.steps()[index].attention != step_attention::unattended ||
-                !( who.has_watch() || who.has_alarm_clock() ) || !plan.alarm_offset ) {
+                !( ccb::domains::character::has_watch( who ) || ccb::domains::character::has_alarm_clock( who ) ) || !plan.alarm_offset ) {
                 return std::nullopt;
             }
             const bool inflight = current &&
@@ -328,7 +329,7 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
             break;
         }
     }
-    if( !matched || !who.can_start_craft( &*id, command.flags, batch ) ) {
+    if( !matched || !ccb::domains::character::can_start_craft( who,  &*id, command.flags, batch ) ) {
         return std::nullopt;
     }
     if( id->has_steps() ) {

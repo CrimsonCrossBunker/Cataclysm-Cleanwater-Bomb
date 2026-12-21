@@ -16,6 +16,7 @@
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 namespace
 {
@@ -48,12 +49,12 @@ entity_render_view capture_character_render_view( const Character &ch,
         view.body = !controlled ? ( ch.get_gender() ? "npc_male" : "npc_female" ) :
                     ( ch.get_gender() ? "player_male" : "player_female" );
         view.category = "none";
-        view.overlays = ch.get_overlay_ids( &view.overlay_masks );
+        view.overlays = ccb::domains::character::get_overlay_ids( ch,  &view.overlay_masks );
     } else {
         const mutation_branch::OverrideLook &look = *mutations.front().obj().override_look;
         view.body = look.id;
         view.category = look.tile_category;
-        view.overlays = ch.get_overlay_ids_when_override_look();
+        view.overlays = ccb::domains::character::get_overlay_ids_when_override_look( ch );
     }
     return view;
 }
@@ -84,7 +85,7 @@ void monster::populate_render_view( creature_render_view &view,
         return;
     }
     view.body = type->id.str();
-    if( is_weather_frozen() ) {
+    if( ccb::domains::creatures::is_weather_frozen( *this ) ) {
         view.variant = "frozen";
     }
     view.color_grading = get_color_grading_mask();

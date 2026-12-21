@@ -94,6 +94,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_masked_scent( "masked_scent" );
 static const itype_id itype_syringe( "syringe" );
@@ -169,7 +170,7 @@ void consume_drug_iuse::info_for_character( const item &, std::vector<iteminfo> 
 {
     const std::string vits = enumerate_as_string( vitamins.begin(), vitamins.end(),
     [who]( const decltype( vitamins )::value_type & v ) {
-        const time_duration rate = who != nullptr ? who->vitamin_rate( v.first ) : v.first->rate();
+        const time_duration rate = who != nullptr ? ccb::domains::character::vitamin_rate( *who,  v.first ) : v.first->rate();
         if( rate <= 0_turns ) {
             return std::string();
         }

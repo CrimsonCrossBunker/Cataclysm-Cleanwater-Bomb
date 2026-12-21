@@ -312,7 +312,7 @@ int calc_skill_training_cost_char( const Character &teacher, const Character &st
 time_duration calc_proficiency_training_time( const Character &, const Character &student,
         const proficiency_id &proficiency )
 {
-    return std::min( 30_minutes, student.proficiency_training_needed( proficiency ) );
+    return std::min( 30_minutes, ccb::domains::character::proficiency_training_needed( student,  proficiency ) );
 }
 
 int calc_proficiency_training_cost( const Character &teacher, const Character &student,

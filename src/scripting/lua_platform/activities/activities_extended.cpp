@@ -49,6 +49,7 @@
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
 #include "scripting/lua_platform/activities/activities_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace cata::lua_platform::activities_detail
 {
@@ -639,7 +640,7 @@ void install_suspend_and_resume_apis(
             return make_game_error_result( state, { "empty_backlog", "The character has no suspended activity" } );
         }
         character->mind().backlog.front().auto_resume = true;
-        character->resume_backlog_activity();
+        ccb::domains::character::resume_backlog_activity( *character );
         error.reset();
         character = resolve_exact_character(
                         character_handle, current_runtime_generation(),

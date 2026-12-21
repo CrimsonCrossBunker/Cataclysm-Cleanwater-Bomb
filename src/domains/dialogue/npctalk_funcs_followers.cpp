@@ -8,6 +8,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/messages.h"
+#include "domains/character/char_bionics_ops.h"
 
 namespace
 {
@@ -429,7 +430,7 @@ void talk_function::player_weapon_away( npc &p )
 void talk_function::player_weapon_away( npc &/*p*/, Character &player_character )
 {
     std::optional<bionic *> bionic_weapon = player_character.find_bionic_by_uid(
-            player_character.get_weapon_bionic_uid() );
+            ccb::domains::character::get_weapon_bionic_uid( player_character ) );
     if( bionic_weapon ) {
         player_character.deactivate_bionic( **bionic_weapon );
         return;

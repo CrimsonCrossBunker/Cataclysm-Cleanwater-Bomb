@@ -79,9 +79,9 @@ static const trait_id trait_PROF_DICEMASTER( "PROF_DICEMASTER" );
 static const trait_id trait_SAPIOVORE( "SAPIOVORE" );
 static const trait_id trait_SPIRITUAL( "SPIRITUAL" );
 
-std::vector<matype_id> Character::known_styles( bool teachable_only ) const
+std::vector<matype_id> ccb::domains::character::known_styles( const Character &char_self,  bool teachable_only )
 {
-    return progression_.martial_arts_data->get_known_styles( teachable_only );
+    return char_self.progression().martial_arts_data->get_known_styles( teachable_only );
 }
 
 bool Character::has_identified( const itype_id &item_id ) const
@@ -195,10 +195,10 @@ void ccb::domains::character::handle_skill_warning( Character &char_self,  const
     }
 }
 
-std::vector<skill_id> Character::skills_offered_to( const Character *you ) const
+std::vector<skill_id> ccb::domains::character::skills_offered_to( const Character &char_self,  const Character *you )
 {
     std::vector<skill_id> ret;
-    for( const auto &pair : *progression_._skills ) {
+    for( const auto &pair : *char_self.progression()._skills ) {
         const skill_id &id = pair.first;
         if( id->is_teachable() && pair.second.level() > 0 &&
             ( !you || you->get_knowledge_level( id ) < pair.second.level() ) ) {
@@ -208,24 +208,24 @@ std::vector<skill_id> Character::skills_offered_to( const Character *you ) const
     return ret;
 }
 
-std::vector<matype_id> Character::styles_offered_to( const Character *you ) const
+std::vector<matype_id> ccb::domains::character::styles_offered_to( const Character &char_self,  const Character *you )
 {
     if( you ) {
-        return you->progression().martial_arts_data->get_unknown_styles( *progression_.martial_arts_data, true );
+        return you->progression().martial_arts_data->get_unknown_styles( *char_self.progression().martial_arts_data, true );
     }
-    return progression_.martial_arts_data->get_known_styles( true );
+    return char_self.progression().martial_arts_data->get_known_styles( true );
 }
 
-std::vector<spell_id> Character::spells_offered_to( const Character *you ) const
+std::vector<spell_id> ccb::domains::character::spells_offered_to( const Character &char_self,  const Character *you )
 {
     std::vector<spell_id> teachable;
-    for( const spell_id &sp : progression_.magic->spells() ) {
-        const spell &teacher_spell = progression_.magic->get_spell( sp );
+    for( const spell_id &sp : char_self.progression().magic->spells() ) {
+        const spell &teacher_spell = char_self.progression().magic->get_spell( sp );
         if( sp->teachable && ( !you || you->progression().magic->can_learn_spell( *you, sp ) ) ) {
             if( you && you->progression().magic->knows_spell( sp ) ) {
                 const spell &student_spell = you->progression().magic->get_spell( sp );
                 if( student_spell.is_max_level( *you ) ||
-                    student_spell.get_level( you->world() ) >= teacher_spell.get_level( world() ) ) {
+                    student_spell.get_level( you->world() ) >= teacher_spell.get_level( char_self.world() ) ) {
                     continue;
                 }
             }
@@ -683,7 +683,7 @@ const Character *ccb::domains::character::get_book_reader( const Character &char
         } else if( condition & read_condition_result::BLIND ) {
             reasons.push_back( string_format( _( "%s is blind." ), elem->disp_name() ) );
         } else {
-            time_duration proj_time = char_self.time_to_read( book, *elem );
+            time_duration proj_time = ccb::domains::character::time_to_read( char_self,  book, *elem );
             if( proj_time < time_taken ) {
                 reader = elem;
                 time_taken = proj_time;
@@ -694,8 +694,8 @@ const Character *ccb::domains::character::get_book_reader( const Character &char
     return reader;
 }
 
-time_duration Character::time_to_read( const item &book, const Character &reader,
-                                       const Character *learner ) const
+time_duration ccb::domains::character::time_to_read( const Character &char_self,  const item &book, const Character &reader,
+                                       const Character *learner )
 {
     const auto &type = book.type->book;
     const skill_id &skill = type->skill;
@@ -703,21 +703,21 @@ time_duration Character::time_to_read( const item &book, const Character &reader
     // Reading speed is assumed to be how well you learn from books (as opposed to hands-on experience)
     const bool try_understand = ccb::domains::character::fun_to_read( reader,  book ) ||
                                 reader.get_knowledge_level( skill ) < type->level;
-    int reading_speed = try_understand ? std::max( ccb::domains::character::read_speed( reader ), ccb::domains::character::read_speed( *this ) ) : ccb::domains::character::read_speed( *this );
+    int reading_speed = try_understand ? std::max( ccb::domains::character::read_speed( reader ), ccb::domains::character::read_speed( char_self ) ) : ccb::domains::character::read_speed( char_self );
     if( learner ) {
         reading_speed = std::max( reading_speed, ccb::domains::character::read_speed( *(learner) ) );
     }
 
     time_duration retval = type->time * reading_speed / 100;
     const bool ignore_light = book.has_flag( flag_CAN_USE_IN_DARK );
-    retval *= std::min( fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ),
+    retval *= std::min( char_self.fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ),
                         reader.fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ) );
 
-    const int effective_int = std::min( { get_int(), reader.get_int(), learner ? learner->get_int() : INT_MAX } );
+    const int effective_int = std::min( { char_self.get_int(), reader.get_int(), learner ? learner->get_int() : INT_MAX } );
     if( type->intel > effective_int && !reader.has_trait( trait_PROF_DICEMASTER ) ) {
         retval += type->time * ( time_duration::from_seconds( type->intel - effective_int ) / 1_minutes );
     }
-    if( !has_identified( book.typeId() ) ) {
+    if( !char_self.has_identified( book.typeId() ) ) {
         //skimming
         retval /= 10;
     }

@@ -30,6 +30,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace
 {
@@ -114,10 +115,10 @@ bool start_wait( Character &who, map &here, const wait_selection &choice,
     const character_action_guard lifetime( who );
     if( !lifetime || who.is_dead_state() || who.in_sleep_state() || who.mind().activity ||
         who.get_moves() <= 0 || who.pos_abs() != choice.origin || !here.inbounds( choice.origin ) ||
-        !can_wait_here( who, here ) || ( choice.alarm && !who.has_alarm_clock() ) ) {
+        !can_wait_here( who, here ) || ( choice.alarm && !ccb::domains::character::has_alarm_clock( who ) ) ) {
         return false;
     }
-    const bool watch = who.has_watch() || choice.alarm;
+    const bool watch = ccb::domains::character::has_watch( who ) || choice.alarm;
     const bool time_of_day_available = who.posz() >= 0 || watch;
     player_activity activity;
     if( !choice.alarm && choice.target == "stamina" && who.get_stamina() < who.get_stamina_max() ) {
@@ -233,7 +234,7 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
             return false;
         }
         if( choice.alarm_hours != 0 &&
-            ( choice.alarm_hours < 3 || choice.alarm_hours > 9 || !who.has_alarm_clock() ) ) {
+            ( choice.alarm_hours < 3 || choice.alarm_hours > 9 || !ccb::domains::character::has_alarm_clock( who ) ) ) {
             who.add_msg_if_player( m_info, _( "You can't set that alarm." ) );
             return false;
         }

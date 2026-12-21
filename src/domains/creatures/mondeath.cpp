@@ -33,6 +33,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 static const efftype_id effect_no_ammo( "no_ammo" );
 
@@ -207,9 +208,9 @@ item_location mdeath::splatter( map *here, monster &z )
         }
         // Set corpse to damage that aligns with being pulped
         corpse.set_damage( 4000 );
-        if( z.is_weather_frozen() ) {
+        if( ccb::domains::creatures::is_weather_frozen( z ) ) {
             ccb::domains::items::set_item_temperature(
-                corpse, units::from_celsius( z.frozen_temperature_c() ) );
+                corpse, units::from_celsius( ccb::domains::creatures::frozen_temperature_c( z ) ) );
         }
         corpse.set_flag( json_flag_GIBBED );
         if( z.has_effect( effect_no_ammo ) ) {
@@ -319,9 +320,9 @@ item_location make_mon_corpse( map *here, monster &z, int damageLvl )
 {
     item corpse = item::make_corpse( z.type->id, calendar::now( z.world() ), z.unique_name,
                                      z.get_upgrade_time() );
-    if( z.is_weather_frozen() ) {
+    if( ccb::domains::creatures::is_weather_frozen( z ) ) {
         ccb::domains::items::set_item_temperature(
-            corpse, units::from_celsius( z.frozen_temperature_c() ) );
+            corpse, units::from_celsius( ccb::domains::creatures::frozen_temperature_c( z ) ) );
     } else if( z.is_warm() ) {
         ccb::domains::items::set_item_temperature( corpse,  units::from_celsius( 37 ) );
     }

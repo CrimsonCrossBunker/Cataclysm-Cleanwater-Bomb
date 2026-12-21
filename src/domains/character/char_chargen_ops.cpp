@@ -33,6 +33,7 @@
 #include "domains/character/trait_group.h"
 #include "domains/systems/type_id.h"
 #include "domains/game/worldfactory.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const std::string flag_CHALLENGE( "CHALLENGE" );
 static const std::string flag_CITY_START( "CITY_START" );
@@ -668,7 +669,7 @@ void Character::initialize( bool learn_recipes )
         for( const auto &e : recipe_dict ) {
             const recipe &r = e.second;
             if( !r.is_practice() && !r.has_flag( flag_SECRET ) && !knows_recipe( &r ) &&
-                has_recipe_requirements( r ) ) {
+                ccb::domains::character::has_recipe_requirements( *this,  r ) ) {
                 learn_recipe( &r );
             }
         }
@@ -722,7 +723,7 @@ void Character::initialize( bool learn_recipes )
     ccb::domains::character::apply_persistent_morale( *this );
     ccb::domains::character::reset_cardio_acc( *this );
 
-    recalc_speed_bonus();
+    ccb::domains::character::recalc_speed_bonus( *this );
 }
 
 std::vector<trait_id> ccb::domains::character::get_base_traits( const Character &char_self )

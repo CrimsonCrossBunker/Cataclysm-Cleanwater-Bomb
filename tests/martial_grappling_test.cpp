@@ -146,7 +146,7 @@ TEST_CASE( "active_grappling_hold_controls_without_punch_damage",
     CHECK( std::find( available.begin(), available.end(), tec_grapple_hold ) != available.end() );
     CHECK_FALSE( tec_grapple_hold->activation_allowed( dude, "start" ) );
     for( int attempt = 0; attempt < 30; ++attempt ) {
-        const matec_id automatic = std::get<0>( dude.pick_technique( target, dude.used_weapon(), false,
+        const matec_id automatic = std::get<0>( ccb::domains::character::pick_technique( dude,  target, dude.used_weapon(), false,
                                                 false, false, {} ) );
         CHECK( automatic->grapple_action.empty() );
     }

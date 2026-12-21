@@ -8,6 +8,7 @@
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -165,7 +166,7 @@ bool mattack::grow_vine( monster *z )
          ++i ) {
         if( monster *const vine = ccb::domains::game::place_critter_around( *rt, mon_creeper_vine,
                                   z->pos_bub(), 1 ) ) {
-            vine->make_ally( *z );
+            ccb::domains::creatures::make_ally( *vine,  *z );
             // Store position of parent hub in vine goal point.
             vine->set_dest( z->pos_abs() );
         }
@@ -236,7 +237,7 @@ bool mattack::vine( monster *z )
     }
     if( monster *const vine = ccb::domains::game::place_critter_around( *rt, mon_creeper_vine,
                               z->pos_bub(), 1 ) ) {
-        vine->make_ally( *z );
+        ccb::domains::creatures::make_ally( *vine,  *z );
         vine->reset_special( "VINE" );
         // Store position of parent hub in vine goal point.
         vine->set_dest( z->get_dest() );
@@ -331,7 +332,7 @@ bool mattack::triffid_heartbeat( monster *z )
                     montype = mon_biollante;
                 }
                 if( monster *const plant = ccb::domains::game::place_critter_at( *rt, montype, dest ) ) {
-                    plant->make_ally( *z );
+                    ccb::domains::creatures::make_ally( *plant,  *z );
                 }
             }
         }
@@ -342,7 +343,7 @@ bool mattack::triffid_heartbeat( monster *z )
         for( int i = 0; i < 4; ++i ) {
             if( monster *const triffid = ccb::domains::game::place_critter_around( *rt, mon_triffid, z_pos,
                                          1 ) ) {
-                triffid->make_ally( *z );
+                ccb::domains::creatures::make_ally( *triffid,  *z );
             }
         }
     }
@@ -657,7 +658,7 @@ bool mattack::fungus_sprout( monster *z )
             push_player = true;
         }
         if( monster *const wall = ccb::domains::game::place_critter_at( *rt, mon_fungal_wall, dest ) ) {
-            wall->make_ally( *z );
+            ccb::domains::creatures::make_ally( *wall,  *z );
         }
     }
 

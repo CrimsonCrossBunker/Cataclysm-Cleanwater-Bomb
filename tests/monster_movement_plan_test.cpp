@@ -35,6 +35,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/creatures/monster_ops.h"
 
 namespace
 {
@@ -98,8 +99,8 @@ action_state run_action( int scenario, bool new_boundary )
     } else {
         acted = ( !pacified && source.attack_at( step ) ) ||
                 ( !pacified && here.open_door( source, step, !here.is_outside( source.pos_bub() ) ) ) ||
-                ( !pacified && source.bash_at( step ) ) ||
-                ( !pacified && source.push_to( step, 0, 0 ) ) ||
+                ( !pacified && ccb::domains::creatures::bash_at( source,  step ) ) ||
+                ( !pacified && ccb::domains::creatures::push_to( source,  step, 0, 0 ) ) ||
                 source.move_to( step, false, false, original_adjustment( source.pos_bub(), goal, step ) );
     }
     return { source.pos_abs(), source.get_moves(), source.get_hp(), source.anger, source.morale,

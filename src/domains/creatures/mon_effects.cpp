@@ -9,6 +9,7 @@
 #include "domains/systems/options.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -271,10 +272,10 @@ bool monster::move_effects( bool )
     return true;
 }
 
-std::string monster::get_effect_status() const
+std::string ccb::domains::creatures::get_effect_status( const monster &mon )
 {
     std::vector<std::string> effect_status;
-    for( auto &elem : *effects ) {
+    for( auto &elem : mon.get_effects_map() ) {
         for( auto &_it : elem.second ) {
             if( elem.first->is_show_in_info() ) {
                 effect_status.push_back( _it.second.disp_name() );
@@ -589,32 +590,32 @@ bool monster::process_effects()
     return Creature::process_effects();
 }
 
-bool monster::make_fungus()
+bool ccb::domains::creatures::make_fungus( monster &mon )
 {
-    if( is_hallucination() ) {
+    if( mon.is_hallucination() ) {
         return true;
     }
-    if( type->in_species( species_FUNGUS ) ) { // No friendly-fungalizing ;-)
+    if( mon.type->in_species( species_FUNGUS ) ) { // No friendly-fungalizing ;-)
         return true;
     }
-    if( !made_of( material_flesh ) && !made_of( material_hflesh ) &&
-        !made_of( material_veggy ) && !made_of( material_iflesh ) &&
-        !made_of( material_bone ) ) {
+    if( !mon.made_of( material_flesh ) && !mon.made_of( material_hflesh ) &&
+        !mon.made_of( material_veggy ) && !mon.made_of( material_iflesh ) &&
+        !mon.made_of( material_bone ) ) {
         // No fungalizing robots or weird stuff (mi-gos are technically fungi, blobs are goo)
         return true;
     }
-    if( type->has_flag( mon_flag_NO_FUNG_DMG ) ) {
+    if( mon.type->has_flag( mon_flag_NO_FUNG_DMG ) ) {
         return true; // Return true when monster is immune to fungal damage.
     }
-    if( type->fungalize_into.is_empty() ) {
+    if( mon.type->fungalize_into.is_empty() ) {
         return false;
     }
 
-    const std::string old_name = name();
-    poly( type->fungalize_into );
+    const std::string old_name = mon.name();
+    mon.poly( mon.type->fungalize_into );
 
-    add_msg_if_player_sees( world(), pos_bub(), m_info,
-                            _( "The spores transform %1$s into a %2$s!" ), old_name, name() );
+    add_msg_if_player_sees( mon.world(), mon.pos_bub(), m_info,
+                            _( "The spores transform %1$s into a %2$s!" ), old_name, mon.name() );
 
     return true;
 }

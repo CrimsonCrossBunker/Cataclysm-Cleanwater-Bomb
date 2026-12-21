@@ -11,6 +11,7 @@
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -113,7 +114,7 @@ bool mattack::split( monster *z )
         split_performed = true;
         z->set_hp( z->get_hp() - z->type->hp );
         //this is a new copy of the monster. Ideally we should copy the stats/effects that affect the parent
-        spawn->make_ally( *z );
+        ccb::domains::creatures::make_ally( *spawn,  *z );
         add_msg_if_player_sees( *z, _( "The %s splits in two!" ), z->name() );
         z->mod_moves( -z->type->split_move_cost );
         spawn->mod_moves( -z->type->split_move_cost );
@@ -134,8 +135,8 @@ bool mattack::absorb_items( monster *z )
         units::from_milliliter( z->type->absorb_ml_per_hp );
 
     std::vector<item *> consumed_items;
-    std::vector<material_id> absorb_material = z->get_absorb_material();
-    std::vector<material_id> no_absorb_material = z->get_no_absorb_material();
+    std::vector<material_id> absorb_material = ccb::domains::creatures::get_absorb_material( *z );
+    std::vector<material_id> no_absorb_material = ccb::domains::creatures::get_no_absorb_material( *z );
 
     for( item &elem : here.i_at( z->pos_bub() ) ) {
         // make sure we don't absorb the wrong types of items

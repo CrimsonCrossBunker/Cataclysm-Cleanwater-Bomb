@@ -1,4 +1,5 @@
 #include "mp_inventory_test_helpers.h"
+#include "domains/character/char_movement_ops.h"
 
 using namespace mp_inventory_test;
 
@@ -1009,20 +1010,20 @@ TEST_CASE( "automove_arrival_requires_the_destination_tile_and_new_routes_reset_
     REQUIRE_FALSE( who.has_destination() );
 
     SECTION( "last_step_in_flight_is_not_arrival" ) {
-        CHECK_FALSE( who.has_destination_activity() );
+        CHECK_FALSE( ccb::domains::character::has_destination_activity( who ) );
         CHECK_FALSE( who.mind().activity );
         CHECK( who.is_auto_moving() );
     }
     SECTION( "displacement_is_not_arrival" ) {
         who.setpos( here, origin + tripoint::south, false );
-        CHECK_FALSE( who.has_destination_activity() );
+        CHECK_FALSE( ccb::domains::character::has_destination_activity( who ) );
     }
     SECTION( "actual_arrival_starts_the_activity_once" ) {
         who.setpos( here, destination, false );
-        REQUIRE( who.has_destination_activity() );
+        REQUIRE( ccb::domains::character::has_destination_activity( who ) );
         ccb::domains::character::start_destination_activity( who );
         CHECK( who.mind().activity.id() == activity_id( "ACT_WAIT" ) );
-        CHECK_FALSE( who.has_destination_activity() );
+        CHECK_FALSE( ccb::domains::character::has_destination_activity( who ) );
         CHECK_FALSE( who.is_auto_moving() );
     }
     SECTION( "replacement_route_does_not_inherit_an_old_expected_position" ) {
@@ -1078,7 +1079,7 @@ TEST_CASE( "destination_activity_start_callbacks_keep_their_new_route",
                 }
             }
     } events( who, next );
-    REQUIRE( who.has_destination_activity() );
+    REQUIRE( ccb::domains::character::has_destination_activity( who ) );
     ccb::domains::character::start_destination_activity( who );
     REQUIRE( events.fired );
     REQUIRE( ccb::domains::character::get_auto_move_route( who ).size() == 1 );
@@ -1122,7 +1123,7 @@ TEST_CASE( "native_automove_result_retries_doors_once_and_stops_at_collisions",
     const bool handled = avatar_action::move( who, here, tripoint_rel_ms::east, &choices );
     pending->finish( who, here, !handled );
     CHECK( who.pos_bub() == origin );
-    CHECK_FALSE( who.has_destination_activity() );
+    CHECK_FALSE( ccb::domains::character::has_destination_activity( who ) );
     if( blocked ) {
         CHECK_FALSE( handled );
         CHECK_FALSE( who.is_auto_moving() );
@@ -1140,7 +1141,7 @@ TEST_CASE( "native_automove_result_retries_doors_once_and_stops_at_collisions",
         const bool walked = avatar_action::move( who, here, tripoint_rel_ms::east, &choices );
         retry->finish( who, here, !walked );
         CHECK( who.pos_bub() == target );
-        CHECK( who.has_destination_activity() );
+        CHECK( ccb::domains::character::has_destination_activity( who ) );
     }
     CHECK_FALSE( get_avatar().mind().activity );
 }
@@ -1171,7 +1172,7 @@ TEST_CASE( "client_last_automove_step_waits_for_position_before_destination_work
     who.set_moves( 100 );
     cata_mp::client_update_inventory_activity_view();
     CHECK( view.active );
-    CHECK_FALSE( who.has_destination_activity() );
+    CHECK_FALSE( ccb::domains::character::has_destination_activity( who ) );
     const bool arrived = GENERATE( false, true );
     if( arrived ) {
         who.setpos( here, target, false );
@@ -1179,7 +1180,7 @@ TEST_CASE( "client_last_automove_step_waits_for_position_before_destination_work
     session.client_turn.client_waiting_for_ack = false;
     cata_mp::client_update_inventory_activity_view();
     CHECK_FALSE( view.active );
-    CHECK( who.has_destination_activity() == arrived );
+    CHECK( ccb::domains::character::has_destination_activity( who ) == arrived );
     CHECK( who.is_auto_moving() == arrived );
     CHECK_FALSE( who.mind().activity );
     CHECK( who.get_moves() == 100 );
@@ -1219,6 +1220,6 @@ TEST_CASE( "native_deferred_work_preserves_the_retry_without_reviving_a_replaced
         REQUIRE( ccb::domains::character::defer_move( who,  target ) );
         CHECK( who.is_auto_moving() );
         CHECK( who.mind().destination_point == here.get_abs( target ) );
-        CHECK_FALSE( who.has_destination_activity() );
+        CHECK_FALSE( ccb::domains::character::has_destination_activity( who ) );
     }
 }

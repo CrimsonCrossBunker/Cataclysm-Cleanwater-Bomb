@@ -5,6 +5,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_pet_ops.h"
 static const efftype_id effect_crushed( "crushed" );
 static const furn_str_id furn_f_clear( "f_clear" );
 static const furn_str_id furn_f_rubble( "f_rubble" );
@@ -214,8 +215,8 @@ bool ccb::domains::maps::can_move_furniture( const map &map_self,  const tripoin
     int adjusted_str = you->get_str();
     if( you->is_mounted() ) {
         auto *mons = you->body_state().mounted_creature.get();
-        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && mons->mech_str_addition() != 0 ) {
-            adjusted_str = mons->mech_str_addition();
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && ccb::domains::creatures::mech_str_addition( *mons ) != 0 ) {
+            adjusted_str = ccb::domains::creatures::mech_str_addition( *mons );
         }
     }
     return adjusted_str >= required_str;

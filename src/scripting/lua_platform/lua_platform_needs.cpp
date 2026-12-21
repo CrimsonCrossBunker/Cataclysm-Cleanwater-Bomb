@@ -25,6 +25,7 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_handle.h"
 
 #include "scripting/lua_platform/needs/needs_internal.h"
+#include "domains/character/char_health_ops.h"
 
 namespace cata::lua_platform
 {
@@ -52,24 +53,24 @@ sol::table snapshot_needs(
     result["radiation"] = character.get_rad();
     result["painkiller"] = character.get_painkiller();
     result["oxygen"] = character.metabolism().oxygen;
-    result["oxygen_max"] = character.get_oxygen_max();
+    result["oxygen_max"] = ccb::domains::character::get_oxygen_max( character );
     result["stimulant"] = character.get_stim();
     result["stored_kcal"] = character.get_stored_kcal();
     result["healthy_kcal"] = character.get_healthy_kcal();
     result["kcal_fraction"] = character.get_kcal_percent();
     result["kcal_speed_penalty"] =
-        character.kcal_speed_penalty();
+        ccb::domains::character::kcal_speed_penalty( character );
     result["daily_sleep"] =
         script_time_duration::from_native(
-            character.get_daily_sleep() );
+            ccb::domains::character::get_daily_sleep( character ) );
     result["continuous_sleep"] =
         script_time_duration::from_native(
-            character.get_continuous_sleep() );
+            ccb::domains::character::get_continuous_sleep( character ) );
     result["lifestyle"] = character.get_lifestyle();
     result["daily_health"] =
-        character.get_daily_health();
+        ccb::domains::character::get_daily_health( character );
     result["health_tally"] =
-        character.get_health_tally();
+        ccb::domains::character::get_health_tally( character );
     return result;
 }
 } // namespace needs_detail
@@ -223,7 +224,7 @@ sol::table set_needs(
     if( adjustments.oxygen ) {
         character->metabolism().oxygen = std::clamp(
                                              *adjustments.oxygen, 0,
-                                             character->get_oxygen_max() );
+                                             ccb::domains::character::get_oxygen_max( *character ) );
     }
     if( adjustments.stimulant ) {
         character->set_stim( *adjustments.stimulant );
@@ -266,7 +267,7 @@ sol::table modify_needs(
         character->mod_sleepiness( *deltas.sleepiness );
     }
     if( deltas.sleep_deprivation ) {
-        character->mod_sleep_deprivation(
+        ccb::domains::character::mod_sleep_deprivation( *character, 
             *deltas.sleep_deprivation );
     }
     if( deltas.stamina ) {
@@ -284,7 +285,7 @@ sol::table modify_needs(
     if( deltas.oxygen ) {
         character->metabolism().oxygen = std::clamp(
                                              character->metabolism().oxygen + *deltas.oxygen,
-                                             0, character->get_oxygen_max() );
+                                             0, ccb::domains::character::get_oxygen_max( *character ) );
     }
     if( deltas.stimulant ) {
         character->mod_stim( *deltas.stimulant );

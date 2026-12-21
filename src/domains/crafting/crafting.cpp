@@ -84,6 +84,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/character/player_control.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 static const furn_str_id furn_f_fake_bench_hands( "f_fake_bench_hands" );
 static const furn_str_id furn_f_ground_crafting_spot( "f_ground_crafting_spot" );
@@ -123,7 +125,7 @@ bool crafting_allowed( const Character &p, const recipe &rec )
         return false;
     }
 
-    if( p.is_driving() ) {
+    if( ccb::domains::character::is_driving( p ) ) {
         // One day, NPCs may be able to drive.
         p.add_msg_player_or_npc( m_info,
                                  _( "You can't craft while driving!" ),
@@ -377,9 +379,9 @@ float ccb::domains::character::crafting_speed_multiplier( const Character &char_
     return total_multi;
 }
 
-bool Character::has_morale_to_craft() const
+bool ccb::domains::character::has_morale_to_craft( const Character &char_self )
 {
-    return get_morale_level() >= -50;
+    return char_self.get_morale_level() >= -50;
 }
 
 namespace
@@ -446,7 +448,7 @@ void ccb::domains::character::craft( Character &char_self,  const std::optional<
             return;
         }
         if( crafting_allowed( char_self, *rec ) ) {
-            char_self.make_craft( rec->ident(), batch_size, loc );
+            ccb::domains::character::make_craft( char_self,  rec->ident(), batch_size, loc );
         }
     }
 }
@@ -466,7 +468,7 @@ void ccb::domains::character::long_craft( Character &char_self,  const std::opti
     const auto [rec, batch_size] = select_craft_recipe_choice( char_self, goto_recipe, std::string() );
     if( rec ) {
         if( crafting_allowed( char_self, *rec ) ) {
-            char_self.make_all_craft( rec->ident(), batch_size, loc );
+            ccb::domains::character::make_all_craft( char_self,  rec->ident(), batch_size, loc );
         }
     }
 }
@@ -623,7 +625,7 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
         plans[i] = existing[i];
     }
 
-    const bool has_timepiece = crafter.has_watch() || crafter.has_alarm_clock();
+    const bool has_timepiece = ccb::domains::character::has_watch( crafter ) || ccb::domains::character::has_alarm_clock( crafter );
     const crafting_cost_context ctx{ ccb::domains::character::book_bonuses_nearby( crafter ),
                                      compute_tool_speeds( rec, crafter ) };
 

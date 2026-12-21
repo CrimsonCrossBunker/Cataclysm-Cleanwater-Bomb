@@ -355,17 +355,17 @@ bool Character::has_destination() const
     return !mind_.auto_move_route.empty();
 }
 
-bool Character::has_destination_activity() const
+bool ccb::domains::character::has_destination_activity( const Character &char_self )
 {
     // The last step is removed before movement is dispatched. An empty route
     // alone therefore proves neither arrival nor a successful movement reply.
-    const bool has_reached_destination = mind_.destination_point && pos_abs() == *mind_.destination_point;
-    return !ccb::domains::character::get_destination_activity( *this ).is_null() && has_reached_destination;
+    const bool has_reached_destination = char_self.mind().destination_point && char_self.pos_abs() == *char_self.mind().destination_point;
+    return !ccb::domains::character::get_destination_activity( char_self ).is_null() && has_reached_destination;
 }
 
 void ccb::domains::character::start_destination_activity( Character &char_self )
 {
-    if( !char_self.has_destination_activity() ) {
+    if( !ccb::domains::character::has_destination_activity( char_self ) ) {
         debugmsg( "Tried to start invalid destination activity" );
         return;
     }

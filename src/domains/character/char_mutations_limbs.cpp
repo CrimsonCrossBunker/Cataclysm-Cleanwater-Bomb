@@ -135,15 +135,15 @@ std::set<matec_id> ccb::domains::character::get_limb_techs( const Character &cha
     return result;
 }
 
-int Character::get_working_arm_count() const
+int ccb::domains::character::get_working_arm_count( const Character &char_self )
 {
     int limb_count = 0;
     bp_type arm_type = bp_type::arm;
-    for( const bodypart_id &part : get_all_body_parts_of_type( arm_type ) ) {
+    for( const bodypart_id &part : char_self.get_all_body_parts_of_type( arm_type ) ) {
         // Almost broken or overencumbered arms don't count
-        if( get_part( part )->get_limb_score( *this,
+        if( char_self.get_part( part )->get_limb_score( char_self,
                                               limb_score_lift ) * part->limbtypes.at( arm_type ) >= 0.1 &&
-            !get_part( part )->is_limb_overencumbered( *this ) ) {
+            !char_self.get_part( part )->is_limb_overencumbered( char_self ) ) {
             limb_count++;
         }
     }
@@ -168,12 +168,12 @@ bool ccb::domains::character::enough_working_legs( const Character &char_self )
 }
 
 // working is defined here as not broken
-int Character::get_working_leg_count() const
+int ccb::domains::character::get_working_leg_count( const Character &char_self )
 {
     int working_limb_count = 0;
-    for( const bodypart_id &part : get_all_body_parts() ) {
+    for( const bodypart_id &part : char_self.get_all_body_parts() ) {
         if( part->primary_limb_type() == bp_type::leg ) {
-            if( !is_limb_broken( part ) ) {
+            if( !char_self.is_limb_broken( part ) ) {
                 working_limb_count++;
             }
         }

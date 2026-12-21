@@ -1,6 +1,7 @@
 #include "npc_internal.h"
 #include "sim/world/world_runtime.h"
 #include "domains/missions/mission.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -124,7 +125,7 @@ void npc_template::load( const JsonObject &jsobj, std::string_view src )
         tem.gender_override = jsobj.get_string( "gender" ) == "male" ? gender::male : gender::female;
     }
     if( jsobj.has_string( "faction" ) ) {
-        guy.set_fac_id( jsobj.get_string( "faction" ) );
+        ccb::domains::character::set_fac_id( guy,  jsobj.get_string( "faction" ) );
     }
     if( jsobj.has_string( "class" ) ) {
         guy.myclass = npc_class_id( jsobj.get_string( "class" ) );

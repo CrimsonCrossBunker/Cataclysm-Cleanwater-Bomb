@@ -525,7 +525,7 @@ bool npc::wield_offered_item( item_location &source, Character &donor )
     const int offered_count = source->count();
     if( has_wield_conflicts( *source ) ) {
         item_location old = get_wielded_item();
-        if( !old || !can_unwield( *old ).success() ||
+        if( !old || !ccb::domains::character::can_unwield( *this,  *old ).success() ||
             craft_reservation::contains_reserved_or_live_craft( world(), *old ) ) {
             return false;
         }

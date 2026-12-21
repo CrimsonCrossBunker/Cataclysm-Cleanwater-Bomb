@@ -254,7 +254,7 @@ void autodoc_execute_install_cbm( map &here, Character &you, Character &patient,
             you.invalidate_crafting_inventory();
         }
         installer.mod_moves( -to_moves<int>( 1_minutes ) );
-        patient.install_bionics( ( *itemtype ), installer, true, has_install_program ? 10 : -1,
+        ccb::domains::character::install_bionics( patient,  ( *itemtype ), installer, true, has_install_program ? 10 : -1,
                                  source_item );
         if( has_install_program ) {
             you.consume_items( progs );
@@ -544,7 +544,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
             break;
         case ccb::domains::iexamine::autodoc_action::blood_analysis:
             patient.mod_moves( -to_moves<int>( 5_seconds ) );
-            patient.conduct_blood_analysis();
+            ccb::domains::character::conduct_blood_analysis( patient );
             patient.add_msg_player_or_npc( m_info,
                                            _( "The Autodoc analyzed your blood." ),
                                            _( "The Autodoc analyzed <npcname>'s blood." ) );

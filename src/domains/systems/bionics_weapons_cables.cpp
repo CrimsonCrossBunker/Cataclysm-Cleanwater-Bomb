@@ -117,7 +117,7 @@ void npc::deactivate_or_discharge_bionic_weapon( bool stow_real_weapon )
         return;
     }
 
-    std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() );
+    std::optional<bionic *> bio_opt = find_bionic_by_uid( ccb::domains::character::get_weapon_bionic_uid( *this ) );
     if( !bio_opt ) {
         debugmsg( "NPC tried to use a non-existent gun bionic with UID %d", body_state_.weapon_bionic_uid );
         return;
@@ -227,7 +227,7 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
     }
 }
 
-ret_val<void> Character::can_deactivate_bionic( bionic &bio, bool eff_only ) const
+ret_val<void> ccb::domains::character::can_deactivate_bionic( const Character &char_self,  bionic &bio, bool eff_only )
 {
 
     if( bio.incapacitated_time > 0_turns ) {
@@ -246,7 +246,7 @@ ret_val<void> Character::can_deactivate_bionic( bionic &bio, bool eff_only ) con
             return ret_val<void>::make_failure( _( "You can't deactivate your %s manually!" ),
                                                 bio.info().name );
         }
-        if( get_power_level() < bio.info().power_deactivate ) {
+        if( char_self.get_power_level() < bio.info().power_deactivate ) {
             return ret_val<void>::make_failure( _( "You don't have the power to deactivate your %s." ),
                                                 bio.info().name );
         }
@@ -301,7 +301,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     }
     const safe_reference<Creature> character_reference = get_safe_reference();
 
-    const auto can_deactivate = can_deactivate_bionic( initial_bio, eff_only );
+    const auto can_deactivate = ccb::domains::character::can_deactivate_bionic( *this,  initial_bio, eff_only );
     body_state_.bio_flag_cache.clear();
     if( !can_deactivate.success() ) {
         if( !can_deactivate.str().empty() ) {
@@ -349,7 +349,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     bionic &bio = **deactivated_bionic;
 
     if( bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) {
-        if( bio.get_uid() == get_weapon_bionic_uid() ) {
+        if( bio.get_uid() == ccb::domains::character::get_weapon_bionic_uid( *this ) ) {
             bio.set_weapon( *get_wielded_item() );
             announce_bionic_weapon_withdrawal( *this, inventory_.weapon );
             set_wielded_item( item() );
@@ -546,12 +546,12 @@ std::vector<vehicle *> ccb::domains::character::get_cable_vehicle( const Charact
 
 bool ccb::domains::character::is_using_bionic_weapon( const Character &char_self )
 {
-    return !!char_self.get_weapon_bionic_uid();
+    return !!ccb::domains::character::get_weapon_bionic_uid( char_self );
 }
 
-bionic_uid Character::get_weapon_bionic_uid() const
+bionic_uid ccb::domains::character::get_weapon_bionic_uid( const Character &char_self )
 {
-    return body_state_.weapon_bionic_uid;
+    return char_self.body_state().weapon_bionic_uid;
 }
 
 float ccb::domains::character::bionic_armor_bonus( const Character &char_self,

@@ -340,7 +340,7 @@ bool start_owned_disassembly( Character &who, const std::vector<disassembly_sele
     const bool client_mode = wr != nullptr && wr->mp_hooks() != nullptr &&
                              wr->mp_hooks()->is_client_mode( *wr );
     if( client_mode || who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ||
-        !who.has_morale_to_craft() || selected.empty() ) {
+        !ccb::domains::character::has_morale_to_craft( who ) || selected.empty() ) {
         return false;
     }
     std::set<int64_t> originals;

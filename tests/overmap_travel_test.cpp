@@ -140,7 +140,7 @@ TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overm
     }
     CHECK( traveler.pos_abs() == destination );
     CHECK_FALSE( traveler.has_destination() );
-    CHECK( traveler.has_destination_activity() );
+    CHECK( ccb::domains::character::has_destination_activity( traveler ) );
     if( distance == 30 ) {
         CHECK( shifts >= 2 );
     }

@@ -9,6 +9,7 @@
 #include "domains/crafting/recipe.h"
 #include "domains/systems/type_id.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
@@ -54,7 +55,7 @@ TEST_CASE( "ordinary_recipes_do_not_require_full_magazines", "[recipe][component
         guy.i_add( battery );
         guy.invalidate_crafting_inventory();
 
-        CHECK( guy.can_start_craft( &recipe_test_rock_ordinary_stick_and_battery.obj(),
+        CHECK( ccb::domains::character::can_start_craft( guy,  &recipe_test_rock_ordinary_stick_and_battery.obj(),
                                     recipe_filter_flags::none,
                                     1 ) );
     }
@@ -65,7 +66,7 @@ TEST_CASE( "ordinary_recipes_do_not_require_full_magazines", "[recipe][component
         guy.i_add( item( itype_rock ) );
         guy.invalidate_crafting_inventory();
 
-        CHECK( guy.can_start_craft( &recipe_test_rock_ordinary_stick_and_rock.obj(),
+        CHECK( ccb::domains::character::can_start_craft( guy,  &recipe_test_rock_ordinary_stick_and_rock.obj(),
                                     recipe_filter_flags::none, 1 ) );
     }
 }
@@ -83,7 +84,7 @@ TEST_CASE( "NEED_FULL_MAGAZINE_only_filters_magazine_components", "[recipe][comp
         guy.i_add( battery_with_charge( capacity ) );
         guy.invalidate_crafting_inventory();
 
-        CHECK( guy.can_start_craft( &recipe_test_rock_need_full_magazine_mixed.obj(),
+        CHECK( ccb::domains::character::can_start_craft( guy,  &recipe_test_rock_need_full_magazine_mixed.obj(),
                                     recipe_filter_flags::none, 1 ) );
     }
 
@@ -91,7 +92,7 @@ TEST_CASE( "NEED_FULL_MAGAZINE_only_filters_magazine_components", "[recipe][comp
         guy.i_add( battery_with_charge( capacity / 2 ) );
         guy.invalidate_crafting_inventory();
 
-        CHECK_FALSE( guy.can_start_craft( &recipe_test_rock_need_full_magazine_mixed.obj(),
+        CHECK_FALSE( ccb::domains::character::can_start_craft( guy,  &recipe_test_rock_need_full_magazine_mixed.obj(),
                                           recipe_filter_flags::none, 1 ) );
     }
 
@@ -99,7 +100,7 @@ TEST_CASE( "NEED_FULL_MAGAZINE_only_filters_magazine_components", "[recipe][comp
         guy.i_add( battery_with_charge( 0 ) );
         guy.invalidate_crafting_inventory();
 
-        CHECK_FALSE( guy.can_start_craft( &recipe_test_rock_need_full_magazine_mixed.obj(),
+        CHECK_FALSE( ccb::domains::character::can_start_craft( guy,  &recipe_test_rock_need_full_magazine_mixed.obj(),
                                           recipe_filter_flags::none, 1 ) );
     }
 }

@@ -895,7 +895,7 @@ TEST_CASE( "visibility_cache_reuse_preserves_invalidation", "[vision][map][cache
     }
     SECTION( "observer movement invalidates previously queried levels" ) {
         you.setpos( here, tripoint_bub_ms( 1, 1, 0 ) );
-        REQUIRE( rl_dist( you.pos_bub( here ), target ) > you.unimpaired_range() );
+        REQUIRE( rl_dist( you.pos_bub( here ), target ) > ccb::domains::character::unimpaired_range( you ) );
     }
     here.update_visibility_cache( 1 );
     here.update_visibility_cache( 0 );
@@ -992,7 +992,7 @@ static std::string vision_test_info( map_test_case &t )
 
     out << "origin: " << t.get_origin() << '\n';
     out << "player: " << get_player_character().pos_bub() << '\n';
-    out << "unimpaired_range: " << get_player_character().unimpaired_range()  << '\n';
+    out << "unimpaired_range: " << ccb::domains::character::unimpaired_range( get_player_character() )  << '\n';
     out << "vision_threshold: " << here.get_visibility_variables_cache().vision_threshold << '\n';
 
     out << "fields:\n" <<  printers::fields( t ) << '\n';

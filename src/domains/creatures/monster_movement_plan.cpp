@@ -11,6 +11,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/creatures/monster_ops.h"
 
 static const efftype_id effect_pacified( "pacified" );
 
@@ -131,13 +132,13 @@ monster_movement_result monster_movement_plan::commit( const monster_movement_pr
         if( !still_active() ) {
             return monster_movement_result::cancelled;
         }
-        if( source->bash_at( step ) ) {
+        if( ccb::domains::creatures::bash_at( *source,  step ) ) {
             return monster_movement_result::acted;
         }
         if( !still_active() ) {
             return monster_movement_result::cancelled;
         }
-        if( source->push_to( step, 0, 0 ) ) {
+        if( ccb::domains::creatures::push_to( *source,  step, 0, 0 ) ) {
             return monster_movement_result::acted;
         }
         if( !still_active() ) {

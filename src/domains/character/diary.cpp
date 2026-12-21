@@ -38,6 +38,8 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 diary_page::diary_page() = default;
 
@@ -583,7 +585,7 @@ time_accuracy diary::time_acc() const
         return time_accuracy::NONE;
     }
     const Character *const u = &wr->u();
-    return u->has_watch() ? time_accuracy::FULL : is_creature_outside( *u ) ? time_accuracy::PARTIAL :
+    return ccb::domains::character::has_watch( *u ) ? time_accuracy::FULL : is_creature_outside( *u ) ? time_accuracy::PARTIAL :
            time_accuracy::NONE;
 }
 
@@ -600,15 +602,15 @@ void diary::new_page()
     page -> kills = ccb::domains::character::get_kill_statistics( *u ).monster_kills();
     page -> npc_kills = ccb::domains::character::get_kill_statistics( *u ).character_kills();
     page -> time_acc = time_acc();
-    page -> mission_completed = mission::to_uid_vector( wr, u->get_completed_missions() );
+    page -> mission_completed = mission::to_uid_vector( wr, ccb::domains::character::get_completed_missions( *u ) );
     page -> mission_active = mission::to_uid_vector( wr, u->get_active_missions() );
-    page -> mission_failed = mission::to_uid_vector( wr, u->get_failed_missions() );
+    page -> mission_failed = mission::to_uid_vector( wr, ccb::domains::character::get_failed_missions( *u ) );
     page -> male = u->get_gender();
     page->strength = u->get_str_base();
     page->dexterity = u->get_dex_base();
     page->intelligence = u->get_int_base();
     page->perception = u->get_per_base();
-    page->traits = u->get_mutations_variants( false );
+    page->traits = ccb::domains::character::get_mutations_variants( *u,  false );
     std::sort( page->traits.begin(), page->traits.end(), trait_var_display_sort );
     const auto spells = u->progression().magic->get_spells();
     for( const spell *spell : spells ) {

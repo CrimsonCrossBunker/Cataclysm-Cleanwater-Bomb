@@ -160,7 +160,7 @@ int ccb::domains::character::get_item_position( const Character &char_self,  con
 
     std::optional<int> pos = char_self.inventory_state().worn.get_item_position( *it );
     if( pos ) {
-        return Character::worn_position_to_index( *pos );
+        return ccb::domains::character::worn_position_to_index( *pos );
     }
 
     return char_self.inventory_state().inv->position_by_item( it );
@@ -552,7 +552,7 @@ void ccb::domains::character::on_worn_item_washed( Character &char_self,  const 
 
 void ccb::domains::character::on_item_wear( Character &char_self,  const item &it )
 {
-    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( char_self );
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     char_self.mind().morale->on_item_wear( char_self, it );
     ccb::domains::character::notify_conditions_changed( char_self );
@@ -560,7 +560,7 @@ void ccb::domains::character::on_item_wear( Character &char_self,  const item &i
 
 void ccb::domains::character::on_item_takeoff( Character &char_self,  const item &it )
 {
-    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( char_self );
     char_self.invalidate_weight_carried_cache();
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     char_self.mind().morale->on_item_takeoff( char_self, it );

@@ -318,7 +318,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
         return true;
     }
     bool continuous = false;
-    const time_duration time_taken = actor.time_to_read( *book, *reader );
+    const time_duration time_taken = ccb::domains::character::time_to_read( actor,  *book, *reader );
     add_msg_debug( debugmode::DF_ACT_READ, "Character::read time_taken = %s",
                    to_string_writable( time_taken ) );
 
@@ -422,7 +422,7 @@ void longpull_interactive( Character &actor, const std::string &name )
 
 bool is_walk_mode_desired( const Character &actor )
 {
-    return actor.get_desired_move_mode()->type() == move_mode_type::WALKING;
+    return ccb::domains::character::get_desired_move_mode( actor )->type() == move_mode_type::WALKING;
 }
 
 void set_walk_mode_desired( Character &actor )
@@ -434,7 +434,7 @@ void set_walk_mode_desired( Character &actor )
 
 bool is_run_mode_desired( const Character &actor )
 {
-    return actor.get_desired_move_mode()->type() == move_mode_type::RUNNING;
+    return ccb::domains::character::get_desired_move_mode( actor )->type() == move_mode_type::RUNNING;
 }
 
 void toggle_run_mode_desired( Character &actor )
@@ -448,7 +448,7 @@ void toggle_run_mode_desired( Character &actor )
 
 bool is_crouch_mode_desired( const Character &actor )
 {
-    return actor.get_desired_move_mode()->type() == move_mode_type::CROUCHING;
+    return ccb::domains::character::get_desired_move_mode( actor )->type() == move_mode_type::CROUCHING;
 }
 
 void toggle_crouch_mode_desired( Character &actor )
@@ -462,7 +462,7 @@ void toggle_crouch_mode_desired( Character &actor )
 
 bool is_prone_mode_desired( const Character &actor )
 {
-    return actor.get_desired_move_mode()->type() == move_mode_type::PRONE;
+    return ccb::domains::character::get_desired_move_mode( actor )->type() == move_mode_type::PRONE;
 }
 
 void toggle_prone_mode_desired( Character &actor )
@@ -476,9 +476,9 @@ void toggle_prone_mode_desired( Character &actor )
 
 void cycle_desired_move_mode( Character &actor )
 {
-    move_mode_id next = actor.get_desired_move_mode()->cycle();
-    while( next != actor.get_desired_move_mode() ) {
-        if( actor.can_switch_to( next ) ) {
+    move_mode_id next = ccb::domains::character::get_desired_move_mode( actor )->cycle();
+    while( next != ccb::domains::character::get_desired_move_mode( actor ) ) {
+        if( ccb::domains::character::can_switch_to( actor,  next ) ) {
             ccb::domains::character::set_desired_movement_mode( actor,  next );
             return;
         }
@@ -488,9 +488,9 @@ void cycle_desired_move_mode( Character &actor )
 
 void cycle_desired_move_mode_reverse( Character &actor )
 {
-    move_mode_id prev = actor.get_desired_move_mode()->cycle_reverse();
-    while( prev != actor.get_desired_move_mode() ) {
-        if( actor.can_switch_to( prev ) ) {
+    move_mode_id prev = ccb::domains::character::get_desired_move_mode( actor )->cycle_reverse();
+    while( prev != ccb::domains::character::get_desired_move_mode( actor ) ) {
+        if( ccb::domains::character::can_switch_to( actor,  prev ) ) {
             ccb::domains::character::set_desired_movement_mode( actor,  prev );
             return;
         }

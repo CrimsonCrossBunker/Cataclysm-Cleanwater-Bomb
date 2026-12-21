@@ -45,6 +45,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
 #include "player_helpers.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -76,13 +77,13 @@ TEST_CASE( "loaded_backpack_can_be_installed_on_a_horse", "[monster][pet_equipme
     REQUIRE( pet_inventory_ui::install_equipment( rider, horse, pet_slot_storage,
              source ).success() );
     CHECK_FALSE( source );
-    const item *installed = horse.get_pet_storage();
+    const item *installed = ccb::domains::creatures::get_pet_storage( horse );
     REQUIRE( installed != nullptr );
     CHECK( installed->weight() == loaded_weight );
     const auto contents = installed->all_items_top( pocket_type::CONTAINER );
     REQUIRE( contents.size() == 1 );
     CHECK( contents.front()->get_var( "cargo_marker" ) == "keep" );
-    CHECK( horse.get_carried_weight() == loaded_weight );
+    CHECK( ccb::domains::creatures::get_carried_weight( horse ) == loaded_weight );
 }
 
 TEST_CASE( "failed_horse_equipment_installation_keeps_loaded_bag", "[monster][pet_equipment]" )
@@ -90,7 +91,7 @@ TEST_CASE( "failed_horse_equipment_installation_keeps_loaded_bag", "[monster][pe
     clear_avatar();
     avatar &rider = get_avatar();
     monster horse( mon_horse );
-    while( horse.get_carried_weight() <= horse.weight_capacity() ) {
+    while( ccb::domains::creatures::get_carried_weight( horse ) <= horse.weight_capacity() ) {
         horse.add_item( item( itype_anvil ) );
     }
     item bag( itype_backpack );
@@ -104,7 +105,7 @@ TEST_CASE( "failed_horse_equipment_installation_keeps_loaded_bag", "[monster][pe
     REQUIRE( source );
     CHECK( source->weight() == original_weight );
     CHECK( rider.get_moves() == original_moves );
-    CHECK( horse.get_pet_storage() == nullptr );
+    CHECK( ccb::domains::creatures::get_pet_storage( horse ) == nullptr );
 }
 
 TEST_CASE( "mounted_equipment_transfer_does_not_double_count_the_rider",
@@ -118,13 +119,13 @@ TEST_CASE( "mounted_equipment_transfer_does_not_double_count_the_rider",
     item bag( itype_backpack );
     REQUIRE( bag.put_in( item( itype_rock ), pocket_type::CONTAINER ).success() );
     item_location source = rider.i_add( bag );
-    const units::mass before = horse.get_load_weight();
-    CHECK( before == horse.get_carried_weight() + rider.get_weight() );
+    const units::mass before = ccb::domains::creatures::get_load_weight( horse );
+    CHECK( before == ccb::domains::creatures::get_carried_weight( horse ) + rider.get_weight() );
 
     REQUIRE( pet_inventory_ui::install_equipment( rider, horse, pet_slot_storage,
              source ).success() );
-    CHECK( horse.get_load_weight() == before );
-    CHECK( horse.get_load_weight( &rider ) == before );
+    CHECK( ccb::domains::creatures::get_load_weight( horse ) == before );
+    CHECK( ccb::domains::creatures::get_load_weight( horse,  &rider ) == before );
 }
 
 TEST_CASE( "horse_overmap_markers_follow_identity_and_survive_saving", "[monster][overmap][save]" )
@@ -240,12 +241,12 @@ TEST_CASE( "horse_mounting_counts_equipment_and_cargo", "[monster][mount][pet_eq
     monster &horse = spawn_test_monster( "mon_horse", rider.pos_bub() + tripoint::east );
     horse.friendly = -1;
     REQUIRE( rider.can_mount( horse ) );
-    while( horse.get_load_weight( &rider ) <= horse.weight_capacity() ) {
+    while( ccb::domains::creatures::get_load_weight( horse,  &rider ) <= horse.weight_capacity() ) {
         horse.add_item( item( itype_rock ) );
     }
-    REQUIRE( horse.get_carried_weight() <= horse.weight_capacity() );
+    REQUIRE( ccb::domains::creatures::get_carried_weight( horse ) <= horse.weight_capacity() );
     CHECK_FALSE( rider.can_mount( horse ) );
-    CHECK( horse.get_load_weight( &rider ) == horse.get_carried_weight() + rider.get_weight() );
+    CHECK( ccb::domains::creatures::get_load_weight( horse,  &rider ) == ccb::domains::creatures::get_carried_weight( horse ) + rider.get_weight() );
 }
 
 TEST_CASE( "overloaded_ridden_horse_moves_more_slowly", "[monster][mount][pet_equipment]" )
@@ -261,7 +262,7 @@ TEST_CASE( "overloaded_ridden_horse_moves_more_slowly", "[monster][mount][pet_eq
     REQUIRE( rider.is_mounted() );
     const double unloaded_speed = ccb::domains::character::mount_speed( rider );
     REQUIRE( unloaded_speed > 0.0 );
-    while( horse.get_load_weight() <= horse.weight_capacity() ) {
+    while( ccb::domains::creatures::get_load_weight( horse ) <= horse.weight_capacity() ) {
         horse.add_item( item( itype_anvil ) );
     }
     CHECK( ccb::domains::character::mount_speed( rider ) < unloaded_speed );
@@ -273,7 +274,7 @@ TEST_CASE( "horse_cargo_can_transfer_partial_charge_stacks", "[monster][pet_equi
     clear_avatar();
     avatar &rider = get_avatar();
     monster horse( mon_horse );
-    REQUIRE( horse.equip_pet_equipment( pet_slot_storage, item( itype_backpack ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_storage, item( itype_backpack ) ) );
     item medicine( itype_aspirin );
     medicine.charges = 10;
     const item_location source = rider.i_add( medicine );
@@ -281,7 +282,7 @@ TEST_CASE( "horse_cargo_can_transfer_partial_charge_stacks", "[monster][pet_equi
     REQUIRE( pet_inventory_ui::transfer_item( rider, horse, outgoing ).success() );
     REQUIRE( source );
     CHECK( source->charges == 7 );
-    item *storage = horse.get_pet_storage();
+    item *storage = ccb::domains::creatures::get_pet_storage( horse );
     auto contents = storage->all_items_top( pocket_type::CONTAINER );
     REQUIRE( contents.size() == 1 );
     REQUIRE( contents.front()->charges == 3 );
@@ -305,7 +306,7 @@ TEST_CASE( "animal_cargo_activity_moves_one_item_per_turn_and_can_be_cancelled",
     REQUIRE( rider.wear_item( item( itype_backpack ), false ) );
     monster &horse = spawn_test_monster( "mon_horse", rider.pos_bub() + tripoint::east );
     horse.friendly = -1;
-    REQUIRE( horse.equip_pet_equipment( pet_slot_storage, item( itype_backpack ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_storage, item( itype_backpack ) ) );
     const item_location first_source = rider.i_add( item( itype_rock ) );
     const item_location second_source = rider.i_add( item( itype_aspirin ) );
     std::vector<pet_inventory_ui::transfer_request> requests {
@@ -320,7 +321,7 @@ TEST_CASE( "animal_cargo_activity_moves_one_item_per_turn_and_can_be_cancelled",
     REQUIRE( second_source );
     REQUIRE( rider.has_item( *second_source ) );
     REQUIRE( rider.mind().activity );
-    CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).size() == 1 );
+    CHECK( ccb::domains::creatures::get_pet_storage( horse )->all_items_top( pocket_type::CONTAINER ).size() == 1 );
 
     std::ostringstream saved;
     JsonOut output( saved );
@@ -329,7 +330,7 @@ TEST_CASE( "animal_cargo_activity_moves_one_item_per_turn_and_can_be_cancelled",
     rider.cancel_activity();
     CHECK( second_source );
     REQUIRE( rider.has_item( *second_source ) );
-    CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).size() == 1 );
+    CHECK( ccb::domains::creatures::get_pet_storage( horse )->all_items_top( pocket_type::CONTAINER ).size() == 1 );
 
     JsonValue data = json_loader::from_string( saved.str() );
     data.bind_world( &g->runtime() );
@@ -340,7 +341,7 @@ TEST_CASE( "animal_cargo_activity_moves_one_item_per_turn_and_can_be_cancelled",
     rider.set_moves( 100 );
     rider.mind().activity.do_turn( rider );
     CHECK_FALSE( rider.mind().activity );
-    CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).size() == 2 );
+    CHECK( ccb::domains::creatures::get_pet_storage( horse )->all_items_top( pocket_type::CONTAINER ).size() == 2 );
 }
 
 TEST_CASE( "animal_cargo_activity_stops_when_the_animal_is_unavailable",
@@ -352,7 +353,7 @@ TEST_CASE( "animal_cargo_activity_stops_when_the_animal_is_unavailable",
     avatar &rider = get_avatar();
     monster &horse = spawn_test_monster( "mon_horse", rider.pos_bub() + tripoint::east );
     horse.friendly = -1;
-    REQUIRE( horse.equip_pet_equipment( pet_slot_storage, item( itype_backpack ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_storage, item( itype_backpack ) ) );
     const item_location source = rider.i_add( item( itype_rock ) );
     rider.assign_activity( pet_inventory_ui::transfer_activity_actor( horse.uid().get_value(),
     rider.getID(), { { true, source, 0, 1 } } ) );
@@ -375,7 +376,7 @@ TEST_CASE( "animal_cargo_activity_stops_when_the_animal_is_unavailable",
     CHECK_FALSE( rider.mind().activity );
     REQUIRE( source );
     CHECK( rider.has_item( *source ) );
-    CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).empty() );
+    CHECK( ccb::domains::creatures::get_pet_storage( horse )->all_items_top( pocket_type::CONTAINER ).empty() );
     CHECK( rider.get_moves() == original_moves );
 }
 
@@ -389,7 +390,7 @@ TEST_CASE( "animal_cargo_resume_rechecks_reach_after_partial_completion",
     REQUIRE( rider.wear_item( item( itype_backpack ), false ) );
     monster &horse = spawn_test_monster( "mon_horse", rider.pos_bub() + tripoint::east );
     horse.friendly = -1;
-    REQUIRE( horse.equip_pet_equipment( pet_slot_storage, item( itype_backpack ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_storage, item( itype_backpack ) ) );
     const item_location first = rider.i_add( item( itype_rock ) );
     const item_location second = rider.i_add( item( itype_aspirin ) );
     rider.assign_activity( pet_inventory_ui::transfer_activity_actor( horse.uid().get_value(),
@@ -415,7 +416,7 @@ TEST_CASE( "animal_cargo_resume_rechecks_reach_after_partial_completion",
     CHECK_FALSE( rider.mind().activity );
     CHECK( second );
     CHECK( rider.get_moves() == 100 );
-    CHECK( horse.get_pet_storage()->all_items_top( pocket_type::CONTAINER ).size() == 1 );
+    CHECK( ccb::domains::creatures::get_pet_storage( horse )->all_items_top( pocket_type::CONTAINER ).size() == 1 );
 }
 
 TEST_CASE( "padded_horse_barding_reduces_actual_damage", "[monster][pet_equipment][armor]" )
@@ -426,9 +427,9 @@ TEST_CASE( "padded_horse_barding_reduces_actual_damage", "[monster][pet_equipmen
     const float unarmored = horse.deal_damage( nullptr, bodypart_id( "torso" ), strike ).total_damage();
     horse.set_hp( initial_hp );
     const item barding( itype_padded_armor_horse );
-    REQUIRE( horse.equip_pet_equipment( pet_slot_armor, barding ) );
-    CHECK( horse.get_carried_weight() == barding.weight() );
-    CHECK( horse.get_worn_armor_val( damage_bash ) > 0 );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_armor, barding ) );
+    CHECK( ccb::domains::creatures::get_carried_weight( horse ) == barding.weight() );
+    CHECK( ccb::domains::creatures::get_worn_armor_val( horse,  damage_bash ) > 0 );
     const float armored = horse.deal_damage( nullptr, bodypart_id( "torso" ), strike ).total_damage();
     CHECK( armored < unarmored );
 }

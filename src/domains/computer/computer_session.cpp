@@ -602,7 +602,7 @@ void computer_session::action_emerg_ref_center( map & /*here*/, Character &you )
 
     tripoint_abs_omt mission_target;
     // Check completed missions too, so people can't repeatedly get the mission.
-    const std::vector<mission *> completed_missions = you.get_completed_missions();
+    const std::vector<mission *> completed_missions = ccb::domains::character::get_completed_missions( you );
     std::vector<mission *> missions = you.get_active_missions();
     missions.insert( missions.end(), completed_missions.begin(), completed_missions.end() );
 

@@ -46,6 +46,7 @@
 #include "protocol/command.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monexamine_internal.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );
@@ -157,7 +158,7 @@ void attach_saddle_to( monster &z )
         }
         return;
     }
-    if( z.equip_pet_equipment( pet_slot_saddle, *loc.get_item() ) ) {
+    if( ccb::domains::creatures::equip_pet_equipment( z,  pet_slot_saddle, *loc.get_item() ) ) {
         loc.remove_item();
     }
 }
@@ -200,7 +201,7 @@ void remove_saddle_from( monster &z )
     if( !z.has_effect( effect_monster_saddled ) ) {
         return;
     }
-    cata::value_ptr<item> removed = z.remove_pet_equipment( pet_slot_saddle );
+    cata::value_ptr<item> removed = ccb::domains::creatures::remove_pet_equipment( z,  pet_slot_saddle );
     if( removed ) {
         const ccb::sim::WorldRuntime *const rt = z.world();
         cata_assert( rt != nullptr && rt->primary_character() != nullptr );
@@ -337,7 +338,7 @@ void dump_items( monster &z )
 void remove_bag_from( monster &z )
 {
     std::string pet_name = z.get_name();
-    const std::optional<pet_slot_id> storage_slot = z.get_pet_storage_slot();
+    const std::optional<pet_slot_id> storage_slot = ccb::domains::creatures::get_pet_storage_slot( z );
     if( storage_slot ) {
         if( !z.inv.empty() ) {
             dump_items( z );
@@ -345,7 +346,7 @@ void remove_bag_from( monster &z )
         const ccb::sim::WorldRuntime *const rt = z.world();
         cata_assert( rt != nullptr && rt->primary_character() != nullptr );
         Character &player_character = rt->player();
-        cata::value_ptr<item> removed = z.remove_pet_equipment( *storage_slot );
+        cata::value_ptr<item> removed = ccb::domains::creatures::remove_pet_equipment( z,  *storage_slot );
         if( !removed ) {
             ccb::sim::messages::push( player_character.world(),  m_bad,
                                       _( "Remove dependent equipment first." ) );
@@ -363,7 +364,7 @@ void remove_bag_from( monster &z )
 bool give_items_to( monster &z )
 {
     std::string pet_name = z.get_name();
-    item *storage_ptr = z.get_pet_storage();
+    item *storage_ptr = ccb::domains::creatures::get_pet_storage( z );
     if( storage_ptr == nullptr ) {
         ccb::sim::messages::push( z.world(),  _( "There is no container on your %s to put things in!" ),
                                   pet_name );
@@ -371,8 +372,8 @@ bool give_items_to( monster &z )
     }
 
     item &storage = *storage_ptr;
-    units::mass max_weight = z.weight_capacity() - z.get_carried_weight();
-    units::volume max_volume = ccb::domains::items::get_volume_capacity( storage ) - z.get_carried_volume();
+    units::mass max_weight = z.weight_capacity() - ccb::domains::creatures::get_carried_weight( z );
+    units::volume max_volume = ccb::domains::items::get_volume_capacity( storage ) - ccb::domains::creatures::get_carried_volume( z );
     units::length max_length = ccb::domains::items::max_containable_length( storage );
     ccb::sim::WorldRuntime *const rt = z.world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );

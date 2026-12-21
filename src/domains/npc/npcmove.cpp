@@ -400,7 +400,7 @@ static bool handle_npc_activity_resume( npc &who, const map &here, npc_action &a
     }
     const std::vector<tripoint_bub_ms> activity_route =
         ccb::domains::character::get_auto_move_route( who );
-    if( !activity_route.empty() && !who.has_destination_activity() ) {
+    if( !activity_route.empty() && !ccb::domains::character::has_destination_activity( who ) ) {
         const tripoint_bub_ms final_destination = who.mind().destination_point
                 ? here.get_bub( *who.mind().destination_point )
                 : activity_route.back();
@@ -410,7 +410,7 @@ static bool handle_npc_activity_resume( npc &who, const map &here, npc_action &a
             return true;
         }
     }
-    if( who.has_destination_activity() ) {
+    if( ccb::domains::character::has_destination_activity( who ) ) {
         ccb::domains::character::start_destination_activity( who );
         action = npc_player_activity;
     } else if( who.has_player_activity() ) {

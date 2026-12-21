@@ -13,6 +13,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/items/item_combat_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_ops.h"
 
 namespace
 {
@@ -59,8 +60,8 @@ status_t monster_oracle_t::items_available( std::string_view ) const
 
     if( !here.has_flag( ter_furn_flag::TFLAG_SEALED, subject->pos_bub() ) &&
         here.has_items( subject->pos_bub() ) ) {
-        std::vector<material_id> absorb_material = subject->get_absorb_material();
-        std::vector<material_id> no_absorb_material = subject->get_no_absorb_material();
+        std::vector<material_id> absorb_material = ccb::domains::creatures::get_absorb_material( *subject );
+        std::vector<material_id> no_absorb_material = ccb::domains::creatures::get_no_absorb_material( *subject );
 
         // base case: there are no specified conditions for what it can eat
         if( absorb_material.empty() && no_absorb_material.empty() ) {

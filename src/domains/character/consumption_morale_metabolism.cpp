@@ -222,9 +222,9 @@ void ccb::domains::character::modify_sleepiness( Character &char_self,  const is
 void ccb::domains::character::modify_addiction( Character &char_self,  const islot_comestible &comest )
 {
     for( const std::pair<const addiction_id, int> &add : comest.addictions ) {
-        char_self.add_addiction( add.first, add.second );
+        ccb::domains::character::add_addiction( char_self,  add.first, add.second );
         if( !add.first.is_null() && add.first->get_craving_morale() != morale_type::NULL_ID() ) {
-            char_self.rem_morale( add.first->get_craving_morale() );
+            ccb::domains::character::rem_morale( char_self,  add.first->get_craving_morale() );
         }
     }
 }
@@ -412,7 +412,7 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
             ccb::domains::maps::has_nearby_table( wr->current_map(), char_self.pos_bub( wr->current_map() ), 1 );
         if( ate_at_table ) {
             if( char_self.has_trait( trait_TABLEMANNERS ) ) {
-                char_self.rem_morale( morale_ate_without_table );
+                ccb::domains::character::rem_morale( char_self,  morale_ate_without_table );
                 if( !ccb::domains::items::rotten( food ) ) {
                     char_self.add_morale( morale_ate_with_table, 3, 3, 3_hours, 2_hours, true );
                 }
@@ -421,7 +421,7 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
             }
         } else {
             if( char_self.has_trait( trait_TABLEMANNERS ) ) {
-                char_self.rem_morale( morale_ate_with_table );
+                ccb::domains::character::rem_morale( char_self,  morale_ate_with_table );
                 char_self.add_morale( morale_ate_without_table, -2, -4, 3_hours, 2_hours, true );
             }
         }

@@ -529,7 +529,7 @@ TEST_CASE( "mounted_charge_is_provided_by_the_weapon_technique_list",
            unmounted_techniques.end() );
     const std::vector<matec_id> visible = ccb::domains::character::active_techniques( player,  true );
     CHECK( std::find( visible.begin(), visible.end(), tec_mounted_charge ) != visible.end() );
-    CHECK_FALSE( player.active_technique_availability( tec_mounted_charge ).success() );
+    CHECK_FALSE( ccb::domains::character::active_technique_availability( player,  tec_mounted_charge ).success() );
 }
 
 TEST_CASE( "mounted_charge_blunt_weapons_scale_only_their_bash_damage",

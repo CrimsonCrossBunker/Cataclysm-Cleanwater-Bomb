@@ -402,7 +402,7 @@ std::string recipe::missing_proficiencies_string( const Character *crafter ) con
     std::string color = "dark_gray";
     std::string missing = enumerate_as_string( missing_profs.begin(),
     missing_profs.end(), [&]( const prof_penalty & prof ) {
-        return profstring( prof, color, crafter->has_prof_prereqs( prof.id ) ? "cyan" : "red" );
+        return profstring( prof, color, ccb::domains::character::has_prof_prereqs( *crafter,  prof.id ) ? "cyan" : "red" );
     } );
 
     return missing;

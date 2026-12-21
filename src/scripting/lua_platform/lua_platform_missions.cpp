@@ -38,6 +38,7 @@ extern "C" {
 
 #include "scripting/lua_platform/missions/missions_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -399,7 +400,7 @@ sol::table abandon_instance(
                             state, *entry,
                             runtime_generation,
                             world_generation );
-    owner->remove_active_mission( *entry );
+    ccb::domains::character::remove_active_mission( *owner,  *entry );
     ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
     sol::table value = state.create_table();
     value["abandoned"] = std::move( before );

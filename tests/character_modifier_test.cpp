@@ -23,6 +23,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const bodypart_str_id body_part_test_bird_foot_l( "test_bird_foot_l" );
 static const bodypart_str_id body_part_test_bird_foot_r( "test_bird_foot_r" );
@@ -399,7 +400,7 @@ TEST_CASE( "Multi-limbscore_modifiers", "[character][limb]" )
                 get_body_part_flags::primary_type ) ) {
             dude.set_part_hp_cur( bid, 0 );
         }
-        REQUIRE( dude.get_working_arm_count() == 0 );
+        REQUIRE( ccb::domains::character::get_working_arm_count( dude ) == 0 );
         CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_add_limbscores_mod ) == Approx( 1.4 ).epsilon(
                    0.001 ) );
         CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_mult_limbscores_mod ) == Approx( 0.1 ).epsilon(
@@ -413,7 +414,7 @@ TEST_CASE( "Multi-limbscore_modifiers", "[character][limb]" )
                 get_body_part_flags::primary_type ) ) {
             dude.set_part_hp_cur( bid, 0 );
         }
-        REQUIRE( dude.get_working_arm_count() == 0 );
+        REQUIRE( ccb::domains::character::get_working_arm_count( dude ) == 0 );
         REQUIRE( ccb::domains::character::encumb( dude,  dude.get_all_body_parts_of_type( bp_type::sensor,
                               get_body_part_flags::primary_type ).front() ) == 60 );
         CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_add_limbscores_mod ) == Approx( 0.4 ).epsilon(
@@ -438,7 +439,7 @@ TEST_CASE( "Slip_prevention_modifier_/_weighted-list_multi-score_modifiers", "[c
                 get_body_part_flags::primary_type ) ) {
             dude.set_part_hp_cur( bid, 0 );
         }
-        REQUIRE( dude.get_working_arm_count() == 0 );
+        REQUIRE( ccb::domains::character::get_working_arm_count( dude ) == 0 );
         CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_slip_prevent_mod ) == Approx( 2.0 / 3.0 ).epsilon(
                    0.001 ) );
     }
@@ -465,7 +466,7 @@ TEST_CASE( "Slip_prevention_modifier_/_weighted-list_multi-score_modifiers", "[c
                               get_body_part_flags::primary_type ).front() ) == 37 );
         REQUIRE( ccb::domains::character::encumb( dude,  dude.get_all_body_parts_of_type( bp_type::hand,
                               get_body_part_flags::primary_type ).front() ) == 37 );
-        REQUIRE( dude.get_working_arm_count() == 0 );
+        REQUIRE( ccb::domains::character::get_working_arm_count( dude ) == 0 );
         CHECK( ccb::domains::character::get_modifier( dude,  character_modifier_test_slip_prevent_mod ) == Approx( 0.41 ).epsilon(
                    0.001 ) );
     }

@@ -39,6 +39,7 @@
 #include "domains/map/map_vehicle_ops.h"
 
 #include "domains/movement/vertical_movement_internal.h"
+#include "domains/character/char_mutations_ops.h"
 
 static bool can_glide_from_ledge( const Character &who )
 {
@@ -136,7 +137,7 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
     const bool flying = who.has_flag( json_character_flag( "CLIMB_FLYING" ) );
     const bool ladder = here.has_flag( ter_furn_flag::TFLAG_LADDER, origin );
     const auto weapon = who.get_wielded_item();
-    if( !flying && !ladder && ( who.get_working_arm_count() < 1 ||
+    if( !flying && !ladder && ( ccb::domains::character::get_working_arm_count( who ) < 1 ||
                                 ( weapon && ccb::domains::items::is_two_handed( *(weapon),  who ) ) ) ) {
         return result;
     }

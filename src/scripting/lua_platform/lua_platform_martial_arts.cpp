@@ -29,6 +29,8 @@ static const matype_id style_kicks( "style_kicks" );
 static const matype_id style_none( "style_none" );
 
 #include "scripting/lua_platform/martial_arts/martial_arts_internal.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -117,7 +119,7 @@ sol::table list_states(
     }
 
     std::vector<matype_id> styles =
-        character->known_styles( options.teachable_only );
+        ccb::domains::character::known_styles( *character,  options.teachable_only );
     std::sort( styles.begin(), styles.end(), matype_id::LexCmp{} );
     const std::size_t first = std::min<std::size_t>(
                                   options.offset, styles.size() );
@@ -427,7 +429,7 @@ sol::table technique_state_result(
         return make_game_error_result( state, *error );
     }
     const matec_id technique( id.value() );
-    const ret_val<void> availability = character->active_technique_availability( technique );
+    const ret_val<void> availability = ccb::domains::character::active_technique_availability( *character,  technique );
     sol::table snapshot = state.create_table();
     snapshot["id"] = id;
     snapshot["available"] = availability.success();

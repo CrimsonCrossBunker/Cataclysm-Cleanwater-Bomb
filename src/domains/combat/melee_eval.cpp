@@ -100,12 +100,12 @@ int Character::attack_speed( const item &weap ) const
     const int skill_cost = static_cast<int>( ( base_move_cost * ( 15 - melee_skill ) / 15 ) );
     /** @EFFECT_DEX increases attack speed */
     const int dexbonus = get_dex() / 2;
-    const int ma_move_cost = mabuff_attack_cost_penalty();
+    const int ma_move_cost = ccb::domains::character::mabuff_attack_cost_penalty( *this );
     const float stamina_ratio = static_cast<float>( get_stamina() ) / static_cast<float>
                                 ( get_stamina_max() );
     // Increase cost multiplier linearly from 1.0 to 2.0 as stamina goes from 25% to 0%.
     const float stamina_penalty = 1.0 + std::max( ( 0.25f - stamina_ratio ) * 4.0f, 0.0f );
-    const float ma_mult = mabuff_attack_cost_mult();
+    const float ma_mult = ccb::domains::character::mabuff_attack_cost_mult( *this );
 
     double move_cost = base_move_cost;
     move_cost *= ccb::domains::character::get_modifier( *this,  character_modifier_melee_thrown_move_lift_mod );

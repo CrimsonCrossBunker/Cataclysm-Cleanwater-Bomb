@@ -5,6 +5,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace
 {
@@ -202,16 +203,16 @@ bool course_is_offered( const Character &teacher, const Character &student,
         return std::find( list.begin(), list.end(), id ) != list.end();
     };
     if( domain.skill != skill_id() ) {
-        return contains( teacher.skills_offered_to( &student ), domain.skill );
+        return contains( ccb::domains::character::skills_offered_to( teacher,  &student ), domain.skill );
     }
     if( domain.style != matype_id() ) {
-        return contains( teacher.styles_offered_to( &student ), domain.style );
+        return contains( ccb::domains::character::styles_offered_to( teacher,  &student ), domain.style );
     }
     if( domain.spell != spell_id() ) {
-        return contains( teacher.spells_offered_to( &student ), domain.spell );
+        return contains( ccb::domains::character::spells_offered_to( teacher,  &student ), domain.spell );
     }
     return domain.prof != proficiency_id() &&
-           contains( teacher.proficiencies_offered_to( &student ), domain.prof );
+           contains( ccb::domains::character::proficiencies_offered_to( teacher,  &student ), domain.prof );
 }
 
 bool within_training_range( const Character &teacher, const Character &student, const map &here )

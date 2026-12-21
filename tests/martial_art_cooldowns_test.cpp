@@ -278,7 +278,7 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
             calendar::turn ) == 0_turns );
 
     target.set_dodge_bonus( 1000 );
-    REQUIRE( dude.active_technique_availability( technique ).success() );
+    REQUIRE( ccb::domains::character::active_technique_availability( dude,  technique ).success() );
     REQUIRE( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(),
              false, false,
              false, true ) );
@@ -291,7 +291,7 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     CHECK( dude.get_moves() < 1000 );
     CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
             calendar::turn ) == 8_seconds );
-    CHECK_FALSE( dude.active_technique_availability( technique ).success() );
+    CHECK_FALSE( ccb::domains::character::active_technique_availability( dude,  technique ).success() );
     const std::vector<matec_id> visible = ccb::domains::character::active_techniques( dude,  true );
     CHECK( std::find( visible.begin(), visible.end(), technique ) != visible.end() );
     const std::vector<matec_id> usable = ccb::domains::character::active_techniques( dude );
@@ -304,7 +304,7 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
             calendar::turn ) == 8_seconds );
     calendar::turn += 8_seconds;
-    CHECK( dude.active_technique_availability( technique ).success() );
+    CHECK( ccb::domains::character::active_technique_availability( dude,  technique ).success() );
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, technique ) );
     CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
             calendar::turn ) == 8_seconds );
@@ -339,7 +339,7 @@ TEST_CASE( "active_technique_cooldowns_do_not_disable_automatic_techniques",
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
     dude.progression().martial_arts_data->start_technique_cooldown( technique, 8_seconds,
             calendar::turn );
-    CHECK_FALSE( dude.active_technique_availability( technique ).success() );
+    CHECK_FALSE( ccb::domains::character::active_technique_availability( dude,  technique ).success() );
     CHECK( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(),
             false, false, false ) );
 }

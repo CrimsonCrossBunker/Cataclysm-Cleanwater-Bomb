@@ -32,6 +32,7 @@ extern "C" {
 #include "domains/systems/units.h"
 
 #include "scripting/lua_platform/mutations/mutations_internal.h"
+#include "domains/character/char_mutations_ops.h"
 
 namespace cata::lua_platform::mutations_detail
 {
@@ -126,7 +127,7 @@ std::string mutation_variant_id(
     const bool include_enchantment )
 {
     const std::vector<trait_and_var> mutations =
-        character.get_mutations_variants(
+        ccb::domains::character::get_mutations_variants( character, 
             true, !include_enchantment );
     const auto found = std::find_if(
                            mutations.begin(), mutations.end(),
@@ -148,12 +149,12 @@ mutation_state_snapshot capture_state(
         character.mutation_desc( id ),
         variant,
         character.has_trait( id ),
-        character.has_permanent_trait( id ),
+        ccb::domains::character::has_permanent_trait( character,  id ),
         character.has_base_trait( id ),
         definition.activated,
         character.has_active_mutation( id ),
-        definition.activated &&character.can_power_mutation( id ),
-        character.get_cost_timer( id )
+        definition.activated &&ccb::domains::character::can_power_mutation( character,  id ),
+        ccb::domains::character::get_cost_timer( character,  id )
     };
 }
 
@@ -199,7 +200,7 @@ sol::table list_states(
         return make_game_error_result( state, *error );
     }
     std::vector<trait_and_var> mutations =
-        character->get_mutations_variants(
+        ccb::domains::character::get_mutations_variants( *character, 
             options.include_hidden,
             !options.include_enchantment );
     std::sort(
@@ -322,9 +323,9 @@ sol::table category_count(
     const bool permanent_only =
         requested_permanent_only.value_or( false );
     const int count = permanent_only ?
-                      character->get_total_in_category_char_has(
+                      ccb::domains::character::get_total_in_category_char_has( *character, 
                           category, count_type ) :
-                      character->get_total_in_category(
+                      ccb::domains::character::get_total_in_category( *character, 
                           category, count_type );
     return make_game_value_result(
                state, sol::make_object( state, count ) );
@@ -356,7 +357,7 @@ sol::table is_visible_to(
     const trait_id id( requested_id.value() );
     const mutation_branch &definition = id.obj();
     const int visibility_cap =
-        observer->get_mutation_visibility_cap( observed );
+        ccb::domains::character::get_mutation_visibility_cap( *observer,  observed );
     const bool visible = observed->has_trait( id ) &&
                          definition.visibility > 0 &&
                          definition.visibility >= visibility_cap;
@@ -666,7 +667,7 @@ sol::table mutate_category_state(
     const bool use_vitamins = requested_use_vitamins.value_or( true );
     const bool true_random = requested_true_random.value_or( false );
     const std::vector<trait_and_var> before = mutation_state( *character );
-    character->mutate_category( category, use_vitamins, true_random );
+    ccb::domains::character::mutate_category( *character,  category, use_vitamins, true_random );
     character = resolve_exact_character(
                     handle, runtime_generation,
                     world_generation, error );

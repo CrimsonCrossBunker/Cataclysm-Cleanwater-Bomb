@@ -37,6 +37,7 @@
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
 #include "domains/systems/weighted_list.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_sleep( "sleep" );
 
@@ -519,7 +520,7 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
             const int depth = std::max( 0, -here.get_abs_sub().z() );
             if( depth > 0 ) {
                 const double hearing = std::max(
-                                           0.01, static_cast<double>( player.hearing_ability() ) );
+                                           0.01, static_cast<double>( ccb::domains::character::hearing_ability( player ) ) );
                 const int denominator = std::max(
                                             1, static_cast<int>( std::ceil(
                                                     2.0 * depth / hearing ) ) );

@@ -258,29 +258,33 @@ void ccb::domains::character::recalc_hp( Character &char_self )
     // Mutated toughness stacks with starting, by design.
     float hp_mod = 1.0f + char_self.enchantment_cache->get_value_multiply( enchant_vals::mod::MAX_HP );
     float hp_adjustment = char_self.enchantment_cache->get_value_add( enchant_vals::mod::MAX_HP );
-    char_self.calc_all_parts_hp( hp_mod, hp_adjustment, char_self.get_str_base(),
+    ccb::domains::character::calc_all_parts_hp( char_self,  hp_mod, hp_adjustment, char_self.get_str_base(),
                                  char_self.get_dex_base(), char_self.get_per_base(),
                                  char_self.get_int_base(), char_self.get_lifestyle(),
                                  ccb::domains::character::get_fat_to_hp( char_self ) );
     char_self.body_state().cached_dead_state.reset();
 }
 
-void Character::calc_all_parts_hp( float hp_mod, float hp_adjustment, int str_max, int dex_max,
+void ccb::domains::character::calc_all_parts_hp( Character &char_self,  float hp_mod, float hp_adjustment, int str_max, int dex_max,
                                    int per_max, int int_max, int healthy_mod, int fat_to_max_hp )
 {
-    for( std::pair<const bodypart_str_id, bodypart> &part : body ) {
+    for( const std::pair<const bodypart_str_id, bodypart> &part : char_self.get_body() ) {
+        bodypart *part_mut = char_self.get_part( part.first.id() );
+        if( part_mut == nullptr ) {
+            continue;
+        }
         int new_max = ( part.first->base_hp + str_max * part.first->hp_mods.str_mod + dex_max *
                         part.first->hp_mods.dex_mod + int_max * part.first->hp_mods.int_mod + per_max *
                         part.first->hp_mods.per_mod + part.first->hp_mods.health_mod * healthy_mod + fat_to_max_hp +
                         hp_adjustment ) * hp_mod;
 
-        if( has_trait( trait_GLASSJAW ) && part.first == body_part_head ) {
+        if( char_self.has_trait( trait_GLASSJAW ) && part.first == body_part_head ) {
             new_max *= 0.8;
         }
 
         // per-bodypart max HP modifiers from enchantments
-        new_max = new_max * ( 1.0f + enchantment_cache->get_max_hp_multiply( part.first ) ) +
-                  enchantment_cache->get_max_hp_add( part.first );
+        new_max = new_max * ( 1.0f + char_self.enchantment_cache->get_max_hp_multiply( part.first ) ) +
+                  char_self.enchantment_cache->get_max_hp_add( part.first );
 
         new_max = std::max( 1, new_max );
 
@@ -289,17 +293,17 @@ void Character::calc_all_parts_hp( float hp_mod, float hp_adjustment, int str_ma
 
         int new_cur = std::ceil( static_cast<float>( part.second.get_hp_cur() ) * max_hp_ratio );
 
-        part.second.set_hp_max( std::max( new_max, 1 ) );
-        part.second.set_hp_cur( std::max( std::min( new_cur, new_max ), 0 ) );
+        part_mut->set_hp_max( std::max( new_max, 1 ) );
+        part_mut->set_hp_cur( std::max( std::min( new_cur, new_max ), 0 ) );
     }
 }
 
-void Character::conduct_blood_analysis()
+void ccb::domains::character::conduct_blood_analysis( Character &char_self )
 {
     std::vector<std::string> effect_descriptions;
     std::vector<nc_color> colors;
 
-    for( auto &elem : *effects ) {
+    for( auto &elem : char_self.get_effects_map() ) {
         if( elem.first->get_blood_analysis_description().empty() ) {
             continue;
         }
@@ -307,12 +311,12 @@ void Character::conduct_blood_analysis()
         colors.emplace_back( elem.first->get_rating() == m_good ? c_green : c_red );
     }
 
-    add_msg_if_player( m_info, _( "Blood Test Results" ) );
+    char_self.add_msg_if_player( m_info, _( "Blood Test Results" ) );
     if( effect_descriptions.empty() ) {
-        add_msg_if_player( m_info, _( "No effects." ) );
+        char_self.add_msg_if_player( m_info, _( "No effects." ) );
     }
     for( size_t i = 0; i < effect_descriptions.size(); ++i ) {
-        add_msg_if_player( colors[i] == c_green ? m_good : m_bad, "%s", effect_descriptions[i] );
+        char_self.add_msg_if_player( colors[i] == c_green ? m_good : m_bad, "%s", effect_descriptions[i] );
     }
 }
 
@@ -375,32 +379,32 @@ void Character::die( map *here, Creature *nkiller )
 
 
 
-std::pair<int, int> Character::climate_control_strength() const
+std::pair<int, int> ccb::domains::character::climate_control_strength( const Character &char_self )
 {
     // In warmth points
     const int DEFAULT_STRENGTH = 50;
 
-    int power_heat = enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_HEAT );
-    int power_chill = enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_CHILL );
+    int power_heat = char_self.enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_HEAT );
+    int power_chill = char_self.enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_CHILL );
 
-    ccb::sim::WorldRuntime *const wr = world();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
     if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return { power_heat, power_chill };
     }
     map &here = wr->current_map();
-    const tripoint_bub_ms cur_pos = pos_bub( here );
-    if( has_trait( trait_M_SKIN3 ) &&
+    const tripoint_bub_ms cur_pos = char_self.pos_bub( here );
+    if( char_self.has_trait( trait_M_SKIN3 ) &&
         here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, cur_pos ) &&
-        in_sleep_state() ) {
+        char_self.in_sleep_state() ) {
         power_heat += DEFAULT_STRENGTH;
         power_chill += DEFAULT_STRENGTH;
     }
 
     bool regulated_area = false;
     const time_point now = calendar::now( wr );
-    if( now >= body_state_.next_climate_control_check ) {
+    if( now >= char_self.body_state().next_climate_control_check ) {
         // save CPU and simulate acclimation.
-        body_state_.next_climate_control_check = now + 20_turns;
+        char_self.body_state().next_climate_control_check = now + 20_turns;
         if( const optional_vpart_position vp = here.veh_at( cur_pos ) ) {
             // TODO: (?) Force player to scrounge together an AC unit
             regulated_area = (
@@ -418,13 +422,13 @@ std::pair<int, int> Character::climate_control_strength() const
                              );
         }
         // TODO: AC check for when building power is implemented
-        body_state_.last_climate_control_ret = regulated_area;
+        char_self.body_state().last_climate_control_ret = regulated_area;
         if( !regulated_area ) {
             // Takes longer to cool down / warm up with AC, than it does to step outside and feel cruddy.
-            body_state_.next_climate_control_check += 40_turns;
+            char_self.body_state().next_climate_control_check += 40_turns;
         }
     } else {
-        regulated_area = body_state_.last_climate_control_ret;
+        regulated_area = char_self.body_state().last_climate_control_ret;
     }
 
     if( regulated_area ) {

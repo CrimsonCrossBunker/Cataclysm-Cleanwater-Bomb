@@ -495,7 +495,7 @@ std::optional<int> link_up_actor::extend_cable( Character &who, map &here, item_
                            extension_name );
     ccb::domains::items::process( *(receiver),  here, &who, who.pos_bub( here ) );
     if( lifetime && context ) {
-        who.invalidate_inventory_validity_cache();
+        ccb::domains::character::invalidate_inventory_validity_cache( who );
         ccb::domains::character::drop_invalid_inventory( who );
         if( lifetime ) {
             who.mod_moves( -move_cost );

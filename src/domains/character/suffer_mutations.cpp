@@ -85,7 +85,7 @@ static const trait_id trait_WINGS_INSECT_active( "WINGS_INSECT_active" );
 
 void suffer::mutation_power( Character &you, const trait_id &mut_id )
 {
-    if( you.get_cost_timer( mut_id ) > 0_turns ) {
+    if( ccb::domains::character::get_cost_timer( you,  mut_id ) > 0_turns ) {
         // Not ready to consume cost yet, the timer ticks on
         ccb::domains::character::mod_cost_timer( you,  mut_id, -1_turns );
     } else {
@@ -439,7 +439,7 @@ void suffer::from_bad_bionics( Character &you )
             sfx::do_player_death_hurt( you.world()->player(), false );
         }
     }
-    if( you.has_bionic( bio_power_weakness ) && you.has_max_power() &&
+    if( you.has_bionic( bio_power_weakness ) && ccb::domains::character::has_max_power( you ) &&
         you.get_power_level() >= you.get_max_power_level() * .75 ) {
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:bio_power_weakness",
                                "Power Weakness", -3 );

@@ -45,6 +45,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/systems/sounds_internal.h"
+#include "domains/character/char_health_ops.h"
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
 static const efftype_id effect_alarm_clock( "alarm_clock" );
@@ -316,7 +317,7 @@ void sounds::process_sound_markers( Character *you )
     const map &here = wr->current_map();
 
     bool is_deaf = you->is_deaf();
-    const float volume_multiplier = you->hearing_ability();
+    const float volume_multiplier = ccb::domains::character::hearing_ability( *you );
     const int weather_vol = wr->weather() != nullptr ? wr->weather()->weather_id->sound_attn : 0;
     // NOLINTNEXTLINE(modernize-loop-convert)
     for( std::size_t i = 0; i < state->sounds_since_last_turn.size(); i++ ) {

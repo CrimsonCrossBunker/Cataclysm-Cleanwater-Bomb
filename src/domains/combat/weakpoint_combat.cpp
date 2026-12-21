@@ -35,6 +35,7 @@
 #include "domains/systems/translations.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/creatures/monster_ops.h"
 
 
 static const damage_type_id damage_bash( "bash" );
@@ -50,9 +51,9 @@ static const skill_id skill_throw( "throw" );
 static const skill_id skill_unarmed( "unarmed" );
 
 
-float monster::weakpoint_skill() const
+float ccb::domains::creatures::weakpoint_skill( const monster &mon )
 {
-    return type->melee_skill;
+    return mon.type->melee_skill;
 }
 
 float ccb::domains::character::generic_weakpoint_skill( const Character &char_self,  skill_id skill_1, skill_id skill_2,
@@ -383,7 +384,7 @@ float Character::weakpoint_attack_skill( const weakpoint_attack &atk ) const
 
 float monster::weakpoint_attack_skill( const weakpoint_attack & ) const
 {
-    return weakpoint_skill();
+    return ccb::domains::creatures::weakpoint_skill( *this );
 }
 
 float Character::character_family_modifier( const weakpoint_families &fams ) const

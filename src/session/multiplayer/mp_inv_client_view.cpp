@@ -51,6 +51,7 @@
 #include "protocol/handles.h"
 #include "sim/session/session_domain_ops.h"
 #include "sim/world/world_sim_ops.h"
+#include "domains/character/char_movement_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -320,7 +321,7 @@ void handle_finished_client_inventory_activity( ccb::sim::WorldRuntime &rt,
     if( resume_blueprint ) {
         // Client view actors skip native activity completion. Resume their
         // local blueprint planner explicitly, without running world effects.
-        who.resume_backlog_activity();
+        ccb::domains::character::resume_backlog_activity( who );
     }
     if( reprompt ) {
         // The result has already replaced the carried items. Keep the menu's

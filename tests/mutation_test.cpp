@@ -25,6 +25,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const itype_id itype_integrated_lupine_fur( "integrated_lupine_fur" );
 
@@ -280,8 +281,8 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
         dummy.set_mutation( trait_TEST_REMOVAL_0 );
         dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_1 );
         dummy.set_mutation( trait_TEST_REMOVAL_1 );
-        dummy.vitamin_set( vitamin_mutagen_human, 1500 );
-        dummy.vitamin_set( vitamin_mutagen, 1500 );
+        ccb::domains::character::vitamin_set( dummy,  vitamin_mutagen_human, 1500 );
+        ccb::domains::character::vitamin_set( dummy,  vitamin_mutagen, 1500 );
 
         // Check that everything works as it should
         CHECK( mutation_category_trait::get_category( mutation_category_HUMAN ).base_removal_chance == 0 );
@@ -308,8 +309,8 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
         clear_avatar();
         dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_1 );
         dummy.set_mutation( trait_TEST_REMOVAL_1 );
-        dummy.vitamin_set( vitamin_mutagen, 1500 );
-        dummy.vitamin_set( vitamin_mutagen_test_removal, 1500 );
+        ccb::domains::character::vitamin_set( dummy,  vitamin_mutagen, 1500 );
+        ccb::domains::character::vitamin_set( dummy,  vitamin_mutagen_test_removal, 1500 );
 
         CHECK( mutation_category_trait::get_category( mutation_category_REMOVAL_TEST ).base_removal_chance
                ==
@@ -337,8 +338,8 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
         clear_avatar();
         dummy.body_state().my_traits.insert( trait_TEST_REMOVAL_0 );
         dummy.set_mutation( trait_TEST_REMOVAL_0 );
-        dummy.vitamin_set( vitamin_mutagen, 1500 );
-        dummy.vitamin_set( vitamin_mutagen_test_removal, 1500 );
+        ccb::domains::character::vitamin_set( dummy,  vitamin_mutagen, 1500 );
+        ccb::domains::character::vitamin_set( dummy,  vitamin_mutagen_test_removal, 1500 );
 
         CHECK( dummy.has_trait( trait_TEST_REMOVAL_0 ) );
         CHECK( dummy.has_base_trait( trait_TEST_REMOVAL_0 ) );

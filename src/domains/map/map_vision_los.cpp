@@ -19,7 +19,7 @@ void map::update_visibility_cache( const int zlev )
     const float vision_threshold = ccb::domains::character::get_vision_threshold( player_character, 
                                        get_cache_ref( pos.z() ).lm[pos.x()][pos.y()].max() );
     const int clairvoyance = ccb::domains::character::clairvoyance( player_character );
-    const int unimpaired_range = player_character.unimpaired_range();
+    const int unimpaired_range = ccb::domains::character::unimpaired_range( player_character );
     const int light_level = static_cast<int>( ccb::domains::game::light_level( *world(), zlev ) );
     const bool sight_impaired = ccb::domains::character::sight_impaired( player_character );
     const bool boomered = player_character.has_effect( effect_boomered );

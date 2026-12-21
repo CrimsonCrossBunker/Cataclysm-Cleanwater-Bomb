@@ -42,6 +42,7 @@ static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
 
 
 #include "scripting/lua_platform/crafting/crafting_internal.h"
+#include "domains/character/char_crafting_ops.h"
 
 namespace cata::lua_platform
 {
@@ -131,7 +132,7 @@ sol::table forget_recipe_result(
         recipe_id( requested_id.value() ).obj();
     const bool before =
         character->knows_recipe( &definition );
-    character->forget_recipe( &definition );
+    ccb::domains::character::forget_recipe( *character,  &definition );
     sol::table value = state.create_table();
     value["recipe"] = requested_id;
     value["before"] = before;
@@ -169,7 +170,7 @@ sol::table forget_recipe_category_result(
         return make_game_error_result( state, *error );
     }
     const recipe_subset &known =
-        character->get_learned_recipes();
+        ccb::domains::character::get_learned_recipes( *character );
     const std::vector<const recipe *> matches =
         recipes_from_cat(
             known,
@@ -177,7 +178,7 @@ sol::table forget_recipe_category_result(
             subcategory,
             character->world() ).first;
     for( const recipe *definition : matches ) {
-        character->forget_recipe( definition );
+        ccb::domains::character::forget_recipe( *character,  definition );
     }
     sol::table value = state.create_table();
     value["category"] = requested_category;
@@ -423,10 +424,10 @@ sol::table start_crafting_result(
     }
 
     if( continue_while_possible.value_or( false ) ) {
-        character->make_all_craft( native_id, static_cast<int>( batch ),
+        ccb::domains::character::make_all_craft( *character,  native_id, static_cast<int>( batch ),
                                    std::nullopt );
     } else {
-        character->make_craft( native_id, static_cast<int>( batch ) );
+        ccb::domains::character::make_craft( *character,  native_id, static_cast<int>( batch ) );
     }
 
     character = resolve_exact_character(

@@ -69,7 +69,7 @@ bool ccb::domains::character::mutation_ok( const Character &char_self,  const tr
     if( mutation_branch::trait_is_blacklisted( mutation ) ) {
         return false;
     }
-    if( char_self.has_permanent_trait( mutation ) || ccb::domains::character::has_child_flag( char_self,  mutation ) ) {
+    if( ccb::domains::character::has_permanent_trait( char_self,  mutation ) || ccb::domains::character::has_child_flag( char_self,  mutation ) ) {
         // We already have this mutation or something that replaces it.
         add_msg_debug( debugmode::DF_MUTATION, "mutation_ok( %s ): failed, trait or child already present",
                        mutation.c_str() );
@@ -118,7 +118,7 @@ bool ccb::domains::character::roll_bad_mutation( const Character &char_self,  co
     bool ret = false;
 
     // The following values are, respectively, the total number of non-bad traits in a category and
-    int muts_max = char_self.get_total_in_category( categ, mut_count_type::POSITIVE );
+    int muts_max = ccb::domains::character::get_total_in_category( char_self,  categ, mut_count_type::POSITIVE );
     // how many good mutations we have in total. Mutations which don't belong to the tree we're mutating towards count double for this value. Starting traits don't count at all.
     int insta_actual = ccb::domains::character::get_instability_per_category( char_self,  categ );
 
@@ -151,7 +151,7 @@ void collect_category_mutation_candidates( const Character &ch, const mutation_c
 
         // ...those we don't have are valid.
         if( base_mdata.valid && ccb::domains::character::is_category_allowed( ch, base_mdata.category ) &&
-            !ch.has_permanent_trait( base_mutation ) && !base_mdata.dummy ) {
+            !ccb::domains::character::has_permanent_trait( ch,  base_mutation ) && !base_mdata.dummy ) {
             add_msg_debug( debugmode::DF_MUTATION, "mutate: trait %s added to valid trait list",
                            base_mdata.id.c_str() );
             valid.push_back( base_mdata.id );
@@ -165,7 +165,7 @@ void collect_category_mutation_candidates( const Character &ch, const mutation_c
         }
 
         // ...for those that we have...
-        if( ch.has_permanent_trait( base_mutation ) ) {
+        if( ccb::domains::character::has_permanent_trait( ch,  base_mutation ) ) {
             // ...consider the mutations that replace it.
             for( const trait_id &mutation : base_mdata.replacements ) {
                 if( mutation->valid &&
@@ -421,22 +421,22 @@ void Character::mutate( )
     mutate( 1, false );
 }
 
-void Character::mutate_category( const mutation_category_id &cat, const bool use_vitamins,
+void ccb::domains::character::mutate_category( Character &char_self,  const mutation_category_id &cat, const bool use_vitamins,
                                  const bool true_random )
 {
     // Hacky ID comparison is better than separate hardcoded branch used before
     // TODO: Turn it into the null id
     if( cat == mutation_category_ANY ) {
         add_msg_debug( debugmode::DF_MUTATION, "mutate_category: random category" );
-        mutate( 0, use_vitamins );
+        char_self.mutate( 0, use_vitamins );
         return;
     }
 
-    bool select_mutation = world() != nullptr && this == &world()->player() &&
-                           ( options_manager::get_option<bool>( world()->options(), "SHOW_MUTATION_SELECTOR" ) ||
-                             calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
-    const bool has_choice_session = ccb::sim::active_choice_session( world() ) != nullptr;
-    const auto saved_rng = ccb::sim::random::engine( world() );
+    bool select_mutation = char_self.world() != nullptr && (&char_self) == &char_self.world()->player() &&
+                           ( options_manager::get_option<bool>( char_self.world()->options(), "SHOW_MUTATION_SELECTOR" ) ||
+                             char_self.calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
+    const bool has_choice_session = ccb::sim::active_choice_session( char_self.world() ) != nullptr;
+    const auto saved_rng = ccb::sim::random::engine( char_self.world() );
 
     bool allow_good = false;
     bool allow_bad = false;
@@ -446,7 +446,7 @@ void Character::mutate_category( const mutation_category_id &cat, const bool use
         // Mutation selector and true_random overrides good / bad mutation rolls
         allow_good = true;
         allow_bad = true;
-    } else if( ccb::domains::character::roll_bad_mutation( *this,  cat ) ) {
+    } else if( ccb::domains::character::roll_bad_mutation( char_self,  cat ) ) {
         // If we picked bad, mutation can be bad or neutral
         allow_bad = true;
     } else {
@@ -463,7 +463,7 @@ void Character::mutate_category( const mutation_category_id &cat, const bool use
     // Remove anything we already have, that we have a child of, or that
     // goes against our intention of a good/bad mutation
     for( size_t i = 0; i < valid.size(); i++ ) {
-        if( !ccb::domains::character::mutation_ok( *this,  valid[i], allow_good, allow_bad, allow_neutral, mut_vit ) ) {
+        if( !ccb::domains::character::mutation_ok( char_self,  valid[i], allow_good, allow_bad, allow_neutral, mut_vit ) ) {
             add_msg_debug( debugmode::DF_MUTATION, "mutate_category: trait %s excluded from valid trait list",
                            ( valid.begin() + i )->c_str() );
             valid.erase( valid.begin() + i );
@@ -472,20 +472,20 @@ void Character::mutate_category( const mutation_category_id &cat, const bool use
     }
 
     add_msg_debug( debugmode::DF_MUTATION, "mutate_category: mutate_towards category %s", cat.c_str() );
-    if( select_mutation && ccb::domains::character::mutation_selector( *this,  valid, cat, use_vitamins ) ) {
+    if( select_mutation && ccb::domains::character::mutation_selector( char_self,  valid, cat, use_vitamins ) ) {
         if( has_choice_session &&
-            ccb::sim::active_choice_session( world() )->has_pending_choice() ) {
-            ccb::sim::random::engine( world() ) = saved_rng;
+            ccb::sim::active_choice_session( char_self.world() )->has_pending_choice() ) {
+            ccb::sim::random::engine( char_self.world() ) = saved_rng;
         }
         // Stop if mutation properly handled by mutation selector
         return;
     }
-    mutate_towards( valid, cat, 2, use_vitamins );
+    char_self.mutate_towards( valid, cat, 2, use_vitamins );
 }
 
-void Character::mutate_category( const mutation_category_id &cat )
+void ccb::domains::character::mutate_category( Character &char_self,  const mutation_category_id &cat )
 {
-    mutate_category( cat, !mutation_category_trait::get_category( cat ).vitamin.is_null() );
+    ccb::domains::character::mutate_category( char_self, cat, !mutation_category_trait::get_category( cat ).vitamin.is_null() );
 }
 
 namespace {
@@ -502,7 +502,7 @@ std::vector<trait_id> filter_selectable_mutations(
         std::vector<trait_id> prereqs1 = mdata.prereqs;
         bool c_has_prereq1 = prereqs1.empty() ? true : false;
         for( size_t i = 0; !c_has_prereq1 && i < prereqs1.size(); i++ ) {
-            if( char_self.has_permanent_trait( prereqs1[i] ) ) {
+            if( ccb::domains::character::has_permanent_trait( char_self,  prereqs1[i] ) ) {
                 c_has_prereq1 = true;
             }
         }
@@ -514,7 +514,7 @@ std::vector<trait_id> filter_selectable_mutations(
         std::vector<trait_id> prereqs2 = mdata.prereqs2;
         bool c_has_prereq2 = prereqs2.empty() ? true : false;
         for( size_t i = 0; !c_has_prereq2 && i < prereqs2.size(); i++ ) {
-            if( char_self.has_permanent_trait( prereqs2[i] ) ) {
+            if( ccb::domains::character::has_permanent_trait( char_self,  prereqs2[i] ) ) {
                 c_has_prereq2 = true;
             }
         }
@@ -526,12 +526,12 @@ std::vector<trait_id> filter_selectable_mutations(
         std::vector<trait_id> threshreq = mdata.threshreq;
         bool c_has_threshreq = threshreq.empty() ? true : false;
         for( size_t i = 0; !c_has_threshreq && i < threshreq.size(); i++ ) {
-            if( char_self.has_permanent_trait( threshreq[i] ) ) {
+            if( ccb::domains::character::has_permanent_trait( char_self,  threshreq[i] ) ) {
                 c_has_threshreq = true;
             }
             if( !mdata.strict_threshreq ) {
                 for( const trait_id &subst : threshreq[i]->threshold_substitutes ) {
-                    if( char_self.has_permanent_trait( subst ) ) {
+                    if( ccb::domains::character::has_permanent_trait( char_self,  subst ) ) {
                         c_has_threshreq = true;
                     }
                 }

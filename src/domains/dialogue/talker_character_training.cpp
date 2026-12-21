@@ -137,12 +137,12 @@ int talker_character_const::get_weight() const
 
 int talker_character_const::get_volume() const
 {
-    return units::to_milliliter( me_chr_const->get_total_volume() );
+    return units::to_milliliter( ccb::domains::character::get_total_volume( *me_chr_const ) );
 }
 
 void talker_character::set_height( int amount )
 {
-    me_chr->set_base_height( amount );
+    ccb::domains::character::set_base_height( *me_chr,  amount );
 }
 
 int talker_character_const::get_height() const
@@ -167,7 +167,7 @@ int talker_character_const::get_health() const
 
 int talker_character_const::get_daily_health() const
 {
-    return me_chr_const->get_daily_health();
+    return ccb::domains::character::get_daily_health( *me_chr_const );
 }
 
 static std::pair<bodypart_id, bodypart_id> temp_delta( const Character *u )
@@ -222,28 +222,28 @@ void talker_character::remove_bionic( const bionic_id &old_bionic )
 
 std::vector<skill_id> talker_character_const::skills_teacheable() const
 {
-    return me_chr_const->skills_offered_to( nullptr );
+    return ccb::domains::character::skills_offered_to( *me_chr_const,  nullptr );
 }
 
 std::vector<proficiency_id> talker_character_const::proficiencies_teacheable() const
 {
-    return me_chr_const->proficiencies_offered_to( nullptr );
+    return ccb::domains::character::proficiencies_offered_to( *me_chr_const,  nullptr );
 }
 
 std::vector<matype_id> talker_character_const::styles_teacheable() const
 {
-    return me_chr_const->styles_offered_to( nullptr );
+    return ccb::domains::character::styles_offered_to( *me_chr_const,  nullptr );
 }
 
 std::vector<spell_id> talker_character_const::spells_teacheable() const
 {
-    return me_chr_const->spells_offered_to( nullptr );
+    return ccb::domains::character::spells_offered_to( *me_chr_const,  nullptr );
 }
 
 std::vector<skill_id> talker_character_const::skills_offered_to( const_talker const &student ) const
 {
     if( student.get_const_character() ) {
-        return me_chr_const->skills_offered_to( student.get_const_character() );
+        return ccb::domains::character::skills_offered_to( *me_chr_const,  student.get_const_character() );
     } else {
         return {};
     }
@@ -276,7 +276,7 @@ std::vector<proficiency_id> talker_character_const::proficiencies_offered_to(
     const_talker const &student ) const
 {
     if( student.get_const_character() ) {
-        return me_chr_const->proficiencies_offered_to( student.get_const_character() );
+        return ccb::domains::character::proficiencies_offered_to( *me_chr_const,  student.get_const_character() );
     } else {
         return {};
     }
@@ -290,7 +290,7 @@ std::string talker_character_const::proficiency_training_text( const_talker cons
         return "";
     }
     const time_duration time_needed = proficiency->time_to_learn();
-    const time_duration current_time = time_needed - pupil->proficiency_training_needed( proficiency );
+    const time_duration current_time = time_needed - ccb::domains::character::proficiency_training_needed( *pupil,  proficiency );
 
     const int cost = calc_proficiency_training_cost( *me_chr_const, *pupil, proficiency );
     const std::string name = proficiency->name();
@@ -312,7 +312,7 @@ std::vector<matype_id> talker_character_const::styles_offered_to( const_talker c
 const
 {
     if( student.get_const_character() ) {
-        return me_chr_const->styles_offered_to( student.get_const_character() );
+        return ccb::domains::character::styles_offered_to( *me_chr_const,  student.get_const_character() );
     } else {
         return {};
     }
@@ -335,7 +335,7 @@ std::string talker_character_const::style_training_text( const_talker const &stu
 std::vector<spell_id> talker_character_const::spells_offered_to( const_talker const &student ) const
 {
     if( student.get_const_character() ) {
-        return me_chr_const->spells_offered_to( student.get_const_character() );
+        return ccb::domains::character::spells_offered_to( *me_chr_const,  student.get_const_character() );
     } else {
         return {};
     }
@@ -431,7 +431,7 @@ void talker_character::die( map *here )
 matec_id talker_character_const::get_random_technique( Creature const &t, bool crit,
         bool dodge_counter, bool block_counter, const std::vector<matec_id> &blacklist ) const
 {
-    return std::get<0>( me_chr_const->pick_technique( t, me_chr_const->used_weapon(), crit,
+    return std::get<0>( ccb::domains::character::pick_technique( *me_chr_const,  t, me_chr_const->used_weapon(), crit,
                         dodge_counter,
                         block_counter,
                         blacklist ) );
@@ -460,12 +460,12 @@ void talker_character::forget_martial_art( const matype_id &id )
 
 int talker_character_const::climate_control_str_heat() const
 {
-    return me_chr_const->climate_control_strength().first;
+    return ccb::domains::character::climate_control_strength( *me_chr_const ).first;
 }
 
 int talker_character_const::climate_control_str_chill() const
 {
-    return me_chr_const->climate_control_strength().second;
+    return ccb::domains::character::climate_control_strength( *me_chr_const ).second;
 }
 
 bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int cost,
@@ -562,7 +562,7 @@ int talker_character_const::parse_mod( const std::string &attribute, const int f
     }
     int modifier = 0;
     if( attribute == "U_INTIMIDATE" ) {
-        modifier = me_chr_const->intimidation();
+        modifier = ccb::domains::character::intimidation( *me_chr_const );
     } else if( attribute.find( "u_has_trait" ) != std::string::npos ) {
         const std::string after = "u_has_trait: ";
         const trait_id checked_trait = trait_id( attribute.substr( after.size() ) );
@@ -592,7 +592,7 @@ int talker_character_const::trial_chance_mod( const std::string &trial_type ) co
     } else if( trial_type == "persuade" ) {
         chance += ccb::domains::character::persuade_skill( *me_chr_const ) + me_mods.persuade;
     } else if( trial_type == "intimidate" ) {
-        chance += me_chr_const->intimidation() + me_mods.intimidate;
+        chance += ccb::domains::character::intimidation( *me_chr_const ) + me_mods.intimidate;
     }
     return chance;
 }

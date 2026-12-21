@@ -147,13 +147,13 @@ void ccb::domains::character::apply_persistent_morale( Character &char_self )
             char_self.add_morale( morale_perm_noface, -20, -20, 1_minutes, 1_minutes, true );
         } else if( char_self.is_wearing( itype_foodperson_mask ) ||
                    char_self.is_wearing( itype_foodperson_mask_on ) ) {
-            char_self.rem_morale( morale_perm_noface );
+            ccb::domains::character::rem_morale( char_self,  morale_perm_noface );
         }
 
         if( char_self.is_wearing( itype_foodperson_mask_on ) ) {
             char_self.add_morale( morale_perm_fpmode_on, 10, 10, 1_minutes, 1_minutes, true );
         } else {
-            char_self.rem_morale( morale_perm_fpmode_on );
+            ccb::domains::character::rem_morale( char_self,  morale_perm_fpmode_on );
         }
     }
 }
@@ -175,9 +175,9 @@ int Character::has_morale( const morale_type &type ) const
     return mind_.morale->has( type );
 }
 
-void Character::rem_morale( const morale_type &type, const itype *item_type )
+void ccb::domains::character::rem_morale( Character &char_self,  const morale_type &type, const itype *item_type )
 {
-    mind_.morale->remove( type, item_type );
+    char_self.mind().morale->remove( type, item_type );
 }
 
 void Character::clear_morale()
@@ -197,41 +197,41 @@ void outfit::check_and_recover_morale( player_morale &test_morale, const Charact
     }
 }
 
-void Character::check_and_recover_morale()
+void ccb::domains::character::check_and_recover_morale( Character &char_self )
 {
     player_morale test_morale;
 
-    inventory_.worn.check_and_recover_morale( test_morale, *this );
+    char_self.inventory_state().worn.check_and_recover_morale( test_morale, char_self );
 
-    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         test_morale.on_mutation_gain( mut );
     }
 
-    for( auto &elem : *effects ) {
-        for( std::pair<const bodypart_id, effect> &_effect_it : elem.second ) {
+    for( auto &elem : char_self.get_effects_map() ) {
+        for( const std::pair<const bodypart_id, effect> &_effect_it : elem.second ) {
             const effect &e = _effect_it.second;
             test_morale.on_effect_int_change( e.get_id(), e.get_intensity(), e.get_bp() );
         }
     }
 
-    test_morale.on_stat_change( "hunger", get_hunger() );
-    test_morale.on_stat_change( "thirst", get_thirst() );
-    test_morale.on_stat_change( "sleepiness", get_sleepiness() );
-    test_morale.on_stat_change( "pain", get_pain() );
-    test_morale.on_stat_change( "pkill", get_painkiller() );
-    test_morale.on_stat_change( "perceived_pain", get_perceived_pain() );
-    test_morale.on_stat_change( "radiation", get_rad() );
+    test_morale.on_stat_change( "hunger", char_self.get_hunger() );
+    test_morale.on_stat_change( "thirst", char_self.get_thirst() );
+    test_morale.on_stat_change( "sleepiness", char_self.get_sleepiness() );
+    test_morale.on_stat_change( "pain", char_self.get_pain() );
+    test_morale.on_stat_change( "pkill", char_self.get_painkiller() );
+    test_morale.on_stat_change( "perceived_pain", char_self.get_perceived_pain() );
+    test_morale.on_stat_change( "radiation", char_self.get_rad() );
 
-    ccb::domains::character::apply_persistent_morale( *this );
+    ccb::domains::character::apply_persistent_morale( char_self );
 
-    if( !mind_.morale->consistent_with( test_morale ) ) {
+    if( !char_self.mind().morale->consistent_with( test_morale ) ) {
 
         add_msg_debug( debugmode::DF_CHARACTER, "Test morale:\n%s\n", test_morale.to_string_writable() );
-        add_msg_debug( debugmode::DF_CHARACTER, "Actual %s morale:\n%s\n", disp_name( true ),
-                       mind_.morale->to_string_writable() );
+        add_msg_debug( debugmode::DF_CHARACTER, "Actual %s morale:\n%s\n", char_self.disp_name( true ),
+                       char_self.mind().morale->to_string_writable() );
 
-        mind_.morale->sync_permanent( test_morale ); // Recover only permanent morale
-        add_msg_debug( debugmode::DF_CHARACTER, "%s morale was recovered.", disp_name( true ) );
+        char_self.mind().morale->sync_permanent( test_morale ); // Recover only permanent morale
+        add_msg_debug( debugmode::DF_CHARACTER, "%s morale was recovered.", char_self.disp_name( true ) );
     }
 }
 

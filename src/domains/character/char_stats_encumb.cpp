@@ -97,6 +97,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
@@ -126,11 +127,11 @@ float ccb::domains::character::get_cached_organic_size( const Character &char_se
     return char_self.body_state().cached_organic_size;
 }
 
-units::volume Character::get_total_volume() const
+units::volume ccb::domains::character::get_total_volume( const Character &char_self )
 {
-    item_location wep = get_wielded_item();
+    item_location wep = char_self.get_wielded_item();
     units::volume wep_volume = wep ? wep->volume() : 0_ml;
-    return ccb::domains::character::get_base_volume( *this ) + volume_carried() + wep_volume;
+    return ccb::domains::character::get_base_volume( char_self ) + char_self.volume_carried() + wep_volume;
 }
 
 units::volume ccb::domains::character::get_base_volume( const Character &char_self )
@@ -165,7 +166,7 @@ units::mass ccb::domains::character::best_nearby_lifting_assist( const Character
     if( char_self.is_mounted() ) {
         auto *mons = char_self.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            mech_lift = mons->mech_str_addition() + 10;
+            mech_lift = ccb::domains::creatures::mech_str_addition( *mons ) + 10;
         }
     }
     int lift_quality = std::max( char_self.max_quality( qual_LIFT ), mech_lift );
@@ -199,7 +200,7 @@ units::mass Character::weight_capacity() const
         // the mech has an effective strength for other purposes, like hitting.
         // but for lifting, its effective strength is even higher, due to its sturdy construction, leverage,
         // and being built entirely for that purpose with hydraulics etc.
-        ret = mons->mech_str_addition() == 0 ? ret : ( mons->mech_str_addition() + 10 ) * 4_kilogram;
+        ret = ccb::domains::creatures::mech_str_addition( *mons ) == 0 ? ret : ( ccb::domains::creatures::mech_str_addition( *mons ) + 10 ) * 4_kilogram;
     }
     return ret;
 }
@@ -307,12 +308,12 @@ void ccb::domains::character::mut_cbm_encumb( const Character &char_self,  std::
     ccb::domains::character::apply_mut_encumbrance( char_self,  vals );
 }
 
-void Character::calc_bmi_encumb( std::map<bodypart_id, encumbrance_data> &vals ) const
+void ccb::domains::character::calc_bmi_encumb( const Character &char_self,  std::map<bodypart_id, encumbrance_data> &vals )
 {
-    for( const std::pair<const bodypart_str_id, bodypart> &elem : get_body() ) {
+    for( const std::pair<const bodypart_str_id, bodypart> &elem : char_self.get_body() ) {
         int penalty = std::floor( elem.second.get_bmi_encumbrance_scalar() * std::max( 0.0f,
-            get_bmi_fat() - static_cast<float>( elem.second.get_bmi_encumbrance_threshold() ) ) );
-        if( !ccb::domains::character::needs_food( *this ) ) {
+            char_self.get_bmi_fat() - static_cast<float>( elem.second.get_bmi_encumbrance_threshold() ) ) );
+        if( !ccb::domains::character::needs_food( char_self ) ) {
             penalty = 0;
         }
         vals[elem.first.id()].encumbrance += penalty;
@@ -593,11 +594,11 @@ float ccb::domains::character::instantaneous_activity_level( const Character &ch
                 char_self.world() ) );
 }
 
-int Character::activity_level_index() const
+int ccb::domains::character::activity_level_index( const Character &char_self )
 {
     // Activity levels are 1, 2, 4, 6, 8, 10
     // So we can easily cut them in half and round down for an index
-    return std::floor( ccb::domains::character::instantaneous_activity_level( *this ) / 2 );
+    return std::floor( ccb::domains::character::instantaneous_activity_level( char_self ) / 2 );
 }
 
 float ccb::domains::character::activity_level( const Character &char_self )
@@ -670,69 +671,69 @@ void Character::mod_speed_bonus( int nspeed, const std::string &desc )
     }
 }
 
-void Character::recalc_speed_bonus()
+void ccb::domains::character::recalc_speed_bonus( Character &char_self )
 {
-    body_state_.speed_bonus_effects.clear();
-    body_state_.stat_modifiers.clear_stat( ccb::sim::StatId::speed );
-    const int base_speed = get_speed_base();
-    body_state_.stat_modifiers.set_base( ccb::sim::StatId::speed,
-                             static_cast<double>( base_speed + get_speed_bonus() ) );
+    char_self.body_state().speed_bonus_effects.clear();
+    char_self.body_state().stat_modifiers.clear_stat( ccb::sim::StatId::speed );
+    const int base_speed = char_self.get_speed_base();
+    char_self.body_state().stat_modifiers.set_base( ccb::sim::StatId::speed,
+                             static_cast<double>( base_speed + char_self.get_speed_bonus() ) );
     auto add_speed_mod = [&]( const std::string & id, const std::string & desc, const int delta ) {
         if( delta != 0 ) {
-            body_state_.speed_bonus_effects.push_back( speed_bonus_effect{ desc, delta } );
-            body_state_.stat_modifiers.add_source( ccb::sim::ModifierEntry{
+            char_self.body_state().speed_bonus_effects.push_back( speed_bonus_effect{ desc, delta } );
+            char_self.body_state().stat_modifiers.add_source( ccb::sim::ModifierEntry{
                 id, desc, ccb::sim::StatId::speed, ccb::sim::ModifierOp::flat_add,
                 static_cast<double>( delta ), 0
             } );
         }
     };
 
-    units::mass weight_cap = weight_capacity();
+    units::mass weight_cap = char_self.weight_capacity();
     if( weight_cap < 1_milligram ) {
         weight_cap = 1_milligram; //Prevent Clang warning about divide by zero
     }
-    const int carry_penalty = weight_carried() > weight_cap
-                              ? 25 * ( weight_carried() - weight_cap ) / weight_cap
+    const int carry_penalty = char_self.weight_carried() > weight_cap
+                              ? 25 * ( char_self.weight_carried() - weight_cap ) / weight_cap
                               : 0;
     add_speed_mod( "carry_weight", _( "Weight Carried" ), -carry_penalty );
-    add_speed_mod( "pain", _( "Pain" ), -ccb::domains::character::get_pain_penalty( *this ).speed );
-    if( get_thirst() > 40 ) {
-        add_speed_mod( "thirst", _( "Thirst" ), thirst_speed_penalty( get_thirst() ) );
+    add_speed_mod( "pain", _( "Pain" ), -ccb::domains::character::get_pain_penalty( char_self ).speed );
+    if( char_self.get_thirst() > 40 ) {
+        add_speed_mod( "thirst", _( "Thirst" ), ccb::domains::character::thirst_speed_penalty( char_self.get_thirst() ) );
     }
-    add_speed_mod( "underweight", _( "Underweight" ), kcal_speed_penalty() );
+    add_speed_mod( "underweight", _( "Underweight" ), ccb::domains::character::kcal_speed_penalty( char_self ) );
 
-    for( const auto &maps : *effects ) {
+    for( const auto &maps : char_self.get_effects_map() ) {
         for( const auto &i : maps.second ) {
-            const bool reduced = resists_effect( i.second );
+            const bool reduced = char_self.resists_effect( i.second );
             add_speed_mod( "effect:" + maps.first.str() + ":" + i.first.id().str(),
                            i.second.disp_name(), i.second.get_mod( "SPEED", reduced ) );
         }
     }
-    add_speed_mod( "martial_art", _( "Martial Art" ), mabuff_speed_bonus() );
-    if( world() != nullptr && has_trait( trait_SUNLIGHT_DEPENDENT ) &&
-        !ccb::domains::game::is_in_sunlight( *world(), pos_bub() ) ) {
+    add_speed_mod( "martial_art", _( "Martial Art" ), ccb::domains::character::mabuff_speed_bonus( char_self ) );
+    if( char_self.world() != nullptr && char_self.has_trait( trait_SUNLIGHT_DEPENDENT ) &&
+        !ccb::domains::game::is_in_sunlight( *char_self.world(), char_self.pos_bub() ) ) {
         add_speed_mod( "sunlight_dependent", _( "Sunlight Dependent" ),
-                       -( ccb::domains::game::light_level( *world(), posz() ) >= 12 ? 5 : 10 ) );
+                       -( ccb::domains::game::light_level( *char_self.world(), char_self.posz() ) >= 12 ? 5 : 10 ) );
     }
-    const int pre_enchant_speed = static_cast<int>( body_state_.stat_modifiers.evaluate(
+    const int pre_enchant_speed = static_cast<int>( char_self.body_state().stat_modifiers.evaluate(
                                       ccb::sim::StatId::speed ) );
     const int prev_speed_bonus = pre_enchant_speed - base_speed;
-    const int speed_bonus_with_enchant = std::round( enchantment_cache->modify_value(
+    const int speed_bonus_with_enchant = std::round( char_self.enchantment_cache->modify_value(
             enchant_vals::mod::SPEED, pre_enchant_speed ) - base_speed );
-    body_state_.enchantment_speed_bonus = speed_bonus_with_enchant - prev_speed_bonus;
-    add_speed_mod( "enchantments", _( "Bio/Mut/Etc Effects" ), body_state_.enchantment_speed_bonus );
-    const int post_enchant_speed = static_cast<int>( body_state_.stat_modifiers.evaluate(
+    char_self.body_state().enchantment_speed_bonus = speed_bonus_with_enchant - prev_speed_bonus;
+    add_speed_mod( "enchantments", _( "Bio/Mut/Etc Effects" ), char_self.body_state().enchantment_speed_bonus );
+    const int post_enchant_speed = static_cast<int>( char_self.body_state().stat_modifiers.evaluate(
                                        ccb::sim::StatId::speed ) );
     const int min_speed_bonus = static_cast<int>( -0.75 * base_speed );
-    body_state_.stat_modifiers.add_source( ccb::sim::ModifierEntry{
+    char_self.body_state().stat_modifiers.add_source( ccb::sim::ModifierEntry{
         "penalty_cap", _( "Penalty Cap" ), ccb::sim::StatId::speed,
         ccb::sim::ModifierOp::min_clamp, static_cast<double>( base_speed + min_speed_bonus ), 100
     } );
-    const int final_speed = static_cast<int>( body_state_.stat_modifiers.evaluate( ccb::sim::StatId::speed ) );
+    const int final_speed = static_cast<int>( char_self.body_state().stat_modifiers.evaluate( ccb::sim::StatId::speed ) );
     if( final_speed > post_enchant_speed ) {
-        body_state_.speed_bonus_effects.push_back( speed_bonus_effect{
+        char_self.body_state().speed_bonus_effects.push_back( speed_bonus_effect{
             _( "Penalty Cap" ), final_speed - post_enchant_speed
         } );
     }
-    set_speed_bonus( final_speed - base_speed );
+    char_self.set_speed_bonus( final_speed - base_speed );
 }

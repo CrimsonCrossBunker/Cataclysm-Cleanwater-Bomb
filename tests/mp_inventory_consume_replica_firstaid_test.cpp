@@ -1,4 +1,5 @@
 #include "mp_inventory_test_helpers.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using namespace mp_inventory_test;
 
@@ -777,7 +778,7 @@ TEST_CASE( "owned_firstaid_treats_the_selected_patient_and_part_once",
                 REQUIRE( patient.has_effect( effect, arm ) );
                 CHECK_FALSE( patient.has_effect( effect, torso ) );
                 CHECK( practice_state( host ) == untouched_practice );
-                CHECK( healer.get_proficiency_practiced_time( proficiency_id( "prof_wound_care" ) ) >
+                CHECK( ccb::domains::character::get_proficiency_practiced_time( healer,  proficiency_id( "prof_wound_care" ) ) >
                        0_turns );
                 if( !self ) {
                     CHECK_FALSE( healer.has_effect( effect, arm ) );
@@ -837,7 +838,7 @@ TEST_CASE( "owned_firstaid_revalidates_tools_patients_and_cancellation",
     fixture.run( healer, request );
     CHECK_FALSE( healer.mind().activity );
     CHECK_FALSE( patient.has_effect( efftype_id( "disinfected" ), arm ) );
-    CHECK( healer.get_proficiency_practiced_time( proficiency_id( "prof_wound_care" ) ) == 0_turns );
+    CHECK( ccb::domains::character::get_proficiency_practiced_time( healer,  proficiency_id( "prof_wound_care" ) ) == 0_turns );
     CHECK( events.finishes == 1 );
     if( source ) {
         CHECK( source->charges == 2 );

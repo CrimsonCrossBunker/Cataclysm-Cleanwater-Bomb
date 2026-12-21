@@ -392,14 +392,14 @@ void action_open_movement_mode_menu()
     for( size_t i = 0; i < modes.size(); ++i ) {
         const move_mode_id &curr = modes[i];
         std::string label = curr->name();
-        const float required_moves = player_character.move_mode_switch_cost(
+        const float required_moves = ccb::domains::character::move_mode_switch_cost( player_character, 
                                          player_character.current_movement_mode(), curr );
         const float required_seconds = required_moves / player_character.get_speed();
         if( required_seconds > 0 ) {
             label += string_format( _( " (%.2f s)" ), required_seconds );
         }
         menu_options.emplace_back( static_cast<int>( i ), curr.str(), label,
-                                   player_character.can_switch_to( curr ),
+                                   ccb::domains::character::can_switch_to( player_character,  curr ),
                                    static_cast<int>( curr->letter() ) );
     }
     menu_options.emplace_back(

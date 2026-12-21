@@ -83,6 +83,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -207,7 +208,7 @@ units::power ccb::domains::vehicles::fuel::part_vpower_w( const vehicle &veh_sel
                 mon->has_effect( effect_harnessed ) ) {
                 factor += mon->get_size() - 1;
                 factor *= mon->get_speed();
-                factor *= mon->get_mountable_weight_ratio();
+                factor *= ccb::domains::creatures::get_mountable_weight_ratio( *mon );
             }
             pwr = 15_W * factor;
         } else if( vpi.fuel_type == fuel_type_muscle ) {
@@ -289,7 +290,7 @@ int64_t muscle_fuel_left( const vehicle &veh_self, map &here )
     if( !vp.enabled || vpi.fuel_type != fuel_type_muscle ) {
         return 0;
     }
-    return ( ( vpi.has_flag( "MUSCLE_LEGS" ) && driver->get_working_leg_count() >= 2 ) ||
+    return ( ( vpi.has_flag( "MUSCLE_LEGS" ) && ccb::domains::character::get_working_leg_count( *driver ) >= 2 ) ||
              ( vpi.has_flag( "MUSCLE_ARMS" ) &&
                ccb::domains::character::has_two_arms_lifting( *driver ) ) ) ? 10 : 0;
 }

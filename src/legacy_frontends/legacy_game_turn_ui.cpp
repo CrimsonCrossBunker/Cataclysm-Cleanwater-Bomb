@@ -668,7 +668,7 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
         } else {
             const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
                                            "ANIMATIONS" ) &&
-                                           !u.has_destination() && !u.has_destination_activity() &&
+                                           !u.has_destination() && !ccb::domains::character::has_destination_activity( u ) &&
                                            !uistate.open_menu &&
                                            !cata_mp::is_hosting( *runtime().multiplayer_session() ) &&
                                            !cata_mp::is_client_mode( *runtime().multiplayer_session() );

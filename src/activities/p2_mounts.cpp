@@ -42,6 +42,7 @@
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_controlled( "controlled" );
@@ -232,7 +233,7 @@ bool mounted_charge_activity_actor::valid_state( Character &who, const item *&we
         who.body_state().mounted_creature->uid().get_value() != mount_uid ) {
         return false;
     }
-    if( who.body_state().mounted_creature->get_load_weight() >
+    if( ccb::domains::creatures::get_load_weight( *who.body_state().mounted_creature ) >
         who.body_state().mounted_creature->weight_capacity() ||
         ( body_charge && !who.is_running() ) ) {
         return false;
@@ -429,7 +430,7 @@ bool mounted_charge_activity_actor::resolve_target_collision(
     }
     monster *const struck_monster = target.as_monster();
     const units::mass combined_weight = who.body_state().mounted_creature->get_weight() +
-                                        ( body_charge ? who.body_state().mounted_creature->get_load_weight( &who ) :
+                                        ( body_charge ? ccb::domains::creatures::get_load_weight( *who.body_state().mounted_creature,  &who ) :
                                           who.get_weight() );
     // Only a small fraction of the rider and mount's combined mass can be thrown clear.
     constexpr int knockback_mass_ratio = 4;

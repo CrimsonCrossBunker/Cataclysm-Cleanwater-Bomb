@@ -77,6 +77,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_ops.h"
 
 namespace
 {
@@ -549,7 +550,7 @@ static void apply_technique_knockback( Character &attacker, map &here,
         for( const effect &eff : attacker.get_effects_with_flag( json_flag_GRAB ) ) {
             if( monster *m = t.as_monster() ) {
                 if( m->is_grabbing( eff.get_bp().id() ) ) {
-                    m->remove_grab( eff.get_bp().id() );
+                    ccb::domains::creatures::remove_grab( *m,  eff.get_bp().id() );
                     const std::string released_body_part_name = eff.get_bp()->name.translated();
                     attacker.remove_effect( eff.get_id(), eff.get_bp() );
                     add_msg_debug( debugmode::DF_MELEE, "Grabber %s knocked back, grab on %s removed",
@@ -617,23 +618,23 @@ static void apply_technique_disarm_and_aoe( Character &attacker, map &here, Crea
     }
 }
 
-void Character::perform_technique( const ma_technique &technique, Creature &t,
+void ccb::domains::character::perform_technique( Character &char_self,  const ma_technique &technique, Creature &t,
                                    damage_instance &di,
                                    int &move_cost, item_location &cur_weapon )
 {
-    map &here = target_map( *this );
-    const tripoint_bub_ms pos = pos_bub( here );
+    map &here = target_map( char_self );
+    const tripoint_bub_ms pos = char_self.pos_bub( here );
     const tripoint_bub_ms t_pos = t.pos_bub( here );
 
-    apply_technique_damage_and_effects( *this, t, technique, di, move_cost, cur_weapon );
-    apply_technique_ammo_and_side_switch( *this, here, pos, t_pos, t, technique, cur_weapon );
+    apply_technique_damage_and_effects( char_self, t, technique, di, move_cost, cur_weapon );
+    apply_technique_ammo_and_side_switch( char_self, here, pos, t_pos, t, technique, cur_weapon );
     Character *const target_char = t.as_character();
-    apply_technique_knockback( *this, here, pos, t_pos, t, target_char, technique );
-    apply_technique_disarm_and_aoe( *this, here, t, target_char, technique );
+    apply_technique_knockback( char_self, here, pos, t_pos, t, target_char, technique );
+    apply_technique_disarm_and_aoe( char_self, here, t, target_char, technique );
 
-    ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook(
     "on_creature_performed_technique", {
-        { "creature", static_cast<const Character *>( this ) },
+        { "creature", static_cast<const Character *>( &char_self ) },
         { "target", static_cast<const Creature *>( &t ) },
         {
             "technique", ccb::sim::scripting::DomainCallbackId {

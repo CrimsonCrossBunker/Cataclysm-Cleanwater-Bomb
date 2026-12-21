@@ -72,6 +72,7 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
@@ -601,8 +602,8 @@ std::unique_ptr<activity_actor> plant_seed_activity_actor::deserialize( JsonValu
 static void stash_on_pet( const std::list<item> &items, monster &pet, Character &who )
 {
     units::volume remaining_volume = ccb::domains::items::get_volume_capacity( *
-                                     ( pet.storage_item ) ) - pet.get_carried_volume();
-    units::mass remaining_weight = pet.weight_capacity() - pet.get_carried_weight();
+                                     ( pet.storage_item ) ) - ccb::domains::creatures::get_carried_volume( pet );
+    units::mass remaining_weight = pet.weight_capacity() - ccb::domains::creatures::get_carried_weight( pet );
     map &here = target_map( who );
 
     for( const item &it : items ) {

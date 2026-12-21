@@ -168,7 +168,7 @@ static bool handle_npc_move_collision( npc &who, const map &here, const tripoint
         if( np->get_attitude() == NPCATT_ACTIVITY ) {
             const std::vector<tripoint_bub_ms> activity_route =
                 ccb::domains::character::get_auto_move_route( *np );
-            if( !activity_route.empty() && !np->has_destination_activity() ) {
+            if( !activity_route.empty() && !ccb::domains::character::has_destination_activity( *np ) ) {
                 const tripoint_bub_ms final_destination = who.mind().destination_point
                         ? here.get_bub( *who.mind().destination_point )
                         : activity_route.back();

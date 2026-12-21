@@ -367,15 +367,15 @@ void Character::cancel_activity()
     }
 }
 
-void Character::resume_backlog_activity()
+void ccb::domains::character::resume_backlog_activity( Character &char_self )
 {
-    if( !mind_.backlog.empty() && mind_.backlog.front().auto_resume ) {
-        mind_.activity = mind_.backlog.front();
-        if( !mind_.activity.is_multi_type() ) {
-            mind_.activity.auto_resume = false;
+    if( !char_self.mind().backlog.empty() && char_self.mind().backlog.front().auto_resume ) {
+        char_self.mind().activity = char_self.mind().backlog.front();
+        if( !char_self.mind().activity.is_multi_type() ) {
+            char_self.mind().activity.auto_resume = false;
         }
-        mind_.activity.allow_distractions();
-        mind_.backlog.pop_front();
+        char_self.mind().activity.allow_distractions();
+        char_self.mind().backlog.pop_front();
     }
 }
 

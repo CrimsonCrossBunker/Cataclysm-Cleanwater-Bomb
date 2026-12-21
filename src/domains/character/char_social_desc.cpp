@@ -114,8 +114,8 @@
 #include "domains/game/sim_world.h"
 
 
-std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids(
-            std::vector<std::optional<color_grading_mask>> *masks ) const
+std::vector<std::pair<std::string, std::string>> ccb::domains::character::get_overlay_ids( const Character &char_self, 
+            std::vector<std::optional<color_grading_mask>> *masks )
 {
     std::vector<std::pair<std::string, std::string>> rval;
     std::multimap<int, std::pair<std::string, std::string>> mutation_sorting;
@@ -124,13 +124,13 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids(
     std::string variant;
     // first get effects
     if( show_creature_overlay_icons ) {
-        for( const auto &eff_pr : *effects ) {
+        for( const auto &eff_pr : char_self.get_effects_map() ) {
             rval.emplace_back( "effect_" + eff_pr.first.str(), "" );
         }
     }
 
     // then get mutations
-    for( const auto &mut : body_state_.cached_mutations ) {
+    for( const auto &mut : char_self.body_state().cached_mutations ) {
         if( mut.second.corrupted > 0 || !mut.second.show_sprite ) {
             continue;
         }
@@ -143,7 +143,7 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids(
     }
 
     // then get bionics
-    for( const bionic &bio : *body_state_.my_bionics ) {
+    for( const bionic &bio : *char_self.body_state().my_bionics ) {
         if( !bio.show_sprite ) {
             continue;
         }
@@ -161,20 +161,20 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids(
     }
 
     // next clothing
-    inventory_.worn.get_overlay_ids( rval, masks );
+    char_self.inventory_state().worn.get_overlay_ids( rval, masks );
 
     // last weapon
     // TODO: might there be clothing that covers the weapon?
-    if( is_armed() ) {
-        const std::string variant = ccb::domains::items::has_itype_variant( inventory_.weapon ) ? ccb::domains::items::itype_variant( inventory_.weapon ).id : "";
-        rval.emplace_back( "wielded_" + inventory_.weapon.typeId().str(), variant );
+    if( char_self.is_armed() ) {
+        const std::string variant = ccb::domains::items::has_itype_variant( char_self.inventory_state().weapon ) ? ccb::domains::items::itype_variant( char_self.inventory_state().weapon ).id : "";
+        rval.emplace_back( "wielded_" + char_self.inventory_state().weapon.typeId().str(), variant );
         if( masks ) {
-            masks->push_back( inventory_.weapon.get_color_grading_mask() );
+            masks->push_back( char_self.inventory_state().weapon.get_color_grading_mask() );
         }
     }
 
-    if( !ccb::domains::character::is_walking( *this ) && show_creature_overlay_icons ) {
-        rval.emplace_back( body_state_.move_mode.str(), "" );
+    if( !ccb::domains::character::is_walking( char_self ) && show_creature_overlay_icons ) {
+        rval.emplace_back( char_self.body_state().move_mode.str(), "" );
     }
     if( masks ) {
         masks->resize( rval.size() );
@@ -183,34 +183,34 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids(
     return rval;
 }
 
-std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids_when_override_look()
-const
+std::vector<std::pair<std::string, std::string>> ccb::domains::character::get_overlay_ids_when_override_look( const Character &char_self )
+
 {
     std::vector<std::pair<std::string, std::string>> rval;
     if( !show_creature_overlay_icons ) {
         return rval;
     }
     // first get effects
-    for( const auto &eff_pr : *effects ) {
+    for( const auto &eff_pr : char_self.get_effects_map() ) {
         rval.emplace_back( "effect_" + eff_pr.first.str(), "" );
     }
     // then move_move sign
-    if( !ccb::domains::character::is_walking( *this ) ) {
-        rval.emplace_back( body_state_.move_mode.str(), "" );
+    if( !ccb::domains::character::is_walking( char_self ) ) {
+        rval.emplace_back( char_self.body_state().move_mode.str(), "" );
     }
     return rval;
 }
 
 
 
-const profession *Character::get_profession() const
+const profession *ccb::domains::character::get_profession( const Character &char_self )
 {
-    return identity_.prof;
+    return char_self.identity().prof;
 }
 
-std::set<const profession *> Character::get_hobbies() const
+std::set<const profession *> ccb::domains::character::get_hobbies( const Character &char_self )
 {
-    return identity_.hobbies;
+    return char_self.identity().hobbies;
 }
 
 
@@ -281,7 +281,7 @@ std::vector<std::string> Character::extended_description() const
 
     const Character *const player_character = world() != nullptr ? world()->primary_character() : nullptr;
     int visibility_cap = player_character != nullptr ?
-                         player_character->get_mutation_visibility_cap( this ) : 0;
+                         ccb::domains::character::get_mutation_visibility_cap( *player_character,  this ) : 0;
     const std::string trait_str = ccb::domains::character::visible_mutations( *this,  visibility_cap );
     if( !trait_str.empty() ) {
         tmp.emplace_back( string_format( _( "Traits: %s" ), trait_str ) );
@@ -316,9 +316,9 @@ faction_id Character::get_faction_id() const
     return fac == nullptr ? faction_id() : fac->id;
 }
 
-void Character::set_fac_id( const std::string &my_fac_id )
+void ccb::domains::character::set_fac_id( Character &char_self,  const std::string &my_fac_id )
 {
-    identity_.fac_id = faction_id( my_fac_id );
+    char_self.identity().fac_id = faction_id( my_fac_id );
 }
 
 
@@ -400,7 +400,7 @@ std::vector < Creature * > ccb::domains::character::get_targetable_creatures( co
     } );
 }
 
-int Character::get_mutation_visibility_cap( const Character *observed ) const
+int ccb::domains::character::get_mutation_visibility_cap( const Character &char_self,  const Character *observed )
 {
     // as of now, visibility of mutations is between 0 and 10
     // 10 perception and 10 distance would see all mutations - cap 0
@@ -408,12 +408,12 @@ int Character::get_mutation_visibility_cap( const Character *observed ) const
     // 3 perception and 3 distance would see all mutations - cap 0
     // 3 perception and 15 distance - cap 5, some mutations visible
     // 3 perception and 20 distance would be barely able to discern huge antlers on a person - cap 10
-    const int dist = rl_dist( pos_bub(), observed->pos_bub() );
+    const int dist = rl_dist( char_self.pos_bub(), observed->pos_bub() );
     int visibility_cap;
-    if( get_per() <= 1 ) {
+    if( char_self.get_per() <= 1 ) {
         visibility_cap = INT_MAX;
     } else {
-        visibility_cap = std::round( dist * dist / 20.0 / ( get_per() - 1 ) );
+        visibility_cap = std::round( dist * dist / 20.0 / ( char_self.get_per() - 1 ) );
     }
     return visibility_cap;
 }

@@ -85,6 +85,22 @@ void set_type_of_scent( Character &char_self, const scenttype_id &id );
 scenttype_id get_type_of_scent( const Character &char_self );
 void restore_scent( Character &char_self );
 std::string visible_mutations( const Character &char_self, int visibility_cap );
+bool has_permanent_trait( const Character &char_self, const trait_id &b );
+void set_mut_variant( Character &char_self, const trait_id &mut, const mutation_variant *variant );
+bool can_power_mutation( const Character &char_self, const trait_id &mut );
+int get_working_arm_count( const Character &char_self );
+int get_working_leg_count( const Character &char_self );
+time_duration get_cost_timer( const Character &char_self, const trait_id &mut_id );
+int get_total_in_category( const Character &char_self, const mutation_category_id &categ,
+                           mut_count_type count_type );
+int get_total_in_category_char_has( const Character &char_self, const mutation_category_id &categ,
+                                    mut_count_type count_type );
+void mutate_category( Character &char_self, const mutation_category_id &mut_cat, bool use_vitamins,
+                      bool true_random = false );
+void mutate_category( Character &char_self, const mutation_category_id &mut_cat );
+std::vector<trait_and_var> get_mutations_variants( const Character &char_self,
+        bool include_hidden = true, bool ignore_enchantment = false );
+int get_mutation_visibility_cap( const Character &char_self, const Character *observed );
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_MUTATIONS_OPS_H

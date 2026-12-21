@@ -70,6 +70,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BURST( "BURST" );
@@ -287,9 +288,9 @@ static std::optional<int> character_throw_assist( const Character &guy )
     std::optional<int> throw_assist = std::nullopt;
     if( guy.is_mounted() ) {
         auto *mons = guy.body_state().mounted_creature.get();
-        if( mons->mech_str_addition() != 0 ) {
-            throw_assist = mons->mech_str_addition();
-            mons->use_mech_power( 3_kJ );
+        if( ccb::domains::creatures::mech_str_addition( *mons ) != 0 ) {
+            throw_assist = ccb::domains::creatures::mech_str_addition( *mons );
+            ccb::domains::creatures::use_mech_power( *mons,  3_kJ );
         }
     }
     return throw_assist;

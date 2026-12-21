@@ -30,6 +30,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -190,7 +191,7 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
             const double encumb_moves = who.get_weight() / 4800.0_gram;
             who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
             if( who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-                who.body_state().mounted_creature->use_mech_power( 1_kJ );
+                ccb::domains::creatures::use_mech_power( *who.body_state().mounted_creature,  1_kJ );
             }
         } else {
             who.mod_moves( -ccb::domains::character::run_cost( who,  ccb::domains::maps::combined_movecost( here,  pos, p ), diag, p ) );

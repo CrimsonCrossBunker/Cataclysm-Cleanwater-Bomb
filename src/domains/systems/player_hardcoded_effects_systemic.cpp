@@ -313,7 +313,7 @@ void eff_fun_hypovolemia( Character &u, effect &it )
     // from your system to replenish blood quantity
     int intense = it.get_intensity();
 
-    if( calendar::once_every( u.world(), -u.vitamin_rate( vitamin_blood ) ) &&
+    if( calendar::once_every( u.world(), -ccb::domains::character::vitamin_rate( u,  vitamin_blood ) ) &&
         ccb::sim::random::chance( u.world(),  5 ) &&
         u.get_thirst() <= 240 ) {
         u.mod_thirst( ccb::sim::random::range( u.world(),  0, intense ) );
@@ -612,7 +612,7 @@ static void sleep_try_dream( Character &u, int &current_sleepiness )
             u.add_msg_if_player( dream );
         }
         if( u.has_trait( trait_THRESH_MYCUS ) && ccb::sim::random::chance( u.world(),  8 ) ) {
-            u.mutate_category( mutation_category_MYCUS, false, true );
+            ccb::domains::character::mutate_category( u,  mutation_category_MYCUS, false, true );
             u.mod_stored_kcal( -87 );
             u.mod_thirst( 10 );
             u.mod_sleepiness( 5 );

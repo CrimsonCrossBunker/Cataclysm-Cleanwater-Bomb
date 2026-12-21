@@ -157,8 +157,8 @@ bool Character::can_use( const item &it, const item &context ) const
     }
     const item &ctx = !context.is_null() ? context : it;
 
-    if( !meets_requirements( it, ctx ) ) {
-        const std::string unmet( enumerate_unmet_requirements( it, ctx ) );
+    if( !ccb::domains::character::meets_requirements( *this,  it, ctx ) ) {
+        const std::string unmet( ccb::domains::character::enumerate_unmet_requirements( *this,  it, ctx ) );
 
         if( &it == &ctx ) {
             //~ %1$s - list of unmet requirements, %2$s - item name.
@@ -178,7 +178,7 @@ bool Character::can_use( const item &it, const item &context ) const
     return true;
 }
 
-std::string Character::enumerate_unmet_requirements( const item &it, const item &context ) const
+std::string ccb::domains::character::enumerate_unmet_requirements( const Character &char_self,  const item &it, const item &context )
 {
     std::vector<std::string> unmet_reqs;
 
@@ -188,18 +188,24 @@ std::string Character::enumerate_unmet_requirements( const item &it, const item 
         }
     };
 
-    check_req( _( "strength" ),     get_str(), ccb::domains::items::get_min_str( it, *this ) );
-    check_req( _( "dexterity" ),    get_dex(), it.type->min_dex );
-    check_req( _( "intelligence" ), get_int(), it.type->min_int );
-    check_req( _( "perception" ),   get_per(), it.type->min_per );
+    check_req( _( "strength" ),     char_self.get_str(), ccb::domains::items::get_min_str( it, char_self ) );
+    check_req( _( "dexterity" ),    char_self.get_dex(), it.type->min_dex );
+    check_req( _( "intelligence" ), char_self.get_int(), it.type->min_int );
+    check_req( _( "perception" ),   char_self.get_per(), it.type->min_per );
 
     for( const auto &elem : it.type->min_skills ) {
         check_req( ccb::domains::items::contextualize_skill( context,  elem.first )->name(),
-                   static_cast<int>( get_skill_level( elem.first, context ) ),
+                   static_cast<int>( char_self.get_skill_level( elem.first, context ) ),
                    elem.second );
     }
 
     return enumerate_as_string( unmet_reqs );
+}
+
+std::string ccb::domains::character::enumerate_unmet_requirements( const Character &char_self, const item &it )
+{
+    static const item null_item;
+    return ccb::domains::character::enumerate_unmet_requirements( char_self, it, null_item );
 }
 
 bool ccb::domains::character::meets_stat_requirements( const Character &char_self,  const item &it )
@@ -210,10 +216,16 @@ bool ccb::domains::character::meets_stat_requirements( const Character &char_sel
            char_self.get_per() >= it.type->min_per;
 }
 
-bool Character::meets_requirements( const item &it, const item &context ) const
+bool ccb::domains::character::meets_requirements( const Character &char_self,  const item &it, const item &context )
 {
     const item &ctx = !context.is_null() ? context : it;
-    return ccb::domains::character::meets_stat_requirements( *this,  it ) && meets_skill_requirements( it.type->min_skills, ctx );
+    return ccb::domains::character::meets_stat_requirements( char_self,  it ) && char_self.meets_skill_requirements( it.type->min_skills, ctx );
+}
+
+bool ccb::domains::character::meets_requirements( const Character &char_self, const item &it )
+{
+    static const item null_item;
+    return ccb::domains::character::meets_requirements( char_self, it, null_item );
 }
 
 bool ccb::domains::character::pour_into( Character &char_self,  item_location &container, item &liquid, bool ignore_settings,

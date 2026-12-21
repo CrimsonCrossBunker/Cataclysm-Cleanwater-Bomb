@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
+#include "domains/character/char_health_ops.h"
 
 namespace debug_menu
 {
@@ -396,7 +397,7 @@ void debug_menu_game_state()
              player_character.metabolism().guts.get_calories(), units::to_milliliter( player_character.metabolism().guts.get_water() ),
              player_character.get_hunger(), player_character.get_thirst(), player_character.get_stored_kcal(),
              player_character.get_healthy_kcal() );
-    add_msg( m_info, _( "Body Mass Index: %.0f\nBasal Metabolic Rate: %i" ), player_character.get_bmi(),
+    add_msg( m_info, _( "Body Mass Index: %.0f\nBasal Metabolic Rate: %i" ), ccb::domains::character::get_bmi( player_character ),
              ccb::domains::character::get_bmr( player_character ) );
     add_msg( m_info, _( "Player activity level: %s" ), ccb::domains::character::activity_level_str( player_character ) );
     add_msg( m_info, _( "Is debugger active: %s" ), isDebuggerActive() ? _( "Yes" ) : _( "No" ) );
