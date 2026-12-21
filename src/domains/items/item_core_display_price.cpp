@@ -495,8 +495,10 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
     }
 
     if( !amt_built_for_multimag ) {
-        if( is_gun() && ccb::domains::items::supports_chamber( *this ) ) {
-            const int mag_ammo = amount - ccb::domains::items::chamber_ammo_count( *this );
+        if( show_amt && !has_flag( flag_PSEUDO ) && is_gun() &&
+            ccb::domains::items::supports_chamber( *this ) ) {
+            const int mag_ammo = std::max(
+                                     0, amount - ccb::domains::items::chamber_ammo_count( *this ) );
             amt = ccb::domains::items::format_chamber_ammo_display(
                       *this, mag_ammo, max_amount, build_item_ammo_label( *this, world ) );
         } else {
@@ -719,6 +721,20 @@ units::mass item::weight( bool include_contents, bool integral ) const
     // querying them for non-guns would build a throwaway gunmods() vector on hot
     // paths like fire processing.
     if( type->gun ) {
+        if( include_contents ) {
+            const itype_id ch = ccb::domains::items::chambered_ammo_id( *this );
+            if( !ch.is_null() ) {
+                item round( ch, calendar::turn_zero, 1, runtime_state_.world );
+                ret += round.weight();
+            } else {
+                const itype_id spent = ccb::domains::items::spent_chamber_ammo_id( *this );
+                if( !spent.is_null() && spent->ammo && spent->ammo->casing ) {
+                    item casing( *spent->ammo->casing, calendar::turn_zero, 1,
+                                 runtime_state_.world );
+                    ret += casing.weight();
+                }
+            }
+        }
         apply_gun_sawnoff_weight_reduction( *this, ret );
     }
 

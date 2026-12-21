@@ -20,8 +20,6 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/worldgen/north_america.h"
-#include "domains/worldgen/north_america_ecology.h"
-#include "sim/world/world_runtime.h"
 
 namespace north_america::transport_detail
 {
@@ -287,7 +285,7 @@ viaduct_chain_rank compute_viaduct_chain_rank( const viaduct_graph &graph, std::
         min_ep = std::min( min_ep, canonical_route_endpoints( graph.routes[u] ) );
         const auto explore = [&]( const std::vector<viaduct_seg_link> &adj ) {
             for( const viaduct_seg_link &lk : adj ) {
-                if( visited.count( lk.other ) ) {
+                if( !lk.aligned || visited.count( lk.other ) ) {
                     continue;
                 }
                 const highway_stroke &sv = graph.strokes[lk.other];
@@ -320,6 +318,25 @@ bool interval_touches_end( const viaduct_graph &graph, const interval_list &seg_
     } );
 }
 
+void merge_segment_intervals( std::vector<std::pair<double, double>> &dst,
+                              const std::vector<std::pair<double, double>> &added )
+{
+    if( added.empty() ) {
+        return;
+    }
+    dst.insert( dst.end(), added.begin(), added.end() );
+    std::sort( dst.begin(), dst.end() );
+    std::vector<std::pair<double, double>> merged;
+    for( const auto &iv : dst ) {
+        if( merged.empty() || iv.first > merged.back().second + 1.0 ) {
+            merged.push_back( iv );
+        } else {
+            merged.back().second = std::max( merged.back().second, iv.second );
+        }
+    }
+    dst = std::move( merged );
+}
+
 void elevate_aligned_run_in_city( const viaduct_graph &graph, interval_list &seg_intervals,
                                   std::size_t seed, bool seed_at_begin )
 {
@@ -333,13 +350,11 @@ void elevate_aligned_run_in_city( const viaduct_graph &graph, interval_list &seg
     }
     for( std::size_t q = 0; q < queue.size(); ++q ) {
         const std::size_t idx = queue[q];
-        if( !seg_intervals[idx].empty() ) {
-            continue;
-        }
         const wide_route &route = graph.routes[idx];
         const highway_stroke &stroke = graph.strokes[idx];
         constexpr double step_len = road_span / 2.0;
         const int steps = std::max( 1, static_cast<int>( std::ceil( stroke.length / step_len ) ) );
+        std::vector<std::pair<double, double>> found;
         bool inside = false;
         double run_start = 0.0;
         int gap_steps = 0;
@@ -359,14 +374,15 @@ void elevate_aligned_run_in_city( const viaduct_graph &graph, interval_list &seg
             } else if( inside && ++gap_steps > 6 ) {
                 const double run_end = std::max( run_start, ( s - gap_steps ) * step_len );
                 if( run_end - run_start >= 4.0 * road_span ) {
-                    seg_intervals[idx].emplace_back( run_start, run_end );
+                    found.emplace_back( run_start, run_end );
                 }
                 inside = false;
             }
         }
         if( inside ) {
-            seg_intervals[idx].emplace_back( run_start, stroke.length );
+            found.emplace_back( run_start, stroke.length );
         }
+        merge_segment_intervals( seg_intervals[idx], found );
         if( interval_touches_end( graph, seg_intervals, idx, true ) ) {
             for( const viaduct_seg_link &lk : graph.links_begin[idx] ) {
                 if( lk.aligned && seen.insert( lk.other ).second ) {
@@ -457,7 +473,14 @@ void resolve_viaduct_hub_conflicts( const viaduct_graph &graph, interval_list &s
     const std::size_t n = graph.routes.size();
     std::vector<std::optional<viaduct_chain_rank>> ranks( n );
     elevate_urban_hub_winners( graph, seg_intervals, ranks );
-    std::vector<std::pair<std::size_t, bool>> to_trim;
+    struct conflict_edge {
+        viaduct_chain_rank winner_rank;
+        std::size_t winner;
+        bool winner_at_begin;
+        std::size_t loser;
+        bool loser_at_begin;
+    };
+    std::vector<conflict_edge> conflicts;
     for( std::size_t i = 0; i < n; ++i ) {
         for( const bool at_beg : {
                  true, false
@@ -467,22 +490,36 @@ void resolve_viaduct_hub_conflicts( const viaduct_graph &graph, interval_list &s
             }
             const auto &adj = at_beg ? graph.links_begin[i] : graph.links_end[i];
             for( const viaduct_seg_link &lk : adj ) {
-                if( lk.aligned || !interval_touches_end( graph, seg_intervals, lk.other,
-                        lk.touches_other_begin ) ) {
+                if( lk.aligned || lk.other < i ||
+                    !interval_touches_end( graph, seg_intervals, lk.other,
+                                           lk.touches_other_begin ) ) {
                     continue;
                 }
                 const auto ri = compute_viaduct_chain_rank( graph, i, ranks );
                 const auto rk = compute_viaduct_chain_rank( graph, lk.other, ranks );
-                if( ri < rk ) {
-                    to_trim.emplace_back( i, at_beg );
+                if( ri >= rk ) {
+                    conflicts.push_back( { ri, i, at_beg, lk.other, lk.touches_other_begin } );
+                } else {
+                    conflicts.push_back( { rk, lk.other, lk.touches_other_begin, i, at_beg } );
                 }
             }
         }
     }
-    for( const auto &entry : to_trim ) {
-        // Ground the losing chain's entire contiguous urban viaduct run so no
-        // abrupt z=1 -> z=0 ramp lands inside adjacent hub arterial junctions.
-        erase_viaduct_run( graph, seg_intervals, entry.first, entry.second );
+    std::sort( conflicts.begin(), conflicts.end(),
+    []( const conflict_edge & a, const conflict_edge & b ) {
+        if( a.winner_rank != b.winner_rank ) {
+            return a.winner_rank > b.winner_rank;
+        }
+        return std::tie( a.winner, a.winner_at_begin, a.loser, a.loser_at_begin ) <
+               std::tie( b.winner, b.winner_at_begin, b.loser, b.loser_at_begin );
+    } );
+    for( const conflict_edge &edge : conflicts ) {
+        // Re-check dynamically so a grounded winner never causes cascading false deletions.
+        if( !interval_touches_end( graph, seg_intervals, edge.winner, edge.winner_at_begin ) ||
+            !interval_touches_end( graph, seg_intervals, edge.loser, edge.loser_at_begin ) ) {
+            continue;
+        }
+        erase_viaduct_run( graph, seg_intervals, edge.loser, edge.loser_at_begin );
     }
 }
 
@@ -571,10 +608,38 @@ void emit_viaduct_chunks( const viaduct_graph &graph, const interval_list &seg_i
                 vspan.low_approach = vspan.has_low_ramp ? urban_viaduct_ramp : 0.0;
                 vspan.high_approach = vspan.has_high_ramp ? urban_viaduct_ramp : 0.0;
                 const point mid_pt = vspan.at( ( vspan.low + vspan.high ) / 2.0 );
-                const point mid_omt = project_to<coords::omt>( point_abs_ms( mid_pt ) ).raw();
-                const point mid_bucket = divide_xy_round_to_minus_infinity( mid_omt, 64 ) * 64;
                 result.intervals_by_route[rkey].emplace_back( vspan.low, vspan.high );
-                result.by_bucket[mid_bucket].push_back( { std::move( vspan ), route, mid_pt } );
+                const double s_min = vspan.low - vspan.low_approach;
+                const double s_max = vspan.high + vspan.high_approach;
+                const auto corner = [&]( double s, double ac ) {
+                    return point( std::lround( s * vspan.east - ac * vspan.south ),
+                                  std::lround( s * vspan.south + ac * vspan.east ) );
+                };
+                const std::array<point, 4> corners = {
+                    corner( s_min, vspan.across_low ),
+                    corner( s_min, vspan.across_high ),
+                    corner( s_max, vspan.across_low ),
+                    corner( s_max, vspan.across_high ),
+                };
+                int min_x = corners[0].x;
+                int max_x = corners[0].x;
+                int min_y = corners[0].y;
+                int max_y = corners[0].y;
+                for( const point &cp : corners ) {
+                    min_x = std::min( min_x, cp.x );
+                    max_x = std::max( max_x, cp.x );
+                    min_y = std::min( min_y, cp.y );
+                    max_y = std::max( max_y, cp.y );
+                }
+                const point min_omt = project_to<coords::omt>( point_abs_ms( min_x, min_y ) ).raw();
+                const point max_omt = project_to<coords::omt>( point_abs_ms( max_x, max_y ) ).raw();
+                const point min_bucket = divide_xy_round_to_minus_infinity( min_omt, 64 ) * 64;
+                const point max_bucket = divide_xy_round_to_minus_infinity( max_omt, 64 ) * 64;
+                for( int by = min_bucket.y; by <= max_bucket.y; by += 64 ) {
+                    for( int bx = min_bucket.x; bx <= max_bucket.x; bx += 64 ) {
+                        result.by_bucket[point( bx, by )].push_back( { vspan, route, mid_pt } );
+                    }
+                }
             }
         }
     }

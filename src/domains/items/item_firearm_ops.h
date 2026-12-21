@@ -207,6 +207,10 @@ int chamber_ammo_count( const item &gun );
 int chamber_free_capacity( const item &gun );
 int chamber_reload_space( const item &gun );
 bool reload_fills_chamber( const item &gun );
+bool ejects_clip_on_last_shot( const item &gun );
+bool eject_empty_magazine_if_needed( item &gun, map *here, const tripoint_bub_ms &pos,
+                                     Character *carrier, bool on_last_shot );
+bool can_auto_feed_chamber( const item &gun );
 int chamber_topoff_allowance( const item &gun, int mag_remaining_cap );
 bool can_reload_integral_with_chamber( const item &gun, const item_pocket &pocket,
                                        const item &ammo, bool now );

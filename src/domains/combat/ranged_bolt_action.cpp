@@ -1,13 +1,20 @@
 #include "combat_internal.h"
 
+#include <algorithm>
+#include <string>
+
 #include "domains/character/character.h"
+#include "domains/combat/ranged.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/itype.h"
 #include "domains/map/map.h"
-#include "domains/map/mapdata.h"
+#include "domains/systems/coordinates.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/sounds.h"
+#include "domains/systems/translation.h"
 #include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "item.h"
 
 namespace ccb::internal::combat_split
 {

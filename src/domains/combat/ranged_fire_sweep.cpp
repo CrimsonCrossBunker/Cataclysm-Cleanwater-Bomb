@@ -369,18 +369,16 @@ int ccb::domains::character::fire_gun_sweep( Character &char_self,  map &here, c
     }
     const int fired = ccb::domains::character::fire_gun_impl( char_self,  here, sweep.start, shots, *mode.target, item_location(), false,
                                      mode.rpm, false, &targets, protect_friendlies );
-    if( !char_self.is_fake() ) {
+    if( !char_self.is_fake() && fired > 0 ) {
         const double duration = sweep.duration( origin );
         const double seconds = fired == static_cast<int>( targets.size() ) ? duration :
-                               std::min( duration, std::max( 1, fired ) * 60.0 / mode.rpm );
+                               std::min( duration, fired * 60.0 / mode.rpm );
         char_self.mod_moves( -sweep_move_cost( seconds, char_self.get_speed() ) );
-        if( fired > 0 ) {
-            char_self.mind().last_target_pos = here.get_abs( targets[fired - 1] );
-            char_self.mind().last_target.reset();
-            char_self.mark_aim_cache_dirty();
-            char_self.add_msg_if_player( n_gettext( "You sweep with %d round.", "You sweep with %d rounds.", fired ),
-                               fired );
-        }
+        char_self.mind().last_target_pos = here.get_abs( targets[fired - 1] );
+        char_self.mind().last_target.reset();
+        char_self.mark_aim_cache_dirty();
+        char_self.add_msg_if_player( n_gettext( "You sweep with %d round.", "You sweep with %d rounds.", fired ),
+                                     fired );
     }
     return fired;
 }
@@ -391,14 +389,15 @@ namespace
 int cap_fire_gun_shots( Character &char_self, map &here, item &gun, const item_location &ammo,
                         int shots )
 {
+    if( !ammo && ( ccb::domains::items::has_spent_chamber_casing( gun ) ||
+                   ( ccb::domains::items::supports_chamber( gun ) &&
+                     !ccb::domains::items::has_chamber_round( gun ) &&
+                     gun.ammo_remaining() > 0 ) ) ) {
+        return 1;
+    }
     if( !gun.has_flag( flag_VEHICLE ) && !ammo ) {
         shots = std::min( shots, ccb::domains::items::shots_remaining( gun, here, &char_self ) );
     } else if( ccb::domains::items::ammo_required( gun ) ) {
-        if( ccb::domains::items::has_spent_chamber_casing( gun ) ||
-            ( ccb::domains::items::supports_chamber( gun ) &&
-              !ccb::domains::items::has_chamber_round( gun ) && gun.ammo_remaining() > 0 ) ) {
-            return std::max( 1, shots );
-        }
         const int ammo_left = ammo ? ammo.get_item()->count() : gun.ammo_remaining();
         shots = std::min( shots, ammo_left / ccb::domains::items::ammo_required( gun ) );
     }
@@ -482,6 +481,9 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
                               int &curshot, int &hits, double &burst_recoil, int &delay,
                               bool &cycled_bolt )
 {
+    if( curshot > 0 && ccb::domains::items::is_manual_bolt_action( gun ) ) {
+        return false;
+    }
     if( curshot == 0 && !ammo &&
         ccb::internal::combat_split::handle_manual_bolt_or_chamber( char_self, here, gun ) ) {
         cycled_bolt = true;
@@ -699,7 +701,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self, map &here,
     double burst_recoil = 0.0;
     const itype_id gun_id = gun.typeId();
     const int attack_moves = spend_attack_moves
-                             ? time_to_attack( char_self, *gun_id ) + action_time( char_self, *gun_id ) : 0;
+                             ? time_to_attack( char_self, *gun_id ) + action_time( char_self, gun ) : 0;
     const int reload_moves = reload_and_shoot_time( char_self, ammo );
     const int burst_speed = spend_burst_moves ? char_self.get_speed() : 0;
     add_msg_debug( debugmode::DF_RANGED, "Gun skill (%s) %g", gun_skill.c_str(),
@@ -727,7 +729,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self, map &here,
             break;
         }
     }
-    if( cycled_bolt && curshot == 0 ) {
+    if( curshot <= 0 ) {
         return 0;
     }
 

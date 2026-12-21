@@ -147,6 +147,7 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
         // For per-well entries, filter compatibility against that specific
         // pocket so magazines that fit a sibling well do not leak through.
         const item_pocket *targeted_well = nullptr;
+        bool chamber_well_seen = false;
         if( entry.pocket_index >= 0 ) {
             int idx = 0;
             for( const item_pocket *pp : ccb::domains::items::get_pockets( *(p),  []( const item_pocket & ) {
@@ -158,11 +159,15 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
                     }
                     break;
                 }
+                if( pp->is_type( pocket_type::MAGAZINE_WELL ) ) {
+                    chamber_well_seen = true;
+                }
                 ++idx;
             }
         }
         for( item_location &ammo : ccb::domains::character::find_ammo( *this,  *p, empty, ammo_search_range ) ) {
-            const bool chamber_loose = targeted_well != nullptr && p->is_gun() && ammo->is_ammo() &&
+            const bool chamber_loose = targeted_well != nullptr && !chamber_well_seen &&
+                                       p->is_gun() && ammo->is_ammo() &&
                                        ccb::domains::items::chamber_reload_space( *p ) > 0 &&
                                        p->ammo_types().count( ammo->ammo_type() ) != 0;
             const bool well_accepts = targeted_well != nullptr
@@ -292,7 +297,9 @@ hint_rating ccb::domains::character::rate_action_unload( const Character & /*cha
     for( const item *e : ccb::domains::items::gunmods( it ) ) {
         if( ( e->is_gun() && !e->has_flag( flag_NO_UNLOAD ) &&
               ( !ccb::domains::items::magazines_current( *(e) ).empty() || e->ammo_remaining( ) > 0 ||
-                ccb::domains::items::casings_count( *(e) ) > 0 ) ) ||
+                ccb::domains::items::casings_count( *(e) ) > 0 ||
+                ccb::domains::items::has_chamber_round( *(e) ) ||
+                ccb::domains::items::has_spent_chamber_casing( *(e) ) ) ) ||
             ( e->has_flag( flag_BRASS_CATCHER ) && !ccb::domains::items::is_container_empty( *(e) ) ) ) {
             return hint_rating::good;
         }
@@ -302,7 +309,9 @@ hint_rating ccb::domains::character::rate_action_unload( const Character & /*cha
         return hint_rating::cant;
     }
 
-    if( it.ammo_remaining( ) > 0 || ccb::domains::items::casings_count( it ) > 0 ) {
+    if( it.ammo_remaining( ) > 0 || ccb::domains::items::casings_count( it ) > 0 ||
+        ccb::domains::items::has_chamber_round( it ) ||
+        ccb::domains::items::has_spent_chamber_casing( it ) ) {
         return hint_rating::good;
     }
 

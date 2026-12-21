@@ -27,6 +27,7 @@ ccb.content.define_item {
     gun = {
         barrel_length = "413 mm",
         ammunition = { "40x53mm" },
+        open_bolt = true,
         range = 30,
         damage = { type = "bullet", amount = 1 },
         dispersion = 180,

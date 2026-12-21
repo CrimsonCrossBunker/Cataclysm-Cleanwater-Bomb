@@ -464,10 +464,34 @@ const urban_buildings &buildings_for( urban_zone zone )
 
 namespace
 {
-int city_park_override_per_mille( std::string_view city_name )
+std::string normalize_city_name( std::string_view raw )
 {
+    std::string out;
+    out.reserve( raw.size() );
+    bool prev_space = true;
+    for( char ch : raw ) {
+        if( ch == ' ' || ch == '\t' ) {
+            if( !prev_space ) {
+                out.push_back( ' ' );
+                prev_space = true;
+            }
+        } else {
+            out.push_back( ch );
+            prev_space = false;
+        }
+    }
+    if( !out.empty() && out.back() == ' ' ) {
+        out.pop_back();
+    }
+    return out;
+}
+
+int city_park_override_per_mille( std::string_view raw_city_name, std::string_view code )
+{
+    const std::string city_name = normalize_city_name( raw_city_name );
     // Empirical municipal parkland share benchmarks (TPL ParkScore 2024-2025 & Canadian municipal data).
-    if( city_name == "Washington" ) {
+    if( ( city_name == "Washington" || city_name == "Washington, D.C." ) &&
+        code == "US-DC" ) {
         return 215;
     }
     if( city_name == "New York" || city_name == "Minneapolis" || city_name == "St. Paul" ||
@@ -476,8 +500,10 @@ int city_park_override_per_mille( std::string_view city_name )
         city_name == "Irvine" || city_name == "Ottawa" ) {
         return 155;
     }
-    if( city_name == "Toronto" || city_name == "Vancouver" || city_name == "Victoria" ||
-        city_name == "Calgary" ) {
+    if( city_name == "Victoria" ) {
+        return code == "CA-BC" ? 135 : -1;
+    }
+    if( city_name == "Toronto" || city_name == "Vancouver" || city_name == "Calgary" ) {
         return 135;
     }
     if( city_name == "Montreal" || city_name == "Montr\u00e9al" || city_name == "Edmonton" ||
@@ -487,9 +513,12 @@ int city_park_override_per_mille( std::string_view city_name )
     if( city_name == "Winnipeg" ) {
         return 75;
     }
-    static constexpr std::array<std::string_view, 11> low_park_cities = {
+    if( city_name == "Las Vegas" ) {
+        return code == "US-NV" ? 52 : -1;
+    }
+    static constexpr std::array<std::string_view, 10> low_park_cities = {
         "Phoenix", "Mesa", "Fresno", "Oklahoma City", "El Paso",
-        "Tucson", "Las Vegas", "Bakersfield", "Lubbock", "Guadalajara", "Monterrey"
+        "Tucson", "Bakersfield", "Lubbock", "Guadalajara", "Monterrey"
     };
     if( std::find( low_park_cities.begin(), low_park_cities.end(),
                    city_name ) != low_park_cities.end() ) {
@@ -535,11 +564,11 @@ int jurisdiction_park_base_per_mille( std::string_view code )
 
 int regional_park_per_mille( const north_america::place &owner, point_abs_omt pos )
 {
-    const int override_val = city_park_override_per_mille( owner.name );
+    const std::string_view code = north_america::jurisdiction_at( project_to<coords::ms>( pos ) );
+    const int override_val = city_park_override_per_mille( owner.name, code );
     if( override_val >= 0 ) {
         return override_val;
     }
-    const std::string_view code = north_america::jurisdiction_at( project_to<coords::ms>( pos ) );
     int rate = jurisdiction_park_base_per_mille( code );
     const std::string eco = north_america::ecoregion_code( pos );
     auto starts_with = [&eco]( std::string_view prefix ) {

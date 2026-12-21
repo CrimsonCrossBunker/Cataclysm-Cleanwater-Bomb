@@ -85,11 +85,15 @@ std::optional<point> find_synthetic_exit_target( const ccb::sim::WorldRuntime *c
 bool covered_by_viaduct_registry( const urban_viaduct_registry &viaduct_reg,
                                   const wide_route &route, point p, double extra_margin )
 {
-    const auto it = viaduct_reg.intervals_by_route.find( canonical_route_endpoints( route ) );
+    const auto key = canonical_route_endpoints( route );
+    const auto it = viaduct_reg.intervals_by_route.find( key );
     if( it == viaduct_reg.intervals_by_route.end() ) {
         return false;
     }
-    const highway_stroke st = make_highway_stroke( route );
+    wide_route canon = route;
+    canon.begin = key.first;
+    canon.end = key.second;
+    const highway_stroke st = make_highway_stroke( canon );
     const double stn = p.x * st.east + p.y * st.south;
     for( const auto &[v_low, v_high] : it->second ) {
         const double low_bound = extra_margin > 0.0 ?

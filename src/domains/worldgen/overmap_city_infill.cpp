@@ -601,10 +601,6 @@ bool should_trim_urban_stub(
     if( cell.arterial_connections != 0 && !near_hw ) {
         return false;
     }
-    if( mapped_highways && !near_hw &&
-        north_america::controlled_highway_at( om.world(), abs_p, city_streets ) ) {
-        return false;
-    }
     om_direction::type arm = om_direction::type::north;
     for( const om_direction::type dir : om_direction::all ) {
         if( om_lines::has_segment( links, dir ) ) {

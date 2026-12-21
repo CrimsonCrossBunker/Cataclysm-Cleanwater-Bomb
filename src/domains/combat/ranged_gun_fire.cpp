@@ -135,7 +135,7 @@ int action_time( const Character &p, const itype &firing )
     } else if( firing.has_flag( json_flag_PUMP_ACTION ) ) {
         operation_time += 120.f;
     } else if( firing.has_flag( json_flag_BOLT_ACTION ) ) {
-        // Manual bolt-action rifles charge bolt_cycle_moves when cycling the bolt (RO2-style).
+        // Legacy bolt-action rifles without chamber support still pay the 160-move cycle penalty.
         if( !firing.gun || firing.gun->open_bolt || firing.gun->chamber_capacity == 0 ) {
             operation_time += 160.f;
         }
@@ -151,6 +151,25 @@ int action_time( const Character &p, const itype &firing )
     add_msg_debug( debugmode::DF_RANGED, "operation time: %.0f", operation_time );
 
     return static_cast<int>( operation_time );
+}
+
+int action_time( const Character &p, const item &gun )
+{
+    if( !gun.is_gun() ) {
+        return 0;
+    }
+    if( gun.has_flag( json_flag_BOLT_ACTION ) ) {
+        if( ccb::domains::items::is_manual_bolt_action( gun ) ) {
+            return 0;
+        }
+        float operation_time = 160.f;
+        const float operation_skill =
+            std::min( p.get_skill_level( skill_gun ) + p.get_skill_level( gun.type->gun->skill_used ),
+                      10.f );
+        operation_time *= 1.f - ( 0.05f * operation_skill );
+        return static_cast<int>( operation_time );
+    }
+    return action_time( p, *gun.type );
 }
 } // namespace ccb::internal::combat_split
 

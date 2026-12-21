@@ -4,6 +4,7 @@
 #include <string>
 
 #include "domains/character/character.h"
+#include "domains/items/fault.h"
 #include "domains/items/flag.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_factory.h"
@@ -11,7 +12,9 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/itype.h"
 #include "domains/items/pocket_type.h"
+#include "domains/map/map.h"
 #include "domains/systems/color.h"
+#include "domains/systems/messages.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "item.h"
@@ -22,11 +25,13 @@ constexpr const char *CHAMBER_AMMO_VAR = "firearm_chamber_ammo";
 constexpr const char *CHAMBER_SPENT_VAR = "firearm_chamber_spent";
 
 const ammotype ammo_battery( "battery" );
+const fault_id fault_gun_chamber_spent( "fault_gun_chamber_spent" );
 const flag_id json_flag_BOLT_ACTION( "BOLT_ACTION" );
 const flag_id json_flag_LEVER_ACTION( "LEVER_ACTION" );
 const flag_id json_flag_PUMP_ACTION( "PUMP_ACTION" );
 const flag_id json_flag_SINGLE_ACTION( "SINGLE_ACTION" );
 const skill_id skill_gun( "gun" );
+const skill_id skill_launcher( "launcher" );
 
 itype_id read_valid_ammo_var( const item &gun, const char *key )
 {
@@ -63,7 +68,7 @@ int default_bolt_cycle_moves( const item &gun )
 }
 
 int consume_one_from_magazine( item &gun, map *here, const tripoint_bub_ms &pos,
-                               itype_id &out_ammo )
+                               Character *carrier, itype_id &out_ammo )
 {
     out_ammo = itype_id::NULL_ID();
     item *mag = ccb::domains::items::magazine_current( gun );
@@ -76,7 +81,12 @@ int consume_one_from_magazine( item &gun, map *here, const tripoint_bub_ms &pos,
             return 0;
         }
         out_ammo = adata->get_id();
-        return ccb::domains::items::ammo_consume( *mag, 1, here, pos, nullptr );
+        const int consumed = ccb::domains::items::ammo_consume( *mag, 1, here, pos, nullptr );
+        if( consumed > 0 && mag->ammo_remaining() == 0 ) {
+            ccb::domains::items::eject_empty_magazine_if_needed(
+                gun, here, pos, carrier, false );
+        }
+        return consumed;
     }
     for( item_pocket *pocket : ccb::domains::items::get_pockets( gun, []( const item_pocket & p ) {
     return p.is_type( pocket_type::MAGAZINE );
@@ -115,6 +125,9 @@ int chamber_capacity( const item &gun )
     }
     if( g.chamber_capacity >= 0 ) {
         return std::min( 1, g.chamber_capacity );
+    }
+    if( g.skill_used == skill_launcher || g.energy_drain > 0_kJ ) {
+        return 0;
     }
     return uses_magazine( gun ) ? 1 : 0;
 }
@@ -172,6 +185,65 @@ int chamber_reload_space( const item &gun )
 bool reload_fills_chamber( const item &gun )
 {
     return gun.is_gun() && gun.type->gun->reload_fills_chamber;
+}
+
+bool ejects_clip_on_last_shot( const item &gun )
+{
+    return gun.is_gun() && gun.type->gun->clip_eject == "on_last_shot";
+}
+
+bool can_auto_feed_chamber( const item &gun )
+{
+    return gun.is_gun() && !is_manual_bolt_action( gun ) &&
+           !gun.has_fault( fault_gun_chamber_spent );
+}
+
+bool eject_empty_magazine_if_needed( item &gun, map *here, const tripoint_bub_ms &pos,
+                                     Character *carrier, bool on_last_shot )
+{
+    if( !gun.is_gun() ) {
+        return false;
+    }
+    if( !on_last_shot && ejects_clip_on_last_shot( gun ) ) {
+        return false;
+    }
+    for( item_pocket *pocket : get_pockets( gun, []( const item_pocket & p ) {
+    return p.is_type( pocket_type::MAGAZINE_WELL );
+    } ) ) {
+        item *mag = pocket->magazine_current();
+        if( mag == nullptr || mag->ammo_remaining() > 0 ) {
+            continue;
+        }
+        if( mag->has_flag( flag_MAG_DESTROY ) ) {
+            pocket->remove_item( *mag );
+            if( carrier != nullptr ) {
+                carrier->invalidate_weight_carried_cache();
+            }
+            return true;
+        }
+        if( mag->has_flag( flag_MAG_EJECT ) ) {
+            if( here == nullptr && carrier == nullptr ) {
+                return false;
+            }
+            const std::string mag_name = mag->tname();
+            if( here != nullptr ) {
+                here->add_item( pos, *mag );
+            } else {
+                carrier->i_add_or_drop( *mag );
+            }
+            pocket->remove_item( *mag );
+            if( carrier != nullptr ) {
+                carrier->invalidate_weight_carried_cache();
+                carrier->add_msg_if_player(
+                    m_info,
+                    on_last_shot ? _( "The empty %s ejects from your %s." ) :
+                    _( "The empty %s falls out of your %s." ),
+                    mag_name, gun.tname() );
+            }
+            return true;
+        }
+    }
+    return false;
 }
 
 int chamber_topoff_allowance( const item &gun, int mag_remaining_cap )
@@ -262,7 +334,7 @@ bool feed_chamber_from_magazine( item &gun, map *here, const tripoint_bub_ms &po
         return false;
     }
     itype_id fed = itype_id::NULL_ID();
-    if( consume_one_from_magazine( gun, here, pos, fed ) != 1 || fed.is_null() ) {
+    if( consume_one_from_magazine( gun, here, pos, carrier, fed ) != 1 || fed.is_null() ) {
         return false;
     }
     set_chambered_ammo( gun, fed );
