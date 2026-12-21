@@ -1,11 +1,15 @@
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <unordered_set>
 #include <vector>
 
@@ -13,6 +17,7 @@
 #include "domains/character/character.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/creatures/ai_reachability.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/line.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
@@ -21,9 +26,13 @@
 #include "domains/npc/npc.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/filesystem.h"
+#include "domains/character/morale_types.h"
+#include "domains/systems/options.h"
+#include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/vision_preparation.h"
@@ -35,6 +44,15 @@
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
+#include "options_helpers.h"
+#include "session/sim_thread_runner.h"
+#include "sim/session/sim_ui_marshal_port.h"
+#include "sim/session/viewport_presentation_port.h"
+#if defined(TILES)
+    #include "legacy_frontends/sdl/frame_clock.h"
+    #include "legacy_frontends/sdl/smooth_camera.h"
+    #include "legacy_frontends/sdl/smooth_entities.h"
+#endif
 
 namespace
 {
@@ -100,7 +118,7 @@ void connect_test_cord( map &here, const tripoint_bub_ms &source, const tripoint
 } // namespace
 
 TEST_CASE( "vehicle_offmap_catchup_skips_fake_parts_and_handles_cyclic_grid",
-           "[vehicle][power][grid]" )
+           "[vehicle][power][grid][perf_semantics]" )
 {
     clear_vehicles();
     build_test_map( ter_id( "t_pavement" ) );
@@ -145,7 +163,8 @@ TEST_CASE( "vehicle_offmap_catchup_skips_fake_parts_and_handles_cyclic_grid",
     CHECK( advanced.size() >= 3 );
 }
 
-TEST_CASE( "npc_morale_stagger_bucket_covers_positive_and_negative_ids", "[player_morale][npc]" )
+TEST_CASE( "npc_morale_stagger_bucket_covers_positive_and_negative_ids",
+           "[player_morale][npc][perf_semantics]" )
 {
     constexpr int64_t kPeriod = to_turns<int64_t>( 1_minutes );
     REQUIRE( kPeriod == 60 );
@@ -161,9 +180,44 @@ TEST_CASE( "npc_morale_stagger_bucket_covers_positive_and_negative_ids", "[playe
         }
         CHECK( hits == 1 );
     }
+
+    // Exercise the actual production simulate_turn_suffix() staggered NPC morale update path:
+    // add a short-lived morale bonus to a real spawned NPC and verify it updates once per minute.
+    clear_map_without_vision();
+    const shared_ptr_fast<npc> placed = make_shared_fast<npc>();
+    placed->normalize();
+    placed->spawn_at_precise( get_player_character().pos_abs() + tripoint_rel_ms( 2, 0, 0 ) );
+    placed->add_morale( morale_type( "morale_food_good" ), 20, 20, 1_minutes, 30_seconds );
+    const int initial_morale = placed->get_morale_level();
+    const character_id npc_id = placed->getID();
+    overmap_buffer.insert_npc( placed );
+    g->load_npcs();
+
+    const int64_t expected_slot =
+        ( static_cast<int64_t>( npc_id.get_value() ) % kPeriod + kPeriod ) % kPeriod;
+    const time_point saved_turn = calendar::turn;
+    on_out_of_scope restore_turn( [&]() {
+        calendar::turn = saved_turn;
+        g->remove_npc( npc_id );
+        overmap_buffer.remove_npc( npc_id );
+        clear_map_without_vision();
+    } );
+    // Advance across a full 60-turn window so the NPC's stagger slot definitely fires once.
+    const time_point base = calendar::turn_zero + 1_hours;
+    bool hit_expected_slot = false;
+    for( int64_t step = 0; step < kPeriod; ++step ) {
+        calendar::turn = base + time_duration::from_turns( step );
+        if( step == expected_slot ) {
+            hit_expected_slot = true;
+        }
+        ccb::domains::game::simulate_turn_suffix( g->runtime() );
+    }
+    CHECK( hit_expected_slot );
+    CHECK( placed->get_morale_level() <= initial_morale );
 }
 
-TEST_CASE( "ai_reachability_workers_0_vs_2_exact_parity", "[monster][ai_reachability]" )
+TEST_CASE( "ai_reachability_workers_0_vs_2_exact_parity",
+           "[monster][ai_reachability][perf_semantics]" )
 {
     auto values = std::make_unique<ai_reachability::snapshot>();
     values->terrain = {
@@ -211,7 +265,8 @@ TEST_CASE( "ai_reachability_workers_0_vs_2_exact_parity", "[monster][ai_reachabi
     }
 }
 
-TEST_CASE( "north_america_transport_fast_parser_parity_and_malformed_rejection", "[north_america]" )
+TEST_CASE( "north_america_transport_fast_parser_parity_and_malformed_rejection",
+           "[north_america][perf_semantics]" )
 {
     using north_america::transport_detail::load_transport_segments_fast;
     using north_america::transport_detail::road_segment;
@@ -356,3 +411,123 @@ TEST_CASE( "vision_preparation_bounded_boxes_and_zlight_cache_exact_parity",
         }
     }
 }
+
+TEST_CASE( "sim_thread_cancel_interrupt_and_top_level_input_queue_roundtrip",
+           "[perf_semantics][sim_thread]" )
+{
+    std::atomic<bool> saw_cancel{ false };
+    std::atomic<bool> saw_interrupt{ false };
+    std::atomic<int> queued_keys_received{ 0 };
+    std::atomic<int> ui_ticks{ 0 };
+
+    const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
+        [&]() {
+            REQUIRE( ccb::sim::session::on_sim_thread() );
+            // Verify P0-4 lock-free cancel and key-interrupt signals work under sim thread.
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds( 2 );
+            while( std::chrono::steady_clock::now() < deadline &&
+                   ( !saw_cancel.load( std::memory_order_relaxed ) ||
+                     !saw_interrupt.load( std::memory_order_relaxed ) ) ) {
+                if( ccb::sim::session::poll_search_cancel() ) {
+                    saw_cancel.store( true, std::memory_order_release );
+                }
+                if( ccb::sim::session::consume_key_interrupt_from_sim() ) {
+                    saw_interrupt.store( true, std::memory_order_release );
+                }
+                std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+            }
+            // Verify UI -> Sim lock-free gameplay input ring delivers walk keys with 0 sync_ui_calls.
+            ccb::sim::session::set_top_level_input_state( true, false );
+            for( int i = 0; i < 12; ++i ) {
+                ccb::sim::session::QueuedGameplayInput item;
+                REQUIRE( ccb::sim::session::wait_for_gameplay_input_from_sim(
+                             item, std::chrono::milliseconds( 2000 ) ) );
+                REQUIRE( item.action == "RIGHT" );
+                REQUIRE_FALSE( item.requires_ui_sync );
+                queued_keys_received.fetch_add( 1, std::memory_order_release );
+            }
+            ccb::sim::session::set_top_level_input_state( false, false );
+        },
+        [&]( bool &rendered ) {
+            const int tick = ui_ticks.fetch_add( 1, std::memory_order_relaxed );
+            if( tick == 1 ) {
+                ccb::sim::session::signal_cancel_from_ui();
+                ccb::sim::session::signal_key_interrupt_from_ui();
+            }
+            rendered = true;
+        },
+        std::chrono::microseconds( 4000 ),
+        [&]() {
+            if( ccb::sim::session::is_top_level_input_ready() &&
+                queued_keys_received.load( std::memory_order_acquire ) < 12 ) {
+                ccb::sim::session::QueuedGameplayInput ev;
+                ev.event_type = 3;
+                ev.action = "RIGHT";
+                ev.requires_ui_sync = false;
+                ( void )ccb::sim::session::push_gameplay_input_from_ui( std::move( ev ) );
+            }
+        } );
+
+    CHECK( saw_cancel.load( std::memory_order_acquire ) );
+    CHECK( saw_interrupt.load( std::memory_order_acquire ) );
+    CHECK( queued_keys_received.load( std::memory_order_acquire ) == 12 );
+    CHECK( stats.sync_ui_calls == 0 );
+    CHECK( stats.top_level_inputs_queued >= 12 );
+}
+
+#if defined(TILES)
+TEST_CASE( "subtile_vehicle_smooth_camera_phase_lock_no_boundary_jump",
+           "[perf_semantics][smooth_camera][vehicle]" )
+{
+    restore_on_out_of_scope restore_test_mode( test_mode );
+    test_mode = false;
+    override_option opt_anim( "ANIMATIONS", "true" );
+    override_option opt_cam( "SMOOTH_CAMERA", "true" );
+    override_option opt_ent( "SMOOTH_ENTITIES", "true" );
+    override_option opt_time( "SMOOTH_CAMERA_TIME", "80" );
+
+    reset_smooth_terrain_camera();
+    reset_smooth_entities();
+    on_out_of_scope cleanup( []() {
+        reset_smooth_terrain_camera();
+        reset_smooth_entities();
+        ccb::frame_clock::instance().reset_for_test();
+    } );
+
+    constexpr int tw = 32;
+    constexpr int th = 32;
+    constexpr std::uint64_t veh_id = 0x12345678ULL;
+
+    // Step 1: Vehicle starts at exact continuous (10.375, 20.375) -> discrete tile (10, 20),
+    // subtile offset (+0.375, +0.375).
+    ccb::frame_clock::instance().reset_for_test();
+    ccb::frame_clock::instance().begin_frame( 1000000 );
+    point pan0 = advance_smooth_terrain_pan_exact(
+                     tripoint_abs_ms( 10, 20, 0 ), 0.375, 0.375, tw, th, false );
+    smooth_entities_begin_frame( smooth_terrain_last_frame_info(), tw, th, false );
+    point veh0 = smooth_vehicle_offset_px_exact(
+                     veh_id, 10.375, 20.375, 10.375, 20.375, 0, true );
+    ccb::frame_clock::instance().end_frame_scope();
+    // Seat screen offset relative to viewport center: pan + subtile*tw + veh_off == 0 px!
+    CHECK( pan0.x + static_cast<int>( std::lround( 0.375 * tw ) ) + veh0.x == 0 );
+    CHECK( pan0.y + static_cast<int>( std::lround( 0.375 * th ) ) + veh0.y == 0 );
+
+    // Step 2: 16ms later, vehicle moves diagonally by +0.25 tile to (10.625, 20.625),
+    // crossing the integer tile boundary (10,20) -> (11,21) so subtile wraps to (-0.375, -0.375)!
+    // Must NEVER produce a 1-tile (32px) backward jump or camera/vehicle counter-twitch!
+    ccb::frame_clock::instance().begin_frame( 1016000 );
+    point pan1 = advance_smooth_terrain_pan_exact(
+                     tripoint_abs_ms( 11, 21, 0 ), -0.375, -0.375, tw, th, false );
+    smooth_entities_begin_frame( smooth_terrain_last_frame_info(), tw, th, false );
+    point veh1 = smooth_vehicle_offset_px_exact(
+                     veh_id, 10.375, 20.375, 10.625, 20.625, 0, true );
+    ccb::frame_clock::instance().end_frame_scope();
+
+    // Seat must stay locked at exact screen center (0px jitter across integer tile boundary!).
+    CHECK( pan1.x + static_cast<int>( std::lround( -0.375 * tw ) ) + veh1.x == 0 );
+    CHECK( pan1.y + static_cast<int>( std::lround( -0.375 * th ) ) + veh1.y == 0 );
+    // Vehicle offset magnitude must be bounded by the real 0.25-tile step (~8px), NOT 1.0 tile (32px)!
+    CHECK( std::abs( veh1.x ) <= 9 );
+    CHECK( std::abs( veh1.y ) <= 9 );
+}
+#endif

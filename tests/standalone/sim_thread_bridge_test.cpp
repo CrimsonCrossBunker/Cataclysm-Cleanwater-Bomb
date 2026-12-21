@@ -75,7 +75,7 @@ void test_sync_and_async_marshaling_order()
     REQUIRE( caught_ui_exception );
     REQUIRE( stats.sync_ui_calls == 41 );
     REQUIRE( stats.async_ui_tasks == 40 );
-    REQUIRE( stats.render_sim_mutex_waits == 0 );
+    REQUIRE( stats.ui_sync_call_total_us >= stats.ui_sync_call_max_us );
     REQUIRE( observed.size() == 80 );
     for( int i = 0; i < 80; ++i ) {
         REQUIRE( observed[static_cast<std::size_t>( i )] == i );
@@ -138,7 +138,7 @@ void test_cold_overmap_stall_keeps_ui_60fps_lock_free()
         std::chrono::microseconds( 8000 ) );
 
     REQUIRE( sim_turns_completed.load( std::memory_order_acquire ) == 5 );
-    REQUIRE( stats.render_sim_mutex_waits == 0 );
+    REQUIRE( stats.sync_ui_calls == 0 );
     REQUIRE( stats.ui_frames_while_sim_busy >= 30 );
     REQUIRE( !render_work_ms.empty() );
 
@@ -173,6 +173,98 @@ void test_async_ring_overflow_drops_nothing_and_exception_propagates()
     REQUIRE( executed.load( std::memory_order_acquire ) == 400 );
 }
 
+void test_lock_free_cancel_and_key_interrupt_signals()
+{
+    std::atomic<bool> sim_observed_cancel{ false };
+    std::atomic<bool> sim_observed_interrupt{ false };
+    std::atomic<int> ui_ticks{ 0 };
+
+    const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
+        [&]() {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds( 2 );
+            while( std::chrono::steady_clock::now() < deadline &&
+                   ( !sim_observed_cancel.load( std::memory_order_relaxed ) ||
+                     !sim_observed_interrupt.load( std::memory_order_relaxed ) ) ) {
+                if( ccb::sim::session::consume_cancel_from_sim() ) {
+                    sim_observed_cancel.store( true, std::memory_order_release );
+                }
+                if( ccb::sim::session::peek_key_interrupt_from_sim() &&
+                    ccb::sim::session::consume_key_interrupt_from_sim() ) {
+                    sim_observed_interrupt.store( true, std::memory_order_release );
+                }
+                std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+            }
+            // Also exercise a real measured sync UI call to verify non-zero timing telemetry.
+            ccb::sim::session::invoke_sync_on_ui_thread( []() {
+                std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+            } );
+        },
+        [&]( bool &rendered ) {
+            const int tick = ui_ticks.fetch_add( 1, std::memory_order_relaxed );
+            if( tick == 1 ) {
+                ccb::sim::session::signal_cancel_from_ui();
+                ccb::sim::session::signal_key_interrupt_from_ui();
+            }
+            rendered = true;
+        },
+        std::chrono::microseconds( 3000 ) );
+
+    REQUIRE( sim_observed_cancel.load( std::memory_order_acquire ) );
+    REQUIRE( sim_observed_interrupt.load( std::memory_order_acquire ) );
+    REQUIRE( stats.sync_ui_calls == 1 );
+    REQUIRE( stats.ui_sync_call_total_us >= 1000 );
+    REQUIRE( stats.ui_sync_call_max_us >= 1000 );
+}
+
+void test_lock_free_ui_to_sim_gameplay_input_queue()
+{
+    constexpr int kSteps = 40;
+    std::atomic<int> pumped{ 0 };
+    std::atomic<int> consumed{ 0 };
+
+    const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
+        [&]() {
+            ccb::sim::session::set_top_level_input_state( true, false );
+            for( int i = 0; i < kSteps; ++i ) {
+                ccb::sim::session::QueuedGameplayInput item;
+                const bool got = ccb::sim::session::wait_for_gameplay_input_from_sim(
+                                     item, std::chrono::milliseconds( 2000 ) );
+                REQUIRE( got );
+                REQUIRE( item.action == "RIGHT" );
+                REQUIRE( !item.requires_ui_sync );
+                REQUIRE( !item.sequence.empty() && item.sequence[0] == i );
+                std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+                consumed.fetch_add( 1, std::memory_order_release );
+            }
+            ccb::sim::session::set_top_level_input_state( false, false );
+        },
+        []( bool &rendered ) {
+            rendered = true;
+        },
+        std::chrono::microseconds( 8000 ),
+        [&]() {
+            if( !ccb::sim::session::is_top_level_input_ready() ) {
+                return;
+            }
+            const int cur = pumped.load( std::memory_order_relaxed );
+            if( cur < kSteps ) {
+                ccb::sim::session::QueuedGameplayInput ev;
+                ev.event_type = 3;
+                ev.sequence.push_back( cur );
+                ev.action = "RIGHT";
+                ev.requires_ui_sync = false;
+                if( ccb::sim::session::push_gameplay_input_from_ui( std::move( ev ) ) ) {
+                    pumped.fetch_add( 1, std::memory_order_release );
+                }
+            }
+        } );
+
+    REQUIRE( consumed.load( std::memory_order_acquire ) == kSteps );
+    REQUIRE( stats.sync_ui_calls == 0 );
+    REQUIRE( stats.top_level_inputs_queued == static_cast<std::uint64_t>( kSteps ) );
+    REQUIRE( stats.ui_frames_total >= 5 );
+}
+
 } // namespace
 
 int main()
@@ -180,6 +272,8 @@ int main()
     test_sync_and_async_marshaling_order();
     test_cold_overmap_stall_keeps_ui_60fps_lock_free();
     test_async_ring_overflow_drops_nothing_and_exception_propagates();
+    test_lock_free_cancel_and_key_interrupt_signals();
+    test_lock_free_ui_to_sim_gameplay_input_queue();
     std::printf( "sim_thread_bridge_test: all assertions passed\n" );
     return 0;
 }

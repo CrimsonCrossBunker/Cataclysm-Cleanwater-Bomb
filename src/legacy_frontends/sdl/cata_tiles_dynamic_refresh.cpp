@@ -13,7 +13,8 @@
 #include "legacy_frontends/sdl/smooth_entities.h"
 
 void cata_tiles::apply_smooth_terrain_camera(
-    const tripoint_abs_ms &center_abs, const int width, const int height, const point &dest )
+    const tripoint_abs_ms &center_abs, const int width, const int height, const point &dest,
+    const double subtile_dx, const double subtile_dy )
 {
     ( void )dest;
     if( !tileset_ptr ) {
@@ -56,7 +57,8 @@ void cata_tiles::apply_smooth_terrain_camera(
             op += final_c - cur_c;
         }
     }
-    op += advance_smooth_terrain_pan( center_abs, tile_width, tile_height, is_isometric() );
+    op += advance_smooth_terrain_pan_exact(
+              center_abs, subtile_dx, subtile_dy, tile_width, tile_height, is_isometric() );
     smooth_entities_begin_frame( smooth_terrain_last_frame_info(),
                                  tile_width, tile_height, is_isometric() );
 }
@@ -101,6 +103,20 @@ void cata_tiles::draw_active_map_animations( const render_world_snapshot &snap,
     if( do_draw_weather ) {
         draw_weather_frame();
         void_weather();
+    } else if( snap.weather_overlay && !snap.weather_overlay->vdrops.empty() ) {
+        for( const auto &vdrop : snap.weather_overlay->vdrops ) {
+            point p( vdrop.first, vdrop.second );
+            if( !is_isometric() ) {
+                const std::optional<point> temp = tile_to_player( p );
+                if( !temp.has_value() ) {
+                    continue;
+                }
+                p = temp.value();
+            }
+            draw_from_id_string( snap.weather_overlay->anim_name, TILE_CATEGORY::WEATHER,
+                                 empty_string, tripoint_bub_ms( point_bub_ms( p ), 0 ),
+                                 0, 0, lit_level::LIT, nv_goggles_activated );
+        }
     }
     if( do_draw_sct ) {
         draw_sct_frame( overlay_strings );

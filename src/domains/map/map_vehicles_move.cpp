@@ -250,11 +250,18 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
             } );
             if( can_pace && ccb::sim::session::present_vehicle_substep( paced_step++, more ) ) {
                 last_mid_redraw = std::chrono::steady_clock::now();
-            } else if( count > 0 && !ccb::sim::session::on_sim_thread() &&
+            } else if( count > 0 &&
                        std::chrono::steady_clock::now() - last_mid_redraw >= std::chrono::milliseconds( 40 ) ) {
-                ccb::sim::session::invalidate_main_ui();
-                ccb::sim::session::redraw_viewport();
-                handle_key_blocking_activity();
+                if( ccb::sim::session::on_sim_thread() ) {
+                    ccb::sim::session::invalidate_main_ui();
+                    if( ccb::sim::session::consume_key_interrupt_from_sim() ) {
+                        handle_key_blocking_activity();
+                    }
+                } else {
+                    ccb::sim::session::invalidate_main_ui();
+                    ccb::sim::session::redraw_viewport();
+                    handle_key_blocking_activity();
+                }
                 last_mid_redraw = std::chrono::steady_clock::now();
             }
         }
@@ -620,7 +627,8 @@ void finalize_vehicle_move( map &map_self, vehicle &veh, Character *player_chara
     if( player_character != nullptr && !player_character->mind().activity &&
         ( seen || sees_veh( *player_character, veh, true ) ) ) {
         ccb::sim::session::invalidate_main_ui();
-        if( !ccb::sim::session::on_sim_thread() ) {
+        if( !ccb::sim::session::on_sim_thread() ||
+            ccb::sim::session::consume_key_interrupt_from_sim() ) {
             handle_key_blocking_activity();
         }
     }

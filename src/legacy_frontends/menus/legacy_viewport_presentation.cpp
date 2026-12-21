@@ -1,11 +1,13 @@
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 
 #include <chrono>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -41,6 +43,7 @@
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "session/input_replay.h"
 #include "domains/systems/debug.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
@@ -539,13 +542,29 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             } else if( now - substep_pacing_start_ >= std::chrono::milliseconds( 96 ) ) {
                 return false;
             }
+            int64_t target_ms = ccb::frame_clock::target_frame_period_ms();
+            if( target_ms <= 0 ) {
+                const double hz = ccb::frame_clock::display_refresh_hz();
+                target_ms = ( hz >= 24.0 && hz <= 240.0 )
+                            ? std::max<int64_t>( 8, static_cast<int64_t>( std::lround( 1000.0 / hz ) ) )
+                            : 16;
+            }
+            if( ccb::sim::session::on_sim_thread() ) {
+                g->publish_gameplay_render_snapshot();
+                ccb::sim::session::request_viewport_invalidation_from_sim();
+                const auto pace_until = now + std::chrono::milliseconds( target_ms );
+                while( std::chrono::steady_clock::now() < pace_until &&
+                       !ccb::sim::session::peek_key_interrupt_from_sim() ) {
+                    std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+                }
+                return true;
+            }
             g->invalidate_main_ui_adaptor();
             ui_manager::redraw();
             inp_mngr.pump_events();
             const auto spent_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                       std::chrono::steady_clock::now() - now ).count();
-            const int64_t target_ms = ccb::frame_clock::target_frame_period_ms();
-            if( target_ms > 0 && spent_ms < target_ms ) {
+            if( spent_ms < target_ms ) {
                 SDL_Delay( static_cast<Uint32>( target_ms - spent_ms ) );
             }
             return true;

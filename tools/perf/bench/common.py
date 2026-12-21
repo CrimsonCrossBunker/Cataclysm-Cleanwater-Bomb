@@ -208,11 +208,11 @@ def summarize_in_world(worktree: Path, rows: list[Any], top_n: int = 10) -> dict
 
 
 def find_city_or_road_anchor(client: Any) -> dict[str, int] | None:
-    lua = """
+    pos = client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+    lua = f"""
 local ccb = require("ccb")
 local c = ccb.services.coords
-local st = ccb.services.world.players({ limit = 1 })
-local p = c.project_to(st.value.items[1].pos_abs, "abs_omt")
+local p = c.project_to(c.tripoint_abs_ms({pos['x']}, {pos['y']}, {pos['z']}), "abs_omt")
 local city = ccb.services.overmap.closest_city(p, false)
 if not city.ok or not city.value or not city.value.position then
     return "NONE"

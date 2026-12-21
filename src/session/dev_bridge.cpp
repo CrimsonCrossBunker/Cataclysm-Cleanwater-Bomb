@@ -434,6 +434,32 @@ using ccb::internal::dev_bridge_split::state;
 using ccb::internal::dev_bridge_split::write_info_file;
 
 
+namespace
+{
+
+void schedule_dev_bridge_accept()
+{
+    if( state().stop_requested.load( std::memory_order_acquire ) || !state().acceptor ||
+        !state().io_ctx ) {
+        return;
+    }
+    std::shared_ptr<asio::io_context> ctx = state().io_ctx;
+    auto sock = std::make_shared<asio::ip::tcp::socket>( *ctx );
+    state().acceptor->async_accept( *sock, [ctx, sock]( const asio::error_code & ec ) {
+        if( !ec && !state().stop_requested.load( std::memory_order_acquire ) ) {
+            std::thread( [ctx, s = std::move( *sock )]() mutable {
+                handle_client_socket( std::move( s ) );
+                ( void )ctx;
+            } ).detach();
+        }
+        if( !state().stop_requested.load( std::memory_order_acquire ) ) {
+            schedule_dev_bridge_accept();
+        }
+    } );
+}
+
+} // namespace
+
 bool start( const config &cfg, std::string &error )
 {
     error.clear();
@@ -451,7 +477,7 @@ bool start( const config &cfg, std::string &error )
                                        : asio::ip::address( asio::ip::address_v4::loopback() );
         const asio::ip::tcp::endpoint ep( addr, cfg.bind_port );
 
-        state().io_ctx = std::make_unique<asio::io_context>();
+        state().io_ctx = std::make_shared<asio::io_context>();
         state().acceptor = std::make_unique<asio::ip::tcp::acceptor>( *state().io_ctx );
         state().acceptor->open( ep.protocol() );
         state().acceptor->set_option( asio::ip::tcp::acceptor::reuse_address( true ) );
@@ -473,21 +499,9 @@ bool start( const config &cfg, std::string &error )
         }
 
         state().active.store( true, std::memory_order_release );
+        schedule_dev_bridge_accept();
         state().io_thread = std::thread( []() {
-            while( !state().stop_requested.load( std::memory_order_acquire ) ) {
-                asio::error_code ec;
-                asio::ip::tcp::socket sock( *state().io_ctx );
-                state().acceptor->accept( sock, ec );
-                if( ec ) {
-                    if( state().stop_requested.load( std::memory_order_acquire ) ) {
-                        break;
-                    }
-                    continue;
-                }
-                std::thread( [s = std::move( sock )]() mutable {
-                    handle_client_socket( std::move( s ) );
-                } ).detach();
-            }
+            state().io_ctx->run();
         } );
         return true;
     } catch( const std::exception &err ) {
@@ -502,15 +516,17 @@ void stop()
     const bool was_active = state().active.exchange( false, std::memory_order_acq_rel );
     state().stop_requested.store( true, std::memory_order_release );
 
-    if( state().acceptor ) {
+    if( state().io_ctx && state().io_thread.joinable() ) {
+        asio::post( *state().io_ctx, []() {
+            if( state().acceptor ) {
+                asio::error_code ec;
+                state().acceptor->close( ec );
+            }
+        } );
+        state().io_thread.join();
+    } else if( state().acceptor ) {
         asio::error_code ec;
         state().acceptor->close( ec );
-    }
-    if( state().io_ctx ) {
-        state().io_ctx->stop();
-    }
-    if( state().io_thread.joinable() ) {
-        state().io_thread.join();
     }
     state().acceptor.reset();
     state().io_ctx.reset();
@@ -531,6 +547,8 @@ void stop()
             resolve_waiter( waiter, false, false );
         }
         state().settle_waiters.clear();
+        state().has_pending_commands.store( false, std::memory_order_release );
+        state().has_ready_settle_waiters.store( false, std::memory_order_release );
         state().queue_cv.notify_all();
     }
     if( was_active && !state().info_path.empty() ) {
@@ -542,6 +560,16 @@ void stop()
 bool is_active()
 {
     return state().active.load( std::memory_order_acquire );
+}
+
+bool has_pending_commands()
+{
+    return is_active() && state().has_pending_commands.load( std::memory_order_acquire );
+}
+
+bool has_ready_settle_waiters()
+{
+    return is_active() && state().has_ready_settle_waiters.load( std::memory_order_acquire );
 }
 
 bool suppress_error_popups()
@@ -588,10 +616,13 @@ void pump_main_thread()
         {
             std::scoped_lock<std::mutex> lock( state().queue_mutex );
             if( state().command_queue.empty() ) {
+                state().has_pending_commands.store( false, std::memory_order_release );
                 break;
             }
             cmd = std::move( state().command_queue.front() );
             state().command_queue.pop_front();
+            state().has_pending_commands.store( !state().command_queue.empty(),
+                                                std::memory_order_release );
         }
         execute_queued_command( cmd );
     }
@@ -610,6 +641,9 @@ void pump_main_thread()
                 ++it;
             }
         }
+        state().has_ready_settle_waiters.store(
+            state().injected_keys.empty() && !state().settle_waiters.empty(),
+            std::memory_order_release );
     }
     for( const std::shared_ptr<key_settle_waiter> &w : expired ) {
         resolve_waiter( w, false, true );
@@ -624,6 +658,9 @@ bool try_pop_injected_key( input_event &out )
     }
     out = std::move( state().injected_keys.front() );
     state().injected_keys.pop_front();
+    if( state().injected_keys.empty() && !state().settle_waiters.empty() ) {
+        state().has_ready_settle_waiters.store( true, std::memory_order_release );
+    }
     return true;
 }
 
@@ -637,6 +674,7 @@ void on_wait_poll_boundary()
         std::scoped_lock<std::mutex> lock( state().queue_mutex );
         if( state().injected_keys.empty() && !state().settle_waiters.empty() ) {
             ready.swap( state().settle_waiters );
+            state().has_ready_settle_waiters.store( false, std::memory_order_release );
         }
     }
     for( const std::shared_ptr<key_settle_waiter> &w : ready ) {

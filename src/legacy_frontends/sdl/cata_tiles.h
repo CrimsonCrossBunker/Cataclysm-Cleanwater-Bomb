@@ -109,10 +109,12 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         void capture_sim_snapshot( const point &dest, const tripoint_bub_ms &center,
                                    int width, int height, const point &op_shift,
                                    std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar,
-                                   bool capture_minimap );
+                                   bool capture_minimap,
+                                   std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather = nullptr );
         void capture_sim_snapshot_async(
             const tripoint_bub_ms &center,
-            std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar );
+            std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar,
+            std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather = nullptr );
         bool draw_from_published_snapshot( const point &dest, int width, int height,
                                            std::multimap<point, formatted_text> &overlay_strings,
                                            color_block_overlay_container &color_blocks );
@@ -430,7 +432,8 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                 int &rota, int &subtile );
 
         void apply_smooth_terrain_camera( const tripoint_abs_ms &center_abs,
-                                          int width, int height, const point &dest );
+                                          int width, int height, const point &dest,
+                                          double subtile_dx = 0.0, double subtile_dy = 0.0 );
         void setup_draw_viewport_and_memory( map &here, avatar &you, const sim_viewport_proj &proj,
                                              const tripoint_bub_ms &center, int width, int height,
                                              std::vector<half_open_rectangle<point>> &z_any_tile_range,

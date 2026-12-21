@@ -1,7 +1,9 @@
 #include "session/sim_thread_runner.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <exception>
 #include <string>
@@ -34,10 +36,51 @@ bool sim_thread_enabled_from_env() noexcept
 #endif
 }
 
+namespace
+{
+struct FrameJitterTracker {
+    bool has_prev_render = false;
+    std::chrono::steady_clock::time_point prev_render_tp{};
+    bool has_prev_interval = false;
+    double prev_interval_ms = 0.0;
+    double jitter_abs_sum_ms = 0.0;
+    std::uint64_t jitter_samples = 0;
+
+    void reset() noexcept {
+        has_prev_render = false;
+        has_prev_interval = false;
+    }
+
+    void record_render( const std::chrono::steady_clock::time_point after_render ) noexcept {
+        if( has_prev_render ) {
+            const double interval_ms = std::chrono::duration<double, std::milli>(
+                                           after_render - prev_render_tp ).count();
+            if( interval_ms > 0.0 && interval_ms < 250.0 ) {
+                if( has_prev_interval ) {
+                    jitter_abs_sum_ms += std::abs( interval_ms - prev_interval_ms );
+                    ++jitter_samples;
+                }
+                prev_interval_ms = interval_ms;
+                has_prev_interval = true;
+            } else {
+                has_prev_interval = false;
+            }
+        }
+        prev_render_tp = after_render;
+        has_prev_render = true;
+    }
+
+    double mean_jitter_ms() const noexcept {
+        return jitter_samples > 0 ? jitter_abs_sum_ms / static_cast<double>( jitter_samples ) : 0.0;
+    }
+};
+} // namespace
+
 SimThreadStats run_with_sim_thread(
     std::function<void()> sim_entry,
     std::function<void( bool &rendered )> ui_render_tick,
-    const std::chrono::microseconds target_frame_period )
+    const std::chrono::microseconds target_frame_period,
+    std::function<void()> ui_input_pump )
 {
     SimThreadBridge bridge;
     ccb::sim::session::ScopedSimUiMarshaler marshal_guard( &bridge );
@@ -64,33 +107,57 @@ SimThreadStats run_with_sim_thread(
 
     const std::chrono::microseconds clamped_period =
         target_frame_period.count() > 0 ? target_frame_period : std::chrono::microseconds( 16667 );
-    std::uint64_t seen_invalidation_seq = 0;
+    const std::chrono::microseconds input_poll_slice =
+        std::min( clamped_period, std::chrono::microseconds( 4000 ) );
     auto next_frame_due = std::chrono::steady_clock::now();
+    FrameJitterTracker jitter;
 
     while( !bridge.is_sim_finished() ) {
         bridge.drain_async_ui_tasks();
         if( bridge.try_service_sync_ui_request() ) {
-            // A sync UI callback (such as get_player_input or a modal menu) may have
-            // rendered directly on the UI thread; reset the next async frame cadence.
-            next_frame_due = std::chrono::steady_clock::now() + clamped_period;
+            // Re-anchor next_frame_due only if the sync modal/callback ran longer than one
+            // frame period so short RPCs do not inject cadence beats while long menus do not burst.
+            const auto after_sync = std::chrono::steady_clock::now();
+            if( after_sync >= next_frame_due + clamped_period ) {
+                next_frame_due = after_sync + clamped_period;
+                jitter.reset();
+            }
             continue;
         }
 
+        if( ui_input_pump ) {
+            ui_input_pump();
+        }
+
         const auto now = std::chrono::steady_clock::now();
-        const bool invalidated = bridge.consume_viewport_invalidation( seen_invalidation_seq );
-        if( invalidated || now >= next_frame_due ) {
+        if( now >= next_frame_due ) {
             bool rendered = false;
             if( ui_render_tick ) {
                 ui_render_tick( rendered );
             }
+            const auto after_render = std::chrono::steady_clock::now();
             if( rendered ) {
                 bridge.record_ui_frame_rendered();
+                jitter.record_render( after_render );
             }
-            next_frame_due = std::chrono::steady_clock::now() + clamped_period;
+            // Drift-free fixed cadence: advance next_frame_due by clamped_period instead of
+            // resetting to (after_render + clamped_period) which adds render duration onto
+            // the period and introduces cadence jitter.
+            next_frame_due += clamped_period;
+            if( after_render > next_frame_due + clamped_period ) {
+                next_frame_due = after_render + clamped_period;
+            }
             continue;
         }
 
-        bridge.wait_for_ui_work_until( next_frame_due );
+        auto wait_until = next_frame_due;
+        if( ui_input_pump && bridge.is_top_level_input_ready() ) {
+            const auto poll_deadline = now + input_poll_slice;
+            if( poll_deadline < wait_until ) {
+                wait_until = poll_deadline;
+            }
+        }
+        bridge.wait_for_ui_work_until( wait_until );
     }
 
     if( sim_thread.joinable() ) {
@@ -102,8 +169,11 @@ SimThreadStats run_with_sim_thread(
         bridge.ui_frames_total(),
         bridge.ui_frames_while_sim_busy(),
         bridge.sync_ui_calls(),
+        bridge.ui_sync_call_total_us(),
+        bridge.ui_sync_call_max_us(),
         bridge.async_ui_tasks(),
-        bridge.render_sim_mutex_waits()
+        bridge.top_level_inputs_queued(),
+        jitter.mean_jitter_ms()
     };
 
     if( sim_exception ) {

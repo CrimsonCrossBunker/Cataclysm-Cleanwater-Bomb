@@ -9,19 +9,23 @@
 #include <exception>
 #include <string>
 
+#include "domains/game/action.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/catacharset.h"
 #include "domains/systems/json.h"
 #include "domains/systems/options.h"
 #include "game.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/input/mouse_button_capture.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
+#include "session/dev_bridge.h"
 #include "session/input_replay.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #if defined(SDL_SOUND)
     #include "legacy_frontends/audio/sdlsound.h"
 #endif
@@ -442,5 +446,254 @@ void CheckMessages()
 }
 
 } // namespace sdltiles_shared
+
+namespace
+{
+
+ccb::sim::session::QueuedGameplayInput encode_queued_gameplay_input(
+    const input_event &evt, const std::string &action, const bool requires_ui_sync )
+{
+    ccb::sim::session::QueuedGameplayInput out;
+    out.event_type = static_cast<int>( evt.type );
+    if( evt.modifiers.count( keymod_t::ctrl ) > 0 ) {
+        out.modifiers_mask |= 1U;
+    }
+    if( evt.modifiers.count( keymod_t::alt ) > 0 ) {
+        out.modifiers_mask |= 2U;
+    }
+    if( evt.modifiers.count( keymod_t::shift ) > 0 ) {
+        out.modifiers_mask |= 4U;
+    }
+    out.sequence = evt.sequence;
+    out.mouse_x = evt.mouse_pos.x;
+    out.mouse_y = evt.mouse_pos.y;
+    out.text = evt.text;
+    out.action = action;
+    out.requires_ui_sync = requires_ui_sync;
+    return out;
+}
+
+bool enqueue_top_level_event_from_ui( const input_event &evt )
+{
+    const input_context &ctxt = get_default_mode_input_context_for_mode(
+                                    ccb::sim::session::is_top_level_driving_mode() );
+    const std::string &act_str = ctxt.input_to_action( evt );
+    bool hot = false;
+    if( evt.type != input_event_t::mouse &&
+        act_str != "ERROR" &&
+        act_str != "toggle_language_to_en" &&
+        act_str != "HELP_KEYBINDINGS" ) {
+        const action_id aid = look_up_action( act_str );
+        hot = is_hot_sim_only_gameplay_action( aid );
+    }
+    if( !hot ) {
+        // Pause top-level forwarding BEFORE waking sim so any follow-up keys intended
+        // for a newly opened menu remain untouched in SDL / dev_bridge queues.
+        ccb::sim::session::pause_top_level_input_from_ui();
+    }
+    if( !ccb::sim::session::push_gameplay_input_from_ui(
+            encode_queued_gameplay_input( evt, act_str, !hot ) ) ) {
+        ccb::sim::session::pause_top_level_input_from_ui();
+        return false;
+    }
+    return hot;
+}
+
+void push_ui_sentinel_to_sim( const char *const sentinel_action )
+{
+    ccb::sim::session::pause_top_level_input_from_ui();
+    ccb::sim::session::QueuedGameplayInput sentinel;
+    sentinel.event_type = static_cast<int>( input_event_t::error );
+    sentinel.action = sentinel_action;
+    sentinel.requires_ui_sync = true;
+    ( void )ccb::sim::session::push_gameplay_input_from_ui( std::move( sentinel ) );
+}
+
+bool pump_top_level_dev_bridge_events()
+{
+    if( !dev_bridge::is_active() ) {
+        return true;
+    }
+    if( dev_bridge::has_pending_commands() ) {
+        push_ui_sentinel_to_sim( "__DEV_BRIDGE_PUMP__" );
+        return false;
+    }
+    int injected_count = 0;
+    input_event injected;
+    while( injected_count < 8 &&
+           ccb::sim::session::is_top_level_input_ready() &&
+           !dev_bridge::has_pending_commands() &&
+           dev_bridge::try_pop_injected_key( injected ) ) {
+        ++injected_count;
+        if( !enqueue_top_level_event_from_ui( injected ) ) {
+            return false;
+        }
+    }
+    if( dev_bridge::has_pending_commands() ) {
+        push_ui_sentinel_to_sim( "__DEV_BRIDGE_PUMP__" );
+        return false;
+    }
+    return true;
+}
+
+input_event sdl_mouse_button_to_input_event( const Uint8 button, const bool down )
+{
+    switch( button ) {
+        case SDL_BUTTON_LEFT:
+            return input_event( down ? MouseInput::LeftButtonPressed
+                                : MouseInput::LeftButtonReleased, input_event_t::mouse );
+        case SDL_BUTTON_RIGHT:
+            return input_event( down ? MouseInput::RightButtonPressed
+                                : MouseInput::RightButtonReleased, input_event_t::mouse );
+        case SDL_BUTTON_X1:
+            return input_event( down ? MouseInput::X1ButtonPressed
+                                : MouseInput::X1ButtonReleased, input_event_t::mouse );
+        case SDL_BUTTON_X2:
+            return input_event( down ? MouseInput::X2ButtonPressed
+                                : MouseInput::X2ButtonReleased, input_event_t::mouse );
+        default:
+            return input_event();
+    }
+}
+
+// Returns true to keep draining SDL events, false to stop pumping immediately.
+bool dispatch_top_level_sdl_event(
+    const SDL_Event &ev, const SDL_Event &ev_display,
+    mouse_button_capture &imgui_buttons,
+    bool &had_mouse_move, point &last_mouse_move_pos )
+{
+    if( IsWindowEvent( ev ) ) {
+        if( GetWindowEventID( ev ) == CATA_WINDOWEVENT_FOCUS_LOST ) {
+            imgui_buttons.clear();
+        }
+        bool text_refresh = false;
+        handle_window_event_in_check_messages( ev, text_refresh );
+        return true;
+    }
+    if( ev.type == CATA_QUIT ) {
+        push_ui_sentinel_to_sim( "__QUIT__" );
+        return false;
+    }
+    if( ev.type == CATA_KEYDOWN || ( ev.type == CATA_KEYUP && ev.key.repeat ) ) {
+        if( ev.type == CATA_KEYDOWN && get_option<std::string>( "HIDE_CURSOR" ) != "show" &&
+            IsCursorVisible() ) {
+            HideCursor();
+        }
+        const input_event key_evt = sdl_keysym_to_keycode_evt( GetKeysym( ev ) );
+        if( key_evt.type != input_event_t::error ) {
+            had_mouse_move = false;
+            return enqueue_top_level_event_from_ui( key_evt );
+        }
+        return true;
+    }
+    if( ev.type == CATA_KEYUP ) {
+        return true;
+    }
+    if( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) {
+        const bool down = ev.type == CATA_MOUSEBUTTONDOWN;
+        const bool imgui_owns = imgui_buttons.process(
+                                    ev.button.button, down, cataimgui::client::want_capture_mouse() );
+        if( !cata::options::mouse.enabled || imgui_owns ) {
+            return true;
+        }
+        if( down ? sdltiles_3d::handle_mouse_button_down( renderer.get(), ev.button.button )
+            : sdltiles_3d::handle_mouse_button_up( ev.button.button ) ) {
+            return true;
+        }
+        input_event mouse_evt = sdl_mouse_button_to_input_event( ev.button.button, down );
+        if( mouse_evt.type == input_event_t::mouse ) {
+            mouse_evt.mouse_pos = point( static_cast<int>( ev_display.button.x ),
+                                         static_cast<int>( ev_display.button.y ) );
+            enqueue_top_level_event_from_ui( mouse_evt );
+            return false;
+        }
+        return true;
+    }
+    if( ev.type == CATA_MOUSEWHEEL ) {
+        if( !cata::options::mouse.enabled || cataimgui::client::want_capture_mouse() ||
+            sdltiles_3d::handle_mouse_wheel( static_cast<float>( ev.wheel.y ) ) ||
+            ev.wheel.y == 0 ) {
+            return true;
+        }
+        input_event wheel_evt( ev.wheel.y > 0 ? MouseInput::ScrollWheelUp
+                               : MouseInput::ScrollWheelDown, input_event_t::mouse );
+        wheel_evt.mouse_pos = point( static_cast<int>( ev_display.wheel.mouse_x ),
+                                     static_cast<int>( ev_display.wheel.mouse_y ) );
+        enqueue_top_level_event_from_ui( wheel_evt );
+        return false;
+    }
+    if( ev.type == CATA_MOUSEMOTION ) {
+        if( !cata::options::mouse.enabled || sdltiles_3d::handle_mouse_motion( ev, ev_display ) ) {
+            return true;
+        }
+        const std::string &hide_cursor = get_option<std::string>( "HIDE_CURSOR" );
+        if( hide_cursor == "show" || hide_cursor == "hidekb" ) {
+            if( !IsCursorVisible() ) {
+                ShowCursor();
+            }
+            if( !cataimgui::client::want_capture_mouse() ) {
+                had_mouse_move = true;
+                last_mouse_move_pos = point( static_cast<int>( ev_display.motion.x ),
+                                             static_cast<int>( ev_display.motion.y ) );
+            }
+        }
+        return true;
+    }
+    SDL_Event gamepad_ev = ev;
+    if( gamepad::is_gamepad_event( gamepad_ev ) && gamepad::handle_event( gamepad_ev ) ) {
+        push_ui_sentinel_to_sim( "__UI_FALLBACK__" );
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+void pump_top_level_gameplay_input_from_ui_loop()
+{
+    if( test_mode || !use_tiles || !tilecontext || !ccb::sim::session::is_top_level_input_ready() ) {
+        return;
+    }
+    if( ui_adaptor::ui_stack_size() > 1 ||
+        cataimgui::client::want_text_input() ||
+        cataimgui::client::want_capture_keyboard() ||
+        renderer_coordinator.lifecycle_paused() ) {
+        push_ui_sentinel_to_sim( "__UI_FALLBACK__" );
+        return;
+    }
+    if( !pump_top_level_dev_bridge_events() ) {
+        return;
+    }
+
+#if !defined(__ANDROID__) && !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE == 1)
+    focus_aware_stop_text_input();
+#endif
+
+    static mouse_button_capture top_level_imgui_mouse_buttons;
+    SDL_Event ev;
+    bool had_mouse_move = false;
+    point last_mouse_move_pos;
+    int events_processed = 0;
+    while( events_processed < 32 &&
+           ccb::sim::session::is_top_level_input_ready() &&
+           SDL_PollEvent( &ev ) ) {
+        ++events_processed;
+        SDL_Event ev_display = ev;
+        convert_event_to_display_buffer_coords( &ev_display );
+        if( imclient ) {
+            imclient->process_input( &ev_display );
+        }
+        if( !dispatch_top_level_sdl_event( ev, ev_display, top_level_imgui_mouse_buttons,
+                                           had_mouse_move, last_mouse_move_pos ) ) {
+            return;
+        }
+    }
+
+    if( had_mouse_move && ccb::sim::session::is_top_level_input_ready() ) {
+        input_event move_evt( MouseInput::Move, input_event_t::mouse );
+        move_evt.mouse_pos = last_mouse_move_pos;
+        enqueue_top_level_event_from_ui( move_evt );
+    }
+}
 
 #endif // TILES

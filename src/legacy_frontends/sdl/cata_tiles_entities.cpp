@@ -15,13 +15,11 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/clzones.h"
-#include "domains/map/map.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/color.h"
 #include "domains/systems/color_grading_mask.h"
 #include "domains/systems/debug.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
@@ -41,14 +39,13 @@ point resolve_continuous_critter_offset( const render_world_snapshot &snap,
     }
     if( crit->passenger_vehicle_id != 0 ) {
         if( const render_vehicle_entry *const veh = snap.find_vehicle( crit->passenger_vehicle_id ) ) {
-            const point veh_off = smooth_vehicle_offset_px_snapshot(
-                                      veh->stable_id, veh->prev_abs_pos, veh->abs_pos,
+            const point veh_off = smooth_vehicle_offset_px_exact(
+                                      veh->stable_id, veh->prev_exact_x, veh->prev_exact_y,
+                                      veh->exact_x, veh->exact_y, veh->abs_pos.z(),
                                       veh->is_player_vehicle );
-            if( veh_off != point::zero ) {
-                smooth_creature_snap_to( static_cast<std::uintptr_t>( crit->stable_id ),
-                                         crit->abs_pos );
-                return veh_off;
-            }
+            smooth_creature_snap_to( static_cast<std::uintptr_t>( crit->stable_id ),
+                                     crit->abs_pos );
+            return veh_off;
         }
     }
     return smooth_creature_offset_px_snapshot(

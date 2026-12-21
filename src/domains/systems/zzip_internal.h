@@ -27,11 +27,12 @@ struct zzip::compressed_entry {
 };
 
 struct zzip::context {
-    context( ZSTD_CCtx *cctx, ZSTD_DCtx *dctx )
-        : cctx{ cctx }, dctx{ dctx }
+    context( ZSTD_CCtx *cctx, ZSTD_DCtx *dctx, std::shared_ptr<void> lease = {} )
+        : cctx{ cctx }, dctx{ dctx }, lease_{ std::move( lease ) }
     {}
     ZSTD_CCtx *cctx;
     ZSTD_DCtx *dctx;
+    std::shared_ptr<void> lease_;
 };
 
 namespace zzip_detail

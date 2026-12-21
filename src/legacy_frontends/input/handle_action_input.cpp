@@ -50,6 +50,7 @@
 #endif
 #include "session/input_replay.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 #define MP_ENABLED
 #include "session/multiplayer/mp_client_conn.h"
@@ -229,7 +230,7 @@ void update_weather_drops( game &g_inst, const map &here, const tripoint_bub_ms 
     b.wPrint.vdrops.clear();
 
     // Cosmetic only: must not consume the simulation RNG stream.
-    static std::mt19937 weather_anim_rng( 0x5eed1234u );
+    thread_local std::mt19937 weather_anim_rng( 0x5eed1234u );
     const auto cosmetic_rng = []( int lo, int hi ) {
         if( lo > hi ) {
             std::swap( lo, hi );
@@ -511,5 +512,16 @@ input_context game::get_player_input( std::string &action )
     } else {
         run_plain_input_loop( *this, ctxt, action, current_turn );
     }
+    ccb::sim::session::clear_cancel_and_interrupt_from_ui();
     return ctxt;
+}
+
+void step_sim_idle_frontier_pregen( game &g_inst )
+{
+    g_idle_frontier.maybe_pregen_idle( g_inst, false );
+}
+
+bool is_sim_idle_frontier_complete( game &g_inst )
+{
+    return g_idle_frontier.is_idle_complete( g_inst );
 }

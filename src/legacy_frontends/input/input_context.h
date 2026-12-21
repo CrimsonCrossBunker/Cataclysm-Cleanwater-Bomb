@@ -437,6 +437,12 @@ class input_context
          */
         input_event get_raw_input();
 
+        void set_raw_input( const input_event &evt ) {
+            next_action = evt;
+            coordinate_input_received = ( evt.type == input_event_t::mouse );
+            coordinate = evt.mouse_pos;
+        }
+
         /**
          * Get coordinate of text level from mouse input, difference between this and get_coordinates is that one is getting pixel level coordinate.
          */

@@ -122,6 +122,8 @@ void frame_clock_state::configure_pacing( const frame_pacing_config &cfg )
 {
     config_ = cfg;
     pacing_ = resolve_frame_pacing( config_ );
+    frame_period_us_atomic_.store( pacing_.frame_period_us, std::memory_order_release );
+    display_refresh_hz_atomic_.store( config_.display_refresh_hz, std::memory_order_release );
     has_anim_deadline_ = false;
 }
 
@@ -132,6 +134,7 @@ void frame_clock_state::set_limit_mode( const std::string_view mode )
     }
     config_.limit_mode.assign( mode.data(), mode.size() );
     pacing_ = resolve_frame_pacing( config_ );
+    frame_period_us_atomic_.store( pacing_.frame_period_us, std::memory_order_release );
     has_anim_deadline_ = false;
 }
 
@@ -143,6 +146,8 @@ void frame_clock_state::set_display_refresh_hz( const double hz )
     }
     config_.display_refresh_hz = sanitized;
     pacing_ = resolve_frame_pacing( config_ );
+    frame_period_us_atomic_.store( pacing_.frame_period_us, std::memory_order_release );
+    display_refresh_hz_atomic_.store( config_.display_refresh_hz, std::memory_order_release );
     has_anim_deadline_ = false;
 }
 
@@ -153,6 +158,7 @@ void frame_clock_state::set_vsync_enabled( const bool enabled )
     }
     config_.vsync_enabled = enabled;
     pacing_ = resolve_frame_pacing( config_ );
+    frame_period_us_atomic_.store( pacing_.frame_period_us, std::memory_order_release );
     has_anim_deadline_ = false;
 }
 
@@ -232,6 +238,8 @@ void frame_clock_state::reset_for_test() noexcept
     snapshot_ = frame_clock_snapshot{};
     config_ = frame_pacing_config{};
     pacing_ = resolve_frame_pacing( config_ );
+    frame_period_us_atomic_.store( pacing_.frame_period_us, std::memory_order_release );
+    display_refresh_hz_atomic_.store( config_.display_refresh_hz, std::memory_order_release );
     frame_scope_depth_ = 0;
     has_prev_frame_ = false;
     prev_frame_us_ = 0;
@@ -269,9 +277,14 @@ scoped_frame_tick::~scoped_frame_tick()
     instance().end_frame_scope();
 }
 
-const frame_clock_snapshot &current()
+frame_clock_snapshot current()
 {
     return instance().snapshot();
+}
+
+uint64_t current_sim_step() noexcept
+{
+    return instance().sim_step();
 }
 
 int64_t now_ms()
@@ -324,11 +337,16 @@ int next_frame_wait_ms()
 
 int64_t target_frame_period_ms()
 {
-    const int64_t period_us = instance().pacing_target().frame_period_us;
+    const int64_t period_us = instance().atomic_frame_period_us();
     if( period_us <= 0 ) {
         return 0;
     }
     return std::max<int64_t>( 1, ( period_us + 500 ) / 1000 );
+}
+
+double display_refresh_hz() noexcept
+{
+    return instance().atomic_display_refresh_hz();
 }
 
 uint32_t present_interval_ms()

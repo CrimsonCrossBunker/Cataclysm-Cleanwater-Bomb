@@ -1227,8 +1227,11 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
             const int64_t period_ms = ccb::frame_clock::target_frame_period_ms();
             const std::chrono::microseconds frame_period(
                 period_ms > 0 ? period_ms * 1000 : 16667 );
+            const cata_default_random_engine fallback_rng_snapshot =
+                ccb::sim::random::engine( nullptr );
             const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
-                [&]() {
+                [&, fallback_rng_snapshot]() {
+                    ccb::sim::random::engine( nullptr ) = fallback_rng_snapshot;
                     if( input_replay::is_replaying() ) {
                         run_replay_turns( replay_result );
                     } else {
@@ -1238,13 +1241,19 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
                 []( bool &rendered ) {
                     rendered = present_published_gameplay_frame_from_ui_loop();
                 },
-                frame_period );
+                frame_period,
+                []() {
+                    pump_top_level_gameplay_input_from_ui_loop();
+                } );
             DebugLog( D_INFO, D_MAIN )
                 << "sim_thread_summary: ui_frames_total=" << stats.ui_frames_total
                 << " ui_frames_while_sim_busy=" << stats.ui_frames_while_sim_busy
                 << " sync_ui_calls=" << stats.sync_ui_calls
-                << " async_ui_tasks=" << stats.async_ui_tasks
-                << " render_sim_mutex_waits=" << stats.render_sim_mutex_waits;
+                << " ui_sync_blocked_ms=" << ( static_cast<double>( stats.ui_sync_call_total_us ) / 1000.0 )
+                << " ui_sync_max_ms=" << ( static_cast<double>( stats.ui_sync_call_max_us ) / 1000.0 )
+                << " top_level_inputs_queued=" << stats.top_level_inputs_queued
+                << " walk_frames_jitter_ms=" << stats.ui_frame_jitter_ms
+                << " async_ui_tasks=" << stats.async_ui_tasks;
 #else
             if( input_replay::is_replaying() ) {
                 run_replay_turns( replay_result );

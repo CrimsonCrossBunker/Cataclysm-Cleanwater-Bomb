@@ -14,7 +14,6 @@
 #include "avatar.h"
 #include "domains/items/itype.h"
 #include "domains/map/field_type.h"
-#include "domains/map/map.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
@@ -302,8 +301,9 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
         smooth_entities_enabled() && active_snapshot_ != nullptr ) {
         if( const render_vehicle_entry *const veh =
                 active_snapshot_->find_vehicle( cap.vpart_vehicle_id ) ) {
-            smooth_veh_off = smooth_vehicle_offset_px_snapshot(
-                                 veh->stable_id, veh->prev_abs_pos, veh->abs_pos,
+            smooth_veh_off = smooth_vehicle_offset_px_exact(
+                                 veh->stable_id, veh->prev_exact_x, veh->prev_exact_y,
+                                 veh->exact_x, veh->exact_y, veh->abs_pos.z(),
                                  veh->is_player_vehicle );
             if( m_collecting_glide_critters && smooth_veh_off.y > 0 ) {
                 ( roof ? m_deferred_glide_vparts_roof : m_deferred_glide_vparts_no_roof )

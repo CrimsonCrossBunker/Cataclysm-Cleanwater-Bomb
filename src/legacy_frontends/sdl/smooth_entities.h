@@ -22,6 +22,9 @@ point smooth_vehicle_offset_px(
 point smooth_vehicle_offset_px_snapshot(
     std::uint64_t stable_id, const tripoint_abs_ms &prev_abs,
     const tripoint_abs_ms &target_abs, bool is_player_vehicle );
+point smooth_vehicle_offset_px_exact(
+    std::uint64_t stable_id, double prev_x, double prev_y,
+    double target_x, double target_y, int target_z, bool is_player_vehicle );
 bool smooth_entities_active();
 void smooth_entities_snap_all();
 void reset_smooth_entities();

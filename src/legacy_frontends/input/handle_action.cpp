@@ -22,6 +22,7 @@
 #include "core/android_ui_mode.h" // IWYU pragma: keep
 #include "avatar.h"
 #include "domains/character/avatar_action.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/catacharset.h"
@@ -36,10 +37,15 @@
 #include "domains/game/gamemode.h"
 #include "domains/items/gunmod_ui.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/input/input_subtile.h"
 #include "domains/systems/input_enums.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/tileset_bridge.h"
+#include "legacy_frontends/ui_prompt_hook.h"
+#include "session/dev_bridge.h"
+#include "session/input_replay.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/level_cache.h"
 #include "legacy_frontends/game_windows.h"
@@ -92,33 +98,188 @@ namespace
 
 using ccb::legacy_frontends::scoped_sim_turn_phase;
 
-bool is_hot_sim_only_action( const action_id act ) noexcept
+} // namespace
+
+static bool resolve_menu_and_mouse_action( game &g_inst, map &here, avatar &player_character,
+        input_context &ctxt, action_id &act, std::optional<tripoint_bub_ms> &mouse_target,
+        const std::string &action );
+
+namespace
 {
-    switch( act ) {
-        case ACTION_MOVE_FORTH:
-        case ACTION_MOVE_FORTH_RIGHT:
-        case ACTION_MOVE_RIGHT:
-        case ACTION_MOVE_BACK_RIGHT:
-        case ACTION_MOVE_BACK:
-        case ACTION_MOVE_BACK_LEFT:
-        case ACTION_MOVE_LEFT:
-        case ACTION_MOVE_FORTH_LEFT:
-        case ACTION_MOVE_DOWN:
-        case ACTION_MOVE_UP:
-        case ACTION_PAUSE:
-        case ACTION_TIMEOUT:
-        case ACTION_QUICKSAVE:
-        case ACTION_CYCLE_MOVE:
-        case ACTION_CYCLE_MOVE_REVERSE:
-        case ACTION_RESET_MOVE:
-        case ACTION_TOGGLE_RUN:
-        case ACTION_TOGGLE_CROUCH:
-        case ACTION_TOGGLE_PRONE:
-        case ACTION_TOGGLE_AUTO_TRAVEL_MODE:
-            return true;
-        default:
-            return false;
+
+input_event decode_queued_gameplay_input( const ccb::sim::session::QueuedGameplayInput &q )
+{
+    input_event evt;
+    evt.type = static_cast<input_event_t>( q.event_type );
+    if( q.modifiers_mask & 1U ) {
+        evt.modifiers.emplace( keymod_t::ctrl );
     }
+    if( q.modifiers_mask & 2U ) {
+        evt.modifiers.emplace( keymod_t::alt );
+    }
+    if( q.modifiers_mask & 4U ) {
+        evt.modifiers.emplace( keymod_t::shift );
+    }
+    evt.sequence = q.sequence;
+    evt.mouse_pos = point( q.mouse_x, q.mouse_y );
+    evt.text = q.text;
+    return evt;
+}
+
+bool can_use_async_top_level_input( game &g_inst, const avatar &player_character )
+{
+    if( !ccb::sim::session::on_sim_thread() || test_mode || g_inst.sim_world().is_looking ||
+        g_inst.sim_world().uquit != QUIT_NO ||
+        input_replay::is_replaying() || input_replay::is_recording() ||
+        ccb::core::has_active_ui_prompt_hook() ) {
+        return false;
+    }
+#ifdef MP_ENABLED
+    if( cata_mp::is_client_mode() || cata_mp::is_host_mode() ||
+        cata_mp::is_session_active( g_inst.multiplayer_session() ) ) {
+        return false;
+    }
+#endif
+    flush_pending_world_ui_requests_to_uistate( g_inst.runtime() );
+    if( g_inst.runtime().activity_choices().has_pending_choice() ||
+        player_character.has_destination() ||
+        player_character.has_destination_activity() ||
+        uistate.open_menu ||
+        uistate.reopen_consume_menu ||
+        uistate.reopen_gunmod_loc ) {
+        return false;
+    }
+    return true;
+}
+
+bool acquire_top_level_input_on_sim_thread(
+    game &g_inst, map &here, avatar &player_character,
+    ccb::internal::combat_split::user_turn &current_turn,
+    ccb::sim::session::QueuedGameplayInput &out_item, bool &quit_requested )
+{
+    if( player_character.is_auto_moving() ) {
+        ccb::domains::character::abort_automove( player_character );
+    }
+    here.update_visibility_cache( player_character.pos_bub( here ).z() );
+
+    while( true ) {
+        // Always drain any already-queued input BEFORE re-enabling top-level forwarding
+        // so a non-hot key that paused forwarding never lets follow-up menu keys be stolen.
+        if( !ccb::sim::session::try_pop_gameplay_input_from_sim( out_item ) ) {
+            if( dev_bridge::is_active() && dev_bridge::has_ready_settle_waiters() &&
+                ccb::sim::session::gameplay_input_queue_empty() ) {
+                ccb::sim::session::set_top_level_input_state( false, false );
+                ccb::sim::session::marshal_to_ui_if_on_sim( []() {
+                    dev_bridge::on_wait_poll_boundary();
+                } );
+            }
+            if( !can_use_async_top_level_input( g_inst, player_character ) ) {
+                ccb::sim::session::set_top_level_input_state( false, false );
+                return false;
+            }
+            ccb::sim::session::set_top_level_input_state(
+                true, player_character.body_state().controlling_vehicle );
+
+            const bool anim_on = get_option<bool>( "ANIMATIONS" );
+            const bool rain_active = anim_on && get_option<bool>( "ANIMATION_RAIN" ) &&
+                                     g_inst.sim_world().weather.weather_id->weather_animation.symbol != NULL_UNICODE;
+            const bool sct_active = anim_on && get_option<bool>( "ANIMATION_SCT" ) && !SCT.vSCT.empty();
+            const bool periodic = rain_active || sct_active ||
+                                  get_option<float>( "TURN_DURATION" ) > 0.005f ||
+                                  !is_sim_idle_frontier_complete( g_inst );
+            const int wait_ms = dev_bridge::is_active() ? 25 : ( periodic ? 125 : 250 );
+            if( !ccb::sim::session::wait_for_gameplay_input_from_sim(
+                    out_item, std::chrono::milliseconds( wait_ms ) ) ) {
+                if( current_turn.has_timeout_elapsed() ) {
+                    out_item = {};
+                    out_item.action = "TIMEOUT";
+                    out_item.requires_ui_sync = false;
+                    return true;
+                }
+                if( sct_active ) {
+                    ccb::internal::combat_split::advance_sct_animations(
+                        here, get_creature_tracker(), player_character );
+                }
+                if( rain_active ) {
+                    g_inst.publish_gameplay_render_snapshot(
+                        /*map_cache_ready=*/true, /*refresh_sidebar=*/false );
+                }
+                step_sim_idle_frontier_pregen( g_inst );
+                continue;
+            }
+        }
+
+        if( out_item.action == "__DEV_BRIDGE_PUMP__" ) {
+            ccb::sim::session::set_top_level_input_state( false, false );
+            ccb::sim::session::marshal_to_ui_if_on_sim( []() {
+                dev_bridge::pump_main_thread();
+            } );
+            if( !can_use_async_top_level_input( g_inst, player_character ) ) {
+                return false;
+            }
+            continue;
+        }
+        if( out_item.action == "__UI_FALLBACK__" ) {
+            ccb::sim::session::set_top_level_input_state( false, false );
+            return false;
+        }
+        if( out_item.action == "__QUIT__" ) {
+            ccb::sim::session::set_top_level_input_state( false, false );
+            ( void )ccb::domains::savegame::flush_async_saves( &g_inst.runtime() );
+            g_inst.sim_world().uquit = QUIT_NOSAVED;
+            quit_requested = true;
+            return false;
+        }
+        if( out_item.requires_ui_sync ) {
+            ccb::sim::session::set_top_level_input_state( false, false );
+        }
+        return true;
+    }
+}
+
+bool resolve_synced_queued_ui_event(
+    game &g_inst, map &here, avatar &player_character,
+    const ccb::sim::session::QueuedGameplayInput &queued,
+    input_context &ctxt, action_id &act, std::optional<tripoint_bub_ms> &mouse_target,
+    std::string &action )
+{
+    const input_event evt = decode_queued_gameplay_input( queued );
+    ctxt = get_default_mode_input_context();
+    ctxt.set_raw_input( evt );
+    if( action == "toggle_language_to_en" ) {
+        g_inst.toggle_language_to_en();
+        ui_manager::invalidate_all_ui_adaptors();
+        ui_manager::redraw_invalidated();
+        return false;
+    }
+    if( action == "HELP_KEYBINDINGS" ) {
+        ctxt.display_menu();
+        return false;
+    }
+    if( action == "MOUSE_MOVE" ) {
+        const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
+            ctxt.get_subtile_coordinates( game_windows( g_inst ).w_terrain,
+                                          g_inst.ter_view_p.raw().xy(), true );
+        if( mouse_sub ) {
+            const tripoint_bub_ms pos = mouse_sub->first;
+            const std::optional<point> sub =
+                ccb::legacy_frontends::input_subtile::has_subtile_vehicle_at(
+                    here, pos, mouse_sub->second )
+                ? std::optional<point>( mouse_sub->second )
+                : std::nullopt;
+            game_windows( g_inst ).liveview->show( pos.raw(), sub );
+        } else {
+            game_windows( g_inst ).liveview->hide();
+        }
+        ui_manager::redraw();
+        return false;
+    }
+    game_windows( g_inst ).liveview->hide();
+    if( action == "ERROR" ) {
+        action = "ANY_INPUT";
+    }
+    return resolve_menu_and_mouse_action(
+               g_inst, here, player_character, ctxt, act, mouse_target, action );
 }
 
 } // namespace
@@ -349,6 +510,53 @@ static bool resolve_menu_and_mouse_action( game &g_inst, map &here, avatar &play
     return true;
 }
 
+namespace
+{
+bool resolve_handle_action_id(
+    game &g_inst, map &here, avatar &player_character,
+    const bool used_async_top_level_input,
+    const ccb::sim::session::QueuedGameplayInput &queued_input,
+    input_context &ctxt, action_id &act,
+    std::optional<tripoint_bub_ms> &mouse_target, std::string &action )
+{
+    if( act == ACTION_NULL ) {
+        const action_id peeked = look_up_action( action );
+        if( used_async_top_level_input && queued_input.requires_ui_sync ) {
+            if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+                return resolve_synced_queued_ui_event(
+                           g_inst, here, player_character, queued_input, ctxt, act,
+                           mouse_target, action );
+            } ) ) {
+                return false;
+            }
+        } else if( ccb::sim::session::on_sim_thread() &&
+                   is_hot_sim_only_gameplay_action( peeked ) ) {
+            act = peeked;
+            if( can_action_change_worldstate( act ) ) {
+                g_inst.runtime().increment_user_action_counter();
+            }
+            if( act != ACTION_TIMEOUT ) {
+                ccb::domains::character::clear_destination( player_character );
+                g_inst.destination_preview.clear();
+            }
+        } else if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+            return resolve_menu_and_mouse_action( g_inst, here, player_character, ctxt, act,
+                                                  mouse_target, action );
+        } ) ) {
+            return false;
+        }
+    }
+
+    if( act == ACTION_NULL ) {
+        ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+            log_unknown_command( ctxt );
+        } );
+        return false;
+    }
+    return true;
+}
+} // namespace
+
 bool game::handle_action()
 {
     map &here = get_map();
@@ -358,10 +566,27 @@ bool game::handle_action()
     action_id act = ACTION_NULL;
     ccb::internal::combat_split::user_turn current_turn( &runtime() );
     avatar &player_character = sim_world().u;
-    if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-        return handle_pending_world_or_menu_turn( *this, player_character, act, ctxt, action );
-    } ) ) {
-        return false;
+    bool used_async_top_level_input = false;
+    ccb::sim::session::QueuedGameplayInput queued_input;
+    if( can_use_async_top_level_input( *this, player_character ) ) {
+        bool quit_requested = false;
+        used_async_top_level_input = acquire_top_level_input_on_sim_thread(
+                                         *this, here, player_character, current_turn,
+                                         queued_input, quit_requested );
+        if( quit_requested ) {
+            return false;
+        }
+        if( used_async_top_level_input ) {
+            action = queued_input.action;
+            ccb::sim::session::clear_cancel_and_interrupt_from_ui();
+        }
+    }
+    if( !used_async_top_level_input ) {
+        if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+            return handle_pending_world_or_menu_turn( *this, player_character, act, ctxt, action );
+        } ) ) {
+            return false;
+        }
     }
 
     if( cata_mp::is_client_mode() && sim_world().uquit != QUIT_NO ) {
@@ -395,29 +620,8 @@ bool game::handle_action()
         return false;
     }
 
-    if( act == ACTION_NULL ) {
-        const action_id peeked = look_up_action( action );
-        if( ccb::sim::session::on_sim_thread() && is_hot_sim_only_action( peeked ) ) {
-            act = peeked;
-            if( can_action_change_worldstate( act ) ) {
-                runtime().increment_user_action_counter();
-            }
-            if( act != ACTION_TIMEOUT ) {
-                ccb::domains::character::clear_destination( player_character );
-                destination_preview.clear();
-            }
-        } else if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-            return resolve_menu_and_mouse_action( *this, here, player_character, ctxt, act,
-                                                  mouse_target, action );
-        } ) ) {
-            return false;
-        }
-    }
-
-    if( act == ACTION_NULL ) {
-        ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-            log_unknown_command( ctxt );
-        } );
+    if( !resolve_handle_action_id( *this, here, player_character, used_async_top_level_input,
+                                   queued_input, ctxt, act, mouse_target, action ) ) {
         return false;
     }
 
@@ -440,7 +644,7 @@ bool game::handle_action()
 
     // actions allowed only while alive
     if( !player_character.is_dead_state() ) {
-        const bool ok = is_hot_sim_only_action( act )
+        const bool ok = is_hot_sim_only_gameplay_action( act )
                         ? do_regular_action( act, player_character, mouse_target )
                         : ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
                               return do_regular_action( act, player_character, mouse_target );

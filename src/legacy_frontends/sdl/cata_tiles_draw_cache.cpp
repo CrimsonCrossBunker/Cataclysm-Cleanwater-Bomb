@@ -208,7 +208,8 @@ bool cata_tiles::draw_from_published_snapshot(
 
     o = snap.header.captured_o;
     op = dest;
-    apply_smooth_terrain_camera( snap.header.abs_pos( center ), width, height, dest );
+    apply_smooth_terrain_camera( snap.header.abs_pos( center ), width, height, dest,
+                                 snap.header.camera_subtile_dx, snap.header.camera_subtile_dy );
     const point s = get_window_base_tile_counts( point( width, height ) );
     screentile_width = s.x;
     screentile_height = s.y;

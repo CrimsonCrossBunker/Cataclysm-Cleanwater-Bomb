@@ -515,7 +515,8 @@ void android_service_display_refresh_requests()
     static unsigned serviced_render_epoch = 0;
     const uint32_t requested_sequence =
         android_display_refresh_sequence.load( std::memory_order_acquire );
-    const unsigned render_epoch = cata_cursesport::curses_render_epoch;
+    const unsigned render_epoch =
+        cata_cursesport::curses_render_epoch.load( std::memory_order_acquire );
     if( requested_sequence == serviced_request_sequence &&
         render_epoch == serviced_render_epoch ) {
         return;
@@ -523,7 +524,7 @@ void android_service_display_refresh_requests()
     serviced_request_sequence = requested_sequence;
     serviced_render_epoch = render_epoch;
     android_force_full_redraw();
-    serviced_render_epoch = cata_cursesport::curses_render_epoch;
+    serviced_render_epoch = cata_cursesport::curses_render_epoch.load( std::memory_order_acquire );
 }
 
 bool android_keyboard_occludes_shortcuts()

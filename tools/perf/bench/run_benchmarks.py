@@ -160,6 +160,28 @@ return "ok"
     client.call_tool("ccb_eval_lua", {"code": lua})
 
 
+def _parse_sim_thread_summary(dbg_log: Path) -> dict[str, float] | None:
+    if not dbg_log.is_file():
+        return None
+    text = dbg_log.read_text(encoding="utf-8", errors="replace")
+    last_line = None
+    for line in text.splitlines():
+        if "sim_thread_summary:" in line:
+            last_line = line
+    if not last_line:
+        return None
+    after = last_line.split("sim_thread_summary:", 1)[1].strip()
+    parsed: dict[str, float] = {}
+    for tok in after.split():
+        if "=" in tok:
+            k, v = tok.split("=", 1)
+            try:
+                parsed[k] = float(v)
+            except ValueError:
+                pass
+    return parsed or None
+
+
 def run_scene_c_real_drive(
     worktree: Path,
     binary: Path,
@@ -167,9 +189,10 @@ def run_scene_c_real_drive(
     out_dir: Path,
     world_name: str,
     *,
-    target_distance: int = 2000,
+    target_distance: int = 600,
+    min_distance_dx: int = 500,
 ) -> dict[str, Any]:
-    """Drive an actual powered electric_car east across >=2 km of terrain & boundaries."""
+    """Drive an actual powered subtile humvee east across >=500 tiles of terrain & boundaries."""
     common.setup_sys_path(worktree)
     import analyze_frame_profile  # type: ignore
 
@@ -181,6 +204,7 @@ def run_scene_c_real_drive(
     turns_end = 0
     controlling_checks = 0
     quicksaves = 0
+    max_velocity = 0
     try:
         bc.launch_and_connect(ud, world=world_name, extra_args=["--world", world_name])
         bc.enter_loaded_world()
@@ -189,9 +213,9 @@ def run_scene_c_real_drive(
         bc.client.call_tool("ccb_debug_action", {"action": "clear_monsters", "radius": 60})
         bc.client.call_tool("ccb_debug_action", {"action": "heal_all"})
         start_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
-        _clear_drive_corridor(bc.client, start_pos, dx_ahead=48)
+        _clear_drive_corridor(bc.client, start_pos, dx_ahead=64)
 
-        # Spawn intact fully-fueled humvee (unlocked multi-tile vehicle) facing east, then board CONTROLS.
+        # Spawn intact fully-fueled subtile humvee facing east (rotation_degrees=0).
         setup_lua = f"""
 local ccb = require("ccb")
 local s = ccb.services
@@ -222,23 +246,44 @@ return string.format("OK:%d,%d,%d", ctrl_pos.x, ctrl_pos.y, ctrl_pos.z)
         if not out.startswith("OK:"):
             raise RuntimeError(f"Failed spawning humvee: {out}")
         cx, cy, cz = (int(v) for v in out[3:].split(","))
-        # Place player on the open interior seat directly behind controls (cx-1, cy)
-        # and step RIGHT onto CONTROLS so board_vehicle runs with no closed door in the way.
-        bc.client.call_tool(
-            "ccb_zeus_command",
-            {
-                "action": "teleport_entity",
-                "target_kind": "actor",
-                "id": 1,
-                "dest_x": cx - 1,
-                "dest_y": cy,
-                "dest_z": cz,
-            },
-        )
-        bc.client.call_tool("ccb_send_keys", {"keys": ["RIGHT"], "wait_ms": 5000})
-        cur_p = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
-        if cur_p["x"] < cx:
-            bc.client.call_tool("ccb_send_keys", {"keys": ["RIGHT"], "wait_ms": 3000})
+
+        # Board driver's seat via north door (door_subtile_heavy#left is at y=-9, seat/controls at y=-5).
+        # Stepping DOWN from (cx, cy - 2) opens the left door and boards the driver's seat at (cx, cy).
+        boarded = False
+        for approach_dx, approach_dy, step_key in (
+            (0, -2, "DOWN"),
+            (0, 2, "UP"),
+            (-2, 0, "RIGHT"),
+        ):
+            bc.client.call_tool(
+                "ccb_zeus_command",
+                {
+                    "action": "teleport_entity",
+                    "target_kind": "actor",
+                    "id": 1,
+                    "dest_x": cx + approach_dx,
+                    "dest_y": cy + approach_dy,
+                    "dest_z": cz,
+                },
+            )
+            for _ in range(4):
+                bc.client.call_tool("ccb_send_keys", {"keys": [step_key], "wait_ms": 5000})
+                st_b = bc.client.call_tool("ccb_status", {})
+                if st_b.get("ui_stack_depth", 1) > 1:
+                    bc.client.call_tool("ccb_send_keys", {"keys": ["y", "ENTER", "ESCAPE"], "wait_ms": 3000})
+                    st_b = bc.client.call_tool("ccb_status", {})
+                pl = st_b.get("player", {})
+                pabs = pl.get("pos_abs", {})
+                if pl.get("in_vehicle") and pabs.get("x") == cx and pabs.get("y") == cy:
+                    boarded = True
+                    break
+            if boarded:
+                break
+        if not boarded:
+            st_fail = bc.client.call_tool("ccb_status", {})
+            raise RuntimeError(
+                f"C_real_drive failed to board humvee controls at ({cx},{cy},{cz}): status={st_fail}"
+            )
 
         # Grab controls ('^' takes control directly on unlocked humvee).
         bc.client.call_tool("ccb_send_keys", {"keys": ["^"], "wait_ms": 5000})
@@ -246,64 +291,87 @@ return string.format("OK:%d,%d,%d", ctrl_pos.x, ctrl_pos.y, ctrl_pos.z)
         if st.get("ui_stack_depth", 1) > 1:
             bc.client.call_tool("ccb_send_keys", {"keys": ["y", "ENTER", "ESCAPE"], "wait_ms": 5000})
 
-        cruise_lua = """
+        def _check_and_set_cruise(pos_xy: dict[str, int]) -> tuple[bool, int]:
+            cruise_lua = f"""
 local ccb = require("ccb")
 local s = ccb.services
-local p = s.world.players({ limit = 1 }).value.items[1].pos_abs
-local loaded = s.vehicles.loaded({ radius = 12 })
+local px, py = {pos_xy['x']}, {pos_xy['y']}
+local loaded = s.vehicles.loaded({{ radius = 16 }})
 if not loaded.ok or not loaded.value then return "NO_LOADED" end
 local items = loaded.value.items or loaded.value
 local best_h = nil
 local best_d = 999999
+local ctrl_h = nil
 for _, item in ipairs(items) do
-    local vp = (item.vehicle and item.vehicle.position) or item.position
     local h = item.handle
-    if vp and h then
-        local d = math.abs(vp.x - p.x) + math.abs(vp.y - p.y)
-        if d < best_d then
-            best_d = d
-            best_h = h
+    if h then
+        local c = s.vehicles.is_player_controlling(h)
+        if c.ok and c.value == true then
+            ctrl_h = h
+            break
+        end
+        local vp = (item.vehicle and item.vehicle.position) or item.position
+        if vp then
+            local d = math.abs(vp.x - px) + math.abs(vp.y - py)
+            if d < best_d then
+                best_d = d
+                best_h = h
+            end
         end
     end
 end
-if not best_h then return "NO_VEH" end
-local parts = s.vehicles.parts(best_h, { offset = 0, limit = 150 })
-if parts.ok and parts.value and parts.value.items then
-    for _, pt in ipairs(parts.value.items) do
-        local pid = tostring(pt.id)
-        if pt.handle and (pt.engine ~= nil or string.find(pid, "headlight")) then
-            pcall(s.vehicles.set_part_enabled, best_h, pt.handle, true)
-        end
-    end
+local h = ctrl_h or best_h
+if not h then return "NO_VEH" end
+s.vehicles.set_cruise_velocity(h, 4500)
+local ctrl = s.vehicles.is_player_controlling(h)
+local info = s.vehicles.get(h)
+local vel = 0
+if info.ok and info.value then
+    local st = info.value.state or info.value
+    local mot = info.value.motion or st
+    vel = tonumber((mot and mot.velocity) or (st and st.velocity) or 0) or 0
 end
-s.vehicles.set_cruise_velocity(best_h, 4500)
-local ctrl = s.vehicles.is_player_controlling(best_h)
-return tostring(ctrl.ok and ctrl.value)
+return string.format("%s,%d", tostring(ctrl.ok and ctrl.value), vel)
 """
-        bc.client.call_tool("ccb_eval_lua", {"code": cruise_lua})
-        bc.client.call_tool("ccb_send_keys", {"keys": ["UP", "."], "wait_ms": 10000})
+            res = bc.client.call_tool("ccb_eval_lua", {"code": cruise_lua})
+            out_s = res.get("output", "").strip().strip('"')
+            if not res.get("ok") or not out_s:
+                raise RuntimeError(f"C_real_drive cruise_lua error: {res}")
+            parts_o = out_s.split(",")
+            is_c = parts_o[0] == "true"
+            v = int(parts_o[1]) if len(parts_o) > 1 and parts_o[1].lstrip("-").isdigit() else 0
+            return is_c, v
+
+        cur_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        init_ctrl, _ = _check_and_set_cruise(cur_pos)
+        if not init_ctrl:
+            raise RuntimeError(f"C_real_drive player did not take vehicle control at {cur_pos}")
+        # Accelerate forward ('UP' increases cruise/throttle when controlling east-facing humvee).
+        bc.client.call_tool("ccb_send_keys", {"keys": ["UP", "UP", ".", "."], "wait_ms": 10000})
 
         turns_start = bc.client.call_tool("ccb_status", {})["turn"]
         cur_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
-        for leg in range(120):
+        for leg in range(180):
             dist = cur_pos["x"] - start_pos["x"]
             if dist >= target_distance:
                 break
-            _clear_drive_corridor(bc.client, cur_pos, dx_ahead=52)
-            chk = bc.client.call_tool("ccb_eval_lua", {"code": cruise_lua})
-            if chk.get("output", "").strip().strip('"') == "true":
+            _clear_drive_corridor(bc.client, cur_pos, dx_ahead=64)
+            is_ctrl, cur_vel = _check_and_set_cruise(cur_pos)
+            max_velocity = max(max_velocity, cur_vel)
+            if is_ctrl:
                 controlling_checks += 1
             else:
                 bc.client.call_tool("ccb_send_keys", {"keys": ["^"], "wait_ms": 3000})
                 st_m = bc.client.call_tool("ccb_status", {})
                 if st_m.get("ui_stack_depth", 1) > 1:
                     bc.client.call_tool("ccb_send_keys", {"keys": ["y", "ENTER", "ESCAPE"], "wait_ms": 3000})
-                bc.client.call_tool("ccb_eval_lua", {"code": cruise_lua})
-            bc.client.call_tool("ccb_send_keys", {"keys": [".", ".", "."], "wait_ms": 15000})
+                _check_and_set_cruise(cur_pos)
+            drive_keys = ["UP", ".", "."] if cur_vel < 2000 else [".", ".", "."]
+            bc.client.call_tool("ccb_send_keys", {"keys": drive_keys, "wait_ms": 15000})
             st = bc.client.call_tool("ccb_status", {})
             if st.get("ui_stack_depth", 1) > 1:
                 bc.client.call_tool("ccb_send_keys", {"keys": ["ESCAPE", "n", "ESCAPE"], "wait_ms": 5000})
-            if leg % 10 == 9:
+            if leg % 15 == 14:
                 bc.client.call_tool("ccb_debug_action", {"action": "quicksave"})
                 quicksaves += 1
             cur_pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
@@ -317,15 +385,22 @@ return tostring(ctrl.ok and ctrl.value)
         end_pos = cur_pos
     finally:
         bc.close()
+    dist_dx = end_pos["x"] - start_pos["x"]
+    assert dist_dx >= min_distance_dx, (
+        f"C_real_drive failed minimum drive distance: distance_dx={dist_dx} < {min_distance_dx} "
+        f"(controlling_checks={controlling_checks}, max_velocity={max_velocity})"
+    )
     rows = analyze_frame_profile.read_frame_csv(csv_path)
     dbg_log = ud / "config/debug.log"
     return {
         "scene": name,
         "csv": str(csv_path),
-        "distance_dx": end_pos["x"] - start_pos["x"],
+        "distance_dx": dist_dx,
         "turns_elapsed": turns_end - turns_start,
         "controlling_checks": controlling_checks,
+        "max_velocity": max_velocity,
         "quicksaves": quicksaves,
+        "sim_thread_summary": _parse_sim_thread_summary(dbg_log),
         "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
         "in_world_summary": common.summarize_in_world(worktree, rows, top_n=10),
         "log": analyze_frame_profile.parse_slow_turn_log(dbg_log) if dbg_log.is_file() else None,

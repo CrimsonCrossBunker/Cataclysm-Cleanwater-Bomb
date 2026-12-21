@@ -14,6 +14,7 @@ struct smooth_camera_frame_info {
     double cam_dx = 0.0;
     double cam_dy = 0.0;
     point pan_px;
+    point motion_pan_px;
 };
 
 struct smooth_zoom_step {
@@ -35,6 +36,9 @@ point compute_smooth_terrain_zoom_center_offset(
     const smooth_zoom_step &step, const point &cur_center_px, const point &final_center_px );
 point advance_smooth_terrain_pan(
     const tripoint_abs_ms &target_abs, int tile_w, int tile_h, bool iso );
+point advance_smooth_terrain_pan_exact(
+    const tripoint_abs_ms &center_abs, double subtile_dx, double subtile_dy,
+    int tile_w, int tile_h, bool iso );
 
 void smooth_overmap_zoom_set_target( int target_scale, bool snap );
 bool smooth_overmap_zoom_initialized();

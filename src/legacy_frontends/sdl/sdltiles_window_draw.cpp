@@ -31,9 +31,9 @@ namespace
 
 thread_local ccb::session::RenderSidebarSnapshot *tls_sidebar_capture_target = nullptr;
 point last_terrain_win_pos = point::zero;
-std::weak_ptr<const ccb::session::RenderSidebarSnapshot> last_rendered_sidebar_snap;
+std::shared_ptr<const ccb::session::RenderSidebarSnapshot> last_rendered_sidebar_snap;
 std::weak_ptr<const ccb::session::RenderMinimapSnapshot> last_rendered_minimap_snap;
-uint64_t last_rendered_sidebar_epoch = 0;
+unsigned last_rendered_sidebar_epoch = 0;
 
 unsigned char map_box_drawing_unicode( int codepoint, unsigned char fallback,
                                        bool &use_draw_ascii_lines_routine );
@@ -126,6 +126,7 @@ void draw_sidebar_snapshot_window_row( Font_Ptr &font_ptr,
 }
 
 void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &sidebar,
+                                    const ccb::session::RenderSidebarSnapshot *prev_sidebar,
                                     const display_buffer_draw_scope &draw_scope,
                                     const bool draw_text, const bool draw_minimap )
 {
@@ -137,8 +138,11 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
     if( scaling_factor > 1 ) {
         RenderSetLogicalSize( renderer, buffer_dims.x, buffer_dims.y );
     }
+    const bool can_diff = prev_sidebar != nullptr &&
+                          prev_sidebar->windows.size() == sidebar.windows.size();
     const bool option_use_ascii = get_option<bool>( "USE_DRAW_ASCII_LINES_ROUTINE" );
-    for( const ccb::session::RenderSidebarWindowSnapshot &win : sidebar.windows ) {
+    for( std::size_t wi = 0; wi < sidebar.windows.size(); ++wi ) {
+        const ccb::session::RenderSidebarWindowSnapshot &win = sidebar.windows[wi];
         if( win.width <= 0 || win.height <= 0 ) {
             continue;
         }
@@ -159,16 +163,36 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
         if( !draw_text ) {
             continue;
         }
+        const ccb::session::RenderSidebarWindowSnapshot *prev_win = nullptr;
+        if( can_diff ) {
+            const ccb::session::RenderSidebarWindowSnapshot &cand = prev_sidebar->windows[wi];
+            if( !cand.is_pixel_minimap && cand.pos_x == win.pos_x && cand.pos_y == win.pos_y &&
+                cand.width == win.width && cand.height == win.height ) {
+                prev_win = &cand;
+            }
+        }
         const point offset( win.pos_x * fontwidth, win.pos_y * fontheight );
         const bool rows_aligned = win.pos_y * font->height == offset.y;
-        curses_text_batch.begin_pass( renderer, !text_atlas_enabled( renderer ) );
+        bool pass_begun = false;
         for( int j = 0; j < win.height; ++j ) {
+            if( prev_win != nullptr &&
+                j < static_cast<int>( win.lines.size() ) &&
+                j < static_cast<int>( prev_win->lines.size() ) &&
+                win.lines[j] == prev_win->lines[j] ) {
+                continue;
+            }
+            if( !pass_begun ) {
+                curses_text_batch.begin_pass( renderer, !text_atlas_enabled( renderer ) );
+                pass_begun = true;
+            }
             draw_sidebar_snapshot_window_row( font, win, offset, buffer_dims, option_use_ascii, j );
             if( !rows_aligned ) {
                 curses_text_batch.flush( renderer );
             }
         }
-        curses_text_batch.flush( renderer );
+        if( pass_begun ) {
+            curses_text_batch.flush( renderer );
+        }
     }
 }
 
@@ -552,15 +576,22 @@ bool render_published_gameplay_frame()
             tilecontext->latest_sidebar_snapshot() ) {
         const std::shared_ptr<const ccb::session::RenderMinimapSnapshot> minimap =
             tilecontext->latest_minimap_snapshot();
-        const bool epoch_match = ( last_rendered_sidebar_epoch == cata_cursesport::curses_render_epoch );
-        const bool draw_text = !epoch_match || last_rendered_sidebar_snap.lock() != sidebar;
+        const unsigned cur_epoch =
+            cata_cursesport::curses_render_epoch.load( std::memory_order_acquire );
+        const bool epoch_match = ( last_rendered_sidebar_epoch == cur_epoch );
+        const bool draw_text = !epoch_match || last_rendered_sidebar_snap != sidebar;
         const bool draw_minimap = !epoch_match || last_rendered_minimap_snap.lock() != minimap ||
                                   tilecontext->has_blinking_minimap();
         if( draw_text || draw_minimap ) {
-            draw_sidebar_snapshot_windows( *sidebar, draw_scope, draw_text, draw_minimap );
+            const ccb::session::RenderSidebarSnapshot *const prev_sidebar =
+                ( epoch_match && last_rendered_sidebar_snap )
+                ? last_rendered_sidebar_snap.get()
+                : nullptr;
+            draw_sidebar_snapshot_windows( *sidebar, prev_sidebar, draw_scope,
+                                           draw_text, draw_minimap );
             last_rendered_sidebar_snap = sidebar;
             last_rendered_minimap_snap = minimap;
-            last_rendered_sidebar_epoch = cata_cursesport::curses_render_epoch;
+            last_rendered_sidebar_epoch = cur_epoch;
         }
     }
     needupdate = true;
@@ -584,7 +615,8 @@ void cata_cursesport::curses_drawwindow( const catacurses::window &w )
         RenderSetLogicalSize( renderer, buffer_dims.x, buffer_dims.y );
     }
     WINDOW *const win = w.get<WINDOW>();
-    const bool force_full = win->last_render_epoch != curses_render_epoch;
+    const unsigned cur_epoch = curses_render_epoch.load( std::memory_order_acquire );
+    const bool force_full = win->last_render_epoch != cur_epoch;
     bool update = false;
     if( g && w == game_windows( *g ).w_terrain && use_tiles ) {
         draw_terrain_tiled_window( win );
@@ -622,7 +654,7 @@ void cata_cursesport::curses_drawwindow( const catacurses::window &w )
     if( renderer_coordinator.should_abort_frame() ) {
         return;
     }
-    win->last_render_epoch = curses_render_epoch;
+    win->last_render_epoch = cur_epoch;
 }
 
 #endif // TILES

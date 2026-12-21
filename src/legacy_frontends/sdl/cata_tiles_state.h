@@ -54,14 +54,51 @@ struct render_viewport_seqlock {
     };
 
     std::atomic<std::uint64_t> seq{ 0 };
-    payload data{};
+    std::atomic<int> dest_x{ 0 };
+    std::atomic<int> dest_y{ 0 };
+    std::atomic<int> width{ 0 };
+    std::atomic<int> height{ 0 };
+    std::atomic<int> tile_w{ 0 };
+    std::atomic<int> tile_h{ 0 };
+    std::atomic<int> draw_scale{ 16 };
+    std::atomic<int> minimap_brightness{ 100 };
+    std::atomic<bool> iso{ false };
+    std::atomic<bool> pixel_minimap_enabled{ false };
+    std::atomic<int> ext_min_x{ 0 };
+    std::atomic<int> ext_min_y{ 0 };
+    std::atomic<int> ext_max_x{ 0 };
+    std::atomic<int> ext_max_y{ 0 };
+    std::atomic<int> zlevel_height{ 0 };
+    std::atomic<int> posx{ 0 };
+    std::atomic<int> posy{ 0 };
+    std::atomic<bool> smooth_lighting_available{ false };
+    std::atomic<bool> has_shadow_tile{ false };
+    std::atomic<bool> valid{ false };
 
     void publish( const payload &next ) noexcept {
         const std::uint64_t s = seq.load( std::memory_order_relaxed );
-        seq.store( s + 1, std::memory_order_relaxed );
-        std::atomic_thread_fence( std::memory_order_release );
-        data = next;
-        std::atomic_thread_fence( std::memory_order_release );
+        seq.store( s + 1, std::memory_order_release );
+        dest_x.store( next.geom.dest_x, std::memory_order_relaxed );
+        dest_y.store( next.geom.dest_y, std::memory_order_relaxed );
+        width.store( next.geom.width, std::memory_order_relaxed );
+        height.store( next.geom.height, std::memory_order_relaxed );
+        tile_w.store( next.geom.tile_w, std::memory_order_relaxed );
+        tile_h.store( next.geom.tile_h, std::memory_order_relaxed );
+        draw_scale.store( next.geom.draw_scale, std::memory_order_relaxed );
+        minimap_brightness.store( next.geom.minimap_brightness, std::memory_order_relaxed );
+        iso.store( next.geom.iso, std::memory_order_relaxed );
+        pixel_minimap_enabled.store( next.geom.pixel_minimap_enabled, std::memory_order_relaxed );
+        ext_min_x.store( next.max_tile_extent.p_min.x, std::memory_order_relaxed );
+        ext_min_y.store( next.max_tile_extent.p_min.y, std::memory_order_relaxed );
+        ext_max_x.store( next.max_tile_extent.p_max.x, std::memory_order_relaxed );
+        ext_max_y.store( next.max_tile_extent.p_max.y, std::memory_order_relaxed );
+        zlevel_height.store( next.zlevel_height, std::memory_order_relaxed );
+        posx.store( next.posx, std::memory_order_relaxed );
+        posy.store( next.posy, std::memory_order_relaxed );
+        smooth_lighting_available.store( next.smooth_lighting_available,
+                                         std::memory_order_relaxed );
+        has_shadow_tile.store( next.has_shadow_tile, std::memory_order_relaxed );
+        valid.store( next.valid, std::memory_order_relaxed );
         seq.store( s + 2, std::memory_order_release );
     }
 
@@ -72,9 +109,29 @@ struct render_viewport_seqlock {
             if( ( s1 & 1ULL ) != 0 ) {
                 continue;
             }
-            copy = data;
-            std::atomic_thread_fence( std::memory_order_acquire );
-            const std::uint64_t s2 = seq.load( std::memory_order_relaxed );
+            copy.geom.dest_x = dest_x.load( std::memory_order_relaxed );
+            copy.geom.dest_y = dest_y.load( std::memory_order_relaxed );
+            copy.geom.width = width.load( std::memory_order_relaxed );
+            copy.geom.height = height.load( std::memory_order_relaxed );
+            copy.geom.tile_w = tile_w.load( std::memory_order_relaxed );
+            copy.geom.tile_h = tile_h.load( std::memory_order_relaxed );
+            copy.geom.draw_scale = draw_scale.load( std::memory_order_relaxed );
+            copy.geom.minimap_brightness = minimap_brightness.load( std::memory_order_relaxed );
+            copy.geom.iso = iso.load( std::memory_order_relaxed );
+            copy.geom.pixel_minimap_enabled = pixel_minimap_enabled.load( std::memory_order_relaxed );
+            copy.max_tile_extent = half_open_rectangle<point>(
+                                       point( ext_min_x.load( std::memory_order_relaxed ),
+                                              ext_min_y.load( std::memory_order_relaxed ) ),
+                                       point( ext_max_x.load( std::memory_order_relaxed ),
+                                              ext_max_y.load( std::memory_order_relaxed ) ) );
+            copy.zlevel_height = zlevel_height.load( std::memory_order_relaxed );
+            copy.posx = posx.load( std::memory_order_relaxed );
+            copy.posy = posy.load( std::memory_order_relaxed );
+            copy.smooth_lighting_available = smooth_lighting_available.load(
+                                                 std::memory_order_relaxed );
+            copy.has_shadow_tile = has_shadow_tile.load( std::memory_order_relaxed );
+            copy.valid = valid.load( std::memory_order_relaxed );
+            const std::uint64_t s2 = seq.load( std::memory_order_acquire );
             if( s1 == s2 ) {
                 return copy;
             }

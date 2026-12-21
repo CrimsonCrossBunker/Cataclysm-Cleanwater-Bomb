@@ -546,6 +546,9 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
                     state().injected_keys.push_back( std::move( ev ) );
                 }
                 state().settle_waiters.push_back( waiter );
+                state().has_ready_settle_waiters.store(
+                    state().injected_keys.empty() && !state().settle_waiters.empty(),
+                    std::memory_order_release );
             }
             return;
         }
@@ -661,6 +664,7 @@ std::string process_rpc_line( const std::string &line )
                 return json_rpc_error( id_json, -32002, "dev_bridge shutting down" );
             }
             state().command_queue.push_back( cmd );
+            state().has_pending_commands.store( true, std::memory_order_release );
             state().queue_cv.notify_all();
         }
 

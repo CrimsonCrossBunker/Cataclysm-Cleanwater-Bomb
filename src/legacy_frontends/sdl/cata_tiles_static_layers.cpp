@@ -13,7 +13,6 @@
 
 #include "avatar.h"
 #include "domains/character/player_session_state.h"
-#include "domains/map/map.h"
 #include "domains/map/map_memory.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/mapdata.h"

@@ -300,6 +300,7 @@ bool execute_zzip_batch_atomic( const queued_task &work,
 }
 
 bool execute_zzip_stack_batch( const queued_task &work,
+                               zzip_rw_context &rw_ctx,
                                const io_test_hooks &hooks,
                                std::string &error_out )
 {
@@ -315,7 +316,8 @@ bool execute_zzip_stack_batch( const queued_task &work,
                     work.target_path.generic_u8string() + "\"";
         return false;
     }
-    std::shared_ptr<zzip_stack> stack = zzip_stack::load( work.target_path, work.dict_path );
+    std::shared_ptr<zzip_stack> stack =
+        zzip_stack::load_with_context( work.target_path, work.dict_path, rw_ctx );
     if( !stack ) {
         error_out = "Failed opening zzip_stack \"" + work.target_path.generic_u8string() + "\"";
         return false;

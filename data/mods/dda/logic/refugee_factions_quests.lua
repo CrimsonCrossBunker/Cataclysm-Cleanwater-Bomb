@@ -624,10 +624,10 @@ hooks.define {
         local chance = math.floor(tonumber(p.chance) or 0)
         local omt = tostring(p.omt)
         if chance < 1 or not H.prob(1, chance)
-           or H.days_since_cataclysm() < (tonumber(p.days_till_spawn) or 0)
-           or H.time_since(H.var_num_opt(actor, "timer_caravan_RandEnc"), 1) < 86400
            or not H.near_om_loc(actor, omt, 30)
-           or H.near_om_loc(actor, omt, 2) then
+           or H.near_om_loc(actor, omt, 2)
+           or H.days_since_cataclysm() < (tonumber(p.days_till_spawn) or 0)
+           or H.time_since(H.var_num_opt(actor, "timer_caravan_RandEnc"), 1) < 86400 then
             return false
         end
         H.run_mapgen_update(H.creature_pos(actor), { tostring(p.map_update) }, omt)

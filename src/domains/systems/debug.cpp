@@ -3,6 +3,7 @@
 // IWYU pragma: no_include <sys/errno.h>
 #include <sys/stat.h>
 // IWYU pragma: no_include <sys/unistd.h>
+#include <atomic>
 #include <cmath>
 #include <ctime>
 #include <iomanip>
@@ -10,6 +11,7 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <unordered_map>
 
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
@@ -18,6 +20,7 @@
 #include "domains/systems/options.h"
 #include "domains/systems/path_info.h"
 #include "domains/systems/translations.h"
+#include "sim/world/opaque_sync.h"
 
 #if !defined(_MSC_VER)
     #include <sys/time.h>
@@ -207,7 +210,10 @@ struct DebugFile {
     cata_path filename;
 };
 
+class SynchronizedDebugStream;
+
 struct DebugLoggerState {
+    ccb::sim::OpaqueRecursiveMutex log_mutex;
 #if (defined(DEBUG) || defined(_DEBUG)) && !defined(NDEBUG)
     int debugLevel = DL_ALL;
     int debugClass = DC_ALL;
@@ -216,18 +222,67 @@ struct DebugLoggerState {
     int debugClass = D_MAIN;
 #endif
     /** Set to true when any error is logged. */
-    bool error_observed = false;
+    std::atomic<bool> error_observed{ false };
     repetition_folder rep_folder;
     DebugFile debug_file;
 #if defined(BACKTRACE)
     // Push the first retrieved value back by a second so it won't match.
     time_t next_backtrace = time( nullptr ) - 1;
 #endif
-    NullStream null_stream;
+    std::unordered_map<std::uint64_t, std::unique_ptr<SynchronizedDebugStream>> thread_streams;
+    std::unordered_map<std::uint64_t, std::unique_ptr<NullStream>> thread_null_streams;
 
     ~DebugLoggerState() {
+        ccb::sim::OpaqueLock lock( log_mutex );
         debug_file.deinit( rep_folder );
     }
+};
+
+class SynchronizedDebugStreambuf final : public std::streambuf
+{
+    public:
+        explicit SynchronizedDebugStreambuf( DebugLoggerState &st ) noexcept : state_( st ) {}
+
+    protected:
+        int_type overflow( int_type ch ) override {
+            if( traits_type::eq_int_type( ch, traits_type::eof() ) ) {
+                return traits_type::not_eof( ch );
+            }
+            ccb::sim::OpaqueLock lock( state_.log_mutex );
+            if( !state_.debug_file.file ) {
+                return traits_type::eof();
+            }
+            return state_.debug_file.file->rdbuf()->sputc( traits_type::to_char_type( ch ) );
+        }
+
+        std::streamsize xsputn( const char *s, std::streamsize n ) override {
+            ccb::sim::OpaqueLock lock( state_.log_mutex );
+            if( !state_.debug_file.file ) {
+                return 0;
+            }
+            return state_.debug_file.file->rdbuf()->sputn( s, n );
+        }
+
+        int sync() override {
+            ccb::sim::OpaqueLock lock( state_.log_mutex );
+            if( !state_.debug_file.file ) {
+                return 0;
+            }
+            return state_.debug_file.file->rdbuf()->pubsync();
+        }
+
+    private:
+        DebugLoggerState &state_;
+};
+
+class SynchronizedDebugStream final : public std::ostream
+{
+    public:
+        explicit SynchronizedDebugStream( DebugLoggerState &st )
+            : std::ostream( &buf_ ), buf_( st ) {}
+
+    private:
+        SynchronizedDebugStreambuf buf_;
 };
 
 static DebugLoggerState &logger_state()
@@ -239,10 +294,32 @@ static DebugLoggerState &logger_state()
     return *ps.logger;
 }
 
+static SynchronizedDebugStream &thread_debug_stream_locked( DebugLoggerState &ls )
+{
+    const std::uint64_t tid = ccb::sim::current_thread_token();
+    std::unique_ptr<SynchronizedDebugStream> &slot = ls.thread_streams[tid];
+    if( !slot ) {
+        slot = std::make_unique<SynchronizedDebugStream>( ls );
+    }
+    return *slot;
+}
+
+static NullStream &thread_null_stream_locked( DebugLoggerState &ls )
+{
+    const std::uint64_t tid = ccb::sim::current_thread_token();
+    std::unique_ptr<NullStream> &slot = ls.thread_null_streams[tid];
+    if( !slot ) {
+        slot = std::make_unique<NullStream>();
+    }
+    return *slot;
+}
+
 bool record_or_fold_debugmsg( const char *filename, const char *line, const char *funcname,
                               const std::string &contextual_text )
 {
-    repetition_folder &rep_folder = logger_state().rep_folder;
+    DebugLoggerState &ls = logger_state();
+    ccb::sim::OpaqueLock lock( ls.log_mutex );
+    repetition_folder &rep_folder = ls.rep_folder;
     if( !rep_folder.test( filename, line, funcname, contextual_text ) ) {
         DebugLog( D_ERROR, D_MAIN ) << filename << ":" << line << " [" << funcname << "] " <<
                                     contextual_text << std::flush;
@@ -255,7 +332,9 @@ bool record_or_fold_debugmsg( const char *filename, const char *line, const char
 
 void refresh_repetition_timer()
 {
-    logger_state().rep_folder.set_time();
+    DebugLoggerState &ls = logger_state();
+    ccb::sim::OpaqueLock lock( ls.log_mutex );
+    ls.rep_folder.set_time();
 }
 
 } // namespace ccb::internal::debug_split
@@ -265,24 +344,30 @@ static void output_repetitions( std::ostream &out,
 
 bool debug_has_error_been_observed()
 {
-    return ccb::internal::debug_split::logger_state().error_observed;
+    return ccb::internal::debug_split::logger_state().error_observed.load(
+               std::memory_order_acquire );
 }
 
 void debug_reset_error_observed()
 {
-    ccb::internal::debug_split::logger_state().error_observed = false;
+    ccb::internal::debug_split::logger_state().error_observed.store(
+        false, std::memory_order_release );
 }
 
 void limitDebugLevel( int level_bitmask )
 {
+    auto &ls = ccb::internal::debug_split::logger_state();
+    ccb::sim::OpaqueLock lock( ls.log_mutex );
     DebugLog( DL_ALL, DC_ALL ) << "Set debug level to: " << level_bitmask;
-    ccb::internal::debug_split::logger_state().debugLevel = level_bitmask;
+    ls.debugLevel = level_bitmask;
 }
 
 void limitDebugClass( int class_bitmask )
 {
+    auto &ls = ccb::internal::debug_split::logger_state();
+    ccb::sim::OpaqueLock lock( ls.log_mutex );
     DebugLog( DL_ALL, DC_ALL ) << "Set debug class to: " << class_bitmask;
-    ccb::internal::debug_split::logger_state().debugClass = class_bitmask;
+    ls.debugClass = class_bitmask;
 }
 
 // Debug only                                                       {{{1
@@ -511,12 +596,15 @@ void setupDebug( DebugOutput output_mode )
         limitDebugClass( cl );
     }
 
-    ccb::internal::debug_split::logger_state().debug_file.init( output_mode, PATH_INFO::debug() );
+    auto &ls = ccb::internal::debug_split::logger_state();
+    ccb::sim::OpaqueLock lock( ls.log_mutex );
+    ls.debug_file.init( output_mode, PATH_INFO::debug() );
 }
 
 void deinitDebug()
 {
     auto &ls = ccb::internal::debug_split::logger_state();
+    ccb::sim::OpaqueLock lock( ls.log_mutex );
     ls.debug_file.deinit( ls.rep_folder );
 }
 
@@ -594,12 +682,14 @@ std::ostream &DebugLog( DebugLevel lev, DebugClass cl )
 {
     auto &ls = ccb::internal::debug_split::logger_state();
     if( lev & D_ERROR ) {
-        ls.error_observed = true;
+        ls.error_observed.store( true, std::memory_order_release );
     }
 
+    ccb::sim::OpaqueLock lock( ls.log_mutex );
     // Error are always logged, they are important,
     // Messages from D_MAIN come from debugmsg and are equally important.
-    if( ( lev & ls.debugLevel && cl & ls.debugClass ) || lev & D_ERROR || cl & D_MAIN ) {
+    if( ( ( lev & ls.debugLevel && cl & ls.debugClass ) || lev & D_ERROR || cl & D_MAIN ) &&
+        ls.debug_file.file ) {
         std::ostream &out = ls.debug_file.get_file();
 
         output_repetitions( out, ls.rep_folder );
@@ -626,9 +716,16 @@ std::ostream &DebugLog( DebugLevel lev, DebugClass cl )
         }
 #endif
 
-        out << std::unitbuf; // flush writes immediately
-        return out;
+        out << std::flush;
+        ccb::internal::debug_split::SynchronizedDebugStream &stream =
+            ccb::internal::debug_split::thread_debug_stream_locked( ls );
+        stream.clear();
+        stream << std::unitbuf;
+        return stream;
     }
 
-    return ls.null_stream;
+    ccb::internal::debug_split::NullStream &null_stream =
+        ccb::internal::debug_split::thread_null_stream_locked( ls );
+    null_stream.clear();
+    return null_stream;
 }

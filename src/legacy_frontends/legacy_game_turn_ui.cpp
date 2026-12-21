@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <optional>
+#include <random>
 #include <string>
 #include <thread>
 #include <utility>
@@ -31,6 +32,8 @@
 #include "session/input_replay.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/level_cache.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "session/multiplayer/mp_client_conn.h"
@@ -53,6 +56,7 @@
 #include "domains/systems/translations.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
 #include "legacy_frontends/turn_timing.h"
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
@@ -365,6 +369,26 @@ static void finalize_client_avatar_loop( ccb::sim::WorldRuntime &rt,
     }
 }
 
+namespace
+{
+void finish_avatar_activity_step( game &g_inst )
+{
+    avatar &u = g_inst.sim_world().u;
+    const activity_id iter_pre_act = u.mind().activity ?
+                                     u.mind().activity.id() : activity_id::NULL_ID();
+    ccb::domains::game::process_avatar_activity( u, g_inst.runtime() );
+    flush_pending_world_ui_requests_to_uistate( g_inst.runtime() );
+    cata_mp::world_session &session = g_inst.multiplayer_session();
+    const std::string &mid_iter_act = cata_mp::get_client_turn_activity( session );
+    const bool mid_iter_orphan = !mid_iter_act.empty() && !u.mind().activity;
+    if( cata_mp::is_client_mode( session ) && ( iter_pre_act || mid_iter_orphan ) &&
+        !u.mind().activity ) {
+        const std::string ended_id = iter_pre_act ? iter_pre_act.str() : mid_iter_act;
+        end_client_activity_turn( g_inst.runtime(), ended_id, true );
+    }
+}
+} // namespace
+
 bool game::do_avatar_action_loop()
 {
     CATA_PROFILE_SCOPE();
@@ -433,19 +457,7 @@ bool game::do_avatar_action_loop()
                 break;
             }
 
-            const activity_id iter_pre_act = sim_world().u.mind().activity ?
-                                             sim_world().u.mind().activity.id() : activity_id::NULL_ID();
-            ccb::domains::game::process_avatar_activity( sim_world().u, runtime() );
-            flush_pending_world_ui_requests_to_uistate( runtime() );
-            cata_mp::world_session &session = multiplayer_session();
-            const std::string &mid_iter_act = cata_mp::get_client_turn_activity( session );
-            const bool mid_iter_orphan =
-                !mid_iter_act.empty() && !sim_world().u.mind().activity;
-            if( cata_mp::is_client_mode( session ) && ( iter_pre_act || mid_iter_orphan ) &&
-                !sim_world().u.mind().activity ) {
-                const std::string ended_id = iter_pre_act ? iter_pre_act.str() : mid_iter_act;
-                end_client_activity_turn( runtime(), ended_id, true );
-            }
+            finish_avatar_activity_step( *this );
         }
         {
             scoped_sim_turn_phase prof_turn( runtime() );
@@ -488,7 +500,8 @@ bool game::do_avatar_action_loop()
     return false;
 }
 
-void game::publish_gameplay_render_snapshot( const bool map_cache_ready )
+void game::publish_gameplay_render_snapshot( const bool map_cache_ready,
+        const bool refresh_sidebar )
 {
 #if defined(TILES)
     if( test_mode || !use_tiles || !tilecontext ) {
@@ -502,14 +515,87 @@ void game::publish_gameplay_render_snapshot( const bool map_cache_ready )
         ccb::domains::maps::build_map_cache( here, ter_view_p.z() );
         here.update_visibility_cache( ter_view_p.z() );
     }
-    auto sidebar = std::make_shared<ccb::session::RenderSidebarSnapshot>();
-    {
+    std::shared_ptr<ccb::session::RenderSidebarSnapshot> sidebar;
+    if( refresh_sidebar ) {
+        sidebar = std::make_shared<ccb::session::RenderSidebarSnapshot>();
         ScopedSidebarCapture cap( *sidebar );
         draw_panels( true );
     }
-    tilecontext->capture_sim_snapshot_async( ter_view_p, std::move( sidebar ) );
+    std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather_snap;
+    if( get_option<bool>( "ANIMATIONS" ) && get_option<bool>( "ANIMATION_RAIN" ) ) {
+        const weather_type_id wid = sim_world().weather.weather_id;
+        const weather_animation_t &winfo = wid->weather_animation;
+        if( winfo.symbol != NULL_UNICODE ) {
+            static thread_local std::shared_ptr<const ccb::session::RenderWeatherSnapshot> s_weather_cache;
+            static thread_local std::chrono::steady_clock::time_point s_weather_last{};
+            static thread_local weather_type_id s_weather_last_id;
+            static thread_local int s_weather_last_z = 0;
+            static thread_local std::mt19937 s_weather_rng( 0x5eed1234u );
+            const auto now = std::chrono::steady_clock::now();
+            const bool due = !s_weather_cache || s_weather_last_id != wid ||
+                             s_weather_last_z != ter_view_p.z() ||
+                             std::chrono::duration_cast<std::chrono::milliseconds>(
+                                 now - s_weather_last ).count() >= 125;
+            if( due ) {
+                auto next_w = std::make_shared<ccb::session::RenderWeatherSnapshot>();
+                next_w->anim_name = wid->tiles_animation;
+                const ccb::sim::prompts::ScreenDims2D tdims =
+                    ccb::sim::prompts::gameplay_terrain_window_dims();
+                const int tw_w = std::max( 1, tdims.width );
+                const int tw_h = std::max( 1, tdims.height );
+                const int total_view = MAX_VIEW_DISTANCE * 2 + 1;
+                point iStart( tw_w > total_view ? ( tw_w - total_view ) / 2 : 0,
+                              tw_h > total_view ? ( tw_h - total_view ) / 2 : 0 );
+                point iEnd( tw_w > total_view ? tw_w - ( tw_w - total_view ) / 2 : tw_w,
+                            tw_h > total_view ? tw_h - ( tw_h - total_view ) / 2 : tw_h );
+                if( fullscreen ) {
+                    iStart = point::zero;
+                    iEnd = point( tw_w, tw_h );
+                }
+                const tripoint_bub_ms pos = u.pos_bub( here );
+                point offset = u.mind().view_offset.xy().raw() +
+                               point( -tw_w / 2 + pos.x(), -tw_h / 2 + pos.y() );
+                if( is_tileset_isometric() ) {
+                    iStart = point::zero;
+                    iEnd = point( MAPSIZE_X, MAPSIZE_Y );
+                    offset = point::zero;
+                }
+                const int drop_count = ( iEnd.x > iStart.x && iEnd.y > iStart.y )
+                                       ? static_cast<int>( iEnd.x * iEnd.y * winfo.factor )
+                                       : 0;
+                const visibility_variables &vcache = here.get_visibility_variables_cache();
+                const auto &vis = here.get_cache_ref( pos.z() ).visibility_cache;
+                creature_tracker &creatures = get_creature_tracker();
+                const auto roll = [&]( int lo, int hi ) {
+                    if( lo > hi ) {
+                        std::swap( lo, hi );
+                    }
+                    return std::uniform_int_distribution<int>( lo, hi )( s_weather_rng );
+                };
+                for( int i = 0; i < drop_count; ++i ) {
+                    const point rpt( roll( iStart.x, iEnd.x - 1 ), roll( iStart.y, iEnd.y - 1 ) );
+                    const point mpt( rpt + offset );
+                    const tripoint_bub_ms mp( mpt.x, mpt.y, pos.z() );
+                    if( here.inbounds( mp ) && here.is_outside( mp ) &&
+                        here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, mp + tripoint::above ) &&
+                        ccb::domains::maps::get_visibility( here, vis[mp.x()][mp.y()], vcache ) ==
+                        visibility_type::CLEAR && !creatures.creature_at( mp, true ) ) {
+                        next_w->vdrops.emplace_back( rpt.x, rpt.y );
+                    }
+                }
+                s_weather_cache = std::move( next_w );
+                s_weather_last = now;
+                s_weather_last_id = wid;
+                s_weather_last_z = ter_view_p.z();
+            }
+            weather_snap = s_weather_cache;
+        }
+    }
+    tilecontext->capture_sim_snapshot_async(
+        ter_view_p, std::move( sidebar ), std::move( weather_snap ) );
 #else
     ( void )map_cache_ready;
+    ( void )refresh_sidebar;
 #endif
 }
 

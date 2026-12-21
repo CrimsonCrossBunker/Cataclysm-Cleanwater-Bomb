@@ -12,7 +12,6 @@
 
 #include "domains/character/character.h"
 #include "domains/combat/explosion_light.h"
-#include "domains/map/map.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/catacharset.h"
 #include "domains/systems/color.h"

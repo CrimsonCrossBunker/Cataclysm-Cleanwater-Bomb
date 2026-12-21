@@ -43,6 +43,16 @@ class SpscEventRing
             return true;
         }
 
+        bool try_pop( T &out ) noexcept( std::is_nothrow_move_assignable_v<T> ) {
+            const std::size_t tail = tail_.load( std::memory_order_relaxed );
+            if( tail == head_.load( std::memory_order_acquire ) ) {
+                return false;
+            }
+            out = std::move( ring_[tail] );
+            tail_.store( ( tail + 1U ) & kMask, std::memory_order_release );
+            return true;
+        }
+
         template<typename Fn>
         std::size_t drain( Fn &&fn ) {
             std::size_t count = 0;

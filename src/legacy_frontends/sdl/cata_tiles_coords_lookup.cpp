@@ -10,7 +10,6 @@
 #include <string>
 
 #include "domains/items/itype.h"
-#include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"

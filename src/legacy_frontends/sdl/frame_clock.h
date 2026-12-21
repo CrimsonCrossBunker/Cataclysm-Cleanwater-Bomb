@@ -66,8 +66,19 @@ class frame_clock_state
         bool in_frame_scope() const noexcept {
             return frame_scope_depth_ > 0;
         }
-        const frame_clock_snapshot &snapshot() const noexcept {
-            return snapshot_;
+        frame_clock_snapshot snapshot() const noexcept {
+            frame_clock_snapshot out = snapshot_;
+            out.sim_step = sim_step_atomic_.load( std::memory_order_acquire );
+            return out;
+        }
+        uint64_t sim_step() const noexcept {
+            return sim_step_atomic_.load( std::memory_order_acquire );
+        }
+        int64_t atomic_frame_period_us() const noexcept {
+            return frame_period_us_atomic_.load( std::memory_order_acquire );
+        }
+        double atomic_display_refresh_hz() const noexcept {
+            return display_refresh_hz_atomic_.load( std::memory_order_acquire );
         }
 
         void advance_sim_step() noexcept;
@@ -95,6 +106,8 @@ class frame_clock_state
 
     private:
         std::atomic<uint64_t> sim_step_atomic_{ 0 };
+        std::atomic<int64_t> frame_period_us_atomic_{ 16667 };
+        std::atomic<double> display_refresh_hz_atomic_{ 60.0 };
         frame_clock_snapshot snapshot_;
         frame_pacing_config config_;
         frame_pacing_target pacing_ = resolve_frame_pacing( config_ );
@@ -120,7 +133,8 @@ struct scoped_frame_tick {
     scoped_frame_tick &operator=( const scoped_frame_tick & ) = delete;
 };
 
-const frame_clock_snapshot &current();
+frame_clock_snapshot current();
+uint64_t current_sim_step() noexcept;
 int64_t now_ms();
 
 void sync_from_options();
@@ -134,6 +148,7 @@ void record_present( int64_t now_us, int64_t present_duration_us = 0 );
 
 int next_frame_wait_ms();
 int64_t target_frame_period_ms();
+double display_refresh_hz() noexcept;
 uint32_t present_interval_ms();
 void advance_sim_step();
 

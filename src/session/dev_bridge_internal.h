@@ -71,7 +71,7 @@ struct bridge_state {
     std::string info_path;
     std::string auth_token;
 
-    std::unique_ptr<asio::io_context> io_ctx;
+    std::shared_ptr<asio::io_context> io_ctx;
     std::unique_ptr<asio::ip::tcp::acceptor> acceptor;
     std::thread io_thread;
 
@@ -80,6 +80,8 @@ struct bridge_state {
     std::deque<std::shared_ptr<queued_command>> command_queue;
     std::deque<input_event> injected_keys;
     std::vector<std::shared_ptr<key_settle_waiter>> settle_waiters;
+    std::atomic<bool> has_pending_commands{ false };
+    std::atomic<bool> has_ready_settle_waiters{ false };
 
     std::mutex error_mutex;
     std::uint64_t next_error_seq = 1;

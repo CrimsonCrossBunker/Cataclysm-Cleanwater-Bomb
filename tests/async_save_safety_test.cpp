@@ -1,5 +1,6 @@
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <csignal>
 #include <cstddef>
 #include <cstdlib>
@@ -7,6 +8,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -558,4 +560,179 @@ TEST_CASE( "overmap_save_cache_parity_and_hash_skip_behavior",
         throw;
     }
     restore_world();
+}
+
+TEST_CASE( "async_save_inflight_stale_failure_never_overwrites_newer_success",
+           "[save][async_save][save_integrity]" )
+{
+    safety_temp_dir tmp( "stale_fail_no_rollback" );
+    const std::filesystem::path target = tmp.path / "state.json";
+    auto writer = ccb::session::make_async_save_writer();
+
+    std::mutex mu;
+    std::condition_variable cv;
+    bool v1_in_flight = false;
+    bool v2_enqueued = false;
+    int attempts = 0;
+
+    ccb::session::set_async_save_failure_injector_for_test(
+    *writer, [&]( const std::filesystem::path & p ) -> std::string {
+        if( p != target ) {
+            return std::string();
+        }
+        std::unique_lock<std::mutex> lk( mu );
+        const int cur = ++attempts;
+        if( cur == 1 ) {
+            v1_in_flight = true;
+            cv.notify_all();
+            cv.wait( lk, [&]() {
+                return v2_enqueued;
+            } );
+        }
+        // Fail all auto-retry attempts of v1 (initial + 2 auto retries = 3 attempts);
+        // succeed on v2 (attempt 4).
+        if( cur <= 3 ) {
+            return "simulated transient disk error on v1";
+        }
+        return std::string();
+    } );
+
+    REQUIRE( writer->enqueue_file_write(
+                 target, std::make_shared<std::string>( "PAYLOAD_V1" ), true ) );
+    {
+        std::unique_lock<std::mutex> lk( mu );
+        cv.wait( lk, [&]() {
+            return v1_in_flight;
+        } );
+    }
+    REQUIRE( writer->enqueue_file_write(
+                 target, std::make_shared<std::string>( "PAYLOAD_V2" ), true ) );
+    {
+        std::scoped_lock<std::mutex> lk( mu );
+        v2_enqueued = true;
+    }
+    cv.notify_all();
+
+    REQUIRE( writer->flush() );
+    CHECK_FALSE( writer->has_failed_entries() );
+    CHECK_FALSE( writer->has_error() );
+    CHECK( read_bytes( target ) == "PAYLOAD_V2" );
+
+    // A second flush must not replay stale failed v1 over committed v2.
+    REQUIRE( writer->flush() );
+    CHECK( read_bytes( target ) == "PAYLOAD_V2" );
+}
+
+TEST_CASE( "async_save_inflight_stale_zzip_failure_never_overwrites_newer_entry",
+           "[save][async_save][save_integrity][zzip]" )
+{
+    safety_temp_dir tmp( "stale_zzip_no_rollback" );
+    const std::filesystem::path zpath = tmp.path / "region.zzip";
+    const std::filesystem::path entry_a = std::filesystem::u8path( "a.map" );
+    const std::filesystem::path entry_b = std::filesystem::u8path( "b.map" );
+    auto writer = ccb::session::make_async_save_writer();
+
+    std::mutex mu;
+    std::condition_variable cv;
+    bool v1_in_flight = false;
+    bool v2_enqueued = false;
+    int attempts = 0;
+
+    ccb::session::set_async_save_failure_injector_for_test(
+    *writer, [&]( const std::filesystem::path & p ) -> std::string {
+        if( p != zpath ) {
+            return std::string();
+        }
+        std::unique_lock<std::mutex> lk( mu );
+        const int cur = ++attempts;
+        if( cur == 1 ) {
+            v1_in_flight = true;
+            cv.notify_all();
+            cv.wait( lk, [&]() {
+                return v2_enqueued;
+            } );
+        }
+        if( cur <= 3 ) {
+            return "simulated transient zzip error on v1";
+        }
+        return std::string();
+    } );
+
+    // Batch 1 updates entry_a (will be superseded) and entry_b (still live, must be retried).
+    REQUIRE( writer->enqueue_zzip_batch( zpath, {}, {
+        { entry_a, std::make_shared<std::string>( "A_V1" ), false, false },
+        { entry_b, std::make_shared<std::string>( "B_V1" ), false, false },
+    }, 1.1 ) );
+    {
+        std::unique_lock<std::mutex> lk( mu );
+        cv.wait( lk, [&]() {
+            return v1_in_flight;
+        } );
+    }
+    // Batch 2 supersedes ONLY entry_a with A_V2 while Batch 1 is in-flight.
+    REQUIRE( writer->enqueue_zzip_batch( zpath, {}, {
+        { entry_a, std::make_shared<std::string>( "A_V2" ), false, false },
+    }, 1.1 ) );
+    {
+        std::scoped_lock<std::mutex> lk( mu );
+        v2_enqueued = true;
+    }
+    cv.notify_all();
+
+    // First flush drains batch 1 (fails, parking ONLY entry_b since entry_a was superseded)
+    // and batch 2 (entry_a=A_V2 succeeds). entry_b is still failed so first flush returns false.
+    REQUIRE_FALSE( writer->flush() );
+    REQUIRE( writer->has_failed_entries() );
+
+    // Second flush retries ONLY the still-current failed entry_b without clobbering A_V2 with A_V1.
+    REQUIRE( writer->flush() );
+    CHECK_FALSE( writer->has_failed_entries() );
+
+    std::optional<zzip> z = zzip::load( zpath );
+    REQUIRE( z.has_value() );
+    const std::vector<std::byte> a_bytes = z->get_file( entry_a );
+    const std::vector<std::byte> b_bytes = z->get_file( entry_b );
+    CHECK( std::string( reinterpret_cast<const char *>( a_bytes.data() ), a_bytes.size() ) == "A_V2" );
+    CHECK( std::string( reinterpret_cast<const char *>( b_bytes.data() ), b_bytes.size() ) == "B_V1" );
+}
+
+TEST_CASE( "async_save_zzip_stack_concurrent_worker_and_reader_isolation",
+           "[save][async_save][zzip]" )
+{
+    safety_temp_dir tmp( "zzip_stack_mt" );
+    auto writer = ccb::session::make_async_save_writer();
+    const std::filesystem::path stack_dir = tmp.path / "mm1_worker";
+    const std::filesystem::path reader_dir = tmp.path / "mm1_reader";
+
+    for( int i = 0; i < 8; ++i ) {
+        std::vector<ds::zzip_entry_op> ops;
+        ops.push_back( { std::filesystem::u8path( std::to_string( i ) + ".mmr" ),
+                         std::make_shared<std::string>( "W" + std::to_string( i ) ), false, false } );
+        REQUIRE( writer->enqueue_zzip_stack_batch( stack_dir, {}, std::move( ops ), 3.0 ) );
+    }
+
+    // Simultaneously exercise zzip_stack::load on another thread without explicit rw_ctx
+    // to verify thread_local ZSTD context cache isolation under TSan.
+    std::thread reader_thread( [&]() {
+        std::shared_ptr<zzip_stack> st = zzip_stack::load( reader_dir );
+        REQUIRE( st != nullptr );
+        for( int i = 0; i < 8; ++i ) {
+            const std::filesystem::path key = std::filesystem::u8path( "r" + std::to_string( i ) + ".mmr" );
+            REQUIRE( st->add_file( key, "R" + std::to_string( i ) ) );
+            const std::vector<std::byte> got = st->get_file( key );
+            REQUIRE( std::string( reinterpret_cast<const char *>( got.data() ), got.size() ) ==
+                     "R" + std::to_string( i ) );
+        }
+    } );
+    REQUIRE( writer->flush() );
+    reader_thread.join();
+
+    std::shared_ptr<zzip_stack> check_st = zzip_stack::load( stack_dir );
+    REQUIRE( check_st != nullptr );
+    for( int i = 0; i < 8; ++i ) {
+        const std::vector<std::byte> got =
+            check_st->get_file( std::filesystem::u8path( std::to_string( i ) + ".mmr" ) );
+        CHECK( std::string( reinterpret_cast<const char *>( got.data() ), got.size() ) ==
+               "W" + std::to_string( i ) );
+    }
 }

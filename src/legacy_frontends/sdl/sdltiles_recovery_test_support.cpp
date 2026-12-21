@@ -197,7 +197,8 @@ bool renderer_recovery_test_support::setup_renderer( const std::string &driver )
     test_fixture_saved = {
         TERMINAL_WIDTH, TERMINAL_HEIGHT, fontwidth, fontheight, scaling_factor,
         WindowWidth, WindowHeight, DrawableWidth, DrawableHeight, pixel_format, direct3d_mode,
-        needupdate, recovery_redraw_pending, cata_cursesport::curses_render_epoch
+        needupdate, recovery_redraw_pending,
+        cata_cursesport::curses_render_epoch.load( std::memory_order_acquire )
     };
     recovery_redraw_pending = false;
 
@@ -301,7 +302,8 @@ void renderer_recovery_test_support::teardown_software_renderer()
     recovery_redraw_pending = test_fixture_saved.recovery_redraw_pending;
     test_drawable_override_w = -1;
     test_drawable_override_h = -1;
-    cata_cursesport::curses_render_epoch = test_fixture_saved.curses_render_epoch;
+    cata_cursesport::curses_render_epoch.store(
+        test_fixture_saved.curses_render_epoch, std::memory_order_release );
 
     if( test_fixture_acquired_video ) {
         SDL_QuitSubSystem( SDL_INIT_VIDEO );

@@ -35,7 +35,7 @@
 
 catacurses::window catacurses::stdscr;
 std::array<cata_cursesport::pairs, 100> cata_cursesport::colorpairs;   //storage for pair'ed colored
-unsigned cata_cursesport::curses_render_epoch = 0;
+std::atomic<unsigned> cata_cursesport::curses_render_epoch{ 0 };
 
 namespace
 {
@@ -54,7 +54,7 @@ void cata_cursesport::set_capturing_sidebar_snapshot( const bool active ) noexce
 
 void cata_cursesport::bump_curses_render_epoch()
 {
-    ++curses_render_epoch;
+    const unsigned new_epoch = curses_render_epoch.fetch_add( 1, std::memory_order_acq_rel ) + 1;
     // stdscr is refreshed unconditionally before every SDL input wait.  If it
     // has no real changes, replaying its full (normally black) backing cells
     // after an epoch change would erase a game/map window that was already
@@ -63,7 +63,7 @@ void cata_cursesport::bump_curses_render_epoch()
     if( catacurses::stdscr ) {
         WINDOW *const screen = catacurses::stdscr.get<WINDOW>();
         if( screen != nullptr && !screen->draw ) {
-            screen->last_render_epoch = curses_render_epoch;
+            screen->last_render_epoch = new_epoch;
         }
     }
 }
@@ -210,7 +210,8 @@ void catacurses::wnoutrefresh( const window &win_ )
     // its text was not touched, so a renderer rebuild re-emits every window.
     if( win != nullptr && ( win->draw
                             || cata_cursesport::is_capturing_sidebar_snapshot()
-                            || win->last_render_epoch != cata_cursesport::curses_render_epoch ) ) {
+                            || win->last_render_epoch !=
+                            cata_cursesport::curses_render_epoch.load( std::memory_order_acquire ) ) ) {
         cata_cursesport::curses_drawwindow( win_ );
     }
 }

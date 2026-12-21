@@ -59,19 +59,26 @@ struct smooth_pan_channel {
         last_frame = {};
     }
 
-    point advance( const double target_x, const double target_y, const int target_z,
+    point advance( const double center_x, const double center_y, const int target_z,
                    const double snap_dist_tiles, const int tile_w, const int tile_h,
-                   const bool iso ) {
+                   const bool iso, const double subtile_dx = 0.0, const double subtile_dy = 0.0 ) {
         const int64_t now_ms = now_steady_ms();
+        const double target_x = center_x + subtile_dx;
+        const double target_y = center_y + subtile_dy;
+        const auto project_px = [tile_w, tile_h, iso]( const double dx, const double dy ) {
+            const double px = iso ? ( dx + dy ) * tile_w * 0.5 : dx * tile_w;
+            const double py = iso ? ( dy - dx ) * tile_w * 0.25 : dy * tile_h;
+            return std::pair<double, double>{ px, py };
+        };
         if( test_mode || !get_option<bool>( "ANIMATIONS" ) ||
             !get_option<bool>( "SMOOTH_CAMERA" ) || tile_w <= 0 || tile_h <= 0 ) {
-            cur_x = target_x;
-            cur_y = target_y;
+            cur_x = center_x;
+            cur_y = center_y;
             last_z = target_z;
             initialized = true;
             active = false;
             last_ms.reset();
-            last_frame = { now_ms, 0, false, 0.0, 0.0, point::zero };
+            last_frame = { now_ms, 0, false, 0.0, 0.0, point::zero, point::zero };
             return point::zero;
         }
         const double raw_dx = target_x - cur_x;
@@ -85,8 +92,11 @@ struct smooth_pan_channel {
             initialized = true;
             active = false;
             last_ms.reset();
-            last_frame = { now_ms, 0, false, 0.0, 0.0, point::zero };
-            return point::zero;
+            const auto [spx, spy] = project_px( center_x - cur_x, center_y - cur_y );
+            const point steady_pan( static_cast<int>( std::lround( spx ) ),
+                                    static_cast<int>( std::lround( spy ) ) );
+            last_frame = { now_ms, 0, false, 0.0, 0.0, steady_pan, point::zero };
+            return steady_pan;
         }
         int64_t measured_now = now_ms;
         const int64_t dt_ms = next_capped_dt_ms( last_ms, measured_now );
@@ -95,23 +105,28 @@ struct smooth_pan_channel {
         cur_x += ( target_x - cur_x ) * alpha;
         cur_y += ( target_y - cur_y ) * alpha;
 
-        const double dx = target_x - cur_x;
-        const double dy = target_y - cur_y;
-        const double px = iso ? ( dx + dy ) * tile_w * 0.5 : dx * tile_w;
-        const double py = iso ? ( dy - dx ) * tile_w * 0.25 : dy * tile_h;
-        if( std::abs( px ) < 0.45 && std::abs( py ) < 0.45 ) {
+        const double motion_dx = target_x - cur_x;
+        const double motion_dy = target_y - cur_y;
+        const auto [mpx, mpy] = project_px( motion_dx, motion_dy );
+        if( std::abs( mpx ) < 0.45 && std::abs( mpy ) < 0.45 ) {
             cur_x = target_x;
             cur_y = target_y;
             active = false;
             last_ms.reset();
-            last_frame = { measured_now, dt_ms, false, 0.0, 0.0, point::zero };
-            return point::zero;
+            const auto [spx, spy] = project_px( center_x - cur_x, center_y - cur_y );
+            const point steady_pan( static_cast<int>( std::lround( spx ) ),
+                                    static_cast<int>( std::lround( spy ) ) );
+            last_frame = { measured_now, dt_ms, false, 0.0, 0.0, steady_pan, point::zero };
+            return steady_pan;
         }
         active = true;
-        const point rounded( static_cast<int>( std::lround( px ) ),
-                             static_cast<int>( std::lround( py ) ) );
-        last_frame = { measured_now, dt_ms, true, dx, dy, rounded };
-        return rounded;
+        const auto [tpx, tpy] = project_px( center_x - cur_x, center_y - cur_y );
+        const point total_pan( static_cast<int>( std::lround( tpx ) ),
+                               static_cast<int>( std::lround( tpy ) ) );
+        const point motion_pan( static_cast<int>( std::lround( mpx ) ),
+                                static_cast<int>( std::lround( mpy ) ) );
+        last_frame = { measured_now, dt_ms, true, motion_dx, motion_dy, total_pan, motion_pan };
+        return total_pan;
     }
 };
 
@@ -298,6 +313,15 @@ point advance_smooth_terrain_pan(
     return g_terrain_pan.advance(
                static_cast<double>( target_abs.x() ), static_cast<double>( target_abs.y() ),
                target_abs.z(), 16.0, tile_w, tile_h, iso );
+}
+
+point advance_smooth_terrain_pan_exact(
+    const tripoint_abs_ms &center_abs, const double subtile_dx, const double subtile_dy,
+    const int tile_w, const int tile_h, const bool iso )
+{
+    return g_terrain_pan.advance(
+               static_cast<double>( center_abs.x() ), static_cast<double>( center_abs.y() ),
+               center_abs.z(), 16.0, tile_w, tile_h, iso, subtile_dx, subtile_dy );
 }
 
 void smooth_overmap_zoom_set_target( const int target_scale, const bool snap )

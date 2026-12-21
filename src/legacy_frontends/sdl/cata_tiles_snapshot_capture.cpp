@@ -241,7 +241,8 @@ std::map<tripoint_bub_ms, int> display_npc_attack_potential()
 
 void cata_tiles::capture_sim_snapshot_async(
     const tripoint_bub_ms &center,
-    std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar )
+    std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar,
+    std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather )
 {
     const render_viewport_seqlock::payload vp = viewport_geom_.load();
     if( !vp.valid || vp.geom.width <= 0 || vp.geom.height <= 0 ||
@@ -250,14 +251,57 @@ void cata_tiles::capture_sim_snapshot_async(
     }
     capture_sim_snapshot( point( vp.geom.dest_x, vp.geom.dest_y ), center,
                           vp.geom.width, vp.geom.height, point::zero,
-                          std::move( sidebar ), vp.geom.pixel_minimap_enabled );
+                          std::move( sidebar ), vp.geom.pixel_minimap_enabled,
+                          std::move( weather ) );
 }
+
+namespace
+{
+half_open_rectangle<point> compute_capture_light_area(
+    const half_open_rectangle<point> &light_fill_area )
+{
+    const bool smooth_cam_pad = !test_mode && get_option<bool>( "ANIMATIONS" ) &&
+                                ( get_option<bool>( "SMOOTH_CAMERA" ) ||
+                                  get_option<bool>( "SMOOTH_ZOOM" ) ||
+                                  get_option<bool>( "SMOOTH_ENTITIES" ) );
+    if( !smooth_cam_pad ) {
+        return light_fill_area;
+    }
+    constexpr int pan_pad = 4;
+    return half_open_rectangle<point>(
+               point( std::max( 0, light_fill_area.p_min.x - pan_pad ),
+                      std::max( 0, light_fill_area.p_min.y - pan_pad ) ),
+               point( std::min( MAPSIZE_X, light_fill_area.p_max.x + pan_pad ),
+                      std::min( MAPSIZE_Y, light_fill_area.p_max.y + pan_pad ) ) );
+}
+
+template<typename ProjT>
+ProjT build_capture_viewport_proj(
+    const point &dest, const tripoint_bub_ms &center, const point &base_counts,
+    const point &op_shift, const int eff_tw, const int eff_th, const bool iso,
+    const int eff_posx, const int eff_posy, const int eff_zlevel_h,
+    const half_open_rectangle<point> &eff_max_ext )
+{
+    ProjT proj;
+    proj.o = iso ? center.xy().raw() : center.xy().raw() - point( eff_posx, eff_posy );
+    proj.op = dest + op_shift;
+    proj.tile_width = eff_tw;
+    proj.tile_height = eff_th;
+    proj.screentile_width = base_counts.x;
+    proj.screentile_height = base_counts.y;
+    proj.zlevel_height = eff_zlevel_h;
+    proj.iso = iso;
+    proj.max_tile_extent = eff_max_ext;
+    return proj;
+}
+} // namespace
 
 void cata_tiles::capture_sim_snapshot(
     const point &dest, const tripoint_bub_ms &center, const int width, const int height,
     const point &op_shift,
     std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar,
-    const bool capture_minimap )
+    const bool capture_minimap,
+    std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather )
 {
     if( !g || !tileset_ptr ) {
         return;
@@ -269,26 +313,16 @@ void cata_tiles::capture_sim_snapshot(
         return;
     }
     const bool iso = vp.valid ? vp.geom.iso : is_isometric();
-    const int eff_posx = vp.valid ? vp.posx : POSX;
-    const int eff_posy = vp.valid ? vp.posy : POSY;
     const int eff_scale = vp.valid ? vp.geom.draw_scale : current_draw_scale_;
     const int eff_mm_brightness = vp.valid ? vp.geom.minimap_brightness : minimap->brightness();
-    const bool smooth_avail = vp.valid ? vp.smooth_lighting_available
-                              : ( get_shared_variant_pass() != nullptr &&
-                                  get_shared_variant_pass()->available() );
-
-    sim_viewport_proj proj;
-    proj.o = iso ? center.xy().raw() : center.xy().raw() - point( eff_posx, eff_posy );
-    proj.op = dest + op_shift;
-    proj.tile_width = eff_tw;
-    proj.tile_height = eff_th;
-    const point s = get_window_base_tile_counts( point( width, height ), point( eff_tw, eff_th ), iso );
-    proj.screentile_width = s.x;
-    proj.screentile_height = s.y;
-    proj.zlevel_height = vp.valid ? vp.zlevel_height : zlevel_height;
-    proj.iso = iso;
-    proj.max_tile_extent = vp.valid ? vp.max_tile_extent : max_tile_extent;
-
+    const bool smooth_avail = vp.valid ? vp.smooth_lighting_available :
+                              ( get_shared_variant_pass() != nullptr && get_shared_variant_pass()->available() );
+    const point base_cnt = get_window_base_tile_counts( point( width, height ), point( eff_tw, eff_th ), iso );
+    const sim_viewport_proj proj = build_capture_viewport_proj<sim_viewport_proj>(
+                                       dest, center, base_cnt, op_shift, eff_tw, eff_th, iso,
+                                       vp.valid ? vp.posx : POSX, vp.valid ? vp.posy : POSY,
+                                       vp.valid ? vp.zlevel_height : zlevel_height,
+                                       vp.valid ? vp.max_tile_extent : max_tile_extent );
     map &here = get_map();
     avatar &you = get_avatar();
     const visibility_variables &cache = here.get_visibility_variables_cache();
@@ -299,14 +333,12 @@ void cata_tiles::capture_sim_snapshot(
     const int draw_min_z = std::max( you_pos.z() - ccb::domains::maps::observer_z_range( here, you ),
                                      here.min_z() );
     const bool underwater_view = you.is_underwater();
-
     std::vector<half_open_rectangle<point>> z_any_tile_range;
     point screen_min = min_visible;
     point screen_max = max_visible;
     setup_draw_viewport_and_memory( here, you, proj, center, width, height, z_any_tile_range,
                                     min_visible, max_visible, screen_min, screen_max,
                                     underwater_view, op_shift );
-
     std::map<tripoint_bub_ms, int> npc_attack_rating_map;
     int max_npc_effectiveness = 0;
     collect_npc_attack_ratings( npc_attack_rating_map, max_npc_effectiveness );
@@ -317,39 +349,19 @@ void cata_tiles::capture_sim_snapshot(
         draw_cache_state_.dirty = true;
     }
     if( draw_cache_state_.dirty ) {
-        const visibility_type offscreen_type = cache.u_is_boomered ?
-                                               visibility_type::BOOMER_DARK : visibility_type::HIDDEN;
+        const visibility_type offscreen_type = cache.u_is_boomered ? visibility_type::BOOMER_DARK :
+                                               visibility_type::HIDDEN;
         rebuild_draw_cache_grid( here, you, proj, cache, center, width, height, draw_min_z,
                                  min_visible, max_visible, top_any_tile_range, underwater_view,
                                  offscreen_type, npc_attack_rating_map, max_npc_effectiveness );
-        overlay_strings_shared_ = overlay_strings_cache_.empty()
-                                  ? nullptr
-                                  : std::make_shared<const std::multimap<point, formatted_text>>(
-                                        overlay_strings_cache_ );
-        color_blocks_shared_ = color_blocks_cache_.second.empty()
-                               ? nullptr
-                               : std::make_shared<const color_block_overlay_container>(
-                                     color_blocks_cache_ );
+        overlay_strings_shared_ = overlay_strings_cache_.empty() ? nullptr :
+                                  std::make_shared<const std::multimap<point, formatted_text>>( overlay_strings_cache_ );
+        color_blocks_shared_ = color_blocks_cache_.second.empty() ? nullptr :
+                               std::make_shared<const color_block_overlay_container>( color_blocks_cache_ );
     }
-
     const half_open_rectangle<point> light_fill_area = smooth_lighting::lightmap_fill_area(
             min_visible, max_visible, screen_min, screen_max );
-    half_open_rectangle<point> capture_light_area = light_fill_area;
-    const bool smooth_cam_pad = !test_mode && get_option<bool>( "ANIMATIONS" ) &&
-                                ( get_option<bool>( "SMOOTH_CAMERA" ) ||
-                                  get_option<bool>( "SMOOTH_ZOOM" ) ||
-                                  get_option<bool>( "SMOOTH_ENTITIES" ) );
-    if( smooth_cam_pad ) {
-        constexpr int pan_pad = 4;
-        capture_light_area = half_open_rectangle<point>(
-                                 point( std::max( 0, capture_light_area.p_min.x - pan_pad ),
-                                        std::max( 0, capture_light_area.p_min.y - pan_pad ) ),
-                                 point( std::min( MAPSIZE_X, capture_light_area.p_max.x + pan_pad ),
-                                        std::min( MAPSIZE_Y, capture_light_area.p_max.y + pan_pad ) ) );
-    }
-
     const std::string &lighting_mode = get_option<std::string>( "LIGHTING_MODE" );
-    const bool smooth_req = lighting_mode != "classic" && smooth_avail;
     render_snapshot_capture_request cap_req;
     cap_req.center = center;
     cap_req.draw_min_z = draw_min_z;
@@ -368,12 +380,12 @@ void cata_tiles::capture_sim_snapshot(
     cap_req.captured_iso = iso;
     cap_req.z_any_tile_range = std::move( z_any_tile_range );
     cap_req.light_display_area = light_fill_area;
-    cap_req.light_fill_area = capture_light_area;
-    cap_req.smooth_lighting_requested = smooth_req;
+    cap_req.light_fill_area = compute_capture_light_area( light_fill_area );
+    cap_req.smooth_lighting_requested = lighting_mode != "classic" && smooth_avail;
     cap_req.smooth_filtered = lighting_mode == "smooth_filtered";
     cap_req.tint_overlay_enabled = !tint_overlay_disabled();
-    cap_req.do_draw_shadow = vp.valid ? vp.has_shadow_tile
-                             : ( tileset_ptr->find_tile_type( "shadow" ) != nullptr );
+    cap_req.do_draw_shadow = vp.valid ? vp.has_shadow_tile :
+                             ( tileset_ptr->find_tile_type( "shadow" ) != nullptr );
     cap_req.line_active = do_draw_line && is_target_line;
     cap_req.line_pos = line_pos;
     cap_req.capture_minimap = capture_minimap;
@@ -382,6 +394,7 @@ void cata_tiles::capture_sim_snapshot(
     cap_req.upper_wall_points = upper_wall_points_shared_;
     cap_req.overlay_strings = overlay_strings_shared_;
     cap_req.color_blocks = color_blocks_shared_;
+    cap_req.weather_overlay = std::move( weather );
     if( sidebar ) {
         last_sidebar_snapshot_ = std::move( sidebar );
     }
@@ -394,10 +407,8 @@ void cata_tiles::capture_sim_snapshot(
     cap_req.item_override = snapshot_non_empty_map( item_override );
     cap_req.vpart_override = snapshot_non_empty_map( vpart_override );
     cap_req.monster_override = snapshot_non_empty_map( monster_override );
-
     capture_and_publish_render_world_snapshot( *snapshot_producer_, here, you,
                                                draw_points_cache_, cap_req );
-
     void_radiation_override();
     void_terrain_override();
     void_furniture_override();

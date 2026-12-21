@@ -312,7 +312,7 @@ class zzip
         std::unique_ptr<context> ctx_;
 
         static std::optional<zzip> load_internal( std::shared_ptr<mmap_file> file,
-                std::filesystem::path const &dictionary_path, context_cache &cache );
+                std::filesystem::path const &dictionary_path, context_cache *cache );
 };
 
 /**

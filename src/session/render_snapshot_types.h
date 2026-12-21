@@ -79,6 +79,8 @@ struct RenderFrameHeader {
     int captured_tile_w = 0;
     int captured_tile_h = 0;
     bool captured_iso = false;
+    double camera_subtile_dx = 0.0;
+    double camera_subtile_dy = 0.0;
 
     tripoint_abs_ms abs_pos( const tripoint_bub_ms &p ) const noexcept {
         return tripoint_abs_ms( abs_ms_origin.x() + p.x(), abs_ms_origin.y() + p.y(), p.z() );
@@ -124,7 +126,12 @@ struct RenderVehicleEntry {
     std::uint64_t stable_id = 0;
     tripoint_abs_ms abs_pos;
     tripoint_abs_ms prev_abs_pos;
+    double exact_x = 0.0;
+    double exact_y = 0.0;
+    double prev_exact_x = 0.0;
+    double prev_exact_y = 0.0;
     bool is_player_vehicle = false;
+    bool is_subtile = false;
 };
 
 struct RenderMinimapTile {
@@ -153,10 +160,29 @@ struct RenderSidebarCell {
     std::string ch;
     std::uint8_t fg = 0;
     std::uint8_t bg = 0;
+
+    bool operator==( const RenderSidebarCell &rhs ) const noexcept {
+        return fg == rhs.fg && bg == rhs.bg && ch == rhs.ch;
+    }
+    bool operator!=( const RenderSidebarCell &rhs ) const noexcept {
+        return !( *this == rhs );
+    }
 };
 
 struct RenderSidebarLine {
     std::vector<RenderSidebarCell> cells;
+
+    bool operator==( const RenderSidebarLine &rhs ) const noexcept {
+        return cells == rhs.cells;
+    }
+    bool operator!=( const RenderSidebarLine &rhs ) const noexcept {
+        return !( *this == rhs );
+    }
+};
+
+struct RenderWeatherSnapshot {
+    std::string anim_name;
+    std::vector<std::pair<int, int>> vdrops;
 };
 
 struct RenderSidebarWindowSnapshot {

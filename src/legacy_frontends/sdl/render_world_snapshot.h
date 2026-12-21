@@ -130,6 +130,7 @@ struct render_world_snapshot {
     std::unordered_map<tripoint_bub_ms, render_tile_override_views> override_views;
     std::shared_ptr<const std::unordered_map<tripoint_bub_ms, memorized_tile>> memory_tiles;
     std::vector<tripoint_bub_ms> footstep_markers;
+    std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather_overlay;
     std::shared_ptr<const ccb::session::RenderMinimapSnapshot> minimap;
     std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar;
     render_hud_summary hud;
@@ -238,6 +239,7 @@ struct render_snapshot_capture_request {
     std::shared_ptr<const draw_points_cache_t> upper_wall_points;
     std::shared_ptr<const std::multimap<point, formatted_text>> overlay_strings;
     std::shared_ptr<const color_block_overlay_container> color_blocks;
+    std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather_overlay;
     std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar;
     std::shared_ptr<const std::map<tripoint_bub_ms, ter_id>> terrain_override;
     std::shared_ptr<const std::map<tripoint_bub_ms, furn_id>> furniture_override;
@@ -256,6 +258,7 @@ struct render_world_snapshot_producer {
     ccb::session::TripleBufferChannel<render_world_snapshot> channel;
     ccb::session::SpscEventRing<ccb::session::RenderVfxEvent, 256> vfx_ring;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> prev_creature_abs;
+    std::unordered_map<std::uint64_t, std::pair<double, double>> prev_vehicle_exact;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> prev_vehicle_abs;
     std::array<smooth_lighting::layer_inputs, OVERMAP_LAYERS> cached_light_inputs;
     std::array<std::optional<smooth_lighting::lightmap_fill_settings>, OVERMAP_LAYERS>

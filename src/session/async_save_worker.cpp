@@ -154,7 +154,7 @@ bool async_save_writer_impl::execute_queued_task( const queued_task &work,
             return delete_raw_file( work.target_path, hooks, error_msg );
         }
         if( work.kind == queued_task::kind_t::zzip_stack_batch ) {
-            return execute_zzip_stack_batch( work, hooks, error_msg );
+            return execute_zzip_stack_batch( work, rw_ctx, hooks, error_msg );
         }
         return execute_zzip_batch_atomic( work, rw_ctx, hooks, error_msg );
     } catch( const std::exception &err ) {
@@ -163,6 +163,85 @@ bool async_save_writer_impl::execute_queued_task( const queued_task &work,
         error_msg = "Unknown exception while executing async save batch";
     }
     return false;
+}
+
+void async_save_writer_impl::record_succeeded_batch_locked(
+    const std::string &pkey,
+    const std::vector<std::pair<std::string, std::uint64_t>> &batch_gens )
+{
+    ++completed_batches_;
+    const auto pend_it = pending_entries_.find( pkey );
+    auto fail_it = failed_entries_.find( pkey );
+    for( const auto &[ekey, expected_gen] : batch_gens ) {
+        if( pend_it != pending_entries_.end() ) {
+            const auto eit = pend_it->second.find( ekey );
+            if( eit != pend_it->second.end() && eit->second.generation == expected_gen ) {
+                pend_it->second.erase( eit );
+            }
+        }
+        if( fail_it != failed_entries_.end() ) {
+            fail_it->second.erase( ekey );
+        }
+        // Clear any stale parked retry entry so a subsequent flush() cannot
+        // overwrite this newer successful write with an older failed payload.
+        supersede_failed_entry_locked( pkey, ekey );
+    }
+    if( pend_it != pending_entries_.end() && pend_it->second.empty() ) {
+        pending_entries_.erase( pend_it );
+    }
+    if( fail_it != failed_entries_.end() && fail_it->second.empty() ) {
+        failed_entries_.erase( fail_it );
+        path_errors_.erase( pkey );
+    }
+    if( failed_entries_.empty() && path_errors_.empty() ) {
+        unacked_failure_ = false;
+    }
+}
+
+void async_save_writer_impl::record_failed_batch_locked(
+    queued_task &work, const std::string &pkey,
+    const std::vector<std::pair<std::string, std::uint64_t>> &batch_gens,
+    const std::string &error_msg )
+{
+    ++failed_ops_;
+    const auto pend_it = pending_entries_.find( pkey );
+    if( pend_it == pending_entries_.end() ) {
+        return;
+    }
+    std::unordered_set<std::string> current_failed_keys;
+    for( const auto &[ekey, expected_gen] : batch_gens ) {
+        const auto eit = pend_it->second.find( ekey );
+        if( eit != pend_it->second.end() && eit->second.generation == expected_gen ) {
+            eit->second.failed = true;
+            current_failed_keys.insert( ekey );
+        }
+    }
+    if( current_failed_keys.empty() ) {
+        return;
+    }
+    last_error_ = error_msg;
+    error_latched_ = true;
+    unacked_failure_ = true;
+    path_errors_[pkey] = error_msg;
+    auto &fset = failed_entries_[pkey];
+    for( const std::string &ekey : current_failed_keys ) {
+        fset.insert( ekey );
+    }
+    if( is_archive_batch_kind( work.kind ) ) {
+        // Drop superseded ops before parking so flush() only retries
+        // entries that are still the latest generation.
+        std::vector<zzip_queued_entry> live_ops;
+        live_ops.reserve( current_failed_keys.size() );
+        work.zzip_entry_index.clear();
+        for( zzip_queued_entry &op : work.zzip_ops ) {
+            if( current_failed_keys.count( op.entry_key ) > 0 ) {
+                work.zzip_entry_index.emplace( op.entry_key, live_ops.size() );
+                live_ops.push_back( std::move( op ) );
+            }
+        }
+        work.zzip_ops = std::move( live_ops );
+    }
+    park_failed_task_locked( std::move( work ) );
 }
 
 void async_save_writer_impl::complete_task_and_notify(
@@ -179,31 +258,7 @@ void async_save_writer_impl::complete_task_and_notify(
             std::scoped_lock<std::mutex> lock( mutex_ );
             pending_bytes_ -= std::min( pending_bytes_, work_bytes );
             if( ok ) {
-                ++completed_batches_;
-                const auto pend_it = pending_entries_.find( pkey );
-                auto fail_it = failed_entries_.find( pkey );
-                for( const auto &[ekey, expected_gen] : batch_gens ) {
-                    if( pend_it != pending_entries_.end() ) {
-                        const auto eit = pend_it->second.find( ekey );
-                        if( eit != pend_it->second.end() &&
-                            eit->second.generation == expected_gen ) {
-                            pend_it->second.erase( eit );
-                        }
-                    }
-                    if( fail_it != failed_entries_.end() ) {
-                        fail_it->second.erase( ekey );
-                    }
-                }
-                if( pend_it != pending_entries_.end() && pend_it->second.empty() ) {
-                    pending_entries_.erase( pend_it );
-                }
-                if( fail_it != failed_entries_.end() && fail_it->second.empty() ) {
-                    failed_entries_.erase( fail_it );
-                    path_errors_.erase( pkey );
-                }
-                if( failed_entries_.empty() && path_errors_.empty() ) {
-                    unacked_failure_ = false;
-                }
+                record_succeeded_batch_locked( pkey, batch_gens );
             } else if( !stopping_ && work.retry_count < kMaxAutoRetries ) {
                 will_retry = true;
                 retry_attempt = ++work.retry_count;
@@ -211,24 +266,7 @@ void async_save_writer_impl::complete_task_and_notify(
                 queue_.push_front( std::move( work ) );
                 ++path_states_[pkey].queued;
             } else {
-                ++failed_ops_;
-                last_error_ = error_msg;
-                error_latched_ = true;
-                unacked_failure_ = true;
-                path_errors_[pkey] = error_msg;
-                const auto pend_it = pending_entries_.find( pkey );
-                auto &fset = failed_entries_[pkey];
-                for( const auto &[ekey, expected_gen] : batch_gens ) {
-                    if( pend_it != pending_entries_.end() ) {
-                        const auto eit = pend_it->second.find( ekey );
-                        if( eit != pend_it->second.end() &&
-                            eit->second.generation == expected_gen ) {
-                            eit->second.failed = true;
-                            fset.insert( ekey );
-                        }
-                    }
-                }
-                park_failed_task_locked( std::move( work ) );
+                record_failed_batch_locked( work, pkey, batch_gens, error_msg );
             }
 
             const auto pstate_it = path_states_.find( pkey );
@@ -426,10 +464,11 @@ class session_save_writer_backend final : public ISaveWriterBackend
         std::vector<std::weak_ptr<async_save_writer_impl>> live_writers_;
 };
 
+session_save_writer_backend g_shared_backend;
+
 session_save_writer_backend &shared_backend()
 {
-    static session_save_writer_backend backend;
-    return backend;
+    return g_shared_backend;
 }
 
 struct auto_register_backend {

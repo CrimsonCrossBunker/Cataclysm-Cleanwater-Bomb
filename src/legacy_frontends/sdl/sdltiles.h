@@ -240,6 +240,7 @@ class ScopedSidebarCapture
 void init_gameplay_viewport_geometry_for_sim_thread();
 bool render_published_gameplay_frame();
 bool present_published_gameplay_frame_from_ui_loop();
+void pump_top_level_gameplay_input_from_ui_loop();
 
 #endif // TILES
 

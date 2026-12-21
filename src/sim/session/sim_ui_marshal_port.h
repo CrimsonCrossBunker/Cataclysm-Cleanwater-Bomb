@@ -2,13 +2,32 @@
 #ifndef CATA_SRC_SIM_SESSION_SIM_UI_MARSHAL_PORT_H
 #define CATA_SRC_SIM_SESSION_SIM_UI_MARSHAL_PORT_H
 
+#include <chrono>
+#include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace ccb::sim::session
 {
+
+/**
+ * Pure value payload for lock-free UI -> Sim top-level gameplay input forwarding.
+ * Keeps L1 independent of frontend input/SDL headers while preserving full event fidelity.
+ */
+struct QueuedGameplayInput {
+    int event_type = 0; // input_event_t cast to int
+    std::uint8_t modifiers_mask = 0; // bit0=ctrl, bit1=alt, bit2=shift
+    std::vector<int> sequence;
+    int mouse_x = 0;
+    int mouse_y = 0;
+    std::string text;
+    std::string action;
+    bool requires_ui_sync = false;
+};
 
 /**
  * Pure-L1 UI marshaling port implemented in L2 (SimThreadBridge).
@@ -30,18 +49,52 @@ class ISimUiMarshaler
         virtual ~ISimUiMarshaler() noexcept = default;
 
         virtual bool on_sim_thread() const noexcept = 0;
+        virtual bool on_sim_owner_thread() const noexcept {
+            return on_sim_thread();
+        }
         virtual void invoke_sync_on_ui_thread( std::function<void()> fn ) = 0;
         virtual void post_async_to_ui_thread( std::function<void()> fn ) = 0;
         virtual void request_viewport_invalidation() noexcept = 0;
+        virtual void signal_cancel_from_ui() noexcept = 0;
+        virtual bool consume_cancel_from_sim() noexcept = 0;
+        virtual void signal_key_interrupt_from_ui() noexcept = 0;
+        virtual bool consume_key_interrupt_from_sim() noexcept = 0;
+        virtual bool peek_key_interrupt_from_sim() const noexcept = 0;
+        virtual void clear_cancel_and_interrupt_from_ui() noexcept = 0;
+        virtual void set_top_level_input_state( bool ready, bool driving ) noexcept = 0;
+        virtual bool is_top_level_input_ready() const noexcept = 0;
+        virtual bool is_top_level_driving_mode() const noexcept = 0;
+        virtual void pause_top_level_input_from_ui() noexcept = 0;
+        virtual bool push_gameplay_input_from_ui( QueuedGameplayInput input ) noexcept = 0;
+        virtual bool try_pop_gameplay_input_from_sim( QueuedGameplayInput &out ) noexcept = 0;
+        virtual bool wait_for_gameplay_input_from_sim(
+            QueuedGameplayInput &out, std::chrono::milliseconds timeout ) = 0;
+        virtual bool gameplay_input_queue_empty() const noexcept = 0;
 };
 
 ISimUiMarshaler *current_sim_ui_marshaler() noexcept;
 void set_sim_ui_marshaler( ISimUiMarshaler *marshaler ) noexcept;
 
 bool on_sim_thread() noexcept;
+bool on_sim_owner_thread() noexcept;
 void invoke_sync_on_ui_thread( std::function<void()> fn );
 void post_async_to_ui_thread( std::function<void()> fn );
 void request_viewport_invalidation_from_sim() noexcept;
+void signal_cancel_from_ui() noexcept;
+bool consume_cancel_from_sim() noexcept;
+void signal_key_interrupt_from_ui() noexcept;
+bool consume_key_interrupt_from_sim() noexcept;
+bool peek_key_interrupt_from_sim() noexcept;
+void clear_cancel_and_interrupt_from_ui() noexcept;
+void set_top_level_input_state( bool ready, bool driving ) noexcept;
+bool is_top_level_input_ready() noexcept;
+bool is_top_level_driving_mode() noexcept;
+void pause_top_level_input_from_ui() noexcept;
+bool push_gameplay_input_from_ui( QueuedGameplayInput input ) noexcept;
+bool try_pop_gameplay_input_from_sim( QueuedGameplayInput &out ) noexcept;
+bool wait_for_gameplay_input_from_sim(
+    QueuedGameplayInput &out, std::chrono::milliseconds timeout );
+bool gameplay_input_queue_empty() noexcept;
 
 template<typename Fn>
 auto marshal_to_ui_if_on_sim( Fn &&fn ) -> decltype( fn() )

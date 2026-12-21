@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "domains/map/map.h"
 #include "domains/systems/sct_effect.h"
 #include "domains/systems/type_id.h"
 #include "game.h"

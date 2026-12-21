@@ -24,6 +24,7 @@
 #include "legacy_frontends/sdl/screen_shake.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/shockwave.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #if defined(SDL_SOUND)
     #include "legacy_frontends/audio/sdlsound.h"
     #include "legacy_frontends/audio/sound_backend.h"
@@ -625,7 +626,21 @@ bool present_published_gameplay_frame_from_ui_loop()
     if( test_mode || !use_tiles || !tilecontext ) {
         return false;
     }
-    SDL_PumpEvents();
+    if( !ccb::sim::session::is_top_level_input_ready() ) {
+        SDL_PumpEvents();
+        SDL_Event peeked[8];
+        const int n_keys = SDL_PeepEvents(
+                               peeked, 8, SDL_PEEKEVENT, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_DOWN );
+        if( n_keys > 0 ) {
+            ccb::sim::session::signal_key_interrupt_from_ui();
+            for( int i = 0; i < n_keys; ++i ) {
+                if( peeked[i].key.key == SDLK_ESCAPE ) {
+                    ccb::sim::session::signal_cancel_from_ui();
+                    break;
+                }
+            }
+        }
+    }
     drain_renderer_recovery();
     if( renderer_should_abort_frame() ) {
         return false;

@@ -92,6 +92,7 @@ bool execute_zzip_batch_atomic( const queued_task &work,
                                 std::string &error_out );
 
 bool execute_zzip_stack_batch( const queued_task &work,
+                               zzip_rw_context &rw_ctx,
                                const io_test_hooks &hooks,
                                std::string &error_out );
 
@@ -189,6 +190,13 @@ class async_save_writer_impl final : public ccb::domains::savegame::ISaveWriterP
                                    io_test_hooks &hooks_copy );
         static bool execute_queued_task( const queued_task &work, zzip_rw_context &rw_ctx,
                                          const io_test_hooks &hooks, std::string &error_msg );
+        void record_succeeded_batch_locked(
+            const std::string &pkey,
+            const std::vector<std::pair<std::string, std::uint64_t>> &batch_gens );
+        void record_failed_batch_locked(
+            queued_task &work, const std::string &pkey,
+            const std::vector<std::pair<std::string, std::uint64_t>> &batch_gens,
+            const std::string &error_msg );
         void complete_task_and_notify(
             queued_task &work,
             const std::vector<std::pair<std::string, std::uint64_t>> &batch_gens,

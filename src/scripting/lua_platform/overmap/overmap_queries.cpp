@@ -161,7 +161,10 @@ bool overmap_matches_location_near(
     const std::optional<mapgen_arguments> *const origin_args =
         is_camp_start ? omb->mapgen_args( origin ) : nullptr;
     for( const tripoint_abs_omt &curr_pos : points_in_radius( origin, radius ) ) {
-        const oter_id &terrain = omb->ter( curr_pos );
+        const oter_id &terrain = omb->ter_existing( curr_pos );
+        if( terrain.id().is_null() ) {
+            continue;
+        }
         if( is_camp_any ) {
             if( omb->find_camp( curr_pos.xy() ) ) {
                 return true;
@@ -198,9 +201,9 @@ bool overmap_is_camp(
     if( !include_legacy_terrain ) {
         return false;
     }
-    return omb->ter(
-               native_position ).id().str().find(
-               "faction_base_camp" ) != std::string::npos;
+    const oter_id &terrain = omb->ter_existing( native_position );
+    return !terrain.id().is_null() &&
+           terrain.id().str().find( "faction_base_camp" ) != std::string::npos;
 }
 
 bool overmap_is_camp_start(

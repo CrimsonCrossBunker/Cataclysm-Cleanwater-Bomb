@@ -82,19 +82,15 @@ std::optional<RGBColor> resolve_vpart_tint( const vehicle &veh, const tripoint_r
         return std::nullopt;
     }
     const vehicle_part &vp = veh.part( part_idx );
-    if( vp.has_custom_color() ) {
-        return vp.get_color( true ).fg;
-    }
-    return vp.info().default_tint_color;
+    return vp.has_custom_color() ? std::optional<RGBColor>( vp.get_color( true ).fg )
+           : vp.info().default_tint_color;
 }
 
 smooth_lighting::layer_inputs build_layer_inputs( const map &here, const avatar &you, const int z )
 {
     const level_cache &ch = here.access_cache( z );
     return smooth_lighting::layer_inputs{
-        ch.lightmap_generation,
-        ch.visibility_generation,
-        here.seen_generation(),
+        ch.lightmap_generation, ch.visibility_generation, here.seen_generation(),
         ccb::domains::character::aim_generation( you ),
         ( you.body_state().recoil < MAX_RECOIL ) && you.mind().last_target_pos.has_value()
     };
@@ -102,23 +98,14 @@ smooth_lighting::layer_inputs build_layer_inputs( const map &here, const avatar 
 
 bool has_contextual_item_match( const tileset &ts, const dynamic_tile_context &ctx )
 {
-    if( ts.item_layer_data.find( ctx.furniture ) != ts.item_layer_data.end() ) {
-        return true;
-    }
-    for( const std::string &f : ctx.furniture_flags ) {
-        if( ts.item_layer_data.find( f ) != ts.item_layer_data.end() ) {
-            return true;
-        }
-    }
-    if( ts.item_layer_data.find( ctx.terrain ) != ts.item_layer_data.end() ) {
-        return true;
-    }
-    for( const std::string &f : ctx.terrain_flags ) {
-        if( ts.item_layer_data.find( f ) != ts.item_layer_data.end() ) {
-            return true;
-        }
-    }
-    return false;
+    const auto has_key = [&]( const std::string & k ) {
+        return ts.item_layer_data.find( k ) != ts.item_layer_data.end();
+    };
+    const auto any_flag = [&]( const std::vector<std::string> & flags ) {
+        return std::any_of( flags.begin(), flags.end(), has_key );
+    };
+    return has_key( ctx.furniture ) || any_flag( ctx.furniture_flags ) ||
+           has_key( ctx.terrain ) || any_flag( ctx.terrain_flags );
 }
 
 snow_cover capture_ground_snow_cover( const map &here, const weather_manager &weather,
@@ -147,7 +134,7 @@ void capture_frame_header( render_world_snapshot_producer &producer, const map &
 {
     render_frame_header &hdr = snap.header;
     hdr.snapshot_generation = producer.next_snapshot_gen++;
-    hdr.sim_step = ccb::frame_clock::current().sim_step;
+    hdr.sim_step = ccb::frame_clock::current_sim_step();
     hdr.turn_ticks = to_turn<int>( calendar::turn );
     hdr.season = season_of_year( calendar::turn );
     hdr.foliage_season = foliage_season_of_year( calendar::turn );
@@ -207,23 +194,54 @@ void capture_vehicles( render_world_snapshot_producer &producer, map &here,
                        const avatar &you, render_world_snapshot &snap )
 {
     snap.vehicles.clear();
+    snap.header.camera_subtile_dx = 0.0;
+    snap.header.camera_subtile_dy = 0.0;
     const optional_vpart_position player_ovp = here.veh_at( you.pos_bub() );
     snap.header.player_vehicle_id = player_ovp ? vehicle_stable_id( player_ovp->vehicle() ) : 0;
+    std::unordered_map<std::uint64_t, tripoint_abs_ms> next_vehicle_abs;
+    std::unordered_map<std::uint64_t, std::pair<double, double>> next_vehicle_exact;
     for( const wrapped_vehicle &elem : here.get_vehicles() ) {
         if( elem.v == nullptr ) {
             continue;
         }
         const vehicle &veh = *elem.v;
         const std::uint64_t vid = vehicle_stable_id( veh );
+        const bool is_player_veh = ( vid == snap.header.player_vehicle_id );
         const tripoint_abs_ms cur_abs = veh.pos_abs();
+        double exact_x = static_cast<double>( cur_abs.x() );
+        double exact_y = static_cast<double>( cur_abs.y() );
+        if( is_player_veh ) {
+            const int seat_idx = veh.find_passenger_part( you );
+            if( seat_idx >= 0 ) {
+                const vehicle_part &seat = veh.part( seat_idx );
+                exact_x = static_cast<double>( cur_abs.x() ) + seat.world_offset[0].x;
+                exact_y = static_cast<double>( cur_abs.y() ) + seat.world_offset[0].y;
+                if( veh.is_subtile() && you.mind().view_offset == tripoint_rel_ms::zero ) {
+                    snap.header.camera_subtile_dx = seat.world_offset[0].x - seat.precalc[0].x();
+                    snap.header.camera_subtile_dy = seat.world_offset[0].y - seat.precalc[0].y();
+                }
+            }
+        } else if( veh.is_subtile() ) {
+            const rl_vec2d origin_off = veh.coord_translate_exact(
+                                            veh.pivot_rotation[0], veh.pivot_anchor[0],
+                                            point_rel_ms::zero );
+            exact_x = static_cast<double>( cur_abs.x() ) + origin_off.x;
+            exact_y = static_cast<double>( cur_abs.y() ) + origin_off.y;
+        }
         const auto prev_it = producer.prev_vehicle_abs.find( vid );
-        const tripoint_abs_ms prev_abs = prev_it != producer.prev_vehicle_abs.end()
-                                         ? prev_it->second : cur_abs;
-        producer.prev_vehicle_abs[vid] = cur_abs;
+        const auto prev_ex_it = producer.prev_vehicle_exact.find( vid );
+        const tripoint_abs_ms prev_abs = prev_it != producer.prev_vehicle_abs.end() ? prev_it->second : cur_abs;
+        const std::pair<double, double> prev_ex = prev_ex_it != producer.prev_vehicle_exact.end()
+                ? prev_ex_it->second : std::make_pair( exact_x, exact_y );
+        next_vehicle_abs.emplace( vid, cur_abs );
+        next_vehicle_exact.emplace( vid, std::make_pair( exact_x, exact_y ) );
         snap.vehicles.emplace( vid, render_vehicle_entry{
-            vid, cur_abs, prev_abs, vid == snap.header.player_vehicle_id
+            vid, cur_abs, prev_abs, exact_x, exact_y, prev_ex.first, prev_ex.second,
+            is_player_veh, veh.is_subtile()
         } );
     }
+    producer.prev_vehicle_abs.swap( next_vehicle_abs );
+    producer.prev_vehicle_exact.swap( next_vehicle_exact );
 }
 
 void capture_creatures_index( render_world_snapshot_producer &producer, const map &here,
@@ -234,8 +252,10 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
     snap.creature_positions.clear();
     snap.creature_columns.clear();
     if( g == nullptr ) {
+        producer.prev_creature_abs.clear();
         return;
     }
+    std::unordered_map<std::uint64_t, tripoint_abs_ms> next_creature_abs;
     for( Creature &cr : g->all_creatures() ) {
         const tripoint_bub_ms cpos = cr.pos_bub();
         snap.creature_positions.insert( cpos );
@@ -249,7 +269,7 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
         const auto prev_it = producer.prev_creature_abs.find( entry.stable_id );
         entry.prev_abs_pos = prev_it != producer.prev_creature_abs.end()
                              ? prev_it->second : entry.abs_pos;
-        producer.prev_creature_abs[entry.stable_id] = entry.abs_pos;
+        next_creature_abs.emplace( entry.stable_id, entry.abs_pos );
         entry.is_avatar = ( &cr == &you );
         if( dynamic_cast<const monster *>( &cr ) != nullptr ) {
             entry.sprite_seed = static_cast<unsigned int>( reinterpret_cast<std::uintptr_t>( &cr ) );
@@ -290,6 +310,7 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
         }
         snap.creatures.emplace( cpos, std::move( entry ) );
     }
+    producer.prev_creature_abs.swap( next_creature_abs );
 }
 
 void capture_light_layers( render_world_snapshot_producer &producer, const map &here,
@@ -755,6 +776,7 @@ void capture_and_publish_render_world_snapshot(
     }
     snap.memory_tiles = producer.cached_memory_tiles;
     snap.footstep_markers = sounds::get_footstep_markers();
+    snap.weather_overlay = req.weather_overlay;
 
     if( req.capture_minimap ) {
         const tripoint_bub_ms mm_center( snap.header.observer_pos.xy(), snap.header.ter_view_p.z() );

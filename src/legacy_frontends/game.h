@@ -34,6 +34,7 @@
 #include "domains/systems/units_fwd.h"
 #include "domains/game/view_action.h"
 
+class game;
 class mapbuffer;
 class options_manager;
 class overmapbuffer;
@@ -41,6 +42,10 @@ class worldfactory;
 class zone_manager;
 
 input_context get_default_mode_input_context();
+const input_context &get_default_mode_input_context_for_mode( bool driving );
+bool is_hot_sim_only_gameplay_action( action_id act ) noexcept;
+void step_sim_idle_frontier_pregen( game &g_inst );
+bool is_sim_idle_frontier_complete( game &g_inst );
 bool is_valid_in_w_terrain( const point_rel_ms &p );
 namespace turn_handler
 {
@@ -137,7 +142,8 @@ class game
         bool has_blink_curses();
         void draw_panels( bool force_draw = false );
         void reset_panel_draw_cache();
-        void publish_gameplay_render_snapshot( bool map_cache_ready = false );
+        void publish_gameplay_render_snapshot( bool map_cache_ready = false,
+                bool refresh_sidebar = true );
         std::optional<tripoint_rel_ms> get_veh_dir_indicator_location( bool next ) const;
         void draw_veh_dir_indicator( bool next );
 

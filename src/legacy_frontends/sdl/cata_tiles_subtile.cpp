@@ -19,7 +19,6 @@
 #include "domains/character/character.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
-#include "domains/map/map.h"
 #include "domains/map/map_memory.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -380,8 +379,9 @@ void cata_tiles::flush_subtile_pass_for_z()
         {
             return point::zero;
         }
-        return smooth_vehicle_offset_px_snapshot(
-                   veh->stable_id, veh->prev_abs_pos, veh->abs_pos, veh->is_player_vehicle );
+        return smooth_vehicle_offset_px_exact(
+                   veh->stable_id, veh->prev_exact_x, veh->prev_exact_y,
+                   veh->exact_x, veh->exact_y, veh->abs_pos.z(), veh->is_player_vehicle );
     };
     const auto draw_vpart_layers = [this, &subtile_heights, &resolve_subtile_veh_off](
                                        const std::vector<deferred_subtile_item> &items, const bool roof ) {

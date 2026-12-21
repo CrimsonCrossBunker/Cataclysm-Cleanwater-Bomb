@@ -302,13 +302,47 @@ input_context make_default_mode_input_context( bool driving )
 
 } // namespace
 
-input_context get_default_mode_input_context()
+const input_context &get_default_mode_input_context_for_mode( const bool driving )
 {
     static input_context default_ctxt = make_default_mode_input_context( false );
     static input_context driving_ctxt = make_default_mode_input_context( true );
+    return driving ? driving_ctxt : default_ctxt;
+}
+
+input_context get_default_mode_input_context()
+{
     bool driving = g && get_player_character().body_state().controlling_vehicle;
 #ifdef MP_ENABLED
     driving = driving || ( cata_mp::is_client_mode() && cata_mp::client_ctrl_veh() );
 #endif
-    return driving ? driving_ctxt : default_ctxt;
+    return get_default_mode_input_context_for_mode( driving );
+}
+
+bool is_hot_sim_only_gameplay_action( const action_id act ) noexcept
+{
+    switch( act ) {
+        case ACTION_MOVE_FORTH:
+        case ACTION_MOVE_FORTH_RIGHT:
+        case ACTION_MOVE_RIGHT:
+        case ACTION_MOVE_BACK_RIGHT:
+        case ACTION_MOVE_BACK:
+        case ACTION_MOVE_BACK_LEFT:
+        case ACTION_MOVE_LEFT:
+        case ACTION_MOVE_FORTH_LEFT:
+        case ACTION_MOVE_DOWN:
+        case ACTION_MOVE_UP:
+        case ACTION_PAUSE:
+        case ACTION_TIMEOUT:
+        case ACTION_QUICKSAVE:
+        case ACTION_CYCLE_MOVE:
+        case ACTION_CYCLE_MOVE_REVERSE:
+        case ACTION_RESET_MOVE:
+        case ACTION_TOGGLE_RUN:
+        case ACTION_TOGGLE_CROUCH:
+        case ACTION_TOGGLE_PRONE:
+        case ACTION_TOGGLE_AUTO_TRAVEL_MODE:
+            return true;
+        default:
+            return false;
+    }
 }

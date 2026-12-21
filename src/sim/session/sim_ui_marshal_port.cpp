@@ -29,6 +29,12 @@ bool on_sim_thread() noexcept
     return m != nullptr && m->on_sim_thread();
 }
 
+bool on_sim_owner_thread() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->on_sim_owner_thread();
+}
+
 void invoke_sync_on_ui_thread( std::function<void()> fn )
 {
     if( !fn ) {
@@ -61,6 +67,96 @@ void request_viewport_invalidation_from_sim() noexcept
     if( m != nullptr && m->on_sim_thread() ) {
         m->request_viewport_invalidation();
     }
+}
+
+void signal_cancel_from_ui() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->signal_cancel_from_ui();
+    }
+}
+
+bool consume_cancel_from_sim() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->consume_cancel_from_sim();
+}
+
+void signal_key_interrupt_from_ui() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->signal_key_interrupt_from_ui();
+    }
+}
+
+bool consume_key_interrupt_from_sim() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->consume_key_interrupt_from_sim();
+}
+
+bool peek_key_interrupt_from_sim() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->peek_key_interrupt_from_sim();
+}
+
+void clear_cancel_and_interrupt_from_ui() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->clear_cancel_and_interrupt_from_ui();
+    }
+}
+
+void set_top_level_input_state( const bool ready, const bool driving ) noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->set_top_level_input_state( ready, driving );
+    }
+}
+
+bool is_top_level_input_ready() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->is_top_level_input_ready();
+}
+
+bool is_top_level_driving_mode() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->is_top_level_driving_mode();
+}
+
+void pause_top_level_input_from_ui() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->pause_top_level_input_from_ui();
+    }
+}
+
+bool push_gameplay_input_from_ui( QueuedGameplayInput input ) noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->push_gameplay_input_from_ui( std::move( input ) );
+}
+
+bool try_pop_gameplay_input_from_sim( QueuedGameplayInput &out ) noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->try_pop_gameplay_input_from_sim( out );
+}
+
+bool wait_for_gameplay_input_from_sim(
+    QueuedGameplayInput &out, const std::chrono::milliseconds timeout )
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->wait_for_gameplay_input_from_sim( out, timeout );
+}
+
+bool gameplay_input_queue_empty() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m == nullptr || m->gameplay_input_queue_empty();
 }
 
 ScopedSimUiMarshaler::ScopedSimUiMarshaler( ISimUiMarshaler *const marshaler ) noexcept
