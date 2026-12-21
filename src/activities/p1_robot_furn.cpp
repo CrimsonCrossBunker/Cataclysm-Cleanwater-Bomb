@@ -57,6 +57,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {

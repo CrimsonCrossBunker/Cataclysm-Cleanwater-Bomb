@@ -96,6 +96,10 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace ccb::internal::vehicle_split
 {

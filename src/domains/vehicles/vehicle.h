@@ -35,9 +35,9 @@
 #include "domains/items/item_group.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map.h"
+#include "core/map_fwd.h"
 #include "domains/systems/math_parser_diag_value.h"
-#include "domains/npc/npc.h"
+#include "core/npc_fwd.h"
 #include "domains/map/point.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
@@ -56,7 +56,6 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 
-// IWYU pragma: no_forward_declare npc // behind unique_ptr
 class Character;
 struct firearm_sweep;
 class Creature;

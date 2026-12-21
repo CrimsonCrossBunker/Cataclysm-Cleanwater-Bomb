@@ -48,6 +48,8 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/game/init.h"
 #include "domains/map/lightmap_internal.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const efftype_id effect_onfire( "onfire" );

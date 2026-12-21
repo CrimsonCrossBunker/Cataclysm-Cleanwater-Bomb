@@ -98,6 +98,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
 
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );

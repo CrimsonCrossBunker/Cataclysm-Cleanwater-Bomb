@@ -104,6 +104,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_asthma( "asthma" );
 static const efftype_id effect_playing_instrument( "playing_instrument" );

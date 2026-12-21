@@ -104,6 +104,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 
 static const efftype_id effect_boomered( "boomered" );

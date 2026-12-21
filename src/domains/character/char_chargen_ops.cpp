@@ -34,6 +34,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/game/worldfactory.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/npc/npc_types.h"
 
 static const std::string flag_CHALLENGE( "CHALLENGE" );
 static const std::string flag_CITY_START( "CITY_START" );

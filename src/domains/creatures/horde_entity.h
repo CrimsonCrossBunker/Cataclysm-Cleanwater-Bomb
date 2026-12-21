@@ -7,7 +7,7 @@
 
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
-#include "domains/creatures/monster.h"
+#include "core/monster_fwd.h"
 #include "domains/systems/type_id.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -25,6 +25,9 @@ struct horde_entity {
     explicit horde_entity( const monster &original );
     // Create a lightweight entity based on a monster id.
     explicit horde_entity( const mtype_id &original );
+    horde_entity( horde_entity && ) noexcept;
+    horde_entity &operator=( horde_entity && ) noexcept;
+    ~horde_entity();
     // Retrieve the mtype whether it's a light or heavy entity.
     const mtype *get_type() const;
     bool is_active() const;

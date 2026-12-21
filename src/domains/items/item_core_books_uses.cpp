@@ -78,6 +78,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/character/character.h"
 
 
 static const item_category_id item_category_maps( "maps" );

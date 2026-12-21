@@ -73,6 +73,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace zone_sorting
 {

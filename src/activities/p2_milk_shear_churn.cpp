@@ -22,6 +22,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
 
 namespace
 {

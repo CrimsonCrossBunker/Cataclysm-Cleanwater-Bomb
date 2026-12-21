@@ -22,6 +22,7 @@
 #include "domains/vehicles/vehicle_part_location.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/map/map.h"
 
 namespace
 {

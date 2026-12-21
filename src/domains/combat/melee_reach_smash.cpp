@@ -77,6 +77,9 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {

@@ -43,6 +43,7 @@
 
 #include "domains/movement/vertical_movement_internal.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/character/character.h"
 
 void vertical_move_choices::serialize( JsonOut &out ) const
 {

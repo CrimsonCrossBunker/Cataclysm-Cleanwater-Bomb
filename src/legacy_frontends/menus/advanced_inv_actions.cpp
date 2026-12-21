@@ -51,6 +51,7 @@
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/items/inventory.h"
 
 namespace
 {

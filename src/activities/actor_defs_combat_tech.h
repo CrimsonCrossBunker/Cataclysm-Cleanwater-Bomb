@@ -3,6 +3,8 @@
 #define CATA_SRC_ACTIVITIES_ACTOR_DEFS_COMBAT_TECH_H
 
 #include "activities/actor_defs_common.h"
+#include "domains/character/character_types.h"
+#include "item.h"
 
 
 class aim_activity_actor : public activity_actor

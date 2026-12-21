@@ -49,6 +49,9 @@
 #include "domains/map/current_map.h"
 #include "session/multiplayer/mp_queue.h"
 #include "domains/creatures/mtype.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 

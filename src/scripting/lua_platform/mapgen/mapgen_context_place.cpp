@@ -49,6 +49,7 @@ extern "C" {
 #include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/mapgen/mapgen_internal.h"
+#include "domains/map/map.h"
 
 static const furn_str_id furn_f_console( "f_console" );
 

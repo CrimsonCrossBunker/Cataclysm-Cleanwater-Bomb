@@ -58,6 +58,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_magic_channeling( "magic_channeling" );
 static const json_character_flag json_flag_SILENT_SPELL( "SILENT_SPELL" );

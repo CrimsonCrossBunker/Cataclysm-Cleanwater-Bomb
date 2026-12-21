@@ -130,6 +130,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/map/map.h"
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
 #endif

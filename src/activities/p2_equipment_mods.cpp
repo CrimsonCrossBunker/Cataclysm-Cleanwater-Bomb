@@ -38,6 +38,7 @@
 #include "domains/game/sim_world.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
 static const activity_id ACT_WEAR( "ACT_WEAR" );
@@ -321,6 +322,13 @@ std::unique_ptr<activity_actor> wield_activity_actor::deserialize( JsonValue &js
     data.read( "handler", actor.handler );
 
     return actor.clone();
+}
+
+void wear_activity_actor::start( player_activity &, Character &who )
+{
+    if( owned_selection_json && !operator_id.is_valid() ) {
+        operator_id = who.getID();
+    }
 }
 
 void wear_activity_actor::do_turn( player_activity &act, Character &who )

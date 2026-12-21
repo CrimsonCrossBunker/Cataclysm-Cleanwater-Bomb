@@ -99,6 +99,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/char_thermal_wounds_ops.h"
+#include "domains/character/character.h"
 
 
 static const addiction_id addiction_opiate( "opiate" );

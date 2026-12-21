@@ -128,6 +128,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/map/map.h"
 
 enum class direction : unsigned int;
 

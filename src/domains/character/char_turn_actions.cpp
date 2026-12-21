@@ -110,6 +110,9 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 
 static const efftype_id effect_bleed( "bleed" );

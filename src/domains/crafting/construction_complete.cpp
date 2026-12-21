@@ -56,6 +56,9 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 static const furn_str_id furn_f_coffin_c( "f_coffin_c" );

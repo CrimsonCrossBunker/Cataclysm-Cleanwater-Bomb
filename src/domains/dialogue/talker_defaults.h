@@ -378,20 +378,8 @@ inline void talker::add_effect( const efftype_id &, const time_duration &, const
 {
 }
 
-inline std::list<item> talker::use_charges( const itype_id &, int )
-{
-    return {};
-}
-
-inline std::list<item> talker::use_charges( const itype_id &, int, bool )
-{
-    return {};
-}
-
-inline std::list<item> talker::use_amount( const itype_id &, int )
-{
-    return {};
-}
+// talker::use_charges and talker::use_amount are defined out-of-line in talker_character.cpp
+// so talker.h does not require the complete definition of item.
 
 inline std::string talker::give_item_to( bool )
 {

@@ -49,6 +49,8 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 

@@ -57,6 +57,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const construction_category_id construction_category_DECONSTRUCT( "DECONSTRUCT" );
 static const construction_category_id construction_category_REPAIR( "REPAIR" );

@@ -104,6 +104,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const climbing_aid_id climbing_aid_default( "default" );
 static const flag_id json_flag_SPLINT( "SPLINT" );

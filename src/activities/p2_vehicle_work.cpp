@@ -42,6 +42,8 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {

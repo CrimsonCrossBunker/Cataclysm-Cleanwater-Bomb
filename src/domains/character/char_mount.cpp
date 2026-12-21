@@ -100,6 +100,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "sim/world/choice_session.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 
 static const damage_type_id damage_bash( "bash" );

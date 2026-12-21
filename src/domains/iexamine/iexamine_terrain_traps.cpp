@@ -112,6 +112,9 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {

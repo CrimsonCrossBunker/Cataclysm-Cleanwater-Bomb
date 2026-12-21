@@ -14,6 +14,8 @@
 #include "domains/systems/generic_factory.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/crafting/requirements.h"
+#include "item.h"
+#include "domains/creatures/creature_types.h"
 
 namespace
 {

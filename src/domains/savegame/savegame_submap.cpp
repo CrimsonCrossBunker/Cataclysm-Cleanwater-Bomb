@@ -30,6 +30,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/vehicles/vehicle.h"
 
 static const itype_id itype_rock( "rock" );
 static const itype_id itype_steel_chunk( "steel_chunk" );

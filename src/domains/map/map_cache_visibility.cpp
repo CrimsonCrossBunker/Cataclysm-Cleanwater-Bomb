@@ -3,6 +3,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/player_session_state.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
 
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );

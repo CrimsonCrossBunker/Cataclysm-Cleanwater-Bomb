@@ -26,6 +26,7 @@
 
 #include "scripting/lua_platform/variables/variables_internal.h"
 #include "sim/world/world_runtime.h"
+#include "item.h"
 
 namespace cata::lua_platform::variables_detail
 {

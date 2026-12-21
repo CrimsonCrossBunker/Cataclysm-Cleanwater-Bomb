@@ -52,6 +52,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {

@@ -7,7 +7,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_source.h"
-#include "domains/map/map.h"
 #include "domains/systems/type_id.h"
 
 class Character;
@@ -90,6 +89,3 @@ int roll_butchery_dissect( int skill_level, int dex, int tool_quality,
 
 // Returns real blood stacks awaiting the operator's destination choice.
 std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Character &you );
-
-std::optional<butcher_type> butcher_submenu( Character &player_character,
-        const std::vector<map_stack::iterator> &corpses, int index = -1 );

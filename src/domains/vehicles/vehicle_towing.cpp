@@ -63,6 +63,9 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 

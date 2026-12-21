@@ -43,6 +43,8 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 static const fault_id fault_broken_window( "fault_broken_window" );
 

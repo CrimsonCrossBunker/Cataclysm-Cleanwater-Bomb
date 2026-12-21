@@ -40,6 +40,7 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const item_group_id
 Item_spawn_data_SUS_trash_forest_no_manmade( "SUS_trash_forest_no_manmade" );

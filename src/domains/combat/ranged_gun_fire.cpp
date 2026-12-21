@@ -63,6 +63,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {

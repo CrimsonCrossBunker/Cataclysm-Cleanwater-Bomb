@@ -30,6 +30,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/game/worldfactory.h"
 #include "domains/items/item_display_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const faction_id faction_your_followers( "your_followers" );

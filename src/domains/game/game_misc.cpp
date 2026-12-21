@@ -83,6 +83,8 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static int veh_lumi( vehicle &veh )
 {

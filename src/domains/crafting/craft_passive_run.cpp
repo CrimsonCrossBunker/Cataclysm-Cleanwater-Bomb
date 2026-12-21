@@ -74,6 +74,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_wakeup.h"
+#include "domains/character/character.h"
 
 using ccb::internal::crafting_split::compose_unattend_message;
 using ccb::internal::crafting_split::craft_actualize_alarm;

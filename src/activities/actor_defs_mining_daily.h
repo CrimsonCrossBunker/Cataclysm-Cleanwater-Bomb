@@ -3,6 +3,7 @@
 #define CATA_SRC_ACTIVITIES_ACTOR_DEFS_MINING_DAILY_H
 
 #include "activities/actor_defs_common.h"
+#include "item.h"
 
 
 /**

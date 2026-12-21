@@ -73,6 +73,10 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/systems/try_parse_integer.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 
 template<typename T>

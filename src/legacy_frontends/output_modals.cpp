@@ -22,6 +22,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "domains/map/line.h"
+#include "domains/items/item_types.h"
 #include "domains/systems/options.h"
 #include "domains/map/point.h"
 #include "legacy_frontends/menus/popup.h"

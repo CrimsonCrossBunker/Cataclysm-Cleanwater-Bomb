@@ -77,6 +77,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const bionic_id afs_bio_dopamine_stimulators( "afs_bio_dopamine_stimulators" );
 static const bionic_id bio_evap( "bio_evap" );

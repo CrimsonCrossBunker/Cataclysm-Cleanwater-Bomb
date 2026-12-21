@@ -59,6 +59,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/creatures/monster_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/npc/npc.h"
 
 namespace ccb::domains::movement
 {

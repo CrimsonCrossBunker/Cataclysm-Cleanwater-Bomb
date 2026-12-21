@@ -328,6 +328,7 @@
     <ClInclude Include="..\src\domains\crafting\butchery.h" />
     <ClInclude Include="..\src\domains\crafting\butchery_internal.h" />
     <ClInclude Include="..\src\domains\crafting\butchery_requirements.h" />
+    <ClInclude Include="..\src\domains\crafting\butchery_submenu.h" />
     <ClInclude Include="..\src\domains\crafting\charcoal_kiln.h" />
     <ClInclude Include="..\src\domains\crafting\clothing_mod.h" />
     <ClInclude Include="..\src\domains\crafting\construction.h" />
@@ -479,6 +480,7 @@
     <ClInclude Include="..\src\domains\items\flag.h" />
     <ClInclude Include="..\src\domains\items\furniture_reload.h" />
     <ClInclude Include="..\src\domains\items\game_inventory.h" />
+    <ClInclude Include="..\src\domains\items\game_inventory_ammo.h" />
     <ClInclude Include="..\src\domains\items\gun_mode.h" />
     <ClInclude Include="..\src\domains\items\gunmod_ui.h" />
     <ClInclude Include="..\src\domains\items\handle_liquid.h" />

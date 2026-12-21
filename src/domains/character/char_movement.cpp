@@ -103,6 +103,8 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 
 static const character_modifier_id

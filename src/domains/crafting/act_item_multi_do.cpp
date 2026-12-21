@@ -76,6 +76,10 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 static const itype_id itype_disassembly( "disassembly" );

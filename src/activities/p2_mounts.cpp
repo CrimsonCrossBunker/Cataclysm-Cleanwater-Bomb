@@ -43,6 +43,7 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/vehicles/vehicle.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_controlled( "controlled" );

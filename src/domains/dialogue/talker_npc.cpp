@@ -57,6 +57,16 @@ static const itype_id itype_foodperson_mask_on( "foodperson_mask_on" );
 static const trait_id trait_PROF_CHURL( "PROF_CHURL" );
 static const trait_id trait_PROF_FOODP( "PROF_FOODP" );
 
+talker_npc_const::talker_npc_const( npc const *new_me ) : talker_character_const( new_me ),
+    me_npc( new_me )
+{
+}
+
+talker_npc::talker_npc( npc *new_me ) : talker_character_const( new_me ),
+    talker_npc_const( new_me ), talker_character( new_me ), me_npc( new_me )
+{
+}
+
 void talker_npc_const::bind_interlocutor( const character_id who, Character *const who_char )
 {
     interlocutor = who;

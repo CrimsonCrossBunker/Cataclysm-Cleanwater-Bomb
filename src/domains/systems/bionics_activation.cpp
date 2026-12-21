@@ -81,6 +81,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const bionic_id bio_blood_anal( "bio_blood_anal" );
 static const bionic_id bio_cqb( "bio_cqb" );

@@ -85,6 +85,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/vehicles/vehicle.h"
 
 static const efftype_id effect_bile_irritant( "bile_irritant" );
 static const efftype_id effect_glowing( "glowing" );

@@ -15,7 +15,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/flexbuffer_json.h"
-#include "item.h"
 #include "domains/items/itype_slots_armor_book.h" // IWYU pragma: export
 #include "domains/items/itype_slots_base.h" // IWYU pragma: export
 #include "domains/map/mapdata.h"
@@ -25,7 +24,18 @@
 
 // IWYU pragma: no_forward_declare std::hash
 class item;
+class JsonObject;
 template <typename E> struct enum_traits;
+
+struct disp_mod_by_barrel {
+    units::length barrel_length;
+    int dispersion_modifier;
+
+    disp_mod_by_barrel();
+    disp_mod_by_barrel( units::length bl, int disp ) : barrel_length( bl ),
+        dispersion_modifier( disp ) {}
+    void deserialize( const JsonObject &jo );
+};
 
 // TODO: this shares a lot with the ammo item type, merge into a separate slot type?
 struct islot_gun : common_ranged_data {

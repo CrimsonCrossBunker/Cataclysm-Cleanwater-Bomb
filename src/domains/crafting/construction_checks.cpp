@@ -49,6 +49,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
 static const morale_type morale_gravedigger( "morale_gravedigger" );

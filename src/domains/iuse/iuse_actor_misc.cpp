@@ -103,6 +103,8 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 
 

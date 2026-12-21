@@ -43,6 +43,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/character/character.h"
 
 static const activity_id ACT_WORKOUT_ACTIVE( "ACT_WORKOUT_ACTIVE" );
 static const activity_id ACT_WORKOUT_HARD( "ACT_WORKOUT_HARD" );

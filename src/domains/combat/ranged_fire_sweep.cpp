@@ -80,6 +80,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 static const ammo_effect_str_id ammo_effect_SHOT( "SHOT" );
 static const ammotype ammo_120mm( "120mm" );

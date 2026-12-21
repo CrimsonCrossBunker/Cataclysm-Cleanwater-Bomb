@@ -100,6 +100,8 @@
 #include "domains/character/char_health_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );
 static const bionic_id bio_painkiller( "bio_painkiller" );

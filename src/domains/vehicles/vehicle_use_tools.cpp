@@ -6,6 +6,7 @@
 #include "domains/vehicles/vehicle_water.h"
 #include "domains/vehicles/vehicle_toolstation.h"
 #include "domains/vehicles/vehicle_tool_use.h"
+#include "domains/vehicles/vpart_tool_source.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/map/map_selector.h"
 

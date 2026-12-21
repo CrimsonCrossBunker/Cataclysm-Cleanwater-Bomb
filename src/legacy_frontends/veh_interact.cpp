@@ -57,6 +57,7 @@
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
+#include "domains/character/skill.h"
 
 namespace
 {

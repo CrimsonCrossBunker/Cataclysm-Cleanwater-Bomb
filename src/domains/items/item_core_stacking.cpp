@@ -80,6 +80,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 
 static const itype_id itype_barrel_small( "barrel_small" );

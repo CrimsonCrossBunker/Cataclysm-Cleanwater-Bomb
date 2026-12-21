@@ -73,6 +73,7 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_pet( "pet" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );

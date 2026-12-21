@@ -85,6 +85,7 @@
 #include "domains/game/worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/character/character.h"
 #if defined(__ANDROID__)
 #include "core/android_ui_mode.h"
 #include "sim/prompts/gameplay_prompt_port.h"

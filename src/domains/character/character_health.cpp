@@ -70,6 +70,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/map/map.h"
 
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );

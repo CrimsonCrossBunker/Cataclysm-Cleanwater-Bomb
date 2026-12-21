@@ -59,6 +59,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 static const activity_id ACT_MULTIPLE_FISH( "ACT_MULTIPLE_FISH" );
 static const itype_id itype_attachable_ear_muffs( "attachable_ear_muffs" );

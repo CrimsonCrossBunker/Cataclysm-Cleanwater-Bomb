@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
-#include "domains/character/character.h"
+#include "core/character_fwd.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"

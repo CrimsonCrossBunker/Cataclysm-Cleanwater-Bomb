@@ -48,6 +48,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
+#include "domains/character/character.h"
 #ifdef MP_ENABLED
 #include "domains/game/sim_world.h"
 #endif

@@ -19,6 +19,7 @@
 #include "domains/systems/options.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/render3d/render3d_math_geometry.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace render3d::detail
 {

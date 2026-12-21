@@ -66,6 +66,9 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/game/sim_world.h"
 #include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const efftype_id effect_ridden( "ridden" );
 static const efftype_id effect_riding( "riding" );

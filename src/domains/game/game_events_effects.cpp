@@ -96,6 +96,9 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_stunned( "stunned" );

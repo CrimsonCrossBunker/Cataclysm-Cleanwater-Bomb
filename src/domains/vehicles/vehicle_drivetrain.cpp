@@ -28,6 +28,7 @@
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
 
 namespace
 {

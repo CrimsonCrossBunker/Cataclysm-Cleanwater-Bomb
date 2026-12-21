@@ -18,7 +18,6 @@
 #include "scripting/lua_platform/lua_platform_content.h"
 #include "scripting/lua_platform/lua_platform_values.h"
 #include "domains/map/mapdata.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/sleep.h"
 #include "domains/systems/value_ptr.h"
 
@@ -79,7 +78,8 @@ struct const_dialogue;
 #include "domains/character/morale_types.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
-#include "domains/npc/npc.h"
+#include "core/monster_fwd.h"
+#include "domains/npc/npc_types.h"
 #include "domains/map/point.h"
 #include "scripting/lua_platform/content_common.h"
 #include "domains/character/subbodypart.h"

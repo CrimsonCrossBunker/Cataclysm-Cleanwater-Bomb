@@ -80,6 +80,8 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_disassembly( "disassembly" );
 

@@ -1,5 +1,6 @@
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_tool_source.h"
 #include "domains/vehicles/vpart_range.h"
 
 #include "domains/items/active_item_cache.h"
@@ -73,6 +74,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 

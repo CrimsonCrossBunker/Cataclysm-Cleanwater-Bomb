@@ -44,6 +44,8 @@
 
 
 #include "domains/crafting/crafting_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 

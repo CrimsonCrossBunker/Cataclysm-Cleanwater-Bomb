@@ -107,6 +107,9 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const efftype_id effect_gliding( "gliding" );

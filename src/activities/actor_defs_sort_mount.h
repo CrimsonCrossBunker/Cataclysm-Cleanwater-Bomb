@@ -3,6 +3,7 @@
 #define CATA_SRC_ACTIVITIES_ACTOR_DEFS_SORT_MOUNT_H
 
 #include "activities/actor_defs_common.h"
+#include "activities/activity_item_handling.h"
 #include "domains/systems/game_constants.h"
 
 

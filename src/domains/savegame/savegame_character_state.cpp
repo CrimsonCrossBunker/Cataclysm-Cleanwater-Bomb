@@ -70,6 +70,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
 
 // Current character state crosses a player boundary; savegame world links do not.
 // Keep the native writer, but deliberately avoid the save loader's migrations,

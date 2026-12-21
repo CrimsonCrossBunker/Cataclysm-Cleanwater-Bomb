@@ -1,6 +1,7 @@
 #include "domains/character/bodypart.h"
 #include "domains/character/character.h"
 #include "domains/systems/enums.h"
+#include "item.h"
 #include "domains/dialogue/talker.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
@@ -53,6 +54,13 @@
 #include "domains/items/item_firearm_ops.h"
 
 struct bionic;
+
+talker_character_const::talker_character_const( const Character *new_me ) : me_chr_const( new_me )
+{
+    if( new_me ) {
+        lifetime.emplace( *const_cast<Character *>( new_me ), true );
+    }
+}
 
 #include "domains/dialogue/talker_character_internal.h"
 #include "domains/character/char_bionics_ops.h"
@@ -529,8 +537,33 @@ void talker_character::set_spell_level( const spell_id &sp, int new_level )
     me_chr->progression().magic->set_spell_level( sp, new_level, me_chr );
 }
 
+std::list<item> talker::use_charges( const itype_id &, int )
+{
+    return {};
+}
+
+std::list<item> talker::use_charges( const itype_id &, int, bool )
+{
+    return {};
+}
+
+std::list<item> talker::use_amount( const itype_id &, int )
+{
+    return {};
+}
+
 void talker_character::set_spell_exp( const spell_id &sp, int new_level )
 {
     me_chr->progression().magic->set_spell_exp( sp, new_level, me_chr );
+}
+
+Creature const *talker_character_const::get_const_creature() const
+{
+    return is_valid() ? me_chr_const : nullptr;
+}
+
+Creature *talker_character::get_creature()
+{
+    return is_valid() ? me_chr : nullptr;
 }
 

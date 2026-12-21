@@ -123,6 +123,8 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const dimension_id dimension_world_default( "default" );
 static const efftype_id effect_pet( "pet" );

@@ -1,4 +1,5 @@
 #include "domains/items/game_inventory.h"
+#include "domains/items/game_inventory_ammo.h"
 
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "domains/systems/coordinates.h"

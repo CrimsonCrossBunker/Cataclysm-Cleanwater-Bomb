@@ -33,6 +33,8 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 namespace
 {

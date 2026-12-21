@@ -63,6 +63,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const ammotype ammo_battery( "battery" );
 static const fault_id fault_overheat_safety( "fault_overheat_safety" );

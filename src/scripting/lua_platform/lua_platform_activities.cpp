@@ -51,6 +51,8 @@
 
 #include "scripting/lua_platform/activities/activities_internal.h"
 #include "scripting/lua_platform/lua_platform_activities_helpers.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 namespace cata::lua_platform
 {
