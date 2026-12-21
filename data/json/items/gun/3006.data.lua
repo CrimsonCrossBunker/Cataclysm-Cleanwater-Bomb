@@ -197,6 +197,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["3006"] = 4 } } },
     inheritance = { add = { flags = { "BOLT_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "635 mm",
         ammunition = { "3006" },
         dispersion = 90,
@@ -238,6 +239,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["3006"] = 4 } } },
     inheritance = { add = { flags = { "BOLT_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "508 mm",
         ammunition = { "3006" },
         dispersion = 75,

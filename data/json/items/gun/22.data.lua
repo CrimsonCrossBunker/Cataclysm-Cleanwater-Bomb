@@ -31,6 +31,7 @@ ccb.content.define_item {
     },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "609 mm",
         range = 7,
         ammunition = { "22" },
@@ -339,6 +340,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["22"] = 15 } } },
     inheritance = { add = { flags = { "PUMP_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "457 mm",
         range = 7,
         ammunition = { "22" },
@@ -474,6 +476,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["22"] = 15 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "457 mm",
         range = 5,
         ammunition = { "22" },
@@ -518,6 +521,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["22"] = 16 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "580 mm",
         range = 6,
         ammunition = { "22" },
@@ -560,6 +564,7 @@ ccb.content.define_item {
     flags = { "RELOAD_ONE" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["22"] = 14 } } },
     gun = {
+        chamber_capacity = 1,
         bolt_hold_open = true,
         barrel_length = "483 mm",
         range = 6,

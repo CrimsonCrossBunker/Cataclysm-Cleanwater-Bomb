@@ -20,6 +20,7 @@ ccb.content.define_item {
     survival_price = "3 USD",
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["20shot"] = 5 } } },
     gun = { barrel_length = "660 mm", clip_size = 5, ammunition = { "20shot" } },
+    gun = { chamber_capacity = 1 },
 }
 
 ccb.content.define_item {
@@ -42,6 +43,7 @@ ccb.content.define_item {
     price = "1023 USD",
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["20shot"] = 4 } } },
     gun = { barrel_length = "660 mm", clip_size = 4, ammunition = { "20shot" } },
+    gun = { chamber_capacity = 1 },
 }
 
 ccb.content.define_item {

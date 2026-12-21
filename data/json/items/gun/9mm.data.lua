@@ -397,6 +397,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        chamber_capacity = 1,
         bolt_hold_open = false,
         barrel_length = "140 mm",
         dispersion = 450,

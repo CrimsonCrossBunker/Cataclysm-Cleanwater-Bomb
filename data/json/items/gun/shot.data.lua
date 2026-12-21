@@ -77,6 +77,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 7 } } },
     inheritance = { add = { flags = { "PUMP_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "470 mm",
         dispersion = 425,
         sight_dispersion = 500,
@@ -118,6 +119,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 6 } } },
     inheritance = { add = { flags = { "PUMP_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "711 mm",
         barrel_volume = "186 ml",
         dispersion = 325,
@@ -163,6 +165,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 9 } } },
     inheritance = { add = { flags = { "PUMP_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "508 mm",
         dispersion = 325,
         clip_size = 9,
@@ -250,6 +253,7 @@ ccb.content.define_item {
     materials = { "steel", "aluminum", "plastic" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 8 } } },
     gun = {
+        chamber_capacity = 1,
         bolt_hold_open = true,
         barrel_length = "470 mm",
         dispersion = 345,
@@ -292,6 +296,7 @@ ccb.content.define_item {
     materials = { "steel", "aluminum", "plastic" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 5 } } },
     gun = {
+        chamber_capacity = 1,
         bolt_hold_open = true,
         barrel_length = "470 mm",
         dispersion = 345,
@@ -326,6 +331,7 @@ ccb.content.define_item {
     },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 7 } } },
     gun = { clip_size = 7 },
+    gun = { chamber_capacity = 1 },
 }
 
 ccb.content.define_item {
@@ -405,6 +411,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 5 } } },
     inheritance = { add = { flags = { "PUMP_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "762 mm",
         dispersion = 305,
         mod_locations = {
@@ -447,6 +454,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 4 } } },
     inheritance = { add = { flags = { "PUMP_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "711 mm",
         dispersion = 305,
         mod_locations = {
@@ -488,6 +496,7 @@ ccb.content.define_item {
     materials = { "steel", "wood" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 4 } } },
     gun = {
+        chamber_capacity = 1,
         bolt_hold_open = true,
         barrel_length = "660 mm",
         dispersion = 305,
@@ -530,6 +539,7 @@ ccb.content.define_item {
     materials = { "steel", "wood" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 4 } } },
     gun = {
+        chamber_capacity = 1,
         bolt_hold_open = true,
         barrel_length = "711 mm",
         dispersion = 305,
@@ -573,6 +583,7 @@ ccb.content.define_item {
     price = "338 USD",
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 7 } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "470 mm",
         dispersion = 345,
         mod_locations = {
@@ -789,6 +800,7 @@ ccb.content.define_item {
     materials = { "steel", "plastic" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 15 } } },
     gun = {
+        chamber_capacity = 1,
         bolt_hold_open = true,
         barrel_length = "470 mm",
         dispersion = 320,
@@ -830,6 +842,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 14 } } },
     inheritance = { add = { flags = { "PUMP_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "479 mm",
         dispersion = 550,
         sight_dispersion = 700,
@@ -874,6 +887,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 6 } } },
     inheritance = { add = { flags = { "PUMP_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "510 mm",
         dispersion = 360,
         durability = 8,
@@ -922,6 +936,7 @@ ccb.content.define_item {
     materials = { "steel", "aluminum", "plastic" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 4 } } },
     gun = {
+        chamber_capacity = 1,
         bolt_hold_open = true,
         barrel_length = "660 mm",
         clip_size = 4,
@@ -967,6 +982,7 @@ ccb.content.define_item {
     survival_price = "27 USD 60 cent",
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 6 } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "470 mm",
         clip_size = 6,
         barrel_volume = "0 ml",
@@ -1267,6 +1283,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { shot = 5 } } },
     inheritance = { add = { flags = { "PUMP_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "470 mm",
         dispersion = 420,
         clip_size = 5,
