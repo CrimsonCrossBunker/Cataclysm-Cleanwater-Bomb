@@ -316,7 +316,7 @@ void cata_tiles::draw_z_levels_and_overlays( render_world_snapshot &snap,
     } );
 
     tile_preparation::frame::lease preparation_lease = acquire_and_run_tile_preparation(
-            snap, center, cur_zlevel, top_any_tile_range, z_any_tile_range, tint_overlay );
+                snap, center, cur_zlevel, top_any_tile_range, z_any_tile_range, tint_overlay );
     const bool captured_frame = static_cast<bool>( preparation_lease );
     std::size_t preparation_index = 0;
     std::vector<row_sprite_entry> row_sprites;
@@ -326,7 +326,7 @@ void cata_tiles::draw_z_levels_and_overlays( render_world_snapshot &snap,
 
     while( cur_zlevel <= center.z() && !draw_aborted ) {
         const half_open_rectangle<point> &cur_any_tile_range = iso
-            ? z_any_tile_range[center.z() - cur_zlevel] : top_any_tile_range;
+                ? z_any_tile_range[center.z() - cur_zlevel] : top_any_tile_range;
         const bool zlev_has_color = snap.light_layer( cur_zlevel ).has_colored_lights && tint_overlay;
         m_zlev_tint_bound = shader_tint && zlev_has_color;
         lit_ground_dy = divide_round_down( -( cur_zlevel - center.z() ) * zlevel_height * tile_width,
@@ -411,7 +411,7 @@ void cata_tiles::draw_single_row_layers( const render_world_snapshot &snap,
         draw_points_cache_t::row_vec &points, std::vector<row_sprite_entry> &row_sprites )
 {
     auto draw_one_sprite = [&]( row_sprite_entry & entry, const tile_render_info::sprite & var,
-                                auto f, const bool track_bounds ) {
+    auto f, const bool track_bounds ) {
         tile_render_info &p = *entry.tile;
         const bool ortho_tint = track_bounds && entry.tint && !shader_tint && !iso;
         m_cur_tint = track_bounds && entry.tint && shader_tint ? &entry.tint->color : nullptr;
@@ -490,14 +490,14 @@ void cata_tiles::prepare_row_sprites_and_tints( draw_points_cache_t::row_vec &ro
         tile_render_info &p = row_points[index];
         p.scratch.height_3d = ( cur_zlevel - center_z ) * zlevel_height;
         const tile_preparation::result prepared = captured_frame ?
-            preparation_->results()[preparation_index + index] :
-            tile_preparation::prepare( capture_tile_prep_input(
-                                           p, slice, zlev_has_color, snap.graffiti_overrides(),
-                                           snap.trap_overrides(), snap.field_overrides(),
-                                           snap.item_overrides(), snap.vpart_overrides(),
-                                           snap.monster_overrides(),
-                                           snap.creature_positions, snap.creature_columns,
-                                           shadow_available ) );
+                preparation_->results()[preparation_index + index] :
+                tile_preparation::prepare( capture_tile_prep_input(
+                                               p, slice, zlev_has_color, snap.graffiti_overrides(),
+                                               snap.trap_overrides(), snap.field_overrides(),
+                                               snap.item_overrides(), snap.vpart_overrides(),
+                                               snap.monster_overrides(),
+                                               snap.creature_positions, snap.creature_columns,
+                                               shadow_available ) );
         row_sprites.push_back( { &p, nullptr, prepared.layers } );
         if( prepared.tint[3] == 0 ) {
             continue;

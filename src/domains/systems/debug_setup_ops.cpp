@@ -208,8 +208,8 @@ bool archive_mmr_entries( const ccb::sim::WorldRuntime *const rt,
             continue;
         }
         std::shared_ptr<zzip_stack> mmr_stack = zzip_stack::load( ( PATH_INFO::world_base_save_path(
-                    rt ) /
-                entry_filename ).get_unrelative_path(), mmr_dict );
+                rt ) /
+                                                entry_filename ).get_unrelative_path(), mmr_dict );
         std::vector<std::filesystem::path> trimmed_mmr_entries;
         for( const std::filesystem::path &mmr_entry : mmr_stack->get_entries() ) {
             if( regs.is_point_inside( tripoint{ _from_map_string( mmr_entry.stem().string() ).xy(), 0 } ) ) {
@@ -354,7 +354,8 @@ void map_reveal( ccb::sim::WorldRuntime *const rt, int reveal_level_int,
 
 void normalize_body( Character &u )
 {
-    for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills( u ) ) {
+    for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills(
+             u ) ) {
         u.set_knowledge_level( pair.first, 0 );
         u.set_skill_level( pair.first, 0 );
     }
@@ -430,7 +431,8 @@ void do_debug_quick_setup( ccb::sim::WorldRuntime *const rt )
     ccb::domains::character::clear_worn( u );
     item backpack( itype_debug_backpack );
     u.wear_item( backpack );
-    for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills( u ) ) {
+    for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills(
+             u ) ) {
         u.set_skill_level( pair.first, 10 );
     }
     ops::map_reveal( rt, static_cast<int>( om_vision_level::full ) );

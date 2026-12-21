@@ -90,7 +90,8 @@ void flush_client_craft_notices( ccb::sim::WorldRuntime &rt,
 
 namespace
 {
-void handle_finished_client_spellbook( ccb::sim::WorldRuntime &rt, Character &who, const bool recast )
+void handle_finished_client_spellbook( ccb::sim::WorldRuntime &rt, Character &who,
+                                       const bool recast )
 {
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
     if( who.has_flag( json_flag_CANNOT_ATTACK ) ) {
@@ -179,10 +180,10 @@ void handle_finished_client_peek(
     ops->look_from_and_apply_peek(
         rt, ccb::protocol::world_coord{ vp_bub.x(), vp_bub.y(), vp_bub.z() },
         peek->standing, peek->z_range,
-        [&]() {
-            return view.peek && view.peek->request == peek->request;
-        },
-        peek_action );
+    [&]() {
+        return view.peek && view.peek->request == peek->request;
+    },
+    peek_action );
     if( !view.peek || view.peek->request != peek->request || who.pos_abs() != peek->origin ) {
         return;
     }
@@ -306,12 +307,14 @@ void handle_finished_client_inventory_activity( ccb::sim::WorldRuntime &rt,
     }
     if( zone_editor ) {
         const std::vector<ccb::protocol::ChoiceOption> opts = {
-            { zone_action_menu ? "zone_actions" : "zone_manager",
-              zone_action_menu ? _( "Zone actions" ) : _( "Zone manager" ), true }
+            {
+                zone_action_menu ? "zone_actions" : "zone_manager",
+                zone_action_menu ? _( "Zone actions" ) : _( "Zone manager" ), true
+            }
         };
         ( void )ccb::sim::ChoiceSession::query_active( &rt,
-            ccb::protocol::ChoiceSpec::select_one(
-                "mp::zone_editor", _( "Zone editor" ), opts ) );
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mp::zone_editor", _( "Zone editor" ), opts ) );
         return;
     }
     if( resume_blueprint ) {
@@ -353,7 +356,7 @@ bool handle_client_pre_construction_prompts( ccb::sim::WorldRuntime &rt,
         }
     } else if( view.tree_direction_prompt ) {
         ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
-            "mp::tree_direction", _( "Select a direction for the tree to fall in." ) );
+                                             "mp::tree_direction", _( "Select a direction for the tree to fall in." ) );
         spec.prompt_key = "relative_dir";
         const ccb::protocol::ChoiceAnswer *ans =
             ccb::sim::ChoiceSession::query_active( &rt, std::move( spec ) );
@@ -426,8 +429,8 @@ static void handle_client_reload_placement( ccb::sim::WorldRuntime &rt, Characte
         { "drop", _( "Drop it before reloading" ), true }
     };
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
-        ccb::protocol::ChoiceSpec::select_one(
-            "mp::reload_placement", prompt_text, options ) );
+            ccb::protocol::ChoiceSpec::select_one(
+                "mp::reload_placement", prompt_text, options ) );
     const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_id == "wield" )
                            ? 1
                            : ( ans != nullptr && !ans->cancelled && ans->selected_id == "drop"
@@ -529,7 +532,7 @@ void handle_client_craft_practice(
                             _( "Your proficiency has increased.  Stop practicing?" ) :
                             _( "Keep practicing until proficiency increases?" );
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
-        ccb::protocol::ChoiceSpec::confirm( "mp::practice_prompt", msg ) );
+            ccb::protocol::ChoiceSpec::confirm( "mp::practice_prompt", msg ) );
     const bool answer = ans != nullptr && ans->confirmed && !ans->cancelled;
     send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
         out.member( "decision", view.craft_decision );
@@ -547,7 +550,7 @@ bool select_craft_liquid_result(
         return true;
     }
     unload_liquid_choice selected = query_liquid_destination(
-        who, result, excluded, result.uid().get_value() );
+                                        who, result, excluded, result.uid().get_value() );
     if( selected.kind == LD_NULL ) {
         return false;
     }

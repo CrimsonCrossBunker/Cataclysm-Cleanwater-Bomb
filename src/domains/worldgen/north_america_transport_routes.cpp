@@ -224,7 +224,8 @@ std::vector<unsigned char> highway_footprint_combined( const ccb::sim::WorldRunt
         const int offset = ( corridor + SEEX - 1 ) / road_span + 1;
         const unsigned eff_lanes = ( route.ramp || route.auxiliary ) ?
                                    std::max<unsigned>( 3U, route.lanes ) : route.lanes;
-        const unsigned char footprint = static_cast<unsigned char>( ( eff_lanes * 2 + stroke.vertical ) & 0x7FU );
+        const unsigned char footprint = static_cast<unsigned char>( ( eff_lanes * 2 + stroke.vertical ) &
+                                        0x7FU );
         visit_road_raster( divide_xy_round_to_minus_infinity( route.begin, road_span ),
                            divide_xy_round_to_minus_infinity( route.end, road_span ),
                            first - point( offset, offset ),
@@ -516,7 +517,7 @@ unsigned char highway_footprint_at( const ccb::sim::WorldRuntime *const world, p
 namespace
 {
 std::shared_ptr<const std::vector<terrain>> atlas_terrain_chunk(
-    const ccb::sim::WorldRuntime *const world, point chunk_origin )
+            const ccb::sim::WorldRuntime *const world, point chunk_origin )
 {
     constexpr int chunk_side = 64;
     using chunk_owner = std::shared_ptr<const std::vector<terrain>>;

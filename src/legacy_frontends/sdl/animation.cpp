@@ -103,7 +103,7 @@ constexpr explosion_neighbors operator ^ ( explosion_neighbors lhs, explosion_ne
 }
 
 void draw_custom_explosion_curses_cell( const catacurses::window &w_draw, const tripoint &p,
-                                      const explosion_neighbors ngh, const nc_color &col )
+                                        const explosion_neighbors ngh, const nc_color &col )
 {
     switch( ngh ) {
         case N_NORTH:
@@ -326,7 +326,7 @@ static void draw_explosion_light( const std::map<tripoint_bub_ms, nc_color> &all
 
     avatar &player_character = get_avatar();
     const tripoint_rel_ms view_center = relative_view_pos( player_character,
-        player_character.pos_bub() );
+                                        player_character.pos_bub() );
 
     std::map<tripoint_bub_ms, float> radial;
     double sx = 0.0;

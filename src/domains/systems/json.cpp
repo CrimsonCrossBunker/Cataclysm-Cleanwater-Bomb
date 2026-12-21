@@ -133,15 +133,32 @@ bool read_escaped_char( std::istream &stream, std::string &s, std::string &err )
         return false;
     }
     switch( ch ) {
-        case '\\': s += '\\'; return true;
-        case '"': s += '"'; return true;
-        case '/': s += '/'; return true;
-        case 'b': s += '\b'; return true;
-        case 'f': s += '\f'; return true;
-        case 'n': s += '\n'; return true;
-        case 'r': s += '\r'; return true;
-        case 't': s += '\t'; return true;
-        case 'u': return read_unicode_escape( stream, s, err );
+        case '\\':
+            s += '\\';
+            return true;
+        case '"':
+            s += '"';
+            return true;
+        case '/':
+            s += '/';
+            return true;
+        case 'b':
+            s += '\b';
+            return true;
+        case 'f':
+            s += '\f';
+            return true;
+        case 'n':
+            s += '\n';
+            return true;
+        case 'r':
+            s += '\r';
+            return true;
+        case 't':
+            s += '\t';
+            return true;
+        case 'u':
+            return read_unicode_escape( stream, s, err );
         default:
             err = "invalid escape sequence";
             return false;

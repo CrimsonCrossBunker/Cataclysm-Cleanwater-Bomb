@@ -30,7 +30,8 @@ void ui_async( Fn &&fn )
 {
     if( on_sim_thread() ) {
         post_async_to_ui_thread( [f = std::forward<Fn>( fn )]() mutable {
-            if( IViewportPresentationPort *const p = viewport_port_storage() ) {
+            if( IViewportPresentationPort *const p = viewport_port_storage() )
+            {
                 f( *p );
             }
         } );
@@ -88,74 +89,96 @@ void drain_renderer_recovery()
 std::shared_ptr<void> add_main_draw_callback( std::function<void()> cb )
 {
     return viewport_port_storage() != nullptr
-           ? ui_sync( [&]( IViewportPresentationPort &p ) { return p.add_main_draw_callback( std::move( cb ) ); } )
-           : nullptr;
+    ? ui_sync( [&]( IViewportPresentationPort & p ) {
+        return p.add_main_draw_callback( std::move( cb ) );
+    } )
+        : nullptr;
 }
 
 void temp_exit_fullscreen()
 {
     if( viewport_port_storage() != nullptr ) {
-        ui_sync( []( IViewportPresentationPort &p ) { p.temp_exit_fullscreen(); } );
+        ui_sync( []( IViewportPresentationPort & p ) {
+            p.temp_exit_fullscreen();
+        } );
     }
 }
 
 void reenter_fullscreen()
 {
     if( viewport_port_storage() != nullptr ) {
-        ui_sync( []( IViewportPresentationPort &p ) { p.reenter_fullscreen(); } );
+        ui_sync( []( IViewportPresentationPort & p ) {
+            p.reenter_fullscreen();
+        } );
     }
 }
 
 void toggle_fullscreen()
 {
     if( viewport_port_storage() != nullptr ) {
-        ui_sync( []( IViewportPresentationPort &p ) { p.toggle_fullscreen(); } );
+        ui_sync( []( IViewportPresentationPort & p ) {
+            p.toggle_fullscreen();
+        } );
     }
 }
 
 void toggle_pixel_minimap()
 {
     if( viewport_port_storage() != nullptr ) {
-        ui_sync( []( IViewportPresentationPort &p ) { p.toggle_pixel_minimap(); } );
+        ui_sync( []( IViewportPresentationPort & p ) {
+            p.toggle_pixel_minimap();
+        } );
     }
 }
 
 void load_tileset()
 {
     if( viewport_port_storage() != nullptr ) {
-        ui_sync( []( IViewportPresentationPort &p ) { p.load_tileset(); } );
+        ui_sync( []( IViewportPresentationPort & p ) {
+            p.load_tileset();
+        } );
     }
 }
 
 void reload_tileset()
 {
     if( viewport_port_storage() != nullptr ) {
-        ui_sync( []( IViewportPresentationPort &p ) { p.reload_tileset(); } );
+        ui_sync( []( IViewportPresentationPort & p ) {
+            p.reload_tileset();
+        } );
     }
 }
 
 bool take_screenshot()
 {
     return viewport_port_storage() != nullptr &&
-           ui_sync( []( IViewportPresentationPort &p ) { return p.take_screenshot(); } );
+    ui_sync( []( IViewportPresentationPort & p ) {
+        return p.take_screenshot();
+    } );
 }
 
 bool take_screenshot_to_path( const std::string_view path )
 {
     return viewport_port_storage() != nullptr &&
-           ui_sync( [&]( IViewportPresentationPort &p ) { return p.take_screenshot_to_path( path ); } );
+    ui_sync( [&]( IViewportPresentationPort & p ) {
+        return p.take_screenshot_to_path( path );
+    } );
 }
 
 void set_window_title( const std::string &title )
 {
-    ui_async( [title]( IViewportPresentationPort &p ) { p.set_window_title( title ); } );
+    ui_async( [title]( IViewportPresentationPort & p ) {
+        p.set_window_title( title );
+    } );
 }
 
 std::vector<std::string> capture_curses_screen_text()
 {
     return viewport_port_storage() != nullptr
-           ? ui_sync( []( IViewportPresentationPort &p ) { return p.capture_curses_screen_text(); } )
-           : std::vector<std::string>{};
+    ? ui_sync( []( IViewportPresentationPort & p ) {
+        return p.capture_curses_screen_text();
+    } )
+        : std::vector<std::string> {};
 }
 
 bool show_crash_error_dialog(

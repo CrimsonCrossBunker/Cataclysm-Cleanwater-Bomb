@@ -177,7 +177,7 @@ struct ecology_atlas {
                 const int cy = std::clamp( y0 + y, 0, height - 1 );
                 const int i = cy * width + cx;
                 if( cells[i] != 0 ) {
-                    result[y * 2 + x] = { i, ( x ? tx : 1 - tx ) * ( y ? ty : 1 - ty ) };
+                    result[y * 2 + x] = { i, ( x ? tx : 1 - tx ) *( y ? ty : 1 - ty ) };
                 }
             }
         }
@@ -361,13 +361,13 @@ ter_id street_tree_at( point_abs_omt pos )
 }
 
 static void replace_rural_tile_vegetation( map &here, const point_bub_ms &pos,
-                                    const std::string &terrain, bool field,
-                                    bool rural_site, bool keep_eastern_harvests,
-                                    bool sparse_canopy, const ter_id &groundcover,
-                                    const ter_id &null_terrain,
-                                    const weighted_int_list<ter_id> &trees,
-                                    const weighted_int_list<ter_id> &shrubs,
-                                    int open_shrub_percent )
+        const std::string &terrain, bool field,
+        bool rural_site, bool keep_eastern_harvests,
+        bool sparse_canopy, const ter_id &groundcover,
+        const ter_id &null_terrain,
+        const weighted_int_list<ter_id> &trees,
+        const weighted_int_list<ter_id> &shrubs,
+        int open_shrub_percent )
 {
     static const std::array<ter_id, 4> ground{
         ter_t_grass.id(), ter_t_grass_long.id(), ter_t_grass_tall.id(), ter_t_dirt.id()

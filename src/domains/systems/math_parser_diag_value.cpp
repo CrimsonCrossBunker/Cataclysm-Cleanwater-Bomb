@@ -54,7 +54,7 @@ T _convert( diag_value::legacy_value const &val )
 
     if constexpr( at_runtime ) {
         throw std::runtime_error( string_format( R"(Could not convert legacy value "%s" to a %s)",
-                                                 val.val, _str_type_of( T{} ) ) );
+                                  val.val, _str_type_of( T{} ) ) );
     }
 
     debugmsg( R"(Could not convert legacy value "%s" to a %s)", val.val, _str_type_of( T{} ) );
@@ -86,7 +86,7 @@ constexpr R _diag_value_helper( diag_value::impl_t const &data, const_dialogue c
             } else if constexpr( at_runtime )
             {
                 throw std::runtime_error( string_format( "Type mismatch in diag_value: requested %s, got %s",
-                                                         _str_type_of( C{} ), _str_type_of( v ) ) );
+                                          _str_type_of( C{} ), _str_type_of( v ) ) );
             } else
             {
 

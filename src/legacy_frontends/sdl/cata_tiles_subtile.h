@@ -12,8 +12,8 @@ class optional_vpart_position;
 
 class Character;
 void capture_subtile_vpart( const optional_vpart_position &ovp, Character &you,
-                          const tile_render_info &tri,
-                          tile_render_info::sprite *var, const std::optional<RGBColor> &tint );
+                            const tile_render_info &tri,
+                            tile_render_info::sprite *var, const std::optional<RGBColor> &tint );
 void capture_memorized_subtile_vparts( const memorized_tile &t, const tile_render_info &tri,
                                        tile_render_info::sprite *var );
 

@@ -162,6 +162,9 @@ ScriptedPromptDecision ScriptedPromptQueueDriver::handle_prompt( const ScriptedP
     return dec;
 }
 
+namespace
+{
+
 struct L1ProcessPorts {
     PromptPortRegistryTable prompts;
     std::atomic<void *> save_writer_backend{ nullptr };
@@ -172,6 +175,8 @@ L1ProcessPorts &l1_process_ports() noexcept
     static L1ProcessPorts ports;
     return ports;
 }
+
+} // namespace
 
 PromptPortRegistryTable &prompt_port_registry() noexcept
 {

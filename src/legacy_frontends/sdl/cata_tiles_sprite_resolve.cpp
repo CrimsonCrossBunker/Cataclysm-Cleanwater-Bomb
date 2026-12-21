@@ -563,7 +563,8 @@ unsigned int cata_tiles::resolve_sprite_seed( const std::string &found_id,
         TILE_CATEGORY category, const tripoint_bub_ms &pos ) const
 {
     const auto abs_xy = [&]() -> point {
-        if( active_snapshot_ != nullptr ) {
+        if( active_snapshot_ != nullptr )
+        {
             return active_snapshot_->header.abs_pos( pos ).raw().xy();
         }
         return pos.raw().xy();

@@ -52,7 +52,7 @@ half_open_rectangle<point> cata_tiles::get_window_any_tile_range(
         const int col_end = divide_round_up( ( size.x - max_tile_extent.p_min.x ) * 2,
                                              tile_width ) + 1;
         const int row_beg = divide_round_down( ( z_height + tile_height
-            - max_tile_extent.p_max.y ) * 4,
+                                               - max_tile_extent.p_max.y ) * 4,
                                                tile_width );
         const int row_end = divide_round_up( ( size.y + z_height
                                                - max_tile_extent.p_min.y + tile_height ) * 4,

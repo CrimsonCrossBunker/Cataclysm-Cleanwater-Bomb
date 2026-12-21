@@ -135,7 +135,8 @@ bool cata_tiles_effects::has_any_draw_override() const
 
 bool cata_tiles_effects::has_draw_override( const tripoint_bub_ms &p ) const
 {
-    return ( !radiation_override.empty() && radiation_override.find( p ) != radiation_override.end() ) ||
+    return ( !radiation_override.empty() &&
+             radiation_override.find( p ) != radiation_override.end() ) ||
            ( !terrain_override.empty() && terrain_override.find( p ) != terrain_override.end() ) ||
            ( !furniture_override.empty() && furniture_override.find( p ) != furniture_override.end() ) ||
            ( !graffiti_override.empty() && graffiti_override.find( p ) != graffiti_override.end() ) ||

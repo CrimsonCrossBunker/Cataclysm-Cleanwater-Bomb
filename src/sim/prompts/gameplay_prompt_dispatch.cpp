@@ -11,7 +11,9 @@ ScopedGameplayStatusPopup::ScopedGameplayStatusPopup()
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            handle_ = detail::ui_call( [&]() { return port->make_status_popup(); } );
+            handle_ = detail::ui_call( [&]() {
+                return port->make_status_popup();
+            } );
         }
     }
 }
@@ -19,14 +21,18 @@ ScopedGameplayStatusPopup::ScopedGameplayStatusPopup()
 ScopedGameplayStatusPopup::~ScopedGameplayStatusPopup()
 {
     if( handle_ ) {
-        detail::ui_call( [&]() { handle_.reset(); } );
+        detail::ui_call( [&]() {
+            handle_.reset();
+        } );
     }
 }
 
 void ScopedGameplayStatusPopup::update( const std::string &msg, const bool pump_events )
 {
     if( handle_ ) {
-        detail::ui_call( [&]() { handle_->update( msg, pump_events ); } );
+        detail::ui_call( [&]() {
+            handle_->update( msg, pump_events );
+        } );
     }
 }
 
@@ -34,7 +40,9 @@ ScopedGameplayDeathcamPopup::ScopedGameplayDeathcamPopup( const std::string &msg
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            handle_ = detail::ui_call( [&]() { return port->make_deathcam_popup( msg ); } );
+            handle_ = detail::ui_call( [&]() {
+                return port->make_deathcam_popup( msg );
+            } );
         }
     }
 }
@@ -42,7 +50,9 @@ ScopedGameplayDeathcamPopup::ScopedGameplayDeathcamPopup( const std::string &msg
 ScopedGameplayDeathcamPopup::~ScopedGameplayDeathcamPopup()
 {
     if( handle_ ) {
-        detail::ui_call( [&]() { handle_.reset(); } );
+        detail::ui_call( [&]() {
+            handle_.reset();
+        } );
     }
 }
 
@@ -50,7 +60,9 @@ ScopedGameplayWorldGenWait::ScopedGameplayWorldGenWait( const std::string &msg )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            handle_ = detail::ui_call( [&]() { return port->make_world_gen_wait( msg ); } );
+            handle_ = detail::ui_call( [&]() {
+                return port->make_world_gen_wait( msg );
+            } );
         }
     }
 }
@@ -58,7 +70,9 @@ ScopedGameplayWorldGenWait::ScopedGameplayWorldGenWait( const std::string &msg )
 ScopedGameplayWorldGenWait::~ScopedGameplayWorldGenWait()
 {
     if( handle_ ) {
-        detail::ui_call( [&]() { handle_.reset(); } );
+        detail::ui_call( [&]() {
+            handle_.reset();
+        } );
     }
 }
 
@@ -68,7 +82,9 @@ bool confirm_gameplay_yn( const char *const source, const std::string &msg )
         return *ans;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->confirm_gameplay_yn( source, msg ); } );
+        return detail::ui_call( [&]() {
+            return port->confirm_gameplay_yn( source, msg );
+        } );
     }
     return false;
 }
@@ -79,7 +95,9 @@ int confirm_gameplay_ynq( const char *const source, const std::string &msg )
         return *ans;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->confirm_gameplay_ynq( source, msg ); } );
+        return detail::ui_call( [&]() {
+            return port->confirm_gameplay_ynq( source, msg );
+        } );
     }
     return 2;
 }
@@ -90,7 +108,9 @@ bool notify_gameplay_popup( const char *const source, const std::string &msg, co
         return true;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->notify_gameplay_popup( source, msg, flags ); } );
+        return detail::ui_call( [&]() {
+            return port->notify_gameplay_popup( source, msg, flags );
+        } );
     }
     return true;
 }
@@ -101,7 +121,9 @@ bool notify_gameplay_popup_getkey( const char *const source, const std::string &
         return true;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->notify_gameplay_popup_getkey( source, msg ); } );
+        return detail::ui_call( [&]() {
+            return port->notify_gameplay_popup_getkey( source, msg );
+        } );
     }
     return true;
 }
@@ -112,7 +134,9 @@ bool notify_gameplay_popup_ontop( const char *const source, const std::string &m
         return true;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->notify_gameplay_popup_ontop( source, msg ); } );
+        return detail::ui_call( [&]() {
+            return port->notify_gameplay_popup_ontop( source, msg );
+        } );
     }
     return true;
 }
@@ -139,7 +163,9 @@ int choose_gameplay_menu(
         return *chosen;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->choose_gameplay_menu( source, config, options, out_selected, out_ret_act ); } );
+        return detail::ui_call( [&]() {
+            return port->choose_gameplay_menu( source, config, options, out_selected, out_ret_act );
+        } );
     }
     const int fallback = detail::non_interactive_menu_fallback( config, options );
     if( out_ret_act != nullptr ) {
@@ -158,7 +184,9 @@ int choose_gameplay_label(
         return *chosen;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->choose_gameplay_label( source, title, labels, ids, allow_cancel ); } );
+        return detail::ui_call( [&]() {
+            return port->choose_gameplay_label( source, title, labels, ids, allow_cancel );
+        } );
     }
     return detail::non_interactive_label_fallback( labels, allow_cancel );
 }
@@ -173,7 +201,9 @@ int choose_gameplay_point_menu(
         return *chosen;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->choose_gameplay_point_menu( source, title, labels, locations ); } );
+        return detail::ui_call( [&]() {
+            return port->choose_gameplay_point_menu( source, title, labels, locations );
+        } );
     }
     return detail::non_interactive_label_fallback( labels, true );
 }
@@ -188,7 +218,9 @@ int choose_gameplay_point_menu(
         return *chosen;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->choose_gameplay_point_menu( source, config, options, locations ); } );
+        return detail::ui_call( [&]() {
+            return port->choose_gameplay_point_menu( source, config, options, locations );
+        } );
     }
     return detail::non_interactive_menu_fallback( config, options );
 }
@@ -205,7 +237,9 @@ std::optional<int> prompt_gameplay_int(
         return scripted;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->prompt_gameplay_int( source, title, default_val, width, desc ); } );
+        return detail::ui_call( [&]() {
+            return port->prompt_gameplay_int( source, title, default_val, width, desc );
+        } );
     }
     return std::nullopt;
 }
@@ -222,7 +256,9 @@ std::optional<int> prompt_gameplay_int_labeled(
         return scripted;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->prompt_gameplay_int_labeled( source, width, default_val, label, desc ); } );
+        return detail::ui_call( [&]() {
+            return port->prompt_gameplay_int_labeled( source, width, default_val, label, desc );
+        } );
     }
     return std::nullopt;
 }
@@ -238,7 +274,9 @@ std::optional<int> prompt_gameplay_query_int(
         return scripted;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->prompt_gameplay_query_int( source, msg, show_default, default_val ); } );
+        return detail::ui_call( [&]() {
+            return port->prompt_gameplay_query_int( source, msg, show_default, default_val );
+        } );
     }
     return std::nullopt;
 }
@@ -256,7 +294,9 @@ std::optional<std::string> prompt_gameplay_text(
         return scripted;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->prompt_gameplay_text( source, config ); } );
+        return detail::ui_call( [&]() {
+            return port->prompt_gameplay_text( source, config );
+        } );
     }
     return std::nullopt;
 }
@@ -308,7 +348,9 @@ int prompt_gameplay_getkey( const char *const source, const std::string &msg )
         return 0;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->prompt_gameplay_getkey( source, msg ); } );
+        return detail::ui_call( [&]() {
+            return port->prompt_gameplay_getkey( source, msg );
+        } );
     }
     return 0;
 }
@@ -323,7 +365,9 @@ int prompt_terminal_ynq(
         return *ans;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->prompt_terminal_ynq( source, formatted_text, print_prompt, redraw_terminal ); } );
+        return detail::ui_call( [&]() {
+            return port->prompt_terminal_ynq( source, formatted_text, print_prompt, redraw_terminal );
+        } );
     }
     return 2;
 }
@@ -336,7 +380,9 @@ bool wait_terminal_any_key(
         return true;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->wait_terminal_any_key( source, msg, redraw_terminal ); } );
+        return detail::ui_call( [&]() {
+            return port->wait_terminal_any_key( source, msg, redraw_terminal );
+        } );
     }
     return true;
 }
@@ -348,7 +394,9 @@ std::optional<ccb::protocol::world_coord> prompt_gameplay_omt_point(
         return std::nullopt;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->prompt_gameplay_omt_point( message, z_level ); } );
+        return detail::ui_call( [&]() {
+            return port->prompt_gameplay_omt_point( message, z_level );
+        } );
     }
     return std::nullopt;
 }
@@ -357,7 +405,9 @@ void wait_gameplay_any_key()
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            detail::ui_call( [&]() { port->wait_gameplay_any_key(); } );
+            detail::ui_call( [&]() {
+                port->wait_gameplay_any_key();
+            } );
         }
     }
 }
@@ -389,7 +439,9 @@ std::string prompt_cancel_activity_or_ignore(
         return "NO";
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->prompt_cancel_activity_or_ignore( text, stop_phrase ); } );
+        return detail::ui_call( [&]() {
+            return port->prompt_cancel_activity_or_ignore( text, stop_phrase );
+        } );
     }
     return "NO";
 }
@@ -409,7 +461,9 @@ void prompt_portal_storm_ack( const std::string &text )
         return;
     }
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        detail::ui_call( [&]() { port->prompt_portal_storm_ack( text ); } );
+        detail::ui_call( [&]() {
+            port->prompt_portal_storm_ack( text );
+        } );
     }
 }
 
@@ -418,7 +472,9 @@ void with_gameplay_static_popup(
     const bool on_top, const bool wait_msg )
 {
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        detail::ui_call( [&]() { port->with_gameplay_static_popup( msg, fn, on_top, wait_msg ); } );
+        detail::ui_call( [&]() {
+            port->with_gameplay_static_popup( msg, fn, on_top, wait_msg );
+        } );
         return;
     }
     if( fn ) {
@@ -430,7 +486,9 @@ void show_gameplay_wait_spinner( const std::string &msg )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            detail::ui_call( [&]() { port->show_gameplay_wait_spinner( msg ); } );
+            detail::ui_call( [&]() {
+                port->show_gameplay_wait_spinner( msg );
+            } );
         }
     }
 }
@@ -439,7 +497,9 @@ void show_gameplay_scrollable_text( const std::string &title, const std::string 
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            detail::ui_call( [&]() { port->show_gameplay_scrollable_text( title, text ); } );
+            detail::ui_call( [&]() {
+                port->show_gameplay_scrollable_text( title, text );
+            } );
         }
     }
 }
@@ -448,7 +508,9 @@ void copy_text_to_clipboard( const std::string &text )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            detail::ui_call( [&]() { port->copy_text_to_clipboard( text ); } );
+            detail::ui_call( [&]() {
+                port->copy_text_to_clipboard( text );
+            } );
         }
     }
 }
@@ -457,7 +519,9 @@ void redraw_gameplay_ui()
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            detail::ui_call( [&]() { port->redraw_gameplay_ui(); } );
+            detail::ui_call( [&]() {
+                port->redraw_gameplay_ui();
+            } );
         }
     }
 }
@@ -466,7 +530,9 @@ void redraw_invalidated_gameplay_ui()
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            detail::ui_call( [&]() { port->redraw_invalidated_gameplay_ui(); } );
+            detail::ui_call( [&]() {
+                port->redraw_invalidated_gameplay_ui();
+            } );
         }
     }
 }
@@ -474,7 +540,9 @@ void redraw_invalidated_gameplay_ui()
 int gameplay_ui_stack_depth()
 {
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return detail::ui_call( [&]() { return port->gameplay_ui_stack_depth(); } );
+        return detail::ui_call( [&]() {
+            return port->gameplay_ui_stack_depth();
+        } );
     }
     return 0;
 }
@@ -486,7 +554,9 @@ void show_messages_dialog_view(
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-            detail::ui_call( [&]() { port->show_messages_dialog_view( history_newest_first, msg_types, log_from_top ); } );
+            detail::ui_call( [&]() {
+                port->show_messages_dialog_view( history_newest_first, msg_types, log_from_top );
+            } );
         }
     }
 }

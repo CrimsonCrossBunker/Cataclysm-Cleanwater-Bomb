@@ -69,7 +69,8 @@ double overmap_get_slow_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 } // namespace
@@ -319,7 +320,7 @@ void overmapbuffer::update_tracked_pet( monster &pet, const Character &observer,
     }
     std::vector<overmap_tracked_pet> &pets = global_state.tracked_pets;
     const auto found = std::find_if( pets.begin(), pets.end(),
-                                     [uid]( const overmap_tracked_pet & entry ) {
+    [uid]( const overmap_tracked_pet & entry ) {
         return entry.uid == uid;
     } );
     if( found == pets.end() ) {
@@ -349,7 +350,7 @@ bool overmapbuffer::has_tracked_pet( const tripoint_abs_omt &p ) const
     }
     const character_id owner = rt->primary_character()->getID();
     return std::any_of( global_state.tracked_pets.begin(), global_state.tracked_pets.end(),
-                        [&p, owner]( const overmap_tracked_pet & entry ) {
+    [&p, owner]( const overmap_tracked_pet & entry ) {
         return entry.owner == owner && entry.position == p;
     } );
 }

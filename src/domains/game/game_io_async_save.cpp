@@ -64,7 +64,8 @@ double async_save_slow_ms()
         char *end = nullptr;
         const double val = std::strtod( raw, &end );
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -186,7 +187,7 @@ bool enqueue_world_and_map_payloads( ccb::sim::WorldRuntime &wr,
     }
 
     const std::vector<std::reference_wrapper<const map>> resident =
-        ccb::internal::game_io_split::save_and_collect_resident_maps( wr );
+                ccb::internal::game_io_split::save_and_collect_resident_maps( wr );
     ( void )timed_step( slow_ms, timings.om_ms, [&]() {
         wr.overmaps()->save( true );
         return true;

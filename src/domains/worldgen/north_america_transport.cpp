@@ -395,7 +395,7 @@ struct frontage_edge {
         for( int i = 0; i < static_cast<int>( saved.size() ); ++i ) {
             const point p = boundary_local( outward, i * SEEX, 0 );
             saved[i] = submaps.lookup_submap( project_to<coords::sm>( omt ) +
-                                             point( p.x / SEEX, p.y / SEEY ) );
+                                              point( p.x / SEEX, p.y / SEEY ) );
         }
     }
 
@@ -472,7 +472,7 @@ bool join_front_walks( const frontage_edge &lot, const frontage_edge &lane )
             }
             if( std::all_of( lengths.begin(), lengths.end(), []( int length ) {
             return length >= 0;
-            } ) ) {
+        } ) ) {
                 for( int across = begin; across < end; ++across ) {
                     const int length = lengths[across - begin];
                     lane.pave_walk( across, length );

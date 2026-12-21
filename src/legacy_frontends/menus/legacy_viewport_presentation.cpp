@@ -476,10 +476,10 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             }
             return enumerate_as_string(
                        keys.begin(), keys.end(),
-                       []( const input_event & k ) {
+            []( const input_event & k ) {
                 return colorize( '\'' + k.long_description() + '\'', c_yellow );
             },
-                       enumeration_conjunction::or_ );
+            enumeration_conjunction::or_ );
         }
         bool is_key_bound_in_spell_menu( const char key ) override {
             input_context ctxt( "SPELL_MENU", keyboard_mode::keychar );

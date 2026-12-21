@@ -268,8 +268,8 @@ bool SimThreadBridge::try_service_sync_ui_request()
     }
     sync_ui_thread_token_.store( 0, std::memory_order_release );
     const std::uint64_t sync_us = static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::microseconds>(
-            std::chrono::steady_clock::now() - sync_t0 ).count() );
+                                      std::chrono::duration_cast<std::chrono::microseconds>(
+                                          std::chrono::steady_clock::now() - sync_t0 ).count() );
     ui_sync_call_total_us_.fetch_add( sync_us, std::memory_order_relaxed );
     std::uint64_t prev_max = ui_sync_call_max_us_.load( std::memory_order_relaxed );
     while( sync_us > prev_max &&
@@ -289,7 +289,7 @@ bool SimThreadBridge::try_service_sync_ui_request()
 
 std::size_t SimThreadBridge::drain_async_ui_tasks()
 {
-    const std::size_t drained = async_ring_.drain( []( std::function<void()> && task ) {
+    const std::size_t drained = async_ring_.drain( []( std::function<void()> &&task ) {
         if( task ) {
             task();
         }

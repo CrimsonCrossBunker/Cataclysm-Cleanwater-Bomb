@@ -437,7 +437,8 @@ void handle_remote_melee( ccb::sim::WorldRuntime &rt, remote_player_session &rec
                                target && target == rt.multiplayer_session()->replication.entity_ids.find_monster(
                                    static_cast<uint32_t>( monster_id ), tracker );
         } else if( !player.empty() ) {
-            const std::optional<int> target_id = target != nullptr ? target->character_stable_id() : std::nullopt;
+            const std::optional<int> target_id = target != nullptr ? target->character_stable_id() :
+                                                 std::nullopt;
             identity_matches = target_id.has_value() &&
                                partner_identity( rt, character_id( *target_id ) ).str() == player;
         } else if( npc_id >= 0 ) {

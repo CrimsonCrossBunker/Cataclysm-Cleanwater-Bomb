@@ -77,7 +77,8 @@ double overmap_open_slow_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -102,7 +103,7 @@ struct OvermapOpenProbe {
         const auto done = std::chrono::steady_clock::now();
         const double total_ms = std::chrono::duration<double, std::milli>( done - open_started ).count();
         const double setup_ms = std::chrono::duration<double, std::milli>( draw_started -
-            open_started ).count();
+                                open_started ).count();
         const double first_redraw_ms = std::chrono::duration<double, std::milli>
                                        ( done - draw_started ).count();
         if( total_ms >= threshold_ms ) {
@@ -127,16 +128,16 @@ void update_tracked_pets_for_overmap()
 void register_overmap_display_context( input_context &ictxt, bool debug_editor )
 {
     for( const char *act : {
-        "ANY_INPUT", "CONFIRM", "LEVEL_UP", "LEVEL_DOWN", "zoom_in", "zoom_out",
-        "HELP_KEYBINDINGS", "MOUSE_MOVE", "SELECT", "CHOOSE_DESTINATION",
-        "CHOOSE_DESTINATION_DIRECT", "CENTER_ON_DESTINATION", "GO_TO_DESTINATION",
-        "look", "CENTER", "CREATE_NOTE", "DELETE_NOTE", "MARK_DANGER", "SEARCH",
-        "LIST_NOTES", "CREATE_POINT_OF_INTEREST", "TOGGLE_MAP_NOTES", "TOGGLE_BLINKING",
-        "TOGGLE_OVERLAYS", "TOGGLE_HORDES", "TOGGLE_LAND_USE_CODES", "TOGGLE_CITY_LABELS",
-        "TOGGLE_MAP_REVEALS", "TOGGLE_EXPLORED", "TOGGLE_FAST_SCROLL",
-        "TOGGLE_OVERMAP_WEATHER", "TOGGLE_FOREST_TRAILS", "TOGGLE_FAST_TRAVEL",
-        "COLLAPSE_OVERMAP_SIDEBAR_HEADERS", "EXPAND_OVERMAP_SIDEBAR_HEADERS", "MISSIONS"
-    } ) {
+             "ANY_INPUT", "CONFIRM", "LEVEL_UP", "LEVEL_DOWN", "zoom_in", "zoom_out",
+             "HELP_KEYBINDINGS", "MOUSE_MOVE", "SELECT", "CHOOSE_DESTINATION",
+             "CHOOSE_DESTINATION_DIRECT", "CENTER_ON_DESTINATION", "GO_TO_DESTINATION",
+             "look", "CENTER", "CREATE_NOTE", "DELETE_NOTE", "MARK_DANGER", "SEARCH",
+             "LIST_NOTES", "CREATE_POINT_OF_INTEREST", "TOGGLE_MAP_NOTES", "TOGGLE_BLINKING",
+             "TOGGLE_OVERLAYS", "TOGGLE_HORDES", "TOGGLE_LAND_USE_CODES", "TOGGLE_CITY_LABELS",
+             "TOGGLE_MAP_REVEALS", "TOGGLE_EXPLORED", "TOGGLE_FAST_SCROLL",
+             "TOGGLE_OVERMAP_WEATHER", "TOGGLE_FOREST_TRAILS", "TOGGLE_FAST_TRAVEL",
+             "COLLAPSE_OVERMAP_SIDEBAR_HEADERS", "EXPAND_OVERMAP_SIDEBAR_HEADERS", "MISSIONS"
+         } ) {
         ictxt.register_action( act );
     }
     ictxt.register_directions();
@@ -145,9 +146,9 @@ void register_overmap_display_context( input_context &ictxt, bool debug_editor )
     }
     if( debug_editor ) {
         for( const char *act : {
-            "PLACE_TERRAIN", "PLACE_SPECIAL", "PRINT_NOISE_MAPS",
-            "SET_SPECIAL_ARGS", "LONG_TELEPORT", "MODIFY_HORDE", "REVEAL_MAP"
-        } ) {
+                 "PLACE_TERRAIN", "PLACE_SPECIAL", "PRINT_NOISE_MAPS",
+                 "SET_SPECIAL_ARGS", "LONG_TELEPORT", "MODIFY_HORDE", "REVEAL_MAP"
+             } ) {
             ictxt.register_action( act );
         }
     }
@@ -338,7 +339,7 @@ void setup_overmap_display_ui( overmap_ui::overmap_draw_data_t &data, input_cont
         OVERMAP_WINDOW_TERM_HEIGHT = OVERMAP_WINDOW_HEIGHT;
         to_overmap_font_dimension( OVERMAP_WINDOW_WIDTH, OVERMAP_WINDOW_HEIGHT );
         game_windows( *g ).w_overmap = catacurses::newwin( OVERMAP_WINDOW_HEIGHT,
-            OVERMAP_WINDOW_WIDTH, point::zero );
+                                       OVERMAP_WINDOW_WIDTH, point::zero );
         ui.position_from_window( catacurses::stdscr );
     } );
     data.ui->mark_resize();
@@ -732,10 +733,10 @@ std::optional<tripoint_abs_omt> ccb::legacy_frontends::menus::choose_teleport_lo
     uilist teleport_selector;
     teleport_selector.desired_bounds = {
         -1.0,
-        -1.0,
-        std::max( 80, TERMX * 3 / 8 ) *ImGui::CalcTextSize( "X" ).x,
-        clamp( static_cast<int>( known_teleporters.size() ), 24, TERMY * 9 / 10 ) *ImGui::GetTextLineHeightWithSpacing(),
-    };
+            -1.0,
+            std::max( 80, TERMX * 3 / 8 ) *ImGui::CalcTextSize( "X" ).x,
+            clamp( static_cast<int>( known_teleporters.size() ), 24, TERMY * 9 / 10 ) *ImGui::GetTextLineHeightWithSpacing(),
+        };
 
     int index = 0;
     std::map<int, tripoint_abs_omt> index_pairs;

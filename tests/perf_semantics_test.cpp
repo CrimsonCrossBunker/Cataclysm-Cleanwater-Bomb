@@ -168,7 +168,9 @@ TEST_CASE( "npc_morale_stagger_bucket_covers_positive_and_negative_ids",
 {
     constexpr int64_t kPeriod = to_turns<int64_t>( 1_minutes );
     REQUIRE( kPeriod == 60 );
-    for( const int id_val : { -123, -60, -1, 0, 1, 59, 60, 127 } ) {
+    for( const int id_val : {
+             -123, -60, -1, 0, 1, 59, 60, 127
+             } ) {
         const int64_t slot = ( static_cast<int64_t>( id_val ) % kPeriod + kPeriod ) % kPeriod;
         CHECK( slot >= 0 );
         CHECK( slot < kPeriod );
@@ -361,7 +363,9 @@ TEST_CASE( "vision_preparation_bounded_boxes_and_zlight_cache_exact_parity",
 
     for( const tripoint_bub_ms &origin : origins ) {
         for( const vertical_direction dir : dirs ) {
-            for( const bool use_trig : { false, true } ) {
+            for( const bool use_trig : {
+                     false, true
+                 } ) {
                 const bool prev_trig = trigdist;
                 trigdist = use_trig;
 
@@ -421,52 +425,52 @@ TEST_CASE( "sim_thread_cancel_interrupt_and_top_level_input_queue_roundtrip",
     std::atomic<int> ui_ticks{ 0 };
 
     const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
-        [&]() {
-            REQUIRE( ccb::sim::session::on_sim_thread() );
-            // Verify P0-4 lock-free cancel and key-interrupt signals work under sim thread.
-            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds( 2 );
-            while( std::chrono::steady_clock::now() < deadline &&
-                   ( !saw_cancel.load( std::memory_order_relaxed ) ||
-                     !saw_interrupt.load( std::memory_order_relaxed ) ) ) {
-                if( ccb::sim::session::poll_search_cancel() ) {
-                    saw_cancel.store( true, std::memory_order_release );
-                }
-                if( ccb::sim::session::consume_key_interrupt_from_sim() ) {
-                    saw_interrupt.store( true, std::memory_order_release );
-                }
-                std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+    [&]() {
+        REQUIRE( ccb::sim::session::on_sim_thread() );
+        // Verify P0-4 lock-free cancel and key-interrupt signals work under sim thread.
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds( 2 );
+        while( std::chrono::steady_clock::now() < deadline &&
+               ( !saw_cancel.load( std::memory_order_relaxed ) ||
+                 !saw_interrupt.load( std::memory_order_relaxed ) ) ) {
+            if( ccb::sim::session::poll_search_cancel() ) {
+                saw_cancel.store( true, std::memory_order_release );
             }
-            // Verify UI -> Sim lock-free gameplay input ring delivers walk keys with 0 sync_ui_calls.
-            ccb::sim::session::set_top_level_input_state( true, false );
-            for( int i = 0; i < 12; ++i ) {
-                ccb::sim::session::QueuedGameplayInput item;
-                REQUIRE( ccb::sim::session::wait_for_gameplay_input_from_sim(
-                             item, std::chrono::milliseconds( 2000 ) ) );
-                REQUIRE( item.action == "RIGHT" );
-                REQUIRE_FALSE( item.requires_ui_sync );
-                queued_keys_received.fetch_add( 1, std::memory_order_release );
+            if( ccb::sim::session::consume_key_interrupt_from_sim() ) {
+                saw_interrupt.store( true, std::memory_order_release );
             }
-            ccb::sim::session::set_top_level_input_state( false, false );
-        },
-        [&]( bool &rendered ) {
-            const int tick = ui_ticks.fetch_add( 1, std::memory_order_relaxed );
-            if( tick == 1 ) {
-                ccb::sim::session::signal_cancel_from_ui();
-                ccb::sim::session::signal_key_interrupt_from_ui();
-            }
-            rendered = true;
-        },
-        std::chrono::microseconds( 4000 ),
-        [&]() {
-            if( ccb::sim::session::is_top_level_input_ready() &&
-                queued_keys_received.load( std::memory_order_acquire ) < 12 ) {
-                ccb::sim::session::QueuedGameplayInput ev;
-                ev.event_type = 3;
-                ev.action = "RIGHT";
-                ev.requires_ui_sync = false;
-                ( void )ccb::sim::session::push_gameplay_input_from_ui( std::move( ev ) );
-            }
-        } );
+            std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+        }
+        // Verify UI -> Sim lock-free gameplay input ring delivers walk keys with 0 sync_ui_calls.
+        ccb::sim::session::set_top_level_input_state( true, false );
+        for( int i = 0; i < 12; ++i ) {
+            ccb::sim::session::QueuedGameplayInput item;
+            REQUIRE( ccb::sim::session::wait_for_gameplay_input_from_sim(
+                         item, std::chrono::milliseconds( 2000 ) ) );
+            REQUIRE( item.action == "RIGHT" );
+            REQUIRE_FALSE( item.requires_ui_sync );
+            queued_keys_received.fetch_add( 1, std::memory_order_release );
+        }
+        ccb::sim::session::set_top_level_input_state( false, false );
+    },
+    [&]( bool & rendered ) {
+        const int tick = ui_ticks.fetch_add( 1, std::memory_order_relaxed );
+        if( tick == 1 ) {
+            ccb::sim::session::signal_cancel_from_ui();
+            ccb::sim::session::signal_key_interrupt_from_ui();
+        }
+        rendered = true;
+    },
+    std::chrono::microseconds( 4000 ),
+    [&]() {
+        if( ccb::sim::session::is_top_level_input_ready() &&
+            queued_keys_received.load( std::memory_order_acquire ) < 12 ) {
+            ccb::sim::session::QueuedGameplayInput ev;
+            ev.event_type = 3;
+            ev.action = "RIGHT";
+            ev.requires_ui_sync = false;
+            ( void )ccb::sim::session::push_gameplay_input_from_ui( std::move( ev ) );
+        }
+    } );
 
     CHECK( saw_cancel.load( std::memory_order_acquire ) );
     CHECK( saw_interrupt.load( std::memory_order_acquire ) );

@@ -49,9 +49,9 @@ tripoint_abs_omt global_omt_to_draw_position( const tripoint_abs_omt &omp )
 }
 
 std::optional<std::pair<tripoint_abs_omt, std::string>> compute_mission_arrow(
-    const avatar &you,
-    const inclusive_cuboid<tripoint_abs_omt> &overmap_area,
-    const tripoint_abs_omt &center )
+            const avatar &you,
+            const inclusive_cuboid<tripoint_abs_omt> &overmap_area,
+            const tripoint_abs_omt &center )
 {
     const tripoint_abs_omt mission_target =
         ccb::domains::character::get_active_mission_target( you );
@@ -70,7 +70,7 @@ std::optional<std::pair<tripoint_abs_omt, std::string>> compute_mission_arrow(
     }
 
     const std::vector<tripoint_abs_omt> traj = line_to( center,
-        tripoint_abs_omt( mission_target.xy(), center.z() ) );
+            tripoint_abs_omt( mission_target.xy(), center.z() ) );
     if( traj.empty() ) {
         debugmsg( "Failed to gen overmap mission trajectory %s %s",
                   center.to_string(), mission_target.to_string() );
@@ -119,9 +119,9 @@ std::optional<std::pair<tripoint_abs_omt, std::string>> compute_mission_arrow(
 }
 
 std::vector<std::pair<nc_color, std::string>> collect_om_center_notes(
-    const tripoint_abs_omt &center_pos, const bool overmap_only_auto_travel,
-    const bool viewing_weather, const bool has_debug_vision,
-    const std::vector<shared_ptr_fast<npc>> &npcs_near_player )
+            const tripoint_abs_omt &center_pos, const bool overmap_only_auto_travel,
+            const bool viewing_weather, const bool has_debug_vision,
+            const std::vector<shared_ptr_fast<npc>> &npcs_near_player )
 {
     std::vector<std::pair<nc_color, std::string>> notes_window_text;
     if( overmap_only_auto_travel ) {
@@ -134,7 +134,7 @@ std::vector<std::pair<nc_color, std::string>> collect_om_center_notes(
         const std::string &note_text = overmap_buffer.note( center_pos );
         if( !note_text.empty() ) {
             const std::tuple<char, nc_color, size_t> note_info = overmap_ui::get_note_display_info(
-                    note_text );
+                        note_text );
             const size_t pos = std::get<2>( note_info );
             if( pos != std::string::npos ) {
                 notes_window_text.emplace_back( std::get<1>( note_info ), note_text.substr( pos ) );
@@ -166,7 +166,7 @@ void collect_om_labels( const tripoint_abs_omt &center_pos,
     const int span_x = std::max( s.x, overmap_area.p_max.x() - overmap_area.p_min.x() + 1 );
     const int span_y = std::max( s.y, overmap_area.p_max.y() - overmap_area.p_min.y() + 1 );
     const int radius = project_to<coords::sm>( tripoint_abs_omt( std::max( span_x, span_y ),
-        0, 0 ) ).x() / 2;
+                       0, 0 ) ).x() / 2;
     for( const city_reference &city : overmap_buffer.get_cities_near(
              project_to<coords::sm>( center_pos ), radius ) ) {
         const tripoint_abs_omt city_center = project_to<coords::omt>( city.abs_sm_pos );

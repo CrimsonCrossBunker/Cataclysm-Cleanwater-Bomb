@@ -1230,30 +1230,30 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
             const cata_default_random_engine fallback_rng_snapshot =
                 ccb::sim::random::engine( nullptr );
             const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
-                [&, fallback_rng_snapshot]() {
-                    ccb::sim::random::engine( nullptr ) = fallback_rng_snapshot;
-                    if( input_replay::is_replaying() ) {
-                        run_replay_turns( replay_result );
-                    } else {
-                        while( !g->do_turn() ) {}
-                    }
-                },
-                []( bool &rendered ) {
-                    rendered = present_published_gameplay_frame_from_ui_loop();
-                },
-                frame_period,
-                []() {
-                    pump_top_level_gameplay_input_from_ui_loop();
-                } );
+            [ &, fallback_rng_snapshot]() {
+                ccb::sim::random::engine( nullptr ) = fallback_rng_snapshot;
+                if( input_replay::is_replaying() ) {
+                    run_replay_turns( replay_result );
+                } else {
+                    while( !g->do_turn() ) {}
+                }
+            },
+            []( bool & rendered ) {
+                rendered = present_published_gameplay_frame_from_ui_loop();
+            },
+            frame_period,
+            []() {
+                pump_top_level_gameplay_input_from_ui_loop();
+            } );
             DebugLog( D_INFO, D_MAIN )
-                << "sim_thread_summary: ui_frames_total=" << stats.ui_frames_total
-                << " ui_frames_while_sim_busy=" << stats.ui_frames_while_sim_busy
-                << " sync_ui_calls=" << stats.sync_ui_calls
-                << " ui_sync_blocked_ms=" << ( static_cast<double>( stats.ui_sync_call_total_us ) / 1000.0 )
-                << " ui_sync_max_ms=" << ( static_cast<double>( stats.ui_sync_call_max_us ) / 1000.0 )
-                << " top_level_inputs_queued=" << stats.top_level_inputs_queued
-                << " walk_frames_jitter_ms=" << stats.ui_frame_jitter_ms
-                << " async_ui_tasks=" << stats.async_ui_tasks;
+                    << "sim_thread_summary: ui_frames_total=" << stats.ui_frames_total
+                    << " ui_frames_while_sim_busy=" << stats.ui_frames_while_sim_busy
+                    << " sync_ui_calls=" << stats.sync_ui_calls
+                    << " ui_sync_blocked_ms=" << ( static_cast<double>( stats.ui_sync_call_total_us ) / 1000.0 )
+                    << " ui_sync_max_ms=" << ( static_cast<double>( stats.ui_sync_call_max_us ) / 1000.0 )
+                    << " top_level_inputs_queued=" << stats.top_level_inputs_queued
+                    << " walk_frames_jitter_ms=" << stats.ui_frame_jitter_ms
+                    << " async_ui_tasks=" << stats.async_ui_tasks;
 #else
             if( input_replay::is_replaying() ) {
                 run_replay_turns( replay_result );
@@ -1305,9 +1305,9 @@ int main( int argc, const char *argv[] )
 #endif
 
     on_out_of_scope json_member_reporting_guard{ [] {
-        // Disable reporting unvisited members if stack unwinding leaves main early.
-        Json::globally_report_unvisited_members( false );
-    } };
+            // Disable reporting unvisited members if stack unwinding leaves main early.
+            Json::globally_report_unvisited_members( false );
+        } };
 
     initialize_platform_output();
     initialize_default_paths();
@@ -1379,9 +1379,9 @@ int main( int argc, const char *argv[] )
         std::error_code report_error;
         std::error_code input_error;
         const std::filesystem::path report_path = std::filesystem::weakly_canonical(
-                std::filesystem::u8path( cli.replay_report ), report_error );
+                    std::filesystem::u8path( cli.replay_report ), report_error );
         const std::filesystem::path input_path = std::filesystem::weakly_canonical(
-                std::filesystem::u8path( cli.replay_play ), input_error );
+                    std::filesystem::u8path( cli.replay_play ), input_error );
         if( report_error || input_error || report_path == input_path ) {
             std::cerr << "Replay report must not overwrite the recording\n";
             close_game( EXIT_FAILURE );
@@ -1440,7 +1440,7 @@ int main( int argc, const char *argv[] )
     world_generator = std::make_unique<worldfactory>();
     world_generator->bind_options( &get_options() );
     std::unique_ptr<game> initial_game = std::make_unique<game>( &MAPBUFFER, &overmap_buffer,
-        world_generator.get(), &get_zone_manager(), &get_options() );
+                                         world_generator.get(), &get_zone_manager(), &get_options() );
     bind_legacy_world_clock( initial_game->runtime() );
     g = std::move( initial_game );
 

@@ -219,7 +219,7 @@ class DynamicDataLoader
          */
         /*@{*/
         void load_mod_data_from_path( const cata_path &path, const std::string &src,
-                                     const lua_data_loader &load_ordered_lua = {} );
+                                      const lua_data_loader &load_ordered_lua = {} );
         /**
          * Load directories located within the given path if they are named after a currently loaded mod id.
          * @param path a folder.
@@ -335,8 +335,8 @@ class DynamicDataLoader
         std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> static_fb_cache_store_;
         std::shared_ptr<ccb::internal::dev_bridge_split::bridge_state> dev_bridge_state_;
         std::uint64_t zone_type_revision_ = 1;
-        std::tuple<
-            std::shared_ptr<ccb::domains::registries::activity_type_catalog_state>,
+        std::tuple <
+        std::shared_ptr<ccb::domains::registries::activity_type_catalog_state>,
             std::shared_ptr<ccb::domains::registries::bionic_migrations_state>,
             std::shared_ptr<ccb::domains::registries::mutation_group_catalog_state>,
             std::shared_ptr<ccb::domains::registries::damage_order_catalog_state>,
@@ -354,14 +354,14 @@ class DynamicDataLoader
             std::shared_ptr<ccb::domains::registries::recipe_deferred_json_state>,
             std::shared_ptr<ccb::domains::registries::requirement_catalog_state>,
             std::shared_ptr<ccb::domains::registries::tname_segment_cache_state>
-        > domain_catalog_states_;
+            > domain_catalog_states_;
         // Persistent across DynamicDataLoader::unload_data() reloads.
-        std::tuple<
-            std::shared_ptr<ccb::domains::registries::auto_pickup_settings_state>,
+        std::tuple <
+        std::shared_ptr<ccb::domains::registries::auto_pickup_settings_state>,
             std::shared_ptr<ccb::domains::registries::auto_note_settings_state>,
             std::shared_ptr<ccb::domains::registries::na_atlas_prewarm_state>,
             std::shared_ptr<ccb::internal::live_zeus_split::adapter_state>
-        > persistent_domain_states_;
+            > persistent_domain_states_;
 
     public:
         template<typename State>

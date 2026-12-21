@@ -193,7 +193,7 @@ bool present_display_buffer( const point &shake )
 {
 #if defined(__ANDROID__)
     SDL_Rect dstrect = get_android_render_rect( TERMINAL_WIDTH * fontwidth,
-        TERMINAL_HEIGHT * fontheight );
+                       TERMINAL_HEIGHT * fontheight );
     dstrect.x += shake.x;
     dstrect.y += shake.y;
     if( !RenderCopy( renderer, display_buffer, NULL, &dstrect ) ) {
@@ -388,9 +388,9 @@ void get_display_buffer_dims( int *w, int *h )
         SDL_PropertiesID props = SDL_GetTextureProperties( display_buffer.get() );
         if( props ) {
             buf_w = static_cast<int>( SDL_GetNumberProperty( props,
-                SDL_PROP_TEXTURE_WIDTH_NUMBER, 0 ) );
+                                      SDL_PROP_TEXTURE_WIDTH_NUMBER, 0 ) );
             buf_h = static_cast<int>( SDL_GetNumberProperty( props,
-                SDL_PROP_TEXTURE_HEIGHT_NUMBER, 0 ) );
+                                      SDL_PROP_TEXTURE_HEIGHT_NUMBER, 0 ) );
         }
     }
     if( w ) {
@@ -423,7 +423,7 @@ SDL_Point window_to_display_buffer_coords( SDL_Point window_pt )
     }
 #if defined(__ANDROID__)
     const SDL_Rect dstrect = get_android_render_rect( TERMINAL_WIDTH * fontwidth,
-        TERMINAL_HEIGHT * fontheight );
+                             TERMINAL_HEIGHT * fontheight );
     if( dstrect.w <= 0 || dstrect.h <= 0 ) {
         return window_pt;
     }

@@ -223,7 +223,7 @@ int frame_clock_state::next_frame_wait_ms( const int64_t now_us ) noexcept
     }
     const int64_t rem_us = std::max<int64_t>( 0, next_anim_deadline_us_ - now_us );
     const int64_t rem_ms = std::clamp<int64_t>( ( rem_us + 500 ) / 1000, 1,
-        std::numeric_limits<int>::max() );
+                           std::numeric_limits<int>::max() );
     return static_cast<int>( rem_ms );
 }
 

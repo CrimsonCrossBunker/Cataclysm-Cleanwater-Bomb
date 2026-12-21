@@ -75,8 +75,8 @@ shared_ptr_fast<npc> overmap::erase_npc( const character_id &id )
 }
 
 std::vector<shared_ptr_fast<npc>> overmap::get_npcs( const
-        std::function<bool( const npc & )>
-        &predicate ) const
+                               std::function<bool( const npc & )>
+                               &predicate ) const
 {
     std::vector<shared_ptr_fast<npc>> result;
     for( const auto &guy : npcs ) {

@@ -624,7 +624,7 @@ pf::simple_path<tripoint_abs_omt> overmapbuffer::get_travel_path(
 
     constexpr int radius = 4 * OMAPX; // radius of search in OMTs = 4 overmaps
     const pf::simple_path<tripoint_abs_omt> &path = pf::find_overmap_path( src, dest, radius, estimate,
-        ccb::domains::game::display_om_pathfinding_progress, std::nullopt, params.allow_diagonal );
+            ccb::domains::game::display_om_pathfinding_progress, std::nullopt, params.allow_diagonal );
     return path;
 }
 

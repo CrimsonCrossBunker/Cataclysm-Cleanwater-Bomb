@@ -511,7 +511,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -708,7 +709,7 @@ void update_overmap_seen( ccb::sim::WorldRuntime &wr )
     const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const tripoint_abs_omt ompos = sw.u.pos_abs_omt();
     const int dist = ccb::domains::character::overmap_modified_sight_range( sw.u,  light_level( wr,
-        sw.u.posz() ) );
+                     sw.u.posz() ) );
     const int dist_squared = dist * dist;
     overmapbuffer &omb = *wr.overmaps();
     // We can always see where we're standing

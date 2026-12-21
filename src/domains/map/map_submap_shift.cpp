@@ -118,7 +118,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -554,7 +555,7 @@ void map::on_unload( const tripoint_rel_sm &loc )
         // TODO: The interface here should be "retrieve writable summary" that handles returning a
         // new summary if the existing one is a placeholder.
         std::shared_ptr<map_data_summary> new_summary = std::make_shared<map_data_summary>
-            ( const_summary->passable );
+                ( const_summary->passable );
         tripoint_bub_ms submap_origin = get_bub( project_to<coords::ms>( submap_abs_origin ) );
         point summary_origin = offset_within_omt.raw();
         for( point cursor; cursor.y < 12; cursor.y++ ) {

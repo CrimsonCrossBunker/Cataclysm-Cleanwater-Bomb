@@ -92,7 +92,8 @@ void collect_service_plazas( std::size_t mapped_count, point_abs_omt origin, int
         const int lo = std::min( c0, c1 );
         const int hi = std::max( c0, c1 );
         const int start = static_cast<int>( std::floor( static_cast<double>( lo ) / service_spacing ) ) - 1;
-        const int finish = static_cast<int>( std::floor( static_cast<double>( hi ) / service_spacing ) ) + 1;
+        const int finish = static_cast<int>( std::floor( static_cast<double>( hi ) / service_spacing ) ) +
+                           1;
         for( int index = start; index <= finish; ++index ) {
             const int station = index * service_spacing + static_cast<int>( street_hash(
                                     static_cast<std::uint32_t>( index ) ^ ( vertical ? 0x7d1aU : 0x3bc9U ) ) %
@@ -116,10 +117,10 @@ void collect_service_plazas( std::size_t mapped_count, point_abs_omt origin, int
 }
 
 void collect_perimeter_candidates( std::size_t mapped_count, const std::vector<wide_route> &routes,
-                                 const highway_route_index &initial_highways,
-                                 const urban_viaduct_registry &viaduct_reg,
-                                 const std::function<bool( point )> &dry,
-                                 std::map<std::size_t, std::vector<exit_candidate>> &city_exits )
+                                   const highway_route_index &initial_highways,
+                                   const urban_viaduct_registry &viaduct_reg,
+                                   const std::function<bool( point )> &dry,
+                                   std::map<std::size_t, std::vector<exit_candidate>> &city_exits )
 {
     for( std::size_t i = 0; i < mapped_count; ++i ) {
         const wide_route &route = routes[i];
@@ -240,7 +241,7 @@ std::optional<point> find_synthetic_exit_target( const ccb::sim::WorldRuntime *c
             const double score = dist - ( dominant_urban_city( t_omt ) == c_idx ? 6.0 * road_span : 0.0 );
             if( tier < best_tier || ( tier == best_tier && score < best_score ) ) {
                 const bool hw_blocked = std::any_of( initial_highways.nearby_routes( t_pt ).begin(),
-                                                     initial_highways.nearby_routes( t_pt ).end(), [&]( std::size_t k ) {
+                initial_highways.nearby_routes( t_pt ).end(), [&]( std::size_t k ) {
                     if( !routes[k].controlled_access ) {
                         return false;
                     }
@@ -294,7 +295,7 @@ void select_perimeter_exits( const ccb::sim::WorldRuntime *const world, bool cit
             }
             if( cand.synthetic ) {
                 const bool near_cross = std::any_of( initial_highways.nearby_routes( cand.center ).begin(),
-                                                     initial_highways.nearby_routes( cand.center ).end(), [&]( std::size_t k ) {
+                initial_highways.nearby_routes( cand.center ).end(), [&]( std::size_t k ) {
                     const highway_stroke st_cand = make_highway_stroke( routes[cand.highway_idx] );
                     const highway_stroke &st_other = initial_highways.strokes[k];
                     const point off = cand.center - routes[k].begin;
@@ -326,7 +327,7 @@ void select_perimeter_exits( const ccb::sim::WorldRuntime *const world, bool cit
 }
 
 void recompute_overpass_approaches( const ccb::sim::WorldRuntime *const world,
-                                  wide_bridge_span &target )
+                                    wide_bridge_span &target )
 {
     constexpr double overpass_grade = 0.055;
     target.low_approach = std::max( target.low_approach, 5.0 / overpass_grade );
@@ -410,11 +411,11 @@ void attach_local_crossing_roads( const wide_route &route_j, const highway_strok
 }
 
 bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, point center,
-                                 const wide_route &route_j, const highway_stroke &upper,
-                                 double half_length, int local_sides, bool is_perim_exit,
-                                 const std::map<point, synthetic_exit_plan> &synthetic_exits,
-                                 std::vector<wide_bridge_span> &spans,
-                                 std::vector<overpass_span_meta> &meta )
+                                   const wide_route &route_j, const highway_stroke &upper,
+                                   double half_length, int local_sides, bool is_perim_exit,
+                                   const std::map<point, synthetic_exit_plan> &synthetic_exits,
+                                   std::vector<wide_bridge_span> &spans,
+                                   std::vector<overpass_span_meta> &meta )
 {
     for( std::size_t k = 0; k < spans.size(); ++k ) {
         if( meta[k].is_viaduct || meta[k].connections_only ) {
@@ -422,7 +423,8 @@ bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, po
         }
         wide_bridge_span &existing = spans[k];
         const double mid_across = ( existing.across_low + existing.across_high ) / 2.0;
-        const bool same_axis = std::abs( existing.east * upper.east + existing.south * upper.south ) > 0.995 &&
+        const bool same_axis = std::abs( existing.east * upper.east + existing.south * upper.south ) > 0.995
+                               &&
                                std::abs( existing.across( center ) - mid_across ) <
                                upper.half_width + highway_shoulder;
         const double st = existing.station( center );
@@ -597,7 +599,7 @@ void append_highway_overpasses( const ccb::sim::WorldRuntime *const world,
     const auto network = road_network( world, origin, side, side, city_streets );
     if( city_streets ) {
         emit_arterial_routes_from_network( world, origin, side, side, network, false,
-                                           [&routes, &highways]( const wide_route & route ) {
+        [&routes, &highways]( const wide_route & route ) {
             if( !highways.nearby_routes( ( route.begin + route.end ) / 2 ).empty() ) {
                 routes.push_back( route );
             }
@@ -645,7 +647,8 @@ void append_highway_overpasses( const ccb::sim::WorldRuntime *const world,
     std::map<std::size_t, std::vector<exit_candidate>> city_exits;
     const highway_route_index initial_highways( routes, origin.raw() * road_span - point( 128, 128 ),
             ( origin.raw() + point( side, side ) ) * road_span + point( 128, 128 ), 256 );
-    collect_perimeter_candidates( mapped_count, routes, initial_highways, viaduct_reg, dry, city_exits );
+    collect_perimeter_candidates( mapped_count, routes, initial_highways, viaduct_reg, dry,
+                                  city_exits );
     std::set<point> approved_perimeter_ramps;
     std::map<point, synthetic_exit_plan> synthetic_exits;
     select_perimeter_exits( world, city_streets, city_exits, routes, initial_highways, viaduct_reg,
@@ -686,7 +689,8 @@ void append_highway_overpasses( const ccb::sim::WorldRuntime *const world,
             }
         }
     }
-    build_overpass_ramps_and_services( world, origin, side, network, water, service_routes, spans, meta );
+    build_overpass_ramps_and_services( world, origin, side, network, water, service_routes, spans,
+                                       meta );
 }
 
 } // namespace north_america::transport_detail

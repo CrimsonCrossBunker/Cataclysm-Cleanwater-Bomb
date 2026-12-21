@@ -152,7 +152,7 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
             }
             const SDL_Rect bg_rect{
                 win.pos_x * fontwidth, win.pos_y * fontheight,
-                win.width * font->width, win.height * font->height
+                win.width *font->width, win.height *font->height
             };
             geometry->rect( renderer, bg_rect, color_as_sdl( catacurses::black ) );
             tilecontext->draw_minimap_from_latest_snapshot(
@@ -387,7 +387,8 @@ bool draw_terrain_ascii_window( const catacurses::window &w,
 {
     const int partial_width = std::max( TERRAIN_WINDOW_TERM_WIDTH * fontwidth - TERRAIN_WINDOW_WIDTH *
                                         map_font->width, 0 );
-    const int partial_height = std::max( TERRAIN_WINDOW_TERM_HEIGHT * fontheight - TERRAIN_WINDOW_HEIGHT *
+    const int partial_height = std::max( TERRAIN_WINDOW_TERM_HEIGHT * fontheight - TERRAIN_WINDOW_HEIGHT
+                                         *
                                          map_font->height, 0 );
     if( partial_height > 0 ) {
         geometry->rect( renderer, point( win->pos.x * map_font->width,

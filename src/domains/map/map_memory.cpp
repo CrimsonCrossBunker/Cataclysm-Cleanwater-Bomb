@@ -522,7 +522,7 @@ shared_ptr_fast<mm_submap> map_memory::load_submap( const tripoint_abs_sm &sm_po
                     return nullptr;
                 }
                 if( !read_from_zzip_optional( reader, mm_filename, [&]( std::string_view sv ) {
-                    JsonValue jsin = json_loader::from_string( std::string( sv ) );
+                JsonValue jsin = json_loader::from_string( std::string( sv ) );
                     loader( jsin );
                 } ) ) {
                     return nullptr;

@@ -144,7 +144,7 @@ class SubmapGridView
                 static_cast<std::size_t>( gy ) * static_cast<std::size_t>( mapsize_ );
             const std::size_t idx = zlevels_
                                     ? static_cast<std::size_t>( gz - min_z_ ) +
-                                      linear_xy * static_cast<std::size_t>( layer_count_ )
+                                    linear_xy * static_cast<std::size_t>( layer_count_ )
                                     : linear_xy;
             return idx < grid_.size() ? grid_[idx] : nullptr;
         }
@@ -157,7 +157,7 @@ class SubmapGridView
                 static_cast<std::size_t>( gy ) * static_cast<std::size_t>( mapsize_ );
             const std::size_t idx = zlevels_
                                     ? static_cast<std::size_t>( gz - min_z_ ) +
-                                      linear_xy * static_cast<std::size_t>( layer_count_ )
+                                    linear_xy * static_cast<std::size_t>( layer_count_ )
                                     : linear_xy;
             return idx < grid_.size() ? grid_[idx] : nullptr;
         }

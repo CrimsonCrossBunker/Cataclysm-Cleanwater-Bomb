@@ -127,7 +127,7 @@ void finalize_loaded_world_entities( ccb::sim::WorldRuntime &wr, map &here )
         // The vehicle stores the IDs of the boarded players, so update it, too.
         if( sw.u.body_state().in_vehicle ) {
             if( const std::optional<vpart_reference> vp = here.veh_at(
-                    sw.u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+                        sw.u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
                 vp->part().passenger_id = sw.u.getID();
             }
         }
@@ -167,16 +167,16 @@ void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_
     // anything else, to ensure they pick up the correct value from the save's
     // worldoptions
     calendar::set_eternal_season( wr, options_manager::get_option<bool>( wr.options(),
-            "ETERNAL_SEASON" ) );
+                                  "ETERNAL_SEASON" ) );
     calendar::set_season_length( wr, options_manager::get_option<int>( wr.options(),
-            "SEASON_LENGTH" ) );
+                                 "SEASON_LENGTH" ) );
 
     calendar::set_eternal_night( wr,
-        options_manager::get_option<std::string>( wr.options(),
-                "ETERNAL_TIME_OF_DAY" ) == "night" );
+                                 options_manager::get_option<std::string>( wr.options(),
+                                         "ETERNAL_TIME_OF_DAY" ) == "night" );
     calendar::set_eternal_day( wr,
-        options_manager::get_option<std::string>( wr.options(),
-                "ETERNAL_TIME_OF_DAY" ) == "day" );
+                               options_manager::get_option<std::string>( wr.options(),
+                                       "ETERNAL_TIME_OF_DAY" ) == "day" );
 
     const saved_stat_bonuses saved_bonuses{
         sw.u.get_str_bonus(), sw.u.get_dex_bonus(),
@@ -313,7 +313,7 @@ bool finalize_saved_world_state( ccb::sim::WorldRuntime &wr,
     const std::string save_id = ccb::domains::character::get_save_id( sw.u );
     cur->add_save( save_t::from_save_id( save_id ) );
     write_to_file( world_base_save_path( &wr ) / ( base64_encode(
-        save_id ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
+    save_id ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
         fout.imbue( std::locale::classic() );
         fout << total_time_played.count();
     } );
@@ -371,25 +371,43 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
 
     using named_entry = std::pair<std::string, std::function<void()>>;
     const std::vector<named_entry> entries = {{
-            { _( "Master save" ), [&]() { abort = !load_master( wr ); } },
-            { _( "Character save" ), [&]() { abort = !load_character_save_entry( wr, name, save_file_path ); } },
+            { _( "Master save" ), [&]()
+                {
+                    abort = !load_master( wr );
+                }
+            },
+            { _( "Character save" ), [&]()
+                {
+                    abort = !load_character_save_entry( wr, name, save_file_path );
+                }
+            },
             {
-                _( "Map memory" ), [&]() {
+                _( "Map memory" ), [&]()
+                {
                     if( wr.mp_hooks() == nullptr || !wr.mp_hooks()->is_client_mode( wr ) ) {
                         ccb::domains::character::load_map_memory( sw.u );
                     }
                 }
             },
-            { _( "Diary" ), [&]() { ccb::domains::character::get_avatar_diary( sw.u )->load(); } },
+            { _( "Diary" ), [&]()
+                {
+                    ccb::domains::character::get_avatar_diary( sw.u )->load();
+                }
+            },
             {
-                _( "Memorial" ), [&]() {
+                _( "Memorial" ), [&]()
+                {
                     const cata_path log_filename = worldpath / ( name.base_path() + SAVE_EXTENSION_LOG );
                     read_from_file_optional( log_filename.get_unrelative_path(), [&wr]( std::istream & is ) {
                         wr.memorial()->load( is );
                     } );
                 }
             },
-            { _( "Finalizing" ), [&]() { finalize_loaded_character_session( wr, name, worldpath ); } },
+            { _( "Finalizing" ), [&]()
+                {
+                    finalize_loaded_character_session( wr, name, worldpath );
+                }
+            },
         }
     };
 
@@ -468,7 +486,7 @@ bool save_maps( ccb::sim::WorldRuntime &wr )
     } );
     try {
         const std::vector<std::reference_wrapper<const map>> resident =
-            ccb::internal::game_io_split::save_and_collect_resident_maps( wr );
+                    ccb::internal::game_io_split::save_and_collect_resident_maps( wr );
         wr.overmaps()->save(); // can throw
         wr.submaps()->save( false, resident ); // can throw
         return true;
@@ -575,7 +593,8 @@ bool save_achievements( ccb::sim::WorldRuntime &wr )
         !options_manager::get_option<bool>( wr.options(), "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale{ "C" };
-        std::replace_copy_if( std::begin( sw.u.identity().name ), std::begin( sw.u.identity().name ) + truncated_name_len,
+        std::replace_copy_if( std::begin( sw.u.identity().name ),
+                              std::begin( sw.u.identity().name ) + truncated_name_len,
                               std::ostream_iterator<char>( achievement_file_path ),
         [&]( const char c ) {
             return !std::isgraph( c, locale ) || !is_char_allowed( c );

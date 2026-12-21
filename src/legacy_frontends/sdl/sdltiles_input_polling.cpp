@@ -208,23 +208,24 @@ std::optional<int> resolve_diag_mode4( const CataKeysym &keysym )
 int sdl_keypad_scancode_to_keycode( const SDL_Scancode scancode )
 {
     static constexpr std::array<std::pair<SDL_Scancode, int>, 16> k_map = {{
-        { SDL_SCANCODE_KP_DIVIDE, keycode::kp_divide },
-        { SDL_SCANCODE_KP_MULTIPLY, keycode::kp_multiply },
-        { SDL_SCANCODE_KP_MINUS, keycode::kp_minus },
-        { SDL_SCANCODE_KP_PLUS, keycode::kp_plus },
-        { SDL_SCANCODE_KP_ENTER, keycode::kp_enter },
-        { SDL_SCANCODE_KP_1, keycode::kp_1 },
-        { SDL_SCANCODE_KP_2, keycode::kp_2 },
-        { SDL_SCANCODE_KP_3, keycode::kp_3 },
-        { SDL_SCANCODE_KP_4, keycode::kp_4 },
-        { SDL_SCANCODE_KP_5, keycode::kp_5 },
-        { SDL_SCANCODE_KP_6, keycode::kp_6 },
-        { SDL_SCANCODE_KP_7, keycode::kp_7 },
-        { SDL_SCANCODE_KP_8, keycode::kp_8 },
-        { SDL_SCANCODE_KP_9, keycode::kp_9 },
-        { SDL_SCANCODE_KP_0, keycode::kp_0 },
-        { SDL_SCANCODE_KP_PERIOD, keycode::kp_period },
-    }};
+            { SDL_SCANCODE_KP_DIVIDE, keycode::kp_divide },
+            { SDL_SCANCODE_KP_MULTIPLY, keycode::kp_multiply },
+            { SDL_SCANCODE_KP_MINUS, keycode::kp_minus },
+            { SDL_SCANCODE_KP_PLUS, keycode::kp_plus },
+            { SDL_SCANCODE_KP_ENTER, keycode::kp_enter },
+            { SDL_SCANCODE_KP_1, keycode::kp_1 },
+            { SDL_SCANCODE_KP_2, keycode::kp_2 },
+            { SDL_SCANCODE_KP_3, keycode::kp_3 },
+            { SDL_SCANCODE_KP_4, keycode::kp_4 },
+            { SDL_SCANCODE_KP_5, keycode::kp_5 },
+            { SDL_SCANCODE_KP_6, keycode::kp_6 },
+            { SDL_SCANCODE_KP_7, keycode::kp_7 },
+            { SDL_SCANCODE_KP_8, keycode::kp_8 },
+            { SDL_SCANCODE_KP_9, keycode::kp_9 },
+            { SDL_SCANCODE_KP_0, keycode::kp_0 },
+            { SDL_SCANCODE_KP_PERIOD, keycode::kp_period },
+        }
+    };
     for( const auto &[sc, kc] : k_map ) {
         if( sc == scancode ) {
             return kc;
@@ -432,19 +433,20 @@ int sdl_keysym_to_curses( const CataKeysym &keysym )
         return ( keysym.mod & KMOD_SHIFT ) ? KEY_BTAB : '\t';
     }
     static constexpr std::array<std::pair<SDL_Keycode, int>, 30> k_curses_map = {{
-        { SDLK_KP_ENTER, KEY_ENTER }, { SDLK_RETURN, '\n' }, { SDLK_RETURN2, '\n' },
-        { SDLK_BACKSPACE, KEY_BACKSPACE }, { SDLK_KP_BACKSPACE, KEY_BACKSPACE },
-        { SDLK_DELETE, KEY_DC }, { SDLK_ESCAPE, KEY_ESCAPE },
-        { SDLK_LEFT, KEY_LEFT }, { SDLK_RIGHT, KEY_RIGHT },
-        { SDLK_UP, KEY_UP }, { SDLK_DOWN, KEY_DOWN },
-        { SDLK_PAGEUP, KEY_PPAGE }, { SDLK_PAGEDOWN, KEY_NPAGE },
-        { SDLK_HOME, KEY_HOME }, { SDLK_END, KEY_END },
-        { SDLK_F1, KEY_F( 1 ) }, { SDLK_F2, KEY_F( 2 ) }, { SDLK_F3, KEY_F( 3 ) },
-        { SDLK_F4, KEY_F( 4 ) }, { SDLK_F5, KEY_F( 5 ) }, { SDLK_F6, KEY_F( 6 ) },
-        { SDLK_F7, KEY_F( 7 ) }, { SDLK_F8, KEY_F( 8 ) }, { SDLK_F9, KEY_F( 9 ) },
-        { SDLK_F10, KEY_F( 10 ) }, { SDLK_F11, KEY_F( 11 ) }, { SDLK_F12, KEY_F( 12 ) },
-        { SDLK_F13, KEY_F( 13 ) }, { SDLK_F14, KEY_F( 14 ) }, { SDLK_F15, KEY_F( 15 ) },
-    }};
+            { SDLK_KP_ENTER, KEY_ENTER }, { SDLK_RETURN, '\n' }, { SDLK_RETURN2, '\n' },
+            { SDLK_BACKSPACE, KEY_BACKSPACE }, { SDLK_KP_BACKSPACE, KEY_BACKSPACE },
+            { SDLK_DELETE, KEY_DC }, { SDLK_ESCAPE, KEY_ESCAPE },
+            { SDLK_LEFT, KEY_LEFT }, { SDLK_RIGHT, KEY_RIGHT },
+            { SDLK_UP, KEY_UP }, { SDLK_DOWN, KEY_DOWN },
+            { SDLK_PAGEUP, KEY_PPAGE }, { SDLK_PAGEDOWN, KEY_NPAGE },
+            { SDLK_HOME, KEY_HOME }, { SDLK_END, KEY_END },
+            { SDLK_F1, KEY_F( 1 ) }, { SDLK_F2, KEY_F( 2 ) }, { SDLK_F3, KEY_F( 3 ) },
+            { SDLK_F4, KEY_F( 4 ) }, { SDLK_F5, KEY_F( 5 ) }, { SDLK_F6, KEY_F( 6 ) },
+            { SDLK_F7, KEY_F( 7 ) }, { SDLK_F8, KEY_F( 8 ) }, { SDLK_F9, KEY_F( 9 ) },
+            { SDLK_F10, KEY_F( 10 ) }, { SDLK_F11, KEY_F( 11 ) }, { SDLK_F12, KEY_F( 12 ) },
+            { SDLK_F13, KEY_F( 13 ) }, { SDLK_F14, KEY_F( 14 ) }, { SDLK_F15, KEY_F( 15 ) },
+        }
+    };
     for( const auto &[sdlk, curses_key] : k_curses_map ) {
         if( sdlk == keysym.sym ) {
             return curses_key;
@@ -522,7 +524,8 @@ void draw_gamepad_radial_menu()
     for( size_t i = 0; i < directions.size(); ++i ) {
         const gamepad::direction dir = directions[i];
         const int joy_code = gamepad::direction_to_radial_joy( dir, stick_idx );
-        const std::string &action = ctxt->input_to_action( input_event( joy_code, input_event_t::gamepad ) );
+        const std::string &action = ctxt->input_to_action( input_event( joy_code,
+                                    input_event_t::gamepad ) );
         std::string label = action == "ERROR" ? "None" : ctxt->get_action_name( action );
         if( label.empty() ) {
             label = "None";
@@ -531,7 +534,7 @@ void draw_gamepad_radial_menu()
         const float target_x = center.x + radius * std::sin( angle );
         const float target_y = center.y - radius * std::cos( angle );
         const point draw( static_cast<int>( target_x / text_scale ) - ( font->width * utf8_width(
-                    label ) / 2 ),
+                              label ) / 2 ),
                           static_cast<int>( target_y / text_scale ) - ( font->height / 2 ) );
         font->OutputChar( renderer, label, draw, dir == selected_dir ? 11 : 15, 1.0f );
     }

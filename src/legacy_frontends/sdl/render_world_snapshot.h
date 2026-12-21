@@ -114,7 +114,7 @@ struct render_world_snapshot {
     std::shared_ptr<const std::map<tripoint_bub_ms, trap_id>> trap_override;
     std::shared_ptr<const std::map<tripoint_bub_ms, field_type_id>> field_override;
     std::shared_ptr<const std::map<tripoint_bub_ms, std::tuple<itype_id, mtype_id, bool>>>
-            item_override;
+    item_override;
     std::shared_ptr<const std::map<tripoint_bub_ms,
         std::tuple<vpart_id, int, units::angle, bool, point_rel_ms>>> vpart_override;
     std::shared_ptr<const std::map<tripoint_bub_ms,
@@ -188,18 +188,18 @@ struct render_world_snapshot {
         return field_override ? *field_override : empty;
     }
     const std::map<tripoint_bub_ms, std::tuple<itype_id, mtype_id, bool>>
-            &item_overrides() const noexcept {
+    &item_overrides() const noexcept {
         static const std::map<tripoint_bub_ms, std::tuple<itype_id, mtype_id, bool>> empty;
         return item_override ? *item_override : empty;
     }
     const std::map<tripoint_bub_ms, std::tuple<vpart_id, int, units::angle, bool, point_rel_ms>>
-            &vpart_overrides() const noexcept {
+    &vpart_overrides() const noexcept {
         static const std::map<tripoint_bub_ms,
                std::tuple<vpart_id, int, units::angle, bool, point_rel_ms>> empty;
         return vpart_override ? *vpart_override : empty;
     }
     const std::map<tripoint_bub_ms, std::tuple<mtype_id, int, bool, Creature::Attitude>>
-            &monster_overrides() const noexcept {
+    &monster_overrides() const noexcept {
         static const std::map<tripoint_bub_ms,
                std::tuple<mtype_id, int, bool, Creature::Attitude>> empty;
         return monster_override ? *monster_override : empty;
@@ -247,7 +247,7 @@ struct render_snapshot_capture_request {
     std::shared_ptr<const std::map<tripoint_bub_ms, trap_id>> trap_override;
     std::shared_ptr<const std::map<tripoint_bub_ms, field_type_id>> field_override;
     std::shared_ptr<const std::map<tripoint_bub_ms, std::tuple<itype_id, mtype_id, bool>>>
-            item_override;
+    item_override;
     std::shared_ptr<const std::map<tripoint_bub_ms,
         std::tuple<vpart_id, int, units::angle, bool, point_rel_ms>>> vpart_override;
     std::shared_ptr<const std::map<tripoint_bub_ms,
@@ -262,7 +262,7 @@ struct render_world_snapshot_producer {
     std::unordered_map<std::uint64_t, tripoint_abs_ms> prev_vehicle_abs;
     std::array<smooth_lighting::layer_inputs, OVERMAP_LAYERS> cached_light_inputs;
     std::array<std::optional<smooth_lighting::lightmap_fill_settings>, OVERMAP_LAYERS>
-            cached_light_settings;
+    cached_light_settings;
     std::array<std::shared_ptr<const std::vector<smooth_lighting::lightmap_texel>>, OVERMAP_LAYERS>
             cached_light_texels;
     std::array<std::uint64_t, OVERMAP_LAYERS> cached_color_light_gen{};

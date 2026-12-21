@@ -62,8 +62,10 @@ void outfit_swap_actor::start( player_activity &act, Character &who )
     }
     item fake_storage( outfit_item->typeId() );
     for( const item_location &worn_item : ccb::domains::character::get_visible_worn_items( who ) ) {
-        act.moves_total += ccb::domains::character::item_handling_cost( who,  *worn_item ); // Cost of taking it off
-        act.moves_total += ccb::domains::character::item_store_cost( who,  *worn_item, fake_storage ); // And putting it away
+        act.moves_total += ccb::domains::character::item_handling_cost( who,
+                           *worn_item ); // Cost of taking it off
+        act.moves_total += ccb::domains::character::item_store_cost( who,  *worn_item,
+                           fake_storage ); // And putting it away
     }
     for( const item *clothing : outfit_item->all_items_top() ) {
         auto ret = who.can_wear( *clothing );
@@ -105,7 +107,7 @@ void outfit_swap_actor::finish( player_activity &act, Character &who )
         item outfit_component( *worn_item );
         std::size_t old_it_list_size = it_list.size();
         if( who.takeoff( worn_item, &it_list ) && it_list.size() > old_it_list_size ) {
-            ccb::domains::items::force_insert_item( *(ground),  outfit_component, pocket_type::CONTAINER );
+            ccb::domains::items::force_insert_item( *( ground ),  outfit_component, pocket_type::CONTAINER );
         }
     }
 
@@ -574,7 +576,7 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
         if( ccb::domains::items::inc_damage( gun ) ) {
             // Remove irremovable mods prior to destroying the gun
             for( item *mod : ccb::domains::items::gunmods( gun ) ) {
-                if( ccb::domains::items::is_irremovable( *(mod) ) ) {
+                if( ccb::domains::items::is_irremovable( *( mod ) ) ) {
                     who.remove_item( *mod );
                 }
             }

@@ -271,7 +271,8 @@ std::string serialize_inventory_activity_result( Character &who, map &here,
     out.member( "activity", state.dialogue_session ? dialogue_session_activity_id(
                     *state.dialogue_session ) :
                 active ? std::to_string( who.mind().activity.identity_generation() ) : "" );
-    out.member( "moves_total", explicit_progress ? 10000000 : active ? who.mind().activity.moves_total : 0 );
+    out.member( "moves_total", explicit_progress ? 10000000 : active ? who.mind().activity.moves_total :
+                0 );
     out.member( "moves_left", explicit_progress ?
                 10000000 - std::clamp( *explicit_progress, 0, 10000000 ) :
                 active ? who.mind().activity.moves_left : 0 );
@@ -279,7 +280,8 @@ std::string serialize_inventory_activity_result( Character &who, map &here,
         out.member( "dialogue_prompt", dialogue_session_prompt( *state.dialogue_session ) );
     }
     if( who.mind().activity && who.mind().activity.actor ) {
-        who.mind().activity.actor->write_host_status( who, who.mind().activity, active, state.needs_placement, out );
+        who.mind().activity.actor->write_host_status( who, who.mind().activity, active,
+                state.needs_placement, out );
     }
     if( active && state.tracks_item_use ) {
         out.member( "item_use_progress", who.mind().activity.get_verb().translated() );

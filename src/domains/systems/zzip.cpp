@@ -137,8 +137,8 @@ struct zstd_context_pool {
 std::shared_ptr<zstd_context_pool> g_zstd_context_pool = std::make_shared<zstd_context_pool>();
 
 std::tuple<ZSTD_CCtx *, ZSTD_DCtx *, std::shared_ptr<void>> checkout_pooled_zstd_context(
-    std::filesystem::path const &dictionary_path,
-    bool &failed_dictionary_out )
+            std::filesystem::path const &dictionary_path,
+            bool &failed_dictionary_out )
 {
     failed_dictionary_out = false;
     const std::string key = dictionary_path.generic_u8string();
@@ -508,7 +508,7 @@ void *zzip::create_private_dctx( std::filesystem::path const &dictionary, byte_b
             // _byReference variant used by the shared-context path).
             if( ( budget && dictionary_file->len() > budget->limit() ) ||
                 ZSTD_isError( ZSTD_DCtx_loadDictionary( dctx.get(), dictionary_file->base(),
-                        dictionary_file->len() ) ) ) {
+                              dictionary_file->len() ) ) ) {
                 return nullptr;
             }
         }

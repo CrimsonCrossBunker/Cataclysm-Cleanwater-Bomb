@@ -170,7 +170,7 @@ static std::vector<options_manager::id_and_option> legacy_build_soundpacks_list(
 {
     std::vector<options_manager::id_and_option> result;
     search_resource_into( SOUNDPACKS, result,
-                          std::vector<cata_path>{ PATH_INFO::user_sound(), PATH_INFO::data_sound() },
+                          std::vector<cata_path> { PATH_INFO::user_sound(), PATH_INFO::data_sound() },
                           "soundpack", PATH_INFO::soundpack_conf() );
     if( result.empty() ) {
         result.emplace_back( "Menu_Sound_Test", to_translation( "Menu_Sound_Test" ) );

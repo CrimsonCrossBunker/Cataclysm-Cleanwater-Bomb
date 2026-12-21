@@ -504,7 +504,7 @@ void ccb::internal::debug_split::DebugFile::init( DebugOutput output_mode,
         const cata_path &filename )
 {
     std::shared_ptr<std::ostringstream> str_buffer = std::dynamic_pointer_cast<std::ostringstream>
-        ( file );
+            ( file );
 
     bool rename_failed = false;
     const cata_path oldfile = filename + ".prev";
@@ -542,8 +542,8 @@ void ccb::internal::debug_split::DebugFile::init( DebugOutput output_mode,
         DebugLog( D_ERROR, DC_ALL ) << "Moving the previous log file to "
                                     << oldfile << " failed.\n"
                                     << "Check the file permissions.  This "
-                                       "program will continue to use the "
-                                       "previous log file.";
+                                    "program will continue to use the "
+                                    "previous log file.";
     }
     if( str_buffer && file ) {
         *file << str_buffer->str();

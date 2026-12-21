@@ -92,7 +92,8 @@ inline constexpr unsigned int kEntryChecksumMagic = 1;
 inline constexpr unsigned int kFooterChecksumMagic = 15;
 
 inline constexpr size_t kFooterChecksumContentSize = 2 * sizeof( uint64_t );
-inline constexpr size_t kFooterChecksumFrameSize = ZSTD_SKIPPABLEHEADERSIZE + kFooterChecksumContentSize;
+inline constexpr size_t kFooterChecksumFrameSize = ZSTD_SKIPPABLEHEADERSIZE +
+        kFooterChecksumContentSize;
 inline constexpr size_t kEntryChecksumFrameSize = ZSTD_SKIPPABLEHEADERSIZE + sizeof( uint64_t );
 inline constexpr size_t kDefaultFooterSize = 1024;
 

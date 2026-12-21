@@ -133,7 +133,7 @@ bool cata_tiles::draw_contextual_item_layers( const tripoint_bub_ms &p, const li
         const std::vector<item_layer_view> &layer_items, bool &drawtop )
 {
     bool has_drawn_item = draw_contextual_item_key( tile.furniture, p, ll, height_3d,
-        layer_items, drawtop );
+                          layer_items, drawtop );
     if( has_drawn_item ) {
         return true;
     }
@@ -196,8 +196,8 @@ bool cata_tiles::draw_uppermost_item_at( const tripoint_bub_ms &p, const lit_lev
     restore_on_out_of_scope restore_mask( pending_color_grading_ );
     pending_color_grading_ = it_overridden ? it_type->color_grading : cap.item_color_grading;
     const bool ret_draw_items = draw_from_id_string( disp_id, TILE_CATEGORY::ITEM,
-        it_type->get_item_type_string(), p, 0, 0, lit, nv, height_3d,
-        0, variant );
+                                it_type->get_item_type_string(), p, 0, 0, lit, nv, height_3d,
+                                0, variant );
     if( ret_draw_items && hilite ) {
         draw_item_highlight( p, height_3d );
     }
@@ -238,10 +238,10 @@ bool cata_tiles::draw_field_or_item( const tripoint_bub_ms &p, const lit_level l
             bool has_drawn_field = false;
             if( extras->tile_ctx ) {
                 has_drawn_field = draw_contextual_field_layer( extras->tile_ctx->furniture, p, ll,
-                    height_3d, fld, view );
+                                  height_3d, fld, view );
                 if( !has_drawn_field ) {
                     has_drawn_field = draw_contextual_field_layer( extras->tile_ctx->terrain, p, ll,
-                        height_3d, fld, view );
+                                      height_3d, fld, view );
                 }
             }
             if( !has_drawn_field ) {
@@ -260,7 +260,7 @@ bool cata_tiles::draw_field_or_item( const tripoint_bub_ms &p, const lit_level l
                                          drawtop );
         }
         ret_draw_items = draw_uppermost_item_at( p, ll, height_3d, invisible, it_overridden,
-            it_override, drawtop );
+                         it_override, drawtop );
     }
     return ret_draw_field && ret_draw_items;
 }
@@ -307,7 +307,7 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
                                  veh->is_player_vehicle );
             if( m_collecting_glide_critters && smooth_veh_off.y > 0 ) {
                 ( roof ? m_deferred_glide_vparts_roof : m_deferred_glide_vparts_no_roof )
-                    .push_back( { m_cur_tile, p, ll, height_3d, invisible, roof } );
+                .push_back( { m_cur_tile, p, ll, height_3d, invisible, roof } );
                 return false;
             }
         }

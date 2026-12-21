@@ -116,7 +116,7 @@ static void split_span( cata::list<span<T>> &spans,
                         const slope &trailing_edge_minor, const slope &leading_edge_minor )
 {
     const T next_cumulative_transparency = accumulate( this_span->cumulative_value,
-        current_transparency, distance );
+                                           current_transparency, distance );
     // We split the span into up to 4 sub-blocks (sub-frustums actually,
     // this is the view from the origin looking out):
     // +-------+ <- end major
@@ -449,11 +449,11 @@ static void cast_horizontal_zlight_segment(
                 const int z_index = current.z() + OVERMAP_DEPTH;
                 const int dy2_dz2 = dy2 + delta.z() * delta.z();
                 cast_horizontal_zlight_row<xx_transform, xy_transform, yx_transform, yy_transform,
-                    T, calc, is_transparent, accumulate>(
-                        bounds, output_caches, input_arrays, floor_caches, floor_blocked_caches,
-                        offset, offset_distance, numerator, use_trig_distance, distance, dy2_dz2, z_index,
-                        calc_cache, trailing_edge_major, leading_edge_major, spans, this_span, current, delta,
-                        started_block, current_transparency, last_intensity, new_start_minor );
+                                           T, calc, is_transparent, accumulate>(
+                                               bounds, output_caches, input_arrays, floor_caches, floor_blocked_caches,
+                                               offset, offset_distance, numerator, use_trig_distance, distance, dy2_dz2, z_index,
+                                               calc_cache, trailing_edge_major, leading_edge_major, spans, this_span, current, delta,
+                                               started_block, current_transparency, last_intensity, new_start_minor );
             }
 
             advance_zlight_span<T, is_transparent, accumulate>(
@@ -702,7 +702,7 @@ void cast_zlight( const array_of_grids_of<T> &out,
             CATA_PROFILE_SCOPE_NAMED( "vision.horizontal_segments" );
             for( unsigned i = 0; i < 8; ++i ) {
                 horizontal_segment < -1, T, calc, check, accumulate > ( out, in, floors, origin,
-                    penalty, numerator, use_trig_distance, i, floor_blocked_caches );
+                        penalty, numerator, use_trig_distance, i, floor_blocked_caches );
             }
         }
         if( horizontal_cost_ms ) {
@@ -720,7 +720,7 @@ void cast_zlight( const array_of_grids_of<T> &out,
             CATA_PROFILE_SCOPE_NAMED( "vision.horizontal_segments" );
             for( unsigned i = 0; i < 8; ++i ) {
                 horizontal_segment<1, T, calc, check, accumulate>( out, in, floors, origin,
-                    penalty, numerator, use_trig_distance, i, floor_blocked_caches );
+                        penalty, numerator, use_trig_distance, i, floor_blocked_caches );
             }
         }
         if( horizontal_cost_ms ) {

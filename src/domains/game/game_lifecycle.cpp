@@ -176,10 +176,10 @@ bool setup( ccb::sim::WorldRuntime &wr )
     // invalidate calendar caches in case we were previously playing
     // a different world
     calendar::set_eternal_season( wr, options_manager::get_option<bool>( wr.options(),
-            "ETERNAL_SEASON" ) );
+                                  "ETERNAL_SEASON" ) );
     // must be called before load_world_modfiles() #81904
     calendar::set_season_length( wr, options_manager::get_option<int>( wr.options(),
-            "SEASON_LENGTH" ) );
+                                 "SEASON_LENGTH" ) );
 
     if( !wf->get_mod_manager().check_mods_list( cur ) ) {
         return false;
@@ -225,9 +225,9 @@ void reset_game_state( ccb::sim::WorldRuntime &wr )
     sw.bVMonsterLookFire = true;
 
     calendar::set_eternal_night( wr, options_manager::get_option<std::string>( wr.options(),
-            "ETERNAL_TIME_OF_DAY" ) == "night" );
+                                 "ETERNAL_TIME_OF_DAY" ) == "night" );
     calendar::set_eternal_day( wr, options_manager::get_option<std::string>( wr.options(),
-            "ETERNAL_TIME_OF_DAY" ) == "day" );
+                               "ETERNAL_TIME_OF_DAY" ) == "day" );
 
     calendar::set_location( wr, options_manager::get_option<float>( wr.options(), "LATITUDE" ),
                             options_manager::get_option<float>( wr.options(), "LONGITUDE" ) );
@@ -400,7 +400,7 @@ bool is_game_over( ccb::sim::WorldRuntime &wr )
     if( sw.uquit == QUIT_DIED || sw.uquit == QUIT_WATCH ) {
         Creature *player_killer = sw.u.get_killer();
         if( const std::optional<int> killer_id = player_killer != nullptr ?
-            player_killer->character_stable_id() : std::nullopt ) {
+                player_killer->character_stable_id() : std::nullopt ) {
             wr.events()->send<event_type::character_kills_character>(
                 character_id( *killer_id ), sw.u.getID(), sw.u.get_name(), "" );
         }
@@ -447,10 +447,10 @@ bool is_game_over( ccb::sim::WorldRuntime &wr )
             sw.uquit = QUIT_WATCH;
         } else if( options_manager::get_option<std::string>( wr.options(),  "DEATHCAM" ) == "ask" ) {
             sw.uquit = ccb::sim::prompts::confirm_gameplay_yn( "game::deathcam",
-                _( "Watch the last moments of your life…?" ) ) ?
-                                QUIT_WATCH : QUIT_DIED;
+                       _( "Watch the last moments of your life…?" ) ) ?
+                       QUIT_WATCH : QUIT_DIED;
         } else if( options_manager::get_option<std::string>( wr.options(),
-                "DEATHCAM" ) == "never" ) {
+                   "DEATHCAM" ) == "never" ) {
             sw.uquit = QUIT_DIED;
         } else {
             // Something funky happened here, just die.
@@ -489,8 +489,8 @@ void death_screen( ccb::sim::WorldRuntime &wr )
     bool open_diary = false;
     if( wr.choice_session() != nullptr ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            &wr, ccb::protocol::ChoiceSpec::confirm(
-                "diary::death_entry", _( "Open diary for the last time?" ), false ) );
+                    &wr, ccb::protocol::ChoiceSpec::confirm(
+                        "diary::death_entry", _( "Open diary for the last time?" ), false ) );
         if( ans == nullptr && ccb::sim::active_choice_session( &wr ) != nullptr &&
             ccb::sim::active_choice_session( &wr )->has_pending_choice() ) {
             return;
@@ -498,7 +498,7 @@ void death_screen( ccb::sim::WorldRuntime &wr )
         open_diary = ans != nullptr && ans->confirmed;
     } else {
         open_diary = ccb::sim::prompts::confirm_gameplay_yn(
-            "diary::death_entry", _( "Open diary for the last time?" ) );
+                         "diary::death_entry", _( "Open diary for the last time?" ) );
     }
     if( open_diary ) {
         ccb::sim::prompts::show_diary_ui( av_diary );

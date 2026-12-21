@@ -79,7 +79,7 @@ class SpscEventRing
 
     private:
         static constexpr std::size_t kMask = CapacityPow2 - 1U;
-        T ring_[CapacityPow2]{};
+        T ring_[CapacityPow2] {};
         alignas( 64 ) std::atomic<std::size_t> head_{ 0 };
         alignas( 64 ) std::atomic<std::size_t> tail_{ 0 };
 };

@@ -258,8 +258,8 @@ bool resolve_synced_queued_ui_event(
     }
     if( action == "MOUSE_MOVE" ) {
         const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
-            ctxt.get_subtile_coordinates( game_windows( g_inst ).w_terrain,
-                                          g_inst.ter_view_p.raw().xy(), true );
+                    ctxt.get_subtile_coordinates( game_windows( g_inst ).w_terrain,
+                            g_inst.ter_view_p.raw().xy(), true );
         if( mouse_sub ) {
             const tripoint_bub_ms pos = mouse_sub->first;
             const std::optional<point> sub =
@@ -523,9 +523,9 @@ bool resolve_handle_action_id(
         const action_id peeked = look_up_action( action );
         if( used_async_top_level_input && queued_input.requires_ui_sync ) {
             if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-                return resolve_synced_queued_ui_event(
-                           g_inst, here, player_character, queued_input, ctxt, act,
-                           mouse_target, action );
+            return resolve_synced_queued_ui_event(
+                       g_inst, here, player_character, queued_input, ctxt, act,
+                       mouse_target, action );
             } ) ) {
                 return false;
             }
@@ -540,8 +540,8 @@ bool resolve_handle_action_id(
                 g_inst.destination_preview.clear();
             }
         } else if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-            return resolve_menu_and_mouse_action( g_inst, here, player_character, ctxt, act,
-                                                  mouse_target, action );
+        return resolve_menu_and_mouse_action( g_inst, here, player_character, ctxt, act,
+                                              mouse_target, action );
         } ) ) {
             return false;
         }
@@ -583,7 +583,7 @@ bool game::handle_action()
     }
     if( !used_async_top_level_input ) {
         if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-            return handle_pending_world_or_menu_turn( *this, player_character, act, ctxt, action );
+        return handle_pending_world_or_menu_turn( *this, player_character, act, ctxt, action );
         } ) ) {
             return false;
         }
@@ -646,16 +646,16 @@ bool game::handle_action()
     if( !player_character.is_dead_state() ) {
         const bool ok = is_hot_sim_only_gameplay_action( act )
                         ? do_regular_action( act, player_character, mouse_target )
-                        : ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-                              return do_regular_action( act, player_character, mouse_target );
-                          } );
+        : ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+            return do_regular_action( act, player_character, mouse_target );
+        } );
         if( !ok ) {
             return false;
         }
     }
     const bool alive_after = ccb::domains::game::finalize_avatar_action_turn(
-        runtime(), act, before_action_moves,
-        act != ACTION_TIMEOUT ? current_turn.moves_elapsed() : 0 );
+                                 runtime(), act, before_action_moves,
+                                 act != ACTION_TIMEOUT ? current_turn.moves_elapsed() : 0 );
     dbg( D_INFO ) << string_format( "%s: [%d] %d - %d = %d", action_ident( act ),
                                     to_turn<int>( calendar::turn ), before_action_moves,
                                     ccb::domains::character::movecounter( player_character ),

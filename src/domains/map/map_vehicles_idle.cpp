@@ -59,7 +59,7 @@ void ccb::domains::maps::idle_vehicles( map &map_self, std::unordered_set<int64_
     }
     std::vector<vehicle *> ordered_connected( connected_vehs.begin(), connected_vehs.end() );
     std::sort( ordered_connected.begin(), ordered_connected.end(),
-               []( const vehicle * a, const vehicle * b ) {
+    []( const vehicle * a, const vehicle * b ) {
         return a->pos_abs() < b->pos_abs();
     } );
     for( vehicle *connected_veh : ordered_connected ) {

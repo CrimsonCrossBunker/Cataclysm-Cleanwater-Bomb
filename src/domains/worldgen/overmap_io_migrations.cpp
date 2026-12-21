@@ -57,7 +57,7 @@ void overmap::populate( overmap_special_batch &enabled_specials )
 void overmap::populate()
 {
     overmap_special_batch enabled_specials = overmap_specials::get_default_batch( loc,
-        settings->get_settings_city().city_size );
+            settings->get_settings_city().city_size );
     populate( enabled_specials );
 }
 
@@ -111,7 +111,7 @@ void ccb::domains::registries::erase_platform_oter_migration(
 }
 
 std::vector<std::pair<std::string, std::string>>
-ccb::domains::registries::oter_migration_snapshot()
+        ccb::domains::registries::oter_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
     const auto *const state = find_migration_state();

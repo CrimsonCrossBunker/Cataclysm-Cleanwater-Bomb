@@ -156,11 +156,11 @@ struct urban_atlas {
             int lowest_cost = std::numeric_limits<int>::max();
             for( const point_abs_omt &district : districts ) {
                 for( int y : {
-                    -1, 0, 1
-                } ) {
+                         -1, 0, 1
+                         } ) {
                     for( int x : {
-                        -1, 0, 1
-                    } ) {
+                             -1, 0, 1
+                             } ) {
                         const point_abs_omt candidate = district + point( x, y ) * ( step / 3 );
                         int cost = square_dist( target, candidate );
                         for( std::size_t prev = 0; prev < z; ++prev ) {
@@ -251,8 +251,8 @@ struct urban_atlas {
                 c.clear();
             }
             if( !read_from_file_json( urban_path,
-                                      [&]( const JsonValue & value ) {
-                const JsonObject root = value.get_object();
+            [&]( const JsonValue & value ) {
+            const JsonObject root = value.get_object();
                 step = root.get_int( "district_size" );
                 if( root.get_int( "version" ) != 1 || step < 3 || step > OMAPX ) {
                     root.throw_error( "Invalid urban footprint atlas" );

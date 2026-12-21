@@ -69,7 +69,7 @@ const texture *apply_color_grading_with_guard( const SDL_Renderer_Ptr &renderer,
         const texture *sprite_tex, const std::string &filter = "" )
 {
     if( const texture *graded = ts.get_color_graded_tile( renderer, sprite_index, mask, sprite_tex,
-            filter ) ) {
+                                filter ) ) {
         return graded;
     }
     if( renderer_boundary_recovery_pending() || display_buffer_scope_recovery_pending() ) {
@@ -332,9 +332,10 @@ bool cata_tiles::draw_sprite_at(
 #if defined(_WIN32) && defined(CROSS_LINUX)
     d3d_adjustment = direct3d_mode;
 #endif
-    const sprite_asset_binding binding{ renderer, sprite_tex,
-                                        command.gray_overlay ? tileset_ptr->get_silhouette_tile( sprite_index ) : nullptr,
-                                        d3d_adjustment };
+    const sprite_asset_binding binding { renderer, sprite_tex,
+                                         command.gray_overlay ? tileset_ptr->get_silhouette_tile( sprite_index ) : nullptr,
+                                         d3d_adjustment
+                                       };
     if( !frame.submit( command, binding, tileset_ptr, height_3d ) ) {
         return false;
     }
@@ -634,7 +635,7 @@ bool cata_tiles::draw_graffiti( const tripoint_bub_ms &p, const lit_level ll, in
     }
     const std::string tile = "graffiti_" +
                              to_upper_case( string_replace( remove_punctuations( graffiti_text ), " ",
-                                     "_" ) ).substr( 0, 32 );
+                                            "_" ) ).substr( 0, 32 );
     return draw_from_id_string( tileset_ptr->find_tile_type( tile ) ? tile : "graffiti",
                                 TILE_CATEGORY::NONE, empty_string, p, 0, rotation, lit, false, height_3d );
 }

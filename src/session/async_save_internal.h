@@ -211,7 +211,7 @@ class async_save_writer_impl final : public ccb::domains::savegame::ISaveWriterP
         std::condition_variable worker_idle_cv_;
         std::deque<queued_task> queue_;
         std::unordered_map<std::string, std::unordered_map<std::string, pending_entry_state>>
-        pending_entries_;
+                pending_entries_;
         std::unordered_map<std::string, queued_task> failed_tasks_;
         std::unordered_map<std::string, std::unordered_set<std::string>> failed_entries_;
         std::unordered_map<std::string, path_activity> path_states_;

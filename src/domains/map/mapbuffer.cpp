@@ -320,7 +320,7 @@ bool mapbuffer::submap_exists_approx( const tripoint_abs_sm &p )
         const bool compressed = storage().compressed();
         bool bypass_listing_cache = false;
         const pending_submap_check pcheck = check_pending_async_submap_exists(
-                dirname, file_name, compressed, bypass_listing_cache );
+                                                dirname, file_name, compressed, bypass_listing_cache );
         if( pcheck != pending_submap_check::not_pending ) {
             return pcheck == pending_submap_check::exists;
         }

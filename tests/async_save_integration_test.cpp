@@ -410,7 +410,9 @@ TEST_CASE( "json_out_direct_string_matches_ostringstream_parity", "[json][async_
         jsout.end_object();
     };
 
-    for( const bool pretty : { false, true } ) {
+    for( const bool pretty : {
+             false, true
+         } ) {
         std::ostringstream ss;
         JsonOut stream_out( ss, pretty );
         emit_sample( stream_out );

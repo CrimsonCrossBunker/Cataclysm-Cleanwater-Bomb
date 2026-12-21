@@ -171,7 +171,8 @@ void append_debug_color_block( const cata_tiles::sim_viewport_proj &proj,
         const SDL_Color white = { 255, 255, 255, 255 };
         const SDL_Color blue = { 0, 0, 255, 255 };
         return color_linear_interpolate( white, blue, 9 );
-    }();
+    }
+    ();
     const point tile_pos = proj.player_to_screen( pos.xy() );
     SDL_Color color = lighting_colors[std::min( std::max( 0, color_hue ), 10 )];
     color.a = 100;
@@ -317,7 +318,8 @@ void cata_tiles::capture_sim_snapshot(
     const int eff_mm_brightness = vp.valid ? vp.geom.minimap_brightness : minimap->brightness();
     const bool smooth_avail = vp.valid ? vp.smooth_lighting_available :
                               ( get_shared_variant_pass() != nullptr && get_shared_variant_pass()->available() );
-    const point base_cnt = get_window_base_tile_counts( point( width, height ), point( eff_tw, eff_th ), iso );
+    const point base_cnt = get_window_base_tile_counts( point( width, height ), point( eff_tw, eff_th ),
+                           iso );
     const sim_viewport_proj proj = build_capture_viewport_proj<sim_viewport_proj>(
                                        dest, center, base_cnt, op_shift, eff_tw, eff_th, iso,
                                        vp.valid ? vp.posx : POSX, vp.valid ? vp.posy : POSY,
@@ -360,7 +362,7 @@ void cata_tiles::capture_sim_snapshot(
                                std::make_shared<const color_block_overlay_container>( color_blocks_cache_ );
     }
     const half_open_rectangle<point> light_fill_area = smooth_lighting::lightmap_fill_area(
-            min_visible, max_visible, screen_min, screen_max );
+                min_visible, max_visible, screen_min, screen_max );
     const std::string &lighting_mode = get_option<std::string>( "LIGHTING_MODE" );
     render_snapshot_capture_request cap_req;
     cap_req.center = center;
@@ -408,7 +410,7 @@ void cata_tiles::capture_sim_snapshot(
     cap_req.vpart_override = snapshot_non_empty_map( vpart_override );
     cap_req.monster_override = snapshot_non_empty_map( monster_override );
     capture_and_publish_render_world_snapshot( *snapshot_producer_, here, you,
-                                               draw_points_cache_, cap_req );
+            draw_points_cache_, cap_req );
     void_radiation_override();
     void_terrain_override();
     void_furniture_override();
@@ -585,7 +587,8 @@ void cata_tiles::rebuild_draw_cache_column( map &here, avatar &you, const sim_vi
         lit_level ll = lit_level::DARK;
         std::array<bool, 5> invisible{};
         const bool pos_has_override = any_override && has_draw_override( pos );
-        if( !resolve_rebuild_visibility( here, you, ch2, pos, outside_view, pos_has_override, ll, invisible ) ) {
+        if( !resolve_rebuild_visibility( here, you, ch2, pos, outside_view, pos_has_override, ll,
+                                         invisible ) ) {
             if( would_apply_vision_effects( offscreen_type ) ) {
                 draw_points_cache_.tiles[zlevel][row].emplace_back(
                     tile_render_info::tile_view_data{ pos },
@@ -623,7 +626,7 @@ void cata_tiles::rebuild_draw_cache_column( map &here, avatar &you, const sim_vi
                              np.x() < min_visible.x || np.x() > max_visible.x;
             invisible[1 + i] = out ||
                                would_apply_vision_effects( ccb::domains::maps::get_visibility(
-                                       here, ch2.visibility_cache[np.x()][np.y()], cache ) );
+                                           here, ch2.visibility_cache[np.x()][np.y()], cache ) );
         }
 
         tile_render_info entry{ tile_render_info::tile_view_data{ pos },

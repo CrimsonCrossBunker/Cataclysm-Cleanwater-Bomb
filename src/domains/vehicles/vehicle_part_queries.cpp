@@ -141,7 +141,8 @@ int vehicle::part_with_feature( const tripoint_rel_ms &pt, const std::string &fl
     const auto check_part = [&]( const vpart_reference & vpr ) -> int {
         const vehicle_part &vp_here = vpr.part();
         if( vpr.mount_pos3() == pt && !vp_here.removed &&
-            vp_here.info().has_flag( flag ) && !( unbroken && vp_here.is_broken() ) ) {
+            vp_here.info().has_flag( flag ) && !( unbroken && vp_here.is_broken() ) )
+        {
             return static_cast<int>( vpr.part_index() );
         }
         return -1;
@@ -465,7 +466,8 @@ std::vector<int> vehicle::all_parts_at_location( const vpart_location_id &locati
 // as the part index was first "chosen" before the NPC started traveling here.
 // therefore the part index is now invalid shifted by one or two ( depending on how many other NPCs working on this vehicle )
 // so loop over the part indexes in reverse order to get the next one down that matches the part type we wanted to remove
-int ccb::domains::vehicles::topology::get_next_shifted_index( const vehicle &veh_self,  int original_index, Character &you )
+int ccb::domains::vehicles::topology::get_next_shifted_index( const vehicle &veh_self,
+        int original_index, Character &you )
 {
     int ret_index = original_index;
     bool found_shifted_index = false;
@@ -519,10 +521,12 @@ static std::vector<int> find_subtile_hood_cluster( const vehicle &veh_self, int 
     return panels;
 }
 
-std::vector<std::vector<int>> ccb::domains::vehicles::topology::find_lines_of_parts( const vehicle &veh_self,
-    int part, const std::string &flag, bool only_healthy )
+std::vector<std::vector<int>> ccb::domains::vehicles::topology::find_lines_of_parts(
+                               const vehicle &veh_self,
+                               int part, const std::string &flag, bool only_healthy )
 {
-    const auto possible_parts = only_healthy ? veh_self.get_avail_parts( flag ) :  veh_self.get_any_parts( flag );
+    const auto possible_parts = only_healthy ? veh_self.get_avail_parts( flag ) :
+                                veh_self.get_any_parts( flag );
     std::vector<std::vector<int>> ret_parts;
     if( empty( possible_parts ) ) {
         return ret_parts;

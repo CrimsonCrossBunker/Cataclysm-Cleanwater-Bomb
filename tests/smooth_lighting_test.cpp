@@ -182,7 +182,8 @@ TEST_CASE( "light_source_seen_from_beyond_unimpaired_range_shows_no_detail",
     const level_cache &ch = here.access_cache( 0 );
     const lit_level ll = ch.visibility_cache[distant_light.x()][distant_light.y()];
     REQUIRE( ll == lit_level::BRIGHT_ONLY );
-    const float apparent = ccb::domains::maps::apparent_light_helper( ch, distant_light ).apparent_light;
+    const float apparent = ccb::domains::maps::apparent_light_helper( ch,
+                           distant_light ).apparent_light;
     CHECK_FALSE( smooth_lighting::classify_light_cell( ll, apparent,
                  here.get_visibility_variables_cache().vision_threshold ).detail );
 }

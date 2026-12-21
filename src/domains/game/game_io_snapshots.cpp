@@ -83,7 +83,7 @@ void write_memorial_file( ccb::sim::WorldRuntime &wr, std::string sLastWords )
     WORLD *cur = wr.current_world();
     const std::string &memorial_dir = PATH_INFO::memorialdir();
     const std::string &memorial_active_world_dir = memorial_dir +
-        cur->world_name + "/";
+            cur->world_name + "/";
 
     //Check if both dirs exist. Nested assure_dir_exist fails if the first dir of the nested dir does not exist.
     if( !assure_dir_exist( memorial_dir ) ) {
@@ -94,7 +94,7 @@ void write_memorial_file( ccb::sim::WorldRuntime &wr, std::string sLastWords )
 
     if( !assure_dir_exist( memorial_active_world_dir ) ) {
         dbg( D_ERROR ) <<
-        "game:write_memorial_file: Unable to make active world directory in memorial directory.";
+                       "game:write_memorial_file: Unable to make active world directory in memorial directory.";
         debugmsg( "Could not make '%s' directory", memorial_active_world_dir );
         return;
     }
@@ -115,7 +115,8 @@ void write_memorial_file( ccb::sim::WorldRuntime &wr, std::string sLastWords )
         !options_manager::get_option<bool>( wr.options(), "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale {"C"};
-        std::replace_copy_if( std::begin( sw.u.identity().name ), std::begin( sw.u.identity().name ) + truncated_name_len,
+        std::replace_copy_if( std::begin( sw.u.identity().name ),
+                              std::begin( sw.u.identity().name ) + truncated_name_len,
                               std::ostream_iterator<char>( memorial_file_path ),
         [&]( const char c ) {
             return !std::isgraph( c, locale ) || !is_char_allowed( c );
@@ -193,7 +194,7 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
         return;
     }
     const bool finishing_dimension_rollback = !automatic &&
-        save_snapshot::dimension_transition_pending( cur->folder_path() );
+            save_snapshot::dimension_transition_pending( cur->folder_path() );
     //Don't autosave if the player hasn't done anything since the last autosave/quicksave,
     if( !sw.moves_since_last_save && !sw.dimension_checkpoint_pending &&
         !cur->world_saves.empty() && !finishing_dimension_rollback ) {
@@ -213,7 +214,7 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
     } else if( use_async_pipeline ) {
         ccb::sim::prompts::with_gameplay_static_popup(
             _( "Saving game, this may take a while." ),
-            [&]() {
+        [&]() {
             ccb::sim::session::redraw_viewport();
             ccb::sim::session::refresh_display();
             saved = save_async_background( wr );
@@ -225,7 +226,7 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
     } else {
         ccb::sim::prompts::with_gameplay_static_popup(
             _( "Saving game, this may take a while." ),
-            [&]() {
+        [&]() {
             ccb::sim::session::redraw_viewport();
             ccb::sim::session::refresh_display();
             saved = save( wr );
@@ -418,12 +419,12 @@ void quit_to_last_snapshot( ccb::sim::WorldRuntime &wr )
     const save_snapshot::snapshot_info &latest = snaps.front();
 
     const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
-            &wr,
-            ccb::protocol::ChoiceSpec::confirm(
-                "game_io::quit_snapshot_confirm",
-                string_format(
-                    _( "Quit to the most recent snapshot \"%s\"?  Progress since then will be lost." ),
-                    latest.name ), false ) );
+                &wr,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game_io::quit_snapshot_confirm",
+                    string_format(
+                        _( "Quit to the most recent snapshot \"%s\"?  Progress since then will be lost." ),
+                        latest.name ), false ) );
     if( confirm_ans == nullptr || confirm_ans->cancelled || !confirm_ans->confirmed ) {
         return;
     }

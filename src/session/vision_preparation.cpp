@@ -190,7 +190,8 @@ bool frame::prepare( const bool capture_floor_blocked )
             output &block = *outputs_[chunk];
             output *const floor_block = capture_floor_blocked ?
                                         floor_blocked_outputs_[chunk].get() : nullptr;
-            pending[submitted] = pool->submit_returning( [this, &values, &block, floor_block, begin, end, chunk, box]() {
+            pending[submitted] = pool->submit_returning( [this, &values, &block, floor_block, begin, end, chunk,
+            box]() {
                 CATA_PROFILE_SCOPE_NAMED( "vision.worker_compute" );
                 if( box.empty() ) {
                     return;

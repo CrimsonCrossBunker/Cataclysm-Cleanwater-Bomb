@@ -24,7 +24,8 @@ inline double slow_turn_threshold_ms() noexcept
         char *end = nullptr;
         const double val = std::strtod( raw, &end );
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 

@@ -49,9 +49,12 @@ std::array<sfx::group, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reser
 std::array<float, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_base_pitch{};
 std::array<float, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_base_gain{};
 std::array<float, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_distance_scale{};
-std::array<std::atomic<uint8_t>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_playing_mirror{};
-std::array<std::atomic<uint8_t>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_fading_out_mirror{};
-std::array<std::atomic<int>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )> g_reserved_volume_mirror{};
+std::array<std::atomic<uint8_t>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )>
+g_reserved_playing_mirror{};
+std::array<std::atomic<uint8_t>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )>
+g_reserved_fading_out_mirror{};
+std::array<std::atomic<int>, static_cast<size_t>( sfx::channel::MAX_CHANNEL )>
+g_reserved_volume_mirror{};
 
 void clear_reserved_mirrors() noexcept
 {

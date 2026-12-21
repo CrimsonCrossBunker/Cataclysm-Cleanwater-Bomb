@@ -150,7 +150,7 @@ void place_atlas_service_lanes( overmap &om, const point_abs_omt &origin,
     std::vector<bool> eligible( OMAPX * OMAPY, false );
     for( const atlas_lot &lot : fronts ) {
         eligible[urban_cell( lot.pos.xy() )] = lot.dense &&
-                ( lot.zone == urban_zone::housing || lot.zone == urban_zone::commercial );
+                                               ( lot.zone == urban_zone::housing || lot.zone == urban_zone::commercial );
     }
     for( const atlas_lot &lot : fronts ) {
         const tripoint_om_omt first = lot.pos;
@@ -311,7 +311,8 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
     const bool atlas_shops = north_america::active( world() ) && shop_normal > town_dist;
     const ccb::internal::overmap_city::urban_region_profile rural_profile =
     [&]() -> ccb::internal::overmap_city::urban_region_profile {
-        if( !atlas_shops ) {
+        if( !atlas_shops )
+        {
             return {};
         }
         const point_abs_omt placement = project_to<coords::omt>( pos() ) + building_pos.xy().raw();

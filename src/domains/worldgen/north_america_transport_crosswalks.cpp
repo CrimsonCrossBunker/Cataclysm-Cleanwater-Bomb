@@ -106,11 +106,11 @@ bool compute_crosswalk_curbs( const std::vector<crossing_arm> &arms, const cross
     bool curbs = true;
     for( const int side : {
              -1, 1
-         } ) {
+             } ) {
         double edge = 0;
         for( const double offset : {
                  -2.0, 0.0, 2.0
-             } ) {
+                 } ) {
             double across = 0;
             for( int step = 0; ; ++step ) {
                 across = step * 0.5;
@@ -147,7 +147,7 @@ bool is_crosswalk_frame_clear( const std::vector<crossing_arm> &arms, std::size_
             }
             for( const double offset : {
                      -2.0, 2.0
-                 } ) {
+                     } ) {
                 const double px = frame.x + offset * frame.east - frame.south * across;
                 const double py = frame.y + offset * frame.south + frame.east * across;
                 if( distance_to_crossing_arm( arms[other], px, py ) < arms[other].half_width + 2 ) {
@@ -203,7 +203,7 @@ std::shared_ptr<const crossing_plans> crosswalk_layouts( const ccb::sim::WorldRu
     using plans_owner = std::shared_ptr<const crossing_plans>;
     if( cache_owner != nullptr ) {
         if( const auto found = cache_owner->get_locked( cache_owner->crosswalk_layouts, key,
-                                                        plans_owner{} ) ) {
+                               plans_owner{} ) ) {
             return found;
         }
     }
@@ -324,7 +324,8 @@ std::vector<point> junction_path_neighbors( std::map<point, std::vector<point>> 
             adjacent = paths.find( center );
         }
     }
-    return adjacent == paths.end() ? std::vector<point>{} : adjacent->second;
+    return adjacent == paths.end() ? std::vector<point> {} :
+           adjacent->second;
 }
 
 bool in_intersection_overlap( const std::vector<crossing_arm> &arms, point p )
@@ -472,7 +473,7 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
         return;
     }
     const std::vector<point> adjacent = wide ? junction_path_neighbors( paths, center ) :
-                                        std::vector<point>{};
+                                        std::vector<point> {};
     const auto arms = build_crosswalk_arms( paths, center, adjacent, links, wide );
     if( arms.size() < 3 ) {
         return;
@@ -499,8 +500,8 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
 } // namespace
 
 junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
-                                       overmapbuffer &omb, const tripoint_abs_omt &omt,
-                                       bool mapped, bool arterials )
+                                        overmapbuffer &omb, const tripoint_abs_omt &omt,
+                                        bool mapped, bool arterials )
 {
     junction_markings marks{};
     constexpr int radius = max_road_flanks + 1;

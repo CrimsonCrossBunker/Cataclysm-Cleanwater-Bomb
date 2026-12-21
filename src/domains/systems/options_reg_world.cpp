@@ -57,7 +57,7 @@ void add_world_default_time( options_manager &mgr, const std::string &page_id )
     mgr.add( "ETERNAL_SEASON", page_id, to_translation( "Eternal season" ),
              to_translation( "If true, keep the initial season for ever." ), false );
     mgr.add( "ETERNAL_TIME_OF_DAY", page_id, to_translation( "Day/night cycle" ),
-             to_translation( "Day/night cycle settings.  'Normal' sets a normal cycle.  'Eternal Day' sets eternal day.  'Eternal Night' sets eternal night." ), {
+    to_translation( "Day/night cycle settings.  'Normal' sets a normal cycle.  'Eternal Day' sets eternal day.  'Eternal Night' sets eternal night." ), {
         { "normal", to_translation( "Normal" ) },
         { "day", to_translation( "Eternal Day" ) },
         { "night", to_translation( "Eternal Night" ) }
@@ -106,7 +106,7 @@ void add_world_default_trailing( options_manager &mgr )
              to_translation( "If true, radiation causes the player to mutate." ), true );
     mgr.add_empty_line( "world_default" );
     mgr.add( "CHARACTER_POINT_POOLS", "world_default", to_translation( "Character point pools" ),
-             to_translation( "Allowed point pools for character generation." ), {
+    to_translation( "Allowed point pools for character generation." ), {
         { "any", to_translation( "Any" ) },
         { "multi_pool", to_translation( "Legacy Multipool" ) },
         { "story_teller", to_translation( "Survivor" ) }
@@ -129,32 +129,32 @@ void add_world_default_trailing( options_manager &mgr )
 void add_world_default_top_groups( options_manager &mgr )
 {
     mgr.add_option_group( "world_default", options_manager::Group( "game_world_opts",
-            to_translation( "Game world options" ),
-            to_translation( "Options regarding game world.  These are also configurable via sliders on the basic creation screen." ) ),
-                          [&]( const std::string & page_id ) {
+                          to_translation( "Game world options" ),
+                          to_translation( "Options regarding game world.  These are also configurable via sliders on the basic creation screen." ) ),
+    [&]( const std::string & page_id ) {
         add_world_default_map_and_spawns( mgr, page_id );
     } );
     mgr.add_empty_line( "world_default" );
     mgr.add_option_group( "world_default", options_manager::Group( "character_progression_opts",
-            to_translation( "Character progression options" ),
-            to_translation( "Options regarding character skill progression." ) ),
-                          [&]( const std::string & page_id ) {
+                          to_translation( "Character progression options" ),
+                          to_translation( "Options regarding character skill progression." ) ),
+    [&]( const std::string & page_id ) {
         mgr.add( "SKILL_TRAINING_SPEED", page_id, to_translation( "Skill training speed" ),
                  to_translation( "Scales experience gained from practicing skills and reading books.  0.5 is half as fast as default, 2.0 is twice as fast, 0.0 disables skill training except for NPC training." ),
                  0.0, 100.0, 1.0, 0.1 );
     } );
     mgr.add_empty_line( "world_default" );
     mgr.add_option_group( "world_default", options_manager::Group( "monster_props_opts",
-            to_translation( "Monster properties options" ),
-            to_translation( "Options regarding monster properties." ) ),
-                          [&]( const std::string & page_id ) {
+                          to_translation( "Monster properties options" ),
+                          to_translation( "Options regarding monster properties." ) ),
+    [&]( const std::string & page_id ) {
         add_world_default_monsters( mgr, page_id );
     } );
     mgr.add_empty_line( "world_default" );
     mgr.add_option_group( "world_default", options_manager::Group( "spawn_time_opts",
-            to_translation( "World time options" ),
-            to_translation( "Options regarding the passage of time in the world." ) ),
-                          [&]( const std::string & page_id ) {
+                          to_translation( "World time options" ),
+                          to_translation( "Options regarding the passage of time in the world." ) ),
+    [&]( const std::string & page_id ) {
         add_world_default_time( mgr, page_id );
     } );
 }
@@ -162,7 +162,7 @@ void add_world_default_top_groups( options_manager &mgr )
 void add_debug_occlusion_group( options_manager &mgr, const std::string &page_id )
 {
     mgr.add( "PREVENT_OCCLUSION", page_id, to_translation( "Handle occlusion by high sprites" ),
-             to_translation( "Draw walls normal (Off), retracted/transparent (On), or automatically retracting/transparent near player (Auto)." ), {
+    to_translation( "Draw walls normal (Off), retracted/transparent (On), or automatically retracting/transparent near player (Auto)." ), {
         { 0, to_translation( "Off" ) },
         { 1, to_translation( "On" ) },
         { 2, to_translation( "Auto" ) }
@@ -235,7 +235,7 @@ void options_manager::add_options_performance()
 void options_manager::add_options_world_default()
 {
     add( "WORLD_END", "world_default", to_translation( "World end handling" ),
-         to_translation( "Handling of game world when last character dies." ), {
+    to_translation( "Handling of game world when last character dies." ), {
         { "reset", to_translation( "Reset" ) },
         { "delete", to_translation( "Delete" ) },
         { "query", to_translation( "Query" ) },
@@ -244,7 +244,7 @@ void options_manager::add_options_world_default()
     add( "WORLD_MAP_GENERATION", "world_default", to_translation( "Map generation" ),
          to_translation( "Choose the default surface map for a new world. North America uses real geography. "
                          "Classic random generates terrain and settlements procedurally. "
-                         "Custom regions and pregenerated maps supplied by mods take precedence." ), {
+    "Custom regions and pregenerated maps supplied by mods take precedence." ), {
         { "north_america", to_translation( "North America" ) },
         { "classic_random", to_translation( "Classic random" ) }
     }, "north_america" );
@@ -252,14 +252,14 @@ void options_manager::add_options_world_default()
     add_world_default_top_groups( *this );
     add_empty_line( "world_default" );
     add_option_group( "world_default", Group( "crop_opts", to_translation( "Crop options" ),
-            to_translation( "Options regarding crop growth, harvest yield and water consumption." ) ),
-                      [this]( const std::string & page_id ) {
+                      to_translation( "Options regarding crop growth, harvest yield and water consumption." ) ),
+    [this]( const std::string & page_id ) {
         add_world_default_crops_and_misc( *this, page_id, true );
     } );
     add_empty_line( "world_default" );
     add_option_group( "world_default", Group( "misc_worlddef_opts", to_translation( "Misc options" ),
-            to_translation( "Miscellaneous options." ) ),
-                      [this]( const std::string & page_id ) {
+                      to_translation( "Miscellaneous options." ) ),
+    [this]( const std::string & page_id ) {
         add_world_default_crops_and_misc( *this, page_id, false );
     } );
     add_world_default_trailing( *this );
@@ -273,7 +273,7 @@ void options_manager::add_options_debug()
     add_empty_line( "debug" );
     add_option_group( "debug", Group( "occlusion_opts", to_translation( "Occlusion options" ),
                                       to_translation( "Options regarding occlusion." ) ),
-                      [this]( const std::string & page_id ) {
+    [this]( const std::string & page_id ) {
         add_debug_occlusion_group( *this, page_id );
     } );
     add_empty_line( "debug" );

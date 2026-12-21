@@ -125,12 +125,14 @@ TEST_CASE( "async_save_fifo_coalescing_and_read_through", "[save][async_save][sa
     REQUIRE( writer->enqueue_file_write( plain_b, std::make_shared<std::string>( "b1" ), true ) );
 
     std::shared_ptr<const std::string> looked_up;
-    CHECK( writer->lookup_pending( plain_a, {}, looked_up ) == ds::pending_lookup_status::payload_ready );
+    CHECK( writer->lookup_pending( plain_a, {}, looked_up ) ==
+           ds::pending_lookup_status::payload_ready );
     REQUIRE( looked_up != nullptr );
     CHECK( *looked_up == "v2" );
 
     REQUIRE( writer->enqueue_file_delete( plain_a ) );
-    CHECK( writer->lookup_pending( plain_a, {}, looked_up ) == ds::pending_lookup_status::pending_delete );
+    CHECK( writer->lookup_pending( plain_a, {}, looked_up ) ==
+           ds::pending_lookup_status::pending_delete );
     CHECK( looked_up == nullptr );
 
     std::vector<ds::zzip_entry_op> batch1;
@@ -148,7 +150,8 @@ TEST_CASE( "async_save_fifo_coalescing_and_read_through", "[save][async_save][sa
     CHECK( writer->lookup_pending( zpath, e1, looked_up ) == ds::pending_lookup_status::payload_ready );
     REQUIRE( looked_up != nullptr );
     CHECK( *looked_up == "[100]" );
-    CHECK( writer->lookup_pending( zpath, e3, looked_up ) == ds::pending_lookup_status::pending_delete );
+    CHECK( writer->lookup_pending( zpath, e3,
+                                   looked_up ) == ds::pending_lookup_status::pending_delete );
     CHECK( writer->has_pending_path( zpath ) );
 
     ccb::session::resume_async_save_writer_for_test( *writer );
@@ -178,7 +181,8 @@ TEST_CASE( "async_save_failure_retains_payload_prevents_error_masking_and_retrie
     std::atomic<bool> fail_bad{ true };
     ccb::session::set_async_save_failure_injector_for_test(
     *writer, [&]( const std::filesystem::path & target ) -> std::string {
-        if( fail_bad.load() && target == bad_file ) {
+        if( fail_bad.load() && target == bad_file )
+        {
             return "injected disk full";
         }
         return std::string();
@@ -192,7 +196,8 @@ TEST_CASE( "async_save_failure_retains_payload_prevents_error_masking_and_retrie
 
     // P0-2: Failed payload MUST remain readable through lookup_pending instead of being dropped!
     std::shared_ptr<const std::string> retained;
-    CHECK( writer->lookup_pending( bad_file, {}, retained ) == ds::pending_lookup_status::payload_ready );
+    CHECK( writer->lookup_pending( bad_file, {}, retained ) ==
+           ds::pending_lookup_status::payload_ready );
     REQUIRE( retained != nullptr );
     CHECK( *retained == "precious_payload" );
 
@@ -397,7 +402,8 @@ TEST_CASE( "async_save_deterministic_sigkill_before_rename_preserves_zzip",
     REQUIRE( survivor.has_value() );
     REQUIRE( survivor->has_file( seed_entry ) );
     const std::vector<std::byte> bytes = survivor->get_file( seed_entry );
-    CHECK( std::string( reinterpret_cast<const char *>( bytes.data() ), bytes.size() ) == "VALID:k0:0\n" );
+    CHECK( std::string( reinterpret_cast<const char *>( bytes.data() ),
+                        bytes.size() ) == "VALID:k0:0\n" );
     CHECK( read_bytes( plain_state ) == "STATE:0\n" );
 }
 #endif
@@ -577,12 +583,14 @@ TEST_CASE( "async_save_inflight_stale_failure_never_overwrites_newer_success",
 
     ccb::session::set_async_save_failure_injector_for_test(
     *writer, [&]( const std::filesystem::path & p ) -> std::string {
-        if( p != target ) {
+        if( p != target )
+        {
             return std::string();
         }
         std::unique_lock<std::mutex> lk( mu );
         const int cur = ++attempts;
-        if( cur == 1 ) {
+        if( cur == 1 )
+        {
             v1_in_flight = true;
             cv.notify_all();
             cv.wait( lk, [&]() {
@@ -591,7 +599,8 @@ TEST_CASE( "async_save_inflight_stale_failure_never_overwrites_newer_success",
         }
         // Fail all auto-retry attempts of v1 (initial + 2 auto retries = 3 attempts);
         // succeed on v2 (attempt 4).
-        if( cur <= 3 ) {
+        if( cur <= 3 )
+        {
             return "simulated transient disk error on v1";
         }
         return std::string();
@@ -640,19 +649,22 @@ TEST_CASE( "async_save_inflight_stale_zzip_failure_never_overwrites_newer_entry"
 
     ccb::session::set_async_save_failure_injector_for_test(
     *writer, [&]( const std::filesystem::path & p ) -> std::string {
-        if( p != zpath ) {
+        if( p != zpath )
+        {
             return std::string();
         }
         std::unique_lock<std::mutex> lk( mu );
         const int cur = ++attempts;
-        if( cur == 1 ) {
+        if( cur == 1 )
+        {
             v1_in_flight = true;
             cv.notify_all();
             cv.wait( lk, [&]() {
                 return v2_enqueued;
             } );
         }
-        if( cur <= 3 ) {
+        if( cur <= 3 )
+        {
             return "simulated transient zzip error on v1";
         }
         return std::string();

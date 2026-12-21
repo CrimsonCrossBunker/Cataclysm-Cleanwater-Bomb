@@ -510,19 +510,45 @@ class overmap
                 mark_riot_damage_dirty();
             }
         }
-        void mark_layer_terrain_dirty( int z_idx ) noexcept { save_cache_.mark_layer_terrain_dirty( z_idx ); }
-        void mark_map_data_dirty() noexcept { save_cache_.map_data_dirty = true; }
-        void mark_mongroups_dirty() noexcept { save_cache_.mongroups_dirty = true; }
-        void mark_city_tiles_dirty() noexcept { save_cache_.city_tiles_dirty = true; }
-        void mark_specials_dirty() noexcept { save_cache_.specials_dirty = true; }
-        void mark_mapgen_args_dirty() noexcept { save_cache_.mapgen_args_dirty = true; }
-        void mark_pp_decisions_dirty() noexcept { save_cache_.pp_decisions_dirty = true; }
-        void mark_predecessors_dirty() noexcept { save_cache_.predecessors_dirty = true; }
-        void mark_riot_damage_dirty() noexcept { save_cache_.riot_damage_dirty = true; }
-        void mark_static_meta_dirty() noexcept { save_cache_.mark_static_meta_dirty(); }
-        void mark_view_dirty() noexcept { save_cache_.view_dirty = true; }
-        void invalidate_save_caches() { save_cache_.invalidate_all(); }
-        overmap_save_cache &save_cache() const noexcept { return save_cache_; }
+        void mark_layer_terrain_dirty( int z_idx ) noexcept {
+            save_cache_.mark_layer_terrain_dirty( z_idx );
+        }
+        void mark_map_data_dirty() noexcept {
+            save_cache_.map_data_dirty = true;
+        }
+        void mark_mongroups_dirty() noexcept {
+            save_cache_.mongroups_dirty = true;
+        }
+        void mark_city_tiles_dirty() noexcept {
+            save_cache_.city_tiles_dirty = true;
+        }
+        void mark_specials_dirty() noexcept {
+            save_cache_.specials_dirty = true;
+        }
+        void mark_mapgen_args_dirty() noexcept {
+            save_cache_.mapgen_args_dirty = true;
+        }
+        void mark_pp_decisions_dirty() noexcept {
+            save_cache_.pp_decisions_dirty = true;
+        }
+        void mark_predecessors_dirty() noexcept {
+            save_cache_.predecessors_dirty = true;
+        }
+        void mark_riot_damage_dirty() noexcept {
+            save_cache_.riot_damage_dirty = true;
+        }
+        void mark_static_meta_dirty() noexcept {
+            save_cache_.mark_static_meta_dirty();
+        }
+        void mark_view_dirty() noexcept {
+            save_cache_.view_dirty = true;
+        }
+        void invalidate_save_caches() {
+            save_cache_.invalidate_all();
+        }
+        overmap_save_cache &save_cache() const noexcept {
+            return save_cache_;
+        }
 
         // DEBUG ONLY!
         void debug_force_add_group( const mongroup &group );

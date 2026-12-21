@@ -608,7 +608,8 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
     }
 }
 
-static std::string serialize_json_value_or_null( const JsonObject &jo, const std::string &member_name )
+static std::string serialize_json_value_or_null( const JsonObject &jo,
+        const std::string &member_name )
 {
     if( !jo.has_member( member_name ) ) {
         return "null";

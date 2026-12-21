@@ -61,7 +61,7 @@ bool intersects_approach_building_setback( const wide_bridge_span &span, point b
     return ( span.has_low_ramp && tile_intersects_rotated_box( box_min, span.east, span.south,
              span.low - span.low_approach, span.low + 2.0, left, right ) ) ||
            ( span.has_high_ramp && tile_intersects_rotated_box( box_min, span.east, span.south,
-             span.high - 2.0, span.high + span.high_approach, left, right ) );
+                   span.high - 2.0, span.high + span.high_approach, left, right ) );
 }
 
 bool has_steep_approach( const ccb::sim::WorldRuntime *const world, const wide_bridge_span &span,

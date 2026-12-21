@@ -496,7 +496,7 @@ void mapbuffer::save_internal( bool delete_after_save,
         const cata_path quad_path = dirname / quad_entry_name( om_addr );
         const bool outside_resident_maps = !resident_maps.empty() &&
                                            std::none_of( resident_maps.begin(), resident_maps.end(),
-                                               [&]( const map & resident ) {
+        [&]( const map & resident ) {
             return ccb::domains::maps::inbounds( resident, om_addr );
         } );
         const bool evict = delete_after_save || outside_resident_maps;
@@ -539,7 +539,7 @@ std::size_t mapbuffer::trim(
         const tripoint_abs_omt quad = project_to<coords::omt>( entry.first );
         const tripoint_abs_sm base = project_to<coords::sm>( quad );
         const bool retained = std::any_of( resident_maps.begin(), resident_maps.end(),
-                                           [&]( const map & resident ) {
+        [&]( const map & resident ) {
             const tripoint_abs_sm origin = resident.get_abs_sub();
             const int width = resident.getmapsize();
             return base.x() + 1 >= origin.x() - 2 && base.x() < origin.x() + width + 2 &&

@@ -13,11 +13,21 @@ namespace
 class HeadlessNoopAudioPresentationPort final : public IAudioPresentationPort
 {
     public:
-        bool is_sound_initialized() const override { return false; }
-        bool is_sound_enabled() const override { return false; }
-        bool is_active_music_id( const SoundMusicId id ) const override { return id == SoundMusicId::title; }
-        SoundMusicId active_music_id() const override { return SoundMusicId::title; }
-        std::string active_music_id_string() const override { return "title"; }
+        bool is_sound_initialized() const override {
+            return false;
+        }
+        bool is_sound_enabled() const override {
+            return false;
+        }
+        bool is_active_music_id( const SoundMusicId id ) const override {
+            return id == SoundMusicId::title;
+        }
+        SoundMusicId active_music_id() const override {
+            return SoundMusicId::title;
+        }
+        std::string active_music_id_string() const override {
+            return "title";
+        }
         void activate_music_id( SoundMusicId ) override {}
         void activate_music_id_by_name( std::string_view ) override {}
         void deactivate_music_id( SoundMusicId ) override {}
@@ -32,9 +42,13 @@ class HeadlessNoopAudioPresentationPort final : public IAudioPresentationPort
         void stop_music() override {}
         void update_music_volume() override {}
         bool has_variant_sound( std::string_view, std::string_view, std::string_view,
-                                std::optional<bool>, std::optional<bool> ) const override { return false; }
+                                std::optional<bool>, std::optional<bool> ) const override {
+            return false;
+        }
         bool has_exact_variant_sound( std::string_view, std::string_view, std::string_view,
-                                      std::optional<bool>, std::optional<bool> ) const override { return false; }
+                                      std::optional<bool>, std::optional<bool> ) const override {
+            return false;
+        }
         void play_variant_sound( std::string_view, std::string_view, std::string_view,
                                  std::optional<bool>, std::optional<bool>, int ) override {}
         void play_positional_variant_sound( std::string_view, std::string_view, std::string_view,
@@ -47,16 +61,26 @@ class HeadlessNoopAudioPresentationPort final : public IAudioPresentationPort
         void queue_melee_sound( MeleeSoundSequenceSpec ) override {}
         void queue_gunshot( QueuedSoundSpec, std::chrono::steady_clock::time_point, int, int ) override {}
         void process_queued_sounds() override {}
-        std::optional<std::uint32_t> queued_sound_wait_ms() const override { return std::nullopt; }
+        std::optional<std::uint32_t> queued_sound_wait_ms() const override {
+            return std::nullopt;
+        }
         void clear_queued_sounds() override {}
         void fade_audio_group( int, int ) override {}
         void stop_all_sfx( int ) override {}
         void stop_reserved_channel( int, int ) override {}
-        bool is_reserved_channel_playing( int ) const override { return false; }
-        bool is_reserved_channel_fading_out( int ) const override { return false; }
-        int set_reserved_channel_volume( int, int ) override { return 0; }
+        bool is_reserved_channel_playing( int ) const override {
+            return false;
+        }
+        bool is_reserved_channel_fading_out( int ) const override {
+            return false;
+        }
+        int set_reserved_channel_volume( int, int ) override {
+            return 0;
+        }
         void set_reserved_channel_playback_rate( int, float ) override {}
-        int get_reserved_channel_volume( int ) const override { return 0; }
+        int get_reserved_channel_volume( int ) const override {
+            return 0;
+        }
         void set_reserved_channel_position( int, int, int ) override {}
 };
 
@@ -80,8 +104,14 @@ IAudioPresentationPort &active_audio_presentation_port() noexcept
     return registered_audio_port != nullptr ? *registered_audio_port : noop_audio_port;
 }
 
-bool is_sound_initialized() noexcept { return active_audio_presentation_port().is_sound_initialized(); }
-bool is_sound_enabled() noexcept { return active_audio_presentation_port().is_sound_enabled(); }
+bool is_sound_initialized() noexcept
+{
+    return active_audio_presentation_port().is_sound_initialized();
+}
+bool is_sound_enabled() noexcept
+{
+    return active_audio_presentation_port().is_sound_enabled();
+}
 bool is_active_music_id( const SoundMusicId id )
 {
     if( !is_sound_initialized() ) {
@@ -105,7 +135,9 @@ std::string active_music_id_string()
 }
 void activate_music_id( const SoundMusicId id )
 {
-    post_async_to_ui_thread( [id]() { active_audio_presentation_port().activate_music_id( id ); } );
+    post_async_to_ui_thread( [id]() {
+        active_audio_presentation_port().activate_music_id( id );
+    } );
 }
 void activate_music_id_by_name( const std::string_view name )
 {
@@ -119,7 +151,9 @@ void activate_music_id_by_name( const std::string_view name )
 }
 void deactivate_music_id( const SoundMusicId id )
 {
-    post_async_to_ui_thread( [id]() { active_audio_presentation_port().deactivate_music_id( id ); } );
+    post_async_to_ui_thread( [id]() {
+        active_audio_presentation_port().deactivate_music_id( id );
+    } );
 }
 void deactivate_music_id_by_name( const std::string_view name )
 {
@@ -133,7 +167,9 @@ void deactivate_music_id_by_name( const std::string_view name )
 }
 void deactivate_music_id_all()
 {
-    post_async_to_ui_thread( []() { active_audio_presentation_port().deactivate_music_id_all(); } );
+    post_async_to_ui_thread( []() {
+        active_audio_presentation_port().deactivate_music_id_all();
+    } );
 }
 void update_music_id_is_empty_flag( const SoundMusicId id, const bool non_empty )
 {
@@ -163,7 +199,9 @@ void play_music( const std::string_view playlist )
 }
 void play_active_music()
 {
-    post_async_to_ui_thread( []() { active_audio_presentation_port().play_active_music(); } );
+    post_async_to_ui_thread( []() {
+        active_audio_presentation_port().play_active_music();
+    } );
 }
 void set_temporary_music( const std::string_view playlist )
 {
@@ -177,15 +215,21 @@ void set_temporary_music( const std::string_view playlist )
 }
 void clear_temporary_music()
 {
-    post_async_to_ui_thread( []() { active_audio_presentation_port().clear_temporary_music(); } );
+    post_async_to_ui_thread( []() {
+        active_audio_presentation_port().clear_temporary_music();
+    } );
 }
 void stop_music()
 {
-    post_async_to_ui_thread( []() { active_audio_presentation_port().stop_music(); } );
+    post_async_to_ui_thread( []() {
+        active_audio_presentation_port().stop_music();
+    } );
 }
 void update_music_volume()
 {
-    post_async_to_ui_thread( []() { active_audio_presentation_port().update_music_volume(); } );
+    post_async_to_ui_thread( []() {
+        active_audio_presentation_port().update_music_volume();
+    } );
 }
 bool has_variant_sound( const std::string_view id, const std::string_view variant,
                         const std::string_view season, const std::optional<bool> is_indoors,
@@ -216,13 +260,14 @@ void play_variant_sound( const std::string_view id, const std::string_view varia
             return;
         }
         post_async_to_ui_thread( [sid = std::string( id ), svar = std::string( variant ),
-                                  ssea = std::string( season ), is_indoors, is_night, volume]() {
+            ssea = std::string( season ), is_indoors, is_night, volume]() {
             active_audio_presentation_port().play_variant_sound(
                 sid, svar, ssea, is_indoors, is_night, volume );
         } );
         return;
     }
-    active_audio_presentation_port().play_variant_sound( id, variant, season, is_indoors, is_night, volume );
+    active_audio_presentation_port().play_variant_sound( id, variant, season, is_indoors, is_night,
+            volume );
 }
 void play_positional_variant_sound( const std::string_view id, const std::string_view variant,
                                     const std::string_view season, const std::optional<bool> is_indoors,
@@ -235,8 +280,8 @@ void play_positional_variant_sound( const std::string_view id, const std::string
             return;
         }
         post_async_to_ui_thread( [sid = std::string( id ), svar = std::string( variant ),
-                                  ssea = std::string( season ), is_indoors, is_night, volume,
-                                  angle_degrees, pitch_min, pitch_max]() {
+                                      ssea = std::string( season ), is_indoors, is_night, volume,
+            angle_degrees, pitch_min, pitch_max]() {
             active_audio_presentation_port().play_positional_variant_sound(
                 sid, svar, ssea, is_indoors, is_night, volume, angle_degrees, pitch_min, pitch_max );
         } );
@@ -256,8 +301,8 @@ void play_ambient_variant_sound( const std::string_view id, const std::string_vi
             return;
         }
         post_async_to_ui_thread( [sid = std::string( id ), svar = std::string( variant ),
-                                  ssea = std::string( season ), is_indoors, is_night, volume,
-                                  channel, fade_in_duration_ms, pitch, loops]() {
+                                      ssea = std::string( season ), is_indoors, is_night, volume,
+            channel, fade_in_duration_ms, pitch, loops]() {
             active_audio_presentation_port().play_ambient_variant_sound(
                 sid, svar, ssea, is_indoors, is_night, volume, channel, fade_in_duration_ms, pitch, loops );
         } );
@@ -325,7 +370,9 @@ std::optional<std::uint32_t> queued_sound_wait_ms()
 }
 void clear_queued_sounds()
 {
-    post_async_to_ui_thread( []() { active_audio_presentation_port().clear_queued_sounds(); } );
+    post_async_to_ui_thread( []() {
+        active_audio_presentation_port().clear_queued_sounds();
+    } );
 }
 void fade_audio_group( const int group, const int duration_ms )
 {
@@ -405,8 +452,17 @@ void set_time_slowed_hint( const bool slowed ) noexcept
 {
     active_audio_presentation_port().set_time_slowed_hint( slowed );
 }
-void load_sound_effects( const JsonObject &jsobj ) { active_audio_presentation_port().load_sound_effects( jsobj ); }
-void load_sound_effect_preload( const JsonObject &jsobj ) { active_audio_presentation_port().load_sound_effect_preload( jsobj ); }
-void load_playlist( const JsonObject &jsobj ) { active_audio_presentation_port().load_playlist( jsobj ); }
+void load_sound_effects( const JsonObject &jsobj )
+{
+    active_audio_presentation_port().load_sound_effects( jsobj );
+}
+void load_sound_effect_preload( const JsonObject &jsobj )
+{
+    active_audio_presentation_port().load_sound_effect_preload( jsobj );
+}
+void load_playlist( const JsonObject &jsobj )
+{
+    active_audio_presentation_port().load_playlist( jsobj );
+}
 
 } // namespace ccb::sim::session

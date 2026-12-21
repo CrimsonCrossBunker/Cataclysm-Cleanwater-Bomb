@@ -276,7 +276,7 @@ bool overmap::passable( const tripoint_om_ms &p )
         return false;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[index.z() +
-        OVERMAP_DEPTH].map_cache[omt_origin];
+            OVERMAP_DEPTH].map_cache[omt_origin];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -294,7 +294,7 @@ std::shared_ptr<const map_data_summary> overmap::get_omt_summary( const tripoint
         return nullptr;
     }
     const std::shared_ptr<map_data_summary> &ptr = layer[p.z() +
-        OVERMAP_DEPTH].map_cache[p.xy()];
+            OVERMAP_DEPTH].map_cache[p.xy()];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -312,7 +312,7 @@ void overmap::set_passable( const tripoint_om_ms &p, bool new_passable )
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[index.z() +
-        OVERMAP_DEPTH].map_cache[omt_origin];
+            OVERMAP_DEPTH].map_cache[omt_origin];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.
@@ -354,12 +354,12 @@ void overmap::set_passable( const tripoint_abs_omt &p,
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[omt_coord.z() +
-        OVERMAP_DEPTH].map_cache[omt_coord.xy()];
+            OVERMAP_DEPTH].map_cache[omt_coord.xy()];
     // overmap pinky promises to never write to this map_data_summary.
     // This is enforced by all writes to map_cache[] checking for placeholder == true.
     // If so, we CoW to a new map_data_summary then edit that.
     ptr = std::const_pointer_cast<map_data_summary>( map_data_placeholders::get_ptr(
-            new_passable ) );
+                new_passable ) );
     mark_map_data_dirty();
 }
 
@@ -372,7 +372,7 @@ void overmap::set_passable( const tripoint_abs_omt &p, const std::bitset<24 * 24
         return;
     }
     std::shared_ptr<map_data_summary> &ptr = layer[omt_coord.z() +
-        OVERMAP_DEPTH].map_cache[omt_coord.xy()];
+            OVERMAP_DEPTH].map_cache[omt_coord.xy()];
     if( !ptr ) {
         // Oh no we aren't populated???
         // Promote to error later.

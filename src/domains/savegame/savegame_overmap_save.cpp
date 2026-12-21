@@ -282,7 +282,7 @@ void build_specials_and_joins_cache(
     }
     std::sort( sorted_placements.begin(), sorted_placements.end(),
                []( const special_group_map::value_type * const a,
-                   const special_group_map::value_type * const b ) {
+    const special_group_map::value_type * const b ) {
         return a->first < b->first;
     } );
 

@@ -242,7 +242,8 @@ std::optional<int> select_world_character( const std::string &title,
     return character_menu.ret;
 }
 
-void copy_world_personal_zones( const std::string &worldname, std::string &clipboard_personal_zones )
+void copy_world_personal_zones( const std::string &worldname,
+                                std::string &clipboard_personal_zones )
 {
     WORLD *cur_world = world_generator->get_world( worldname );
     const std::vector<save_t> &saves = cur_world->world_saves;
@@ -653,7 +654,7 @@ bool main_menu::load_character_tab( const std::string &worldname )
 #if defined(__ANDROID__)
     if( use_adaptive_dialogs ) {
         const std::optional<int> selected_save = adaptive_imgui_dialog::select(
-                string_format( _( "Load character from \"%s\"" ), worldname ), save_entries );
+                    string_format( _( "Load character from \"%s\"" ), worldname ), save_entries );
         if( !selected_save ) {
             return false;
         }

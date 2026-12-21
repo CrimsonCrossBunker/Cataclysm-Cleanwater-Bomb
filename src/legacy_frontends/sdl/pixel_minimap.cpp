@@ -161,7 +161,8 @@ std::shared_ptr<const ccb::session::RenderMinimapSnapshot> capture_minimap_snaps
     tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( center.z() ) );
     tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( abs_origin.x() ) );
     tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( abs_origin.y() ) );
-    tile_key = hash_combine_u64( tile_key, static_cast<std::uint64_t>( to_turn<int>( calendar::turn ) ) );
+    tile_key = hash_combine_u64( tile_key,
+                                 static_cast<std::uint64_t>( to_turn<int>( calendar::turn ) ) );
     tile_key = hash_combine_u64( tile_key, access_cache.lightmap_generation );
     tile_key = hash_combine_u64( tile_key, access_cache.visibility_generation );
     tile_key = hash_combine_u64( tile_key, here.seen_generation() );
@@ -350,8 +351,8 @@ void pixel_minimap::collect_minimap_geometry_from_snapshot(
 
     for( const ccb::session::RenderMinimapTile &tile : snap.tiles ) {
         const point native_pos = projector->get_tile_pos(
-                                     { static_cast<int>( tile.grid_x ), static_cast<int>( tile.grid_y ) },
-                                     total_tiles_count );
+        { static_cast<int>( tile.grid_x ), static_cast<int>( tile.grid_y ) },
+        total_tiles_count );
         const point screen_pos(
             snap_to_pixel( transform_.origin_x, transform_.scale_x, native_pos.x ),
             snap_to_pixel( transform_.origin_y, transform_.scale_y, native_pos.y ) );
@@ -388,8 +389,8 @@ void pixel_minimap::collect_minimap_geometry_from_snapshot(
             has_blinking_beacons_ = true;
         }
         const point native_pos = projector->get_tile_pos(
-                                     { static_cast<int>( b.grid_x ), static_cast<int>( b.grid_y ) },
-                                     total_tiles_count );
+        { static_cast<int>( b.grid_x ), static_cast<int>( b.grid_y ) },
+        total_tiles_count );
         const point screen_pos(
             snap_to_pixel( transform_.origin_x, transform_.scale_x, native_pos.x ),
             snap_to_pixel( transform_.origin_y, transform_.scale_y, native_pos.y ) );

@@ -92,7 +92,7 @@ smooth_lighting::layer_inputs build_layer_inputs( const map &here, const avatar 
     return smooth_lighting::layer_inputs{
         ch.lightmap_generation, ch.visibility_generation, here.seen_generation(),
         ccb::domains::character::aim_generation( you ),
-        ( you.body_state().recoil < MAX_RECOIL ) && you.mind().last_target_pos.has_value()
+        ( you.body_state().recoil < MAX_RECOIL ) &&you.mind().last_target_pos.has_value()
     };
 }
 
@@ -101,7 +101,7 @@ bool has_contextual_item_match( const tileset &ts, const dynamic_tile_context &c
     const auto has_key = [&]( const std::string & k ) {
         return ts.item_layer_data.find( k ) != ts.item_layer_data.end();
     };
-    const auto any_flag = [&]( const std::vector<std::string> & flags ) {
+    const auto any_flag = [&]( const std::vector<std::string> &flags ) {
         return std::any_of( flags.begin(), flags.end(), has_key );
     };
     return has_key( ctx.furniture ) || any_flag( ctx.furniture_flags ) ||
@@ -230,7 +230,8 @@ void capture_vehicles( render_world_snapshot_producer &producer, map &here,
         }
         const auto prev_it = producer.prev_vehicle_abs.find( vid );
         const auto prev_ex_it = producer.prev_vehicle_exact.find( vid );
-        const tripoint_abs_ms prev_abs = prev_it != producer.prev_vehicle_abs.end() ? prev_it->second : cur_abs;
+        const tripoint_abs_ms prev_abs = prev_it != producer.prev_vehicle_abs.end() ? prev_it->second :
+                                         cur_abs;
         const std::pair<double, double> prev_ex = prev_ex_it != producer.prev_vehicle_exact.end()
                 ? prev_ex_it->second : std::make_pair( exact_x, exact_y );
         next_vehicle_abs.emplace( vid, cur_abs );
@@ -364,18 +365,18 @@ void capture_light_layers( render_world_snapshot_producer &producer, const map &
                 producer.cached_color_light_gen[layer] == zlev_cache.lightmap_generation ) {
                 slice.colored_cells = producer.cached_colored_cells[layer];
             } else {
-                auto colored = std::make_shared<
-                               std::unordered_map<point_bub_ms, render_colored_light_cell>>();
+                auto colored = std::make_shared <
+                               std::unordered_map<point_bub_ms, render_colored_light_cell >> ();
                 for( int x = 0; x < MAPSIZE_X; ++x ) {
                     for( int y = 0; y < MAPSIZE_Y; ++y ) {
                         const light_color_rgb &lc = zlev_cache.light_color_cache[x][y];
                         if( lc.is_colored() ) {
                             colored->emplace(
                                 point_bub_ms( x, y ),
-                                render_colored_light_cell{
-                                    { lc.r, lc.g, lc.b },
-                                    zlev_cache.lm[x][y].max()
-                                } );
+                            render_colored_light_cell{
+                                { lc.r, lc.g, lc.b },
+                                zlev_cache.lm[x][y].max()
+                            } );
                         }
                     }
                 }

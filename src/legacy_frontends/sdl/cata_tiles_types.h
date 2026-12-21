@@ -217,9 +217,9 @@ class smooth_lightmap
         // fill and upload levels min_z to max_z; an upload failure is returned
         // and forgets that level
         std::optional<smooth_lighting::lit_failure> fill_from_snapshot(
-                const render_world_snapshot &snap,
-                const smooth_lighting::lightmap_fill_settings &settings, int min_z, int max_z,
-                int *out_filled_layers = nullptr );
+            const render_world_snapshot &snap,
+            const smooth_lighting::lightmap_fill_settings &settings, int min_z, int max_z,
+            int *out_filled_layers = nullptr );
         SDL_Texture *texture() const {
             return texture_.get();
         }

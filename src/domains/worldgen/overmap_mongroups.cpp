@@ -115,7 +115,7 @@ void place_city_horde_mongroups( overmap &om )
         return;
     }
     int city_spawn_chance = options_manager::get_option<int>( opts,
-        "SPAWN_CITY_HORDE_SMALL_CITY_CHANCE" );
+                            "SPAWN_CITY_HORDE_SMALL_CITY_CHANCE" );
     float city_spawn_scalar = options_manager::get_option<float>( opts, "SPAWN_CITY_HORDE_SCALAR" );
     float city_spawn_spread = options_manager::get_option<float>( opts, "SPAWN_CITY_HORDE_SPREAD" );
     float spawn_density = options_manager::get_option<float>( opts, "SPAWN_DENSITY" );
@@ -133,7 +133,7 @@ void place_city_horde_mongroups( overmap &om )
         tripoint_abs_omt city_center = project_combine( elem.pos_om, tripoint_om_omt( elem.pos, 0 ) );
 
         std::vector<tripoint_om_sm> submap_list = collect_city_horde_submaps(
-            om, elem, city_center, city_effective_radius, city_distance_increment );
+                    om, elem, city_center, city_effective_radius, city_distance_increment );
 
         if( submap_list.empty() ) {
             // somehow the city has no roads. this shouldn't happen.
@@ -234,7 +234,7 @@ void overmap::place_mongroups()
         // Now place ocean mongroup. Weights may need to be altered.
         const region_settings_ocean &settings_ocean = settings->get_settings_ocean();
         const om_noise::om_noise_layer_ocean f( global_base_point(),
-            world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
+                                                world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
         const point_abs_om this_om = pos();
         const bool oceans_disabled = !settings_ocean.ocean_start_north.has_value() &&
                                      !settings_ocean.ocean_start_east.has_value() &&
@@ -323,7 +323,7 @@ void overmap::debug_force_add_group( const mongroup &group )
 }
 
 std::vector<std::reference_wrapper<mongroup>> overmap::debug_unsafe_get_groups_at(
-    tripoint_abs_omt &loc )
+            tripoint_abs_omt &loc )
 {
     point_abs_om overmap;
     tripoint_om_omt omt_within_overmap;

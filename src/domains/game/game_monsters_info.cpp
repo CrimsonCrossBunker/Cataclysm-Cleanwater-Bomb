@@ -129,7 +129,7 @@ void catch_a_monster( ccb::sim::WorldRuntime &wr, monster *fish, const tripoint_
 Creature *is_hostile_nearby( ccb::sim::WorldRuntime &wr )
 {
     int distance = ( options_manager::get_option<int>( wr.options(),
-        "SAFEMODEPROXIMITY" ) <= 0 ) ? MAX_VIEW_DISTANCE :
+                     "SAFEMODEPROXIMITY" ) <= 0 ) ? MAX_VIEW_DISTANCE :
                    options_manager::get_option<int>( wr.options(), "SAFEMODEPROXIMITY" );
     return is_hostile_within( wr, distance );
 }
@@ -195,7 +195,7 @@ std::unordered_set<tripoint_abs_ms> get_fishable_locations_abs( ccb::sim::WorldR
         int distance, const tripoint_bub_ms &fish_pos )
 {
     const std::unordered_set<tripoint_bub_ms> temp = get_fishable_locations_bub( wr, distance,
-        fish_pos );
+            fish_pos );
     std::unordered_set<tripoint_abs_ms> result;
     map &here = wr.current_map();
     for( const tripoint_bub_ms pos : temp ) {
@@ -323,8 +323,8 @@ int mon_info_direction_index( const tripoint_bub_ms &view, const tripoint_bub_ms
 }
 
 bool should_ignore_safemode_monster( ccb::sim::WorldRuntime &wr, const ccb::sim::SimWorld &world,
-                                   monster &critter, int mon_dist,
-                                   const time_duration &sm_ignored_turns )
+                                     monster &critter, int mon_dist,
+                                     const time_duration &sm_ignored_turns )
 {
     if( critter.ignoring <= 0 ) {
         return false;
@@ -468,7 +468,7 @@ void apply_mon_info_safemode_alerts( ccb::sim::WorldRuntime &wr,
         world.turnssincelastmon += calendar::now( wr ) - previous_turn;
         time_duration auto_safe_mode =
             time_duration::from_turns( options_manager::get_option<int>( wr.options(),
-                "AUTOSAFEMODETURNS" ) );
+                                       "AUTOSAFEMODETURNS" ) );
         if( world.turnssincelastmon >= auto_safe_mode && world.safe_mode == SAFE_MODE_OFF ) {
             ccb::domains::game::set_safe_mode( wr, SAFE_MODE_ON );
             ccb::sim::messages::push( &wr,  m_info, _( "Safe mode ON!" ) );
@@ -493,7 +493,7 @@ void mon_info_update( ccb::sim::WorldRuntime &wr )
 
     int newseen = 0;
     const int safe_proxy_dist = options_manager::get_option<int>( wr.options(),
-        "SAFEMODEPROXIMITY" );
+                                "SAFEMODEPROXIMITY" );
     const int iProxyDist = ( safe_proxy_dist <= 0 ) ? MAX_VIEW_DISTANCE :
                            safe_proxy_dist;
 
@@ -520,7 +520,7 @@ void mon_info_update( ccb::sim::WorldRuntime &wr )
                                      : calendar::turn_zero + time_duration::from_turns( prev_turns );
     const time_duration sm_ignored_turns =
         time_duration::from_turns( options_manager::get_option<int>( wr.options(),
-            "SAFEMODEIGNORETURNS" ) );
+                                   "SAFEMODEIGNORETURNS" ) );
 
     for( Creature *c : ccb::domains::character::get_visible_creatures( sw.u, MAPSIZE_X ) ) {
         const int index = mon_info_direction_index( view, c->pos_bub( here ) );
@@ -536,7 +536,8 @@ void mon_info_update( ccb::sim::WorldRuntime &wr )
             static_cast<int>( sw.safe_mode ) );
     }
 
-    wr.transient_state().mon_info_previous_turn = to_turns<std::int64_t>( calendar::now( wr ) - calendar::turn_zero );
+    wr.transient_state().mon_info_previous_turn = to_turns<std::int64_t>( calendar::now(
+                wr ) - calendar::turn_zero );
     sw.mostseen = newseen;
 }
 
@@ -558,8 +559,8 @@ void cleanup_dead( ccb::sim::WorldRuntime &wr )
             if( has_regions ) {
                 const tripoint_abs_sm sm_pos = n->pos_abs_sm();
                 map &owner = hooks->map_for_sm(
-                    wr, sw.m,
-                    ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } );
+                                 wr, sw.m,
+                                 ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } );
                 const swap_map context( owner );
                 n->die( &owner, nullptr );
             } else {
@@ -575,7 +576,8 @@ void cleanup_dead( ccb::sim::WorldRuntime &wr )
     }
 
     if( npc_is_dead ) {
-        for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end(); ) {
+        for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end();
+           ) {
             if( ( *it )->is_dead() ) {
                 ccb::domains::character::get_mon_visible( sw.u ).remove_npc( ( *it ).get() );
                 remove_npc_follower( wr, ( *it )->getID() );

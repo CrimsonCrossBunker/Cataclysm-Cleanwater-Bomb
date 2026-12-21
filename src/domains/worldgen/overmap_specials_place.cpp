@@ -62,8 +62,8 @@ om_direction::type overmap::random_special_rotation( const overmap_special &spec
     const oter_id sample_road = oter_type_road->get_linear( 5 );
     const auto rotation = std::find_if( first, last, [&]( om_direction::type elem ) {
         if( check_road_overlap && std::any_of( fixed.begin(), fixed.end(),
-                                               [&]( const overmap_special_locations & loc ) {
-            if( loc.p.z() != 0 || loc.can_be_placed_on( sample_road ) ) {
+        [&]( const overmap_special_locations & loc ) {
+        if( loc.p.z() != 0 || loc.can_be_placed_on( sample_road ) ) {
                 return false;
             }
             const tripoint_om_omt tile = p + om_direction::rotate( loc.p, elem );
@@ -91,7 +91,7 @@ void overmap::log_unique_special( const overmap_special_id &id )
 bool overmap::contains_unique_special( const overmap_special_id &id ) const
 {
     return std::find_if( overmap_special_placements.begin(),
-                         overmap_special_placements.end(), [&id]( const auto & it ) {
+    overmap_special_placements.end(), [&id]( const auto & it ) {
         return it.second == id;
     } ) != overmap_special_placements.end();
 }
@@ -203,7 +203,7 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
                                 std::clamp( constraints.city_distance.min, 2, 6 ) : 4;
 
     const bool terrain_ok = std::all_of( fixed_terrains.begin(), fixed_terrains.end(),
-                                         [&]( const overmap_special_locations & elem ) {
+    [&]( const overmap_special_locations & elem ) {
         const tripoint_om_omt rp = p + om_direction::rotate( elem.p, dir );
 
         if( !inbounds( rp, margin ) ) {
@@ -259,7 +259,8 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
     const std::optional<bool> lua_condition =
         ccb::sim::scripting::domain_script_port( world() )
         .invoke_overmap_special_condition_handler(
-            special.id.str(), ccb::sim::scripting::to_domain_point3( absolute_position ), static_cast<int>( dir ),
+            special.id.str(), ccb::sim::scripting::to_domain_point3( absolute_position ),
+            static_cast<int>( dir ),
             nearest_city.name, nearest_city.size, nearest_city.population );
     if( lua_condition && !*lua_condition ) {
         return false;

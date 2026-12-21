@@ -215,7 +215,7 @@ void overmap::move_hordes()
         point_abs_om dest_omp;
         tripoint_om_sm dest_sm;
         std::tie( dest_omp, dest_sm ) = project_remain<coords::om>( project_to<coords::sm>
-            ( monster_node.key() ) );
+                                        ( monster_node.key() ) );
         overmap *dest_om = omb->get_existing( dest_omp );
         if( dest_om == nullptr ) {
             debugmsg( "A horde entity tried to wander into a non-existent overmap." );

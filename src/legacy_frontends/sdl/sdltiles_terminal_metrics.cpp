@@ -298,7 +298,7 @@ void resize_term( const int cell_w, const int cell_h )
     renderer_coordinator.notify_resize();
 #else
     const point logical = window_size_for_pixels( point { cell_w *fontwidth * scaling_factor,
-        cell_h *fontheight * scaling_factor
+                          cell_h *fontheight *scaling_factor
                                                         } );
     SetWindowSize( sdltiles_shared::window.get(), logical.x, logical.y );
     renderer_coordinator.notify_resize();
@@ -312,7 +312,7 @@ void toggle_fullscreen_window()
 #endif
     static point restore_size = window_size_for_pixels( point {
         get_option<int>( "TERMINAL_X" ) * fontwidth * scaling_factor,
-        get_option<int>( "TERMINAL_Y" ) * fontheight * scaling_factor
+        get_option<int>( "TERMINAL_Y" ) * fontheight *scaling_factor
     } );
 
     if( fullscreen ) {
@@ -323,7 +323,7 @@ void toggle_fullscreen_window()
         RestoreWindow( sdltiles_shared::window.get() );
         SetWindowSize( sdltiles_shared::window.get(), restore_size.x, restore_size.y );
         const point minimum = window_size_for_pixels( point{ fontwidth *EVEN_MINIMUM_TERM_WIDTH * scaling_factor,
-            fontheight *EVEN_MINIMUM_TERM_HEIGHT * scaling_factor } );
+                              fontheight *EVEN_MINIMUM_TERM_HEIGHT * scaling_factor } );
         SetWindowMinimumSize( sdltiles_shared::window.get(), minimum.x, minimum.y );
     } else {
         restore_size = point{ WindowWidth, WindowHeight };
@@ -386,13 +386,13 @@ void catacurses::init_interface()
 #endif
 
     font = std::make_unique<FontFallbackList>( renderer, pixel_format, fl.fontwidth, fl.fontheight,
-        windowsPalette, fl.typeface, fl.fontsize, fl.fontblending );
+            windowsPalette, fl.typeface, fl.fontsize, fl.fontblending );
     gui_font = std::make_unique<FontFallbackList>( renderer, pixel_format, fl.fontwidth, fl.fontheight,
-        windowsPalette, fl.gui_typeface, fl.fontsize, fl.fontblending );
+               windowsPalette, fl.gui_typeface, fl.fontsize, fl.fontblending );
     map_font = std::make_unique<FontFallbackList>( renderer, pixel_format, fl.map_fontwidth,
-        fl.map_fontheight, windowsPalette, fl.map_typeface, fl.map_fontsize, fl.fontblending );
+               fl.map_fontheight, windowsPalette, fl.map_typeface, fl.map_fontsize, fl.fontblending );
     overmap_font = std::make_unique<FontFallbackList>( renderer, pixel_format, fl.overmap_fontwidth,
-        fl.overmap_fontheight, windowsPalette, fl.overmap_typeface, fl.overmap_fontsize, fl.fontblending );
+                   fl.overmap_fontheight, windowsPalette, fl.overmap_typeface, fl.overmap_fontsize, fl.fontblending );
     stdscr = newwin( get_terminal_height(), get_terminal_width(), point::zero );
     ccb::domains::systems::set_debug_ui_screen_ready( static_cast<bool>( stdscr ) );
     imclient->load_fonts( gui_font, font, windowsPalette, fl.gui_typeface, fl.typeface );

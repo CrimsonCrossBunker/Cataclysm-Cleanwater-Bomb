@@ -68,7 +68,7 @@ struct smooth_pan_channel {
         const auto project_px = [tile_w, tile_h, iso]( const double dx, const double dy ) {
             const double px = iso ? ( dx + dy ) * tile_w * 0.5 : dx * tile_w;
             const double py = iso ? ( dy - dx ) * tile_w * 0.25 : dy * tile_h;
-            return std::pair<double, double>{ px, py };
+            return std::pair<double, double> { px, py };
         };
         if( test_mode || !get_option<bool>( "ANIMATIONS" ) ||
             !get_option<bool>( "SMOOTH_CAMERA" ) || tile_w <= 0 || tile_h <= 0 ) {

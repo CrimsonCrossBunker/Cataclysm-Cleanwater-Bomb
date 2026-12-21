@@ -146,7 +146,8 @@ void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, p
     }
     if( rt.creatures() != nullptr && rt.creatures()->shared_from( *actor ) &&
         here.inbounds( position ) ) {
-        if( actor->body_state().in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+        if( actor->body_state().in_vehicle &&
+            here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
             ccb::domains::maps::unboard_vehicle( here,  actor->pos_bub() );
         }
         actor->setpos( here, here.get_bub( position ) );
@@ -187,7 +188,7 @@ void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, p
                 actor->set_mutation( id, variant.empty() ? nullptr : id.obj().variant( variant ) );
             }
         }
-        ccb::domains::character::load_carried_items( *(actor),  appearance.get_object( "carried" ) );
+        ccb::domains::character::load_carried_items( *( actor ),  appearance.get_object( "carried" ) );
     }
     auto &observation = view.observation;
     observation.partner_name_cached = actor->identity().name;

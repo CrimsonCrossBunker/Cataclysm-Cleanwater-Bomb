@@ -361,7 +361,7 @@ bool encode_lightmap_layer( const map &here, const int z, const lightmap_fill_se
                                              ? illumination_hue( ch.light_color_cache[x][y], ch.lm[x][y].max() ) : white;
             // light barrier, so windows stay open to light
             out[light_index( point( x, y ) )] = encode_light_texel( cell, hue,
-                ch.transparency_cache[x][y] <= LIGHT_TRANSPARENCY_SOLID );
+                                                ch.transparency_cache[x][y] <= LIGHT_TRANSPARENCY_SOLID );
         }
     }
     // per tile sampling never reads the masks
@@ -433,7 +433,7 @@ static decoded_texel fetch_light( const lightmap_view &view, const point &cell, 
 static uint32_t fetch_reach( const lightmap_view &view, const point &cell )
 {
     return texel_reach( view.texels[static_cast<size_t>( cell.y ) * view.width + view.reach_column +
-                                    cell.x] );
+                                                         cell.x] );
 }
 
 static std::array<float, 3> chroma_hue( const std::array<float, 3> &c )
@@ -715,7 +715,7 @@ std::array<float, 3> reference_lit_rgb( const look_params &look, const std::arra
 {
     const float gray = average( rgb );
     const std::array<float, 3> drained = mix3( { gray, gray, gray }, rgb,
-        smooth_step( 0.0f, full_color_light, s.light ) );
+                                         smooth_step( 0.0f, full_color_light, s.light ) );
     const std::array<float, 3> lit = mix_in_hue( drained, s.hue );
     const float shade = mix1( shadow_shade, 1.0f, s.light );
     const std::array<float, 3> seen = { lit[0] *shade, lit[1] *shade, lit[2] *shade };

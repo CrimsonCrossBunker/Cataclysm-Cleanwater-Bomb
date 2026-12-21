@@ -231,7 +231,8 @@ std::map < Vehicle *, float > search_connected_vehicles_impl( const map &here, V
     return distances;
 }
 
-std::shared_ptr<ccb::domains::vehicles::power_grid::PowerGraphState> get_or_create_power_graph_state(
+std::shared_ptr<ccb::domains::vehicles::power_grid::PowerGraphState>
+get_or_create_power_graph_state(
     const ccb::sim::WorldRuntime *const world )
 {
     if( world == nullptr ) {
@@ -301,7 +302,8 @@ void invalidate_power_graphs( const ccb::sim::WorldRuntime *const world )
 
 } // namespace ccb::domains::vehicles::power_grid
 
-void ccb::domains::vehicles::topology::translate_cables( vehicle &veh_self,  const tripoint_rel_ms &offset )
+void ccb::domains::vehicles::topology::translate_cables( vehicle &veh_self,
+        const tripoint_rel_ms &offset )
 {
     ccb::domains::vehicles::power_grid::invalidate_power_graphs( veh_self.world() );
     for( const int part_idx : veh_self.loose_parts ) {
@@ -315,17 +317,20 @@ void ccb::domains::vehicles::topology::translate_cables( vehicle &veh_self,  con
     }
 }
 
-std::map < vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles( vehicle &veh_self,  const map &here )
+std::map < vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles(
+    vehicle &veh_self,  const map &here )
 {
     return search_connected_vehicles_impl( here, &veh_self );
 }
 
-std::map < const vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles( const vehicle &veh_self,  const map &here )
+std::map < const vehicle *, float > ccb::domains::vehicles::power_grid::search_connected_vehicles(
+    const vehicle &veh_self,  const map &here )
 {
     return search_connected_vehicles_impl( here, &veh_self );
 }
 
-void ccb::domains::vehicles::power_grid::get_connected_vehicles( vehicle &veh_self,  const map &here, std::unordered_set < vehicle * > &dest )
+void ccb::domains::vehicles::power_grid::get_connected_vehicles( vehicle &veh_self,
+        const map &here, std::unordered_set < vehicle * > &dest )
 {
     for( const int part_idx : veh_self.loose_parts ) {
         const vehicle_part &vp = veh_self.part( part_idx );
@@ -340,15 +345,17 @@ void ccb::domains::vehicles::power_grid::get_connected_vehicles( vehicle &veh_se
             continue; // Already found
         }
         dest.insert( v_next );
-        ccb::domains::vehicles::power_grid::get_connected_vehicles( *(v_next),  here, dest );
+        ccb::domains::vehicles::power_grid::get_connected_vehicles( *( v_next ),  here, dest );
     }
 }
 
-std::map < vpart_reference, float > ccb::domains::vehicles::power_grid::search_connected_batteries( vehicle &veh_self,  map &here )
+std::map < vpart_reference, float > ccb::domains::vehicles::power_grid::search_connected_batteries(
+    vehicle &veh_self,  map &here )
 {
     std::map < vpart_reference, float > result;
 
-    for( const std::pair < vehicle *const, float > &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( veh_self,  here ) ) {
+    for( const std::pair < vehicle *const, float > &pair :
+         ccb::domains::vehicles::power_grid::search_connected_vehicles( veh_self,  here ) ) {
         vehicle *veh = pair.first;
         const float efficiency = pair.second;
         for( const int part_idx : veh->batteries ) {
@@ -365,7 +372,8 @@ std::map < vpart_reference, float > ccb::domains::vehicles::power_grid::search_c
 
 bool vehicle::is_battery_available( map &here ) const
 {
-    for( const std::pair < const vehicle *const, float > &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( *this,  here ) ) {
+    for( const std::pair < const vehicle *const, float > &pair :
+         ccb::domains::vehicles::power_grid::search_connected_vehicles( *this,  here ) ) {
         const vehicle &veh = *pair.first;
         for( const int part_idx : veh.batteries ) {
             const vehicle_part &vp = veh.parts[part_idx];
@@ -396,10 +404,11 @@ void ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( veh
         }
         const std::string msg = _( "Smart controller engine may turn on engine back.  Disable it?" );
         return ccb::sim::prompts::confirm_gameplay_yn(
-                   "vehicle::disable_smart_controller", msg );
+            "vehicle::disable_smart_controller", msg );
     };
 
-    if( veh_self.has_enabled_smart_controller && !ccb::domains::vehicles::power_grid::has_available_electric_engine( veh_self ) &&
+    if( veh_self.has_enabled_smart_controller &&
+        !ccb::domains::vehicles::power_grid::has_available_electric_engine( veh_self ) &&
         get_force_smart_controller_off_when_engine_stop() ) {
         for( const vpart_reference &vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) ) {
             vp.part().enabled = false;

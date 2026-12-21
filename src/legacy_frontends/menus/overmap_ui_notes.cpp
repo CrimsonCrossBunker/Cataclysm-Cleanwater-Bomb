@@ -523,8 +523,8 @@ bool search( const ui_adaptor &om_ui, overmap_sidebar &sidebar, tripoint_abs_omt
     const std::string term = string_input_popup()
                              .title( _( "Search term:" ) )
                              .description( string_format( "%s\n%s",
-                                     _( "Multiple entries separated with comma (,). Excludes starting with hyphen (-)." ),
-                                     colorize( enumerate_as_string( act_descs, enumeration_conjunction::none ), c_green ) ) )
+                                           _( "Multiple entries separated with comma (,). Excludes starting with hyphen (-)." ),
+                                           colorize( enumerate_as_string( act_descs, enumeration_conjunction::none ), c_green ) ) )
                              .desc_color( c_white ).identifier( "overmap_search" ).query_string();
     if( term.empty() ) {
         return false;

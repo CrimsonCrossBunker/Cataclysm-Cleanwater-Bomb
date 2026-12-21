@@ -122,7 +122,7 @@ tile_type &tileset::create_tile_type( const std::string &id, tile_type &&new_til
         if( string_ends_with( id, season_suffix[i] ) ) {
             has_season_suffix = true;
             season_tile_value &value = tile_ids_by_season[i][id.substr( 0,
-                id.size() - strlen( season_suffix[i] ) )];
+                                       id.size() - strlen( season_suffix[i] ) )];
             value.season_tile = tile_lookup_res( inserted_id, inserted_tile );
             break;
         }
@@ -212,7 +212,7 @@ void cata_tiles::load_tileset( const std::string &tileset_id, const bool prechec
     }
     set_draw_scale( 16 );
     fog_alpha = is_isometric() ? std::min( std::max( int( 255.0f - 255.0f * pow( 155.0f / 255.0f,
-        zlevel_height / 100.0f ) ), 40 ), 150 ) : 100;
+                                           zlevel_height / 100.0f ) ), 40 ), 150 ) : 100;
 
     if( !precheck && published ) {
         drain_renderer_recovery();
@@ -285,9 +285,9 @@ void cata_tiles::set_draw_scale_exact( double scale )
     const double mult = static_cast<double>( tileset_ptr->get_tile_pixelscale() ) * scale;
     const double div = 16.0;
     tile_width = std::max( 1, static_cast<int>( std::lround(
-            static_cast<double>( tileset_ptr->get_tile_width() ) * mult / div ) ) );
+                               static_cast<double>( tileset_ptr->get_tile_width() ) * mult / div ) ) );
     tile_height = std::max( 1, static_cast<int>( std::lround(
-            static_cast<double>( tileset_ptr->get_tile_height() ) * mult / div ) ) );
+                                static_cast<double>( tileset_ptr->get_tile_height() ) * mult / div ) ) );
     max_tile_extent = tileset_ptr->get_max_tile_extent();
     max_tile_extent.p_min.x = static_cast<int>( std::floor( max_tile_extent.p_min.x * mult / div ) );
     max_tile_extent.p_min.y = static_cast<int>( std::floor( max_tile_extent.p_min.y * mult / div ) );

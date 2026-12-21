@@ -212,12 +212,12 @@ static std::optional<ccb::protocol::ChoiceAnswer> resolve_dev_bridge_choice(
 }
 
 static void populate_play_command_payload( const std::string &action, const JsonObject &params,
-                                    const ccb::protocol::world_coord &base_pos,
-                                    ccb::sim::WorldRuntime *const rt,
-                                    ccb::session::live_sim_session &session,
-                                    ccb::protocol::play_command_envelope &env,
-                                    ccb::session::dispatch_result &res,
-                                    bool &handled_directly )
+        const ccb::protocol::world_coord &base_pos,
+        ccb::sim::WorldRuntime *const rt,
+        ccb::session::live_sim_session &session,
+        ccb::protocol::play_command_envelope &env,
+        ccb::session::dispatch_result &res,
+        bool &handled_directly )
 {
     if( action == "move_rel" ) {
         env.payload = ccb::protocol::move_rel_cmd{
@@ -400,7 +400,7 @@ std::string handle_play_command( const JsonObject &params )
     ccb::session::dispatch_result res;
     bool handled_directly = false;
     populate_play_command_payload( action, params, base_pos, rt, session, env, res,
-                                     handled_directly );
+                                   handled_directly );
 
     if( !handled_directly ) {
         ccb::sim::WorldRuntime &runtime = *rt;

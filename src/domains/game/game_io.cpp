@@ -158,7 +158,7 @@ static std::vector<ccb::sim::scripting::ModSource> lua_platform_sources(
         std::multimap<mod_id, cata_path> entries;
         for( const cata_path &folder : get_directories( root, false ) ) {
             const mod_id companion = canonical_mod_id( mod_id( folder.get_unrelative_path()
-                .filename().string() ) );
+                                     .filename().string() ) );
             const cata_path entry = folder / "main.lua";
             if( mman->has_mod( companion ) &&
                 std::find( mods.begin(), mods.end(), companion ) != mods.end() &&
@@ -594,8 +594,8 @@ void load_world_modfiles( ccb::sim::WorldRuntime &wr )
                                     &wr.worlds()->get_mod_manager() : nullptr;
     if( std::none_of( mods.begin(), mods.end(), [mman]( const mod_id & e ) {
     const MOD_INFORMATION *const mod_info = mman != nullptr ? mman->find_mod( e ) : nullptr;
-    return mod_info != nullptr && mod_info->core;
-} ) ) {
+        return mod_info != nullptr && mod_info->core;
+    } ) ) {
         mods.insert( mods.begin(), MOD_INFORMATION_ccb );
     }
 
@@ -657,7 +657,7 @@ void load_packs( ccb::sim::WorldRuntime &wr, const std::string &msg,
         if( mod.lua_ordered_data_files ) {
             auto session = std::make_shared<std::unique_ptr<ccb::sim::scripting::IOrderedDataSession>>();
             load = [root = mod.path.get_unrelative_path(), id = mod.ident.str(),
-                    &selected_mod_ids, &script_port, session](
+                         &selected_mod_ids, &script_port, session](
             const std::string & source, const cata_path & entry ) {
                 if( !*session ) {
                     *session = script_port.create_ordered_data_session(

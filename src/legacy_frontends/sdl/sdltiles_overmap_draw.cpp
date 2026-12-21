@@ -40,7 +40,8 @@ double om_slow_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -89,7 +90,7 @@ void draw_om_notes_panel( cata_tiles &tiles, const tripoint_abs_omt &center_pos,
     }
     constexpr int padding = 2;
     const auto draw_note_text = [&]( const point & draw_pos, const std::string & name,
-                                     const nc_color & color ) {
+    const nc_color & color ) {
         const char note_fg_color = color == c_yellow ? 11 :
                                    cata_cursesport::colorpairs[color.to_color_pair_index()].FG;
         return draw_string( *font, renderer, name, draw_pos, note_fg_color );
@@ -321,7 +322,8 @@ struct cata_tiles_om_drawer {
         if( !snap.banner_message.empty() ) {
             constexpr int padding = 2;
             SDL_Rect msg_bg = { 0, 0, fontwidth * utf8_width( snap.banner_message ) + padding * 2,
-                                fontheight + padding * 2 };
+                                fontheight + padding * 2
+                              };
             geometry->rect( renderer, msg_bg, SDL_Color{ 0, 0, 0, 175 } );
             draw_string( *font, renderer, snap.banner_message, point( padding, padding ),
                          cata_cursesport::colorpairs[c_white.to_color_pair_index()].FG );

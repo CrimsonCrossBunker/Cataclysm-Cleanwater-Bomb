@@ -459,7 +459,8 @@ std::optional<std::string> make_inventory_turn_update( Character &who,
             old->second.type != value.typeId().str() ) {
             return make_inventory_update( who, state );
         }
-        if( !old->second.state.empty() || ccb::domains::items::needs_processing( value ) || ccb::domains::items::is_battery( value ) ||
+        if( !old->second.state.empty() || ccb::domains::items::needs_processing( value ) ||
+            ccb::domains::items::is_battery( value ) ||
             old->second.charges != value.charges ) {
             std::string current = scalar_item_state( value );
             if( current != old->second.state ) {

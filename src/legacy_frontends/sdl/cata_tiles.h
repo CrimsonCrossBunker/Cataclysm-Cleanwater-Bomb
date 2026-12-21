@@ -331,7 +331,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         bool draw_vpart_roof( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                               const std::array<bool, 5> &invisible );
         std::optional<std::pair<std::string, std::string>> resolve_subtile_vpart_tile(
-            const vehicle_part_sprite &entry ) const;
+                    const vehicle_part_sprite &entry ) const;
         int subtile_vpart_z_order( const vehicle_part_sprite &entry ) const;
         bool draw_subtile_vpart_entry( const vehicle_part_sprite &entry,
                                        const tripoint_bub_ms &p, lit_level ll, int &height_3d,

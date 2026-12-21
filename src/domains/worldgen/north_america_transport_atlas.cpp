@@ -367,7 +367,8 @@ transport_atlas::transport_atlas()
     std::uintmax_t total_bytes = 0;
     for( const char *filename : kTransportFiles ) {
         std::error_code ec;
-        const std::uintmax_t sz = std::filesystem::file_size( ( raw / filename ).get_unrelative_path(), ec );
+        const std::uintmax_t sz = std::filesystem::file_size( ( raw / filename ).get_unrelative_path(),
+                                  ec );
         if( !ec ) {
             total_bytes += sz;
         }

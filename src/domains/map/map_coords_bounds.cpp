@@ -19,7 +19,8 @@ bool map::inbounds( const tripoint_abs_omt &p ) const
 
 bool map::has_loaded_submap( const tripoint_bub_ms &p ) const
 {
-    return inbounds( p ) && ( grid_view_.zlevels() || p.z() == abs_sub.z() ) && unsafe_get_submap_at( p );
+    return inbounds( p ) && ( grid_view_.zlevels() || p.z() == abs_sub.z() ) &&
+           unsafe_get_submap_at( p );
 }
 
 
@@ -137,9 +138,10 @@ tripoint_range<tripoint_bub_ms> map::points_in_rectangle( const tripoint_bub_ms 
         const tripoint_bub_ms &to ) const
 {
     const tripoint_bub_ms min( std::max( 0, std::min( from.x(), to.x() ) ), std::max( 0,
-            std::min( from.y(),
-                      to.y() ) ), std::max( min_z(), std::min( from.z(), to.z() ) ) );
-    const tripoint_bub_ms max( std::min( SEEX * grid_view_.mapsize() - 1, std::max( from.x(), to.x() ) ),
+                               std::min( from.y(),
+                                         to.y() ) ), std::max( min_z(), std::min( from.z(), to.z() ) ) );
+    const tripoint_bub_ms max( std::min( SEEX * grid_view_.mapsize() - 1, std::max( from.x(),
+                                         to.x() ) ),
                                std::min( SEEX * grid_view_.mapsize() - 1, std::max( from.y(), to.y() ) ), std::min( max_z(),
                                        std::max( from.z(), to.z() ) ) );
     return tripoint_range<tripoint_bub_ms>( min, max );
@@ -179,10 +181,11 @@ tripoint_range<tripoint_bub_ms> map::points_on_zlevel() const
 }
 
 
-std::list<tripoint_bub_ms> ccb::domains::maps::find_furnitures_with_flag_in_radius( const map &map_self,  const tripoint_bub_ms &center,
-        size_t radius,
-        const std::string &flag,
-        size_t radiusz )
+std::list<tripoint_bub_ms> ccb::domains::maps::find_furnitures_with_flag_in_radius(
+    const map &map_self,  const tripoint_bub_ms &center,
+    size_t radius,
+    const std::string &flag,
+    size_t radiusz )
 {
     std::list<tripoint_bub_ms> furn_locs;
     for( const tripoint_bub_ms &furn_loc : map_self.points_in_radius( center, radius, radiusz ) ) {
@@ -194,10 +197,11 @@ std::list<tripoint_bub_ms> ccb::domains::maps::find_furnitures_with_flag_in_radi
 }
 
 
-std::list<tripoint_bub_ms> ccb::domains::maps::find_furnitures_with_flag_in_radius( const map &map_self,  const tripoint_bub_ms &center,
-        size_t radius,
-        const ter_furn_flag flag,
-        size_t radiusz )
+std::list<tripoint_bub_ms> ccb::domains::maps::find_furnitures_with_flag_in_radius(
+    const map &map_self,  const tripoint_bub_ms &center,
+    size_t radius,
+    const ter_furn_flag flag,
+    size_t radiusz )
 {
     std::list<tripoint_bub_ms> furn_locs;
     for( const tripoint_bub_ms &furn_loc : map_self.points_in_radius( center, radius, radiusz ) ) {
@@ -213,7 +217,8 @@ std::list<Creature *> ccb::domains::maps::get_creatures_in_radius( const map &ma
         const tripoint_bub_ms &center, size_t radius,
         size_t radiusz )
 {
-    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                        nullptr;
     std::list<Creature *> creature_list;
     if( creatures == nullptr ) {
         return creature_list;
@@ -233,7 +238,8 @@ std::list<Creature *> ccb::domains::maps::get_creatures_in_radius_circ( const ma
         const tripoint_bub_ms &center,
         size_t radius, size_t radiusz )
 {
-    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                        nullptr;
     std::list<Creature *> creature_list;
     if( creatures == nullptr ) {
         return creature_list;
@@ -317,7 +323,8 @@ void ccb::domains::maps::clip_to_bounds( const map &map_self,  int &x, int &y, i
 int ccb::domains::maps::calc_max_populated_zlev( map &map_self )
 {
     // cache is filled and valid, skip recalculation
-    if( map_self.cache_state().max_populated_zlev && map_self.cache_state().max_populated_zlev->first == map_self.get_abs_sub() ) {
+    if( map_self.cache_state().max_populated_zlev &&
+        map_self.cache_state().max_populated_zlev->first == map_self.get_abs_sub() ) {
         return map_self.cache_state().max_populated_zlev->second;
     }
 
@@ -353,7 +360,8 @@ int ccb::domains::maps::calc_max_populated_zlev( map &map_self )
 
 void ccb::domains::maps::invalidate_max_populated_zlev( map &map_self,  int zlev )
 {
-    if( map_self.cache_state().max_populated_zlev && map_self.cache_state().max_populated_zlev->second < zlev ) {
+    if( map_self.cache_state().max_populated_zlev &&
+        map_self.cache_state().max_populated_zlev->second < zlev ) {
         map_self.cache_state().max_populated_zlev->second = zlev;
     }
 }

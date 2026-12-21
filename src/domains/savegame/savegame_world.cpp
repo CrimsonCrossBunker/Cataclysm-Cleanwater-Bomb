@@ -543,7 +543,7 @@ void global_variables::serialize( JsonOut &jsout ) const
 }
 
 void global_variables::load_migrations( ccb::sim::WorldRuntime *const world,
-        const JsonObject &jo, std::string_view )
+                                        const JsonObject &jo, std::string_view )
 {
     const std::string from( jo.get_string( "from" ) );
     const std::string to = jo.has_string( "to" )

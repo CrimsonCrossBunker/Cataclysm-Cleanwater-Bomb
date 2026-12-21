@@ -78,9 +78,9 @@ bool apply_ground_relief_overlay_shade( const SDL_Renderer_Ptr &renderer, const 
 }
 
 void render_textured_snow_tile( const SDL_Renderer_Ptr &renderer, const SDL_Texture_Ptr &texture,
-                              const SDL_Rect &source, const point &screen, const int base,
-                              const int tile_width, const int tile_height, const bool iso,
-                              const uint8_t light )
+                                const SDL_Rect &source, const point &screen, const int base,
+                                const int tile_width, const int tile_height, const bool iso,
+                                const uint8_t light )
 {
     if( !iso ) {
         const SDL_Rect area{ screen.x, screen.y - base, tile_width, tile_height };

@@ -94,7 +94,7 @@ void draw_sct_curses( const game &g )
 {
     avatar &player_character = get_avatar();
     const tripoint_rel_ms off = relative_view_pos( player_character,
-        tripoint_bub_ms::zero );
+                                tripoint_bub_ms::zero );
     const catacurses::window &w_ter = game_windows( g ).w_terrain;
 
     for( const scrollingcombattext::cSCT &text : SCT.vSCT ) {

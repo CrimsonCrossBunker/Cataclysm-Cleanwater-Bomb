@@ -422,7 +422,7 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
 {
     weather_anim_bounds b = init_weather_anim_bounds( g_inst, here, pos );
     shared_ptr_fast<game::draw_callback_t> animation_cb =
-        make_shared_fast<game::draw_callback_t>( [&]() {
+    make_shared_fast<game::draw_callback_t>( [&]() {
         g_inst.draw_weather( b.wPrint );
         if( g_inst.sim_world().uquit != QUIT_WATCH ) {
             g_inst.draw_sct();

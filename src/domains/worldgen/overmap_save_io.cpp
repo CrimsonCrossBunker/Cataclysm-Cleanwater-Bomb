@@ -359,12 +359,13 @@ void save_overmap_terrain_sync(
         cache.all_cached_sections_clean( om.hordes.mutation_version() ) &&
         cache.last_saved_static_version == cache.static_sections_version &&
         cache.last_saved_ter_path == target_ter_fs_path &&
-        file_exist( target_ter_path ) && [&]() {
-            std::string dyn_sig;
-            om.serialize_dynamic_signature_to_string( dyn_sig );
-            return hash_overmap_payload( dyn_sig ) == cache.last_saved_dynamic_hash &&
-                   dyn_sig.size() == cache.last_saved_dynamic_size;
-        }();
+    file_exist( target_ter_path ) && [&]() {
+        std::string dyn_sig;
+        om.serialize_dynamic_signature_to_string( dyn_sig );
+        return hash_overmap_payload( dyn_sig ) == cache.last_saved_dynamic_hash &&
+               dyn_sig.size() == cache.last_saved_dynamic_size;
+    }
+    ();
     if( sync_skip_ter ) {
         return;
     }
@@ -543,7 +544,7 @@ void overmap::open( overmap_special_batch &enabled_specials )
                                       overmapbuffer::terrain_filename( loc );
 
         if( load_pending_or_read_file( writer, terfilename, [this, &terfilename]( std::istream & is ) {
-            unserialize( terfilename, is );
+        unserialize( terfilename, is );
         } ) ) {
             load_view();
             return;
@@ -606,15 +607,18 @@ void overmapbuffer::save( const bool async_io )
     }
 
     const auto is_parallel_safe = []( const overmap & om ) -> bool {
-        if( !om.npcs.empty() ) {
+        if( !om.npcs.empty() )
+        {
             return false;
         }
-        for( const auto &pos_group : om.zg ) {
+        for( const auto &pos_group : om.zg )
+        {
             if( !pos_group.second.monsters.empty() ) {
                 return false;
             }
         }
-        for( const auto &monster_entry : om.hordes ) {
+        for( const auto &monster_entry : om.hordes )
+        {
             if( monster_entry.second.monster_data != nullptr ) {
                 return false;
             }
@@ -669,7 +673,7 @@ void overmapbuffer::save( const bool async_io )
     if( parallel_indices.size() > 1 ) {
         ccb::sim::parallel_for_compute_indices(
             static_cast<int>( parallel_indices.size() ),
-            [&]( const int idx ) {
+        [&]( const int idx ) {
             prepared_om_save &slot = prepared[parallel_indices[static_cast<std::size_t>( idx )]];
             try {
                 if( !slot.skip_view ) {

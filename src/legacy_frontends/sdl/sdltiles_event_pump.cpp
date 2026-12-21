@@ -395,28 +395,28 @@ void CheckMessages()
         ccb::frame_profiler::scoped_phase prof_input( ccb::frame_profiler::frame_phase::input_poll );
         while( SDL_PollEvent( &ev ) ) {
 #if defined(__ANDROID__)
-        update_android_hover_mouse_source( ev );
+            update_android_hover_mouse_source( ev );
 #endif
-        SDL_Event ev_display = ev;
-        convert_event_to_display_buffer_coords( &ev_display );
-        imclient->process_input( &ev_display );
+            SDL_Event ev_display = ev;
+            convert_event_to_display_buffer_coords( &ev_display );
+            imclient->process_input( &ev_display );
 
-        if( IsWindowEvent( ev ) && GetWindowEventID( ev ) == CATA_WINDOWEVENT_FOCUS_LOST ) {
-            imgui_mouse_buttons.clear();
-        }
-        const bool imgui_owns_mouse_button =
-            ( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) &&
-            imgui_mouse_buttons.process( ev.button.button, ev.type == CATA_MOUSEBUTTONDOWN,
-                                         cataimgui::client::want_capture_mouse() );
-        bool imgui_owns_text_event = cataimgui::client::want_text_input() &&
-                                     ( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP ||
-                                       ev.type == CATA_TEXTINPUT || ev.type == CATA_TEXTEDITING );
+            if( IsWindowEvent( ev ) && GetWindowEventID( ev ) == CATA_WINDOWEVENT_FOCUS_LOST ) {
+                imgui_mouse_buttons.clear();
+            }
+            const bool imgui_owns_mouse_button =
+                ( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) &&
+                imgui_mouse_buttons.process( ev.button.button, ev.type == CATA_MOUSEBUTTONDOWN,
+                                             cataimgui::client::want_capture_mouse() );
+            bool imgui_owns_text_event = cataimgui::client::want_text_input() &&
+                                         ( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP ||
+                                           ev.type == CATA_TEXTINPUT || ev.type == CATA_TEXTEDITING );
 #if defined(__ANDROID__)
-        if( imgui_owns_text_event &&
-            ( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP ) &&
-            GetKeysym( ev ).sym == SDLK_AC_BACK ) {
-            imgui_owns_text_event = false;
-        }
+            if( imgui_owns_text_event &&
+                ( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP ) &&
+                GetKeysym( ev ).sym == SDLK_AC_BACK ) {
+                imgui_owns_text_event = false;
+            }
 #endif
 
             if( imgui_owns_text_event ) {
@@ -433,7 +433,7 @@ void CheckMessages()
         }
 
 #if defined(__ANDROID__)
-    handle_android_touch_hold_repeat( ticks, allow_touch_repeat, quit );
+        handle_android_touch_hold_repeat( ticks, allow_touch_repeat, quit );
 #endif
     }
     sdltiles_3d::redraw_camera_if_due();

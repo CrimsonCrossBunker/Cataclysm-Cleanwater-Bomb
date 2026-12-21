@@ -15,7 +15,9 @@ void show_gameplay_progress_popup( const std::string &wait_message )
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
             g_wait_popup_active.store( true, std::memory_order_release );
-            detail::ui_call( [&]() { port->show_gameplay_progress_popup( wait_message ); } );
+            detail::ui_call( [&]() {
+                port->show_gameplay_progress_popup( wait_message );
+            } );
         }
     }
 }
@@ -46,7 +48,9 @@ void show_gameplay_wait_overlay( const std::string &wait_message )
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
             g_wait_popup_active.store( true, std::memory_order_release );
-            detail::ui_call( [&]() { port->show_gameplay_wait_overlay( wait_message ); } );
+            detail::ui_call( [&]() {
+                port->show_gameplay_wait_overlay( wait_message );
+            } );
         }
     }
 }
@@ -71,7 +75,9 @@ void refresh_gameplay_pixel_minimap( const bool clear_before_refresh )
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            detail::ui_call( [&]() { port->refresh_gameplay_pixel_minimap( clear_before_refresh ); } );
+            detail::ui_call( [&]() {
+                port->refresh_gameplay_pixel_minimap( clear_before_refresh );
+            } );
         }
     }
 }
@@ -85,8 +91,10 @@ bool show_debug_error_prompt_ui(
         return false;
     }
     if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-        return detail::ui_call( [&]() { return port->show_debug_error_prompt_ui(
-                   formatted_report, error_message, instructions ); } );
+        return detail::ui_call( [&]() {
+            return port->show_debug_error_prompt_ui(
+                       formatted_report, error_message, instructions );
+        } );
     }
     return false;
 }
@@ -97,7 +105,9 @@ void show_blood_test_results(
 {
     if( active_scripted_prompt_driver() == nullptr ) {
         if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            detail::ui_call( [&]() { port->show_blood_test_results( effect_descriptions, colors ); } );
+            detail::ui_call( [&]() {
+                port->show_blood_test_results( effect_descriptions, colors );
+            } );
         }
     }
 }
@@ -110,7 +120,9 @@ void show_auto_pickup_rule_matches_ui(
         return;
     }
     if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-        detail::ui_call( [&]() { port->show_auto_pickup_rule_matches_ui( rule_str, matching_items ); } );
+        detail::ui_call( [&]() {
+            port->show_auto_pickup_rule_matches_ui( rule_str, matching_items );
+        } );
     }
 }
 
