@@ -351,6 +351,20 @@ void islot_gun::deserialize( const JsonObject &jo )
     optional( jo, was_loaded, "overheat_threshold", overheat_threshold, numeric_bound_reader<double> {-1.0},
               -1.0 );
     optional( jo, was_loaded, "gun_jam_mult", gun_jam_mult, not_negative_float, 1.0 );
+    optional( jo, was_loaded, "open_bolt", open_bolt, false );
+    optional( jo, was_loaded, "chamber_capacity", chamber_capacity,
+              numeric_bound_reader<int> { -1, 1 }, -1 );
+    optional( jo, was_loaded, "reload_fills_chamber", reload_fills_chamber, false );
+    optional( jo, was_loaded, "clip_eject", clip_eject, std::string( "on_empty" ) );
+    if( clip_eject != "on_empty" && clip_eject != "on_last_shot" ) {
+        jo.throw_error( "Invalid clip_eject value; expected \"on_empty\" or \"on_last_shot\"." );
+    }
+    optional( jo, was_loaded, "bolt_cycle_time", bolt_cycle_time, not_negative, 0 );
+    optional( jo, was_loaded, "bolt_cycle_noise", bolt_cycle_noise,
+              to_translation( "chk-clack." ) );
+    optional( jo, was_loaded, "bolt_cycle_noise_volume", bolt_cycle_noise_volume,
+              not_negative, 8 );
+    optional( jo, was_loaded, "bolt_cycle_sound", bolt_cycle_sound, std::string( "bolt_cycle" ) );
     optional( jo, was_loaded, "valid_mod_locations", valid_mod_locations,
               weighted_string_id_reader<gunmod_location, int> {0} );
     optional( jo, was_loaded, "modes", modes, ccb::internal::item_core_split::gun_modes_reader {} );

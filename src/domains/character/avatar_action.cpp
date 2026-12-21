@@ -566,7 +566,8 @@ void avatar_action::fire_wielded_weapon( Character &you, bool sweeping )
         return;
     } else if( !ccb::domains::items::uses_firing_requirements( *( weapon ) ) &&
                ccb::domains::items::has_ammo_data( *( weapon ) ) &&
-               !weapon->ammo_types().count( ccb::domains::items::loaded_ammo( *( weapon ) ).ammo_type() ) ) {
+               ccb::domains::items::ammo_data( *( weapon ) )->ammo &&
+               !weapon->ammo_types().count( ccb::domains::items::ammo_data( *( weapon ) )->ammo->type ) ) {
         // Multimag guns enforce per-pocket ammo at load time; this gate is for
         // single-mag guns whose accepted ammo can shift via gunmod conversion.
         ccb::sim::messages::push( you.world(),  m_info,

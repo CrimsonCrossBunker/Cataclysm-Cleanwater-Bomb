@@ -147,9 +147,10 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
         // For per-well entries, filter compatibility against that specific
         // pocket so magazines that fit a sibling well do not leak through.
         const item_pocket *targeted_well = nullptr;
+        bool chamber_well_seen = false;
         if( entry.pocket_index >= 0 ) {
             int idx = 0;
-            for( const item_pocket *pp : ccb::domains::items::get_pockets( *(p),  []( const item_pocket & ) {
+            for( const item_pocket *pp : ccb::domains::items::get_pockets( *( p ),  []( const item_pocket & ) {
             return true;
         } ) ) {
                 if( idx == entry.pocket_index ) {
@@ -158,12 +159,20 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
                     }
                     break;
                 }
+                if( pp->is_type( pocket_type::MAGAZINE_WELL ) ) {
+                    chamber_well_seen = true;
+                }
                 ++idx;
             }
         }
-        for( item_location &ammo : ccb::domains::character::find_ammo( *this,  *p, empty, ammo_search_range ) ) {
+        for( item_location &ammo : ccb::domains::character::find_ammo( *this,  *p, empty,
+                ammo_search_range ) ) {
+            const bool chamber_loose = targeted_well != nullptr && !chamber_well_seen &&
+                                       p->is_gun() && ammo->is_ammo() &&
+                                       ccb::domains::items::chamber_reload_space( *p ) > 0 &&
+                                       p->ammo_types().count( ammo->ammo_type() ) != 0;
             const bool well_accepts = targeted_well != nullptr
-                                      ? targeted_well->can_reload_with( *ammo, false )
+                                      ? ( targeted_well->can_reload_with( *ammo, false ) || chamber_loose )
                                       : p.can_reload_with( ammo, false );
             if( well_accepts ) {
                 // Record that there's a matching ammo type,
@@ -176,7 +185,7 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
                 ammo_match_found = p.can_reload_with( ammo, false );
             }
             const bool emit = targeted_well != nullptr
-                              ? targeted_well->can_reload_with( *ammo, true )
+                              ? ( targeted_well->can_reload_with( *ammo, true ) || chamber_loose )
                               : ccb::domains::character::can_reload( *this,  *p, ammo.get_item() );
             if( emit ) {
                 ammo_list.emplace_back( this, p, std::move( ammo ), entry.pocket_index );
@@ -288,9 +297,11 @@ hint_rating ccb::domains::character::rate_action_unload( const Character & /*cha
 
     for( const item *e : ccb::domains::items::gunmods( it ) ) {
         if( ( e->is_gun() && !e->has_flag( flag_NO_UNLOAD ) &&
-              ( !ccb::domains::items::magazines_current( *(e) ).empty() || e->ammo_remaining( ) > 0 ||
-                ccb::domains::items::casings_count( *(e) ) > 0 ) ) ||
-            ( e->has_flag( flag_BRASS_CATCHER ) && !ccb::domains::items::is_container_empty( *(e) ) ) ) {
+              ( !ccb::domains::items::magazines_current( *( e ) ).empty() || e->ammo_remaining( ) > 0 ||
+                ccb::domains::items::casings_count( *( e ) ) > 0 ||
+                ccb::domains::items::has_chamber_round( *( e ) ) ||
+                ccb::domains::items::has_spent_chamber_casing( *( e ) ) ) ) ||
+            ( e->has_flag( flag_BRASS_CATCHER ) && !ccb::domains::items::is_container_empty( *( e ) ) ) ) {
             return hint_rating::good;
         }
     }
@@ -299,7 +310,9 @@ hint_rating ccb::domains::character::rate_action_unload( const Character & /*cha
         return hint_rating::cant;
     }
 
-    if( it.ammo_remaining( ) > 0 || ccb::domains::items::casings_count( it ) > 0 ) {
+    if( it.ammo_remaining( ) > 0 || ccb::domains::items::casings_count( it ) > 0 ||
+        ccb::domains::items::has_chamber_round( it ) ||
+        ccb::domains::items::has_spent_chamber_casing( it ) ) {
         return hint_rating::good;
     }
 
@@ -367,11 +380,19 @@ bool sim_reload_target_accepts( const sim_reload_target &rt, const item_location
         } ) ) {
             if( idx == rt.pocket_index ) {
                 if( rt.kind == sim_reload_target::kind_t::well ) {
-                    return p->is_type( pocket_type::MAGAZINE_WELL ) &&
-                           p->can_reload_with( *ammo, true );
+                    if( !p->is_type( pocket_type::MAGAZINE_WELL ) ) {
+                        return false;
+                    }
+                    if( p->can_reload_with( *ammo, true ) ) {
+                        return true;
+                    }
+                    return rt.owner->is_gun() && ammo->is_ammo() &&
+                           ccb::domains::items::chamber_reload_space( *rt.owner ) > 0 &&
+                           rt.owner->ammo_types().count( ammo->ammo_type() ) != 0;
                 }
                 return p->is_type( pocket_type::MAGAZINE ) &&
-                       p->can_reload_with( *ammo, true );
+                       ccb::domains::items::can_reload_integral_with_chamber(
+                           *rt.owner, *p, *ammo, true );
             }
             ++idx;
         }
