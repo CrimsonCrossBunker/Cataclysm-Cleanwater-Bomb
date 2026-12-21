@@ -676,7 +676,9 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here,
                 ccb::domains::items::set_bolt_locked_open( item_self, true );
             }
         }
-    } else if( consumed_from_chamber && !ccb::domains::items::has_chamber_round( item_self ) ) {
+    } else if( ( consumed_from_chamber && !ccb::domains::items::has_chamber_round( item_self ) ) ||
+               ( ccb::domains::items::is_open_bolt_in_current_mode( item_self ) &&
+                 item_self.ammo_remaining() == 0 ) ) {
         ccb::domains::items::eject_empty_magazine_if_needed(
             item_self, here, pos, carrier, true );
     }

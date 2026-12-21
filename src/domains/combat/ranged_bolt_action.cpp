@@ -21,7 +21,8 @@ namespace ccb::internal::combat_split
 {
 namespace
 {
-void emit_bolt_cycle_sound( Character &char_self, map &here, const item &gun )
+void emit_bolt_cycle_sound( Character &char_self, map &here, const item &gun,
+                            const std::string &sfx_variant )
 {
     const islot_gun &g = *gun.type->gun;
     const tripoint_bub_ms pos = char_self.pos_bub( here );
@@ -30,8 +31,8 @@ void emit_bolt_cycle_sound( Character &char_self, map &here, const item &gun )
         sounds::sound( here.world(), pos, vol, sounds::sound_t::movement,
                        g.bolt_cycle_noise.translated() );
     }
-    if( here.is_reality_bubble() && !g.bolt_cycle_sound.empty() ) {
-        sfx::play_variant_sound( here.world(), "fire_gun", g.bolt_cycle_sound,
+    if( here.is_reality_bubble() && !sfx_variant.empty() ) {
+        sfx::play_variant_sound( here.world(), "fire_gun", sfx_variant,
                                  sfx::get_heard_volume( here.world(), pos ),
                                  sfx::get_heard_angle( here.world(), pos ) );
     }
@@ -51,7 +52,7 @@ bool handle_manual_bolt_or_chamber( Character &char_self, map &here, item &gun )
         }
         const int moves = ccb::domains::items::bolt_cycle_moves( char_self, gun );
         char_self.mod_moves( -moves );
-        emit_bolt_cycle_sound( char_self, here, gun );
+        emit_bolt_cycle_sound( char_self, here, gun, gun.type->gun->bolt_cycle_sound );
         if( ccb::domains::items::feed_chamber_from_magazine( gun, &here, char_self.pos_bub( here ),
                 &char_self ) ) {
             char_self.add_msg_player_or_npc(
@@ -83,7 +84,9 @@ bool handle_manual_bolt_or_chamber( Character &char_self, map &here, item &gun )
     const int base_moves = ccb::domains::items::bolt_cycle_moves( char_self, gun );
     const int moves = was_locked_open ? std::max( 10, base_moves / 3 ) : base_moves;
     char_self.mod_moves( -moves );
-    emit_bolt_cycle_sound( char_self, here, gun );
+    emit_bolt_cycle_sound( char_self, here, gun,
+                           was_locked_open ? gun.type->gun->bolt_release_sound :
+                           gun.type->gun->bolt_cycle_sound );
     if( was_locked_open ) {
         char_self.add_msg_player_or_npc(
             m_info,
@@ -117,7 +120,7 @@ bool manual_release_or_cycle_bolt( Character &char_self, map &here, item &gun )
         }
         const int moves = std::max( 10, ccb::domains::items::bolt_cycle_moves( char_self, gun ) / 3 );
         char_self.mod_moves( -moves );
-        emit_bolt_cycle_sound( char_self, here, gun );
+        emit_bolt_cycle_sound( char_self, here, gun, gun.type->gun->bolt_release_sound );
         if( fed ) {
             char_self.add_msg_player_or_npc(
                 m_info,

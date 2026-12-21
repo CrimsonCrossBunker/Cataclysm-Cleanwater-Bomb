@@ -196,6 +196,7 @@ bool process_tool( item &item_self, map &here, Character *carrier, const tripoin
 
 // Firearm chamber and manual bolt-action state helpers.
 bool is_open_bolt( const item &gun );
+bool is_open_bolt_in_current_mode( const item &gun );
 int chamber_capacity( const item &gun );
 bool supports_chamber( const item &gun );
 bool is_manual_bolt_action( const item &gun );

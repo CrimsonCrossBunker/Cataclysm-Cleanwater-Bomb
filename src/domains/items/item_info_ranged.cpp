@@ -308,7 +308,12 @@ void append_gun_chamber_info( const item *mod, std::vector<iteminfo> &info,
     if( !ccb::domains::items::supports_chamber( *mod ) ) {
         return;
     }
-    if( ccb::domains::items::has_bolt_hold_open( *mod ) ) {
+    if( mod->type->gun->open_bolt_auto ) {
+        info.emplace_back( "GUN", _( "Action: " ),
+                           ccb::domains::items::has_bolt_hold_open( *mod )
+                           ? _( "closed bolt semi / open bolt auto (+1 chamber, bolt hold-open)" )
+                           : _( "closed bolt semi / open bolt auto (+1 chamber)" ) );
+    } else if( ccb::domains::items::has_bolt_hold_open( *mod ) ) {
         info.emplace_back( "GUN", _( "Action: " ),
                            _( "closed bolt (+1 chamber, bolt hold-open)" ) );
     } else {

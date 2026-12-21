@@ -67,6 +67,9 @@ ccb.content.define_item {
         barrel_length = "610 mm",
         dispersion = 200,
         clip_eject = "on_last_shot",
+        clip_eject_noise = ccb.content.text("ping!"),
+        clip_eject_noise_volume = 12,
+        clip_eject_sound = "clip_eject_ping",
         mod_locations = {
             { id = "barrel", count = 1 },
             { id = "bayonet lug", count = 1 },

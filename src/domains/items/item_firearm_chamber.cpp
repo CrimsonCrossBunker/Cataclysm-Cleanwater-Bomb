@@ -4,8 +4,10 @@
 #include <string>
 
 #include "domains/character/character.h"
+#include "domains/combat/ranged.h"
 #include "domains/items/fault.h"
 #include "domains/items/flag.h"
+#include "domains/items/gun_mode.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_pockets_ops.h"
@@ -15,6 +17,7 @@
 #include "domains/map/map.h"
 #include "domains/systems/color.h"
 #include "domains/systems/messages.h"
+#include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
@@ -113,6 +116,23 @@ bool is_open_bolt( const item &gun )
     return gun.is_gun() && gun.type->gun->open_bolt;
 }
 
+bool is_open_bolt_in_current_mode( const item &gun )
+{
+    if( !gun.is_gun() ) {
+        return false;
+    }
+    const islot_gun &g = *gun.type->gun;
+    if( g.open_bolt ) {
+        return true;
+    }
+    if( !g.open_bolt_auto ) {
+        return false;
+    }
+    const gun_mode mode = gun_current_mode( gun );
+    return mode && mode.target == &gun && !mode.melee() &&
+           ( mode.full_auto() || ( mode.fixed_burst() && mode.qty > 1 ) );
+}
+
 int chamber_capacity( const item &gun )
 {
     if( !gun.is_gun() ) {
@@ -197,6 +217,7 @@ bool ejects_clip_on_last_shot( const item &gun )
 bool can_auto_feed_chamber( const item &gun )
 {
     return gun.is_gun() && !is_manual_bolt_action( gun ) &&
+           !is_open_bolt_in_current_mode( gun ) &&
            !ccb::domains::items::has_fault( gun, fault_gun_chamber_spent );
 }
 
@@ -230,6 +251,16 @@ bool eject_empty_magazine_if_needed( item &gun, map *here, const tripoint_bub_ms
             const std::string mag_name = mag->tname();
             if( here != nullptr ) {
                 here->add_item( pos, *mag );
+                const islot_gun &g = *gun.type->gun;
+                if( g.clip_eject_noise_volume > 0 ) {
+                    sounds::sound( here->world(), pos, g.clip_eject_noise_volume,
+                                   sounds::sound_t::movement, g.clip_eject_noise.translated() );
+                }
+                if( here->is_reality_bubble() && !g.clip_eject_sound.empty() ) {
+                    sfx::play_variant_sound( here->world(), "fire_gun", g.clip_eject_sound,
+                                             sfx::get_heard_volume( here->world(), pos ),
+                                             sfx::get_heard_angle( here->world(), pos ) );
+                }
             } else {
                 carrier->i_add_or_drop( *mag );
             }

@@ -145,6 +145,12 @@ struct islot_gun : common_ranged_data {
     bool open_bolt = false;
 
     /**
+     * Dual-bolt firearm: fires from a closed bolt in semi-auto (+1 chamber supported),
+     * and switches to open bolt in burst/full-auto (e.g. FG 42-2).
+     */
+    bool open_bolt_auto = false;
+
+    /**
      * Maximum live rounds held in the chamber. -1 = auto (1 for closed-bolt detachable-mag guns, 0 otherwise).
      * Explicit 1 enables chamber mechanics on integral-magazine rifles (e.g. Mosin 4+1, Kar98k 5+1).
      */
@@ -166,6 +172,21 @@ struct islot_gun : common_ranged_data {
      * ejecting it together with the spent casing (e.g. M1 Garand).
      */
     std::string clip_eject;
+
+    /**
+     * Sound description emitted when an en-bloc clip ejects (e.g. "ping!" on M1 Garand).
+     */
+    translation clip_eject_noise;
+
+    /**
+     * Hearing volume of the clip-ejection sound (0 = silent).
+     */
+    int clip_eject_noise_volume = 0;
+
+    /**
+     * Soundpack variant key under "fire_gun" played when a clip ejects (empty = silent).
+     */
+    std::string clip_eject_sound;
 
     /**
      * Last-round bolt hold-open: firing the final chambered round locks the bolt/slide open,
@@ -192,6 +213,11 @@ struct islot_gun : common_ranged_data {
      * Soundpack variant key under "fire_gun" played when cycling the bolt or chambering.
      */
     std::string bolt_cycle_sound = "bolt_cycle";
+
+    /**
+     * Soundpack variant key under "fire_gun" played when releasing a locked-open bolt.
+     */
+    std::string bolt_release_sound = "bolt_release";
 
     std::map<ammotype, std::set<itype_id>> cached_ammos; // NOLINT(cata-serialize)
 
