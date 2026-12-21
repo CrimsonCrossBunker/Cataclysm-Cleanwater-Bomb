@@ -67,6 +67,8 @@ void overmap_connection::subtype::load( const JsonObject &jo )
 
     optional( jo, false, "basic_cost", basic_cost, 0 );
     optional( jo, false, "flags", flags, flag_reader );
+    orthogonal_cached = flags.count( flag::orthogonal ) != 0;
+    perpendicular_crossing_cached = flags.count( flag::perpendicular_crossing ) != 0;
 }
 
 void overmap_connection::subtype::deserialize( const JsonObject &jo )
@@ -82,10 +84,8 @@ const overmap_connection::subtype *overmap_connection::pick_subtype_for(
     }
 
     const size_t cache_index = ground.to_i();
-    cata_assert( cache_index < cached_subtypes.size() );
-
-    if( cached_subtypes[cache_index] ) {
-        return cached_subtypes[cache_index].value;
+    if( cache_index < cached_subtypes.size() ) {
+        return cached_subtypes[cache_index];
     }
 
     const auto iter = std::find_if( subtypes.cbegin(),
@@ -93,16 +93,15 @@ const overmap_connection::subtype *overmap_connection::pick_subtype_for(
         return elem.allows_terrain( ground );
     } );
 
-    const overmap_connection::subtype *result = iter != subtypes.cend() ? &*iter : nullptr;
-
-    cached_subtypes[cache_index].value = result;
-    cached_subtypes[cache_index].assigned = true;
-
-    return result;
+    return iter != subtypes.cend() ? &*iter : nullptr;
 }
 
 bool overmap_connection::has( const int_id<oter_t> &oter ) const
 {
+    const size_t cache_index = oter.to_i();
+    if( cache_index < cached_has.size() ) {
+        return cached_has[cache_index] != 0;
+    }
     return std::find_if( subtypes.cbegin(), subtypes.cend(), [&oter]( const subtype & elem ) {
         return oter->type_is( elem.terrain );
     } ) != subtypes.cend();
@@ -134,7 +133,30 @@ void overmap_connection::check() const
 
 void overmap_connection::finalize()
 {
-    cached_subtypes.resize( overmap_terrains::get_all().size() );
+    for( subtype &elem : subtypes ) {
+        elem.orthogonal_cached = elem.flags.count( subtype::flag::orthogonal ) != 0;
+        elem.perpendicular_crossing_cached =
+            elem.flags.count( subtype::flag::perpendicular_crossing ) != 0;
+    }
+    const std::vector<oter_t> &all_ters = overmap_terrains::get_all();
+    cached_subtypes.assign( all_ters.size(), nullptr );
+    cached_has.assign( all_ters.size(), 0 );
+    for( const oter_t &ter : all_ters ) {
+        const int_id<oter_t> oid = ter.id.id();
+        const std::size_t idx = oid.to_i();
+        if( idx >= cached_subtypes.size() ) {
+            continue;
+        }
+        const auto iter = std::find_if( subtypes.cbegin(), subtypes.cend(),
+        [&oid]( const subtype & elem ) {
+            return elem.allows_terrain( oid );
+        } );
+        cached_subtypes[idx] = iter != subtypes.cend() ? &*iter : nullptr;
+        cached_has[idx] = std::any_of( subtypes.cbegin(), subtypes.cend(),
+        [&oid]( const subtype & elem ) {
+            return oid->type_is( elem.terrain );
+        } ) ? 1U : 0U;
+    }
 }
 
 void overmap_connections::load( const JsonObject &jo, const std::string &src )

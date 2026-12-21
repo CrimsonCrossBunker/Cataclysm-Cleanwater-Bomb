@@ -95,12 +95,12 @@ bool try_place_atlas_special(
             footprint->second.push_back( entry.p );
         }
     }
+    ( void )origin;
     const bool use_elevation = north_america::elevation_active( om.world() );
     double low = 0.0;
     double high = 0.0;
     if( use_elevation ) {
-        low = high = north_america::surface_elevation( om.world(),
-                     project_to<coords::ms>( origin + lot.pos.xy().raw() ) + point( SEEX, SEEY ) );
+        low = high = om.cached_surface_elevation_center( lot.pos.xy() );
     }
     const bool single_column = !footprint->second.empty() &&
                                std::all_of( footprint->second.begin(), footprint->second.end(),
@@ -120,8 +120,7 @@ bool try_place_atlas_special(
             return false;
         }
         if( use_elevation && offset.z() == 0 && tile != lot.pos ) {
-            const double height = north_america::surface_elevation( om.world(),
-                                  project_to<coords::ms>( origin + tile.xy().raw() ) + point( SEEX, SEEY ) );
+            const double height = om.cached_surface_elevation_center( tile.xy() );
             low = std::min( low, height );
             high = std::max( high, height );
             if( high - low > max_relief_m ) {
@@ -199,7 +198,7 @@ bool is_highway_buffer_lot( const overmap &om, const point_abs_omt &origin, poin
     for( int dy = -2; dy <= 2; ++dy ) {
         for( int dx = -2; dx <= 2; ++dx ) {
             const point_abs_omt probe = origin + pos.raw() + point( dx, dy );
-            if( north_america::controlled_highway_at( om.world(), probe, true ) ) {
+            if( om.cached_controlled_highway( probe, true ) ) {
                 return true;
             }
         }
@@ -541,8 +540,7 @@ bool near_controlled_highway_within( const overmap &om, const point_abs_omt &abs
 {
     for( int dy = -radius; dy <= radius; ++dy ) {
         for( int dx = -radius; dx <= radius; ++dx ) {
-            if( north_america::controlled_highway_at( om.world(), abs_p + point( dx, dy ),
-                    city_streets ) ) {
+            if( om.cached_controlled_highway( abs_p + point( dx, dy ), city_streets ) ) {
                 return true;
             }
         }

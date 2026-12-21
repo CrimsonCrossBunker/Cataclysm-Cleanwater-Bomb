@@ -85,7 +85,7 @@ std::vector<std::vector<point>> collect_field_access_approaches(
                 placements.count( tile ) ||
                 om.ter( tile + tripoint::above )->has_flag( oter_flags::bridge ) ||
                 north_america::in_urban_footprint( origin + road ) ||
-                north_america::controlled_highway_at( om.world(), origin + road, true ) ) {
+                om.cached_controlled_highway( origin + road, true ) ) {
                 continue;
             }
             const bool nearby_entrance = std::any_of( entrances.begin(), entrances.end(),
@@ -253,7 +253,7 @@ void overmap::place_atlas_field_access()
     const bool grade_roads = north_america::elevation_active( world() );
     const auto gentle_edge = [&]( point from, point to ) {
         return !grade_roads ||
-               north_america::road_edge_grade( world(), origin + from, origin + to ) <= 0.10;
+               cached_cardinal_edge_grade( point_om_omt( from ), point_om_omt( to ) ) <= 0.10;
     };
     const std::vector<std::vector<point>> approaches = collect_field_access_approaches(
                 *this, overmap_special_placements, origin, fields, gentle_edge );

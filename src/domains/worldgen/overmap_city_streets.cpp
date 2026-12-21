@@ -13,6 +13,7 @@
 
 #include "domains/worldgen/city.h"
 #include "domains/systems/common_types.h"
+#include "domains/worldgen/overmap_speculative_prefetch.h"
 #include "domains/systems/coordinates.h"
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/systems/debug.h"
@@ -100,7 +101,7 @@ struct service_lane_run {
     int paired_lots = 0;
 };
 
-service_lane_run trace_atlas_service_lane( const overmap &om, const point_abs_omt &origin,
+service_lane_run trace_atlas_service_lane( const overmap &om,
         tripoint_om_omt first, om_direction::type arm,
         const std::vector<const north_america::place *> &owners,
         const std::vector<unsigned char> &blocked_roads, const std::vector<bool> &housing )
@@ -117,8 +118,7 @@ service_lane_run trace_atlas_service_lane( const overmap &om, const point_abs_om
             om.ter( p )->is_road() || om.ter( p + side )->is_road() || om.ter( p - side )->is_road() ||
             om.ter( p + side * 2 )->get_type_id() == lane ||
             om.ter( p - side * 2 )->get_type_id() == lane ||
-            north_america::road_edge_grade( om.world(), origin + ( p - step ).xy().raw(),
-                                            origin + p.xy().raw() ) > 0.10 ) {
+            om.cached_cardinal_edge_grade( ( p - step ).xy(), p.xy() ) > 0.10 ) {
             break;
         }
         const int left = urban_cell( ( p - side ).xy() );
@@ -140,6 +140,7 @@ void place_atlas_service_lanes( overmap &om, const point_abs_omt &origin,
                                 std::vector<unsigned char> &blocked_roads )
 {
     static const oter_type_str_id lane( "atlas_service_lane" );
+    ( void )origin;
     if( !lane.is_valid() ) {
         return;
     }
@@ -164,15 +165,14 @@ void place_atlas_service_lanes( overmap &om, const point_abs_omt &origin,
             if( !overmap::inbounds( first, 2 ) || !can_join_atlas_lane( om, start, blocked_roads, arm ) ) {
                 continue;
             }
-            const service_lane_run run = trace_atlas_service_lane( om, origin, first, arm, owners,
+            const service_lane_run run = trace_atlas_service_lane( om, first, arm, owners,
                                          blocked_roads, housing );
             const tripoint_om_omt next_street = first + step * run.length;
             const bool through = run.length >= 2 && overmap::inbounds( next_street ) &&
                                  eligible[urban_cell( ( next_street - step ).xy() )] &&
                                  can_join_atlas_lane( om, next_street, blocked_roads, opposite ) &&
-                                 north_america::road_edge_grade( om.world(),
-                                         origin + ( next_street - step ).xy().raw(),
-                                         origin + next_street.xy().raw() ) <= 0.10;
+                                 om.cached_cardinal_edge_grade( ( next_street - step ).xy(),
+                                         next_street.xy() ) <= 0.10;
             // Interior lanes can end after their two rows of lots instead of
             // needing a second street. A fixed length limit is not a block edge.
             const bool residential_end = run.residential_length >= 3 &&
@@ -339,9 +339,13 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
         if( ret->has_flag( "CITY_UNIQUE" ) ) {
             existing_unique = placed_unique_buildings.find( ret ) != placed_unique_buildings.end();
         } else if( ret->has_flag( "GLOBALLY_UNIQUE" ) || ret->has_flag( "OVERMAP_UNIQUE" ) ) {
-            const ccb::sim::WorldRuntime *const wr = world();
-            existing_unique = wr != nullptr && wr->overmaps() != nullptr &&
-                              wr->overmaps()->contains_unique_special( ret );
+            if( spec_ctx_ != nullptr ) {
+                existing_unique = spec_ctx_->contains_unique_special( ret );
+            } else {
+                const ccb::sim::WorldRuntime *const wr = world();
+                existing_unique = wr != nullptr && wr->overmaps() != nullptr &&
+                                  wr->overmaps()->contains_unique_special( ret );
+            }
         } else {
             existing_unique = false;
         }
@@ -363,11 +367,11 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
     const auto origin = project_to<coords::omt>( pos() );
     if( atlas_active ) {
         if( mapped_highways && !ter( p )->has_flag( oter_flags::bridge ) &&
-            north_america::controlled_highway_at( world(), origin + p.xy().raw(), city_streets ) ) {
+            cached_controlled_highway( origin + p.xy().raw(), city_streets ) ) {
             return;
         }
-        if( north_america::building_blocked_road_at( world(), origin + building_pos.xy().raw(),
-                mapped_highways, city_streets ) ) {
+        if( cached_building_blocked_road( origin + building_pos.xy().raw(),
+                                          mapped_highways, city_streets ) ) {
             return;
         }
         if( north_america::in_urban_footprint( origin + town.pos.raw() ) &&
@@ -392,8 +396,8 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
                     return false;
                 }
                 const tripoint_om_omt tile = building_pos + om_direction::rotate( elem.p, building_dir );
-                return north_america::building_blocked_road_at( world(), origin + tile.xy().raw(),
-                        mapped_highways, city_streets );
+                return cached_building_blocked_road( origin + tile.xy().raw(),
+                                                     mapped_highways, city_streets );
             } );
             if( overlaps_road ) {
                 continue;
@@ -479,8 +483,7 @@ pf::directed_path<point_om_omt> overmap::lay_out_street( const overmap_connectio
             !ter_id->is_highway_reserved() ) {
             const tripoint_om_omt prev = pos - om_direction::displace( dir, 1 );
             if( !ter( prev )->is_highway_reserved() &&
-                north_america::road_edge_grade( world(), origin + prev.xy().raw(),
-                                                origin + pos.xy().raw() ) > 0.14 ) {
+                cached_cardinal_edge_grade( prev.xy(), pos.xy() ) > 0.14 ) {
                 break;
             }
         }

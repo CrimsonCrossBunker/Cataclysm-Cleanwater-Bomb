@@ -221,7 +221,7 @@ void add_rural_entrance_shortcuts(
             continue;
         }
         if( protect_highway &&
-            north_america::controlled_highway_at( om.world(), origin + candidate.raw(), city_streets ) ) {
+            om.cached_controlled_highway( origin + candidate.raw(), city_streets ) ) {
             continue;
         }
         if( std::any_of( failed_shortcuts.begin(), failed_shortcuts.end(),
@@ -392,7 +392,7 @@ bool overmap::build_atlas_rural_special_connection(
     std::size_t tries = 0;
     for( const point_om_omt &cand : roads ) {
         if( protect_highway &&
-            north_america::controlled_highway_at( world(), origin + cand.raw(), city_streets ) ) {
+            cached_controlled_highway( origin + cand.raw(), city_streets ) ) {
             continue;
         }
         if( std::any_of( failed_roads.begin(), failed_roads.end(), [&]( const point_om_omt & prev ) {

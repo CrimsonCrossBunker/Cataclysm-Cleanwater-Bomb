@@ -41,11 +41,11 @@ class overmap_connection
                 }
 
                 bool is_orthogonal() const {
-                    return flags.count( flag::orthogonal );
+                    return orthogonal_cached;
                 }
 
                 bool is_perpendicular_crossing() const {
-                    return flags.count( flag::perpendicular_crossing );
+                    return perpendicular_crossing_cached;
                 }
 
                 void load( const JsonObject &jo );
@@ -54,6 +54,8 @@ class overmap_connection
             private:
                 std::set<string_id<overmap_location>> locations;
                 std::set<flag> flags;
+                bool orthogonal_cached = false;
+                bool perpendicular_crossing_cached = false;
         };
 
         const subtype *pick_subtype_for( const int_id<oter_t> &ground ) const;
@@ -69,16 +71,10 @@ class overmap_connection
 
     private:
         friend class cata::lua_platform::content_transaction;
-        struct cache {
-            const subtype *value = nullptr;
-            bool assigned = false;
-            explicit operator bool() const {
-                return assigned;
-            }
-        };
 
         std::list<subtype> subtypes;
-        mutable std::vector<cache> cached_subtypes;
+        std::vector<const subtype *> cached_subtypes;
+        std::vector<unsigned char> cached_has;
 };
 
 namespace overmap_connections

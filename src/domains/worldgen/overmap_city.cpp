@@ -472,7 +472,7 @@ void collect_atlas_district_lots(
         return overmap::inbounds( p ) && !is_bridgehead_ground( om.ter( p ) ) &&
                ( road.has( om.ter( p ) ) || north_america::is_avenue_flank( om.ter( p ) ) ) &&
                ( !mapped_highways || om.ter( p )->has_flag( oter_flags::bridge ) ||
-                 !north_america::controlled_highway_at( om.world(), origin + p.xy().raw(), true ) );
+                 !om.cached_controlled_highway( origin + p.xy().raw(), true ) );
     };
 
     for( int y = std::max( start.y, 0 ); y < std::min( stop.y, OMAPY ); ++y ) {
@@ -513,8 +513,8 @@ void collect_atlas_district_lots(
             if( mapped_highways ) {
                 for( int hy = -2; hy <= 2 && !near_highway_edge; ++hy ) {
                     for( int hx = -2; hx <= 2 && !near_highway_edge; ++hx ) {
-                        near_highway_edge = north_america::controlled_highway_at(
-                                                om.world(), absolute + point( hx, hy ), true );
+                        near_highway_edge = om.cached_controlled_highway(
+                                                absolute + point( hx, hy ), true );
                     }
                 }
             }
@@ -548,8 +548,7 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
     const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
     std::vector<unsigned char> blocked_roads =
-        north_america::building_blocked_road_footprint( world(), origin, OMAPX, OMAPY,
-                mapped_highways, city_streets );
+        cached_building_blocked_road_grid( mapped_highways, city_streets );
     reserve_atlas_bridgehead_lots( *this, blocked_roads );
 
     std::vector<const north_america::place *> owners( OMAPX * OMAPY );

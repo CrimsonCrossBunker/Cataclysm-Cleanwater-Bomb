@@ -105,8 +105,8 @@ om_direction::type best_shelter_rotation_at(
                 return false;
             }
             if( check_road_overlap && tile.p.z() == 0 &&
-                north_america::building_blocked_road_at(
-                    om.world(), base + tp.xy().raw(), mapped_roads, city_streets ) ) {
+                om.cached_building_blocked_road(
+                    base + tp.xy().raw(), mapped_roads, city_streets ) ) {
                 return false;
             }
         }
@@ -357,8 +357,7 @@ bool stub_shoreline_blocked( const overmap &om, const atlas_road_context &ctx,
             return true;
         }
         if( north_america::elevation_active( om.world() ) &&
-            north_america::road_edge_grade( om.world(), ctx.origin + p_cur.xy().raw(),
-                                            ctx.origin + ahead.xy().raw() ) > 0.12 ) {
+            om.cached_cardinal_edge_grade( p_cur.xy(), ahead.xy() ) > 0.12 ) {
             return true;
         }
     }

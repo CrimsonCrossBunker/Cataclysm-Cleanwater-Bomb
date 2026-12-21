@@ -1,5 +1,6 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "domains/systems/rng.h"
+#include "domains/worldgen/overmap_speculative_prefetch.h"
 
 #include <cmath>
 #include <cstdint>
@@ -9,29 +10,24 @@ static const overmap_connection_id overmap_connection_local_road( "local_road" )
 namespace
 {
 
-struct road_cell_info {
-    std::uint8_t state = 0;
-    bool existing_connection = false;
-    bool is_water = false;
-    bool is_bridge = false;
-    const overmap_connection::subtype *subtype = nullptr;
-    oter_id id;
-};
-
-const road_cell_info &fetch_road_cell(
+const overmap_road_cell_scratch &fetch_road_cell(
     const overmap &om, const overmap_connection &connection,
     const point_abs_omt &origin, const point_om_omt &source, const point_om_omt &dest,
     const point_om_omt &pt, int z, bool protect_highway, bool city_streets,
-    bool avoid_wet_shore, bool must_be_unexplored, std::vector<road_cell_info> &road_cells )
+    bool avoid_wet_shore, bool must_be_unexplored,
+    overmap_gen_scratch &scratch, std::uint32_t cell_stamp )
 {
-    road_cell_info &cell = road_cells[pt.y() * OMAPX + pt.x()];
-    if( cell.state != 0 ) {
+    const int idx = pt.y() * OMAPX + pt.x();
+    overmap_road_cell_scratch &cell = scratch.road_cells[idx];
+    if( scratch.road_cell_stamps[idx] == cell_stamp ) {
         return cell;
     }
+    scratch.road_cell_stamps[idx] = cell_stamp;
+    cell = overmap_road_cell_scratch{};
     const oter_id id = om.ter( tripoint_om_omt( pt, z ) );
     const bool is_bridge = id->has_flag( oter_flags::bridge );
     if( protect_highway && !is_bridge &&
-        north_america::controlled_highway_at( om.world(), origin + pt.raw(), city_streets ) ) {
+        om.cached_controlled_highway( origin + pt.raw(), city_streets ) ) {
         cell.state = 1;
         return cell;
     }
@@ -66,18 +62,26 @@ bool road_dest_reachable_bfs(
     const overmap &om, const overmap_connection &connection,
     const point_abs_omt &origin, const point_om_omt &source, const point_om_omt &dest,
     int z, bool protect_highway, bool city_streets, bool avoid_wet_shore,
-    bool must_be_unexplored, std::vector<road_cell_info> &road_cells )
+    bool must_be_unexplored, overmap_gen_scratch &scratch, std::uint32_t cell_stamp )
 {
     if( fetch_road_cell( om, connection, origin, source, dest, source, z, protect_highway,
-                         city_streets, avoid_wet_shore, must_be_unexplored, road_cells ).state != 2 ||
+                         city_streets, avoid_wet_shore, must_be_unexplored, scratch, cell_stamp ).state != 2 ||
         fetch_road_cell( om, connection, origin, source, dest, dest, z, protect_highway,
-                         city_streets, avoid_wet_shore, must_be_unexplored, road_cells ).state != 2 ) {
+                         city_streets, avoid_wet_shore, must_be_unexplored, scratch, cell_stamp ).state != 2 ) {
         return false;
     }
-    std::vector<std::uint8_t> visited( OMAPX * OMAPY, 0 );
-    std::vector<point_om_omt> queue;
+    if( scratch.bfs_visited_stamps.empty() ) {
+        scratch.bfs_visited_stamps.assign( OMAPX * OMAPY, 0 );
+    }
+    if( ++scratch.bfs_visited_stamp == 0 ) {
+        std::fill( scratch.bfs_visited_stamps.begin(), scratch.bfs_visited_stamps.end(), 0 );
+        scratch.bfs_visited_stamp = 1;
+    }
+    const std::uint32_t vis_stamp = scratch.bfs_visited_stamp;
+    std::vector<point_om_omt> &queue = scratch.bfs_queue;
+    queue.clear();
     queue.push_back( source );
-    visited[source.y() * OMAPX + source.x()] = 1;
+    scratch.bfs_visited_stamps[source.y() * OMAPX + source.x()] = vis_stamp;
     for( std::size_t head = 0; head < queue.size(); ++head ) {
         const point_om_omt cur = queue[head];
         if( cur == dest ) {
@@ -89,12 +93,13 @@ bool road_dest_reachable_bfs(
                 continue;
             }
             const int idx = nb.y() * OMAPX + nb.x();
-            if( visited[idx] ) {
+            if( scratch.bfs_visited_stamps[idx] == vis_stamp ) {
                 continue;
             }
-            visited[idx] = 1;
+            scratch.bfs_visited_stamps[idx] = vis_stamp;
             if( fetch_road_cell( om, connection, origin, source, dest, nb, z, protect_highway,
-                                 city_streets, avoid_wet_shore, must_be_unexplored, road_cells ).state == 2 ) {
+                                 city_streets, avoid_wet_shore, must_be_unexplored, scratch,
+                                 cell_stamp ).state == 2 ) {
                 queue.push_back( nb );
             }
         }
@@ -104,8 +109,8 @@ bool road_dest_reachable_bfs(
 
 int compute_atlas_road_step_cost(
     const overmap &om, const overmap_connection::subtype *subtype,
-    const point_abs_omt &origin, const point_om_omt &cur_pos,
-    const point_om_omt &prev_pos, bool has_prev, bool existing_connection,
+    const point_om_omt &cur_pos, const point_om_omt &prev_pos,
+    bool has_prev, bool existing_connection,
     bool cur_water, bool cur_bridge, bool prev_water, bool prev_bridge,
     bool grade_roads, double max_grade, bool enforce_grade, bool &grade_blocked )
 {
@@ -115,8 +120,7 @@ int compute_atlas_road_step_cost(
     }
     const bool bridge_tile = cur_bridge || prev_bridge;
     if( !cur_water && !prev_water && !bridge_tile ) {
-        const double grade = north_america::road_edge_grade(
-                                 om.world(), origin + prev_pos.raw(), origin + cur_pos.raw() );
+        const double grade = om.cached_cardinal_edge_grade( prev_pos, cur_pos );
         if( enforce_grade && grade > max_grade && !existing_connection ) {
             grade_blocked = true;
             return -1;
@@ -125,13 +129,8 @@ int compute_atlas_road_step_cost(
     } else if( !bridge_tile && cur_water != prev_water && !existing_connection ) {
         const point_om_omt &dry_pos = cur_water ? prev_pos : cur_pos;
         const point_om_omt &water_pos = cur_water ? cur_pos : prev_pos;
-        const point_abs_ms dry_ms = project_to<coords::ms>( origin + dry_pos.raw() ) +
-                                    point( SEEX, SEEY );
-        const point_abs_ms water_ms = project_to<coords::ms>( origin + water_pos.raw() ) +
-                                      point( SEEX, SEEY );
-        const double water_z = north_america::surface_elevation( om.world(), water_ms );
-        const double bank_drop = std::abs( north_america::surface_elevation( om.world(), dry_ms ) -
-                                           water_z );
+        const double water_z = om.cached_surface_elevation_center( water_pos );
+        const double bank_drop = std::abs( om.cached_surface_elevation_center( dry_pos ) - water_z );
         if( bank_drop > 2.5 ) {
             const double excess = bank_drop - 2.5;
             step_cost += static_cast<int>( std::lround( std::min( 4000.0,
@@ -147,7 +146,7 @@ pf::directed_path<point_om_omt> lay_out_connection_pass(
     bool must_be_unexplored, bool protect_highway, bool city_streets,
     bool is_road_connection, bool grade_roads, bool avoid_wet_shore,
     const point &chord, long long chord_len, double max_grade, bool enforce_grade,
-    bool &grade_blocked, std::vector<road_cell_info> &road_cells )
+    bool &grade_blocked, overmap_gen_scratch &scratch, std::uint32_t cell_stamp )
 {
     const pf::two_node_scoring_fn<point_om_omt> estimate =
     [&]( pf::directed_node<point_om_omt> cur, std::optional<pf::directed_node<point_om_omt >> prev ) {
@@ -157,10 +156,10 @@ pf::directed_path<point_om_omt> lay_out_connection_pass(
         bool cur_water = false;
         bool cur_bridge = false;
         if( is_road_connection ) {
-            const road_cell_info &cell = fetch_road_cell(
-                                             om, connection, origin, source, dest, cur.pos, z,
-                                             protect_highway, city_streets, avoid_wet_shore,
-                                             must_be_unexplored, road_cells );
+            const overmap_road_cell_scratch &cell = fetch_road_cell(
+                    om, connection, origin, source, dest, cur.pos, z,
+                    protect_highway, city_streets, avoid_wet_shore,
+                    must_be_unexplored, scratch, cell_stamp );
             if( cell.state != 2 ) {
                 return pf::node_score::rejected;
             }
@@ -172,7 +171,7 @@ pf::directed_path<point_om_omt> lay_out_connection_pass(
         } else {
             id = om.ter( tripoint_om_omt( cur.pos, z ) );
             if( protect_highway && !id->has_flag( oter_flags::bridge ) &&
-                north_america::controlled_highway_at( om.world(), origin + cur.pos.raw(), city_streets ) ) {
+                om.cached_controlled_highway( origin + cur.pos.raw(), city_streets ) ) {
                 return pf::node_score::rejected;
             }
             subtype = connection.pick_subtype_for( id );
@@ -202,7 +201,7 @@ pf::directed_path<point_om_omt> lay_out_connection_pass(
             const overmap_connection::subtype *prev_subtype = is_road_connection ?
                     fetch_road_cell( om, connection, origin, source, dest, prev->pos, z,
                                      protect_highway, city_streets, avoid_wet_shore,
-                                     must_be_unexplored, road_cells ).subtype :
+                                     must_be_unexplored, scratch, cell_stamp ).subtype :
                     connection.pick_subtype_for( om.ter( tripoint_om_omt( prev->pos, z ) ) );
             if( !prev_subtype || !prev_subtype->allows_turns() ) {
                 return pf::node_score::rejected;
@@ -212,15 +211,15 @@ pf::directed_path<point_om_omt> lay_out_connection_pass(
             bool prev_water = false;
             bool prev_bridge = false;
             if( prev ) {
-                const road_cell_info &pc = fetch_road_cell(
-                                               om, connection, origin, source, dest, prev->pos, z,
-                                               protect_highway, city_streets, avoid_wet_shore,
-                                               must_be_unexplored, road_cells );
+                const overmap_road_cell_scratch &pc = fetch_road_cell(
+                        om, connection, origin, source, dest, prev->pos, z,
+                        protect_highway, city_streets, avoid_wet_shore,
+                        must_be_unexplored, scratch, cell_stamp );
                 prev_water = pc.is_water;
                 prev_bridge = pc.is_bridge;
             }
             const int step_cost = compute_atlas_road_step_cost(
-                                      om, subtype, origin, cur.pos, prev ? prev->pos : point_om_omt(),
+                                      om, subtype, cur.pos, prev ? prev->pos : point_om_omt(),
                                       prev.has_value(), existing_connection, cur_water, cur_bridge,
                                       prev_water, prev_bridge, grade_roads, max_grade,
                                       enforce_grade, grade_blocked );
@@ -277,7 +276,9 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
     if( !north_america::active( world() ) && roads_out.size() < 3 ) {
         for( const om_direction::type dir : om_direction::all ) {
             // only potentially add a new random connection toward ungenerated overmaps
-            if( neighbor_overmaps[static_cast<int>( dir )] != nullptr ) {
+            if( spec_ctx_ != nullptr ?
+                ( ( spec_ctx_->neighbor_mask & ( 1U << static_cast<int>( dir ) ) ) != 0 ) :
+                ( neighbor_overmaps[static_cast<int>( dir )] != nullptr ) ) {
                 continue;
             }
             // all the points on an edge except the 10 on each corner
@@ -352,7 +353,9 @@ void overmap::place_railroads( const std::vector<const overmap *> &neighbor_over
 
         for( size_t dir : dirs ) {
             // only potentially add a new random connection toward ungenerated overmaps
-            if( neighbor_overmaps[dir] != nullptr ) {
+            if( spec_ctx_ != nullptr ?
+                ( ( spec_ctx_->neighbor_mask & ( 1U << dir ) ) != 0 ) :
+                ( neighbor_overmaps[dir] != nullptr ) ) {
                 continue;
             }
             std::shuffle( omap_num.begin(), omap_num.end(), ccb::sim::random::engine( world() ) );
@@ -428,7 +431,7 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
     }
     const oter_id dest_id = ter( tripoint_om_omt( dest, z ) );
     if( ( protect_highway && !dest_id->has_flag( oter_flags::bridge ) &&
-          north_america::controlled_highway_at( world(), origin + dest.raw(), city_streets ) ) ||
+          cached_controlled_highway( origin + dest.raw(), city_streets ) ) ||
         !connection.pick_subtype_for( dest_id ) ||
         ( must_be_unexplored && !connection.has( dest_id ) &&
           is_omt_generated( tripoint_om_omt( dest, z ) ) ) ) {
@@ -441,20 +444,34 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
     const long long chord_len = std::max<long long>( 1, static_cast<long long>( std::lround(
                                     std::hypot( static_cast<double>( chord.x ),
                                             static_cast<double>( chord.y ) ) ) ) );
-    std::vector<road_cell_info> road_cells( is_road_connection ? OMAPX * OMAPY : 0 );
+    std::optional<overmap_gen_scratch> local_scratch;
+    overmap_gen_scratch &scratch = gen_scratch() != nullptr ?
+                                   *gen_scratch() : local_scratch.emplace();
+    std::uint32_t cell_stamp = 0;
+    if( is_road_connection ) {
+        if( scratch.road_cell_stamps.empty() ) {
+            scratch.road_cell_stamps.assign( OMAPX * OMAPY, 0 );
+            scratch.road_cells.resize( OMAPX * OMAPY );
+        }
+        if( ++scratch.road_cell_stamp == 0 ) {
+            std::fill( scratch.road_cell_stamps.begin(), scratch.road_cell_stamps.end(), 0 );
+            scratch.road_cell_stamp = 1;
+        }
+        cell_stamp = scratch.road_cell_stamp;
+    }
     if( grade_roads ) {
         bool grade_blocked = false;
         if( pf::directed_path<point_om_omt> gentle = lay_out_connection_pass(
                     *this, connection, origin, source, dest, z, must_be_unexplored,
                     protect_highway, city_streets, is_road_connection, grade_roads,
                     avoid_wet_shore, chord, chord_len, 0.12, true, grade_blocked,
-                    road_cells ); !gentle.nodes.empty() ) {
+                    scratch, cell_stamp ); !gentle.nodes.empty() ) {
             return gentle;
         }
         if( !grade_blocked ||
             !road_dest_reachable_bfs( *this, connection, origin, source, dest, z, protect_highway,
                                       city_streets, avoid_wet_shore, must_be_unexplored,
-                                      road_cells ) ) {
+                                      scratch, cell_stamp ) ) {
             return {};
         }
         grade_blocked = false;
@@ -462,7 +479,7 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
                     *this, connection, origin, source, dest, z, must_be_unexplored,
                     protect_highway, city_streets, is_road_connection, grade_roads,
                     avoid_wet_shore, chord, chord_len, 0.24, true, grade_blocked,
-                    road_cells ); !mountain.nodes.empty() ) {
+                    scratch, cell_stamp ); !mountain.nodes.empty() ) {
             return mountain;
         }
         if( !grade_blocked ) {
@@ -473,7 +490,7 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
     return lay_out_connection_pass( *this, connection, origin, source, dest, z,
                                     must_be_unexplored, protect_highway, city_streets,
                                     is_road_connection, grade_roads, avoid_wet_shore,
-                                    chord, chord_len, 10.0, false, unused_blocked, road_cells );
+                                    chord, chord_len, 10.0, false, unused_blocked, scratch, cell_stamp );
 }
 
 namespace
@@ -600,7 +617,7 @@ void overmap::build_special_connection( const point_om_omt &target,
     if( protect_highway &&
         ( north_america::highway_service_connection_at( world(), absolute, city_streets ) ||
           ( !ter( entrance )->has_flag( oter_flags::bridge ) &&
-            north_america::controlled_highway_at( world(), absolute, city_streets ) ) ) ) {
+            cached_controlled_highway( absolute, city_streets ) ) ) ) {
         return;
     }
     if( build_atlas_rural_special_connection( entrance, connection, must_be_unexplored,

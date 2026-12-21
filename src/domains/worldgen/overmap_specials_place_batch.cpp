@@ -1,4 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "domains/worldgen/overmap_speculative_prefetch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -109,24 +110,31 @@ struct atlas_special_weights {
     }
 };
 
+void scan_overmap_water_presence( const overmap &om, bool &has_lake, bool &has_ocean )
+{
+    auto scan_z = [&]( int z ) {
+        for( int x = 0; x < OMAPX && ( !has_lake || !has_ocean ); ++x ) {
+            for( int y = 0; y < OMAPY && ( !has_lake || !has_ocean ); ++y ) {
+                const oter_id &tid = om.ter_unsafe( { x, y, z } );
+                has_lake = has_lake || tid->is_lake();
+                has_ocean = has_ocean || tid->is_ocean();
+            }
+        }
+    };
+    scan_z( 0 );
+    for( int z = -1; z >= -OVERMAP_DEPTH && ( !has_lake || !has_ocean ); --z ) {
+        scan_z( z );
+    }
+    for( int z = 1; z <= OVERMAP_HEIGHT && ( !has_lake || !has_ocean ); ++z ) {
+        scan_z( z );
+    }
+}
+
 void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &enabled_specials )
 {
     bool overmap_has_lake = false;
     bool overmap_has_ocean = false;
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT && !overmap_has_lake; z++ ) {
-        for( int x = 0; x < OMAPX && !overmap_has_lake; x++ ) {
-            for( int y = 0; y < OMAPY && !overmap_has_lake; y++ ) {
-                overmap_has_lake = om.ter_unsafe( { x, y, z } )->is_lake();
-            }
-        }
-    }
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT && !overmap_has_ocean; z++ ) {
-        for( int x = 0; x < OMAPX && !overmap_has_ocean; x++ ) {
-            for( int y = 0; y < OMAPY && !overmap_has_ocean; y++ ) {
-                overmap_has_ocean = om.ter_unsafe( { x, y, z } )->is_ocean();
-            }
-        }
-    }
+    scan_overmap_water_presence( om, overmap_has_lake, overmap_has_ocean );
 
     const bool atlas = north_america::active( om.world() );
     atlas_special_weights special_weights;
@@ -167,17 +175,23 @@ void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &e
                 iter = enabled_specials.erase( iter );
                 continue;
             }
-            overmapbuffer *const omb = om.world() != nullptr ? om.world()->overmaps() : nullptr;
-            if( omb == nullptr ) {
+            overmap_speculative_ctx *const spec_ctx = om.speculative_ctx();
+            overmapbuffer *const omb =
+                ( spec_ctx == nullptr && om.world() != nullptr ) ? om.world()->overmaps() : nullptr;
+            if( spec_ctx == nullptr && omb == nullptr ) {
                 ++iter;
                 continue;
             }
-            if( globally_unique && omb->contains_unique_special( id ) ) {
+            if( globally_unique &&
+                ( spec_ctx != nullptr ? spec_ctx->contains_unique_special( id ) :
+                  omb->contains_unique_special( id ) ) ) {
                 iter = enabled_specials.erase( iter );
                 continue;
             }
 
             unique_special_deck_state &deck =
+                spec_ctx != nullptr ?
+                spec_ctx->get_deck_state( id, occ_min, occ_max ) :
                 omb->get_deck_state( id, occ_min, occ_max );
 
             if( deck.to_place <= 0 ) {
@@ -313,55 +327,64 @@ bool overmap::place_special_attempt(
 
     std::shuffle( enabled_specials.begin(), enabled_specials.end(),
                   ccb::sim::random::engine( world() ) );
-    std::set<int> priorities;
-    for( const overmap_special_placement &os : enabled_specials ) {
-        priorities.emplace( os.special_details->get_priority() );
-    }
-    for( auto pri_iter = priorities.rbegin(); pri_iter != priorities.rend(); ++pri_iter ) {
-        for( auto iter = enabled_specials.begin(); iter != enabled_specials.end(); ++iter ) {
-            const overmap_special &special = *iter->special_details;
-            if( *pri_iter != special.get_priority() ) {
-                continue;
-            }
-            const overmap_special_placement_constraints &constraints = special.get_constraints();
-            // Deck-draw losers are kept in the batch for chain-spawned descendants
-            // but must not be placed on this overmap.
-            if( iter->instances_placed >= constraints.occurrences.max ) {
-                continue;
-            }
-            // If we haven't finished placing minimum instances of all specials,
-            // skip specials that are at their minimum count already.
-            if( !place_optional && iter->instances_placed >= constraints.occurrences.min ) {
-                continue;
-            }
-            // City check is the fastest => it goes first.
-            if( allows_atlas_military_base( world(), special ) ?
-                approx_distance_to_city( p, 5 ).has_value() :
-                !special.can_belong_to_city( p, nearest_city, *this ) ) {
-                continue;
-            }
-            // See if we can actually place the special there.
-            const om_direction::type rotation = random_special_rotation( special, p, must_be_unexplored );
-            if( rotation == om_direction::type::invalid ) {
-                continue;
-            }
-
-            place_special( special, p, rotation, nearest_city, false, must_be_unexplored );
-
-            // Only this call site participates in deck accounting.
-            if( ( special.has_flag( "OVERMAP_UNIQUE" ) || special.has_flag( "GLOBALLY_UNIQUE" ) ) &&
-                !allows_atlas_military_base( world(), special ) ) {
-                if( world() != nullptr && world()->overmaps() != nullptr ) {
-                    world()->overmaps()->consume_deck_placement( special.id );
-                }
-            }
-
-            if( ++iter->instances_placed >= constraints.occurrences.max ) {
-                enabled_specials.erase( iter );
-            }
-
-            return true;
+    struct candidate_order {
+        int priority;
+        std::vector<overmap_special_placement>::iterator iter;
+    };
+    std::vector<candidate_order> candidates;
+    for( auto it = enabled_specials.begin(); it != enabled_specials.end(); ++it ) {
+        const overmap_special_placement &os = *it;
+        const overmap_special &special = *os.special_details;
+        const overmap_special_placement_constraints &constraints = special.get_constraints();
+        // Deck-draw losers are kept in the batch for chain-spawned descendants
+        // but must not be placed on this overmap.
+        if( os.instances_placed >= constraints.occurrences.max ) {
+            continue;
         }
+        // If we haven't finished placing minimum instances of all specials,
+        // skip specials that are at their minimum count already.
+        if( !place_optional && os.instances_placed >= constraints.occurrences.min ) {
+            continue;
+        }
+        // City check is the fastest => it goes first.
+        if( allows_atlas_military_base( world(), special ) ?
+            approx_distance_to_city( p, 5 ).has_value() :
+            !special.can_belong_to_city( p, nearest_city, *this ) ) {
+            continue;
+        }
+        candidates.push_back( candidate_order{ special.get_priority(), it } );
+    }
+    std::stable_sort( candidates.begin(), candidates.end(),
+    []( const candidate_order & lhs, const candidate_order & rhs ) {
+        return lhs.priority > rhs.priority;
+    } );
+    for( const candidate_order &entry : candidates ) {
+        std::vector<overmap_special_placement>::iterator iter = entry.iter;
+        const overmap_special &special = *iter->special_details;
+        const overmap_special_placement_constraints &constraints = special.get_constraints();
+        // See if we can actually place the special there.
+        const om_direction::type rotation = random_special_rotation( special, p, must_be_unexplored );
+        if( rotation == om_direction::type::invalid ) {
+            continue;
+        }
+
+        place_special( special, p, rotation, nearest_city, false, must_be_unexplored );
+
+        // Only this call site participates in deck accounting.
+        if( ( special.has_flag( "OVERMAP_UNIQUE" ) || special.has_flag( "GLOBALLY_UNIQUE" ) ) &&
+            !allows_atlas_military_base( world(), special ) ) {
+            if( spec_ctx_ != nullptr ) {
+                spec_ctx_->consume_deck_placement( special.id );
+            } else if( world() != nullptr && world()->overmaps() != nullptr ) {
+                world()->overmaps()->consume_deck_placement( special.id );
+            }
+        }
+
+        if( ++iter->instances_placed >= constraints.occurrences.max ) {
+            enabled_specials.erase( iter );
+        }
+
+        return true;
     }
 
     return false;

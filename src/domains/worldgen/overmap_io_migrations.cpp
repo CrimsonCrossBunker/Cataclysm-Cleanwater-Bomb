@@ -1,5 +1,7 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "domains/game/init.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/worldgen/overmap_speculative_prefetch.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/world/world_runtime.h"
 
@@ -14,15 +16,11 @@ struct overmap_migration_catalog_state {
 };
 } // namespace ccb::domains::registries
 
-void overmap::populate( overmap_special_batch &enabled_specials )
+void overmap::filter_specials_by_region( overmap_special_batch &enabled_specials ) const
 {
-
     const region_settings_feature_flag &overmap_feature_flag = settings->overmap_feature_flag;
     const bool should_blacklist = !overmap_feature_flag.blacklist.empty();
     const bool should_whitelist = !overmap_feature_flag.whitelist.empty();
-
-    // If this region's settings has blacklisted or whitelisted overmap feature flags, let's
-    // filter our default batch.
 
     // Remove any items that have a flag that is present in the blacklist.
     if( should_blacklist ) {
@@ -47,6 +45,11 @@ void overmap::populate( overmap_special_batch &enabled_specials )
             }
         }
     }
+}
+
+void overmap::populate( overmap_special_batch &enabled_specials )
+{
+    filter_specials_by_region( enabled_specials );
     try {
         open( enabled_specials );
     } catch( const std::exception &err ) {
@@ -59,6 +62,24 @@ void overmap::populate()
     overmap_special_batch enabled_specials = overmap_specials::get_default_batch( loc,
             settings->get_settings_city().city_size );
     populate( enabled_specials );
+}
+
+void overmap::generate_speculative( overmap_speculative_ctx &ctx )
+{
+    overmap_special_batch enabled_specials = overmap_specials::get_default_batch( loc,
+            settings->get_settings_city().city_size );
+    filter_specials_by_region( enabled_specials );
+    overmap_speculative_ctx *const prev_ctx = spec_ctx_;
+    spec_ctx_ = &ctx;
+    on_out_of_scope reset_ctx( [this, prev_ctx]() {
+        spec_ctx_ = prev_ctx;
+    } );
+    std::vector<const overmap *> empty_neighbors( four_adjacent_offsets.size(), nullptr );
+    try {
+        generate( empty_neighbors, enabled_specials );
+    } catch( const std::exception & ) {
+        ctx.aborted = true;
+    }
 }
 
 namespace
