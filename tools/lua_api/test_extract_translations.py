@@ -282,6 +282,36 @@ ccb.content.text("A description.")
             )
             self.assertEqual(self.source.read_bytes(), source_bytes)
 
+    @unittest.skipUnless(
+        shutil.which("xgettext"), "GNU xgettext is not installed"
+    )
+    def test_short_aliases_extract_text_plural_and_format_flags(self):
+        self.source.write_text(
+            """
+local ccb = require("ccb")
+local content = ccb.content
+local services = ccb.services
+local w = content.text("Cloudy")
+local wc = content.text("Sunny", "weather")
+local p = content.plural_text("coin", "coins")
+local s = string.format(services.translate("%d hit"), 1)
+local sp = string.format(
+    services.translate_plural("%d arrow", "%d arrows", 2, "ammo"), 2
+)
+""",
+            encoding="utf-8",
+        )
+        output = extract([self.source])
+        self.assertIn('msgid "Cloudy"', output)
+        self.assertIn('msgctxt "weather"\nmsgid "Sunny"', output)
+        self.assertIn('msgid "coin"\nmsgid_plural "coins"', output)
+        self.assertIn('#, lua-format\nmsgid "%d hit"', output)
+        self.assertIn(
+            '#, lua-format\nmsgctxt "ammo"\n'
+            'msgid "%d arrow"\nmsgid_plural "%d arrows"',
+            output,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

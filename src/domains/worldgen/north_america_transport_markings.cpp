@@ -29,7 +29,7 @@ static const ter_str_id ter_t_pavement_hw_air( "t_pavement_hw_air" );
 static const ter_str_id ter_t_pavement_y( "t_pavement_y" );
 static const ter_str_id ter_t_pavement_y_hw_air( "t_pavement_y_hw_air" );
 static const furn_str_id furn_f_traffic_light( "f_traffic_light" );
-static const furn_str_id furn_f_stop_sign( "f_stop_sign" );
+static const furn_str_id furn_f_sign_stop( "f_sign_stop" );
 static const furn_str_id furn_f_street_light( "f_street_light" );
 static const oter_type_str_id oter_type_road( "road" );
 static const oter_type_str_id oter_type_atlas_service_lane( "atlas_service_lane" );
@@ -58,13 +58,25 @@ std::size_t without_service_lane_links( overmapbuffer &omb, const tripoint_abs_o
 
 namespace
 {
-bool lane_meets_flank( const mapgendata &dat, const oter_id &road, point_abs_omt pos,
-                       om_direction::type direction )
+bool road_accepts_service_lane( const mapgendata &dat, const oter_id &road, point_abs_omt pos,
+                                om_direction::type direction )
 {
-    const bool north_south_road = static_cast<int>( direction ) % 2 != 0;
-    if( road != avenue_flank( north_south_road ) &&
-        road != wide_highway_flank( north_south_road ) ) {
-        return false;
+    if( road->get_type_id() == oter_type_road ) {
+        const std::size_t links = road->get_line();
+        if( om_lines::has_segment( links, direction ) ) {
+            return true;
+        }
+        // A through street can accept a lane across its curb without a road branch.
+        if( !om_lines::has_segment( links, om_direction::turn_left( direction ) ) ||
+            !om_lines::has_segment( links, om_direction::turn_right( direction ) ) ) {
+            return false;
+        }
+    } else {
+        const bool north_south_road = static_cast<int>( direction ) % 2 != 0;
+        if( road != avenue_flank( north_south_road ) &&
+            road != wide_highway_flank( north_south_road ) ) {
+            return false;
+        }
     }
     const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
     const bool city_streets = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
@@ -83,8 +95,7 @@ std::size_t service_lane_links( const mapgendata &dat )
     std::size_t lanes = 0;
     for( const om_direction::type dir : om_direction::all ) {
         if( is_service_lane_link( road_neighbor( dat, dir ), dir ) &&
-            ( street ? om_lines::has_segment( road->get_line(), dir ) :
-              lane_meets_flank( dat, road, dat.pos().xy(), dir ) ) ) {
+            road_accepts_service_lane( dat, road, dat.pos().xy(), dir ) ) {
             lanes = om_lines::set_segment( lanes, dir );
         }
     }
@@ -112,11 +123,10 @@ bool service_lane_continues( const mapgendata &dat, om_direction::type dir )
 {
     const oter_id &next = road_neighbor( dat, dir );
     if( next->get_type_id() == oter_type_atlas_service_lane ) {
-        return is_service_lane_link( next, dir );
+        return true;
     }
-    return ( next->get_type_id() == oter_type_road &&
-             om_lines::has_segment( next->get_line(), om_direction::opposite( dir ) ) ) ||
-           lane_meets_flank( dat, next, dat.pos().xy() + om_direction::displace( dir ).raw(), dir );
+    return road_accepts_service_lane( dat, next, dat.pos().xy() + om_direction::displace( dir ).raw(),
+                                     om_direction::opposite( dir ) );
 }
 
 void paint_lane_verges( mapgendata &dat )
@@ -158,6 +168,24 @@ void paint_lane_verges( mapgendata &dat )
     }
 }
 
+void paint_lane_side_connections( mapgendata &dat )
+{
+    const oter_id &lane = dat.terrain_type();
+    constexpr int pavement_start = SEEX - service_lane_half_width;
+    constexpr int pavement_end = SEEX + service_lane_half_width;
+    for( const om_direction::type dir : om_direction::all ) {
+        if( is_service_lane_link( lane, dir ) || !is_service_lane_link( road_neighbor( dat, dir ), dir ) ) {
+            continue;
+        }
+        const point outward = om_direction::displace( dir ).raw();
+        for( int across = pavement_start; across < pavement_end; ++across ) {
+            for( int depth = 0; depth < pavement_start; ++depth ) {
+                dat.m.ter_set( service_lane_mouth_cell( outward, across, depth ), ter_t_pavement.id() );
+            }
+        }
+    }
+}
+
 int service_lane_approach_depth( const mapgendata &dat, point outward, int across, bool sidewalk )
 {
     for( int depth = 0; depth < road_span / 2; ++depth ) {
@@ -168,7 +196,10 @@ int service_lane_approach_depth( const mapgendata &dat, point outward, int acros
         if( ground == ter_t_sidewalk && sidewalk ) {
             return depth;
         }
-        if( ground != ter_t_sidewalk && !ground->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
+        const bool planted_curb = !sidewalk && ( ground->has_flag( ter_furn_flag::TFLAG_TREE ) ||
+                                  ground->has_flag( ter_furn_flag::TFLAG_SHRUB ) );
+        if( ground != ter_t_sidewalk && !planted_curb &&
+            !ground->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
             break;
         }
     }
@@ -220,6 +251,7 @@ void paint_service_lane_edges( mapgendata &dat )
 {
     if( dat.terrain_type()->get_type_id() == oter_type_atlas_service_lane ) {
         paint_lane_verges( dat );
+        paint_lane_side_connections( dat );
     }
 }
 
@@ -406,7 +438,7 @@ void filter_local_road_controls( mapgendata &dat, std::size_t lane_links )
         for( int x = 0; x < road_span; ++x ) {
             const point_bub_ms pos( x, y );
             const furn_id furniture = dat.m.furn( pos );
-            if( furniture == furn_f_traffic_light || ( replace_stop_signs && furniture == furn_f_stop_sign ) ) {
+            if( furniture == furn_f_traffic_light || ( replace_stop_signs && furniture == furn_f_sign_stop ) ) {
                 dat.m.furn_set( pos, furn_str_id::NULL_ID().id() );
             }
             if( dat.m.ter( pos ) == ter_t_zebra ) {
@@ -426,7 +458,7 @@ static void paint_junction_cell( map &here, point_bub_ms pos, crosswalk_tile mar
         if( ground == ter_t_sidewalk &&
             ( !here.has_furn( pos ) || here.furn( pos ) == furn_f_street_light ) ) {
             here.furn_set( pos, mark == crosswalk_tile::signal ? furn_f_traffic_light.id() :
-                           furn_f_stop_sign.id() );
+                           furn_f_sign_stop.id() );
         }
     } else if( is_paved_surface( ground ) ) {
         ter_id marked_ground = ter_t_pavement.id();

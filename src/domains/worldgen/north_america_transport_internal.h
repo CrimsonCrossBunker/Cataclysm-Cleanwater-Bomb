@@ -362,7 +362,11 @@ void paint_service_lane_edges( mapgendata &dat );
 point boundary_local( point outward, int across, int depth );
 bool is_paved_surface( ter_id ground );
 void connect_service_lane_walkways( mapgendata &dat );
+bool is_rural_driveway_lot( const oter_id &omt );
+bool is_pure_lot_fallback( const oter_id &omt );
 int driveway_road_probe_depth( const oter_id &terrain );
+bool driveway_matches_lot_frontage( const oter_id &road, const oter_id &lot,
+                                    om_direction::type toward_road );
 void visit_mapped_narrow_routes( point_abs_omt origin, int width, int height,
                                  const std::function<void( const wide_route & )> &visit );
 void visit_wide_routes( const ccb::sim::WorldRuntime *world, point_abs_omt origin, int width,

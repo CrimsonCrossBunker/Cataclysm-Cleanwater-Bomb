@@ -7,6 +7,8 @@ jobs:
   formatter:
     name: Build json formatter
     runs-on: ubuntu-latest
+    outputs:
+      tools-hash: ${{ steps.tools-hash.outputs.hash }}
     steps:
       - name: Checkout local repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,7 +24,15 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Cache json_formatter binary
+        id: formatter-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/format/json_formatter.cgi
+          key: json-formatter-v1-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'CMakeModules/**', 'src/CMakeLists.txt', 'tools/format/**', 'src/domains/systems/json*', 'src/domains/systems/wcwidth*') }}
+
       - name: Build json formatter
+        if: steps.formatter-cache.outputs.cache-hit != 'true'
         run: |
           cmake -S . -B build-fmt -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DTILES=OFF -DSOUND=OFF -DTESTS=OFF -DCATA_STANDALONE_TESTS=OFF \
@@ -31,7 +41,15 @@ jobs:
           cp build-fmt/tools/format/json_formatter tools/format/json_formatter.cgi
 
       - name: Package tileset build tools
-        run: tar -czf tileset-build-tools.tar.gz tools/format tools/gfx_tools
+        run: |
+          chmod +x tools/format/json_formatter.cgi
+          tar -czf tileset-build-tools.tar.gz tools/format tools/gfx_tools
+
+      - name: Compute tileset tools hash
+        id: tools-hash
+        run: |
+          fmt_sha="$(sha256sum tools/format/json_formatter.cgi | awk '{print $1}')"
+          echo "hash=${fmt_sha}-${{ hashFiles('tools/format/**', 'tools/gfx_tools/**') }}" >> "$GITHUB_OUTPUT"
 
       - name: Upload tileset build tools
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -139,19 +157,52 @@ jobs:
     name: Compose tileset
     runs-on: ubuntu-latest
     steps:
+      - name: Resolve upstream tileset revision
+        id: upstream-rev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TILESET_REPOSITORY: ${{ matrix.tileset_repo }}
+          TILESET_REF: ${{ matrix.tileset_ref || 'master' }}
+          RELEASE_DOWNLOAD: ${{ matrix.release_download == true }}
+          TILESET_CONFIG: ${{ matrix.tileset_repo }}|${{ matrix.tileset_dir }}|${{ matrix.compose_args }}|${{ matrix.precomposed }}|${{ matrix.release_asset }}|${{ matrix.release_subdir }}
+        run: |
+          set -euo pipefail
+          if [ "$RELEASE_DOWNLOAD" = "true" ]; then
+            REV="$(gh release list -R "$TILESET_REPOSITORY" --limit 1 --json tagName -q '.[0].tagName')"
+          elif [[ "$TILESET_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            REV="$TILESET_REF"
+          else
+            REV="$(git ls-remote "https://github.com/${TILESET_REPOSITORY}.git" \
+              "refs/heads/${TILESET_REF}" "refs/tags/${TILESET_REF}^{}" "refs/tags/${TILESET_REF}" \
+              | awk 'NF { if ($2 ~ /\^\{\}$/) { sha=$1; found=1 } else if (!found && !sha) { sha=$1 } } END { print sha }')"
+          fi
+          test -n "$REV"
+          config_hash="$(printf '%s' "$TILESET_CONFIG" | sha256sum | awk '{print substr($1, 1, 16)}')"
+          echo "rev=$REV" >> "$GITHUB_OUTPUT"
+          echo "config-hash=$config_hash" >> "$GITHUB_OUTPUT"
+
+      - name: Cache composed tileset
+        id: tileset-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/gfx/${{ matrix.name }}
+          key: tileset-v1-${{ matrix.name }}-${{ steps.upstream-rev.outputs.rev }}-${{ steps.upstream-rev.outputs.config-hash }}-${{ matrix.precomposed == true && 'precomposed' || needs.formatter.outputs.tools-hash }}
+
       - name: Download tileset build tools
+        if: matrix.precomposed != true && steps.tileset-cache.outputs.cache-hit != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ccb-tileset-build-tools
 
       - name: Extract tileset build tools
+        if: matrix.precomposed != true && steps.tileset-cache.outputs.cache-hit != 'true'
         run: |
           tar -xzf tileset-build-tools.tar.gz
           test -f tools/gfx_tools/compose.py
           test -x tools/format/json_formatter.cgi
 
       - name: Install dependencies
-        if: matrix.precomposed != true
+        if: matrix.precomposed != true && steps.tileset-cache.outputs.cache-hit != 'true'
         timeout-minutes: 10
         shell: bash
         run: |
@@ -162,31 +213,31 @@ jobs:
           sudo apt-get "${apt_options[@]}" update --error-on=any
           sudo apt-get "${apt_options[@]}" install -y python3 python3-pip libvips42
       - name: Install and verify pyvips
-        if: matrix.precomposed != true
+        if: matrix.precomposed != true && steps.tileset-cache.outputs.cache-hit != 'true'
         run: |
           python3 -m pip install pyvips
           python3 -c 'import pyvips; print(pyvips.version(0))'
 
       - name: Clone tileset repo
-        if: matrix.precomposed != true
+        if: matrix.precomposed != true && steps.tileset-cache.outputs.cache-hit != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ matrix.tileset_repo }}
-          ref: ${{ matrix.tileset_ref || 'master' }}
+          ref: ${{ steps.upstream-rev.outputs.rev }}
           path: build-tilesets
           sparse-checkout: ${{matrix.tileset_src_checkout}}
           fetch-depth: 1
           persist-credentials: false
 
       - name: Download ${{ matrix.name }} from latest release
-        if: matrix.release_download == true
+        if: matrix.release_download == true && steps.tileset-cache.outputs.cache-hit != 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
           TILESET_REPOSITORY: ${{ matrix.tileset_repo }}
+          TAG: ${{ steps.upstream-rev.outputs.rev }}
           ASSET_NAME: ${{ matrix.release_asset }}
           SUBDIR: ${{ matrix.release_subdir }}
         run: |
-          TAG=$(gh release list -R "$TILESET_REPOSITORY" --limit 1 --json tagName -q '.[0].tagName')
+          TAG="${TAG:-$(gh release list -R "$TILESET_REPOSITORY" --limit 1 --json tagName -q '.[0].tagName')}"
           test -n "$TAG"
           test -n "$ASSET_NAME"
           echo "Downloading release $TAG from $TILESET_REPOSITORY"
@@ -203,17 +254,17 @@ jobs:
           cp -r "$SUBDIR"/* precomposed-tileset/
 
       - name: Clone precomposed tileset repo
-        if: matrix.precomposed == true && matrix.release_download != true
+        if: matrix.precomposed == true && matrix.release_download != true && steps.tileset-cache.outputs.cache-hit != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ matrix.tileset_repo }}
-          ref: ${{ matrix.tileset_ref || 'master' }}
+          ref: ${{ steps.upstream-rev.outputs.rev }}
           path: precomposed-tileset
           fetch-depth: 1
           persist-credentials: false
 
       - name: Build ${{ matrix.name }}
-        if: matrix.precomposed != true
+        if: matrix.precomposed != true && steps.tileset-cache.outputs.cache-hit != 'true'
         run: |
           export SOURCE="${{github.workspace}}/build-tilesets/${{ matrix.tileset_dir }}"
           export DEST="${{github.workspace}}/gfx/${{ matrix.name }}"
@@ -224,7 +275,7 @@ jobs:
           [ -f "$SOURCE/layering.json" ] && mv -v "$SOURCE/layering.json" "$DEST/" || echo "No layering.json for ${{ matrix.name }}"
 
       - name: Copy precomposed ${{ matrix.name }}
-        if: matrix.precomposed == true
+        if: matrix.precomposed == true && steps.tileset-cache.outputs.cache-hit != 'true'
         run: |
           export SOURCE="${{github.workspace}}/precomposed-tileset/${{ matrix.tileset_dir }}"
           export DEST="${{github.workspace}}/gfx/${{ matrix.name }}"

@@ -14,13 +14,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
-#include <exception>
-#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
 #include <unordered_map>
-#include <vector>
 
 #include "domains/game/action.h"
 #include "activities/activity_type.h"
@@ -38,7 +35,6 @@
 #include "domains/systems/event_bus.h"
 #include "domains/combat/explosion.h"
 #include "domains/map/field.h"
-#include "domains/systems/filesystem.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/game_io_internal.h"
@@ -59,7 +55,6 @@
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
-#include "domains/systems/path_info.h"
 #include "activities/player_activity.h"
 #include "domains/systems/profiling.h"
 #include "domains/systems/rng.h"
@@ -155,69 +150,6 @@ void autosave_on_schedule_or_pressure( ccb::sim::WorldRuntime &wr,
     }
     if( wr.submaps()->submap_count() > 2 * resident_capacity ) {
         ccb::domains::game::autosave( wr );
-    }
-}
-
-bool ensure_world_metadata_before_trim( ccb::sim::WorldRuntime &wr )
-{
-    if( wr.transient_state().save_loading_failed ) {
-        return false;
-    }
-    if( wr.current_world() == nullptr ) {
-        return true;
-    }
-    const cata_path worldpath = PATH_INFO::world_base_save_path( &wr );
-    const cata_path dimpath = PATH_INFO::current_dimension_save_path( &wr );
-    if( !file_exist( worldpath / SAVE_MASTER ) &&
-        ( !assure_dir_exist( worldpath ) ||
-          !ccb::domains::game::save_factions_missions_npcs( wr ) ) ) {
-        return false;
-    }
-    if( !file_exist( dimpath / SAVE_DIMENSION_DATA ) &&
-        ( !assure_dir_exist( dimpath ) ||
-          !ccb::domains::game::save_dimension_data( wr ) ) ) {
-        return false;
-    }
-    return true;
-}
-
-void reclaim_nonresident_submaps( ccb::sim::WorldRuntime &wr,
-                                  const ccb::sim::session::IMpSessionHooks *hooks, map &m )
-{
-    if( wr.submaps() == nullptr ) {
-        return;
-    }
-    auto &retry_after = wr.map_cache_trim_retry_after();
-    const auto now = std::chrono::steady_clock::now();
-    if( now < retry_after ) {
-        return;
-    }
-    std::vector<std::reference_wrapper<const map>> resident;
-    std::size_t resident_capacity = 0;
-    const auto collect_resident = [&]( const map & terrain ) {
-        resident.emplace_back( terrain );
-        const std::size_t width = terrain.getmapsize() + 4;
-        resident_capacity += width * width * OVERMAP_LAYERS;
-    };
-    if( hooks != nullptr && hooks->has_regions( wr ) ) {
-        hooks->visit_resident_maps( wr, m, collect_resident );
-    } else {
-        collect_resident( m );
-    }
-    if( wr.submaps()->submap_count() <= resident_capacity + 512 ) {
-        return;
-    }
-    if( !ensure_world_metadata_before_trim( wr ) ) {
-        retry_after = now + std::chrono::seconds( 30 );
-        return;
-    }
-    try {
-        if( wr.submaps()->trim( resident ) == 0 ) {
-            retry_after = now + std::chrono::seconds( 1 );
-        }
-    } catch( const std::exception &err ) {
-        DebugLog( D_WARNING, D_GAME ) << "Map cache eviction deferred: " << err.what();
-        retry_after = now + std::chrono::seconds( 30 );
     }
 }
 
@@ -360,7 +292,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = std::strtod( raw, &end );
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -505,10 +438,10 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     ccb::sim::scripting::IDomainScriptPort &script_port =
         ccb::sim::scripting::active_domain_script_port( &wr );
     const double on_turn_ms = script_port.is_enabled()
-                              ? timed_phase_ms( slow_ms, [&]() {
+    ? timed_phase_ms( slow_ms, [&]() {
         script_port.on_turn();
     } )
-                              : 0.0;
+        : 0.0;
     if( sw.swapping_dimensions ) {
         sw.swapping_dimensions = false;
     }
@@ -546,18 +479,10 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     const double autosave_ms = ( !is_client &&
                                  options_manager::get_option<bool>( wr.options(), "AUTOSAVE" ) &&
                                  !sw.u.is_dead_state() )
-                               ? timed_phase_ms( slow_ms, [&]() {
+    ? timed_phase_ms( slow_ms, [&]() {
         autosave_on_schedule_or_pressure( wr, hooks, m );
     } )
-                               : 0.0;
-    double reclaim_ms = 0.0;
-    if( !is_client && !sw.u.is_dead_state() ) {
-        const auto reclaim_t0 = std::chrono::steady_clock::now();
-        reclaim_nonresident_submaps( wr, hooks, m );
-        reclaim_ms = std::chrono::duration<double, std::milli>(
-                         std::chrono::steady_clock::now() - reclaim_t0 ).count();
-        wr.transient_state().turn_save_io_ms += reclaim_ms;
-    }
+        : 0.0;
     const weather_type_id prev_weather = weather.weather_id;
     const float prev_surface_light = sw.latest_lightlevels[0];
     weather.update_weather();
@@ -566,7 +491,7 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     const time_point now = calendar::now( wr );
     const auto surface_light_bucket = []( const float v ) -> int {
         return v >= 20.0f ? static_cast<int>( std::floor( v * 2.0f ) )
-               : static_cast<int>( std::floor( v * 10.0f ) );
+        : static_cast<int>( std::floor( v * 10.0f ) );
     };
     const bool natural_light_changed =
         prev_surface_light <= std::numeric_limits<float>::lowest() ||
@@ -605,8 +530,7 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
                     << "slow turn_prefix: total_ms=" << total_ms
                     << " on_turn_ms=" << on_turn_ms
                     << " autosave_ms=" << autosave_ms
-                    << " reclaim_ms=" << reclaim_ms
-                    << " other_ms=" << ( total_ms - on_turn_ms - autosave_ms - reclaim_ms );
+                    << " other_ms=" << ( total_ms - on_turn_ms - autosave_ms );
         }
     }
 }

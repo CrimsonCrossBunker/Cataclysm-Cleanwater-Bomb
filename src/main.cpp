@@ -190,7 +190,7 @@ namespace
 [[noreturn]] void close_game( int exit_status )
 {
 #if !defined(_WIN32)
-    std::signal( SIGINT, SIG_DFL );
+    ( void )std::signal( SIGINT, SIG_DFL );
 #endif
     if( g ) {
         cata_mp::mp_on_world_exit();
@@ -692,7 +692,7 @@ void append_second_pass_mp_arguments( cli_opts &result, std::vector<arg_handler>
                 [&result]( int, const char **params ) -> int {
                     const char *const end = params[0] + std::strlen( params[0] );
                     int players = 0;
-                    const auto parsed = std::from_chars( params[0], end, players );
+                    const std::from_chars_result parsed = std::from_chars( params[0], end, players );
                     if( parsed.ec != std::errc() || parsed.ptr != end ||
                         !cata_mp::valid_room_size( players ) )
                     {
@@ -1084,9 +1084,9 @@ void install_signal_handlers()
     sigIntHandler.sa_handler = exit_handler;
     sigemptyset( &sigIntHandler.sa_mask );
     sigIntHandler.sa_flags = 0;
-    sigaction( SIGINT, &sigIntHandler, nullptr );
-    std::atexit( []() {
-        std::signal( SIGINT, SIG_DFL );
+    ( void )sigaction( SIGINT, &sigIntHandler, nullptr );
+    ( void )std::atexit( []() {
+        ( void )std::signal( SIGINT, SIG_DFL );
     } );
 #endif
 }
@@ -1137,7 +1137,7 @@ void run_replay_turns( replay_run_result &result )
     result.turn_wall_ns.reserve( std::min<std::size_t>( input_replay::total_events(), 4096 ) );
     result.turn_positions.reserve( result.turn_wall_ns.capacity() );
     while( true ) {
-        const auto started = std::chrono::steady_clock::now();
+        const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
         const bool ended = g->do_turn();
         const long long elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
                                       std::chrono::steady_clock::now() - started ).count();
@@ -1282,7 +1282,7 @@ int APIENTRY WinMain( _In_ HINSTANCE /* hInstance */, _In_opt_ HINSTANCE /* hPre
     int argc = __argc;
     char **argv = __argv;
 #elif defined(__ANDROID__)
-extern "C" int SDL_main( int argc, char **argv ) {
+extern "C" SDL_DECLSPEC int SDL_main( int argc, char **argv ) {
 #else
 int main( int argc, const char *argv[] )
 {
@@ -1296,9 +1296,9 @@ int main( int argc, const char *argv[] )
 #endif
 
     on_out_of_scope json_member_reporting_guard{ [] {
-            // Disable reporting unvisited members if stack unwinding leaves main early.
-            Json::globally_report_unvisited_members( false );
-        } };
+        // Disable reporting unvisited members if stack unwinding leaves main early.
+        Json::globally_report_unvisited_members( false );
+    } };
 
     initialize_platform_output();
     initialize_default_paths();
@@ -1369,8 +1369,10 @@ int main( int argc, const char *argv[] )
     if( !cli.replay_report.empty() ) {
         std::error_code report_error;
         std::error_code input_error;
-        const auto report_path = std::filesystem::weakly_canonical( cli.replay_report, report_error );
-        const auto input_path = std::filesystem::weakly_canonical( cli.replay_play, input_error );
+        const std::filesystem::path report_path = std::filesystem::weakly_canonical(
+                std::filesystem::u8path( cli.replay_report ), report_error );
+        const std::filesystem::path input_path = std::filesystem::weakly_canonical(
+                std::filesystem::u8path( cli.replay_play ), input_error );
         if( report_error || input_error || report_path == input_path ) {
             std::cerr << "Replay report must not overwrite the recording\n";
             close_game( EXIT_FAILURE );
@@ -1429,7 +1431,7 @@ int main( int argc, const char *argv[] )
     world_generator = std::make_unique<worldfactory>();
     world_generator->bind_options( &get_options() );
     std::unique_ptr<game> initial_game = std::make_unique<game>( &MAPBUFFER, &overmap_buffer,
-                                         world_generator.get(), &get_zone_manager(), &get_options() );
+        world_generator.get(), &get_zone_manager(), &get_options() );
     bind_legacy_world_clock( initial_game->runtime() );
     g = std::move( initial_game );
 

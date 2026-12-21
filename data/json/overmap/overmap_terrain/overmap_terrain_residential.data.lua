@@ -73,6 +73,7 @@ ccb.content.define_overmap_terrain {
         "house_w_5", "house_w_6", "house_w_6_2ndfloor", "house_wooded", "rural_house1", "rural_house2",
     },
     copy_from = "generic_city_house",
+    land_use_code = "residential_low",
 }
 
 ccb.content.define_overmap_terrain {

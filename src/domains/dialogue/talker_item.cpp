@@ -30,12 +30,14 @@ ccb::sim::WorldRuntime *talker_item_const::world() const noexcept
 
 std::string talker_item_const::disp_name() const
 {
-    return me_it_const->get_item()->display_name();
+    const item *it = me_it_const != nullptr ? me_it_const->get_item() : nullptr;
+    return it != nullptr ? it->display_name() : std::string();
 }
 
 std::string talker_item_const::get_name() const
 {
-    return me_it_const->get_item()->type_name();
+    const item *it = me_it_const != nullptr ? me_it_const->get_item() : nullptr;
+    return it != nullptr ? it->type_name() : std::string();
 }
 
 int talker_item_const::posx( const map &here ) const
@@ -117,14 +119,15 @@ units::energy talker_item_const::power_cur() const
 
 units::energy talker_item_const::power_max() const
 {
-    return 1_mJ * ccb::domains::items::ammo_capacity( *( me_it_const->get_item() ), ammo_battery, false,
-           world() );
+    return 1_mJ * ccb::domains::items::ammo_capacity( *me_it_const->get_item(), ammo_battery, false,
+            world() );
 }
 
 int talker_item_const::get_artifact_resonance() const
 {
     int ret = 0;
-    for( enchant_cache &this_ench : ccb::domains::items::get_proc_enchantments( *(me_it_const->get_item()) ) ) {
+    for( enchant_cache &this_ench : ccb::domains::items::get_proc_enchantments(
+             *me_it_const->get_item() ) ) {
         ret += this_ench.get_value_add( enchant_vals::mod::ARTIFACT_RESONANCE );
     }
     return ret;
@@ -137,7 +140,7 @@ int talker_item_const::get_count() const
 
 int talker_item_const::coverage_at( bodypart_id &id ) const
 {
-    return ccb::domains::items::get_coverage( *(me_it_const->get_item()),  id );
+    return ccb::domains::items::get_coverage( *me_it_const->get_item(),  id );
 }
 
 int talker_item_const::encumbrance_at( bodypart_id &id ) const
@@ -146,7 +149,7 @@ int talker_item_const::encumbrance_at( bodypart_id &id ) const
     if( wr == nullptr || wr->primary_character() == nullptr ) {
         return 0;
     }
-    return ccb::domains::items::get_encumber( *( me_it_const->get_item() ), wr->player(), id );
+    return ccb::domains::items::get_encumber( *me_it_const->get_item(), wr->player(), id );
 }
 
 int talker_item_const::get_volume() const
@@ -179,7 +182,7 @@ void talker_item::remove_value( const std::string &var_name )
 void talker_item::set_power_cur( units::energy value )
 {
     me_it->get_item()->ammo_set( itype_battery, clamp( static_cast<int>( value.value() ), 0,
-                                 ccb::domains::items::ammo_capacity( *( me_it->get_item() ), ammo_battery, false,
+                                 ccb::domains::items::ammo_capacity( *me_it->get_item(), ammo_battery, false,
                                          world() ) ) );
 }
 
@@ -200,21 +203,21 @@ void talker_item::die( map * )
 
 void talker_item::set_fault( const fault_id &fault_id, bool force, const Character *holder )
 {
-    ccb::domains::items::set_fault( *(me_it->get_item()),  fault_id, force, holder );
+    ccb::domains::items::set_fault( *me_it->get_item(),  fault_id, force, holder );
 }
 
 void talker_item::set_random_fault_of_type( const std::string &fault_type, bool force,
         const Character *holder )
 {
-    ccb::domains::items::set_random_fault_of_type( *(me_it->get_item()),  fault_type, force, holder );
+    ccb::domains::items::set_random_fault_of_type( *me_it->get_item(),  fault_type, force, holder );
 }
 
 int talker_item_const::get_price() const
 {
-    return ccb::domains::items::price( *(me_it_const->get_item()),  false );
+    return ccb::domains::items::price( *me_it_const->get_item(),  false );
 }
 
 int talker_item_const::get_price_postapoc() const
 {
-    return ccb::domains::items::price( *(me_it_const->get_item()),  true );
+    return ccb::domains::items::price( *me_it_const->get_item(),  true );
 }

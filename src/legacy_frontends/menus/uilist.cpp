@@ -49,7 +49,7 @@ void uilist_impl::draw_controls()
     }
 #endif
     if( !parent.text.empty() ) {
-        cataimgui::draw_colored_text( parent.text );
+        cataimgui::draw_colored_text( parent.text, std::max( 0.0F, ImGui::GetContentRegionAvail().x ) );
         ImGui::Separator();
     }
 
@@ -79,7 +79,7 @@ void uilist_impl::draw_controls()
     ImVec2 menu_size = parent.calculated_menu_size;
     if( parent.force_desired_bounds && parent.desired_bounds.has_value() ) {
         menu_size = uilist_menu_size_for_available_region( ImGui::GetContentRegionAvail(),
-            parent.extra_space_left, parent.extra_space_right );
+                    parent.extra_space_left, parent.extra_space_right );
     }
 
     // An invisible table with three columns. Used to create a sidebar effect.
@@ -108,93 +108,7 @@ void uilist_impl::draw_controls()
                               ImGui::GetContentRegionAvail(), 0.0F, 0.0F ).y;
         }
 
-        float entry_height = ImGui::GetTextLineHeightWithSpacing();
-        ImGuiStyle &style = ImGui::GetStyle();
-        if( ImGui::BeginChild( "scroll", menu_size, ImGuiChildFlags_None,
-                               ImGuiWindowFlags_NoNavInputs ) ) {
-            if( ImGui::BeginTable( "menu items", 3, ImGuiTableFlags_SizingFixedFit ) ) {
-                ImGui::TableSetupColumn( "hotkey", ImGuiTableColumnFlags_WidthFixed,
-                                         parent.calculated_hotkey_width );
-                ImGui::TableSetupColumn( "primary", ImGuiTableColumnFlags_WidthFixed,
-                                         parent.calculated_label_width );
-                ImGui::TableSetupColumn( "secondary", ImGuiTableColumnFlags_WidthFixed,
-                                         parent.calculated_secondary_width );
-
-                ImGuiListClipper clipper;
-                clipper.Begin( parent.fentries.size(), entry_height );
-                clipper.IncludeItemsByIndex( parent.fselected, parent.fselected + 1 );
-                while( clipper.Step() ) {
-                    // It would be natural to make the entries into buttons, or
-                    // combos, or other pre-built ui elements. For now I am mostly
-                    // going to copy the style of the original textual ui elements.
-                    for( int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++ ) {
-                        auto entry = parent.entries[parent.fentries[i]];
-                        bool is_selected = i == parent.fselected;
-                        ImGui::PushID( i );
-                        ImGui::TableNextRow( ImGuiTableRowFlags_None, entry_height );
-                        ImGui::TableSetColumnIndex( 0 );
-
-                        if( is_selected && parent.need_to_scroll ) {
-                            // this is the selected row, and the user just changed the selection; scroll it into view
-                            ImGui::SetScrollHereY();
-                            parent.need_to_scroll = false;
-                        }
-                        ImGuiSelectableFlags flags = ImGuiSelectableFlags_SpanAllColumns |
-                                                     ImGuiSelectableFlags_AllowOverlap;
-                        if( !entry.enabled ) {
-                            flags |= ImGuiSelectableFlags_Disabled;
-                        }
-                        if( ImGui::Selectable( "##s", is_selected, flags ) ) {
-                            parent.fselected = i;
-                            parent.selected = parent.previewing = parent.fentries[ parent.fselected ];
-                            // We are going to return now that the user clicked on something, so scrolling seems
-                            // unnecessary. However, the debug spawn item function reuses the same menu to let the
-                            // user spawn multiple items and it’s weird if the correct item isn’t scrolled into view
-                            // the next time around.
-                            parent.need_to_scroll = true;
-                            is_selected = parent.clicked = true;
-                        }
-                        bool is_hovered = ImGui::IsItemHovered( ImGuiHoveredFlags_NoNavOverride );
-                        bool mouse_moved = ImGui::GetCurrentContext()->HoveredId !=
-                                           ImGui::GetCurrentContext()->HoveredIdPreviousFrame;
-                        if( is_hovered && mouse_moved ) {
-                            // this row is hovered and the hover state just changed, show context for it
-                            parent.previewing = parent.fentries[ i ];
-                        }
-
-                        // Force the spacing to be set to the padding value.
-                        ImGui::SameLine( 0, style.CellPadding.x );
-                        if( entry.hotkey.has_value() ) {
-                            cataimgui::draw_colored_text( entry.hotkey.value().short_description(),
-                                                          is_selected ? parent.hilight_color : parent.hotkey_color );
-                        }
-
-                        std::string &str1 = entry.txt;
-                        std::string &str2 = entry.ctxt;
-                        nc_color color = entry.enabled || entry.force_color ? entry.text_color : parent.disabled_color;
-                        if( is_selected || is_hovered ) {
-                            str1 = entry._txt_nocolor();
-                            str2 = entry._ctxt_nocolor();
-                            color = parent.hilight_color;
-                        }
-
-                        ImGui::TableSetColumnIndex( 1 );
-                        cataimgui::draw_colored_text( str1, color );
-
-                        ImGui::TableSetColumnIndex( 2 );
-                        // Right-align text.
-                        ImVec2 curPos = ImGui::GetCursorScreenPos();
-                        // Remove the edge padding so that the last pixel just touches the border.
-                        ImGui::SetCursorScreenPos( ImVec2( ImMax( 0.0f, curPos.x + style.CellPadding.x ), curPos.y ) );
-                        cataimgui::draw_colored_text( str2, color );
-
-                        ImGui::PopID();
-                    }
-                }
-                ImGui::EndTable();
-            }
-        }
-        ImGui::EndChild();
+        draw_menu_entries( menu_size );
 
         if( parent.callback != nullptr ) {
             parent.callback->refresh( &parent );
@@ -210,8 +124,104 @@ void uilist_impl::draw_controls()
         } else {
             description = parent.entries[parent.previewing].desc;
         }
-        cataimgui::draw_colored_text( description );
+        cataimgui::draw_colored_text( description, std::max( 0.0F, ImGui::GetContentRegionAvail().x ) );
     }
+}
+
+void uilist_impl::draw_menu_entries( const ImVec2 &menu_size )
+{
+    const float entry_height = ImGui::GetTextLineHeightWithSpacing();
+    ImGuiStyle &style = ImGui::GetStyle();
+    if( ImGui::BeginChild( "scroll", menu_size, ImGuiChildFlags_None,
+                           ImGuiWindowFlags_NoNavInputs ) ) {
+        if( ImGui::BeginTable( "menu items", 3, ImGuiTableFlags_SizingFixedFit ) ) {
+            ImGui::TableSetupColumn( "hotkey", ImGuiTableColumnFlags_WidthFixed,
+                                     parent.calculated_hotkey_width );
+            ImGui::TableSetupColumn( "primary", ImGuiTableColumnFlags_WidthFixed,
+                                     parent.calculated_label_width );
+            ImGui::TableSetupColumn( "secondary", ImGuiTableColumnFlags_WidthFixed,
+                                     parent.calculated_secondary_width );
+
+            ImGuiListClipper clipper;
+            clipper.Begin( parent.fentries.size(), entry_height );
+            clipper.IncludeItemsByIndex( parent.fselected, parent.fselected + 1 );
+            while( clipper.Step() ) {
+                // It would be natural to make the entries into buttons, or
+                // combos, or other pre-built ui elements. For now I am mostly
+                // going to copy the style of the original textual ui elements.
+                for( int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++ ) {
+                    draw_menu_row( i, entry_height, style );
+                }
+            }
+            ImGui::EndTable();
+        }
+    }
+    ImGui::EndChild();
+}
+
+void uilist_impl::draw_menu_row( const int index, const float entry_height, ImGuiStyle &style )
+{
+    auto entry = parent.entries[parent.fentries[index]];
+    bool is_selected = index == parent.fselected;
+    ImGui::PushID( index );
+    ImGui::TableNextRow( ImGuiTableRowFlags_None, entry_height );
+    ImGui::TableSetColumnIndex( 0 );
+
+    if( is_selected && parent.need_to_scroll ) {
+        // this is the selected row, and the user just changed the selection; scroll it into view
+        ImGui::SetScrollHereY();
+        parent.need_to_scroll = false;
+    }
+    ImGuiSelectableFlags flags = ImGuiSelectableFlags_SpanAllColumns |
+                                 ImGuiSelectableFlags_AllowOverlap;
+    if( !entry.enabled ) {
+        flags |= ImGuiSelectableFlags_Disabled;
+    }
+    if( ImGui::Selectable( "##s", is_selected, flags ) ) {
+        parent.fselected = index;
+        parent.selected = parent.previewing = parent.fentries[parent.fselected];
+        // We are going to return now that the user clicked on something, so scrolling seems
+        // unnecessary. However, the debug spawn item function reuses the same menu to let the
+        // user spawn multiple items and it’s weird if the correct item isn’t scrolled into view
+        // the next time around.
+        parent.need_to_scroll = true;
+        is_selected = parent.clicked = true;
+    }
+    bool is_hovered = ImGui::IsItemHovered( ImGuiHoveredFlags_NoNavOverride );
+    bool mouse_moved = ImGui::GetCurrentContext()->HoveredId !=
+                       ImGui::GetCurrentContext()->HoveredIdPreviousFrame;
+    if( is_hovered && mouse_moved ) {
+        // this row is hovered and the hover state just changed, show context for it
+        parent.previewing = parent.fentries[index];
+    }
+
+    // Force the spacing to be set to the padding value.
+    ImGui::SameLine( 0, style.CellPadding.x );
+    if( entry.hotkey.has_value() ) {
+        cataimgui::draw_colored_text( entry.hotkey.value().short_description(),
+                                      is_selected ? parent.hilight_color : parent.hotkey_color );
+    }
+
+    std::string &str1 = entry.txt;
+    std::string &str2 = entry.ctxt;
+    nc_color color = entry.enabled || entry.force_color ? entry.text_color : parent.disabled_color;
+    if( is_selected || is_hovered ) {
+        str1 = entry._txt_nocolor();
+        str2 = entry._ctxt_nocolor();
+        color = parent.hilight_color;
+    }
+
+    ImGui::TableSetColumnIndex( 1 );
+    cataimgui::draw_colored_text( str1, color );
+
+    ImGui::TableSetColumnIndex( 2 );
+    // Right-align text.
+    ImVec2 curPos = ImGui::GetCursorScreenPos();
+    // Remove the edge padding so that the last pixel just touches the border.
+    ImGui::SetCursorScreenPos( ImVec2( ImMax( 0.0f, curPos.x + style.CellPadding.x ), curPos.y ) );
+    cataimgui::draw_colored_text( str2, color );
+
+    ImGui::PopID();
 }
 
 catacurses::window new_centered_win( int nlines, int ncols )
@@ -616,172 +626,6 @@ void uilist::inputfilter()
     filter_popup.reset();
 }
 
-static ImVec2 calc_size( std::string_view line )
-{
-    return ImGui::CalcTextSize( remove_color_tags( line ).c_str() );
-}
-
-void uilist::calc_data()
-{
-    ImGuiStyle s = ImGui::GetStyle();
-    const float frame_padding_y = s.FramePadding.y * 2.0;
-    const float window_border = s.WindowBorderSize * 2.0;
-    const float window_padding_x = s.WindowPadding.x * 2.0;
-    const float main_view_max_y = 0.9 * ImGui::GetMainViewport()->Size.y;
-    const float item_double_spacing_y = s.ItemSpacing.y * 2.0;
-
-    std::vector<int> autoassign;
-    for( size_t i = 0; i < entries.size(); i++ ) {
-        if( entries[ i ].enabled ) {
-            if( !entries[i].hotkey.has_value() ) {
-                autoassign.emplace_back( static_cast<int>( i ) );
-            } else if( entries[i].hotkey.value() != input_event() ) {
-                keymap[entries[i].hotkey.value()] = i;
-            }
-            if( entries[ i ].retval == -1 ) {
-                entries[ i ].retval = i;
-            }
-        }
-        if( entries[ i ].text_color == c_red_red ) {
-            entries[ i ].text_color = text_color;
-        }
-    }
-    input_context ctxt = create_main_input_context();
-    const hotkey_queue &hotkeys = hotkey_queue::alpha_digits();
-    input_event hotkey = ctxt.first_unassigned_hotkey( hotkeys );
-    for( auto it = autoassign.begin(); it != autoassign.end() &&
-         hotkey != input_event(); ++it ) {
-        bool assigned = false;
-        do {
-            if( keymap.count( hotkey ) == 0 ) {
-                entries[*it].hotkey = hotkey;
-                keymap[hotkey] = *it;
-                assigned = true;
-            }
-            hotkey = ctxt.next_unassigned_hotkey( hotkeys, hotkey );
-        } while( !assigned && hotkey != input_event() );
-    }
-
-    vmax = entries.size();
-
-    ImVec2 title_size = ImVec2();
-    bool has_titlebar = !title.empty();
-    if( has_titlebar ) {
-        title_size = calc_size( title );
-        float expected_num_lines = title_size.y / ImGui::GetTextLineHeight();
-        title_size.y += ( s.ItemSpacing.y * expected_num_lines ) + item_double_spacing_y;
-    }
-
-    ImVec2 text_size = ImVec2();
-    if( !text.empty() ) {
-        text_size = calc_size( text );
-        float expected_num_lines = text_size.y / ImGui::GetTextLineHeight();
-        text_size.y += ( s.ItemSpacing.y * expected_num_lines ) + item_double_spacing_y;
-    }
-
-    ImVec2 tabs_size = ImVec2();
-    if( !categories.empty() ) {
-        tabs_size.y = ImGui::GetTextLineHeightWithSpacing() + frame_padding_y;
-    }
-
-    ImVec2 desc_size = ImVec2();
-    if( desc_enabled ) {
-        desc_size = calc_size( footer_text );
-        for( const uilist_entry &ent : entries ) {
-            if( !ent.desc.empty() ) {
-                ImVec2 entry_size = calc_size( ent.desc );
-                desc_size.x = std::max( desc_size.x, entry_size.x );
-                desc_size.y = std::max( desc_size.y, entry_size.y );
-            }
-        }
-        if( desc_size.y <= 0.0 ) {
-            desc_enabled = false;
-        }
-        float expected_num_lines = desc_size.y / ImGui::GetTextLineHeight();
-        desc_size.y += ( s.ItemSpacing.y * expected_num_lines ) + item_double_spacing_y;
-    }
-    float additional_height = title_size.y + text_size.y + desc_size.y + tabs_size.y +
-                              window_border + frame_padding_y;
-
-    if( vmax * ImGui::GetTextLineHeightWithSpacing() + additional_height >
-        main_view_max_y ) {
-        vmax = floorf( ( main_view_max_y - additional_height +
-                         frame_padding_y ) /
-                       ImGui::GetTextLineHeightWithSpacing() );
-    }
-
-    float padding = 2.0f * s.CellPadding.x;
-    calculated_hotkey_width = 0.0;
-    calculated_label_width = 0.0;
-    calculated_secondary_width = 0.0;
-    for( const uilist_entry &entry : entries ) {
-        if( entry.hotkey.has_value() ) {
-            calculated_hotkey_width = std::max( calculated_hotkey_width,
-                                                calc_size( entry.hotkey.value().short_description() ).x );
-        }
-        calculated_label_width = std::max( calculated_label_width, calc_size( entry.txt ).x );
-        calculated_secondary_width = std::max( calculated_secondary_width,
-                                               calc_size( entry.ctxt ).x );
-    }
-    calculated_menu_size = { 0.0, 0.0 };
-    calculated_menu_size.x += calculated_hotkey_width + padding;
-    calculated_menu_size.x += calculated_label_width + padding;
-    calculated_menu_size.x += calculated_secondary_width + padding;
-
-    if( !categories.empty() && size_to_all_categories ) {
-        float category_total_width = s.ItemInnerSpacing.x * ( categories.size() - 1 );
-        for( const std::pair<std::string, std::string> &category_text : categories ) {
-            category_total_width += ImGui::TabItemCalcSize( category_text.second.c_str(), false ).x;
-        }
-        calculated_menu_size.x = std::max( calculated_menu_size.x, category_total_width );
-    }
-
-    float max_avail_height = main_view_max_y;
-    if( desired_bounds.has_value() ) {
-        float desired_height = desired_bounds.value().h;
-        if( desired_height != -1 ) {
-            max_avail_height = std::min( max_avail_height, desired_height );
-        }
-    }
-    calculated_menu_size.y = std::min(
-                                 max_avail_height - additional_height,
-                                 vmax * ImGui::GetTextLineHeightWithSpacing() ) + frame_padding_y;
-
-    extra_space_left = 0.0;
-    extra_space_right = 0.0;
-    if( callback != nullptr ) {
-        extra_space_left = callback->desired_extra_space_left( ) + s.FramePadding.x;
-        extra_space_right = callback->desired_extra_space_right( ) + s.FramePadding.x;
-    }
-
-    float longest_line_width = std::max( { title_size.x, text_size.x,
-                                           calculated_menu_size.x, desc_size.x } );
-    calculated_bounds.w = extra_space_left + extra_space_right + longest_line_width
-                          + window_padding_x + window_border;
-    calculated_bounds.h = calculated_menu_size.y + additional_height;
-
-    if( desired_bounds.has_value() ) {
-        cataimgui::bounds b = desired_bounds.value();
-        bool h_neg = b.h < 0.0f;
-        bool w_neg = b.w < 0.0f;
-        bool both_neg = h_neg && w_neg;
-        if( !both_neg ) {
-            if( h_neg ) {
-                desired_bounds->h = calculated_bounds.h;
-            }
-            if( w_neg ) {
-                desired_bounds->w = calculated_bounds.w;
-            }
-        }
-    }
-
-    if( longest_line_width > calculated_menu_size.x ) {
-        calculated_menu_size.x = longest_line_width;
-        calculated_label_width = calculated_menu_size.x - calculated_hotkey_width - padding -
-                                 calculated_secondary_width - padding - padding;
-    }
-}
-
 void uilist::setup()
 {
     if( !started ) {
@@ -992,14 +836,14 @@ bool uilist::query_setup()
         jobject activity = ( jobject )GetAndroidActivity();
         jclass clazz( env->GetObjectClass( activity ) );
         jmethodID get_nativeui_method_id = env->GetMethodID( clazz, "getNativeUI",
-            "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
+                                           "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
         jobject native_ui_obj = env->CallObjectMethod( activity, get_nativeui_method_id );
         jclass native_ui_cls( env->GetObjectClass( native_ui_obj ) );
         jmethodID list_menu_method_id = env->GetMethodID( native_ui_cls, "singleChoiceList",
-            "(Ljava/lang/String;[Ljava/lang/String;[Z)I" );
+                                        "(Ljava/lang/String;[Ljava/lang/String;[Z)I" );
         jstring jstr_message = env->NewStringUTF( text.c_str() );
         jobjectArray j_options = env->NewObjectArray( entries.size(), env->FindClass( "java/lang/String" ),
-            env->NewStringUTF( "" ) );
+                                 env->NewStringUTF( "" ) );
         jbooleanArray j_enabled = env->NewBooleanArray( entries.size() );
         jboolean *n_enabled = new jboolean[entries.size()];
         for( std::size_t i = 0; i < entries.size(); i++ ) {
@@ -1071,29 +915,28 @@ void uilist::query_once( input_context &ctxt, int timeout,
     } else if( !categories.empty() && ( ret_act == "UILIST.LEFT" || ret_act == "UILIST.RIGHT" ) ) {
         switch_to_category = inc_clamp_wrap( current_category, ret_act == "UILIST.RIGHT",
                                              categories.size() );
+    } else if( iter != keymap.end() && allow_unfiltered_hotkeys ) {
+        if( entries[iter->second].enabled || allow_disabled ) {
+            ret = entries[iter->second].retval;
+        }
     } else if( iter != keymap.end() ) {
-        if( allow_unfiltered_hotkeys ) {
-            const bool enabled = entries[iter->second].enabled;
-            if( enabled || allow_disabled ) {
-                ret = entries[iter->second].retval;
-            }
-        } else {
-            const auto it = std::find( fentries.begin(), fentries.end(), iter->second );
-            if( it != fentries.end() ) {
-                const bool enabled = entries[*it].enabled;
-                if( enabled || allow_disabled || hilight_disabled ) {
-                    // Change the selection to display correctly when this function
-                    // is called again.
-                    fselected = std::distance( fentries.begin(), it );
-                    selected = *it;
-                    if( enabled || allow_disabled ) {
-                        ret = entries[selected].retval;
-                    }
-                    if( callback != nullptr ) {
-                        callback->select( this );
-                    }
-                }
-            }
+        const auto it = std::find( fentries.begin(), fentries.end(), iter->second );
+        if( it == fentries.end() ) {
+            return;
+        }
+        const bool enabled = entries[*it].enabled;
+        if( !enabled && !allow_disabled && !hilight_disabled ) {
+            return;
+        }
+        // Change the selection to display correctly when this function
+        // is called again.
+        fselected = std::distance( fentries.begin(), it );
+        selected = *it;
+        if( enabled || allow_disabled ) {
+            ret = entries[selected].retval;
+        }
+        if( callback != nullptr ) {
+            callback->select( this );
         }
     } else if( allow_confirm && !fentries.empty() && ( clicked || ret_act == "CONFIRM" ) ) {
         clicked = false;
