@@ -432,6 +432,11 @@ void LuaDomainScriptPortAdapter::invoke_overmap_terrain_handler(
         character );
 }
 
+bool LuaDomainScriptPortAdapter::has_overmap_special_handlers() const
+{
+    return cata::lua_platform::has_overmap_special_handlers();
+}
+
 std::optional<bool> LuaDomainScriptPortAdapter::invoke_overmap_special_condition_handler(
     const std::string_view special_id,
     const ccb::sim::scripting::DomainPoint3 abs_omt, const int rotation,

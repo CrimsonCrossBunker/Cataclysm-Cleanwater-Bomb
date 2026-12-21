@@ -188,6 +188,11 @@ void NullDomainScriptPort::invoke_overmap_terrain_handler(
     const oter_t &, std::string_view, DomainPoint3, DomainPoint3,
     const Character & ) {}
 
+bool NullDomainScriptPort::has_overmap_special_handlers() const
+{
+    return false;
+}
+
 std::optional<bool> NullDomainScriptPort::invoke_overmap_special_condition_handler(
     std::string_view, DomainPoint3, int, std::string_view, int, int )
 {

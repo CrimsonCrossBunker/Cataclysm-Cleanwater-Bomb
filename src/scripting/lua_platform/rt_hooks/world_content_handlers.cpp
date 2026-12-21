@@ -204,6 +204,18 @@ sol::table overmap_special_handler_payload(
 
 } // namespace
 
+bool has_overmap_special_handlers()
+{
+    for( auto iterator = detail::active_runtime_values().rbegin();
+         iterator != detail::active_runtime_values().rend(); ++iterator ) {
+        const std::shared_ptr<runtime> &owner = *iterator;
+        if( owner && owner->content.has_overmap_special_handlers() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::optional<bool> invoke_overmap_special_condition_handler(
     const std::string_view special_id, const tripoint_abs_omt &position,
     const int rotation, const std::string_view city_name, const int city_size,

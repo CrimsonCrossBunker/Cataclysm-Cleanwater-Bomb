@@ -356,6 +356,11 @@ std::vector<native_menu_entry> collect_native_hook_menu_entries(
     return {};
 }
 
+bool has_mapgen_postprocess_for( std::string_view, int )
+{
+    return false;
+}
+
 void dispatch_mapgen_postprocess( mapgendata & )
 {
 }

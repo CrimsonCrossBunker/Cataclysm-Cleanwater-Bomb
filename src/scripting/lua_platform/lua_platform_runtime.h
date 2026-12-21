@@ -142,6 +142,9 @@ class content_transaction
                                            std::string_view phase,
                                            std::string &handler_id ) const;
 
+        /** Return whether any active overmap special defines a Lua handler. */
+        bool has_overmap_special_handlers() const;
+
         /** Find a named interaction policy owned by a vehicle-part type. */
         bool find_vehicle_part_handler( std::string_view part_id,
                                         std::string_view phase,
@@ -253,6 +256,7 @@ bool runtime_save( std::string &error );
 void runtime_after_save( bool success, std::string_view error );
 void runtime_process_tasks();
 void runtime_process_character_recurring( Character &character );
+bool has_platform_mapgen_postprocess_for( std::string_view terrain_id, int zlevel );
 bool dispatch_platform_mapgen_generate( mapgendata &data );
 void dispatch_platform_mapgen_postprocess( mapgendata &data );
 
@@ -324,6 +328,9 @@ void invoke_overmap_terrain_handler(
     const oter_t &terrain, std::string_view phase,
     const tripoint_abs_omt &old_position, const tripoint_abs_omt &new_position,
     const Character &character );
+
+/** Return whether any active runtime registers an overmap-special handler. */
+bool has_overmap_special_handlers();
 
 /** Evaluate a Lua-authored overmap-special placement condition. */
 std::optional<bool> invoke_overmap_special_condition_handler(

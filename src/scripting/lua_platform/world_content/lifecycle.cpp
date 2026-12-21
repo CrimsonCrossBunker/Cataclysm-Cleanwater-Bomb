@@ -153,6 +153,16 @@ bool world_content_transaction::find_overmap_special_handler(
     return true;
 }
 
+bool world_content_transaction::has_overmap_special_handlers() const
+{
+    return std::any_of( pimpl_->overmap_specials.begin(), pimpl_->overmap_specials.end(),
+    []( const registration<overmap_special_data> &entry ) {
+        return entry.definition &&
+               ( !entry.definition->condition_handler.empty() ||
+                 !entry.definition->placement_handler.empty() );
+    } );
+}
+
 bool world_content_transaction::find_vehicle_part_handler(
     const std::string &id, const std::string &phase, std::string &handler_id ) const
 {
@@ -457,6 +467,11 @@ bool world_content_transaction::find_overmap_special_handler(
     const std::string &, const std::string &, std::string &handler_id ) const
 {
     handler_id.clear();
+    return false;
+}
+
+bool world_content_transaction::has_overmap_special_handlers() const
+{
     return false;
 }
 
