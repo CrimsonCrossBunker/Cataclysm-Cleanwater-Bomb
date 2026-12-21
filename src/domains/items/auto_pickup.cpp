@@ -41,6 +41,13 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
+namespace ccb::domains::registries
+{
+struct auto_pickup_settings_state {
+    auto_pickup::player_settings settings;
+};
+} // namespace ccb::domains::registries
+
 using namespace auto_pickup;
 
 static const ammotype ammo_battery( "battery" );
@@ -50,8 +57,9 @@ static bool check_special_rule( const std::map<material_id, int> &materials,
 
 auto_pickup::player_settings &get_auto_pickup()
 {
-    static auto_pickup::player_settings single_instance;
-    return single_instance;
+    return DynamicDataLoader::get_instance()
+           .persistent_domain_state<ccb::domains::registries::auto_pickup_settings_state>()
+           .settings;
 }
 
 /**

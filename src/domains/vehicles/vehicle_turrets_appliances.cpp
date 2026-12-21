@@ -278,6 +278,112 @@ for( item *content : it.all_items_top( pocket_type::CONTAINER ) )
     }
 }
 
+namespace
+{
+
+void update_vehicle_weather_generation(
+    vehicle &veh_self,
+    map &here,
+    const time_point &update_from,
+    const time_point &update_to,
+    const time_duration &elapsed )
+{
+    if( ( veh_self.funnels.empty() && veh_self.solar_panels.empty() &&
+          veh_self.wind_turbines.empty() && veh_self.water_wheels.empty() ) ||
+        veh_self.world() == nullptr || veh_self.world()->weather() == nullptr ) {
+        return;
+    }
+    // Get one weather data set per vehicle, they don't differ much across vehicle area
+    const weather_sum accum_weather = sum_conditions( *veh_self.world()->weather(),
+        update_from, update_to, veh_self.pos_abs() );
+    // make some reference objects to use to check for reload
+    const item water( itype_water );
+    const item water_clean( itype_water_clean );
+
+    for( int idx : veh_self.funnels ) {
+        const vehicle_part &pt = veh_self.parts[idx];
+        // we need an unbroken funnel mounted on the exterior of the vehicle
+        if( pt.is_unavailable() || !is_sm_tile_outside( veh_self.world(), veh_self.abs_part_pos( pt ) ) ) {
+            continue;
+        }
+        // we need an empty tank (or one already containing water) below the funnel
+        auto tank = std::find_if( veh_self.parts.begin(), veh_self.parts.end(), [&]( const vehicle_part & e ) {
+            return pt.mount_pos3() == e.mount_pos3() && e.is_tank() &&
+                   ( e.can_reload( water ) || e.can_reload( water_clean ) );
+        } );
+        if( tank == veh_self.parts.end() ) {
+            continue;
+        }
+        const double area_in_mm2 = std::pow( pt.info().bonus, 2 ) * M_PI;
+        const int qty = roll_remainder( here.world(), funnel_charges_per_turn( area_in_mm2,
+                                        accum_weather.rain_amount ) );
+        if( qty <= 0 ) {
+            continue;
+        }
+        const int c_qty = qty + ( tank->can_reload( water_clean ) ? tank->ammo_remaining() : 0 );
+        const std::optional<vpart_reference> vp_purifier = vpart_position( veh_self, idx )
+            .part_with_tool( here, itype_water_purifier );
+        const int64_t per_use = itype_water_purifier->charges_to_use();
+        const bool can_purify_all = vp_purifier &&
+                                    veh_self.fuel_left( here, itype_battery ) >=
+                                    static_cast<int64_t>( c_qty ) * per_use;
+        if( can_purify_all ) {
+            ccb::domains::vehicles::interaction::run_legacy_charge_tool_uses(
+                veh_self, here, itype_water_purifier, c_qty );
+            tank->ammo_set( itype_water_clean, c_qty );
+        } else {
+            tank->ammo_set( itype_water, tank->ammo_remaining() + qty );
+        }
+        ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
+    }
+    if( !veh_self.solar_panels.empty() ) {
+        units::power epower = 0_W;
+        for( const int p : veh_self.solar_panels ) {
+            const vehicle_part &vp = veh_self.parts[p];
+            const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
+            if( vp.is_unavailable() ||
+                !is_sm_tile_outside( here.world() != nullptr ? here.world() : veh_self.world(),
+                                     here.get_abs( pos ) ) ) {
+                continue;
+            }
+            epower += ccb::domains::vehicles::power_grid::part_epower( veh_self, vp );
+        }
+        const double intensity = accum_weather.radiant_exposure / max_sun_irradiance() /
+                                 to_seconds<float>( elapsed );
+        const int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat(
+                                   veh_self, epower * intensity, elapsed );
+        if( energy_bat > 0 ) {
+            add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from solar panels",
+                           veh_self.name, energy_bat );
+            ccb::domains::vehicles::power_grid::charge_battery( veh_self, here, energy_bat );
+        }
+    }
+    if( !veh_self.wind_turbines.empty() ) {
+        // TODO: use accum_weather wind data to backfill wind turbine generation capacity.
+        const units::power epower = ccb::domains::vehicles::power_grid::total_wind_epower( veh_self, here );
+        const int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat(
+                                   veh_self, epower, elapsed );
+        if( energy_bat > 0 ) {
+            add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from wind turbines",
+                           veh_self.name, energy_bat );
+            ccb::domains::vehicles::power_grid::charge_battery( veh_self, here, energy_bat );
+        }
+    }
+    if( !veh_self.water_wheels.empty() ) {
+        const units::power epower = ccb::domains::vehicles::power_grid::total_water_wheel_epower(
+                                        veh_self, here );
+        const int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat(
+                                   veh_self, epower, elapsed );
+        if( energy_bat > 0 ) {
+            add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from water wheels",
+                           veh_self.name, energy_bat );
+            ccb::domains::vehicles::power_grid::charge_battery( veh_self, here, energy_bat );
+        }
+    }
+}
+
+} // namespace
+
 void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &here, const time_point &update_to )
 {
     const time_point update_from = veh_self.last_update;
@@ -301,95 +407,7 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
 
     // Weather stuff, only for z-levels >= 0
     // TODO: Have it wash cars from blood?
-    if( ( !veh_self.funnels.empty() || !veh_self.solar_panels.empty() ||
-          !veh_self.wind_turbines.empty() || !veh_self.water_wheels.empty() ) &&
-        veh_self.world() != nullptr && veh_self.world()->weather() != nullptr ) {
-        // Get one weather data set per vehicle, they don't differ much across vehicle area
-        const weather_sum accum_weather = sum_conditions( *veh_self.world()->weather(),
-            update_from, update_to, veh_self.pos_abs() );
-        // make some reference objects to use to check for reload
-        const item water( itype_water );
-        const item water_clean( itype_water_clean );
-
-        for( int idx : veh_self.funnels ) {
-            const vehicle_part &pt = veh_self.parts[idx];
-
-            // we need an unbroken funnel mounted on the exterior of the vehicle
-            if( pt.is_unavailable() || !is_sm_tile_outside( veh_self.world(), veh_self.abs_part_pos( pt ) ) ) {
-                continue;
-            }
-
-            // we need an empty tank (or one already containing water) below the funnel
-            auto tank = std::find_if( veh_self.parts.begin(), veh_self.parts.end(), [&]( const vehicle_part & e ) {
-                return pt.mount_pos3() == e.mount_pos3() && e.is_tank() &&
-                       ( e.can_reload( water ) || e.can_reload( water_clean ) );
-            } );
-
-            if( tank == veh_self.parts.end() ) {
-                continue;
-            }
-
-            const double area_in_mm2 = std::pow( pt.info().bonus, 2 ) * M_PI;
-            const int qty = roll_remainder( here.world(),  funnel_charges_per_turn( area_in_mm2,
-                                            accum_weather.rain_amount ) );
-            int c_qty = qty + ( tank->can_reload( water_clean ) ?  tank->ammo_remaining( ) : 0 );
-
-            if( qty > 0 ) {
-                const std::optional < vpart_reference > vp_purifier = vpart_position( veh_self, idx )
-                    .part_with_tool( here, itype_water_purifier );
-                const int64_t per_use = itype_water_purifier->charges_to_use();
-                const bool can_purify_all = vp_purifier &&
-                                            veh_self.fuel_left( here, itype_battery ) >=
-                                            static_cast < int64_t >( c_qty ) * per_use;
-
-                if( can_purify_all ) {
-                    ccb::domains::vehicles::interaction::run_legacy_charge_tool_uses( veh_self,  here, itype_water_purifier, c_qty );
-                    tank->ammo_set( itype_water_clean, c_qty );
-                } else {
-                    tank->ammo_set( itype_water, tank->ammo_remaining( ) + qty );
-                }
-                ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
-            }
-        }
-        if( !veh_self.solar_panels.empty() ) {
-            units::power epower = 0_W;
-            for( const int p : veh_self.solar_panels ) {
-                const vehicle_part &vp = veh_self.parts[p];
-                const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
-                if( vp.is_unavailable() ||
-                    !is_sm_tile_outside( here.world() != nullptr ? here.world() : veh_self.world(),
-                                         here.get_abs( pos ) ) ) {
-                    continue;
-                }
-                epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
-            }
-            double intensity = accum_weather.radiant_exposure / max_sun_irradiance() / to_seconds < float >
-                               ( elapsed );
-            int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower * intensity, elapsed );
-            if( energy_bat > 0 ) {
-                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from solar panels", veh_self.name, energy_bat );
-                ccb::domains::vehicles::power_grid::charge_battery( veh_self,  here, energy_bat );
-            }
-        }
-        if( !veh_self.wind_turbines.empty() ) {
-            // TODO: use accum_weather wind data to backfill wind turbine
-            // generation capacity.
-            units::power epower = ccb::domains::vehicles::power_grid::total_wind_epower( veh_self,  here );
-            int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower, elapsed );
-            if( energy_bat > 0 ) {
-                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from wind turbines", veh_self.name, energy_bat );
-                ccb::domains::vehicles::power_grid::charge_battery( veh_self,  here, energy_bat );
-            }
-        }
-        if( !veh_self.water_wheels.empty() ) {
-            units::power epower = ccb::domains::vehicles::power_grid::total_water_wheel_epower( veh_self,  here );
-            int energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower, elapsed );
-            if( energy_bat > 0 ) {
-                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from water wheels", veh_self.name, energy_bat );
-                ccb::domains::vehicles::power_grid::charge_battery( veh_self,  here, energy_bat );
-            }
-        }
-    }
+    update_vehicle_weather_generation( veh_self, here, update_from, update_to, elapsed );
 
     // Catch up auto cookers that were running while the vehicle was off-map.
     for( size_t idx = 0; idx < veh_self.parts.size(); ++idx ) {

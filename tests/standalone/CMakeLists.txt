@@ -430,6 +430,7 @@ add_test(NAME stage5b_isolation COMMAND stage5b_isolation_test)
 add_executable(async_save_writer_test
     async_save_writer_test.cpp
     "${CCB_ROOT}/src/sim/session/save_writer_port.cpp"
+    "${CCB_ROOT}/src/sim/prompts/prompt_port_registry.cpp"
     "${CCB_ROOT}/src/protocol/command.cpp"
     "${CCB_ROOT}/src/protocol/command_json.cpp"
     "${CCB_ROOT}/src/protocol/command_json_ext.cpp"

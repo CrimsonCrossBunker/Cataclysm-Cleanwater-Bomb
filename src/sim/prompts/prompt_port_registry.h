@@ -2,6 +2,8 @@
 #ifndef CATA_SRC_SIM_PROMPTS_PROMPT_PORT_REGISTRY_H
 #define CATA_SRC_SIM_PROMPTS_PROMPT_PORT_REGISTRY_H
 
+#include <atomic>
+
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/combat_prompt_port.h"
 #include "sim/prompts/dialogue_prompt_port.h"
@@ -36,6 +38,7 @@ struct PromptPortRegistryTable {
 };
 
 PromptPortRegistryTable &prompt_port_registry() noexcept;
+std::atomic<void *> &save_writer_backend_slot() noexcept;
 PromptPortRegistryTable current_prompt_ports() noexcept;
 void register_prompt_ports( const PromptPortRegistryTable &table ) noexcept;
 void reset_prompt_ports() noexcept;

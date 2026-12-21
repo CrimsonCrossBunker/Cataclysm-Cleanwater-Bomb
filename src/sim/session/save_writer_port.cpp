@@ -1,21 +1,17 @@
 #include "sim/session/save_writer_port.h"
 
+#include <atomic>
 #include <memory>
 #include <string>
 #include <unordered_map>
 
+#include "sim/prompts/prompt_port_registry.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::domains::savegame
 {
 namespace
 {
-
-ISaveWriterBackend *&backend_storage() noexcept
-{
-    static ISaveWriterBackend *backend = nullptr;
-    return backend;
-}
 
 std::unordered_map<const ccb::sim::WorldRuntime *, save_generation_state> &
 generation_state_map()
@@ -33,17 +29,18 @@ std::string normalize_save_path_key( const std::filesystem::path &path )
 
 void register_save_writer_backend( ISaveWriterBackend *const backend ) noexcept
 {
-    backend_storage() = backend;
+    ccb::sim::prompts::save_writer_backend_slot().store( backend, std::memory_order_release );
 }
 
 ISaveWriterBackend *save_writer_backend() noexcept
 {
-    return backend_storage();
+    return static_cast<ISaveWriterBackend *>(
+               ccb::sim::prompts::save_writer_backend_slot().load( std::memory_order_acquire ) );
 }
 
 ISaveWriterPort *get_save_writer_or_null( ccb::sim::WorldRuntime &wr )
 {
-    ISaveWriterBackend *const backend = backend_storage();
+    ISaveWriterBackend *const backend = save_writer_backend();
     if( backend == nullptr ) {
         return find_save_writer( &wr );
     }
@@ -72,7 +69,7 @@ bool flush_async_saves( ccb::sim::WorldRuntime *const wr )
 
 void flush_all_async_saves_on_terminate( const std::chrono::milliseconds timeout ) noexcept
 {
-    ISaveWriterBackend *const backend = backend_storage();
+    ISaveWriterBackend *const backend = save_writer_backend();
     if( backend != nullptr ) {
         backend->flush_all_for_terminate( timeout );
     }
@@ -80,19 +77,19 @@ void flush_all_async_saves_on_terminate( const std::chrono::milliseconds timeout
 
 ISaveWriterPort *active_async_file_sink() noexcept
 {
-    ISaveWriterBackend *const backend = backend_storage();
+    ISaveWriterBackend *const backend = save_writer_backend();
     return backend != nullptr ? backend->active_file_sink() : nullptr;
 }
 
 scoped_async_file_sink::scoped_async_file_sink( ISaveWriterPort *const writer ) noexcept
 {
-    ISaveWriterBackend *const backend = backend_storage();
+    ISaveWriterBackend *const backend = save_writer_backend();
     previous_ = backend != nullptr ? backend->swap_active_file_sink( writer ) : nullptr;
 }
 
 scoped_async_file_sink::~scoped_async_file_sink() noexcept
 {
-    ISaveWriterBackend *const backend = backend_storage();
+    ISaveWriterBackend *const backend = save_writer_backend();
     if( backend != nullptr ) {
         ( void )backend->swap_active_file_sink( previous_ );
     }

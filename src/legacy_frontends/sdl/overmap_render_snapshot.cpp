@@ -302,6 +302,144 @@ void resolve_om_tile_base( avatar &you, const tripoint_abs_omt &omp,
     }
 }
 
+om_snapshot_tile capture_om_snapshot_tile(
+    avatar &you,
+    const tripoint_abs_omt &omp,
+    const OvermapRenderSnapshot &snap,
+    const int sight_points,
+    const bool showhordes,
+    const bool show_map_revealed,
+    const bool has_clairvoyance,
+    const bool place_mode,
+    const std::unordered_set<tripoint_abs_omt> &revealed_highlights )
+{
+    const om_vision_level vision = overmap_buffer.seen( omp );
+    const tripoint_abs_omt ground_omp( omp.xy(), std::min( omp.z(), 0 ) );
+    const bool los = overmap_buffer.seen_more_than( ground_omp, om_vision_level::details ) &&
+                     ( ccb::domains::character::overmap_los( you, ground_omp, sight_points ) ||
+                       uistate.overmap_debug_mongroup || has_clairvoyance );
+
+    om_snapshot_tile tile;
+    tile.omp = omp;
+    tile.ll = overmap_buffer.is_explored( omp ) ? lit_level::LOW : lit_level::LIT;
+    resolve_om_tile_base( you, omp, vision, snap.viewing_weather, sight_points, tile );
+
+    if( snap.draw_overlays && show_map_revealed &&
+        revealed_highlights.find( omp ) != revealed_highlights.end() ) {
+        tile.highlight = true;
+    }
+    if( vision != om_vision_level::unseen ) {
+        const int horde_size = showhordes && los
+                               ? overmap_buffer.get_horde_size( ground_omp,
+                                       horde_map_flavors::active | horde_map_flavors::idle )
+                               : 0;
+        if( snap.draw_overlays && uistate.overmap_debug_mongroup &&
+            horde_size < HORDE_VISIBILITY_SIZE ) {
+            const std::vector<std::unordered_map<tripoint_abs_ms, horde_entity> *> hordes =
+                overmap_buffer.hordes_at( ground_omp );
+            tile.debug_zombie_badge = !hordes.empty();
+        }
+        if( showhordes && los ) {
+            tile.horde_size = horde_size;
+        }
+    }
+    if( place_mode && overmap_ui::is_generated_omt( omp.xy() ) ) {
+        tile.place_highlight = true;
+    }
+    if( snap.draw_overlays && overmap_buffer.has_vehicle( omp ) ) {
+        tile.has_vehicle = true;
+        tile.vehicle_tile_id = overmap_buffer.get_vehicle_tile_id( omp );
+        tile.vehicle_ter_sym = overmap_buffer.get_vehicle_ter_sym( omp );
+    }
+    if( snap.draw_overlays && overmap_buffer.has_tracked_pet( omp ) ) {
+        tile.has_tracked_pet = true;
+    }
+    if( snap.draw_overlays && uistate.overmap_show_map_notes ) {
+        if( overmap_buffer.has_note( omp ) ) {
+            nc_color ter_color = c_black;
+            std::string ter_sym = " ";
+            std::tie( ter_sym, ter_color, std::ignore ) =
+                overmap_ui::get_note_display_info( overmap_buffer.note( omp ) );
+            tile.note_tile_id = "note_" + ter_sym + "_" + string_from_color( ter_color );
+        } else if( overmap_buffer.is_marked_dangerous( omp ) ) {
+            tile.note_tile_id = "note_X_red";
+        }
+    }
+    return tile;
+}
+
+void capture_om_snapshot_previews( const tripoint_abs_omt &center_pos, OvermapRenderSnapshot &snap )
+{
+    if( uistate.place_terrain ) {
+        const oter_t &terrain = *uistate.place_terrain->id;
+        int rotation = 0;
+        int subtile = 0;
+        terrain.get_rotation_and_subtile( rotation, subtile );
+        snap.previews.push_back( om_snapshot_preview_tile{
+            global_omt_to_draw_position( center_pos ),
+            terrain.get_type_id().str(), TILE_CATEGORY::NONE, "", subtile, rotation
+        } );
+    }
+    if( uistate.place_special ) {
+        for( const overmap_special_terrain &s_ter : uistate.place_special->preview_terrains() ) {
+            if( s_ter.p.z() == 0 ) {
+                const point_rel_omt rp( om_direction::rotate( s_ter.p.xy(), uistate.omedit_rotation ) );
+                const oter_t &terrain = *s_ter.terrain->get_rotated( uistate.omedit_rotation );
+                int rotation = 0;
+                int subtile = 0;
+                terrain.get_rotation_and_subtile( rotation, subtile );
+                snap.previews.push_back( om_snapshot_preview_tile{
+                    global_omt_to_draw_position( center_pos + rp ),
+                    terrain.get_type_id().str(), TILE_CATEGORY::OVERMAP_TERRAIN,
+                    "overmap_terrain", 0, rotation
+                } );
+            }
+        }
+    }
+}
+
+void capture_om_snapshot_actors_and_paths(
+    avatar &you,
+    const tripoint_abs_omt &center_pos,
+    const inclusive_cuboid<tripoint_abs_omt> &full_om_tile_area,
+    const bool has_debug_vision,
+    const std::vector<shared_ptr_fast<npc>> &npcs_near_player,
+    OvermapRenderSnapshot &snap )
+{
+    for( const shared_ptr_fast<npc> &guy : npcs_near_player ) {
+        const tripoint_abs_omt &guy_loc = guy->pos_abs_omt();
+        if( guy_loc.z() == center_pos.z() &&
+            ( has_debug_vision || overmap_buffer.seen_more_than( guy_loc, om_vision_level::details ) ) &&
+            !guy->guaranteed_hostile() ) {
+            snap.actors.push_back( om_snapshot_actor{
+                global_omt_to_draw_position( guy_loc ),
+                capture_character_render_view( *guy, FacingDirection::NONE )
+            } );
+        }
+    }
+    snap.actors.push_back( om_snapshot_actor{
+        global_omt_to_draw_position( you.pos_abs_omt() ),
+        capture_character_render_view( you, FacingDirection::NONE )
+    } );
+
+    if( !snap.draw_overlays ) {
+        return;
+    }
+    for( const tripoint_abs_omt &pos : you.mind().omt_path ) {
+        if( pos.z() == center_pos.z() ) {
+            snap.path_highlights.push_back( global_omt_to_draw_position( pos ) );
+        }
+    }
+    if( g->follower_path_to_show ) {
+        for( const tripoint_abs_omt &pos : g->follower_path_to_show->mind().omt_path ) {
+            if( pos.z() == center_pos.z() ) {
+                snap.path_highlights.push_back( global_omt_to_draw_position( pos ) );
+            }
+        }
+    }
+    snap.mission_arrow = compute_mission_arrow( you, full_om_tile_area, center_pos );
+}
+
 } // namespace
 
 std::pair<std::string, bool> cata_tiles::get_omt_id_rotation_and_subtile(
@@ -331,7 +469,6 @@ OvermapRenderSnapshot capture_overmap_render_snapshot(
         return snap;
     }
     avatar &you = get_avatar();
-    const tripoint_abs_omt avatar_pos = you.pos_abs_omt();
     snap.overmap_only_auto_travel = g->overmap_data.overmap_only_auto_travel;
     snap.center_pos = center_pos;
     snap.s = s;
@@ -366,122 +503,17 @@ OvermapRenderSnapshot capture_overmap_render_snapshot(
 
     for( int row = any_tile_range.p_min.y; row < any_tile_range.p_max.y; ++row ) {
         for( int col = any_tile_range.p_min.x; col < any_tile_range.p_max.x; ++col ) {
-            const tripoint_abs_omt omp = snap.origin + point( col, row );
-            const om_vision_level vision = overmap_buffer.seen( omp );
-            const tripoint_abs_omt ground_omp( omp.xy(), std::min( omp.z(), 0 ) );
-            const bool los = overmap_buffer.seen_more_than( ground_omp, om_vision_level::details ) &&
-                             ( ccb::domains::character::overmap_los( you, ground_omp, sight_points ) ||
-                               uistate.overmap_debug_mongroup || has_clairvoyance );
-
-            om_snapshot_tile tile;
-            tile.omp = omp;
-            tile.ll = overmap_buffer.is_explored( omp ) ? lit_level::LOW : lit_level::LIT;
-            resolve_om_tile_base( you, omp, vision, snap.viewing_weather, sight_points, tile );
-
-            if( snap.draw_overlays && show_map_revealed &&
-                revealed_highlights.find( omp ) != revealed_highlights.end() ) {
-                tile.highlight = true;
-            }
-            if( vision != om_vision_level::unseen ) {
-                const int horde_size = showhordes && los
-                                       ? overmap_buffer.get_horde_size( ground_omp,
-                                               horde_map_flavors::active | horde_map_flavors::idle )
-                                       : 0;
-                if( snap.draw_overlays && uistate.overmap_debug_mongroup &&
-                    horde_size < HORDE_VISIBILITY_SIZE ) {
-                    const std::vector<std::unordered_map<tripoint_abs_ms, horde_entity> *> hordes =
-                        overmap_buffer.hordes_at( ground_omp );
-                    tile.debug_zombie_badge = !hordes.empty();
-                }
-                if( showhordes && los ) {
-                    tile.horde_size = horde_size;
-                }
-            }
-            if( place_mode && overmap_ui::is_generated_omt( omp.xy() ) ) {
-                tile.place_highlight = true;
-            }
-            if( snap.draw_overlays && overmap_buffer.has_vehicle( omp ) ) {
-                tile.has_vehicle = true;
-                tile.vehicle_tile_id = overmap_buffer.get_vehicle_tile_id( omp );
-                tile.vehicle_ter_sym = overmap_buffer.get_vehicle_ter_sym( omp );
-            }
-            if( snap.draw_overlays && overmap_buffer.has_tracked_pet( omp ) ) {
-                tile.has_tracked_pet = true;
-            }
-            if( snap.draw_overlays && uistate.overmap_show_map_notes ) {
-                if( overmap_buffer.has_note( omp ) ) {
-                    nc_color ter_color = c_black;
-                    std::string ter_sym = " ";
-                    std::tie( ter_sym, ter_color, std::ignore ) =
-                        overmap_ui::get_note_display_info( overmap_buffer.note( omp ) );
-                    tile.note_tile_id = "note_" + ter_sym + "_" + string_from_color( ter_color );
-                } else if( overmap_buffer.is_marked_dangerous( omp ) ) {
-                    tile.note_tile_id = "note_X_red";
-                }
-            }
-            snap.tiles.push_back( std::move( tile ) );
+            snap.tiles.push_back( capture_om_snapshot_tile(
+                                      you, snap.origin + point( col, row ), snap, sight_points,
+                                      showhordes, show_map_revealed, has_clairvoyance,
+                                      place_mode, revealed_highlights ) );
         }
     }
 
-    if( uistate.place_terrain ) {
-        const oter_t &terrain = *uistate.place_terrain->id;
-        int rotation = 0;
-        int subtile = 0;
-        terrain.get_rotation_and_subtile( rotation, subtile );
-        snap.previews.push_back( om_snapshot_preview_tile{
-            global_omt_to_draw_position( center_pos ),
-            terrain.get_type_id().str(), TILE_CATEGORY::NONE, "", subtile, rotation
-        } );
-    }
-    if( uistate.place_special ) {
-        for( const overmap_special_terrain &s_ter : uistate.place_special->preview_terrains() ) {
-            if( s_ter.p.z() == 0 ) {
-                const point_rel_omt rp( om_direction::rotate( s_ter.p.xy(), uistate.omedit_rotation ) );
-                const oter_t &terrain = *s_ter.terrain->get_rotated( uistate.omedit_rotation );
-                int rotation = 0;
-                int subtile = 0;
-                terrain.get_rotation_and_subtile( rotation, subtile );
-                snap.previews.push_back( om_snapshot_preview_tile{
-                    global_omt_to_draw_position( center_pos + rp ),
-                    terrain.get_type_id().str(), TILE_CATEGORY::OVERMAP_TERRAIN,
-                    "overmap_terrain", 0, rotation
-                } );
-            }
-        }
-    }
-
+    capture_om_snapshot_previews( center_pos, snap );
     const auto npcs_near_player = overmap_buffer.get_npcs_near_player( sight_points );
-    for( const shared_ptr_fast<npc> &guy : npcs_near_player ) {
-        const tripoint_abs_omt &guy_loc = guy->pos_abs_omt();
-        if( guy_loc.z() == center_pos.z() &&
-            ( has_debug_vision || overmap_buffer.seen_more_than( guy_loc, om_vision_level::details ) ) &&
-            !guy->guaranteed_hostile() ) {
-            snap.actors.push_back( om_snapshot_actor{
-                global_omt_to_draw_position( guy_loc ),
-                capture_character_render_view( *guy, FacingDirection::NONE )
-            } );
-        }
-    }
-    snap.actors.push_back( om_snapshot_actor{
-        global_omt_to_draw_position( avatar_pos ),
-        capture_character_render_view( you, FacingDirection::NONE )
-    } );
-
-    if( snap.draw_overlays ) {
-        for( const tripoint_abs_omt &pos : you.mind().omt_path ) {
-            if( pos.z() == center_pos.z() ) {
-                snap.path_highlights.push_back( global_omt_to_draw_position( pos ) );
-            }
-        }
-        if( g->follower_path_to_show ) {
-            for( const tripoint_abs_omt &pos : g->follower_path_to_show->mind().omt_path ) {
-                if( pos.z() == center_pos.z() ) {
-                    snap.path_highlights.push_back( global_omt_to_draw_position( pos ) );
-                }
-            }
-        }
-        snap.mission_arrow = compute_mission_arrow( you, full_om_tile_area, center_pos );
-    }
+    capture_om_snapshot_actors_and_paths(
+        you, center_pos, full_om_tile_area, has_debug_vision, npcs_near_player, snap );
 
     if( !snap.viewing_weather && uistate.overmap_show_city_labels ) {
         collect_om_labels( center_pos, overmap_area, s, snap.labels );

@@ -1,9 +1,18 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "domains/game/init.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/world/world_runtime.h"
 
 #include <utility>
 #include <vector>
+
+namespace ccb::domains::registries
+{
+struct overmap_migration_catalog_state {
+    std::map<std::string, std::string> oter_id_migrations;
+    std::map<oter_type_str_id, std::pair<translation, faction_id>> camp_migration_map;
+};
+} // namespace ccb::domains::registries
 
 void overmap::populate( overmap_special_batch &enabled_specials )
 {
@@ -52,11 +61,26 @@ void overmap::populate()
     populate( enabled_specials );
 }
 
-static std::map<std::string, std::string> oter_id_migrations;
-static std::map<oter_type_str_id, std::pair<translation, faction_id>> camp_migration_map;
+namespace
+{
+
+ccb::domains::registries::overmap_migration_catalog_state &migration_state()
+{
+    return DynamicDataLoader::get_instance()
+           .domain_state<ccb::domains::registries::overmap_migration_catalog_state>();
+}
+
+ccb::domains::registries::overmap_migration_catalog_state *find_migration_state() noexcept
+{
+    return DynamicDataLoader::get_instance()
+           .find_domain_state<ccb::domains::registries::overmap_migration_catalog_state>();
+}
+
+} // namespace
 
 void overmap::load_oter_id_migration( const JsonObject &jo )
 {
+    auto &oter_id_migrations = migration_state().oter_id_migrations;
     for( const JsonMember &kv : jo.get_object( "oter_ids" ) ) {
         const std::string old_id = kv.name();
         const std::string new_id = kv.get_string();
@@ -75,21 +99,27 @@ void overmap::load_oter_id_migration( const JsonObject &jo )
 void ccb::domains::registries::insert_platform_oter_migration(
     const ccb::domains::registries::PlatformMigrationData &value )
 {
-    oter_id_migrations.insert_or_assign( value.from_id, value.to_id );
+    migration_state().oter_id_migrations.insert_or_assign( value.from_id, value.to_id );
 }
 
 void ccb::domains::registries::erase_platform_oter_migration(
     const ccb::domains::registries::PlatformMigrationData &value )
 {
-    oter_id_migrations.erase( value.from_id );
+    if( auto *const state = find_migration_state() ) {
+        state->oter_id_migrations.erase( value.from_id );
+    }
 }
 
 std::vector<std::pair<std::string, std::string>>
 ccb::domains::registries::oter_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
-    result.reserve( oter_id_migrations.size() );
-    for( const auto &[from_id, to_id] : oter_id_migrations ) {
+    const auto *const state = find_migration_state();
+    if( state == nullptr ) {
+        return result;
+    }
+    result.reserve( state->oter_id_migrations.size() );
+    for( const auto &[from_id, to_id] : state->oter_id_migrations ) {
         result.emplace_back( from_id, to_id );
     }
     return result;
@@ -104,34 +134,44 @@ void overmap::load_oter_id_camp_migration( const JsonObject &jo )
     jsobj.read( "name", name );
     jsobj.read( "overmap_terrain", oter );
     jsobj.read( "faction", owner );
-    camp_migration_map[ oter ] =
+    migration_state().camp_migration_map[ oter ] =
         std::pair<translation, faction_id>( translation::to_translation( name ), owner );
 }
 
 void overmap::reset_oter_id_camp_migrations()
 {
-    camp_migration_map.clear();
+    if( auto *const state = find_migration_state() ) {
+        state->camp_migration_map.clear();
+    }
 }
 
 void overmap::reset_oter_id_migrations()
 {
-    oter_id_migrations.clear();
+    if( auto *const state = find_migration_state() ) {
+        state->oter_id_migrations.clear();
+    }
 }
 
 bool overmap::oter_id_should_have_camp( const oter_type_str_id &oter )
 {
-    return camp_migration_map.count( oter ) > 0;
+    const auto *const state = find_migration_state();
+    return state != nullptr && state->camp_migration_map.count( oter ) > 0;
 }
 
 bool overmap::is_oter_id_obsolete( const std::string &oterid )
 {
-    return oter_id_migrations.count( oterid ) > 0;
+    const auto *const state = find_migration_state();
+    return state != nullptr && state->oter_id_migrations.count( oterid ) > 0;
 }
 
 void overmap::migrate_oter_ids( const std::unordered_map<tripoint_om_omt, std::string> &points )
 {
+    const auto *const state = find_migration_state();
+    if( state == nullptr ) {
+        return;
+    }
     for( const auto&[pos, old_id] : points ) {
-        const oter_str_id new_id = oter_str_id( oter_id_migrations.at( old_id ) );
+        const oter_str_id new_id = oter_str_id( state->oter_id_migrations.at( old_id ) );
         const tripoint_abs_sm pos_abs = project_to<coords::sm>( project_combine( this->pos(), pos ) );
 
         if( new_id.is_valid() ) {
@@ -150,9 +190,10 @@ void overmap::migrate_camps( const std::vector<tripoint_abs_omt> &points ) const
     overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
     map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                       &world()->current_map() : nullptr;
-    if( omb == nullptr || here == nullptr ) {
+    if( omb == nullptr || here == nullptr || points.empty() ) {
         return;
     }
+    auto &camp_migration_map = migration_state().camp_migration_map;
     for( const tripoint_abs_omt &point : points ) {
         std::optional<basecamp *> bcp = omb->find_camp( point.xy() );
         if( bcp ) {
@@ -176,10 +217,12 @@ void overmap::migrate_camps( const std::vector<tripoint_abs_omt> &points ) const
 
 oter_id overmap::get_or_migrate_oter( const std::string &oterid )
 {
-    auto migration = oter_id_migrations.find( oterid );
-    if( migration != oter_id_migrations.end() ) {
-        return oter_id( migration->second );
-    } else {
-        return oter_id( oterid );
+    const auto *const state = find_migration_state();
+    if( state != nullptr ) {
+        const auto migration = state->oter_id_migrations.find( oterid );
+        if( migration != state->oter_id_migrations.end() ) {
+            return oter_id( migration->second );
+        }
     }
+    return oter_id( oterid );
 }

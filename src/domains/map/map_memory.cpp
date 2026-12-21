@@ -613,6 +613,75 @@ void map_memory::load( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime 
     dbg( D_INFO ) << "[LOAD] Done.";
 }
 
+namespace
+{
+
+void retain_or_drop_mm_region(
+    std::map<tripoint_abs_sm, shared_ptr_fast<mm_submap>> &submaps,
+    const tripoint &regp,
+    mm_region &reg,
+    const rectangle<point_abs_sm> &rect_keep,
+    const bool written )
+{
+    const tripoint_abs_sm regp_sm( mmr_to_sm_copy( regp ) );
+    const half_open_rectangle<point_abs_sm> rect_reg(
+        regp_sm.xy(),
+        regp_sm.xy() + point( MM_REG_SIZE, MM_REG_SIZE ) );
+    // Preserve distant regions too if the write failed, so save can retry.
+    if( written && !rect_reg.overlaps( rect_keep ) ) {
+        dbg( D_INFO ) << "Dropping mm_region " << regp << " [" << regp_sm << "]";
+        return;
+    }
+    dbg( D_INFO ) << "Keeping mm_region " << regp << " [" << regp_sm << "]";
+    for( size_t y = 0; y < MM_REG_SIZE; y++ ) {
+        for( size_t x = 0; x < MM_REG_SIZE; x++ ) {
+            const tripoint_abs_sm p = regp_sm + tripoint( x, y, 0 );
+            shared_ptr_fast<mm_submap> &sm = reg.submaps[x][y];
+            if( written ) {
+                sm->mark_clean();
+            }
+            submaps.insert( std::make_pair( p, sm ) );
+        }
+    }
+}
+
+bool save_mm_region_payload(
+    const tripoint &regp, const mm_region &reg, const cata_path &dirname,
+    const bool compressed, ccb::domains::savegame::ISaveWriterPort *const async_sink,
+    const std::shared_ptr<zzip_stack> &z,
+    std::vector<ccb::domains::savegame::zzip_entry_op> &async_stack_ops )
+{
+    const std::filesystem::path mm_filename =
+        std::filesystem::u8path( find_region_filename( regp ) );
+    auto mm_payload = std::make_shared<std::string>();
+    mm_payload->reserve( 8192U );
+    {
+        JsonOut jsout( *mm_payload, false );
+        reg.serialize( jsout );
+    }
+    if( compressed ) {
+        if( async_sink != nullptr ) {
+            async_stack_ops.push_back( { mm_filename, std::move( mm_payload ), false, false } );
+            return true;
+        }
+        return z && z->add_file( mm_filename, *mm_payload );
+    }
+    if( async_sink != nullptr ) {
+        return async_sink->enqueue_file_write(
+                   ( dirname / mm_filename ).get_unrelative_path(),
+                   std::move( mm_payload ), true );
+    }
+    const cata_path path = dirname / mm_filename;
+    const std::string descr = string_format(
+                                  _( "memory map region for (%d,%d,%d)" ),
+                                  regp.x, regp.y, regp.z );
+    return write_to_file( path, [&]( std::ostream & fout ) -> void {
+        fout.write( mm_payload->data(), static_cast<std::streamsize>( mm_payload->size() ) );
+    }, descr.c_str() );
+}
+
+} // namespace
+
 bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world )
 {
     const tripoint_abs_sm sm_center = coord_pair( pos ).sm;
@@ -649,7 +718,6 @@ bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime 
 
     std::shared_ptr<zzip_stack> z;
     std::vector<ccb::domains::savegame::zzip_entry_op> async_stack_ops;
-    std::vector<tripoint> async_stack_reg_coords;
     if( compressed && async_sink == nullptr ) {
         if( ccb::domains::savegame::async_save_writer *const existing =
                 ccb::domains::savegame::find_async_save_writer(
@@ -661,70 +729,17 @@ bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime 
         z = zzip_stack::load( dirname.get_unrelative_path(), mmr_dict );
     }
     for( auto &it : regions ) {
-        const tripoint &regp = it.first;
-        mm_region &reg = it.second;
         bool written = true;
-        if( !reg.is_empty() && region_is_dirty( reg ) ) {
-            const std::filesystem::path mm_filename = std::filesystem::u8path( find_region_filename( regp ) );
-            auto mm_payload = std::make_shared<std::string>();
-            mm_payload->reserve( 8192U );
-            {
-                JsonOut jsout( *mm_payload, false );
-                reg.serialize( jsout );
-            }
-
-            if( compressed ) {
-                if( async_sink != nullptr ) {
-                    async_stack_ops.push_back( { mm_filename, std::move( mm_payload ), false, false } );
-                    async_stack_reg_coords.push_back( regp );
-                    written = true;
-                } else {
-                    written = z && z->add_file( mm_filename, *mm_payload );
-                }
-            } else if( async_sink != nullptr ) {
-                written = async_sink->enqueue_file_write(
-                              ( dirname / mm_filename ).get_unrelative_path(),
-                              std::move( mm_payload ), true );
-            } else {
-                const cata_path path = dirname / mm_filename;
-                const std::string descr = string_format(
-                                              _( "memory map region for (%d,%d,%d)" ),
-                                              regp.x, regp.y, regp.z
-                                          );
-                const auto writer = [&]( std::ostream & fout ) -> void {
-                    fout.write( mm_payload->data(), static_cast<std::streamsize>( mm_payload->size() ) );
-                };
-
-                written = write_to_file( path, writer, descr.c_str() );
-            }
+        if( !it.second.is_empty() && region_is_dirty( it.second ) ) {
+            written = save_mm_region_payload( it.first, it.second, dirname, compressed,
+                                              async_sink, z, async_stack_ops );
             result = written && result;
         }
         if( compressed && async_sink != nullptr ) {
             // Defer keep/drop & mark_clean until the single zzip_stack batch enqueue result is known.
             continue;
         }
-        const tripoint_abs_sm regp_sm( mmr_to_sm_copy( regp ) );
-        const half_open_rectangle<point_abs_sm> rect_reg(
-            regp_sm.xy(),
-            regp_sm.xy() + point( MM_REG_SIZE, MM_REG_SIZE ) );
-
-        // Preserve distant regions too if the write failed, so save can retry.
-        if( !written || rect_reg.overlaps( rect_keep ) ) {
-            dbg( D_INFO ) << "Keeping mm_region " << regp << " [" << regp_sm << "]";
-            // Put submaps back
-            for( size_t y = 0; y < MM_REG_SIZE; y++ ) {
-                for( size_t x = 0; x < MM_REG_SIZE; x++ ) {
-                    const tripoint_abs_sm p = regp_sm + tripoint( x, y, 0 );
-                    shared_ptr_fast<mm_submap> &sm = reg.submaps[x][y];
-                    if( written ) {
-                        sm->mark_clean();
-                    }
-                    submaps.insert( std::make_pair( p, sm ) );
-                }
-            }
-        } else {
-            dbg( D_INFO ) << "Dropping mm_region " << regp << " [" << regp_sm << "]";
-        }
+        retain_or_drop_mm_region( submaps, it.first, it.second, rect_keep, written );
     }
     if( compressed && async_sink != nullptr ) {
         bool batch_queued = true;
@@ -735,26 +750,9 @@ bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime 
             result = batch_queued && result;
         }
         for( auto &it : regions ) {
-            const tripoint &regp = it.first;
-            mm_region &reg = it.second;
-            const bool dirty_region = !reg.is_empty() && region_is_dirty( reg );
-            const bool written = !dirty_region || batch_queued;
-            const tripoint_abs_sm regp_sm( mmr_to_sm_copy( regp ) );
-            const half_open_rectangle<point_abs_sm> rect_reg(
-                regp_sm.xy(),
-                regp_sm.xy() + point( MM_REG_SIZE, MM_REG_SIZE ) );
-            if( !written || rect_reg.overlaps( rect_keep ) ) {
-                for( size_t y = 0; y < MM_REG_SIZE; y++ ) {
-                    for( size_t x = 0; x < MM_REG_SIZE; x++ ) {
-                        const tripoint_abs_sm p = regp_sm + tripoint( x, y, 0 );
-                        shared_ptr_fast<mm_submap> &sm = reg.submaps[x][y];
-                        if( written ) {
-                            sm->mark_clean();
-                        }
-                        submaps.insert( std::make_pair( p, sm ) );
-                    }
-                }
-            }
+            const bool dirty_region = !it.second.is_empty() && region_is_dirty( it.second );
+            retain_or_drop_mm_region( submaps, it.first, it.second, rect_keep,
+                                      !dirty_region || batch_queued );
         }
     }
     if( z ) {

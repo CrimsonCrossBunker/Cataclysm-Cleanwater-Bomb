@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include "domains/map/cuboid_rectangle.h"
 #include "domains/map/point.h"
@@ -242,6 +243,14 @@ class ui_adaptor
         static size_t ui_stack_size();
     private:
         static void invalidation_consistency_and_optimization();
+        static void apply_deferred_resizes(
+            std::vector<std::reference_wrapper<ui_adaptor>> *&ui_stack_orig,
+            std::unique_ptr<std::vector<std::reference_wrapper<ui_adaptor>>> &ui_stack_copy,
+            std::vector<std::reference_wrapper<ui_adaptor>>::iterator &first_enabled );
+        static bool redraw_enabled_uis(
+            std::vector<std::reference_wrapper<ui_adaptor>> *&ui_stack_orig,
+            std::unique_ptr<std::vector<std::reference_wrapper<ui_adaptor>>> &ui_stack_copy,
+            std::vector<std::reference_wrapper<ui_adaptor>>::iterator &first_enabled );
 
         // pixel dimensions in tiles, console cell dimensions in curses
         rectangle<point> dimensions;

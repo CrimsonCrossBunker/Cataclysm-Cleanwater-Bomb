@@ -266,75 +266,85 @@ bool mapbuffer::submap_exists( const tripoint_abs_sm &p )
     return true;
 }
 
+mapbuffer::pending_submap_check mapbuffer::check_pending_async_submap_exists(
+    const cata_path &dirname, const std::string &file_name,
+    const bool compressed, bool &bypass_listing_cache )
+{
+    ccb::domains::savegame::async_save_writer *const writer = find_async_writer();
+    if( writer == nullptr ) {
+        return pending_submap_check::not_pending;
+    }
+    cata_path zzip_name = dirname;
+    zzip_name += zzip_suffix;
+    const std::filesystem::path target_path =
+        compressed ? zzip_name.get_unrelative_path()
+        : ( dirname / file_name ).get_unrelative_path();
+    const std::filesystem::path entry_path =
+        compressed ? std::filesystem::u8path( file_name ) : std::filesystem::path();
+    std::shared_ptr<const std::string> pending_payload;
+    const ccb::domains::savegame::pending_lookup_status pstatus =
+        writer->lookup_pending( target_path, entry_path, pending_payload );
+    if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
+        return pending_submap_check::exists;
+    }
+    if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
+        return pending_submap_check::missing;
+    }
+    if( compressed && writer->has_pending_path( target_path ) ) {
+#if defined(_WIN32)
+        if( !writer->flush_path( target_path ) ) {
+            debugmsg( "Failed to flush pending archive %s before submap existence check",
+                      target_path.generic_u8string() );
+        }
+        zzip_listing_cache.erase( target_path.generic_u8string() );
+#else
+        // Atomic copy-on-write rename keeps on-disk archive immutable for
+        // entries that are not pending; bypass listing cache so pre-rename
+        // listings are never retained across the pending batch.
+        bypass_listing_cache = true;
+#endif
+    }
+    return pending_submap_check::not_pending;
+}
+
 bool mapbuffer::submap_exists_approx( const tripoint_abs_sm &p )
 {
     storage();
-    const auto iter = submaps.find( p );
-    if( iter == submaps.end() ) {
-        try {
-            const tripoint_abs_omt om_addr = project_to<coords::omt>( p );
-            const cata_path dirname = find_dirname( om_addr );
-            std::string file_name = quad_file_name( om_addr );
-            const bool compressed = storage().compressed();
-            cata_path zzip_name = dirname;
-            zzip_name += zzip_suffix;
-            const std::filesystem::path target_path =
-                compressed ? zzip_name.get_unrelative_path()
-                : ( dirname / file_name ).get_unrelative_path();
-            const std::filesystem::path entry_path =
-                compressed ? std::filesystem::u8path( file_name ) : std::filesystem::path();
-            bool bypass_listing_cache = false;
-            if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() ) {
-                std::shared_ptr<const std::string> pending_payload;
-                const ccb::domains::savegame::pending_lookup_status pstatus =
-                    writer->lookup_pending( target_path, entry_path, pending_payload );
-                if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
-                    return true;
-                }
-                if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
-                    return false;
-                }
-                if( compressed && writer->has_pending_path( target_path ) ) {
-#if defined(_WIN32)
-                    if( !writer->flush_path( target_path ) ) {
-                        debugmsg( "Failed to flush pending archive %s before submap existence check",
-                                  target_path.generic_u8string() );
-                    }
-                    zzip_listing_cache.erase( target_path.generic_u8string() );
-#else
-                    // Atomic copy-on-write rename keeps on-disk archive immutable for
-                    // entries that are not pending; bypass listing cache so pre-rename
-                    // listings are never retained across the pending batch.
-                    bypass_listing_cache = true;
-#endif
-                }
-            }
-
-            if( compressed ) {
-                if( bypass_listing_cache ) {
-                    if( !file_exist( zzip_name ) ) {
-                        return false;
-                    }
-                    std::optional<zzip> z = zzip::load( zzip_name.get_unrelative_path(),
-                                                        storage().dictionary().get_unrelative_path() );
-                    return z && z->has_file( entry_path );
-                }
-                // Route through the cached entry listing instead of a fresh
-                // zzip::load + has_file on every call: same answer, no per-call
-                // mmap + footer parse, and it shares one code path with
-                // unserialize_submaps so the two existence checks cannot drift.
-                const std::unordered_set<std::string> *listing = zzip_listing( zzip_name );
-                return listing && listing->find( file_name ) != listing->end();
-            } else {
-                return file_exist( dirname / file_name );
-            }
-        } catch( const std::exception &err ) {
-            debugmsg( "Failed to load submap %s: %s", p.to_string(), err.what() );
-        }
-        return false;
+    if( submaps.find( p ) != submaps.end() ) {
+        return true;
     }
-
-    return true;
+    try {
+        const tripoint_abs_omt om_addr = project_to<coords::omt>( p );
+        const cata_path dirname = find_dirname( om_addr );
+        const std::string file_name = quad_file_name( om_addr );
+        const bool compressed = storage().compressed();
+        bool bypass_listing_cache = false;
+        const pending_submap_check pcheck = check_pending_async_submap_exists(
+                dirname, file_name, compressed, bypass_listing_cache );
+        if( pcheck != pending_submap_check::not_pending ) {
+            return pcheck == pending_submap_check::exists;
+        }
+        if( !compressed ) {
+            return file_exist( dirname / file_name );
+        }
+        cata_path zzip_name = dirname;
+        zzip_name += zzip_suffix;
+        if( bypass_listing_cache ) {
+            if( !file_exist( zzip_name ) ) {
+                return false;
+            }
+            std::optional<zzip> z = zzip::load( zzip_name.get_unrelative_path(),
+                                                storage().dictionary().get_unrelative_path() );
+            return z && z->has_file( std::filesystem::u8path( file_name ) );
+        }
+        // Route through the cached entry listing instead of a fresh zzip::load + has_file
+        // on every call: shares one code path with unserialize_submaps.
+        const std::unordered_set<std::string> *listing = zzip_listing( zzip_name );
+        return listing && listing->find( file_name ) != listing->end();
+    } catch( const std::exception &err ) {
+        debugmsg( "Failed to load submap %s: %s", p.to_string(), err.what() );
+    }
+    return false;
 }
 
 void mapbuffer::prefetch_quad( const tripoint_abs_omt &om_addr, int priority )
@@ -413,6 +423,127 @@ const std::unordered_set<std::string> *mapbuffer::zzip_listing( const cata_path 
     return &zzip_listing_cache.emplace( key, std::move( listing ) ).first->second;
 }
 
+bool mapbuffer::try_read_submap_quad( const tripoint_abs_omt &om_addr )
+{
+    const cata_path dirname = find_dirname( om_addr );
+    const std::string file_name = quad_file_name( om_addr );
+    const std::filesystem::path file_name_path = std::filesystem::u8path( file_name );
+    const cata_path quad_path = dirname / file_name;
+    const bool compressed = storage().compressed();
+    cata_path zzip_name = dirname;
+    zzip_name += zzip_suffix;
+    const std::filesystem::path target_path =
+        compressed ? zzip_name.get_unrelative_path() : quad_path.get_unrelative_path();
+    const std::filesystem::path entry_path =
+        compressed ? file_name_path : std::filesystem::path();
+    bool bypass_listing_cache = false;
+    if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() ) {
+        std::shared_ptr<const std::string> pending_payload;
+        const ccb::domains::savegame::pending_lookup_status pstatus =
+            writer->lookup_pending( target_path, entry_path, pending_payload );
+        if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
+            ( void )prefetcher_.take( om_addr );
+            return false;
+        }
+        if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
+            ( void )prefetcher_.take( om_addr );
+            try {
+                JsonValue jsin = json_loader::from_string( *pending_payload );
+                deserialize( jsin );
+                return true;
+            } catch( std::exception &err ) {
+                debugmsg( _( "Failed to read from \"%1$s\": %2$s" ),
+                          target_path.generic_u8string() + ":" + file_name, err.what() );
+                return false;
+            }
+        }
+        if( compressed && writer->has_pending_path( target_path ) ) {
+#if defined(_WIN32)
+            if( !writer->flush_path( target_path ) ) {
+                debugmsg( "Failed to flush pending archive %s before loading submap %s",
+                          target_path.generic_u8string(), file_name );
+                return false;
+            }
+            zzip_listing_cache.erase( target_path.generic_u8string() );
+#else
+            bypass_listing_cache = true;
+#endif
+        }
+    }
+
+    // Fast path: the background prefetcher may have already read+decompressed
+    // this quad's bytes off the main thread. Parsing (deserialize) still happens
+    // here on the main thread, because it builds submap/string_id state that is
+    // not safe to touch from the worker.
+    if( auto prefetched = prefetcher_.take( om_addr ) ) {
+        try {
+            JsonValue jsin = json_from_owned_buffer( std::move( prefetched->bytes ) );
+            deserialize( jsin );
+            return true;
+        } catch( std::exception &err ) {
+            // Fall through to the normal synchronous load on any parse failure.
+            debugmsg( _( "Failed to parse prefetched submap %1$s: %2$s" ),
+                      om_addr.to_string(), err.what() );
+        }
+    }
+
+    if( !compressed ) {
+        return read_from_file_optional_json( quad_path, [this]( const JsonValue & jsin ) {
+            deserialize( jsin );
+        } );
+    }
+
+    if( bypass_listing_cache ) {
+        if( !file_exist( zzip_name ) ) {
+            return false;
+        }
+    } else {
+        const std::unordered_set<std::string> *listing = zzip_listing( zzip_name );
+        if( !listing || listing->find( file_name ) == listing->end() ) {
+            return false;
+        }
+    }
+
+    std::optional<zzip> z = zzip::load( zzip_name.get_unrelative_path(),
+                                        storage().dictionary().get_unrelative_path() );
+    if( !z ) {
+        debugmsg( _fmt( "Failed to load submaps from {0}, could not open zzip.", zzip_name ) );
+        return false;
+    }
+    if( !z->has_file( file_name_path ) ) {
+        return false;
+    }
+    std::vector<std::byte> contents = z->get_file( file_name_path );
+    std::string_view string_contents{ reinterpret_cast<char *>( contents.data() ), contents.size() };
+    JsonValue jsin = json_loader::from_string( std::string( string_contents ) );
+    try {
+        deserialize( jsin );
+    } catch( std::exception &err ) {
+        debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), zzip_name.generic_u8string() + ":" + file_name,
+                  err.what() );
+        return false;
+    }
+    return true;
+}
+
+void mapbuffer::restore_missing_uniform_submaps( const tripoint_abs_omt &om_addr )
+{
+    const std::optional<ter_str_id> terrain = uniform_terrain_( om_addr )->get_uniform_terrain();
+    if( !terrain ) {
+        return;
+    }
+    for( int x = 0; x <= 1; ++x ) {
+        for( int y = 0; y <= 1; ++y ) {
+            const tripoint_abs_sm missing = project_to<coords::sm>( om_addr ) + point_rel_sm( x, y );
+            if( submaps.count( missing ) == 0 ) {
+                // This quad was just read. Probing disk again here would
+                // recursively reload the same partial quad.
+                add_uniform_submap( missing, *terrain );
+            }
+        }
+    }
+}
+
 // We're reading in way too many entities here to mess around with creating sub-objects and
 // seeking around in them, so we're using the json streaming API.
 submap *mapbuffer::unserialize_submaps( const tripoint_abs_sm &p, bool restore_uniform )
@@ -420,140 +551,18 @@ submap *mapbuffer::unserialize_submaps( const tripoint_abs_sm &p, bool restore_u
     CATA_PROFILE_SCOPE();
     // Map the tripoint to the submap quad that stores it.
     const tripoint_abs_omt om_addr = project_to<coords::omt>( p );
-    const cata_path dirname = find_dirname( om_addr );
-    std::string file_name = quad_file_name( om_addr );
-    std::filesystem::path file_name_path = std::filesystem::u8path( file_name );
-    cata_path quad_path = dirname / file_name;
-
-    bool read = [&] {
-        const bool compressed = storage().compressed();
-        cata_path zzip_name = dirname;
-        zzip_name += zzip_suffix;
-        const std::filesystem::path target_path =
-            compressed ? zzip_name.get_unrelative_path() : quad_path.get_unrelative_path();
-        const std::filesystem::path entry_path =
-            compressed ? file_name_path : std::filesystem::path();
-        bool bypass_listing_cache = false;
-        if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() )
-        {
-            std::shared_ptr<const std::string> pending_payload;
-            const ccb::domains::savegame::pending_lookup_status pstatus =
-            writer->lookup_pending( target_path, entry_path, pending_payload );
-            if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
-                ( void )prefetcher_.take( om_addr );
-                return false;
-            }
-            if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
-                ( void )prefetcher_.take( om_addr );
-                try {
-                    JsonValue jsin = json_loader::from_string( *pending_payload );
-                    deserialize( jsin );
-                    return true;
-                } catch( std::exception &err ) {
-                    debugmsg( _( "Failed to read from \"%1$s\": %2$s" ),
-                              target_path.generic_u8string() + ":" + file_name, err.what() );
-                    return false;
-                }
-            }
-            if( compressed && writer->has_pending_path( target_path ) ) {
-#if defined(_WIN32)
-                if( !writer->flush_path( target_path ) ) {
-                    debugmsg( "Failed to flush pending archive %s before loading submap %s",
-                              target_path.generic_u8string(), file_name );
-                    return false;
-                }
-                zzip_listing_cache.erase( target_path.generic_u8string() );
-#else
-                bypass_listing_cache = true;
-#endif
-            }
-        }
-
-        // Fast path: the background prefetcher may have already read+decompressed
-        // this quad's bytes off the main thread. Parsing (deserialize) still happens
-        // here on the main thread, because it builds submap/string_id state that is
-        // not safe to touch from the worker.
-        auto prefetched = prefetcher_.take( om_addr );
-        if( prefetched )
-        {
-            try {
-                JsonValue jsin = json_from_owned_buffer( std::move( prefetched->bytes ) );
-                deserialize( jsin );
-                return true;
-            } catch( std::exception &err ) {
-                // Fall through to the normal synchronous load on any parse failure.
-                debugmsg( _( "Failed to parse prefetched submap %1$s: %2$s" ),
-                          om_addr.to_string(), err.what() );
-            }
-        }
-
-        if( compressed )
-        {
-            if( bypass_listing_cache ) {
-                if( !file_exist( zzip_name ) ) {
-                    return false;
-                }
-            } else {
-                // Consult the cached entry listing before touching the archive: a column
-                // walked back over re-probes ~84 absent quads, and without this each one
-                // paid a fresh zzip::load (mmap + footer parse). nullptr == archive missing.
-                const std::unordered_set<std::string> *listing = zzip_listing( zzip_name );
-                if( !listing || listing->find( file_name ) == listing->end() ) {
-                    return false;
-                }
-            }
-
-            std::optional<zzip> z = zzip::load( zzip_name.get_unrelative_path(),
-                                                storage().dictionary().get_unrelative_path() );
-            if( !z ) {
-                debugmsg( _fmt( "Failed to load submaps from {0}, could not open zzip.", zzip_name ) );
-                return false;
-            }
-            if( !z->has_file( file_name_path ) ) {
-                return false;
-            }
-            std::vector<std::byte> contents = z->get_file( file_name_path );
-            std::string_view string_contents{ reinterpret_cast<char *>( contents.data() ), contents.size() };
-            JsonValue jsin = json_loader::from_string( std::string( string_contents ) );
-            try {
-                deserialize( jsin );
-            } catch( std::exception &err ) {
-                debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), zzip_name.generic_u8string() + ":" + file_name,
-                          err.what() );
-                return false;
-            }
-            return true;
-        } else
-        {
-            return read_from_file_optional_json( quad_path, [this]( const JsonValue & jsin ) {
-                deserialize( jsin );
-            } );
-        }
-    }();
-
-    if( !read ) {
+    if( !try_read_submap_quad( om_addr ) ) {
         return nullptr;
     }
 
     // fill in uniform submaps that were not serialized. Note that failure as a result of it
     // not being uniform is OK and results in any missing uniform submaps being generated.
     if( restore_uniform && uniform_terrain_ ) {
-        const std::optional<ter_str_id> terrain = uniform_terrain_( om_addr )->get_uniform_terrain();
-        if( terrain ) {
-            for( int x = 0; x <= 1; ++x ) {
-                for( int y = 0; y <= 1; ++y ) {
-                    const tripoint_abs_sm missing = project_to<coords::sm>( om_addr ) + point_rel_sm( x, y );
-                    if( submaps.count( missing ) == 0 ) {
-                        // This quad was just read. Probing disk again here would
-                        // recursively reload the same partial quad.
-                        add_uniform_submap( missing, *terrain );
-                    }
-                }
-            }
-        }
+        restore_missing_uniform_submaps( om_addr );
     }
     if( submaps.count( p ) == 0 ) {
         if( restore_uniform ) {
+            const cata_path quad_path = find_dirname( om_addr ) / quad_file_name( om_addr );
             debugmsg( "file %s did not contain the expected submap %s",
                       quad_path.generic_u8string(), p.to_string() );
         }

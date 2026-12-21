@@ -500,6 +500,44 @@ std::array<lit_vertex, 4> lit_quad( const lit_quad_params &p )
              vertex( x0, y1, u0, v1 ) };
 }
 
+static void accumulate_cell_light_taps( const lightmap_view &view, const point &base,
+                                        const point &c, const int level,
+                                        const std::array<float, 4> &wx,
+                                        const std::array<float, 4> &wy, const float bw,
+                                        float &light_sum, std::array<float, 3> &chroma_sum,
+                                        float &blend_weight, float &s_weight )
+{
+    const uint32_t mask = fetch_reach( view, c );
+    float w_sum = 0.0f;
+    float l_sum = 0.0f;
+    std::array<float, 3> ch_sum = {};
+    for( int j = -1; j <= 2; ++j ) {
+        for( int i = -1; i <= 2; ++i ) {
+            const point tap = base + point( i, j );
+            if( ( mask & reach_bit( tap - c ) ) == 0 ) {
+                continue;
+            }
+            const decoded_texel t = fetch_light( view, tap, level );
+            if( !t.detail ) {
+                continue;
+            }
+            const float w = wx[i + 1] * wy[j + 1];
+            w_sum += w;
+            l_sum += w * t.light;
+            for( int k = 0; k < 3; ++k ) {
+                ch_sum[k] += w * t.chroma[k];
+            }
+        }
+    }
+    cata_assert( w_sum > 0.0f );
+    light_sum += bw * l_sum / w_sum;
+    for( int k = 0; k < 3; ++k ) {
+        chroma_sum[k] += bw * ch_sum[k] / w_sum;
+    }
+    blend_weight += bw;
+    s_weight += bw * w_sum;
+}
+
 lit_sample reference_sample( const lightmap_view &view, const sample_params &params,
                              const lit_coords &coords )
 {
@@ -538,8 +576,7 @@ lit_sample reference_sample( const lightmap_view &view, const sample_params &par
     const point base( static_cast<int>( std::floor( stx ) ), static_cast<int>( std::floor( sty ) ) );
     const float fx = stx - base.x;
     const float fy = sty - base.y;
-    // kernel weights depend only on the point and the tap, so each axis takes
-    // four
+    // kernel weights depend only on the point and the tap, so each axis takes four
     std::array<float, 4> wx = {};
     std::array<float, 4> wy = {};
     for( int k = 0; k < 4; ++k ) {
@@ -576,39 +613,8 @@ lit_sample reference_sample( const lightmap_view &view, const sample_params &par
                 continue;
             }
             sight_sum += bw;
-            const uint32_t mask = fetch_reach( view, c );
-            float w_sum = 0.0f;
-            float l_sum = 0.0f;
-            std::array<float, 3> ch_sum = {};
-            for( int j = -1; j <= 2; ++j ) {
-                for( int i = -1; i <= 2; ++i ) {
-                    const point tap = base + point( i, j );
-                    const point d = tap - c;
-                    if( ( mask & reach_bit( d ) ) == 0 ) {
-                        continue;
-                    }
-                    const decoded_texel t = fetch_light( view, tap, level );
-                    if( !t.detail ) {
-                        continue;
-                    }
-                    const float w = wx[i + 1] * wy[j + 1];
-                    w_sum += w;
-                    l_sum += w * t.light;
-                    // chroma by filter weight alone: weighting it by light
-                    // would give a faint colored cell its full hue
-                    for( int k = 0; k < 3; ++k ) {
-                        ch_sum[k] += w * t.chroma[k];
-                    }
-                }
-            }
-            // a detail cell admits itself, at most one cell from the point
-            cata_assert( w_sum > 0.0f );
-            light_sum += bw * l_sum / w_sum;
-            for( int k = 0; k < 3; ++k ) {
-                chroma_sum[k] += bw * ch_sum[k] / w_sum;
-            }
-            blend_weight += bw;
-            s.weight += bw * w_sum;
+            accumulate_cell_light_taps( view, base, c, level, wx, wy, bw,
+                                        light_sum, chroma_sum, blend_weight, s.weight );
         }
     }
     s.light = blend_weight > min_weight ? light_sum / blend_weight : 0.0f;

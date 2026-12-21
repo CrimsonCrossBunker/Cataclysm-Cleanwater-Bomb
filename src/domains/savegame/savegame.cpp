@@ -280,6 +280,53 @@ namespace ccb::domains::game
 namespace
 {
 
+void unserialize_player_and_tasks(
+    ccb::sim::WorldRuntime &wr,
+    ccb::sim::SimWorld &sw,
+    const JsonObject &data,
+    const std::optional<tripoint_bub_ms> &legacy_position )
+{
+    if( legacy_position ) {
+        sw.u.set_pos_abs_only( wr.current_map().get_abs( *legacy_position ) );
+    }
+    // Older saves kept this character's count in the game root. Migrate it
+    // before native loading/cache reconstruction, which can query that count.
+    const JsonObject player_data = data.get_object( "player" );
+    if( !player_data.has_member( "kill_tracker" ) && data.has_object( "kill_tracker" ) ) {
+        const JsonObject legacy_kills = data.get_object( "kill_tracker" );
+        sw.u.load( player_data, &legacy_kills );
+    } else {
+        sw.u.deserialize( player_data );
+    }
+    sw.lua_avatar_turn_tasks.clear();
+    if( data.has_array( "lua_avatar_turn_tasks" ) ) {
+        for( JsonObject elem : data.get_array( "lua_avatar_turn_tasks" ) ) {
+            lua_turn_task temp;
+            temp.due = time_point( elem.get_int( "due" ) );
+            elem.read( "mod", temp.mod );
+            elem.read( "handler", temp.handler );
+            elem.read( "data", temp.data );
+            sw.lua_avatar_turn_tasks.push_back( std::move( temp ) );
+        }
+    }
+    // D1 save compatibility: gracefully skip legacy global EOC keys from old saves
+    for( const char *legacy_key : {
+             "inactive_global_effect_on_condition_vector",
+             "queued_global_effect_on_conditions"
+         } ) {
+        if( data.has_member( legacy_key ) ) {
+            static_cast<void>( data.get_member( legacy_key ) );
+        }
+    }
+    if( data.has_member( "save_generation" ) ) {
+        std::uint64_t player_gen = 0;
+        data.read( "save_generation", player_gen );
+        ccb::domains::savegame::get_save_generation_state( &wr ).loaded_player_generation = player_gen;
+    } else {
+        ccb::domains::savegame::get_save_generation_state( &wr ).loaded_player_generation = 0;
+    }
+}
+
 void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
 {
     data.bind_world( &wr );
@@ -356,45 +403,7 @@ void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
     data.read( "turnssincelastmon", sw.turnssincelastmon );
     data.read( "bVMonsterLookFire", sw.bVMonsterLookFire );
 
-    if( legacy_position ) {
-        sw.u.set_pos_abs_only( wr.current_map().get_abs( *legacy_position ) );
-    }
-    // Older saves kept this character's count in the game root. Migrate it
-    // before native loading/cache reconstruction, which can query that count.
-    const JsonObject player_data = data.get_object( "player" );
-    if( !player_data.has_member( "kill_tracker" ) && data.has_object( "kill_tracker" ) ) {
-        const JsonObject legacy_kills = data.get_object( "kill_tracker" );
-        sw.u.load( player_data, &legacy_kills );
-    } else {
-        sw.u.deserialize( player_data );
-    }
-    sw.lua_avatar_turn_tasks.clear();
-    if( data.has_array( "lua_avatar_turn_tasks" ) ) {
-        for( JsonObject elem : data.get_array( "lua_avatar_turn_tasks" ) ) {
-            lua_turn_task temp;
-            temp.due = time_point( elem.get_int( "due" ) );
-            elem.read( "mod", temp.mod );
-            elem.read( "handler", temp.handler );
-            elem.read( "data", temp.data );
-            sw.lua_avatar_turn_tasks.push_back( std::move( temp ) );
-        }
-    }
-    // D1 save compatibility: gracefully skip legacy global EOC keys from old saves
-    for( const char *legacy_key : {
-             "inactive_global_effect_on_condition_vector",
-             "queued_global_effect_on_conditions"
-         } ) {
-        if( data.has_member( legacy_key ) ) {
-            static_cast<void>( data.get_member( legacy_key ) );
-        }
-    }
-    if( data.has_member( "save_generation" ) ) {
-        std::uint64_t player_gen = 0;
-        data.read( "save_generation", player_gen );
-        ccb::domains::savegame::get_save_generation_state( &wr ).loaded_player_generation = player_gen;
-    } else {
-        ccb::domains::savegame::get_save_generation_state( &wr ).loaded_player_generation = 0;
-    }
+    unserialize_player_and_tasks( wr, sw, data, legacy_position );
     sw.global_variables_instance.unserialize( data );
     data.read( "unique_npcs", sw.unique_npcs );
     ccb::sim::session::pump_input_events();

@@ -31,6 +31,8 @@ namespace ccb::domains::registries
 {
 struct staged_mission_actions_buffer;
 struct activity_type_catalog_state;
+struct auto_note_settings_state;
+struct auto_pickup_settings_state;
 struct bionic_migrations_state;
 struct mutation_group_catalog_state;
 struct damage_order_catalog_state;
@@ -44,6 +46,8 @@ struct effect_migration_catalog_state;
 struct monster_whitelist_filter_state;
 struct connect_group_catalog_state;
 struct map_extras_catalog_state;
+struct na_atlas_prewarm_state;
+struct overmap_migration_catalog_state;
 struct recipe_deferred_json_state;
 struct requirement_catalog_state;
 struct tname_segment_cache_state;
@@ -53,6 +57,11 @@ namespace ccb::internal::dev_bridge_split
 {
 struct bridge_state;
 } // namespace ccb::internal::dev_bridge_split
+
+namespace ccb::internal::live_zeus_split
+{
+struct adapter_state;
+} // namespace ccb::internal::live_zeus_split
 
 namespace cata::lua_platform::loader_detail
 {
@@ -341,10 +350,18 @@ class DynamicDataLoader
             std::shared_ptr<ccb::domains::registries::monster_whitelist_filter_state>,
             std::shared_ptr<ccb::domains::registries::connect_group_catalog_state>,
             std::shared_ptr<ccb::domains::registries::map_extras_catalog_state>,
+            std::shared_ptr<ccb::domains::registries::overmap_migration_catalog_state>,
             std::shared_ptr<ccb::domains::registries::recipe_deferred_json_state>,
             std::shared_ptr<ccb::domains::registries::requirement_catalog_state>,
             std::shared_ptr<ccb::domains::registries::tname_segment_cache_state>
         > domain_catalog_states_;
+        // Persistent across DynamicDataLoader::unload_data() reloads.
+        std::tuple<
+            std::shared_ptr<ccb::domains::registries::auto_pickup_settings_state>,
+            std::shared_ptr<ccb::domains::registries::auto_note_settings_state>,
+            std::shared_ptr<ccb::domains::registries::na_atlas_prewarm_state>,
+            std::shared_ptr<ccb::internal::live_zeus_split::adapter_state>
+        > persistent_domain_states_;
 
     public:
         template<typename State>
@@ -358,6 +375,18 @@ class DynamicDataLoader
         template<typename State>
         State *find_domain_state() const noexcept {
             return std::get<std::shared_ptr<State>>( domain_catalog_states_ ).get();
+        }
+        template<typename State>
+        State &persistent_domain_state() {
+            auto &slot = std::get<std::shared_ptr<State>>( persistent_domain_states_ );
+            if( !slot ) {
+                slot = std::make_shared<State>();
+            }
+            return *slot;
+        }
+        template<typename State>
+        State *find_persistent_domain_state() const noexcept {
+            return std::get<std::shared_ptr<State>>( persistent_domain_states_ ).get();
         }
         const std::shared_ptr<ccb::domains::registries::staged_mission_actions_buffer> &
         staged_mission_actions_buffer_ptr() const noexcept {

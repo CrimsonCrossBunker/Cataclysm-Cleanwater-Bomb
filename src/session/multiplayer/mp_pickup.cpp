@@ -66,6 +66,86 @@ std::string record_inventory_result( const Character &who, int64_t sequence, boo
     state.last_result = text.str();
     return state.last_result;
 }
+
+void resolve_pickup_request_entry(
+    Character &who,
+    map &here,
+    const tripoint_abs_ms &actor_pos,
+    const JsonObject &entry,
+    std::set<int64_t> &selected,
+    std::set<int64_t> &selected_ancestors,
+    std::map<tripoint_abs_ms, std::unordered_map<int64_t, item *>> &sources,
+    std::vector<item_location> &targets,
+    std::vector<int> &quantities,
+    bool &accepted,
+    bool &all_targets_present )
+{
+    const int64_t uid = required_counter( entry, "uid" );
+    tripoint_abs_ms pos;
+    const int quantity = entry.get_int( "quantity" );
+    if( uid == 0 || quantity < 0 || !entry.read( "pos", pos ) ||
+        !selected.insert( uid ).second || selected_ancestors.count( uid ) ) {
+        entry.throw_error( "Invalid or duplicate pickup target" );
+    }
+    item_source identity;
+    const bool exact = entry.has_member( "source" );
+    if( exact ) {
+        entry.read( "source", identity, true );
+        if( identity.position != pos || identity.path.empty() || identity.path.size() > 64 ||
+            identity.path.back() != uid ||
+            ( identity.kind == "map" && ( identity.vehicle != 0 || identity.cargo != 0 ) ) ||
+            ( identity.kind != "map" &&
+              ( identity.kind != "vehicle" || identity.vehicle <= 0 || identity.cargo <= 0 ) ) ) {
+            entry.throw_error_at( "source", "Invalid pickup source identity" );
+        }
+        for( auto it = identity.path.begin(); it != std::prev( identity.path.end() ); ++it ) {
+            if( *it <= 0 || selected.count( *it ) ) {
+                entry.throw_error_at( "source", "Cannot pick up a container and its contents together" );
+            }
+            selected_ancestors.insert( *it );
+        }
+    }
+    const int64_t dx = static_cast<int64_t>( pos.x() ) - actor_pos.x();
+    const int64_t dy = static_cast<int64_t>( pos.y() ) - actor_pos.y();
+    // Check in wide coordinates before converting an untrusted position
+    // into bubble coordinates. Item UIDs are resolved only on this tile.
+    if( dx < -1 || dx > 1 || dy < -1 || dy > 1 || pos.z() != actor_pos.z() ) {
+        accepted = false;
+        return;
+    }
+    const tripoint_bub_ms bub = here.get_bub( pos );
+    if( !here.inbounds( bub ) || !ccb::domains::maps::accessible_items( here, bub ) ||
+        ( bub != who.pos_bub( here ) && !who.sees( here, bub ) ) ) {
+        accepted = false;
+        return;
+    }
+    if( exact ) {
+        item_location target = resolve_item_source( who, here, identity );
+        if( target && !can_remove_from_item_pockets( who, target ) ) {
+            target = item_location();
+        }
+        all_targets_present = all_targets_present && static_cast<bool>( target );
+        targets.emplace_back( std::move( target ) );
+        quantities.push_back( quantity );
+        return;
+    }
+    auto source = sources.try_emplace( pos );
+    auto &index = source.first->second;
+    if( source.second ) {
+        for( item &it : here.i_at( bub ) ) {
+            const auto inserted = index.emplace( it.uid().get_value(), &it );
+            if( !inserted.second ) {
+                inserted.first->second = nullptr; // Ambiguous legacy identity, never pick arbitrarily.
+            }
+        }
+    }
+    const auto found = index.find( uid );
+    all_targets_present = all_targets_present && found != index.end() && found->second;
+    targets.emplace_back( found != index.end() && found->second ?
+                          item_location( map_cursor( here, bub ), found->second ) : item_location() );
+    quantities.push_back( quantity );
+}
+
 } // namespace
 
 std::optional<std::string> make_pickup_request( const Pickup::selection &selection,
@@ -156,71 +236,10 @@ std::string execute_pickup_request( Character &who, map &here, const JsonObject 
     bool all_targets_present = true;
     const tripoint_abs_ms actor_pos = who.pos_abs();
     for( const JsonValue &value : items ) {
-        const JsonObject entry = value.get_object();
-        const int64_t uid = required_counter( entry, "uid" );
-        tripoint_abs_ms pos;
-        const int quantity = entry.get_int( "quantity" );
-        if( uid == 0 || quantity < 0 || !entry.read( "pos", pos ) ||
-            !selected.insert( uid ).second || selected_ancestors.count( uid ) ) {
-            entry.throw_error( "Invalid or duplicate pickup target" );
-        }
-        item_source identity;
-        const bool exact = entry.has_member( "source" );
-        if( exact ) {
-            entry.read( "source", identity, true );
-            if( identity.position != pos || identity.path.empty() || identity.path.size() > 64 ||
-                identity.path.back() != uid ||
-                ( identity.kind == "map" && ( identity.vehicle != 0 || identity.cargo != 0 ) ) ||
-                ( identity.kind != "map" &&
-                  ( identity.kind != "vehicle" || identity.vehicle <= 0 || identity.cargo <= 0 ) ) ) {
-                entry.throw_error_at( "source", "Invalid pickup source identity" );
-            }
-            for( auto it = identity.path.begin(); it != std::prev( identity.path.end() ); ++it ) {
-                if( *it <= 0 || selected.count( *it ) ) {
-                    entry.throw_error_at( "source", "Cannot pick up a container and its contents together" );
-                }
-                selected_ancestors.insert( *it );
-            }
-        }
-        const int64_t dx = static_cast<int64_t>( pos.x() ) - actor_pos.x();
-        const int64_t dy = static_cast<int64_t>( pos.y() ) - actor_pos.y();
-        // Check in wide coordinates before converting an untrusted position
-        // into bubble coordinates. Item UIDs are resolved only on this tile.
-        if( dx < -1 || dx > 1 || dy < -1 || dy > 1 || pos.z() != actor_pos.z() ) {
-            accepted = false;
-            continue;
-        }
-        const tripoint_bub_ms bub = here.get_bub( pos );
-        if( !here.inbounds( bub ) || !ccb::domains::maps::accessible_items( here,  bub ) ||
-            ( bub != who.pos_bub( here ) && !who.sees( here, bub ) ) ) {
-            accepted = false;
-            continue;
-        }
-        if( exact ) {
-            item_location target = resolve_item_source( who, here, identity );
-            if( target && !can_remove_from_item_pockets( who, target ) ) {
-                target = item_location();
-            }
-            all_targets_present = all_targets_present && static_cast<bool>( target );
-            targets.emplace_back( std::move( target ) );
-            quantities.push_back( quantity );
-            continue;
-        }
-        auto source = sources.try_emplace( pos );
-        auto &index = source.first->second;
-        if( source.second ) {
-            for( item &it : here.i_at( bub ) ) {
-                const auto inserted = index.emplace( it.uid().get_value(), &it );
-                if( !inserted.second ) {
-                    inserted.first->second = nullptr; // Ambiguous legacy identity, never pick arbitrarily.
-                }
-            }
-        }
-        const auto found = index.find( uid );
-        all_targets_present = all_targets_present && found != index.end() && found->second;
-        targets.emplace_back( found != index.end() && found->second ?
-                              item_location( map_cursor( here, bub ), found->second ) : item_location() );
-        quantities.push_back( quantity );
+        resolve_pickup_request_entry(
+            who, here, actor_pos, value.get_object(),
+            selected, selected_ancestors, sources, targets, quantities,
+            accepted, all_targets_present );
     }
     if( accepted ) {
         if( !targets.empty() && targets.back() ) {

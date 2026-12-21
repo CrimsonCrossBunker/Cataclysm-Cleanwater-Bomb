@@ -168,6 +168,12 @@ class mapbuffer
         // There's a very good reason this is private,
         // if not handled carefully, this can erase in-use submaps and crash the game.
         void remove_submap( const tripoint_abs_sm &addr );
+        enum class pending_submap_check { not_pending, exists, missing };
+        pending_submap_check check_pending_async_submap_exists(
+            const cata_path &dirname, const std::string &file_name,
+            bool compressed, bool &bypass_listing_cache );
+        bool try_read_submap_quad( const tripoint_abs_omt &om_addr );
+        void restore_missing_uniform_submaps( const tripoint_abs_omt &om_addr );
         submap *lookup_submap( const tripoint_abs_sm &p, bool restore_uniform );
         submap *unserialize_submaps( const tripoint_abs_sm &p, bool restore_uniform = true );
         bool submap_file_exists( const tripoint_abs_sm &p );

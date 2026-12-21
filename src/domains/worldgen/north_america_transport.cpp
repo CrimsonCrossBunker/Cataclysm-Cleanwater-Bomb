@@ -25,6 +25,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
+#include "domains/game/init.h"
 #include "domains/systems/mapgendata.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/rng.h"
@@ -38,6 +39,13 @@
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "sim/world/world_runtime.h"
+
+namespace ccb::domains::registries
+{
+struct na_atlas_prewarm_state {
+    std::atomic<bool> started{ false };
+};
+} // namespace ccb::domains::registries
 
 static const furn_str_id furn_f_street_light( "f_street_light" );
 
@@ -643,7 +651,10 @@ void prewarm_static_atlases()
 
 void prewarm_static_atlases_async()
 {
-    static std::atomic<bool> started{ false };
+    std::atomic<bool> &started =
+        DynamicDataLoader::get_instance()
+        .persistent_domain_state<ccb::domains::registries::na_atlas_prewarm_state>()
+        .started;
     if( started.exchange( true, std::memory_order_acq_rel ) ) {
         return;
     }

@@ -225,6 +225,175 @@ bool load_pending_or_read_file( ccb::domains::savegame::async_save_writer *const
     return true;
 }
 
+bool try_save_overmap_async(
+    const overmap &om,
+    const cata_path &plr_path,
+    const cata_path &zzip_path,
+    const cata_path &uncompressed_ter,
+    const bool compressed )
+{
+    ccb::sim::WorldRuntime *const wr = om.world();
+    if( wr == nullptr ) {
+        return false;
+    }
+    ccb::domains::savegame::async_save_writer *const writer =
+        ccb::domains::savegame::get_async_save_writer_or_null( *wr );
+    if( writer == nullptr ) {
+        return false;
+    }
+    const bool has_failed_entries = writer->has_failed_entries();
+    const std::size_t failed_ops = writer->inspect().failed_ops;
+    const bool skip_view =
+        can_skip_clean_view_async( om, *writer, plr_path, has_failed_entries, failed_ops );
+    const cata_path &target_ter_path = compressed ? zzip_path : uncompressed_ter;
+    const bool skip_ter =
+        can_skip_clean_ter_async( om, *writer, target_ter_path, has_failed_entries, failed_ops );
+    if( skip_view && skip_ter ) {
+        return true;
+    }
+    std::shared_ptr<std::string> view_payload;
+    if( !skip_view ) {
+        view_payload = std::make_shared<std::string>();
+        om.serialize_view_to_string( *view_payload );
+    }
+    std::shared_ptr<std::string> ter_payload;
+    if( !skip_ter ) {
+        ter_payload = std::make_shared<std::string>();
+        om.serialize_to_string( *ter_payload );
+    }
+    return enqueue_overmap_async_payloads( om, std::move( view_payload ), std::nullopt,
+                                           std::move( ter_payload ), std::nullopt );
+}
+
+void save_overmap_view_sync( const overmap &om, const cata_path &plr_path )
+{
+    overmap_save_cache &cache = om.save_cache();
+    const std::filesystem::path plr_fs_path = plr_path.get_unrelative_path();
+    const bool sync_skip_view =
+        !cache.view_dirty &&
+        cache.has_saved_view_hash &&
+        cache.last_saved_view_path == plr_fs_path &&
+        file_exist( plr_path );
+    if( sync_skip_view ) {
+        return;
+    }
+    std::string view_str;
+    om.serialize_view_to_string( view_str );
+    const std::uint64_t view_hash = hash_overmap_payload( view_str );
+    const bool view_unchanged =
+        cache.has_saved_view_hash &&
+        cache.last_saved_view_hash == view_hash &&
+        cache.last_saved_view_size == view_str.size() &&
+        cache.last_saved_view_path == plr_fs_path &&
+        file_exist( plr_path );
+    if( view_unchanged ) {
+        return;
+    }
+    write_to_file( plr_path, [&]( std::ostream & stream ) {
+        stream.write( view_str.data(), static_cast<std::streamsize>( view_str.size() ) );
+    } );
+    cache.has_saved_view_hash = true;
+    cache.last_saved_view_hash = view_hash;
+    cache.last_saved_view_size = view_str.size();
+    cache.last_saved_view_path = plr_fs_path;
+    if( ccb::domains::savegame::async_save_writer *const existing =
+            ccb::domains::savegame::find_async_save_writer( om.world() ) ) {
+        cache.last_saved_view_failed_ops = existing->inspect().failed_ops;
+    }
+}
+
+void write_overmap_terrain_sync_payload(
+    const overmap &om,
+    const cata_path &overmaps_folder,
+    const cata_path &zzip_path,
+    const std::filesystem::path &terfilename_path,
+    const cata_path &uncompressed_ter,
+    const bool compressed,
+    const std::string &payload )
+{
+    if( !compressed ) {
+        write_to_file( uncompressed_ter, [&]( std::ostream & stream ) {
+            stream.write( payload.data(), static_cast<std::streamsize>( payload.size() ) );
+        } );
+        return;
+    }
+    assure_dir_exist( overmaps_folder );
+    std::optional<zzip> z = zzip::load(
+                                zzip_path.get_unrelative_path(),
+                                ( PATH_INFO::world_base_save_path( om.world() ) / "overmaps.dict" ).get_unrelative_path() );
+    if( !z ) {
+        throw std::runtime_error( string_format(
+                                      "Failed to open %s",
+                                      zzip_path.get_unrelative_path().generic_u8string().c_str() ) );
+    }
+    if( !z->add_file( terfilename_path, payload ) ) {
+        throw std::runtime_error( string_format(
+                                      "Failed to save omap %d.%d to %s", om.pos().x(), om.pos().y(),
+                                      zzip_path.get_unrelative_path().generic_u8string().c_str() ) );
+    }
+    const cata_path tmp_path = zzip_path + ".tmp";
+    if( z->compact_to( tmp_path.get_unrelative_path(), 2.0 ) ) {
+        z.reset();
+        if( !rename_file( tmp_path, zzip_path ) ) {
+            throw std::runtime_error( string_format(
+                                          "Failed to replace compacted omap %s",
+                                          zzip_path.get_unrelative_path().generic_u8string().c_str() ) );
+        }
+    }
+}
+
+void save_overmap_terrain_sync(
+    const overmap &om,
+    const cata_path &overmaps_folder,
+    const cata_path &zzip_path,
+    const std::filesystem::path &terfilename_path,
+    const cata_path &uncompressed_ter,
+    const bool compressed )
+{
+    overmap_save_cache &cache = om.save_cache();
+    const cata_path &target_ter_path = compressed ? zzip_path : uncompressed_ter;
+    const std::filesystem::path target_ter_fs_path = target_ter_path.get_unrelative_path();
+    const bool sync_skip_ter =
+        cache.has_saved_ter_hash &&
+        cache.has_saved_dynamic_hash &&
+        cache.all_cached_sections_clean( om.hordes.mutation_version() ) &&
+        cache.last_saved_static_version == cache.static_sections_version &&
+        cache.last_saved_ter_path == target_ter_fs_path &&
+        file_exist( target_ter_path ) && [&]() {
+            std::string dyn_sig;
+            om.serialize_dynamic_signature_to_string( dyn_sig );
+            return hash_overmap_payload( dyn_sig ) == cache.last_saved_dynamic_hash &&
+                   dyn_sig.size() == cache.last_saved_dynamic_size;
+        }();
+    if( sync_skip_ter ) {
+        return;
+    }
+    std::string s;
+    om.serialize_to_string( s );
+    const std::uint64_t ter_hash = hash_overmap_payload( s );
+    const bool ter_unchanged =
+        cache.has_saved_ter_hash &&
+        cache.last_saved_ter_hash == ter_hash &&
+        cache.last_saved_ter_size == s.size() &&
+        cache.last_saved_ter_path == target_ter_fs_path &&
+        file_exist( target_ter_path );
+    if( ter_unchanged ) {
+        record_saved_dynamic_signature( om );
+        return;
+    }
+    write_overmap_terrain_sync_payload(
+        om, overmaps_folder, zzip_path, terfilename_path, uncompressed_ter, compressed, s );
+    cache.has_saved_ter_hash = true;
+    cache.last_saved_ter_hash = ter_hash;
+    cache.last_saved_ter_size = s.size();
+    cache.last_saved_ter_path = target_ter_fs_path;
+    if( ccb::domains::savegame::async_save_writer *const existing =
+            ccb::domains::savegame::find_async_save_writer( om.world() ) ) {
+        cache.last_saved_ter_failed_ops = existing->inspect().failed_ops;
+    }
+    record_saved_dynamic_signature( om );
+}
+
 } // namespace
 
 void overmap::serialize_dynamic_signature_to_string( std::string &out ) const
@@ -403,36 +572,9 @@ void overmap::save( const bool async_io ) const
     const cata_path zzip_path = overmaps_folder / terfilename_path + zzip_suffix;
     const cata_path uncompressed_ter = PATH_INFO::current_dimension_save_path( world() ) / terfilename;
 
-    if( async_io && world() != nullptr ) {
-        if( ccb::domains::savegame::async_save_writer *const writer =
-                ccb::domains::savegame::get_async_save_writer_or_null( *world() ) ) {
-            const bool has_failed_entries = writer->has_failed_entries();
-            const std::size_t failed_ops = writer->inspect().failed_ops;
-            const bool skip_view =
-                can_skip_clean_view_async( *this, *writer, plr_path, has_failed_entries,
-                                           failed_ops );
-            const cata_path &target_ter_path = compressed ? zzip_path : uncompressed_ter;
-            const bool skip_ter =
-                can_skip_clean_ter_async( *this, *writer, target_ter_path, has_failed_entries,
-                                          failed_ops );
-            if( skip_view && skip_ter ) {
-                return;
-            }
-            std::shared_ptr<std::string> view_payload;
-            if( !skip_view ) {
-                view_payload = std::make_shared<std::string>();
-                serialize_view_to_string( *view_payload );
-            }
-            std::shared_ptr<std::string> ter_payload;
-            if( !skip_ter ) {
-                ter_payload = std::make_shared<std::string>();
-                serialize_to_string( *ter_payload );
-            }
-            if( enqueue_overmap_async_payloads( *this, std::move( view_payload ), std::nullopt,
-                                                std::move( ter_payload ), std::nullopt ) ) {
-                return;
-            }
-        }
+    if( async_io &&
+        try_save_overmap_async( *this, plr_path, zzip_path, uncompressed_ter, compressed ) ) {
+        return;
     }
 
     if( ccb::domains::savegame::async_save_writer *const existing =
@@ -446,109 +588,9 @@ void overmap::save( const bool async_io ) const
         }
     }
 
-    const std::filesystem::path plr_fs_path = plr_path.get_unrelative_path();
-    const bool sync_skip_view =
-        !save_cache_.view_dirty &&
-        save_cache_.has_saved_view_hash &&
-        save_cache_.last_saved_view_path == plr_fs_path &&
-        file_exist( plr_path );
-    if( !sync_skip_view ) {
-        std::string view_str;
-        serialize_view_to_string( view_str );
-        const std::uint64_t view_hash = hash_overmap_payload( view_str );
-        const bool view_unchanged =
-            save_cache_.has_saved_view_hash &&
-            save_cache_.last_saved_view_hash == view_hash &&
-            save_cache_.last_saved_view_size == view_str.size() &&
-            save_cache_.last_saved_view_path == plr_fs_path &&
-            file_exist( plr_path );
-        if( !view_unchanged ) {
-            write_to_file( plr_path, [&]( std::ostream & stream ) {
-                stream.write( view_str.data(), static_cast<std::streamsize>( view_str.size() ) );
-            } );
-            save_cache_.has_saved_view_hash = true;
-            save_cache_.last_saved_view_hash = view_hash;
-            save_cache_.last_saved_view_size = view_str.size();
-            save_cache_.last_saved_view_path = plr_fs_path;
-            if( ccb::domains::savegame::async_save_writer *const existing =
-                    ccb::domains::savegame::find_async_save_writer( world() ) ) {
-                save_cache_.last_saved_view_failed_ops = existing->inspect().failed_ops;
-            }
-        }
-    }
-
-    const cata_path &target_ter_path = compressed ? zzip_path : uncompressed_ter;
-    const std::filesystem::path target_ter_fs_path = target_ter_path.get_unrelative_path();
-    const bool sync_skip_ter =
-        save_cache_.has_saved_ter_hash &&
-        save_cache_.has_saved_dynamic_hash &&
-        save_cache_.all_cached_sections_clean( hordes.mutation_version() ) &&
-        save_cache_.last_saved_static_version == save_cache_.static_sections_version &&
-        save_cache_.last_saved_ter_path == target_ter_fs_path &&
-        file_exist( target_ter_path ) && [&]() {
-            std::string dyn_sig;
-            serialize_dynamic_signature_to_string( dyn_sig );
-            return hash_overmap_payload( dyn_sig ) == save_cache_.last_saved_dynamic_hash &&
-                   dyn_sig.size() == save_cache_.last_saved_dynamic_size;
-        }();
-    if( sync_skip_ter ) {
-        return;
-    }
-
-    std::string s;
-    serialize_to_string( s );
-    const std::uint64_t ter_hash = hash_overmap_payload( s );
-    const bool ter_unchanged =
-        save_cache_.has_saved_ter_hash &&
-        save_cache_.last_saved_ter_hash == ter_hash &&
-        save_cache_.last_saved_ter_size == s.size() &&
-        save_cache_.last_saved_ter_path == target_ter_fs_path &&
-        file_exist( target_ter_path );
-    if( ter_unchanged ) {
-        record_saved_dynamic_signature( *this );
-        return;
-    }
-
-    if( compressed ) {
-        assure_dir_exist( overmaps_folder );
-        std::optional<zzip> z = zzip::load( zzip_path.get_unrelative_path(),
-                                            ( PATH_INFO::world_base_save_path( world() ) / "overmaps.dict" ).get_unrelative_path()
-                                          );
-        if( !z ) {
-            throw std::runtime_error(
-                string_format(
-                    "Failed to open %s",
-                    zzip_path.get_unrelative_path().generic_u8string().c_str()
-                )
-            );
-        }
-
-        if( !z->add_file( terfilename_path, s ) ) {
-            throw std::runtime_error( string_format( "Failed to save omap %d.%d to %s", loc.x(),
-                    loc.y(), zzip_path.get_unrelative_path().generic_u8string().c_str() ) );
-        }
-        const cata_path tmp_path = zzip_path + ".tmp";
-        if( z->compact_to( tmp_path.get_unrelative_path(), 2.0 ) ) {
-            z.reset();
-            if( !rename_file( tmp_path, zzip_path ) ) {
-                throw std::runtime_error( string_format( "Failed to replace compacted omap %s",
-                                          zzip_path.get_unrelative_path().generic_u8string().c_str() ) );
-            }
-        }
-    } else {
-        write_to_file( uncompressed_ter, [&]( std::ostream & stream ) {
-            stream.write( s.data(), static_cast<std::streamsize>( s.size() ) );
-        } );
-    }
-    save_cache_.has_saved_ter_hash = true;
-    save_cache_.last_saved_ter_hash = ter_hash;
-    save_cache_.last_saved_ter_size = s.size();
-    save_cache_.last_saved_ter_path = target_ter_fs_path;
-    if( ccb::domains::savegame::async_save_writer *const existing =
-            ccb::domains::savegame::find_async_save_writer( world() ) ) {
-        save_cache_.last_saved_ter_failed_ops = existing->inspect().failed_ops;
-    }
-    record_saved_dynamic_signature( *this );
+    save_overmap_view_sync( *this, plr_path );
+    save_overmap_terrain_sync(
+        *this, overmaps_folder, zzip_path, terfilename_path, uncompressed_ter, compressed );
 }
 
 void overmapbuffer::save( const bool async_io )

@@ -18,6 +18,7 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/npc/faction.h"
 #include "domains/map/field.h"
+#include "domains/game/init.h"
 #include "domains/items/itype.h"
 #include "domains/map/map.h"
 #include "domains/map/map_vision_ops.h"
@@ -36,6 +37,13 @@
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
+
+namespace ccb::internal::live_zeus_split
+{
+struct adapter_state {
+    ccb::session::live_zeus_adapter adapter;
+};
+} // namespace ccb::internal::live_zeus_split
 
 namespace ccb::session
 {
@@ -779,16 +787,11 @@ protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
     return snap;
 }
 
-sim::zeus_executor &shared_live_zeus_executor()
-{
-    static sim::zeus_executor executor;
-    return executor;
-}
-
 live_zeus_adapter &shared_live_zeus_adapter()
 {
-    static live_zeus_adapter adapter;
-    return adapter;
+    return DynamicDataLoader::get_instance()
+           .persistent_domain_state<ccb::internal::live_zeus_split::adapter_state>()
+           .adapter;
 }
 
 } // namespace ccb::session
