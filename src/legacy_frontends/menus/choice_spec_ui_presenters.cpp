@@ -11,25 +11,36 @@
 #include <utility>
 #include <vector>
 
+#include "activities/activity_actor.h"
 #include "activities/activity_actor_definitions.h"
 #include "activities/player_activity.h"
-#include "avatar.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/character/character.h"
+#include "domains/character/character_components.h"
 #include "domains/character/martial_style_selection.h"
+#include "domains/combat/ranged.h"
 #include "domains/combat/ranged_target_modes.h"
 #include "domains/crafting/recipe.h"
+#include "domains/game/game_types.h"
 #include "domains/game/sim_world.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/gun_mode.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_types.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
 #include "domains/systems/cached_options.h"
+#include "domains/systems/clone_ptr.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
+#include "domains/systems/input_enums.h"
+#include "domains/systems/output_text.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle_part.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "game.h"
@@ -43,6 +54,8 @@
 #include "legacy_frontends/menus/ranged_target_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/ui_prompt_hook.h"
+#include "protocol/command.h"
+#include "protocol/handles.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::legacy_frontends::menus::choice_ui_detail
@@ -157,7 +170,7 @@ void configure_target_ui_for_mode( target_ui &ui, const protocol::ChoiceSpec &sp
     }
 }
 
-bool choice_id_is_step_zero( const std::string &choice_id ) noexcept
+bool choice_id_is_step_zero( const std::string_view choice_id ) noexcept
 {
     constexpr std::string_view suffix = "::0";
     return choice_id.size() >= suffix.size() &&
