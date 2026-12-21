@@ -43,7 +43,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/movement/move_mode.h"
 #include "domains/character/mutation.h"
 #include "activities/player_activity.h"

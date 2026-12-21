@@ -38,7 +38,6 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_simulation_regions.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npc_opinion.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"

@@ -15,7 +15,9 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "activities/activity_helpers.h"
 #include "activities/activity_item_handling.h"
 #include "activities/activity_type.h"

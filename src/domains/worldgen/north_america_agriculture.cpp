@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "domains/items/item_stack.h"
-#include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/point.h"
@@ -35,7 +34,6 @@
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/regional_climate.h"
-#include "item.h"
 #include "sim/world/world_runtime.h"
 
 static const oter_str_id oter_farmland_straight_east( "farmland_straight_east" );

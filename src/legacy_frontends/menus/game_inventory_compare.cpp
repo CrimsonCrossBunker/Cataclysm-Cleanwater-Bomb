@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -89,11 +88,9 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"

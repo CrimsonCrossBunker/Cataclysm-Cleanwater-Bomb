@@ -30,7 +30,6 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"

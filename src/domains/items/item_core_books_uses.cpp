@@ -16,7 +16,8 @@
 #include <string_view>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/character/bionics.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/calendar.h"
@@ -52,7 +53,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/overmapbuffer.h"

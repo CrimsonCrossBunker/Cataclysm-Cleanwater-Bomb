@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/character/addiction.h"
 #include "domains/items/auto_pickup.h"

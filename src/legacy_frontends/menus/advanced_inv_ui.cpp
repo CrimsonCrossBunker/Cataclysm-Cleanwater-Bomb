@@ -40,7 +40,6 @@
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/uistate.h"
-#include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/items/inventory.h"
 

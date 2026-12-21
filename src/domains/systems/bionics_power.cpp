@@ -19,7 +19,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
@@ -52,7 +51,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"

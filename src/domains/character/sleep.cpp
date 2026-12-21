@@ -3,7 +3,9 @@
 #include <optional>
 #include <string>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_wait_service.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/debug.h"

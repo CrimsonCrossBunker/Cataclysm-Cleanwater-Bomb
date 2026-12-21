@@ -34,13 +34,16 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_study_loot.h"
+#include "activities/actor_defs_vehicle_leisure.h"
+#include "activities/actor_defs_wait_service.h"
 #include "activities/activity_type.h"
 #include "domains/items/item_location.h"
 #include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include "scripting/lua_platform/lua_platform_bindings_values.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npctalk.h"
 #include "activities/player_activity.h"
 #include "domains/systems/type_id.h"

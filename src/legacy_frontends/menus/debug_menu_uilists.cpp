@@ -1,7 +1,6 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/map/map.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/creatures/monster.h"
 
 namespace debug_menu

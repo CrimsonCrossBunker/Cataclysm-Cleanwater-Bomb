@@ -6,7 +6,6 @@
 #include <string>
 #include <string_view>
 
-#include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/items/itype.h"
 #include "domains/map/map.h"

@@ -15,7 +15,6 @@
 #include "domains/items/itype.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/map_selector.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/translations.h"
 #include "domains/items/visitable.h"

@@ -8,7 +8,8 @@
 #include <optional>
 #include <stdexcept>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/crafting/butchery_requirements.h"

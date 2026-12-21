@@ -1,6 +1,10 @@
 #include "activities/activity_actor.h"
 #include "sim/prompts/inventory_prompt_port.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/activity_item_handling.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_vehicle_leisure.h"
+#include "activities/actor_defs_zone_multi.h"
 
 #include "domains/systems/cata_scope_helpers.h"
 #include <cstddef>

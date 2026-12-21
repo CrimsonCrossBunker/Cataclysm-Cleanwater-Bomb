@@ -10,7 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "avatar.h"
 #include "domains/character/avatar_action.h"
 #include "legacy_frontends/input/avatar_action_ui.h"

@@ -12,7 +12,6 @@
 
 #include "activities/activity_host_context.h"
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_location.h"

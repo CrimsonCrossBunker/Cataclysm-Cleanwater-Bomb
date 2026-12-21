@@ -48,7 +48,6 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/game/init.h"
 #include "domains/map/lightmap_internal.h"
-#include "domains/character/character.h"
 #include "domains/npc/npc.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/map/map.h"

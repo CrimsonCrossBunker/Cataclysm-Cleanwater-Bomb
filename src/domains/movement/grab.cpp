@@ -19,7 +19,6 @@
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"

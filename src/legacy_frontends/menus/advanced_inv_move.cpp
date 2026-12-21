@@ -12,7 +12,6 @@
 #include "activities/activity_actor_definitions.h"
 #include "activities/player_activity.h"
 #include "domains/character/char_inventory_ops.h"
-#include "domains/character/character.h"
 #include "domains/items/advanced_inv_area.h"
 #include "domains/items/advanced_inv_listitem.h"
 #include "domains/items/item_combat_ops.h"

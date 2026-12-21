@@ -27,7 +27,6 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/itype.h"
-#include "domains/map/map.h"
 #include "domains/map/point.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/calendar.h"

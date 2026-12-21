@@ -11,7 +11,8 @@
 #include <memory>
 #include <unordered_map>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_combat_tech.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/systems/cata_utility.h"

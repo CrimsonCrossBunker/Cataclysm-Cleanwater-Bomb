@@ -28,7 +28,6 @@
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/systems/overmapbuffer_internal.h"
 #include "domains/worldgen/omdata.h"

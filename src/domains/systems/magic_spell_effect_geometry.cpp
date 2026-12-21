@@ -30,7 +30,6 @@
 #include "domains/systems/magic_ter_furn_transform.h"
 #include "domains/map/map_iterator.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/monstergenerator.h"
 #include "domains/creatures/mtype.h"
 #include "domains/items/pickup.h"

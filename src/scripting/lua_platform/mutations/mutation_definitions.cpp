@@ -21,7 +21,6 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "domains/character/character.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "scripting/lua_platform/lua_platform_bindings_values.h"

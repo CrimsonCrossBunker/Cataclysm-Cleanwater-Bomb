@@ -17,7 +17,6 @@
 #include "domains/character/character_martial_arts.h"
 #include "domains/character/pimpl.h"
 #include "domains/character/player_session_state.h"
-#include "domains/map/map.h"
 #include "domains/map/point.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/color.h"

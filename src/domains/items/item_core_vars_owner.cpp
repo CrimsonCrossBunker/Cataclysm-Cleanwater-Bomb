@@ -18,7 +18,6 @@
 #include <unordered_map>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/bionics.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/calendar.h"

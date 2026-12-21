@@ -20,7 +20,6 @@
 #include "domains/map/line.h"
 #include "domains/map/map_simulation_regions.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/systems/output_text.h"

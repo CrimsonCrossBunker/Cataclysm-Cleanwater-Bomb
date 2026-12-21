@@ -16,7 +16,6 @@
 #include "domains/computer/computer.h"
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npc.h"
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/vehicle.h"

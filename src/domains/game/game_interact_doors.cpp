@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_item_handling.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"

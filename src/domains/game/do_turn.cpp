@@ -52,7 +52,6 @@
 #include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"

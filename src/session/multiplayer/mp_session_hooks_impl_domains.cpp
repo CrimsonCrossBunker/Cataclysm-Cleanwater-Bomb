@@ -5,10 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "domains/character/character.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
-#include "domains/map/map.h"
 #include "domains/map/map_simulation_regions.h"
 #include "session/multiplayer/mp_actor_binding.h"
 #include "session/multiplayer/mp_client_conn.h"

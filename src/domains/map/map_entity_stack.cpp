@@ -15,7 +15,6 @@
 #include "domains/map/line.h"
 #include "domains/systems/localized_comparator.h"
 #include "domains/map/mapdata.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/output_text.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/string_formatter.h"

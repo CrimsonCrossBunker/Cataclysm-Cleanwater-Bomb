@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_item_handling.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/avatar_action.h"
@@ -65,7 +64,6 @@
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/monstergenerator.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/worldgen/north_america.h"

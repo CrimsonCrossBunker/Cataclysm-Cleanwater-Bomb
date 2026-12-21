@@ -19,7 +19,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -64,7 +63,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap_ui.h"

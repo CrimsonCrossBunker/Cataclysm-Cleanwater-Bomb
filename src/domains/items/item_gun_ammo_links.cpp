@@ -39,7 +39,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/proficiency.h"
 #include "domains/combat/projectile.h"
 #include "domains/crafting/requirements.h"

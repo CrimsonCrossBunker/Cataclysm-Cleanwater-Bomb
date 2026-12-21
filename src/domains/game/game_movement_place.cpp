@@ -11,7 +11,8 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_wait_service.h"
 #include "activities/activity_item_handling.h"
 #include "activities/activity_type.h"
 #include "domains/items/auto_pickup.h"

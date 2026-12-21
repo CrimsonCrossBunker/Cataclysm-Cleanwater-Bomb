@@ -27,7 +27,6 @@
 #include "activities/player_activity.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/translations.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/creature.h"

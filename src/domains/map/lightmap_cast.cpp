@@ -14,7 +14,6 @@
 #include "domains/items/item_stack.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/map_visibility.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/profiling.h"
 #include "domains/map/point.h"
 #include "domains/map/submap.h"

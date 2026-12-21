@@ -30,7 +30,6 @@
 #include "legacy_frontends/tileset_bridge.h"
 #include "domains/systems/loading_ui.h"
 #include "domains/systems/memory_fast.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "legacy_frontends/output.h"
 #include "domains/worldgen/overmap_ui.h"

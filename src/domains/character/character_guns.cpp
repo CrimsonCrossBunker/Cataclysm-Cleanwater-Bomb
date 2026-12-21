@@ -15,7 +15,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "activities/player_activity.h"
 #include "domains/systems/coordinates.h"
 #include "domains/character/char_inventory_ops.h"

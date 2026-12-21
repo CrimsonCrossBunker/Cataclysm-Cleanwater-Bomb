@@ -30,7 +30,6 @@
 #include "domains/map/maptile_fwd.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"

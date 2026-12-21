@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/character/bionic_activation.h"
 #include "domains/character/bionics.h"
 #include "domains/character/char_inventory_ops.h"

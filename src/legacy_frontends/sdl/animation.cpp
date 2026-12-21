@@ -14,7 +14,6 @@
 #include "avatar.h"
 #include "domains/combat/explosion.h"
 #include "domains/combat/explosion_light.h" // IWYU pragma: keep
-#include "domains/map/map.h"
 #include "domains/map/point.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"

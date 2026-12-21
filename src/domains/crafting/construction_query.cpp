@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/crafting/build_reqs.h"
 #include "domains/systems/calendar.h"

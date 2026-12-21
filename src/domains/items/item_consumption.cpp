@@ -1,6 +1,7 @@
 #include "domains/items/item_consumption.h"
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/character/character.h"

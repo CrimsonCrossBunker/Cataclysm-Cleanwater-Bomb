@@ -3,7 +3,8 @@
 #include <cmath>
 #include <string>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/systems/calendar.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/crafting/craft_reservation.h"

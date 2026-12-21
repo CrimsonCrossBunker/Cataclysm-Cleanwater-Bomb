@@ -1,5 +1,8 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_vehicle_leisure.h"
+#include "activities/actor_defs_wait_service.h"
 
 #include <cmath>
 #include <functional>
@@ -21,7 +24,6 @@
 #include "domains/map/map_iterator.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/npc/npc.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"

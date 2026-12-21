@@ -30,7 +30,7 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
 #include "domains/map/clzones.h"
 #include "domains/npc/faction.h"
 #include "domains/systems/color.h"
@@ -53,7 +53,6 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/north_america_soil.h"
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"

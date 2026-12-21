@@ -1,6 +1,8 @@
 #include "activities/activity_actor.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_sort_mount.h"
+#include "activities/actor_defs_zone_multi.h"
 
 #include <climits>
 #include <cstddef>

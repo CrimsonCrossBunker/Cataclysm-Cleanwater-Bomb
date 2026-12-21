@@ -13,7 +13,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/coordinates.h"
-#include "domains/map/map.h"
 #include "domains/map/map_query_ops.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/messages.h"

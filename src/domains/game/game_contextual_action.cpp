@@ -3,7 +3,10 @@
 #include <optional>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_craft_farm.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"

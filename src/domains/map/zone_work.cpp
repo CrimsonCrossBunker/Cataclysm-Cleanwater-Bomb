@@ -2,7 +2,9 @@
 
 #include <memory>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_wait_service.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"

@@ -55,7 +55,6 @@
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
-#include "domains/creatures/monster.h"
 #include "domains/movement/move_mode.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"

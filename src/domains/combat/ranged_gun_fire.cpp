@@ -19,7 +19,6 @@
 #include <tuple>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -45,7 +44,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/map/point.h"
 #include "domains/combat/projectile.h"

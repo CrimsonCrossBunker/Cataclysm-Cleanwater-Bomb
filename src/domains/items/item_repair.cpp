@@ -5,7 +5,8 @@
 #include <set>
 #include <utility>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"

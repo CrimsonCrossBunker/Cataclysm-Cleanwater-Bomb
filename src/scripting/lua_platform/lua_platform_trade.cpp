@@ -28,7 +28,6 @@ extern "C" {
 
 #include "domains/systems/calendar.h"
 #include "domains/npc/faction.h"
-#include "item.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_pocket.h"

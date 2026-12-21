@@ -13,7 +13,8 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "avatar.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/catacharset.h"

@@ -14,7 +14,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"

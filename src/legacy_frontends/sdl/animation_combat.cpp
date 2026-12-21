@@ -6,7 +6,6 @@
 #include "legacy_frontends/sdl/animation.h"
 #include "legacy_frontends/sdl/animation_internal.h"
 #include "avatar.h"
-#include "domains/character/character.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"

@@ -60,7 +60,6 @@
 #include "domains/systems/text_snippets.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/units.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/character/char_combat_ops.h"

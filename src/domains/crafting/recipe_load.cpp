@@ -20,8 +20,6 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/game_constants.h"
 #include "domains/systems/generic_factory.h"
-#include "item.h"
-#include "domains/npc/npc.h"
 #include "domains/items/item_contents.h"
 #include "domains/items/item_group.h"
 #include "domains/worldgen/mapgen_functions.h"

@@ -84,7 +84,6 @@
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/monattack.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"

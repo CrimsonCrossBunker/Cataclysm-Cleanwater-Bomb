@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_mining_daily.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/character/character.h"

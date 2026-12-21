@@ -10,7 +10,6 @@
 
 #include "domains/dialogue/dialogue.h"
 #include "scripting/lua_platform/lua_platform_content.h"
-#include "domains/npc/npc.h"
 #include "domains/crafting/recipe_groups.h"
 #include "domains/systems/scenario.h"
 #include "domains/systems/shop_cons_rate.h"

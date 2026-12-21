@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/coordinates.h"
 #include "domains/items/item_location.h"
@@ -35,7 +34,6 @@
 #include "domains/items/flag.h"
 #include "domains/items/item_source.h"
 #include "domains/items/itype.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_actor_binding.h"
 #include "session/multiplayer/mp_item_source.h"
 #include "session/multiplayer/mp_npc_trade.h"

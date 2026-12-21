@@ -28,7 +28,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/map/pathfinding.h"
 #include "domains/items/relic.h"

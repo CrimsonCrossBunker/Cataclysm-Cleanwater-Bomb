@@ -36,7 +36,6 @@
 #include "avatar.h"
 #include "game.h"
 #include "imgui/imgui.h"
-#include "item.h"
 #include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/imgui/cata_imgui.h"

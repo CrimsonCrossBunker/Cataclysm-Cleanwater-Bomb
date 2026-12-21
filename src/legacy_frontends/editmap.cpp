@@ -44,7 +44,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/mdarray.h"
 #include "domains/systems/memory_fast.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"  // IWYU pragma: keep
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/options.h"
