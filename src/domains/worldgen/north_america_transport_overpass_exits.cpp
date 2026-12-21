@@ -14,11 +14,14 @@
 
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
-#include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
-#include "sim/world/world_runtime.h"
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace north_america::transport_detail
 {

@@ -6,10 +6,10 @@
 #include "domains/character/character.h"
 #include "domains/items/fault.h"
 #include "domains/items/flag.h"
-#include "domains/items/item_contents.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/item_pocket.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_reload.h"
 #include "domains/items/itype.h"
 #include "domains/items/pocket_type.h"
 #include "domains/map/map.h"
@@ -17,6 +17,7 @@
 #include "domains/systems/messages.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 #include "item.h"
 
 namespace
@@ -195,7 +196,7 @@ bool ejects_clip_on_last_shot( const item &gun )
 bool can_auto_feed_chamber( const item &gun )
 {
     return gun.is_gun() && !is_manual_bolt_action( gun ) &&
-           !gun.has_fault( fault_gun_chamber_spent );
+           !ccb::domains::items::has_fault( gun, fault_gun_chamber_spent );
 }
 
 bool eject_empty_magazine_if_needed( item &gun, map *here, const tripoint_bub_ms &pos,

@@ -20,6 +20,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_ecology.h"
 
 namespace north_america::transport_detail
 {

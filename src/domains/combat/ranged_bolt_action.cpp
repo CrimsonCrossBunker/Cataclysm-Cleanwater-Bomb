@@ -9,6 +9,7 @@
 #include "domains/items/itype.h"
 #include "domains/map/map.h"
 #include "domains/systems/coordinates.h"
+#include "domains/systems/game_constants.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/sounds.h"
 #include "domains/systems/translation.h"

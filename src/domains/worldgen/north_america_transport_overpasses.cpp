@@ -18,6 +18,7 @@
 #include "domains/map/point.h"
 #include "domains/systems/coordinates.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
 
@@ -112,6 +113,30 @@ void attach_local_crossing_roads( const wide_route &route_j, const highway_strok
     }
 }
 
+bool overpass_span_conflicts( const urban_viaduct_registry &viaduct_reg,
+                              const std::vector<wide_bridge_span> &spans,
+                              const std::vector<overpass_span_meta> &meta,
+                              const wide_bridge_span &span,
+                              std::size_t skip_index = std::numeric_limits<std::size_t>::max() )
+{
+    // Never emit a z=1 road overpass whose deck or ramps collide with an elevated
+    // highway viaduct or another non-collinear overpass on the same z=1 level.
+    if( span_conflicts_viaducts( viaduct_reg, span, 2.0 ) ) {
+        return true;
+    }
+    for( std::size_t k = 0; k < spans.size(); ++k ) {
+        if( k == skip_index || meta[k].connections_only || meta[k].is_viaduct ) {
+            continue;
+        }
+        const bool collinear = std::abs( spans[k].east * span.east +
+                                         spans[k].south * span.south ) > 0.995;
+        if( !collinear && spans_obb_overlap( span, spans[k], 2.0 ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, point center,
                                    const wide_route &route_j, const highway_stroke &upper,
                                    double half_length, int local_sides, bool is_perim_exit,
@@ -171,30 +196,6 @@ bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, po
             return true;
         }
         if( std::hypot( center.x - meta[k].center.x, center.y - meta[k].center.y ) < 2 * road_span ) {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool overpass_span_conflicts( const urban_viaduct_registry &viaduct_reg,
-                              const std::vector<wide_bridge_span> &spans,
-                              const std::vector<overpass_span_meta> &meta,
-                              const wide_bridge_span &span,
-                              std::size_t skip_index = std::numeric_limits<std::size_t>::max() )
-{
-    // Never emit a z=1 road overpass whose deck or ramps collide with an elevated
-    // highway viaduct or another non-collinear overpass on the same z=1 level.
-    if( span_conflicts_viaducts( viaduct_reg, span, 2.0 ) ) {
-        return true;
-    }
-    for( std::size_t k = 0; k < spans.size(); ++k ) {
-        if( k == skip_index || meta[k].connections_only || meta[k].is_viaduct ) {
-            continue;
-        }
-        const bool collinear = std::abs( spans[k].east * span.east +
-                                         spans[k].south * span.south ) > 0.995;
-        if( !collinear && spans_obb_overlap( span, spans[k], 2.0 ) ) {
             return true;
         }
     }
