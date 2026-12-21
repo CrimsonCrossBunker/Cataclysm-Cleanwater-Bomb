@@ -142,9 +142,9 @@ void ccb::domains::items::ItemReloadOption::qty( int val )
             qty_ = 1;
             return;
         }
-        remaining_capacity = ccb::domains::items::is_watertight_container( *(target) ) ?
-                             ccb::domains::items::get_remaining_capacity_for_liquid( *(target),  ammo_obj, true ) :
-                             ccb::domains::items::remaining_ammo_capacity( *(target) );
+        remaining_capacity = ccb::domains::items::is_watertight_container( *( target ) ) ?
+                             ccb::domains::items::get_remaining_capacity_for_liquid( *( target ),  ammo_obj, true ) :
+                             ccb::domains::items::remaining_ammo_capacity( *( target ) );
         if( target->is_gun() && cap_is_ammo && ccb::domains::items::supports_chamber( *( target ) ) ) {
             remaining_capacity += ccb::domains::items::chamber_topoff_allowance(
                                       *target, remaining_capacity );
@@ -236,7 +236,7 @@ bool reload_integral_magazine_pocket( item &target, item_pocket *target_pocket, 
                                       int64_t *removed_preview, bool ammo_from_map )
 {
     const auto source = [&]() -> item & {
-        return preview_ammo ? *preview_ammo : *ammo;
+        return preview_ammo ? *preview_ammo :*ammo;
     };
     const ammotype loose_type = source().ammo_type();
     const int mag_limit = target_pocket->remaining_ammo_capacity( loose_type );
@@ -318,7 +318,7 @@ bool reload_targeted_pocket( item &target, Character *who, item_location &ammo, 
                                target.ammo_types().count( source().ammo_type() ) != 0;
     const bool pocket_ok = integral_magazine
                            ? ccb::domains::items::can_reload_integral_with_chamber(
-                                 target, *target_pocket, source(), true )
+                               target, *target_pocket, source(), true )
                            : ( target_pocket->can_reload_with( source(), true ) || chamber_loose );
     if( !pocket_ok ) {
         return false;

@@ -413,7 +413,7 @@ void append_gun_ammo_usage_info( const item *mod, std::vector<iteminfo> &info,
             std::vector<std::string> loaded_lines;
             for( const item_pocket *p : ccb::domains::items::get_pockets( *mod,
             []( const item_pocket & q ) {
-                return q.is_type( pocket_type::MAGAZINE_WELL ) || q.is_type( pocket_type::MAGAZINE );
+            return q.is_type( pocket_type::MAGAZINE_WELL ) || q.is_type( pocket_type::MAGAZINE );
             } ) ) {
                 std::string entry = format_pocket_ammo_usage_line( *p );
                 if( !entry.empty() ) {
@@ -435,7 +435,8 @@ void append_gun_ammo_usage_info( const item *mod, std::vector<iteminfo> &info,
                                ccb::domains::items::ammo_data( *mod )->nname( mod->ammo_remaining() ) ) );
         }
     }
-    if( ccb::domains::items::ammo_required( *( mod ) ) > 1 && parts->test( iteminfo_parts::AMMO_TO_FIRE ) ) {
+    if( ccb::domains::items::ammo_required( *( mod ) ) > 1 &&
+        parts->test( iteminfo_parts::AMMO_TO_FIRE ) ) {
         info.emplace_back( "AMMO", _( "Ammunition consumed per shot: " ), "",
                            iteminfo::lower_is_better, ccb::domains::items::ammo_required( *( mod ) ) );
     }

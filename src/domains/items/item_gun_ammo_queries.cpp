@@ -49,7 +49,7 @@ bool ccb::domains::items::has_ammo( const item &item_self )
     }
     const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
-        return ccb::domains::items::has_ammo( *(mag) );
+        return ccb::domains::items::has_ammo( *( mag ) );
     }
     // Multimag gun identity is anchored to the projectile pocket; never
     // borrow sibling-pocket ammo (e.g. battery wells) when it is empty.
@@ -82,7 +82,7 @@ bool ccb::domains::items::has_ammo_data( const item &item_self )
     }
     const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
-        return ccb::domains::items::has_ammo_data( *(mag) );
+        return ccb::domains::items::has_ammo_data( *( mag ) );
     }
     if( ccb::domains::items::uses_firing_requirements( item_self ) && item_self.is_gun() ) {
         return false;
@@ -116,7 +116,7 @@ const itype *ccb::domains::items::ammo_data( const item &item_self )
     }
     const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
-        return ccb::domains::items::ammo_data( *(mag) );
+        return ccb::domains::items::ammo_data( *( mag ) );
     }
     if( ccb::domains::items::uses_firing_requirements( item_self ) && item_self.is_gun() ) {
         return nullptr;

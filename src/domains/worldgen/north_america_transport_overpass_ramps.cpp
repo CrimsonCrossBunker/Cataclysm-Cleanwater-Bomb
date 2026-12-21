@@ -278,7 +278,7 @@ void build_service_interchange_ramps( const ccb::sim::WorldRuntime *const world,
                                                    main.south * span.south ) + 110.0 );
         for( const int along : {
                  -1, 1
-             } ) {
+                 } ) {
             // Symmetric diamond interchange ramps flare cleanly from both sides of the
             // highway shoulder to meet the crossing road right outside the bridge landing.
             const double anchor_s = along < 0 ? std::min( local_station - 150.0, -min_flare ) :

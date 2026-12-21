@@ -422,10 +422,10 @@ void collect_service_plazas( std::size_t mapped_count, point_abs_omt origin, int
                              const std::function<bool( point )> &dry,
                              std::map<point, wide_route> &service_routes );
 void collect_perimeter_candidates( std::size_t mapped_count, const std::vector<wide_route> &routes,
-                                 const highway_route_index &initial_highways,
-                                 const urban_viaduct_registry &viaduct_reg,
-                                 const std::function<bool( point )> &dry,
-                                 std::map<std::size_t, std::vector<exit_candidate>> &city_exits );
+                                   const highway_route_index &initial_highways,
+                                   const urban_viaduct_registry &viaduct_reg,
+                                   const std::function<bool( point )> &dry,
+                                   std::map<std::size_t, std::vector<exit_candidate>> &city_exits );
 void select_perimeter_exits( const ccb::sim::WorldRuntime *world, bool city_streets,
                              std::map<std::size_t, std::vector<exit_candidate>> &city_exits,
                              std::vector<wide_route> &routes,

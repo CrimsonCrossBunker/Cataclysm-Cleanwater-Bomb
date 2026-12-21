@@ -29,7 +29,7 @@ namespace
 // search_graded_ramp_path and rural_ramp_road live in north_america_transport_overpass_paths.cpp.
 
 void recompute_overpass_approaches( const ccb::sim::WorldRuntime *const world,
-                                  wide_bridge_span &target )
+                                    wide_bridge_span &target )
 {
     constexpr double overpass_grade = 0.055;
     target.low_approach = std::max( target.low_approach, 5.0 / overpass_grade );
@@ -113,12 +113,12 @@ void attach_local_crossing_roads( const wide_route &route_j, const highway_strok
 }
 
 bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, point center,
-                                 const wide_route &route_j, const highway_stroke &upper,
-                                 double half_length, int local_sides, bool is_perim_exit,
-                                 const urban_viaduct_registry &viaduct_reg,
-                                 const std::map<point, synthetic_exit_plan> &synthetic_exits,
-                                 std::vector<wide_bridge_span> &spans,
-                                 std::vector<overpass_span_meta> &meta )
+                                   const wide_route &route_j, const highway_stroke &upper,
+                                   double half_length, int local_sides, bool is_perim_exit,
+                                   const urban_viaduct_registry &viaduct_reg,
+                                   const std::map<point, synthetic_exit_plan> &synthetic_exits,
+                                   std::vector<wide_bridge_span> &spans,
+                                   std::vector<overpass_span_meta> &meta )
 {
     for( std::size_t k = 0; k < spans.size(); ++k ) {
         if( meta[k].is_viaduct || meta[k].connections_only ) {

@@ -43,7 +43,8 @@ static const overmap_special_id
 overmap_special_urban_13_dense_house_apt_house( "urban_13_dense_house_apt_house" );
 static const overmap_special_id
 overmap_special_urban_14_dense_house_mart_food( "urban_14_dense_house_mart_food" );
-static const overmap_special_id overmap_special_urban_25_dense_diner_apt( "urban_25_dense_diner_apt" );
+static const overmap_special_id
+overmap_special_urban_25_dense_diner_apt( "urban_25_dense_diner_apt" );
 static const overmap_special_id overmap_special_urban_29_dense_row( "urban_29_dense_row" );
 static const overmap_special_id overmap_special_urban_35_hospital( "urban_35_hospital" );
 
@@ -534,7 +535,7 @@ void place_atlas_interior_lot( atlas_lot_placer &placer, const region_settings_c
 }
 
 bool near_controlled_highway_within( const overmap &om, const point_abs_omt &abs_p, int radius,
-                                    bool city_streets )
+                                     bool city_streets )
 {
     for( int dy = -radius; dy <= radius; ++dy ) {
         for( int dx = -radius; dx <= radius; ++dx ) {
