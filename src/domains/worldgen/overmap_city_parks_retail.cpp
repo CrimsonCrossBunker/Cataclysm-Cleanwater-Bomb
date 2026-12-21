@@ -533,23 +533,23 @@ int jurisdiction_park_base_per_mille( std::string_view code )
         return 210;
     }
     if( code_in( code, {
-        "US-MN", "US-OR", "US-WA", "US-NY", "US-MA", "US-VT", "US-NH", "US-ME", "US-CT",
-        "US-RI", "US-MD", "US-CO", "US-AK", "CA-BC", "CA-ON", "CA-AB", "CA-NS", "CA-NB",
-        "CA-NL", "CA-PE"
-    } ) ) {
+    "US-MN", "US-OR", "US-WA", "US-NY", "US-MA", "US-VT", "US-NH", "US-ME", "US-CT",
+    "US-RI", "US-MD", "US-CO", "US-AK", "CA-BC", "CA-ON", "CA-AB", "CA-NS", "CA-NB",
+    "CA-NL", "CA-PE"
+} ) ) {
         return 125;
     }
     if( code_in( code, {
-        "US-CA", "US-NJ", "US-PA", "US-VA", "US-WI", "US-MI", "US-OH", "US-IL", "US-IN",
-        "US-IA", "US-MO", "US-KY", "US-TN", "US-NC", "US-SC", "US-GA", "US-FL", "US-DE",
-        "US-WV", "US-HI", "US-MT", "US-ID", "US-UT", "CA-QC"
-    } ) ) {
+    "US-CA", "US-NJ", "US-PA", "US-VA", "US-WI", "US-MI", "US-OH", "US-IL", "US-IN",
+    "US-IA", "US-MO", "US-KY", "US-TN", "US-NC", "US-SC", "US-GA", "US-FL", "US-DE",
+    "US-WV", "US-HI", "US-MT", "US-ID", "US-UT", "CA-QC"
+} ) ) {
         return 98;
     }
     if( code_in( code, {
-        "US-TX", "US-OK", "US-KS", "US-NE", "US-SD", "US-ND", "US-WY", "US-AR", "US-LA",
-        "US-MS", "US-AL", "CA-MB", "CA-SK"
-    } ) ) {
+    "US-TX", "US-OK", "US-KS", "US-NE", "US-SD", "US-ND", "US-WY", "US-AR", "US-LA",
+    "US-MS", "US-AL", "CA-MB", "CA-SK"
+} ) ) {
         return 78;
     }
     if( code_in( code, { "US-AZ", "US-NV", "US-NM" } ) ) {

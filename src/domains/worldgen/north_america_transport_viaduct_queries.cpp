@@ -119,7 +119,7 @@ bool grounded_controlled_highway_at( const ccb::sim::WorldRuntime *const world, 
                                          ( tile_center.y - route.begin.y ) * stroke.south,
                                          0.0, stroke.length );
         const point nearest = route.begin + point( std::lround( along * stroke.east ),
-                                                   std::lround( along * stroke.south ) );
+                              std::lround( along * stroke.south ) );
         if( !covered_by_viaduct_registry( reg, route, nearest ) ) {
             found_grounded = true;
         }

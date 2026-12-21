@@ -165,7 +165,8 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
                 ++idx;
             }
         }
-        for( item_location &ammo : ccb::domains::character::find_ammo( *this,  *p, empty, ammo_search_range ) ) {
+        for( item_location &ammo : ccb::domains::character::find_ammo( *this,  *p, empty,
+                ammo_search_range ) ) {
             const bool chamber_loose = targeted_well != nullptr && !chamber_well_seen &&
                                        p->is_gun() && ammo->is_ammo() &&
                                        ccb::domains::items::chamber_reload_space( *p ) > 0 &&

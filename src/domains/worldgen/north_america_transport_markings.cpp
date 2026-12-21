@@ -498,7 +498,7 @@ void paint_junction_controls( mapgendata &dat,
         return;
     }
     const auto marks = junction_markings_at( dat.m.world(), omb, dat.pos(), mapped, arterials,
-                                            underpasses_only );
+                       underpasses_only );
     for( int y = 0; y < road_span; ++y ) {
         for( int x = 0; x < road_span; ++x ) {
             if( protected_freeway != nullptr && ( *protected_freeway )[y * road_span + x] ) {

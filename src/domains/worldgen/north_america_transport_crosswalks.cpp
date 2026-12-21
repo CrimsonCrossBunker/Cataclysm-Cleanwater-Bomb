@@ -529,8 +529,8 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
 } // namespace
 
 junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
-                                       overmapbuffer &omb, const tripoint_abs_omt &omt,
-                                       bool mapped, bool arterials, bool underpasses_only )
+                                        overmapbuffer &omb, const tripoint_abs_omt &omt,
+                                        bool mapped, bool arterials, bool underpasses_only )
 {
     junction_markings marks{};
     constexpr int radius = max_road_flanks + 1;

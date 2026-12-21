@@ -20,6 +20,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_ecology.h"
 
 namespace north_america::transport_detail
 {
@@ -309,7 +310,7 @@ viaduct_chain_rank compute_viaduct_chain_rank( const viaduct_graph &graph, std::
 }
 
 bool interval_touches_end( const viaduct_graph &graph, const interval_list &seg_intervals,
-                          std::size_t id, bool at_beg )
+                           std::size_t id, bool at_beg )
 {
     const double len = graph.strokes[id].length;
     return std::any_of( seg_intervals[id].begin(), seg_intervals[id].end(),

@@ -14,7 +14,9 @@
 #include "domains/systems/units.h"
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cstdlib>
+#include <map>
 #include <optional>
 #include <set>
 #include <unordered_map>

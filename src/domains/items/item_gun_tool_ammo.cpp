@@ -268,7 +268,7 @@ item &ccb::domains::items::ammo_unset( item &item_self )
             ccb::domains::items::clear_chamber( item_self );
         }
     } else if( ccb::domains::items::magazine_current( item_self ) ) {
-        ccb::domains::items::ammo_unset( *(ccb::domains::items::magazine_current( item_self )) );
+        ccb::domains::items::ammo_unset( *( ccb::domains::items::magazine_current( item_self ) ) );
         if( item_self.is_gun() ) {
             ccb::domains::items::clear_chamber( item_self );
         }

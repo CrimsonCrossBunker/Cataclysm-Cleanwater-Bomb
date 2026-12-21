@@ -34,14 +34,14 @@ bool ccb::domains::vehicles::topology::find_and_split_vehicles( vehicle &veh_sel
         std::set<int> exclude )
 {
     const std::vector<std::vector<int>> all_vehicles = veh_self.is_subtile()
-            ? ccb::domains::vehicles::subtile::find_subtile_split_components( veh_self, exclude )
-            : build_vehicle_topology_graph( veh_self ).find_split_components( exclude );
+                                     ? ccb::domains::vehicles::subtile::find_subtile_split_components( veh_self, exclude )
+                                     : build_vehicle_topology_graph( veh_self ).find_split_components( exclude );
 
     if( !all_vehicles.empty() ) {
         const std::vector<vehicle *> null_vehicles( all_vehicles.size(), nullptr );
         const std::vector<std::vector<point_rel_ms>> null_mounts( all_vehicles.size(),
                 std::vector<point_rel_ms>() );
-        std::vector<vehicle *> mark_wreckage { (&veh_self) };
+        std::vector<vehicle *> mark_wreckage { ( &veh_self ) };
         if( split_vehicles( veh_self, here, all_vehicles, null_vehicles, null_mounts, &mark_wreckage ) ) {
             for( vehicle *veh : mark_wreckage ) {
                 if( !veh->has_tag( flag_APPLIANCE ) ) { // Appliances don't turn into wrecks when split
@@ -298,7 +298,7 @@ bool ccb::domains::vehicles::topology::split_vehicles( vehicle &veh_self, map &h
     }
     if( did_split ) {
         ccb::sim::WorldMutationLog split_log;
-        const auto to_wc = []( const tripoint_abs_ms &p ) {
+        const auto to_wc = []( const tripoint_abs_ms & p ) {
             return ccb::protocol::world_coord{ p.x(), p.y(), p.z() };
         };
         veh_self.ensure_uid();

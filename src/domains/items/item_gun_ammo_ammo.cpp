@@ -367,8 +367,10 @@ int ccb::domains::items::remaining_ammo_capacity( const item &item_self )
         return 0;
     }
     // Clamp: a capacity-shrinking mod can leave an integral pocket overfilled.
-    const int mag_only = item_self.ammo_remaining() - ccb::domains::items::chamber_ammo_count( item_self );
-    return std::max( 0, ccb::domains::items::ammo_capacity( item_self, loaded_ammo->ammo->type ) - mag_only );
+    const int mag_only = item_self.ammo_remaining() - ccb::domains::items::chamber_ammo_count(
+                             item_self );
+    return std::max( 0, ccb::domains::items::ammo_capacity( item_self,
+                     loaded_ammo->ammo->type ) - mag_only );
 }
 
 // Returns the MAGAZINE_WELL pocket at well_idx in contents, or nullptr if
@@ -580,9 +582,10 @@ static int consume_chamber_round( item &item_self, int qty, Character *carrier,
 
 static int consume_magazine_pockets_offline( item &item_self, int qty, const tripoint_bub_ms &pos )
 {
-    for( item_pocket *pocket : ccb::domains::items::get_pockets( item_self, []( const item_pocket & p ) {
+    for( item_pocket *pocket : ccb::domains::items::get_pockets( item_self, [](
+    const item_pocket & p ) {
     return p.is_type( pocket_type::MAGAZINE_WELL ) || p.is_type( pocket_type::MAGAZINE );
-} ) ) {
+    } ) ) {
         if( qty <= 0 ) {
             break;
         }
@@ -603,7 +606,8 @@ static int consume_magazine_pockets_offline( item &item_self, int qty, const tri
     return qty;
 }
 
-int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, const tripoint_bub_ms &pos, Character *carrier )
+int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here,
+                                       const tripoint_bub_ms &pos, Character *carrier )
 {
     if( qty < 0 ) {
         debugmsg( "Cannot consume negative quantity of ammo for %s", item_self.tname() );
@@ -651,7 +655,8 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, con
 
     // Consume charges loaded in the item or its magazines
     if( qty > 0 && ( item_self.is_magazine() || ccb::domains::items::uses_magazine( item_self ) ) ) {
-        if( here != nullptr || !ccb::domains::items::has_pocket_type( item_self, pocket_type::MAGAZINE_WELL ) ) {
+        if( here != nullptr ||
+            !ccb::domains::items::has_pocket_type( item_self, pocket_type::MAGAZINE_WELL ) ) {
             qty -= item_self.get_contents().ammo_consume( qty, here, pos );
         } else {
             qty = consume_magazine_pockets_offline( item_self, qty, pos );

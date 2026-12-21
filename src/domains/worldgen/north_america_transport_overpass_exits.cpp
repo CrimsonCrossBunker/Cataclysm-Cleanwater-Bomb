@@ -14,11 +14,14 @@
 
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
-#include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
-#include "sim/world/world_runtime.h"
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace north_america::transport_detail
 {
@@ -62,7 +65,7 @@ std::optional<point> find_synthetic_exit_target( const ccb::sim::WorldRuntime *c
             const double score = dist - ( dominant_urban_city( t_omt ) == c_idx ? 6.0 * road_span : 0.0 );
             if( tier < best_tier || ( tier == best_tier && score < best_score ) ) {
                 const bool hw_blocked = std::any_of( initial_highways.nearby_routes( t_pt ).begin(),
-                                                     initial_highways.nearby_routes( t_pt ).end(), [&]( std::size_t k ) {
+                initial_highways.nearby_routes( t_pt ).end(), [&]( std::size_t k ) {
                     if( !routes[k].controlled_access ) {
                         return false;
                     }
@@ -132,7 +135,8 @@ void collect_service_plazas( std::size_t mapped_count, point_abs_omt origin, int
         const int lo = std::min( c0, c1 );
         const int hi = std::max( c0, c1 );
         const int start = static_cast<int>( std::floor( static_cast<double>( lo ) / service_spacing ) ) - 1;
-        const int finish = static_cast<int>( std::floor( static_cast<double>( hi ) / service_spacing ) ) + 1;
+        const int finish = static_cast<int>( std::floor( static_cast<double>( hi ) / service_spacing ) ) +
+                           1;
         for( int index = start; index <= finish; ++index ) {
             const int station = index * service_spacing + static_cast<int>( street_hash(
                                     static_cast<std::uint32_t>( index ) ^ ( vertical ? 0x7d1aU : 0x3bc9U ) ) %
@@ -156,10 +160,10 @@ void collect_service_plazas( std::size_t mapped_count, point_abs_omt origin, int
 }
 
 void collect_perimeter_candidates( std::size_t mapped_count, const std::vector<wide_route> &routes,
-                                 const highway_route_index &initial_highways,
-                                 const urban_viaduct_registry &viaduct_reg,
-                                 const std::function<bool( point )> &dry,
-                                 std::map<std::size_t, std::vector<exit_candidate>> &city_exits )
+                                   const highway_route_index &initial_highways,
+                                   const urban_viaduct_registry &viaduct_reg,
+                                   const std::function<bool( point )> &dry,
+                                   std::map<std::size_t, std::vector<exit_candidate>> &city_exits )
 {
     for( std::size_t i = 0; i < mapped_count; ++i ) {
         const wide_route &route = routes[i];
@@ -278,7 +282,7 @@ void select_perimeter_exits( const ccb::sim::WorldRuntime *const world, bool cit
             }
             if( cand.synthetic ) {
                 const bool near_cross = std::any_of( initial_highways.nearby_routes( cand.center ).begin(),
-                                                     initial_highways.nearby_routes( cand.center ).end(), [&]( std::size_t k ) {
+                initial_highways.nearby_routes( cand.center ).end(), [&]( std::size_t k ) {
                     const highway_stroke st_cand = make_highway_stroke( routes[cand.highway_idx] );
                     const highway_stroke &st_other = initial_highways.strokes[k];
                     const point off = cand.center - routes[k].begin;
@@ -326,8 +330,9 @@ bool spans_obb_overlap( const wide_bridge_span &a, const wide_bridge_span &b, do
         const double mid_a = 0.5 * ( s.across_low + s.across_high );
         const double cx = mid_s * s.east - mid_a * s.south;
         const double cy = mid_s * s.south + mid_a * s.east;
-        return { cx, cy, s.east, s.south, 0.5 * ( hi_s - lo_s ) + pad,
-                 0.5 * ( s.across_high - s.across_low ) + pad };
+        return {
+            cx, cy, s.east, s.south, 0.5 * ( hi_s - lo_s ) + pad,
+            0.5 * ( s.across_high - s.across_low ) + pad };
     };
     const obb oa = to_obb( a );
     const obb ob = to_obb( b );
