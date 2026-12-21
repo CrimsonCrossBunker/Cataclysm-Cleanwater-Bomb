@@ -256,7 +256,8 @@ bool eject_empty_magazine_if_needed( item &gun, map *here, const tripoint_bub_ms
                     sounds::sound( here->world(), pos, g.clip_eject_noise_volume,
                                    sounds::sound_t::movement, g.clip_eject_noise.translated() );
                 }
-                if( here->is_reality_bubble() && !g.clip_eject_sound.empty() ) {
+                if( here->is_reality_bubble() && !g.clip_eject_sound.empty() &&
+                    sfx::has_exact_variant_sound( here->world(), "fire_gun", g.clip_eject_sound ) ) {
                     sfx::play_variant_sound( here->world(), "fire_gun", g.clip_eject_sound,
                                              sfx::get_heard_volume( here->world(), pos ),
                                              sfx::get_heard_angle( here->world(), pos ) );
