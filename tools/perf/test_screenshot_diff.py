@@ -12,7 +12,14 @@ import screenshot_diff
 
 class ScreenshotDiffTest(unittest.TestCase):
     def test_identical_pngs_pass_with_zero_diff(self) -> None:
-        rgba = bytes([10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255])
+        rgba = bytes(
+            [
+                10, 20, 30, 255,
+                40, 50, 60, 255,
+                70, 80, 90, 255,
+                100, 110, 120, 255,
+            ]
+        )
         png = screenshot_diff.encode_png_rgba(2, 2, rgba)
         with tempfile.TemporaryDirectory() as td:
             p1 = Path(td) / "a.png"
@@ -35,8 +42,12 @@ class ScreenshotDiffTest(unittest.TestCase):
             dd = Path(td) / "diff"
             d1.mkdir()
             d2.mkdir()
-            (d1 / "scene.png").write_bytes(screenshot_diff.encode_png_rgba(2, 2, bytes(base)))
-            (d2 / "scene.png").write_bytes(screenshot_diff.encode_png_rgba(2, 2, bytes(cand)))
+            (d1 / "scene.png").write_bytes(
+                screenshot_diff.encode_png_rgba(2, 2, bytes(base))
+            )
+            (d2 / "scene.png").write_bytes(
+                screenshot_diff.encode_png_rgba(2, 2, bytes(cand))
+            )
 
             strict = screenshot_diff.compare_directories(d1, d2, diff_dir=dd)
             self.assertFalse(strict["ok"])
@@ -46,7 +57,9 @@ class ScreenshotDiffTest(unittest.TestCase):
             self.assertEqual(case["max_channel_delta"], 15)
             self.assertTrue((dd / "diff_scene.png").is_file())
 
-            tolerant = screenshot_diff.compare_directories(d1, d2, channel_tolerance=15)
+            tolerant = screenshot_diff.compare_directories(
+                d1, d2, channel_tolerance=15
+            )
             self.assertTrue(tolerant["ok"])
 
     def test_size_mismatch_fails(self) -> None:

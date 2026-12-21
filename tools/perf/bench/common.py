@@ -40,7 +40,9 @@ def default_binary(worktree: Path, preset: str = "dev-fast") -> Path:
     return worktree / "out" / "build" / preset / "cataclysm-tiles"
 
 
-def make_env(profile_csv: Path | None = None, slow_ms: float = 20.0) -> dict[str, str]:
+def make_env(
+    profile_csv: Path | None = None, slow_ms: float = 20.0
+) -> dict[str, str]:
     env = dict(os.environ)
     env["SDL_VIDEODRIVER"] = "offscreen"
     env["SDL_AUDIODRIVER"] = "dummy"
@@ -77,7 +79,9 @@ class BenchClient:
         os.environ["SDL_VIDEODRIVER"] = "offscreen"
         os.environ["SDL_AUDIODRIVER"] = "dummy"
         os.environ["CCB_SLOW_TURN_MS"] = str(slow_ms)
-        self.client = McpStdioClient(worktree / "tools/dev_mcp/server.py", worktree)
+        self.client = McpStdioClient(
+            worktree / "tools/dev_mcp/server.py", worktree
+        )
         self.client.rpc(
             "initialize",
             {
@@ -108,7 +112,9 @@ class BenchClient:
                 "timeout_sec": timeout_sec,
             },
         )
-        conn = self.client.call_tool("ccb_connect", {"info_path": launch["info_path"]})
+        conn = self.client.call_tool(
+            "ccb_connect", {"info_path": launch["info_path"]}
+        )
         if not conn.get("ok"):
             raise RuntimeError(f"ccb_connect failed: {conn}")
         return launch
@@ -122,13 +128,19 @@ class BenchClient:
         scr = self.client.call_tool("ccb_screen_text", {})
         joined = "\n".join(scr.get("lines", []))
         if "MOTD" not in joined:
-            self.client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 10000})
+            self.client.call_tool(
+                "ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 10000}
+            )
         st = self.client.call_tool("ccb_status", {})
         if not st.get("in_world"):
-            self.client.call_tool("ccb_send_keys", {"keys": ["l", "ENTER"], "wait_ms": 30000})
+            self.client.call_tool(
+                "ccb_send_keys", {"keys": ["l", "ENTER"], "wait_ms": 30000}
+            )
             st = self.client.call_tool("ccb_status", {})
         if not st.get("in_world"):
-            self.client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 30000})
+            self.client.call_tool(
+                "ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 30000}
+            )
             st = self.client.call_tool("ccb_status", {})
         if not st.get("in_world"):
             raise RuntimeError(f"Could not enter saved world: {st}")
@@ -139,12 +151,18 @@ class BenchClient:
             try:
                 st = self.client.call_tool("ccb_status", {})
                 if st.get("in_world"):
-                    self.client.call_tool("ccb_debug_action", {"action": "quit_game"})
-                    self.client.call_tool("ccb_send_keys", {"keys": ["SPACE"], "wait_ms": 1500})
+                    self.client.call_tool(
+                        "ccb_debug_action", {"action": "quit_game"}
+                    )
+                    self.client.call_tool(
+                        "ccb_send_keys", {"keys": ["SPACE"], "wait_ms": 1500}
+                    )
             except Exception:
                 pass
             try:
-                self.client.call_tool("ccb_send_keys", {"keys": ["q", "y"], "wait_ms": 1500})
+                self.client.call_tool(
+                    "ccb_send_keys", {"keys": ["q", "y"], "wait_ms": 1500}
+                )
             except Exception:
                 pass
             time.sleep(0.3)
@@ -192,7 +210,9 @@ def clone_fixture(
     return dest
 
 
-def summarize_in_world(worktree: Path, rows: list[Any], top_n: int = 10) -> dict[str, Any]:
+def summarize_in_world(
+    worktree: Path, rows: list[Any], top_n: int = 10
+) -> dict[str, Any]:
     setup_sys_path(worktree)
     import analyze_frame_profile  # type: ignore
 
@@ -200,19 +220,26 @@ def summarize_in_world(worktree: Path, rows: list[Any], top_n: int = 10) -> dict
         (
             i
             for i, r in enumerate(rows)
-            if r.phases_ms["draw_terrain"] > 0.0 or r.phases_ms["sim_turn"] > 0.0
+            if (
+                r.phases_ms["draw_terrain"] > 0.0 or
+                r.phases_ms["sim_turn"] > 0.0
+            )
         ),
         len(rows),
     )
-    return analyze_frame_profile.summarize_frames(rows[start_idx:], top_n=top_n)
+    return analyze_frame_profile.summarize_frames(
+        rows[start_idx:], top_n=top_n
+    )
 
 
 def find_city_or_road_anchor(client: Any) -> dict[str, int] | None:
-    pos = client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+    snap = client.call_tool("ccb_snapshot", {"radius": 1})
+    pos = snap["player"]["pos_abs"]
     lua = f"""
 local ccb = require("ccb")
 local c = ccb.services.coords
-local p = c.project_to(c.tripoint_abs_ms({pos['x']}, {pos['y']}, {pos['z']}), "abs_omt")
+local ms_pt = c.tripoint_abs_ms({pos['x']}, {pos['y']}, {pos['z']})
+local p = c.project_to(ms_pt, "abs_omt")
 local city = ccb.services.overmap.closest_city(p, false)
 if not city.ok or not city.value or not city.value.position then
     return "NONE"
@@ -230,27 +257,47 @@ return string.format("%d,%d,%d", ms.x, ms.y, ms.z)
 
 
 def walk_cardinal(client: Any, steps: int = 300) -> dict[str, Any]:
-    key_map = {(1, 0): "RIGHT", (0, 1): "DOWN", (-1, 0): "LEFT", (0, -1): "UP"}
+    key_map = {
+        (1, 0): "RIGHT",
+        (0, 1): "DOWN",
+        (-1, 0): "LEFT",
+        (0, -1): "UP",
+    }
     order = [(1, 0), (0, 1), (-1, 0), (0, -1)]
     cur_dir_idx = 0
     steps_done = 0
     turns_start = client.call_tool("ccb_status", {})["turn"]
     while steps_done < steps:
         chunk = min(15, steps - steps_done)
-        before = client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        before = client.call_tool(
+            "ccb_snapshot", {"radius": 1}
+        )["player"]["pos_abs"]
         dx, dy = order[cur_dir_idx]
-        client.call_tool("ccb_send_keys", {"keys": [key_map[(dx, dy)]] * chunk, "wait_ms": 20000})
+        client.call_tool(
+            "ccb_send_keys",
+            {"keys": [key_map[(dx, dy)]] * chunk, "wait_ms": 20000},
+        )
         st = client.call_tool("ccb_status", {})
         if st.get("ui_stack_depth", 1) > 1:
-            client.call_tool("ccb_send_keys", {"keys": ["ESCAPE", "n", "ESCAPE"], "wait_ms": 5000})
-        after = client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+            client.call_tool(
+                "ccb_send_keys",
+                {"keys": ["ESCAPE", "n", "ESCAPE"], "wait_ms": 5000},
+            )
+        after = client.call_tool(
+            "ccb_snapshot", {"radius": 1}
+        )["player"]["pos_abs"]
         steps_done += chunk
         if after == before:
             cur_dir_idx = (cur_dir_idx + 1) % len(order)
             ndx, ndy = order[cur_dir_idx]
             client.call_tool(
                 "ccb_debug_action",
-                {"action": "teleport_rel", "dx": ndx * 2, "dy": ndy * 2, "dz": 0},
+                {
+                    "action": "teleport_rel",
+                    "dx": ndx * 2,
+                    "dy": ndy * 2,
+                    "dz": 0,
+                },
             )
             client.call_tool("ccb_debug_action", {"action": "heal_all"})
     turns_end = client.call_tool("ccb_status", {})["turn"]
@@ -260,11 +307,22 @@ def walk_cardinal(client: Any, steps: int = 300) -> dict[str, Any]:
 def canonical_player_sav_hash(sav_zzip: Path) -> str:
     zstd = ctypes.CDLL("libzstd.so.1")
     zstd.ZSTD_decompress.restype = ctypes.c_size_t
-    zstd.ZSTD_decompress.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
+    zstd.ZSTD_decompress.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_size_t,
+        ctypes.c_void_p,
+        ctypes.c_size_t,
+    ]
     zstd.ZSTD_getFrameContentSize.restype = ctypes.c_uint64
-    zstd.ZSTD_getFrameContentSize.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    zstd.ZSTD_getFrameContentSize.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_size_t,
+    ]
     zstd.ZSTD_findFrameCompressedSize.restype = ctypes.c_size_t
-    zstd.ZSTD_findFrameCompressedSize.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    zstd.ZSTD_findFrameCompressedSize.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_size_t,
+    ]
 
     data = sav_zzip.read_bytes()
     pos = 0
@@ -274,15 +332,21 @@ def canonical_player_sav_hash(sav_zzip: Path) -> str:
             (fsize,) = struct.unpack_from("<I", data, pos + 4)
             pos += 8 + fsize
         elif magic == 0xFD2FB528:
-            csize = zstd.ZSTD_findFrameCompressedSize(data[pos:], len(data) - pos)
+            csize = zstd.ZSTD_findFrameCompressedSize(
+                data[pos:], len(data) - pos
+            )
             dsize = zstd.ZSTD_getFrameContentSize(data[pos:], csize)
-            buf = ctypes.create_string_buffer(dsize if dsize < 10_000_000 else 2_000_000)
+            buf = ctypes.create_string_buffer(
+                dsize if dsize < 10_000_000 else 2_000_000
+            )
             res = zstd.ZSTD_decompress(buf, len(buf), data[pos:], csize)
             txt = buf.raw[:res].decode("utf-8", errors="replace")
             idx = txt.find("{")
             hdr = txt[:idx]
             obj = json.loads(txt[idx:])
-            canon = hdr + json.dumps(obj, sort_keys=True, separators=(",", ":"))
+            canon = hdr + json.dumps(
+                obj, sort_keys=True, separators=(",", ":")
+            )
             return hashlib.sha256(canon.encode("utf-8")).hexdigest()
         else:
             break

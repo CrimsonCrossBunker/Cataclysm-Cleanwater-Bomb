@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sweep worker thread counts (0 / 2 / 4) for vision, render, AI, and legacy MT."""
+"""Sweep worker thread counts (0/2/4) for vision, render, AI, and MT."""
 
 from __future__ import annotations
 
@@ -31,9 +31,13 @@ def run_single(
 
     csv_path = out_dir / f"{label}.csv"
     ud = common.clone_fixture(dense_ud, out_dir, f"ud_{label}", opts)
-    bc = common.BenchClient(worktree, binary, profile_csv=csv_path, client_name="ccb-worker-sweep")
+    bc = common.BenchClient(
+        worktree, binary, profile_csv=csv_path, client_name="ccb-worker-sweep"
+    )
     try:
-        bc.launch_and_connect(ud, world=world_name, extra_args=["--world", world_name])
+        bc.launch_and_connect(
+            ud, world=world_name, extra_args=["--world", world_name]
+        )
         bc.enter_loaded_world()
         info = common.walk_cardinal(bc.client, steps=300)
     finally:
@@ -59,7 +63,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     worktree = args.worktree.resolve()
-    binary = args.binary.resolve() if args.binary else common.default_binary(worktree)
+    binary = (
+        args.binary.resolve()
+        if args.binary
+        else common.default_binary(worktree)
+    )
     out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -72,10 +80,17 @@ def main(argv: list[str] | None = None) -> int:
             world_name = args.world
         else:
             base_ud, world_name = make_fixture.create_base_fixture(
-                worktree, binary, out_dir / f"fixture_seed{args.seed}", seed=args.seed
+                worktree,
+                binary,
+                out_dir / f"fixture_seed{args.seed}",
+                seed=args.seed,
             )
         dense_ud = make_fixture.create_dense_city_fixture(
-            worktree, binary, base_ud, out_dir / "fixture_dense_city", world_name
+            worktree,
+            binary,
+            base_ud,
+            out_dir / "fixture_dense_city",
+            world_name,
         )
 
     base = {
@@ -91,17 +106,61 @@ def main(argv: list[str] | None = None) -> int:
         ("vision_w0", {**base, "VISION_PREPARATION_WORKERS": "0"}),
         ("vision_w2", {**base, "VISION_PREPARATION_WORKERS": "2"}),
         ("vision_w4", {**base, "VISION_PREPARATION_WORKERS": "4"}),
-        ("render_w0", {**base, "VISION_PREPARATION_WORKERS": "4", "RENDER_PREPARATION_WORKERS": "0"}),
-        ("render_w2", {**base, "VISION_PREPARATION_WORKERS": "4", "RENDER_PREPARATION_WORKERS": "2"}),
-        ("render_w4", {**base, "VISION_PREPARATION_WORKERS": "4", "RENDER_PREPARATION_WORKERS": "4"}),
-        ("ai_w0", {**base, "VISION_PREPARATION_WORKERS": "4", "AI_REACHABILITY_WORKERS": "0"}),
-        ("ai_w2", {**base, "VISION_PREPARATION_WORKERS": "4", "AI_REACHABILITY_WORKERS": "2"}),
-        ("ai_w4", {**base, "VISION_PREPARATION_WORKERS": "4", "AI_REACHABILITY_WORKERS": "4"}),
+        (
+            "render_w0",
+            {
+                **base,
+                "VISION_PREPARATION_WORKERS": "4",
+                "RENDER_PREPARATION_WORKERS": "0",
+            },
+        ),
+        (
+            "render_w2",
+            {
+                **base,
+                "VISION_PREPARATION_WORKERS": "4",
+                "RENDER_PREPARATION_WORKERS": "2",
+            },
+        ),
+        (
+            "render_w4",
+            {
+                **base,
+                "VISION_PREPARATION_WORKERS": "4",
+                "RENDER_PREPARATION_WORKERS": "4",
+            },
+        ),
+        (
+            "ai_w0",
+            {
+                **base,
+                "VISION_PREPARATION_WORKERS": "4",
+                "AI_REACHABILITY_WORKERS": "0",
+            },
+        ),
+        (
+            "ai_w2",
+            {
+                **base,
+                "VISION_PREPARATION_WORKERS": "4",
+                "AI_REACHABILITY_WORKERS": "2",
+            },
+        ),
+        (
+            "ai_w4",
+            {
+                **base,
+                "VISION_PREPARATION_WORKERS": "4",
+                "AI_REACHABILITY_WORKERS": "4",
+            },
+        ),
     ]
     results = {}
     for label, opts in cases:
         print(f"[sweep] {label}...", flush=True)
-        results[label] = run_single(worktree, binary, dense_ud, out_dir, world_name, label, opts)
+        results[label] = run_single(
+            worktree, binary, dense_ud, out_dir, world_name, label, opts
+        )
     out_json = out_dir / "worker_sweep_results.json"
     out_json.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Wrote {out_json}")

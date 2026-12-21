@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate reproducible fixed-seed benchmark fixtures (base world + optional dense city)."""
+"""Generate reproducible fixed-seed benchmark fixtures."""
 
 from __future__ import annotations
 
@@ -33,14 +33,23 @@ def create_base_fixture(
         shutil.rmtree(fixture_dir)
     (fixture_dir / "config").mkdir(parents=True, exist_ok=True)
 
-    bc = common.BenchClient(worktree, binary, profile_csv=None, client_name="ccb-make-fixture")
+    bc = common.BenchClient(
+        worktree, binary, profile_csv=None, client_name="ccb-make-fixture"
+    )
     try:
         bc.launch_and_connect(fixture_dir, extra_args=["--seed", str(seed)])
         scr = bc.client.call_tool("ccb_screen_text", {})
         if "MOTD" not in "\n".join(scr.get("lines", [])):
-            bc.client.call_tool("ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 10000})
-        bc.client.call_tool("ccb_send_keys", {"keys": ["w", "ENTER", "f", "Y"], "wait_ms": 15000})
-        bc.client.call_tool("ccb_send_keys", {"keys": ["n", "d"], "wait_ms": 90000})
+            bc.client.call_tool(
+                "ccb_send_keys", {"keys": ["ENTER"], "wait_ms": 10000}
+            )
+        bc.client.call_tool(
+            "ccb_send_keys",
+            {"keys": ["w", "ENTER", "f", "Y"], "wait_ms": 15000},
+        )
+        bc.client.call_tool(
+            "ccb_send_keys", {"keys": ["n", "d"], "wait_ms": 90000}
+        )
         st = bc.client.call_tool("ccb_status", {})
         if not st.get("in_world"):
             raise RuntimeError(f"Failed entering seed {seed} world: {st}")
@@ -70,8 +79,9 @@ def create_dense_city_fixture(
     monster_count: int = 64,
     force: bool = False,
 ) -> Path:
-    if not force and dense_dir.is_dir() and (dense_dir / "save" / world_name).is_dir():
-        return dense_dir
+    if not force and dense_dir.is_dir():
+        if (dense_dir / "save" / world_name).is_dir():
+            return dense_dir
     if dense_dir.exists():
         shutil.rmtree(dense_dir)
     shutil.copytree(base_fixture, dense_dir)
@@ -79,9 +89,16 @@ def create_dense_city_fixture(
     if dbg.exists():
         dbg.unlink()
 
-    bc = common.BenchClient(worktree, binary, profile_csv=None, client_name="ccb-make-dense-fixture")
+    bc = common.BenchClient(
+        worktree,
+        binary,
+        profile_csv=None,
+        client_name="ccb-make-dense-fixture",
+    )
     try:
-        bc.launch_and_connect(dense_dir, world=world_name, extra_args=["--world", world_name])
+        bc.launch_and_connect(
+            dense_dir, world=world_name, extra_args=["--world", world_name]
+        )
         bc.enter_loaded_world()
         anchor = common.find_city_or_road_anchor(bc.client)
         if anchor is not None:
@@ -96,7 +113,9 @@ def create_dense_city_fixture(
                     "dest_z": anchor["z"],
                 },
             )
-        pos = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
+        pos = bc.client.call_tool(
+            "ccb_snapshot", {"radius": 1}
+        )["player"]["pos_abs"]
         spawn_lua = f"""
 local ccb = require("ccb")
 local s = ccb.services
@@ -105,7 +124,9 @@ for i = 0, {monster_count - 1} do
     local dx = ((i % 8) - 4) * 3
     local dy = (math.floor(i / 8) - 4) * 3
     if dx == 0 and dy == 0 then dx = 6 end
-    local p = s.coords.tripoint_abs_ms({pos['x']} + dx, {pos['y']} + dy, {pos['z']})
+    local x = {pos['x']} + dx
+    local y = {pos['y']} + dy
+    local p = s.coords.tripoint_abs_ms(x, y, {pos['z']})
     local r = s.creatures.spawn_monster(s.types.id("mtype", "mon_zombie"), p)
     if r.ok then spawned = spawned + 1 end
 end
@@ -130,17 +151,30 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     worktree = args.worktree.resolve()
-    binary = args.binary.resolve() if args.binary else common.default_binary(worktree)
+    binary = (
+        args.binary.resolve()
+        if args.binary
+        else common.default_binary(worktree)
+    )
     out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     base_dir, world_name = create_base_fixture(
-        worktree, binary, out_dir / f"fixture_seed{args.seed}", seed=args.seed, force=args.force
+        worktree,
+        binary,
+        out_dir / f"fixture_seed{args.seed}",
+        seed=args.seed,
+        force=args.force,
     )
     print(f"Base fixture ready: {base_dir} (world={world_name})")
     if args.with_dense:
         dense_dir = create_dense_city_fixture(
-            worktree, binary, base_dir, out_dir / "fixture_dense_city", world_name, force=args.force
+            worktree,
+            binary,
+            base_dir,
+            out_dir / "fixture_dense_city",
+            world_name,
+            force=args.force,
         )
         print(f"Dense fixture ready: {dense_dir}")
     return 0

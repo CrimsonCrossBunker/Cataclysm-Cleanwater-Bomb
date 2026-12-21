@@ -221,7 +221,9 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_screenshot",
-        "description": "Capture current rendered display buffer to a PNG file at path.",
+        "description": (
+            "Capture current rendered display buffer to a PNG file at path."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {

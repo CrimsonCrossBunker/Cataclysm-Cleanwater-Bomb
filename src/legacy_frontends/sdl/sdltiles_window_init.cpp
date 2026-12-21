@@ -504,7 +504,7 @@ void WinCreate()
 
 #if !defined(__ANDROID__)
     const point minimum = window_size_for_pixels( point { fontwidth *EVEN_MINIMUM_TERM_WIDTH * scaling_factor,
-                          fontheight *EVEN_MINIMUM_TERM_HEIGHT * scaling_factor
+                          fontheight *EVEN_MINIMUM_TERM_HEIGHT *scaling_factor
                                                         } );
     SetWindowMinimumSize( sdltiles_shared::window.get(), minimum.x, minimum.y );
 #else

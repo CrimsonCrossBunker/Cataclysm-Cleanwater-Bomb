@@ -27,7 +27,12 @@ def _csv_row(
     cache_rebuilt: int = 0,
     dominant: str = "draw_terrain",
 ) -> str:
-    p = {col: 0.0 for col in REQUIRED_COLUMNS if col.endswith("_ms") and col not in ("interval_ms", "frame_ms", "work_ms", "idle_sleep_ms")}
+    skip_cols = ("interval_ms", "frame_ms", "work_ms", "idle_sleep_ms")
+    p = {
+        col: 0.0
+        for col in REQUIRED_COLUMNS
+        if col.endswith("_ms") and col not in skip_cols
+    }
     if phases:
         p.update(phases)
     vals = [
@@ -58,7 +63,9 @@ def _csv_row(
 
 class AnalyzeFrameProfileTests(unittest.TestCase):
     def _write_temp_csv(self, lines):
-        tmp = tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8")
+        tmp = tempfile.NamedTemporaryFile(
+            "w", suffix=".csv", delete=False, encoding="utf-8"
+        )
         tmp.write(",".join(REQUIRED_COLUMNS) + "\n")
         for line in lines:
             tmp.write(line + "\n")
@@ -69,11 +76,34 @@ class AnalyzeFrameProfileTests(unittest.TestCase):
     def test_summary_idle_gaps_top_ranking_and_cache_ratios(self):
         csv_path = self._write_temp_csv(
             [
-                _csv_row(1, 1000, 0.0, 12.0, 8.0, phases={"draw_terrain_ms": 8.0, "present_ms": 4.0}, lfill_layers=2, cache_rebuilt=1),
-                _csv_row(2, 1016, 16.0, 14.0, 10.0, phases={"draw_terrain_ms": 10.0, "present_ms": 4.0}),
-                _csv_row(3, 1034, 18.0, 42.0, 39.0, phases={"sim_turn_ms": 35.0, "present_ms": 3.0}, dominant="sim_turn"),
-                _csv_row(4, 1500, 466.0, 130.0, 125.0, idle_sleep_ms=330.0, idle_gap=1, phases={"sim_turn_ms": 120.0, "save_io_ms": 95.0, "present_ms": 5.0}, dominant="save_io"),
-                _csv_row(5, 1516, 16.0, 16.0, 11.0, phases={"draw_terrain_ms": 11.0, "present_ms": 5.0}),
+                _csv_row(
+                    1, 1000, 0.0, 12.0, 8.0,
+                    phases={"draw_terrain_ms": 8.0, "present_ms": 4.0},
+                    lfill_layers=2, cache_rebuilt=1,
+                ),
+                _csv_row(
+                    2, 1016, 16.0, 14.0, 10.0,
+                    phases={"draw_terrain_ms": 10.0, "present_ms": 4.0},
+                ),
+                _csv_row(
+                    3, 1034, 18.0, 42.0, 39.0,
+                    phases={"sim_turn_ms": 35.0, "present_ms": 3.0},
+                    dominant="sim_turn",
+                ),
+                _csv_row(
+                    4, 1500, 466.0, 130.0, 125.0,
+                    idle_sleep_ms=330.0, idle_gap=1,
+                    phases={
+                        "sim_turn_ms": 120.0,
+                        "save_io_ms": 95.0,
+                        "present_ms": 5.0,
+                    },
+                    dominant="save_io",
+                ),
+                _csv_row(
+                    5, 1516, 16.0, 16.0, 11.0,
+                    phases={"draw_terrain_ms": 11.0, "present_ms": 5.0},
+                ),
             ]
         )
         rows = read_frame_csv(csv_path)
@@ -97,27 +127,38 @@ class AnalyzeFrameProfileTests(unittest.TestCase):
         self.assertIn("save_io", summary["gt100_by_dominant"])
 
     def test_log_correlation_and_compare(self):
-        tmp_log = tempfile.NamedTemporaryFile("w", suffix=".log", delete=False, encoding="utf-8")
+        tmp_log = tempfile.NamedTemporaryFile(
+            "w", suffix=".log", delete=False, encoding="utf-8"
+        )
         tmp_log.write(
-            "WARNING : slow turn_prefix: total_ms=112.50 on_turn_ms=10.0 autosave_ms=98.5 reclaim_ms=2.0 other_ms=2.0\n"
-            "WARNING : slow turn_suffix: total_ms=85.00 monmove_ms=60.0 veh_ms=15.0\n"
-            "WARNING : slow update_map_detail: total_ms=140.00 shift_ms=50.0 entities_ms=30.0 spawn_ms=45.0\n"
+            "WARNING : slow turn_prefix: total_ms=112.50 "
+            "on_turn_ms=10.0 autosave_ms=98.5 reclaim_ms=2.0 other_ms=2.0\n"
+            "WARNING : slow turn_suffix: total_ms=85.00 "
+            "monmove_ms=60.0 veh_ms=15.0\n"
+            "WARNING : slow update_map_detail: total_ms=140.00 "
+            "shift_ms=50.0 entities_ms=30.0 spawn_ms=45.0\n"
             "WARNING : slow overmap_get: om=(0,1) ms=185.00\n"
-            "INFO : frame_profiler[10s]: n=600 fps=60.00 avg=16.50ms p95=17.20ms\n"
+            "INFO : frame_profiler[10s]: n=600 fps=60.00 "
+            "avg=16.50ms p95=17.20ms\n"
         )
         tmp_log.close()
         self.addCleanup(lambda: Path(tmp_log.name).unlink(missing_ok=True))
 
         log_summary = parse_slow_turn_log(Path(tmp_log.name))
         self.assertIn("slow turn_prefix", log_summary["slow_events"])
-        self.assertEqual(log_summary["slow_events"]["slow turn_prefix"]["gt100_count"], 1)
-        self.assertEqual(log_summary["slow_events"]["slow overmap_get"]["gt100_count"], 1)
-        self.assertAlmostEqual(log_summary["slow_events"]["slow overmap_get"]["max_ms"], 185.0)
+        tp = log_summary["slow_events"]["slow turn_prefix"]
+        self.assertEqual(tp["gt100_count"], 1)
+        om = log_summary["slow_events"]["slow overmap_get"]
+        self.assertEqual(om["gt100_count"], 1)
+        self.assertAlmostEqual(om["max_ms"], 185.0)
         self.assertEqual(len(log_summary["periodic_summaries"]), 1)
-        self.assertEqual(log_summary["top_sub_sources"][0]["label"], "slow overmap_get")
-        self.assertEqual(log_summary["top_sub_sources"][0]["sub_phase"], "ms")
+        top_sub = log_summary["top_sub_sources"][0]
+        self.assertEqual(top_sub["label"], "slow overmap_get")
+        self.assertEqual(top_sub["sub_phase"], "ms")
         turn_prefix_subs = [
-            s for s in log_summary["top_sub_sources"] if s["label"] == "slow turn_prefix"
+            s
+            for s in log_summary["top_sub_sources"]
+            if s["label"] == "slow turn_prefix"
         ]
         self.assertEqual(turn_prefix_subs[0]["sub_phase"], "autosave_ms")
 
@@ -136,12 +177,21 @@ class AnalyzeFrameProfileTests(unittest.TestCase):
         base_s = summarize_frames(read_frame_csv(base_csv))
         cand_s = summarize_frames(read_frame_csv(cand_csv))
         deltas = {d["metric"]: d for d in compare_summaries(base_s, cand_s)}
-        self.assertAlmostEqual(deltas["frame_max_ms"]["delta"], -104.0, places=3)
+        self.assertAlmostEqual(
+            deltas["frame_max_ms"]["delta"], -104.0, places=3
+        )
         self.assertEqual(deltas["stalls_gt100"]["delta"], -1.0)
 
         script = Path(__file__).resolve().parent / "analyze_frame_profile.py"
         proc = subprocess.run(
-            [sys.executable, str(script), str(cand_csv), "--log", tmp_log.name, "--json"],
+            [
+                sys.executable,
+                str(script),
+                str(cand_csv),
+                "--log",
+                tmp_log.name,
+                "--json",
+            ],
             capture_output=True,
             text=True,
             check=True,
@@ -151,7 +201,9 @@ class AnalyzeFrameProfileTests(unittest.TestCase):
         self.assertIn("log_correlation", parsed)
 
     def test_missing_columns_raises(self):
-        tmp = tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8")
+        tmp = tempfile.NamedTemporaryFile(
+            "w", suffix=".csv", delete=False, encoding="utf-8"
+        )
         tmp.write("frame_idx,frame_ms\n1,10.0\n")
         tmp.close()
         self.addCleanup(lambda: Path(tmp.name).unlink(missing_ok=True))

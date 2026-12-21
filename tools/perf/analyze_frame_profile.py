@@ -75,7 +75,9 @@ def read_frame_csv(path: Path) -> List[FrameRow]:
         if missing:
             raise ValueError(f"{path}: missing required columns: {missing}")
         for line_no, raw in enumerate(reader, 2):
-            if None in raw or any(raw.get(col) is None for col in REQUIRED_COLUMNS):
+            if None in raw or any(
+                raw.get(col) is None for col in REQUIRED_COLUMNS
+            ):
                 raise ValueError(f"{path}:{line_no}: malformed CSV row")
             phases = {p: float(raw[f"{p}_ms"]) for p in PHASES}
             rows.append(
@@ -89,7 +91,9 @@ def read_frame_csv(path: Path) -> List[FrameRow]:
                     idle_gap=_parse_bool_flag(raw["idle_gap"]),
                     phases_ms=phases,
                     lightmap_filled_layers=int(raw["lightmap_filled_layers"]),
-                    draw_cache_rebuilt=_parse_bool_flag(raw["draw_cache_rebuilt"]),
+                    draw_cache_rebuilt=_parse_bool_flag(
+                        raw["draw_cache_rebuilt"]
+                    ),
                     dominant_phase=raw["dominant_phase"].strip(),
                 )
             )
@@ -134,7 +138,9 @@ def _row_top_dict(row: FrameRow) -> Dict[str, object]:
     }
 
 
-def summarize_frames(rows: Sequence[FrameRow], top_n: int = 10) -> Dict[str, object]:
+def summarize_frames(
+    rows: Sequence[FrameRow], top_n: int = 10
+) -> Dict[str, object]:
     n = len(rows)
     if n == 0:
         return {
@@ -226,7 +232,9 @@ def summarize_frames(rows: Sequence[FrameRow], top_n: int = 10) -> Dict[str, obj
             if r.frame_ms > bucket["max_ms"]:
                 bucket["max_ms"] = r.frame_ms
 
-    top_rows = sorted(rows, key=lambda r: (-r.frame_ms, r.frame_idx))[: max(0, top_n)]
+    top_rows = sorted(
+        rows, key=lambda r: (-r.frame_ms, r.frame_idx)
+    )[:max(0, top_n)]
 
     return {
         "total_frames": n,
@@ -251,7 +259,10 @@ def summarize_frames(rows: Sequence[FrameRow], top_n: int = 10) -> Dict[str, obj
         "phases": phases_summary,
         "dominant_counts": dict(sorted(dom_counts.items())),
         "gt100_by_dominant": dict(
-            sorted(gt100_dom.items(), key=lambda kv: (-kv[1]["count"], -kv[1]["max_ms"]))
+            sorted(
+                gt100_dom.items(),
+                key=lambda kv: (-kv[1]["count"], -kv[1]["max_ms"]),
+            )
         ),
         "top_slowest_frames": [_row_top_dict(r) for r in top_rows],
     }
@@ -280,7 +291,14 @@ def parse_slow_turn_log(path: Path) -> Dict[str, object]:
     for label, entries in sorted(slow_groups.items()):
         totals = [e.get("total_ms", e.get("ms", 0.0)) for e in entries]
         sub_agg: Dict[str, Dict[str, float]] = {}
-        keys = sorted({k for e in entries for k in e.keys() if k not in ("total_ms", "ms")})
+        keys = sorted(
+            {
+                k
+                for e in entries
+                for k in e.keys()
+                if k not in ("total_ms", "ms")
+            }
+        )
         for key in keys:
             vals = [e.get(key, 0.0) for e in entries]
             sub_agg[key] = {
@@ -319,7 +337,9 @@ def parse_slow_turn_log(path: Path) -> Dict[str, object]:
             "sub_metrics": sub_agg,
         }
 
-    sub_sources.sort(key=lambda item: (-float(item["max_ms"]), -float(item["total_ms"])))
+    sub_sources.sort(
+        key=lambda item: (-float(item["max_ms"]), -float(item["total_ms"]))
+    )
     return {
         "slow_events": aggregated,
         "top_sub_sources": sub_sources[:15],
@@ -327,7 +347,9 @@ def parse_slow_turn_log(path: Path) -> Dict[str, object]:
     }
 
 
-def compare_summaries(base: Dict[str, object], cand: Dict[str, object]) -> List[Dict[str, object]]:
+def compare_summaries(
+    base: Dict[str, object], cand: Dict[str, object]
+) -> List[Dict[str, object]]:
     b_fm = base["frame_ms"]
     c_fm = cand["frame_ms"]
     b_wm = base["work_ms"]
@@ -386,13 +408,15 @@ def _format_summary_markdown(
         "### Frame Profile Summary",
         "",
         (
-            f"- Frames: **{summary['total_frames']}** (active: {summary['active_frames']}, "
-            f"idle gaps >=250ms: {summary['idle_gap_frames']}, active FPS: **{summary['fps']:.2f}**)"
+            f"- Frames: **{summary['total_frames']}** "
+            f"(active: {summary['active_frames']}, "
+            f"idle gaps >=250ms: {summary['idle_gap_frames']}, "
+            f"active FPS: **{summary['fps']:.2f}**)"
         ),
         (
             f"- Frame ms: avg={fm['avg']:.2f}, p50={fm['p50']:.2f}, "
-            f"p95=**{fm['p95']:.2f}**, p99={fm['p99']:.2f}, max={fm['max']:.2f}, "
-            f"jitter={summary['jitter_ms']:.2f}"
+            f"p95=**{fm['p95']:.2f}**, p99={fm['p99']:.2f}, "
+            f"max={fm['max']:.2f}, jitter={summary['jitter_ms']:.2f}"
         ),
         (
             f"- Work ms (excl. present): avg={wm['avg']:.2f}, "
@@ -403,9 +427,12 @@ def _format_summary_markdown(
             f">100ms={st['gt100']} (work >100ms={st['gt100_work']})"
         ),
         (
-            f"- Caches: lightmap fill={summary['lightmap_fill_frames']}/{summary['total_frames']} "
-            f"({100.0 * summary['lightmap_fill_ratio']:.1f}%, layers={summary['lightmap_filled_layers_total']}), "
-            f"draw cache rebuild={summary['draw_cache_rebuild_frames']}/{summary['total_frames']} "
+            f"- Caches: lightmap fill={summary['lightmap_fill_frames']}/"
+            f"{summary['total_frames']} "
+            f"({100.0 * summary['lightmap_fill_ratio']:.1f}%, "
+            f"layers={summary['lightmap_filled_layers_total']}), "
+            f"draw cache rebuild={summary['draw_cache_rebuild_frames']}/"
+            f"{summary['total_frames']} "
             f"({100.0 * summary['draw_cache_rebuild_ratio']:.1f}%)"
         ),
         "",
@@ -420,16 +447,22 @@ def _format_summary_markdown(
             f"{pstats['max_ms']:.3f} | {pstats['total_ms']:.2f} |"
         )
     lines.extend(["", "#### Slowest Frames Top N", ""])
-    lines.append("| Rank | Frame # | frame_ms | work_ms | Dominant | Top Sub-Phases | lfill / cache |")
+    lines.append(
+        "| Rank | Frame # | frame_ms | work_ms | Dominant | "
+        "Top Sub-Phases | lfill / cache |"
+    )
     lines.append("| ---: | ---: | ---: | ---: | --- | --- | --- |")
     for rank, row in enumerate(summary["top_slowest_frames"], 1):
         ph = row["phases_ms"]
         ranked_phases = sorted(ph.items(), key=lambda kv: -kv[1])[:3]
-        sub_txt = ", ".join(f"{k}={v:.1f}" for k, v in ranked_phases if v > 0.0) or "-"
+        sub_txt = ", ".join(
+            f"{k}={v:.1f}" for k, v in ranked_phases if v > 0.0
+        ) or "-"
         lines.append(
-            f"| {rank} | {row['frame_idx']} | {row['frame_ms']:.2f} | {row['work_ms']:.2f} | "
-            f"`{row['dominant_phase']}` | {sub_txt} | "
-            f"{row['lightmap_filled_layers']} / {int(row['draw_cache_rebuilt'])} |"
+            f"| {rank} | {row['frame_idx']} | {row['frame_ms']:.2f} | "
+            f"{row['work_ms']:.2f} | `{row['dominant_phase']}` | "
+            f"{sub_txt} | {row['lightmap_filled_layers']} / "
+            f"{int(row['draw_cache_rebuilt'])} |"
         )
     if log_data and log_data["slow_events"]:
         lines.extend(["", "#### CCB_SLOW_TURN_MS Log Correlation", ""])
@@ -438,7 +471,8 @@ def _format_summary_markdown(
         for label, ev in log_data["slow_events"].items():
             lines.append(
                 f"| `{label}` | {ev['count']} | {ev['gt100_count']} | "
-                f"{ev['avg_ms']:.2f} | {ev['max_ms']:.2f} | {ev['total_ms']:.2f} |"
+                f"{ev['avg_ms']:.2f} | {ev['max_ms']:.2f} | "
+                f"{ev['total_ms']:.2f} |"
             )
     return "\n".join(lines)
 
@@ -452,17 +486,24 @@ def _format_compare_markdown(delta_rows: Sequence[Dict[str, object]]) -> str:
     ]
     for r in delta_rows:
         lines.append(
-            f"| `{r['metric']}` | {r['baseline']:.3f} | {r['candidate']:.3f} | "
-            f"{r['delta']:+.3f} | {r['delta_pct']:+.1f}% |"
+            f"| `{r['metric']}` | {r['baseline']:.3f} | "
+            f"{r['candidate']:.3f} | {r['delta']:+.3f} | "
+            f"{r['delta_pct']:+.1f}% |"
         )
     return "\n".join(lines)
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("csv_path", nargs="?", help="Path to CCB_FRAME_PROFILE CSV file")
-    parser.add_argument("--log", type=Path, help="Optional debug.log with CCB_SLOW_TURN_MS lines")
-    parser.add_argument("--top", type=int, default=10, help="Number of slowest frames to list")
+    parser.add_argument(
+        "csv_path", nargs="?", help="Path to CCB_FRAME_PROFILE CSV file"
+    )
+    parser.add_argument(
+        "--log", type=Path, help="Optional debug.log with CCB_SLOW_TURN_MS"
+    )
+    parser.add_argument(
+        "--top", type=int, default=10, help="Number of slowest frames to list"
+    )
     parser.add_argument(
         "--compare",
         nargs=2,
@@ -470,19 +511,32 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Compare two CCB_FRAME_PROFILE CSV files",
     )
-    parser.add_argument("--markdown", action="store_true", help="Render report as Markdown")
-    parser.add_argument("--json", action="store_true", help="Emit structured JSON output")
+    parser.add_argument(
+        "--markdown", action="store_true", help="Render report as Markdown"
+    )
+    parser.add_argument(
+        "--json", action="store_true", help="Emit structured JSON output"
+    )
     return parser
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_arg_parser().parse_args(argv)
     if args.compare:
-        base_summary = summarize_frames(read_frame_csv(args.compare[0]), top_n=args.top)
-        cand_summary = summarize_frames(read_frame_csv(args.compare[1]), top_n=args.top)
+        base_summary = summarize_frames(
+            read_frame_csv(args.compare[0]), top_n=args.top
+        )
+        cand_summary = summarize_frames(
+            read_frame_csv(args.compare[1]), top_n=args.top
+        )
         diffs = compare_summaries(base_summary, cand_summary)
         if args.json:
-            print(json.dumps({"baseline": base_summary, "candidate": cand_summary, "deltas": diffs}, indent=2))
+            payload = {
+                "baseline": base_summary,
+                "candidate": cand_summary,
+                "deltas": diffs,
+            }
+            print(json.dumps(payload, indent=2))
         else:
             print(_format_compare_markdown(diffs))
         return 0

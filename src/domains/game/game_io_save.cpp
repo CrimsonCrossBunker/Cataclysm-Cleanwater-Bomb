@@ -371,12 +371,14 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
 
     using named_entry = std::pair<std::string, std::function<void()>>;
     const std::vector<named_entry> entries = {{
-            { _( "Master save" ), [&]()
+            {
+                _( "Master save" ), [&]()
                 {
                     abort = !load_master( wr );
                 }
             },
-            { _( "Character save" ), [&]()
+            {
+                _( "Character save" ), [&]()
                 {
                     abort = !load_character_save_entry( wr, name, save_file_path );
                 }
@@ -389,7 +391,8 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
                     }
                 }
             },
-            { _( "Diary" ), [&]()
+            {
+                _( "Diary" ), [&]()
                 {
                     ccb::domains::character::get_avatar_diary( sw.u )->load();
                 }
@@ -403,7 +406,8 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
                     } );
                 }
             },
-            { _( "Finalizing" ), [&]()
+            {
+                _( "Finalizing" ), [&]()
                 {
                     finalize_loaded_character_session( wr, name, worldpath );
                 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Visual regression screenshot capture (via dev_bridge) and zero-dependency PNG pixel diff."""
+"""Visual regression screenshot capture (dev_bridge) and PNG pixel diff."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _paeth(a: int, b: int, c: int) -> int:
 
 
 def decode_png_rgba(path: Path) -> tuple[int, int, bytes]:
-    """Decode an 8-bit non-interlaced PNG (RGB/RGBA/Gray/GrayA) into RGBA bytes."""
+    """Decode 8-bit non-interlaced PNG (RGB/RGBA/Gray/GrayA) into RGBA."""
     data = path.read_bytes()
     if len(data) < 8 or data[:8] != PNG_SIGNATURE:
         raise ValueError(f"Not a valid PNG file: {path}")
@@ -39,12 +39,15 @@ def decode_png_rgba(path: Path) -> tuple[int, int, bytes]:
     while pos + 8 <= len(data):
         length, ctype = struct.unpack_from(">I4s", data, pos)
         pos += 8
-        chunk = data[pos : pos + length]
+        end = pos + length
+        chunk = data[pos:end]
         pos += length + 4  # skip CRC
         if ctype == b"IHDR":
-            width, height, bit_depth, color_type, _comp, _filt, interlace = struct.unpack(
-                ">IIBBBBB", chunk
-            )
+            ihdr_vals = struct.unpack(">IIBBBBB", chunk)
+            (
+                width, height, bit_depth, color_type,
+                _comp, _filt, interlace,
+            ) = ihdr_vals
         elif ctype == b"IDAT":
             idat.extend(chunk)
         elif ctype == b"IEND":
@@ -53,7 +56,8 @@ def decode_png_rgba(path: Path) -> tuple[int, int, bytes]:
         raise ValueError(f"Invalid PNG dimensions in {path}")
     if bit_depth != 8 or interlace != 0:
         raise ValueError(
-            f"Unsupported PNG format in {path}: bit_depth={bit_depth} interlace={interlace}"
+            f"Unsupported PNG format in {path}: "
+            f"bit_depth={bit_depth} interlace={interlace}"
         )
     channels_by_type = {0: 1, 2: 3, 4: 2, 6: 4}
     if color_type not in channels_by_type:
@@ -63,7 +67,10 @@ def decode_png_rgba(path: Path) -> tuple[int, int, bytes]:
     raw = zlib.decompress(bytes(idat))
     expected = height * (1 + stride)
     if len(raw) < expected:
-        raise ValueError(f"Truncated PNG IDAT in {path}: got {len(raw)}, expected {expected}")
+        raise ValueError(
+            f"Truncated PNG IDAT in {path}: got {len(raw)}, "
+            f"expected {expected}"
+        )
 
     prev = bytearray(stride)
     out = bytearray(width * height * 4)
@@ -72,7 +79,8 @@ def decode_png_rgba(path: Path) -> tuple[int, int, bytes]:
     for _y in range(height):
         ftype = raw[in_pos]
         in_pos += 1
-        row = bytearray(raw[in_pos : in_pos + stride])
+        row_end = in_pos + stride
+        row = bytearray(raw[in_pos:row_end])
         in_pos += stride
         if ftype == 1:  # Sub
             for i in range(bpp, stride):
@@ -94,7 +102,8 @@ def decode_png_rgba(path: Path) -> tuple[int, int, bytes]:
             raise ValueError(f"Unknown PNG filter type {ftype} in {path}")
 
         if bpp == 4:
-            out[out_pos : out_pos + stride] = row
+            out_end = out_pos + stride
+            out[out_pos:out_end] = row
             out_pos += stride
         elif bpp == 3:
             for x in range(0, stride, 3):
@@ -125,10 +134,13 @@ def decode_png_rgba(path: Path) -> tuple[int, int, bytes]:
 
 
 def encode_png_rgba(width: int, height: int, rgba: bytes) -> bytes:
-    """Encode RGBA bytes as a standard 8-bit PNG (used by tests and diff images)."""
+    """Encode RGBA bytes as an 8-bit PNG (used by tests and diff images)."""
     def chunk(ctype: bytes, payload: bytes) -> bytes:
         crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
-        return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+        return (
+            struct.pack(">I", len(payload)) + ctype + payload +
+            struct.pack(">I", crc)
+        )
 
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
     stride = width * 4
@@ -136,12 +148,13 @@ def encode_png_rgba(width: int, height: int, rgba: bytes) -> bytes:
     for y in range(height):
         scanlines.append(0)
         start = y * stride
-        scanlines.extend(rgba[start : start + stride])
+        end = start + stride
+        scanlines.extend(rgba[start:end])
     return (
-        PNG_SIGNATURE
-        + chunk(b"IHDR", ihdr)
-        + chunk(b"IDAT", zlib.compress(bytes(scanlines), level=6))
-        + chunk(b"IEND", b"")
+        PNG_SIGNATURE +
+        chunk(b"IHDR", ihdr) +
+        chunk(b"IDAT", zlib.compress(bytes(scanlines), level=6)) +
+        chunk(b"IEND", b"")
     )
 
 
@@ -251,7 +264,9 @@ def compare_directories(
     results: dict[str, Any] = {}
     all_ok = len(missing) == 0 and len(base_files) > 0
     for name in sorted(set(base_files) & set(cand_files)):
-        out_diff = (diff_dir / f"diff_{name}") if diff_dir is not None else None
+        out_diff = (
+            (diff_dir / f"diff_{name}") if diff_dir is not None else None
+        )
         res = compare_pngs(
             baseline_dir / name,
             candidate_dir / name,
@@ -305,8 +320,16 @@ def _capture_scene_set(
     cases = [
         ("classic_day", {"LIGHTING_MODE": "classic"}, "day_outdoor"),
         ("smooth_day", {"LIGHTING_MODE": "smooth"}, "day_outdoor"),
-        ("smooth_filtered_night", {"LIGHTING_MODE": "smooth_filtered"}, "night_memory"),
-        ("vehicle_and_creatures", {"LIGHTING_MODE": "smooth"}, "vehicle_creatures"),
+        (
+            "smooth_filtered_night",
+            {"LIGHTING_MODE": "smooth_filtered"},
+            "night_memory",
+        ),
+        (
+            "vehicle_and_creatures",
+            {"LIGHTING_MODE": "smooth"},
+            "vehicle_creatures",
+        ),
         ("weather_rain", {"LIGHTING_MODE": "smooth"}, "rain"),
         ("multi_z_view", {"LIGHTING_MODE": "smooth"}, "multi_z"),
     ]
@@ -314,8 +337,12 @@ def _capture_scene_set(
     for case_name, extra_opts, mode in cases:
         opts = dict(base_opts)
         opts.update(extra_opts)
-        ud = common.clone_fixture(fixture_dir, out_dir / "_ud", f"ud_{case_name}", opts)
-        bc = common.BenchClient(worktree, binary, slow_ms=0.0, client_name="ccb-screenshot-diff")
+        ud = common.clone_fixture(
+            fixture_dir, out_dir / "_ud", f"ud_{case_name}", opts
+        )
+        bc = common.BenchClient(
+            worktree, binary, slow_ms=0.0, client_name="ccb-screenshot-diff"
+        )
         png_path = (out_dir / f"{case_name}.png").resolve()
         try:
             bc.launch_and_connect(
@@ -324,60 +351,95 @@ def _capture_scene_set(
                 extra_args=["--world", world_name, "--seed", str(seed)],
             )
             bc.enter_loaded_world()
-            bc.client.call_tool("ccb_debug_action", {"action": "clear_monsters", "radius": 60})
+            bc.client.call_tool(
+                "ccb_debug_action",
+                {"action": "clear_monsters", "radius": 60},
+            )
             bc.client.call_tool("ccb_debug_action", {"action": "heal_all"})
             if mode == "day_outdoor":
                 bc.client.call_tool(
                     "ccb_zeus_command",
                     {"action": "set_environment", "weather_id": "clear"},
                 )
-                bc.client.call_tool("ccb_send_keys", {"keys": ["RIGHT", "RIGHT", "."], "wait_ms": 5000})
+                bc.client.call_tool(
+                    "ccb_send_keys",
+                    {"keys": ["RIGHT", "RIGHT", "."], "wait_ms": 5000},
+                )
             elif mode == "night_memory":
-                bc.client.call_tool("ccb_send_keys", {"keys": ["RIGHT", "RIGHT"], "wait_ms": 5000})
+                bc.client.call_tool(
+                    "ccb_send_keys",
+                    {"keys": ["RIGHT", "RIGHT"], "wait_ms": 5000},
+                )
                 bc.client.call_tool(
                     "ccb_zeus_command",
-                    {"action": "set_environment", "turn_delta": 50400, "weather_id": "clear"},
-                )
-                bc.client.call_tool("ccb_send_keys", {"keys": ["LEFT", "."], "wait_ms": 5000})
-            elif mode == "vehicle_creatures":
-                bc.client.call_tool(
-                    "ccb_debug_action", {"action": "teleport_rel", "dx": 15, "dy": 0, "dz": 0}
-                )
-                st = bc.client.call_tool("ccb_snapshot", {"radius": 1})["player"]["pos_abs"]
-                bc.client.call_tool(
-                    "ccb_eval_lua",
                     {
-                        "code": (
-                            'local ccb = require("ccb"); local s = ccb.services; '
-                            f'local p = s.coords.tripoint_abs_ms({st["x"] + 4}, {st["y"]}, {st["z"]}); '
-                            's.vehicles.spawn(s.types.id("vehicle_prototype", "humvee"), p, '
-                            '{ status = 0, fuel_percent = 100, rotation_degrees = 0 }); return "ok"'
-                        )
+                        "action": "set_environment",
+                        "turn_delta": 50400,
+                        "weather_id": "clear",
                     },
                 )
                 bc.client.call_tool(
-                    "ccb_debug_action",
-                    {"action": "spawn_monster", "monster_id": "mon_zombie", "dx": -2, "dy": 1},
+                    "ccb_send_keys",
+                    {"keys": ["LEFT", "."], "wait_ms": 5000},
                 )
-                bc.client.call_tool("ccb_send_keys", {"keys": ["."], "wait_ms": 5000})
+            elif mode == "vehicle_creatures":
+                bc.client.call_tool(
+                    "ccb_debug_action",
+                    {"action": "teleport_rel", "dx": 15, "dy": 0, "dz": 0},
+                )
+                st = bc.client.call_tool(
+                    "ccb_snapshot", {"radius": 1}
+                )["player"]["pos_abs"]
+                spawn_veh_lua = (
+                    'local ccb = require("ccb"); local s = ccb.services; '
+                    f'local p = s.coords.tripoint_abs_ms({st["x"] + 4}, '
+                    f'{st["y"]}, {st["z"]}); '
+                    's.vehicles.spawn('
+                    's.types.id("vehicle_prototype", "humvee"), p, '
+                    '{ status = 0, fuel_percent = 100, '
+                    'rotation_degrees = 0 }); return "ok"'
+                )
+                bc.client.call_tool("ccb_eval_lua", {"code": spawn_veh_lua})
+                bc.client.call_tool(
+                    "ccb_debug_action",
+                    {
+                        "action": "spawn_monster",
+                        "monster_id": "mon_zombie",
+                        "dx": -2,
+                        "dy": 1,
+                    },
+                )
+                bc.client.call_tool(
+                    "ccb_send_keys", {"keys": ["."], "wait_ms": 5000}
+                )
             elif mode == "rain":
                 bc.client.call_tool(
-                    "ccb_debug_action", {"action": "teleport_rel", "dx": 15, "dy": 0, "dz": 0}
+                    "ccb_debug_action",
+                    {"action": "teleport_rel", "dx": 15, "dy": 0, "dz": 0},
                 )
                 bc.client.call_tool(
                     "ccb_zeus_command",
                     {"action": "set_environment", "weather_id": "rain"},
                 )
-                bc.client.call_tool("ccb_send_keys", {"keys": ["."], "wait_ms": 5000})
+                bc.client.call_tool(
+                    "ccb_send_keys", {"keys": ["."], "wait_ms": 5000}
+                )
             elif mode == "multi_z":
                 bc.client.call_tool(
-                    "ccb_debug_action", {"action": "teleport_rel", "dx": 0, "dy": 0, "dz": 1}
+                    "ccb_debug_action",
+                    {"action": "teleport_rel", "dx": 0, "dy": 0, "dz": 1},
                 )
-                bc.client.call_tool("ccb_send_keys", {"keys": ["."], "wait_ms": 5000})
+                bc.client.call_tool(
+                    "ccb_send_keys", {"keys": ["."], "wait_ms": 5000}
+                )
             time.sleep(0.15)
-            shot = bc.client.call_tool("ccb_screenshot", {"path": str(png_path)})
+            shot = bc.client.call_tool(
+                "ccb_screenshot", {"path": str(png_path)}
+            )
             if not shot.get("ok") or not png_path.is_file():
-                raise RuntimeError(f"ccb_screenshot failed for {case_name}: {shot}")
+                raise RuntimeError(
+                    f"ccb_screenshot failed for {case_name}: {shot}"
+                )
             w, h, rgba = decode_png_rgba(png_path)
             manifest["cases"][case_name] = {
                 "path": str(png_path),
@@ -387,15 +449,22 @@ def _capture_scene_set(
         finally:
             bc.close(graceful_quit=False)
 
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (out_dir / "manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
     return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="CCB visual screenshot capture & pixel diff.")
+    parser = argparse.ArgumentParser(
+        description="CCB visual screenshot capture & pixel diff."
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    cap = sub.add_parser("capture", help="Capture regression PNGs via dev_bridge ccb_screenshot.")
+    cap = sub.add_parser(
+        "capture",
+        help="Capture regression PNGs via dev_bridge ccb_screenshot.",
+    )
     cap.add_argument("--worktree", type=Path, required=True)
     cap.add_argument("--binary", type=Path, required=True)
     cap.add_argument("--out-dir", type=Path, required=True)
@@ -403,7 +472,9 @@ def main(argv: list[str] | None = None) -> int:
     cap.add_argument("--world", default="Longtown")
     cap.add_argument("--seed", type=int, default=424242)
 
-    cmp_p = sub.add_parser("compare", help="Compare two directories of PNG screenshots.")
+    cmp_p = sub.add_parser(
+        "compare", help="Compare two directories of PNG screenshots."
+    )
     cmp_p.add_argument("baseline_dir", type=Path)
     cmp_p.add_argument("candidate_dir", type=Path)
     cmp_p.add_argument("--channel-tolerance", type=int, default=0)
@@ -413,27 +484,31 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.cmd == "capture":
+        fdir = args.fixture_dir.resolve() if args.fixture_dir else None
         manifest = _capture_scene_set(
             args.worktree.resolve(),
             args.binary.resolve(),
             args.out_dir.resolve(),
-            args.fixture_dir.resolve() if args.fixture_dir else None,
+            fdir,
             args.world,
             seed=args.seed,
         )
         print(json.dumps(manifest, indent=2))
         return 0
 
+    diff_dir = args.diff_dir.resolve() if args.diff_dir else None
     report = compare_directories(
         args.baseline_dir.resolve(),
         args.candidate_dir.resolve(),
         channel_tolerance=args.channel_tolerance,
         max_diff_ratio=args.max_diff_ratio,
-        diff_dir=args.diff_dir.resolve() if args.diff_dir else None,
+        diff_dir=diff_dir,
     )
     if args.out_json is not None:
         args.out_json.parent.mkdir(parents=True, exist_ok=True)
-        args.out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        args.out_json.write_text(
+            json.dumps(report, indent=2), encoding="utf-8"
+        )
     print(json.dumps(report, indent=2))
     return 0 if report["ok"] else 1
 
