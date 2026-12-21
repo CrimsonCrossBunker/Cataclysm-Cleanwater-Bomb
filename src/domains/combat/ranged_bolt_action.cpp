@@ -79,17 +79,27 @@ bool handle_manual_bolt_or_chamber( Character &char_self, map &here, item &gun )
         const int moves = ccb::domains::items::bolt_cycle_moves( char_self, gun );
         char_self.mod_moves( -moves );
         emit_bolt_cycle_sound( char_self, here, gun, resolve_bolt_cycle_sound( gun ) );
+        const bool is_pump = gun.has_flag( json_flag_PUMP_ACTION );
+        const bool is_lever = gun.has_flag( json_flag_LEVER_ACTION );
         if( ccb::domains::items::feed_chamber_from_magazine( gun, &here, char_self.pos_bub( here ),
                 &char_self ) ) {
             char_self.add_msg_player_or_npc(
                 m_info,
+                is_pump ? _( "You pump your %s, ejecting the spent casing and chambering a round." ) :
+                is_lever ? _( "You work the lever of your %s, ejecting the spent casing and chambering a round." ) :
                 _( "You cycle the bolt of your %s, ejecting the spent casing and chambering a round." ),
+                is_pump ? _( "<npcname> pumps their %s." ) :
+                is_lever ? _( "<npcname> works the lever of their %s." ) :
                 _( "<npcname> cycles the bolt of their %s." ),
                 gun.tname() );
         } else {
             char_self.add_msg_player_or_npc(
                 m_info,
+                is_pump ? _( "You pump your %s, ejecting the spent casing." ) :
+                is_lever ? _( "You work the lever of your %s, ejecting the spent casing." ) :
                 _( "You cycle the bolt of your %s, ejecting the spent casing." ),
+                is_pump ? _( "<npcname> pumps their %s." ) :
+                is_lever ? _( "<npcname> works the lever of their %s." ) :
                 _( "<npcname> cycles the bolt of their %s." ),
                 gun.tname() );
         }

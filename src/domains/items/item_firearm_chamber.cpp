@@ -161,8 +161,11 @@ bool supports_chamber( const item &gun )
 
 bool is_manual_bolt_action( const item &gun )
 {
-    return gun.is_gun() && gun.has_flag( json_flag_BOLT_ACTION ) && !is_open_bolt( gun ) &&
-           supports_chamber( gun );
+    return gun.is_gun() &&
+           ( gun.has_flag( json_flag_BOLT_ACTION ) ||
+             gun.has_flag( json_flag_PUMP_ACTION ) ||
+             gun.has_flag( json_flag_LEVER_ACTION ) ) &&
+           !is_open_bolt( gun ) && supports_chamber( gun );
 }
 
 itype_id chambered_ammo_id( const item &gun )

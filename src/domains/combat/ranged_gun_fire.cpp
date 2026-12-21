@@ -158,10 +158,10 @@ int action_time( const Character &p, const item &gun )
     if( !gun.is_gun() ) {
         return 0;
     }
+    if( ccb::domains::items::is_manual_bolt_action( gun ) ) {
+        return 0;
+    }
     if( gun.has_flag( json_flag_BOLT_ACTION ) ) {
-        if( ccb::domains::items::is_manual_bolt_action( gun ) ) {
-            return 0;
-        }
         float operation_time = 160.f;
         const float operation_skill =
             std::min( p.get_skill_level( skill_gun ) + p.get_skill_level( gun.type->gun->skill_used ),

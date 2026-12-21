@@ -319,8 +319,14 @@ void append_gun_chamber_info( const item *mod, std::vector<iteminfo> &info,
     } else {
         info.emplace_back( "GUN", _( "Action: " ), _( "closed bolt (+1 chamber)" ) );
     }
+    static const flag_id json_flag_PUMP_ACTION( "PUMP_ACTION" );
+    static const flag_id json_flag_LEVER_ACTION( "LEVER_ACTION" );
+    const bool is_pump = mod->has_flag( json_flag_PUMP_ACTION );
+    const bool is_lever = mod->has_flag( json_flag_LEVER_ACTION );
     if( ccb::domains::items::has_spent_chamber_casing( *mod ) ) {
         info.emplace_back( "GUN", _( "Chamber: " ),
+                           is_pump ? _( "<bad>spent casing (needs pumping)</bad>" ) :
+                           is_lever ? _( "<bad>spent casing (lever needs cycling)</bad>" ) :
                            _( "<bad>spent casing (bolt needs cycling)</bad>" ) );
     } else if( ccb::domains::items::has_chamber_round( *mod ) ) {
         const itype_id ch = ccb::domains::items::chambered_ammo_id( *mod );
@@ -333,7 +339,11 @@ void append_gun_chamber_info( const item *mod, std::vector<iteminfo> &info,
         info.emplace_back( "GUN", _( "Chamber: " ), _( "empty" ) );
     }
     if( ccb::domains::items::is_manual_bolt_action( *mod ) ) {
-        info.emplace_back( "GUN", _( "Bolt cycle time: " ), _( "<num> moves" ),
+        info.emplace_back( "GUN",
+                           is_pump ? _( "Pump cycle time: " ) :
+                           is_lever ? _( "Lever cycle time: " ) :
+                           _( "Bolt cycle time: " ),
+                           _( "<num> moves" ),
                            iteminfo::lower_is_better,
                            ccb::domains::items::bolt_cycle_moves( world->u(), *mod ) );
     }
