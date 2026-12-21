@@ -49,11 +49,25 @@ struct aim_row_layout {
     bool compact = false;
     size_t name_startpos = 4;
     size_t src_startpos = 0;
+    int src_col_width = 2;
     size_t amt_startpos = 0;
     size_t weight_startpos = 0;
     size_t vol_startpos = 0;
     int max_name_length = 0;
 };
+
+int compute_aim_src_col_width(
+    const std::array<advanced_inv_area, NUM_AIM_LOCATIONS> &squares )
+{
+    int max_width = 2;
+    for( const advanced_inv_area &area : squares ) {
+        if( area.id == AIM_ALL || area.id == AIM_PARENT ) {
+            continue;
+        }
+        max_width = std::max( max_width, utf8_width( area.shortname ) );
+    }
+    return std::clamp( max_width, 2, 6 );
+}
 
 std::unordered_set<const item *> collect_other_pane_containers(
     const advanced_inventory_pane &other_pane )
@@ -137,17 +151,21 @@ void print_pane_capacity( const advanced_inventory_pane &pane, const advanced_in
 }
 
 aim_row_layout compute_and_print_columns_header( const catacurses::window &window,
+        const std::array<advanced_inv_area, NUM_AIM_LOCATIONS> &squares,
         bool show_src, int columns )
 {
     aim_row_layout layout;
     layout.compact = TERMX <= 100;
     const int lastcol = columns - 2;
     layout.name_startpos = layout.compact ? 1 : 4;
-    layout.src_startpos = lastcol - 18;
-    layout.amt_startpos = lastcol - 15;
-    layout.weight_startpos = lastcol - 10;
-    layout.vol_startpos = lastcol - 4;
-    layout.max_name_length = layout.amt_startpos - layout.name_startpos - 1;
+    layout.src_col_width = compute_aim_src_col_width( squares );
+    layout.amt_startpos = std::max( 0, lastcol - 15 );
+    layout.src_startpos = std::max( 0, lastcol - 15 - layout.src_col_width - 1 );
+    layout.weight_startpos = std::max( 0, lastcol - 10 );
+    layout.vol_startpos = std::max( 0, lastcol - 4 );
+    layout.max_name_length = std::max( 0,
+                                       static_cast<int>( layout.amt_startpos ) -
+                                       static_cast<int>( layout.name_startpos ) - 1 );
 
     //~ Items list header (length type 1). Table fields length without spaces: amt - 4, weight - 5, vol - 4.
     const int table_hdr_len1 = utf8_width( _( "amt weight vol" ) );
@@ -158,7 +176,9 @@ aim_row_layout compute_and_print_columns_header( const catacurses::window &windo
     if( show_src && !layout.compact ) {
         mvwprintz( window, point( lastcol - table_hdr_len2 + 1, 5 ), c_light_gray,
                    _( "src amt weight vol" ) );
-        layout.max_name_length = layout.src_startpos - layout.name_startpos - 1;
+        layout.max_name_length = std::max( 0,
+                                           static_cast<int>( layout.src_startpos ) -
+                                           static_cast<int>( layout.name_startpos ) - 1 );
     } else {
         mvwprintz( window, point( lastcol - table_hdr_len1 + 1, 5 ), c_light_gray,
                    _( "amt weight vol" ) );
@@ -275,8 +295,8 @@ void print_aim_item_row( advanced_inventory_pane &pane,
     trim_and_print( window, point( layout.compact ? 1 : 4, 6 + item_line ), layout.max_name_length,
                     thiscolor, selected ? remove_color_tags( item_name ) : item_name );
     if( pane.get_area() == AIM_ALL && !layout.compact ) {
-        mvwprintz( window, point( layout.src_startpos, 6 + item_line ), thiscolor,
-                   squares[sitem.area].shortname );
+        trim_and_print( window, point( layout.src_startpos, 6 + item_line ),
+                        layout.src_col_width, thiscolor, squares[sitem.area].shortname );
     }
     print_aim_item_metrics( window, sitem, item_line, selected, thiscolor, thiscolordark, layout );
     if( active && sitem.autopickup ) {
@@ -304,7 +324,7 @@ void advanced_inventory::print_items( side p, bool active )
 
     print_pane_capacity( pane, squares[pane.get_area()], here, player_character, columns, norm );
     const aim_row_layout layout = compute_and_print_columns_header(
-                                      window, pane.get_area() == AIM_ALL, columns );
+                                      window, squares, pane.get_area() == AIM_ALL, columns );
 
     int pageStart = 0;
     advanced_inventory_pagination pagination( linesPerPage, pane );
