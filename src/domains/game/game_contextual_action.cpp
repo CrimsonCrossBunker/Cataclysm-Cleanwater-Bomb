@@ -113,9 +113,9 @@ int apply_desired_move_mode_before_action( ccb::sim::WorldRuntime &wr, const boo
     int desired_move_mode_cost = 0;
     if( ccb::domains::character::is_waiting_to_change_mode_mode( player_character ) &&
         !is_move_mode_action ) {
-        const move_mode_id desired_move = player_character.get_desired_move_mode();
-        if( player_character.can_switch_to( desired_move ) ) {
-            desired_move_mode_cost = player_character.move_mode_switch_cost(
+        const move_mode_id desired_move = ccb::domains::character::get_desired_move_mode( player_character );
+        if( ccb::domains::character::can_switch_to( player_character,  desired_move ) ) {
+            desired_move_mode_cost = ccb::domains::character::move_mode_switch_cost( player_character, 
                                          player_character.body_state().move_mode, desired_move );
             player_character.set_movement_mode( desired_move );
             if( player_character.body_state().move_mode == desired_move ) {

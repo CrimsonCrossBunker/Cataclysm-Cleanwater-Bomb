@@ -17,6 +17,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/character/char_mutations_ops.h"
 
 static const trait_id trait_SMALL( "SMALL" );
 static const vpart_id vpart_controls( "controls" );
@@ -39,7 +40,7 @@ TEST_CASE( "mojocycle_controls_allow_small_and_leg_disabled_casters", "[.][magic
     } else {
         you.set_part_hp_cur( body_part_leg_l.id(), 0 );
         you.set_part_hp_cur( body_part_leg_r.id(), 0 );
-        REQUIRE( you.get_working_leg_count() == 0 );
+        REQUIRE( ccb::domains::character::get_working_leg_count( you ) == 0 );
     }
     const vproto_id prototype( cooperative ? "magic_comcycle" : "magic_motorcycle" );
     REQUIRE( prototype.is_valid() );

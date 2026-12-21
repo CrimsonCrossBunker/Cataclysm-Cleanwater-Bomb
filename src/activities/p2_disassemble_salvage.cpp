@@ -695,7 +695,7 @@ longsalvage_activity_actor::longsalvage_activity_actor( Character &who, const it
 item_location longsalvage_activity_actor::resolve_tool( Character &who ) const
 {
     if( !operator_id.is_valid() || operator_id != who.getID() || who.pos_abs() != origin ||
-        !who.has_morale_to_craft() ) {
+        !ccb::domains::character::has_morale_to_craft( who ) ) {
         return {};
     }
     item_location source = resolve_item_source( who, target_map( who ), tool );

@@ -57,6 +57,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -375,11 +376,11 @@ std::vector<std::string> requirements( const Character &who, const item_location
                                         option.charges, option.available ? _( "available" ) : _( "unavailable" ) ) );
         lines.push_back( string_format( _( "Success: %1$d%%; damage on failure: %2$d%%" ),
                                         option.success, option.damage ) );
-        if( who.has_trait( trait_DEBUG_HS ) || who.meets_requirements( *mod, *gun ) ) {
+        if( who.has_trait( trait_DEBUG_HS ) || ccb::domains::character::meets_requirements( who,  *mod, *gun ) ) {
             lines.emplace_back( _( "Character requirements: met." ) );
         } else {
             lines.push_back( string_format( _( "Missing requirements: %s" ),
-                                            who.enumerate_unmet_requirements( *mod, *gun ) ) );
+                                            ccb::domains::character::enumerate_unmet_requirements( who,  *mod, *gun ) ) );
         }
         for( const auto &required : mod->type->min_skills ) {
             const skill_id skill = required.first.str() == "weapon" ? ccb::domains::items::gun_skill( *(gun) ) : required.first;

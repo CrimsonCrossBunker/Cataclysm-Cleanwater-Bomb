@@ -2,6 +2,8 @@
 #include "domains/items/item_reload.h"
 #include "domains/combat/ranged.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -225,7 +227,7 @@ sol::table inventory_has_software(
     const itype_id device = requested_device ?
                             itype_id( requested_device->value() ) :
                             itype_id::NULL_ID();
-    const bool present = character->has_software(
+    const bool present = ccb::domains::character::has_software( *character, 
                              itype_id( software.value() ),
                              static_cast<int>( minimum_charges ), device );
     return make_game_value_result(
@@ -540,9 +542,9 @@ sol::table inventory_weapon_state(
     if( armed ) {
         const std::optional<bionic *> bionic_weapon =
             character->find_bionic_by_uid(
-                character->get_weapon_bionic_uid() );
+                ccb::domains::character::get_weapon_bionic_uid( *character ) );
         can_stow = bionic_weapon &&
-                   character->can_deactivate_bionic(
+                   ccb::domains::character::can_deactivate_bionic( *character, 
                        **bionic_weapon ).success();
         if( !can_stow ) {
             can_stow = character->can_pickVolume( *wielded );

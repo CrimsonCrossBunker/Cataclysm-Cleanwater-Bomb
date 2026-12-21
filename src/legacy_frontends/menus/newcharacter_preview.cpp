@@ -1,4 +1,7 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 using namespace ccb::legacy_frontends::menus::newcharacter_detail;
 
@@ -34,7 +37,7 @@ static void build_preview_avatar( const avatar &src, avatar &dst )
 
     // Mirror the visible mutations (with variants) so trait-driven overlays match the live one.
     ccb::domains::character::clear_mutations( dst );
-    for( const trait_and_var &tv : src.get_mutations_variants() ) {
+    for( const trait_and_var &tv : ccb::domains::character::get_mutations_variants( src ) ) {
         dst.set_mutation( tv.trait, tv.trait->variant( tv.variant ) );
     }
     ccb::domains::character::recalc_hp( dst );
@@ -109,7 +112,7 @@ SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int &out_h 
     std::string sig = std::string( u.get_gender() ? "m|" : "f|" ) + ( outfit ? "o1|" : "o0|" ) +
                       std::to_string( preview_scale ) + "|" +
                       ( u.identity().prof ? u.identity().prof->ident().str() : "none" ) + "|";
-    for( const std::pair<std::string, std::string> &ov : u.get_overlay_ids() ) {
+    for( const std::pair<std::string, std::string> &ov : ccb::domains::character::get_overlay_ids( u ) ) {
         sig += ov.first;
         sig += ',';
     }
@@ -338,8 +341,8 @@ adaptive_character_creator_snapshot make_adaptive_character_creator_snapshot(
     const avatar &you = get_avatar();
     result.name = you.identity().name;
     result.gender = remove_color_tags( char_creation::get_gender_string( you.get_gender() ) );
-    result.age = you.base_age();
-    result.height = you.base_height();
+    result.age = ccb::domains::character::base_age( you );
+    result.height = ccb::domains::character::base_height( you );
     result.blood = io::enum_to_string( you.body_state().my_blood_type ) +
                    ( you.body_state().blood_rh_factor ? "+" : "-" );
     result.start_outskirts = you.identity().start_outskirts;

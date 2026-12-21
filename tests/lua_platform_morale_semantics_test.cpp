@@ -114,7 +114,7 @@ TEST_CASE( "lua_platform_morale_semantics_match_legacy_character_operations",
         CHECK( old_target.has_morale( type ) == 0 );
         add();
         for( int repeat = 0; repeat < 2; ++repeat ) {
-            old_target.rem_morale( type );
+            ccb::domains::character::rem_morale( old_target,  type );
             sol::protected_function function = services["morale"]["remove"];
             sol::protected_function_result call = function( handle,
                                                   cata::lua_platform::script_game_id( "morale", type.str() ) );
@@ -139,7 +139,7 @@ TEST_CASE( "lua_platform_morale_semantics_match_legacy_character_operations",
             CHECK( old_npc.has_morale( type ) == 0 );
             CHECK( new_npc.has_morale( type ) == 0 );
 
-            old_player.rem_morale( type );
+            ccb::domains::character::rem_morale( old_player,  type );
             sol::protected_function fallback_remove = services["morale"]["remove"];
             sol::protected_function_result remove_call = fallback_remove(
                         handle, cata::lua_platform::script_game_id( "morale", type.str() ) );

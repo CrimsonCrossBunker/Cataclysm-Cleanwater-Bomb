@@ -109,6 +109,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 
 static const bionic_id bio_targeting( "bio_targeting" );
@@ -167,7 +168,7 @@ units::energy ccb::domains::character::consume_ups( Character &char_self,  units
     if( qty != 0_kJ && char_self.is_mounted() && char_self.body_state().mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) &&
         char_self.body_state().mounted_creature.get()->battery_item ) {
         auto *mons = char_self.body_state().mounted_creature.get();
-        qty -= mons->use_mech_power( qty );
+        qty -= ccb::domains::creatures::use_mech_power( *mons,  qty );
     }
 
     // UPS from bionic
@@ -271,7 +272,7 @@ std::list < item > Character::use_charges( const itype_id &what, int qty, const 
     if( has_tool_with_UPS ) {
         ccb::domains::character::consume_ups( *this,  units::from_kilojoule( static_cast < std::int64_t >( qty ) ), radius );
     }
-    invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( *this );
 
     return res;
 }

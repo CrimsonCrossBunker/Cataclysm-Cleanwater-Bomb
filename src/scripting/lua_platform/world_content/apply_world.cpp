@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/world_content/impl.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -258,7 +259,7 @@ void world_content_transaction::impl::apply_npc()
         native.guy.idz = id;
         native.guy.myclass = npc_class_id( source.npc_class );
         if( !source.faction.empty() ) {
-            native.guy.set_fac_id( source.faction );
+            ccb::domains::character::set_fac_id( native.guy,  source.faction );
         }
         native.guy.set_attitude( static_cast<npc_attitude>( source.attitude ) );
         native.guy.mission = io::string_to_enum<npc_mission>( source.mission );

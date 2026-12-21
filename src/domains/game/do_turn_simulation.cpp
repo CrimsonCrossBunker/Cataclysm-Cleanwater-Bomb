@@ -407,7 +407,7 @@ void finish_suffix_world_and_avatar( ccb::sim::WorldRuntime &wr, ccb::sim::SimWo
             for( npc &guy : all_npcs( wr ) ) {
                 if( !guy.has_native_player_control() ) {
                     ccb::domains::character::update_morale( guy );
-                    guy.check_and_recover_morale();
+                    ccb::domains::character::check_and_recover_morale( guy );
                 }
             }
         }

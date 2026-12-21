@@ -21,6 +21,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 namespace cata_mp
 {
@@ -65,7 +66,7 @@ bool can_prepare_throw( Character &who, const item_location &source )
         return false;
     }
     if( throwing_in_mech( who ) ) {
-        return who.body_state().mounted_creature->check_mech_powered();
+        return ccb::domains::creatures::check_mech_powered( *who.body_state().mounted_creature );
     }
     return throw_keeps_wielded( who, source ) || who.can_wield( *source ).success();
 }

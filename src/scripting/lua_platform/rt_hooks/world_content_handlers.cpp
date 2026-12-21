@@ -7,6 +7,7 @@
 #include "domains/systems/profession.h"
 #include "domains/systems/scenario.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -367,7 +368,7 @@ void invoke_character_start_handler(
     payload["definition_id"] = std::string( definition_id );
     payload["character"] = platform_creature_handle( *owner, character );
     payload["is_avatar"] = character.script_actor_kind() == "avatar";
-    if( const profession *selected = character.get_profession() ) {
+    if( const profession *selected = ccb::domains::character::get_profession( character ) ) {
         payload["profession_id"] = selected->ident().str();
     } else {
         payload["profession_id"] = sol::lua_nil;

@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "domains/character/char_health_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -68,13 +69,13 @@ sol::table character_demographic_state(
 {
     sol::table result = lua.create_table();
     result["age"] = character.age();
-    result["base_age"] = character.base_age();
+    result["base_age"] = ccb::domains::character::base_age( character );
     result["height_cm"] = character.height();
-    result["base_height_cm"] = character.base_height();
+    result["base_height_cm"] = ccb::domains::character::base_height( character );
     result["male"] = character.get_gender();
-    result["bmi"] = character.get_bmi();
+    result["bmi"] = ccb::domains::character::get_bmi( character );
     result["fat_bmi"] = character.get_bmi_fat();
-    result["lean_bmi"] = character.get_bmi_lean();
+    result["lean_bmi"] = ccb::domains::character::get_bmi_lean( character );
     result["bmi_permil"] = static_cast<int>(
                                std::round(
                                    character.get_bmi_fat() * 1000.0f ) );
@@ -102,13 +103,13 @@ sol::table set_character_demographics(
     sol::table before = character_demographic_state(
                             state, *character );
     if( updates.age ) {
-        character->mod_base_age(
+        ccb::domains::character::mod_base_age( *character, 
             *updates.age - character->age() );
     }
     if( updates.height_cm ) {
         // Mirrors talker_character::set_height and therefore the legacy
         // assignment semantic: the supplied value becomes base height.
-        character->set_base_height( *updates.height_cm );
+        ccb::domains::character::set_base_height( *character,  *updates.height_cm );
     }
     if( updates.male.has_value() ) {
         character->set_gender( *updates.male );

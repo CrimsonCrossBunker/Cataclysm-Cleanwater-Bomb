@@ -456,7 +456,7 @@ int creature_ui::print_npc_info( const npc &n, const catacurses::window &w, int 
         return line;
     }
 
-    int visibility_cap = player_character.get_mutation_visibility_cap( &n );
+    int visibility_cap = ccb::domains::character::get_mutation_visibility_cap( player_character,  &n );
     const std::string trait_str = ccb::domains::character::visible_mutations( n,  visibility_cap );
     if( !trait_str.empty() ) {
         std::vector<std::string> trait_lines = foldstring( _( "Traits: " ) + trait_str, iWidth );

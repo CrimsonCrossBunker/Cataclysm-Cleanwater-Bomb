@@ -158,17 +158,17 @@ bool veh_interact::cant_do_target_check( const map &here, vehicle_action mode, b
     avatar &player_character = get_avatar();
     switch( mode ) {
         case VEHICLE_INSTALL:
-            enough_morale = player_character.has_morale_to_craft();
+            enough_morale = ccb::domains::character::has_morale_to_craft( player_character );
             enough_light = player_character.fine_detail_vision_mod() <= 4;
             has_tools = true;
             return !can_mount.empty();
         case VEHICLE_REPAIR:
-            enough_morale = player_character.has_morale_to_craft();
+            enough_morale = ccb::domains::character::has_morale_to_craft( player_character );
             has_tools = true;
             enough_light = player_character.fine_detail_vision_mod() <= 4;
             return !need_repair.empty() && cpart >= 0;
         case VEHICLE_MEND_FAULTS: {
-            enough_morale = player_character.has_morale_to_craft();
+            enough_morale = ccb::domains::character::has_morale_to_craft( player_character );
             const bool toggling = player_character.has_trait( trait_DEBUG_HS );
             enough_light = player_character.fine_detail_vision_mod() <= 4;
             has_tools = true;
@@ -184,7 +184,7 @@ bool veh_interact::cant_do_target_check( const map &here, vehicle_action mode, b
                        !veh->is_part_locked_or_covered( static_cast<int>( pt.part_index() ) );
             } );
         case VEHICLE_REMOVE:
-            enough_morale = player_character.has_morale_to_craft();
+            enough_morale = ccb::domains::character::has_morale_to_craft( player_character );
             part_free = parts_here.size() > 1 ||
                         ( cpart >= 0 && ccb::domains::vehicles::topology::can_unmount(
                               *( veh ), veh->part( cpart ) ).success() );

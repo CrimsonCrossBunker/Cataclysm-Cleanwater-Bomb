@@ -50,6 +50,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/crafting/craft_command_internal.h"
+#include "domains/character/char_inventory_ops.h"
 
 static const itype_id itype_candle( "candle" );
 
@@ -152,7 +153,7 @@ bool resolve_craft_filter_flags( Character &crafter, const recipe *rec, int batc
                                  recipe_filter_flags &flags )
 {
     if( !crafter.can_make( rec, batch_size ) ) {
-        if( crafter.can_start_craft( rec, recipe_filter_flags::none, batch_size ) ) {
+        if( ccb::domains::character::can_start_craft( crafter,  rec, recipe_filter_flags::none, batch_size ) ) {
             const ccb::protocol::ChoiceAnswer *const charges_ans = ccb::sim::ChoiceSession::query_active(
                         crafter.world(),
                         ccb::protocol::ChoiceSpec::confirm(
@@ -175,7 +176,7 @@ bool resolve_craft_filter_flags( Character &crafter, const recipe *rec, int batc
 
     flags = recipe_filter_flags::no_rotten;
 
-    if( !crafter.can_start_craft( rec, flags, batch_size ) ) {
+    if( !ccb::domains::character::can_start_craft( crafter,  rec, flags, batch_size ) ) {
         const ccb::protocol::ChoiceAnswer *const rotten_ans = ccb::sim::ChoiceSession::query_active(
                     crafter.world(),
                     ccb::protocol::ChoiceSpec::confirm(
@@ -189,7 +190,7 @@ bool resolve_craft_filter_flags( Character &crafter, const recipe *rec, int batc
     }
 
     flags |= recipe_filter_flags::no_favorite;
-    if( !crafter.can_start_craft( rec, flags, batch_size ) ) {
+    if( !ccb::domains::character::can_start_craft( crafter,  rec, flags, batch_size ) ) {
         const ccb::protocol::ChoiceAnswer *const fav_ans = ccb::sim::ChoiceSession::query_active(
                     crafter.world(),
                     ccb::protocol::ChoiceSpec::confirm(
@@ -431,7 +432,7 @@ bool craft_command::validate_owned_start() const
         map &here = wr->current_map();
         const item_location weapon = resolve_item_source( *crafter, here, start_weapon );
         return disposition && weapon && weapon == crafter->get_wielded_item() &&
-               crafter->can_unwield( *weapon ).success();
+               ccb::domains::character::can_unwield( *crafter,  *weapon ).success();
     }
     return !disposition;
 }

@@ -29,6 +29,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "sim/scripting/domain_script_port.h"
+#include "domains/character/char_crafting_ops.h"
 #endif
 
 using namespace ccb::internal::camp_split;
@@ -370,7 +371,7 @@ std::unordered_set<recipe_id> basecamp::recipe_deck_all() const
     std::unordered_set<recipe_id> known_recipes;
     for( const npc_ptr &guy : assigned_npcs ) {
         if( guy.get() ) {
-            for( const recipe *rec : guy->get_learned_recipes() ) {
+            for( const recipe *rec : ccb::domains::character::get_learned_recipes( *guy ) ) {
                 known_recipes.insert( rec->ident() );
             }
         }

@@ -435,7 +435,7 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
         REQUIRE_FALSE( owned->is_assigned() );
     }
     ccb::domains::character::control_npc( fixture.local, follower );
-    CHECK( fixture.local.get_active_mission() == owned );
+    CHECK( ccb::domains::character::get_active_mission( fixture.local ) == owned );
     CHECK( fixture.local.get_active_missions() == std::vector<mission *> { owned } );
     CHECK( owned->get_assigned_player_id() == target );
     CHECK( ccb::domains::character::get_kill_statistics( fixture.local ).kill_count( killed ) == 8 );
@@ -448,7 +448,7 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
     CHECK( owned->get_assigned_player_id() == original );
     CHECK( ccb::domains::character::get_kill_statistics( fixture.local ).kill_count( killed ) == 8 );
     CHECK( ccb::domains::character::get_kill_statistics( follower ).monster_kill_count() == 0 );
-    CHECK( fixture.local.get_active_mission() == owned );
+    CHECK( ccb::domains::character::get_active_mission( fixture.local ) == owned );
     CHECK( follower.get_active_missions().empty() );
     CHECK_FALSE( unassigned->is_assigned() );
     CHECK( other->get_assigned_player_id() == other_player );

@@ -66,6 +66,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const character_modifier_id
@@ -255,7 +257,7 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
     }
 
     if( ccb::domains::character::is_using_bionic_weapon( char_self ) && temp.has_flag( flag_NO_UNWIELD ) ) {
-        if( std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid( char_self.get_weapon_bionic_uid() ) ) {
+        if( std::optional<bionic *> bio_opt = char_self.find_bionic_by_uid( ccb::domains::character::get_weapon_bionic_uid( char_self ) ) ) {
             bionic &bio = **bio_opt;
             if( bio.get_weapon().typeId() == temp.typeId() ) {
                 char_self.body_state().weapon_bionic_uid = 0;
@@ -295,7 +297,7 @@ float ccb::domains::character::get_melee_hit_base( const Character &char_self )
     hit_weapon = ccb::domains::character::get_hit_weapon( char_self,  cur_weap );
 
     // Character::get_hit_base includes stat calculations already
-    return char_self.Character::get_hit_base() + hit_weapon + char_self.mabuff_tohit_bonus() +
+    return char_self.Character::get_hit_base() + hit_weapon + ccb::domains::character::mabuff_tohit_bonus( char_self ) +
            char_self.enchantment_cache->modify_value( enchant_vals::mod::MELEE_TO_HIT, 0.0f );
 }
 
@@ -328,7 +330,7 @@ float Character::hit_roll() const
         hit -= 2.0f;
     }
 
-    if( is_mounted() && get_steed_type() == steed_type::ANIMAL ) {
+    if( is_mounted() && ccb::domains::character::get_steed_type( *this ) == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
         const double penalty = std::max( 0.0,
                                          config.mounted_melee_hit_penalty -
@@ -336,7 +338,7 @@ float Character::hit_roll() const
         const double proficiency_bonus = learned_mounted_damage_fraction( *this, cur_weap ) *
                                          config.mounted_melee_proficiency_hit_bonus;
         hit = static_cast<float>( ( hit - penalty + proficiency_bonus ) *
-                                  body_state_.mounted_creature->pet_equipment_melee_hit_multiplier() );
+                                  ccb::domains::creatures::pet_equipment_melee_hit_multiplier( *body_state_.mounted_creature ) );
     }
 
     hit *= ccb::domains::character::get_modifier( *this,  character_modifier_melee_attack_roll_mod );

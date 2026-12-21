@@ -61,6 +61,8 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/creatures/monmove_internal.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 using ccb::internal::monmove_split::target_map;
 
@@ -84,7 +86,7 @@ static bool try_monster_scent_or_wander_dest( monster &mon, const map &here,
 {
     if( mon.has_flag( mon_flag_SMELLS ) ) {
         mon.unset_dest();
-        const tripoint_bub_ms tmp = tripoint_bub_ms( mon.scent_move() );
+        const tripoint_bub_ms tmp = tripoint_bub_ms( ccb::domains::creatures::scent_move( mon ) );
         if( tmp.x() != -1 ) {
             out_dest = tmp;
             return true;
@@ -166,7 +168,7 @@ static bool resolve_monster_move_destination( monster &mon, map &here,
     tripoint_bub_ms local_dest = here.get_bub( mon.get_dest() );
     if( try_to_move ) {
         bool move_without_target = false;
-        if( mon.is_wandering() && mon.has_intelligence() && mon.can_see() ) {
+        if( mon.is_wandering() && ccb::domains::creatures::has_intelligence( mon ) && mon.can_see() ) {
             move_without_target = try_monster_scent_or_wander_dest( mon, here, local_dest );
         }
         if( !mon.is_wandering() || move_without_target ) {
@@ -292,7 +294,7 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
             consider( { candidate_abs, monster_step_kind::door } );
             continue;
         }
-        mon.shove_vehicle( destination, tripoint_bub_ms( candidate ) );
+        ccb::domains::creatures::shove_vehicle( mon,  destination, tripoint_bub_ms( candidate ) );
         if( !pathed && !mon.can_move_to( candidate ) ) {
             if( !can_bash || mon.has_flag( json_flag_CANNOT_ATTACK ) ) {
                 continue;
@@ -301,7 +303,7 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
                 destination == here.get_bub( mon.wander_pos ) ) {
                 continue;
             }
-            const int estimate = ccb::domains::maps::bash_rating( here, mon.bash_estimate(), candidate );
+            const int estimate = ccb::domains::maps::bash_rating( here, ccb::domains::creatures::bash_estimate( mon ), candidate );
             if( estimate <= 0 ) {
                 continue;
             }
@@ -377,7 +379,7 @@ static void populate_monster_idle_attitude_snapshot(
     const monster_attitude current_attitude, const bool seeking_shelter,
     ccb::sim::creatures::MonsterPerceptionSnapshot &snap )
 {
-    if( mon.is_pet_follow() || ( mon.friendly != 0 && mon.has_effect( effect_led_by_leash ) ) ) {
+    if( ccb::domains::creatures::is_pet_follow( mon ) || ( mon.friendly != 0 && mon.has_effect( effect_led_by_leash ) ) ) {
         const int dist = rl_dist( mon.pos_abs(), mon.get_dest() );
         snap.pet_or_leashed_close_to_player =
             ( dist <= 1 || ( dist <= 2 && !mon.has_effect( effect_led_by_leash ) &&
@@ -424,7 +426,7 @@ static void execute_resolved_monster_move(
         }
     } else {
         mon.set_moves( 0 );
-        mon.stumble_voluntary();
+        ccb::domains::creatures::stumble_voluntary( mon );
         path.clear();
     }
     if( mon.has_effect( effect_led_by_leash ) &&
@@ -481,12 +483,117 @@ static bool check_monster_vehicle_move_gate(
     return false;
 }
 
+namespace
+{
+
+Character *find_dragged_foe( monster &mon )
+{
+    // Make sure they're actually dragging someone.
+    if( !mon.dragged_foe_id.is_valid() || !mon.has_effect( effect_dragging ) ) {
+        mon.dragged_foe_id = character_id();
+        return nullptr;
+    }
+
+    // Dragged critters may die or otherwise become invalid, which is why we look
+    // them up each time. Luckily, monsters dragging critters is relatively rare,
+    // so this check should happen infrequently.
+    const ccb::sim::WorldRuntime *const rt = mon.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    Character *dragged_foe = rt->creatures()->critter_by_id<Character>( mon.dragged_foe_id );
+
+    if( dragged_foe == nullptr ) {
+        // Target no longer valid.
+        mon.dragged_foe_id = character_id();
+        mon.remove_effect( effect_dragging );
+    }
+
+    return dragged_foe;
+}
+
+// Nursebot surgery code
+void nursebot_operate( monster &mon, Character *dragged_foe )
+{
+    // No dragged foe, nothing to do.
+    if( dragged_foe == nullptr || !mon.has_dest() ) {
+        return;
+    }
+
+    // Nothing to do if they can't operate, or they don't think they're dragging.
+    if( !( mon.type->has_special_attack( "OPERATE" ) && mon.has_effect( effect_dragging ) ) ) {
+        return;
+    }
+
+    ccb::sim::WorldRuntime *const rt = mon.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr && rt->primary_character() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
+    map &here = target_map( mon );
+    if( rl_dist( mon.pos_abs(), mon.get_dest() ) == 1 &&
+        !here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, here.get_bub( mon.get_dest() ) ) &&
+        !mon.has_effect( effect_operating ) ) {
+        if( dragged_foe->has_effect( effect_grabbed ) && !mon.has_effect( effect_countdown ) &&
+            ( creatures.creature_at( mon.get_dest() ) == nullptr ||
+              creatures.creature_at( mon.get_dest() ) == dragged_foe ) ) {
+            ccb::sim::messages::push( here.world(),  m_bad,
+                                      _( "The %1$s slowly but firmly puts %2$s down onto the Autodoc couch." ), mon.name(),
+                                      dragged_foe->disp_name() );
+
+            dragged_foe->move_to( mon.get_dest() );
+
+            // There's still time to get away
+            mon.add_effect( effect_countdown, 2_turns );
+            ccb::sim::messages::push( here.world(),  m_bad,
+                                      _( "The %s produces a syringe full of some translucent liquid." ), mon.name() );
+        } else if( creatures.creature_at( mon.get_dest() ) != nullptr &&
+                   mon.has_effect( effect_dragging ) ) {
+            sounds::sound( here.world(), mon.pos_bub(), 8, sounds::sound_t::electronic_speech,
+                           string_format(
+                               _( "a soft robotic voice say, \"Please step away from the Autodoc, this patient needs immediate care.\"" ) ) );
+            // TODO: Make it able to push NPC/player
+            ccb::domains::creatures::push_to( mon, here.get_bub( mon.get_dest() ), 4, 0 );
+        }
+    }
+    if( mon.get_effect_dur( effect_countdown ) == 1_turns && !mon.has_effect( effect_operating ) ) {
+        if( dragged_foe->has_effect( effect_grabbed ) ) {
+
+            const bionic_collection &collec = *dragged_foe->body_state().my_bionics;
+            cata_assert( !collec.empty() );
+            const int index = ccb::sim::random::range( here.world(),  0, collec.size() - 1 );
+            const bionic *const target_cbm = &collec[index];
+            const bionic &real_target =
+                target_cbm->is_included()
+                ? **dragged_foe->find_bionic_by_uid( target_cbm->get_parent_uid() )
+                : *target_cbm;
+
+            //8 intelligence*4 + 8 first aid*4 + 3 computer *3 + 4 electronic*1 = 77
+            const float adjusted_skill = static_cast<float>( 77 ) - std::min( static_cast<float>( 40 ),
+                                         static_cast<float>( 77 ) - static_cast<float>( 77 ) / static_cast<float>( 10.0 ) );
+
+            dragged_foe->cancel_activity();
+            ccb::domains::character::uninstall_bionic( rt->player(), real_target, mon, *dragged_foe,
+                    adjusted_skill );
+
+            // Remove target grab
+            for( const effect &eff : dragged_foe->get_effects_with_flag( json_flag_GRAB ) ) {
+                dragged_foe->remove_effect( eff.get_id() );
+            }
+            // And our own grab filters
+            for( const effect &eff : mon.get_effects_with_flag( json_flag_GRAB_FILTER ) ) {
+                mon.remove_effect( eff.get_id() );
+            }
+            mon.dragged_foe_id = character_id();
+
+        }
+    }
+}
+
+} // namespace
+
 void monster::move()
 {
     namespace profile = monster_motion_profile;
     profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
                            profile::stage::move_setup );
-    if( is_weather_frozen() || is_weather_dormant() ) {
+    if( ccb::domains::creatures::is_weather_frozen( *this ) || ccb::domains::creatures::is_weather_dormant( *this ) ) {
         moves = 0;
         return;
     }
@@ -509,10 +616,10 @@ void monster::move()
     run_monster_turn_specials( *this, special_attacks, pacified, timing );
 
     timing.next( profile::stage::move_effects );
-    Character *dragged_foe = find_dragged_foe();
-    nursebot_operate( dragged_foe );
+    Character *dragged_foe = find_dragged_foe( *this );
+    nursebot_operate( *this, dragged_foe );
     gravity_check();
-    if( is_dead() || die_if_drowning( pos_bub(), 10 ) || moves < 0 ) {
+    if( is_dead() || ccb::domains::creatures::die_if_drowning( *this,  pos_bub(), 10 ) || moves < 0 ) {
         return;
     }
 
@@ -534,7 +641,7 @@ void monster::move()
         return;
     }
     if( gate.directive == ccb::sim::creatures::MonsterPlanDirective::stumble_involuntary ) {
-        stumble_involuntary();
+        ccb::domains::creatures::stumble_involuntary( *this );
         moves = 0;
         return;
     }
@@ -551,7 +658,7 @@ void monster::move()
         resolve_monster_current_attitude( *this, player_character );
     bool moved_below = false;
     const bool seeking_shelter =
-        seek_weather_shelter_in_move( here, current_attitude == MATT_IGNORE, moved_below );
+        ccb::domains::creatures::seek_weather_shelter_in_move( *this,  here, current_attitude == MATT_IGNORE, moved_below );
     if( moved_below ) {
         return;
     }
@@ -560,7 +667,7 @@ void monster::move()
     gate = ccb::sim::creatures::plan_monster_turn_gate( snap );
     if( gate.directive == ccb::sim::creatures::MonsterPlanDirective::stumble_voluntary ) {
         moves = 0;
-        stumble_voluntary();
+        ccb::domains::creatures::stumble_voluntary( *this );
         return;
     }
 
@@ -581,103 +688,4 @@ void monster::move()
     execute_resolved_monster_move(
         *this, here, creatures, snap, destination, moved, pathed, pacified,
         drag_to, dragged_foe, path, player_character, timing );
-}
-
-Character *monster::find_dragged_foe()
-{
-    // Make sure they're actually dragging someone.
-    if( !dragged_foe_id.is_valid() || !has_effect( effect_dragging ) ) {
-        dragged_foe_id = character_id();
-        return nullptr;
-    }
-
-    // Dragged critters may die or otherwise become invalid, which is why we look
-    // them up each time. Luckily, monsters dragging critters is relatively rare,
-    // so this check should happen infrequently.
-    const ccb::sim::WorldRuntime *const rt = world();
-    cata_assert( rt != nullptr && rt->creatures() != nullptr );
-    Character *dragged_foe = rt->creatures()->critter_by_id<Character>( dragged_foe_id );
-
-    if( dragged_foe == nullptr ) {
-        // Target no longer valid.
-        dragged_foe_id = character_id();
-        remove_effect( effect_dragging );
-    }
-
-    return dragged_foe;
-}
-
-// Nursebot surgery code
-void monster::nursebot_operate( Character *dragged_foe )
-{
-    // No dragged foe, nothing to do.
-    if( dragged_foe == nullptr || !has_dest() ) {
-        return;
-    }
-
-    // Nothing to do if they can't operate, or they don't think they're dragging.
-    if( !( type->has_special_attack( "OPERATE" ) && has_effect( effect_dragging ) ) ) {
-        return;
-    }
-
-    ccb::sim::WorldRuntime *const rt = world();
-    cata_assert( rt != nullptr && rt->creatures() != nullptr && rt->primary_character() != nullptr );
-    creature_tracker &creatures = *rt->creatures();
-    map &here = target_map( *this );
-    if( rl_dist( pos_abs(), get_dest() ) == 1 &&
-        !here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, here.get_bub( get_dest() ) ) &&
-        !has_effect( effect_operating ) ) {
-        if( dragged_foe->has_effect( effect_grabbed ) && !has_effect( effect_countdown ) &&
-            ( creatures.creature_at( get_dest() ) == nullptr ||
-              creatures.creature_at( get_dest() ) == dragged_foe ) ) {
-            ccb::sim::messages::push( here.world(),  m_bad,
-                                      _( "The %1$s slowly but firmly puts %2$s down onto the Autodoc couch." ), name(),
-                                      dragged_foe->disp_name() );
-
-            dragged_foe->move_to( get_dest() );
-
-            // There's still time to get away
-            add_effect( effect_countdown, 2_turns );
-            ccb::sim::messages::push( here.world(),  m_bad,
-                                      _( "The %s produces a syringe full of some translucent liquid." ), name() );
-        } else if( creatures.creature_at( get_dest() ) != nullptr && has_effect( effect_dragging ) ) {
-            sounds::sound( here.world(), pos_bub(), 8, sounds::sound_t::electronic_speech,
-                           string_format(
-                               _( "a soft robotic voice say, \"Please step away from the Autodoc, this patient needs immediate care.\"" ) ) );
-            // TODO: Make it able to push NPC/player
-            push_to( here.get_bub( get_dest() ), 4, 0 );
-        }
-    }
-    if( get_effect_dur( effect_countdown ) == 1_turns && !has_effect( effect_operating ) ) {
-        if( dragged_foe->has_effect( effect_grabbed ) ) {
-
-            const bionic_collection &collec = *dragged_foe->body_state().my_bionics;
-            cata_assert( !collec.empty() );
-            const int index = ccb::sim::random::range( here.world(),  0, collec.size() - 1 );
-            const bionic *const target_cbm = &collec[index];
-            const bionic &real_target =
-                target_cbm->is_included()
-                ? **dragged_foe->find_bionic_by_uid( target_cbm->get_parent_uid() )
-                : *target_cbm;
-
-            //8 intelligence*4 + 8 first aid*4 + 3 computer *3 + 4 electronic*1 = 77
-            const float adjusted_skill = static_cast<float>( 77 ) - std::min( static_cast<float>( 40 ),
-                                         static_cast<float>( 77 ) - static_cast<float>( 77 ) / static_cast<float>( 10.0 ) );
-
-            dragged_foe->cancel_activity();
-            ccb::domains::character::uninstall_bionic( rt->player(), real_target, *this, *dragged_foe,
-                    adjusted_skill );
-
-            // Remove target grab
-            for( const effect &eff : dragged_foe->get_effects_with_flag( json_flag_GRAB ) ) {
-                dragged_foe->remove_effect( eff.get_id() );
-            }
-            // And our own grab filters
-            for( const effect &eff : get_effects_with_flag( json_flag_GRAB_FILTER ) ) {
-                remove_effect( eff.get_id() );
-            }
-            dragged_foe_id = character_id();
-
-        }
-    }
 }

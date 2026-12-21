@@ -350,7 +350,7 @@ void process_npc_sounds( ccb::sim::WorldRuntime &wr, Character &host )
 void finish_character_turn( Character &u )
 {
     if( calendar::once_every( u.world(), 9_turns ) ) {
-        u.check_and_recover_morale();
+        ccb::domains::character::check_and_recover_morale( u );
     }
 
     // reset player noise

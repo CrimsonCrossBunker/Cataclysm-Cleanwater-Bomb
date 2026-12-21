@@ -20,6 +20,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/creatures/monster_ops.h"
 
 // Owner sensing fixtures: all game state queries happen synchronously in plan().
 TEST_CASE( "monster_pet_follow_plan_keeps_visibility_and_stair_rules", "[monster][goal_policy]" )
@@ -33,7 +34,7 @@ TEST_CASE( "monster_pet_follow_plan_keeps_visibility_and_stair_rules", "[monster
     monster &pet = spawn_test_monster( "mon_dog", { 50, 50, 0 } );
     pet.friendly = -1;
     pet.add_effect( efftype_id( "pet" ), 1_days );
-    REQUIRE( pet.is_pet_follow() );
+    REQUIRE( ccb::domains::creatures::is_pet_follow( pet ) );
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
     here.invalidate_visibility_cache();

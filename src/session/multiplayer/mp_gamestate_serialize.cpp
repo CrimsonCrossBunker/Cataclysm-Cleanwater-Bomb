@@ -53,6 +53,7 @@
 #include "domains/map/current_map.h"
 #include "domains/items/itype.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -187,7 +188,7 @@ std::string build_host_appearance_json( const Character &host )
     // logging now — receiver no longer clears by-type, it clears everything).
     std::string host_appearance_json = "[";
     bool happ_first = true;
-    for( const trait_and_var &tv : host.get_mutations_variants() ) {
+    for( const trait_and_var &tv : ccb::domains::character::get_mutations_variants( host ) ) {
         const mutation_branch &mb = tv.trait.obj();
         std::string first_type;
         if( !mb.types.empty() ) {

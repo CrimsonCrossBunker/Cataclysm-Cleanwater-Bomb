@@ -36,6 +36,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/systems/rng.h"
+#include "domains/character/char_movement_ops.h"
 
 static const bionic_id bio_armor_arms( "bio_armor_arms" );
 static const bionic_id bio_armor_legs( "bio_armor_legs" );
@@ -419,153 +420,153 @@ static bool search_ma_buff_effect( const C &container, F f )
 }
 
 // bonuses
-float Character::mabuff_tohit_bonus() const
+float ccb::domains::character::mabuff_tohit_bonus( const Character &char_self )
 {
     float ret = 0.0f;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & ) {
-        ret += b.hit_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b, const effect & ) {
+        ret += b.hit_bonus( char_self );
     } );
     return ret;
 }
-float Character::mabuff_critical_hit_chance_bonus() const
+float ccb::domains::character::mabuff_critical_hit_chance_bonus( const Character &char_self )
 {
     float ret = 0.0f;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.critical_hit_chance_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.critical_hit_chance_bonus( char_self );
     } );
     return ret;
 }
-float Character::mabuff_dodge_bonus() const
+float ccb::domains::character::mabuff_dodge_bonus( const Character &char_self )
 {
     float ret = 0.0f;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.dodge_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.dodge_bonus( char_self );
     } );
     return ret;
 }
-int Character::mabuff_block_bonus() const
+int ccb::domains::character::mabuff_block_bonus( const Character &char_self )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.block_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.block_bonus( char_self );
     } );
     return ret;
 }
-int Character::mabuff_block_effectiveness_bonus( ) const
+int ccb::domains::character::mabuff_block_effectiveness_bonus( const Character &char_self  )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.block_effectiveness_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.block_effectiveness_bonus( char_self );
     } );
     return ret;
 }
-int Character::mabuff_speed_bonus() const
+int ccb::domains::character::mabuff_speed_bonus( const Character &char_self )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.speed_bonus( *this );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.speed_bonus( char_self );
     } );
     return ret;
 }
-int Character::mabuff_arpen_bonus( const damage_type_id &type ) const
+int ccb::domains::character::mabuff_arpen_bonus( const Character &char_self,  const damage_type_id &type )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, type, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.arpen_bonus( *this, type );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, type, &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.arpen_bonus( char_self, type );
     } );
     return ret;
 }
-int Character::mabuff_armor_bonus( const damage_type_id &type ) const
+int ccb::domains::character::mabuff_armor_bonus( const Character &char_self,  const damage_type_id &type )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, type, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.armor_bonus( *this, type );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, type, &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.armor_bonus( char_self, type );
     } );
     return ret;
 }
-float Character::mabuff_damage_mult( const damage_type_id &type ) const
+float ccb::domains::character::mabuff_damage_mult( const Character &char_self,  const damage_type_id &type )
 {
     float ret = 1.f;
-    accumulate_ma_buff_effects( *effects, [&ret, type, this]( const ma_buff & b, const effect & d ) {
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, type, &char_self]( const ma_buff & b, const effect & d ) {
         // This is correct, so that a 20% buff (1.2) plus a 20% buff (1.2)
         // becomes 1.4 instead of 2.4 (which would be a 240% buff)
-        ret *= d.get_intensity() * ( b.damage_mult( *this, type ) - 1 ) + 1;
+        ret *= d.get_intensity() * ( b.damage_mult( char_self, type ) - 1 ) + 1;
     } );
     return ret;
 }
-int Character::mabuff_damage_bonus( const damage_type_id &type ) const
+int ccb::domains::character::mabuff_damage_bonus( const Character &char_self,  const damage_type_id &type )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, type, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.damage_bonus( *this, type );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, type, &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.damage_bonus( char_self, type );
     } );
     return ret;
 }
-int Character::mabuff_attack_cost_penalty() const
+int ccb::domains::character::mabuff_attack_cost_penalty( const Character &char_self )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
-        ret += d.get_intensity() * b.bonuses.get_flat( *this, affected_stat::MOVE_COST );
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b, const effect & d ) {
+        ret += d.get_intensity() * b.bonuses.get_flat( char_self, affected_stat::MOVE_COST );
     } );
     return ret;
 }
-float Character::mabuff_attack_cost_mult() const
+float ccb::domains::character::mabuff_attack_cost_mult( const Character &char_self )
 {
     float ret = 1.0f;
-    accumulate_ma_buff_effects( *effects, [&ret, this]( const ma_buff & b, const effect & d ) {
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, &char_self]( const ma_buff & b, const effect & d ) {
         // This is correct, so that a 20% buff (1.2) plus a 20% buff (1.2)
         // becomes 1.4 instead of 2.4 (which would be a 240% buff)
-        ret *= d.get_intensity() * ( b.bonuses.get_mult( *this,
+        ret *= d.get_intensity() * ( b.bonuses.get_mult( char_self,
             affected_stat::MOVE_COST ) - 1 ) + 1;
     } );
     return ret;
 }
 
-bool Character::has_mabuff_flag( const json_character_flag &flag ) const
+bool ccb::domains::character::has_mabuff_flag( const Character &char_self,  const json_character_flag &flag )
 {
-    return search_ma_buff_effect( *effects, [flag]( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), [flag]( const ma_buff & b, const effect & ) {
         return b.has_flag( flag );
     } );
 }
 
-int Character::count_mabuff_flag( const json_character_flag &flag ) const
+int ccb::domains::character::count_mabuff_flag( const Character &char_self,  const json_character_flag &flag )
 {
     int ret = 0;
-    accumulate_ma_buff_effects( *effects, [&ret, flag]( const ma_buff & b, const effect & ) {
+    accumulate_ma_buff_effects( char_self.get_effects_map(), [&ret, flag]( const ma_buff & b, const effect & ) {
         ret += b.has_flag( flag );
     } );
     return ret;
 }
 
-bool Character::is_melee_bash_damage_cap_bonus() const
+bool ccb::domains::character::is_melee_bash_damage_cap_bonus( const Character &char_self )
 {
-    return search_ma_buff_effect( *effects, []( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), []( const ma_buff & b, const effect & ) {
         return b.is_melee_bash_damage_cap_bonus();
     } );
 }
-bool Character::is_quiet() const
+bool ccb::domains::character::is_quiet( const Character &char_self )
 {
-    return search_ma_buff_effect( *effects, []( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), []( const ma_buff & b, const effect & ) {
         return b.is_quiet();
     } );
 }
-bool Character::is_stealthy() const
+bool ccb::domains::character::is_stealthy( const Character &char_self )
 {
-    return search_ma_buff_effect( *effects, []( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), []( const ma_buff & b, const effect & ) {
         return b.is_stealthy();
     } );
 }
 
-bool Character::can_melee() const
+bool ccb::domains::character::can_melee( const Character &char_self )
 {
-    return search_ma_buff_effect( *effects, []( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), []( const ma_buff & b, const effect & ) {
         return b.can_melee();
     } );
 }
 
-bool Character::has_mabuff( const mabuff_id &id ) const
+bool ccb::domains::character::has_mabuff( const Character &char_self,  const mabuff_id &id )
 {
-    return search_ma_buff_effect( *effects, [&id]( const ma_buff & b, const effect & ) {
+    return search_ma_buff_effect( char_self.get_effects_map(), [&id]( const ma_buff & b, const effect & ) {
         return b.id == id;
     } );
 }

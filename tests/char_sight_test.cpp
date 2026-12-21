@@ -198,7 +198,7 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
 
         THEN( "sight limit is" << MAX_VIEW_DISTANCE << "tiles away" ) {
             ccb::domains::character::recalc_sight_limits( dummy );
-            CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
+            CHECK( ccb::domains::character::unimpaired_range( dummy ) == MAX_VIEW_DISTANCE );
         }
     }
 
@@ -209,7 +209,7 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
         THEN( "impaired sight, with 0 tiles of range" ) {
             ccb::domains::character::recalc_sight_limits( dummy );
             CHECK( ccb::domains::character::sight_impaired( dummy ) );
-            CHECK( dummy.unimpaired_range() == 0 );
+            CHECK( ccb::domains::character::unimpaired_range( dummy ) == 0 );
         }
     }
 
@@ -220,7 +220,7 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
         THEN( "impaired sight, with 1 tile of range" ) {
             ccb::domains::character::recalc_sight_limits( dummy );
             CHECK( ccb::domains::character::sight_impaired( dummy ) );
-            CHECK( dummy.unimpaired_range() == 1 );
+            CHECK( ccb::domains::character::unimpaired_range( dummy ) == 1 );
         }
     }
 
@@ -235,7 +235,7 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
             THEN( "impaired sight, with 12 tiles of range" ) {
                 ccb::domains::character::recalc_sight_limits( dummy );
                 CHECK( ccb::domains::character::sight_impaired( dummy ) );
-                CHECK( dummy.unimpaired_range() == 12 );
+                CHECK( ccb::domains::character::unimpaired_range( dummy ) == 12 );
             }
         }
 
@@ -246,7 +246,7 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
             THEN( "unimpaired sight, with " << MAX_VIEW_DISTANCE << " tiles of range" ) {
                 ccb::domains::character::recalc_sight_limits( dummy );
                 CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
-                CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
+                CHECK( ccb::domains::character::unimpaired_range( dummy ) == MAX_VIEW_DISTANCE );
             }
         }
     }
@@ -258,7 +258,7 @@ TEST_CASE( "character_sight_limits", "[character][sight][vision]" )
         THEN( "impaired sight, with 10 tiles of range" ) {
             ccb::domains::character::recalc_sight_limits( dummy );
             CHECK( ccb::domains::character::sight_impaired( dummy ) );
-            CHECK( dummy.unimpaired_range() == 10 );
+            CHECK( ccb::domains::character::unimpaired_range( dummy ) == 10 );
         }
     }
 }
@@ -305,7 +305,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
             THEN( "unimpaired sight, with 7 tiles of range" ) {
                 ccb::domains::character::recalc_sight_limits( dummy );
                 CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
-                CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
+                CHECK( ccb::domains::character::unimpaired_range( dummy ) == MAX_VIEW_DISTANCE );
                 CHECK( dummy.sight_range( light_here ) == 7 );
             }
         }
@@ -319,7 +319,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
             THEN( "unimpaired sight, with 8 tiles of range" ) {
                 ccb::domains::character::recalc_sight_limits( dummy );
                 CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
-                CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
+                CHECK( ccb::domains::character::unimpaired_range( dummy ) == MAX_VIEW_DISTANCE );
                 CHECK( dummy.sight_range( light_here ) == 8 );
             }
         }
@@ -333,7 +333,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
             THEN( "unimpaired sight, with 27 tiles of range" ) {
                 ccb::domains::character::recalc_sight_limits( dummy );
                 CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
-                CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
+                CHECK( ccb::domains::character::unimpaired_range( dummy ) == MAX_VIEW_DISTANCE );
                 CHECK( dummy.sight_range( light_here ) == 18 );
             }
         }
@@ -348,7 +348,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
             THEN( "impaired sight, with 12 tiles of range" ) {
                 ccb::domains::character::recalc_sight_limits( dummy );
                 CHECK( ccb::domains::character::sight_impaired( dummy ) );
-                CHECK( dummy.unimpaired_range() == 12 );
+                CHECK( ccb::domains::character::unimpaired_range( dummy ) == 12 );
                 CHECK( dummy.sight_range( light_here ) == 12 );
             }
 
@@ -360,7 +360,7 @@ TEST_CASE( "ursine_vision", "[character][ursine][vision]" )
                 THEN( "unimpaired sight, with 87 tiles of range" ) {
                     ccb::domains::character::recalc_sight_limits( dummy );
                     CHECK_FALSE( ccb::domains::character::sight_impaired( dummy ) );
-                    CHECK( dummy.unimpaired_range() == MAX_VIEW_DISTANCE );
+                    CHECK( ccb::domains::character::unimpaired_range( dummy ) == MAX_VIEW_DISTANCE );
                     CHECK( dummy.sight_range( light_here ) == 87 );
                 }
             }

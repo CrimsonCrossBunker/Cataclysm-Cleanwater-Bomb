@@ -681,7 +681,7 @@ void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool sk
     const Character &player_character = map_self.world()->player();
     const tripoint_abs_ms p = map_self.get_abs( ccb::domains::maps::observer_position( map_self,
         player_character ) );
-    int const sr = u.unimpaired_range();
+    int const sr = ccb::domains::character::unimpaired_range( u );
     const auto observer = std::make_pair( p, sr );
     seen_cache_dirty |= !map_self.cache_state().previous_visibility_observer ||
                         *map_self.cache_state().previous_visibility_observer != observer || camera_cache_dirty;

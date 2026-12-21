@@ -11,6 +11,9 @@
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_blind( "blind" );
@@ -221,7 +224,7 @@ void monster::explode()
 
 bool monster::process_turn()
 {
-    update_weather_exposure();
+    ccb::domains::creatures::update_weather_exposure( *this );
     blocks_left = type->block.count;
 
     map &here = target_map( *this );
@@ -295,12 +298,12 @@ static void release_dying_monster_grabs( monster &mon, map *here )
 static void populate_monster_corpse_drops( monster &mon, map *here, item_location &corpse )
 {
     if( mon.death_drops ) {
-        mon.move_special_item_to_inv( mon.tack_item );
-        mon.move_special_item_to_inv( mon.armor_item );
-        mon.move_special_item_to_inv( mon.storage_item );
-        mon.move_special_item_to_inv( mon.tied_item );
+        ccb::domains::creatures::move_special_item_to_inv( mon,  mon.tack_item );
+        ccb::domains::creatures::move_special_item_to_inv( mon,  mon.armor_item );
+        ccb::domains::creatures::move_special_item_to_inv( mon,  mon.storage_item );
+        ccb::domains::creatures::move_special_item_to_inv( mon,  mon.tied_item );
         for( auto &[slot, equipment] : mon.custom_pet_equipment ) {
-            mon.move_special_item_to_inv( equipment );
+            ccb::domains::creatures::move_special_item_to_inv( mon,  equipment );
         }
         mon.custom_pet_equipment.clear();
         if( mon.has_effect( effect_heavysnare ) ) {
@@ -311,9 +314,9 @@ static void populate_monster_corpse_drops( monster &mon, map *here, item_locatio
             mon.add_item( item( itype_beartrap, calendar::turn_zero ) );
         }
         if( !mon.no_extra_death_drops ) {
-            mon.drop_items_on_death( here, corpse.get_item() );
+            ccb::domains::creatures::drop_items_on_death( mon,  here, corpse.get_item() );
         }
-        mon.spawn_dissectables_on_death( corpse.get_item() );
+        ccb::domains::creatures::spawn_dissectables_on_death( mon,  corpse.get_item() );
     }
     if( mon.death_drops && !mon.is_hallucination() ) {
         for( const item &it : mon.inv ) {
@@ -460,37 +463,37 @@ void monster::die( map *here, Creature *nkiller )
 }
 
 
-void monster::drop_items_on_death( map *here, item *corpse ) const
+void ccb::domains::creatures::drop_items_on_death( const monster &mon,  map *here, item *corpse )
 {
-    if( is_hallucination() ) {
+    if( mon.is_hallucination() ) {
         return;
     }
-    if( type->death_drops.is_empty() ) {
+    if( mon.type->death_drops.is_empty() ) {
         return;
     }
 
-    const ccb::sim::WorldRuntime *const drop_world = ( here != nullptr ? here->world() : world() );
-    const north_america::scoped_regional_loot loot( drop_world, pos_abs().xy() );
-    std::vector<item> new_items = item_group::items_from( type->death_drops,
+    const ccb::sim::WorldRuntime *const drop_world = ( here != nullptr ? here->world() : mon.world() );
+    const north_america::scoped_regional_loot loot( drop_world, mon.pos_abs().xy() );
+    std::vector<item> new_items = item_group::items_from( mon.type->death_drops,
                                   calendar::start_of_cataclysm_for( drop_world ),
                                   spawn_flags::use_spawn_rate, drop_world );
 
     for( item &e : new_items ) {
         ccb::domains::items::randomize_rot( e, calendar::now( drop_world ), drop_world );
-        ccb::domains::items::preserve_location( e,  pos_abs() );
+        ccb::domains::items::preserve_location( e,  mon.pos_abs() );
     }
 
     // for non corpses this is much simpler
     if( !corpse ) {
         for( item &it : new_items ) {
-            here->add_item_or_charges( pos_bub( *here ), it );
+            here->add_item_or_charges( mon.pos_bub( *here ), it );
         }
         return;
     }
 
     // first put "on" things that are wearable
     for( item &it : new_items ) {
-        if( has_flag( mon_flag_FILTHY ) ) {
+        if( mon.has_flag( mon_flag_FILTHY ) ) {
             if( ( it.is_armor() || ccb::domains::items::is_pet_armor( it ) ) && !it.is_gun() ) {
                 // handle wearable guns as a special case
                 it.set_flag( json_flag_FILTHY );
@@ -531,22 +534,22 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
     }
 }
 
-void monster::spawn_dissectables_on_death( item *corpse ) const
+void ccb::domains::creatures::spawn_dissectables_on_death( const monster &mon,  item *corpse )
 {
-    if( is_hallucination() ) {
+    if( mon.is_hallucination() ) {
         return;
     }
-    if( type->dissect.is_empty() ) {
+    if( mon.type->dissect.is_empty() ) {
         return;
     }
     if( !corpse ) {
         return;
     }
 
-    for( const harvest_entry &entry : *type->dissect ) {
+    for( const harvest_entry &entry : *mon.type->dissect ) {
         std::vector<item> dissectables = item_group::items_from( item_group_id( entry.drop ),
-                                         calendar::now( world() ),
-                                         spawn_flags::use_spawn_rate, world() );
+                                         calendar::now( mon.world() ),
+                                         spawn_flags::use_spawn_rate, mon.world() );
         for( item &dissectable : dissectables ) {
             if( !entry.type.is_null() || dissectable.runtime_state().corpse_data_ ) {
                 dissectable.runtime_state().ensure_corpse_data().dropped_from = entry.type;

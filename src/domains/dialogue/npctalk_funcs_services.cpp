@@ -269,7 +269,7 @@ static void bionic_install_common( npc &p, Character &patron, Character &patient
         source_item->set_owner( patron );
     }
     bionic.remove_item();
-    patient.install_bionics( it, p, false, 20, source_item );
+    ccb::domains::character::install_bionics( patient,  it, p, false, 20, source_item );
 }
 
 void talk_function::bionic_install( npc &p )

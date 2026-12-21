@@ -172,22 +172,22 @@ void update_body_sleep_tracking( Character &ch, const time_point &from, const ti
         ccb::domains::character::calc_sleep_recovery_rate( ch, tmp_rates );
         const int sleepiness_regen_rate = tmp_rates.recovery;
         const time_duration effective_time_slept = ( to - from ) * sleepiness_regen_rate;
-        ch.mod_daily_sleep( effective_time_slept );
-        ch.mod_continuous_sleep( effective_time_slept );
+        ccb::domains::character::mod_daily_sleep( ch,  effective_time_slept );
+        ccb::domains::character::mod_continuous_sleep( ch,  effective_time_slept );
     }
     if( was_sleeping && !ch.in_sleep_state() ) {
-        if( ch.get_continuous_sleep() >= 6_hours ) {
+        if( ccb::domains::character::get_continuous_sleep( ch ) >= 6_hours ) {
             ch.set_value( "sleep_health_mult", 2 );
         }
-        ch.reset_continuous_sleep();
+        ccb::domains::character::reset_continuous_sleep( ch );
     }
     if( calendar::once_every( ch.world(), 12_hours ) ) {
         const int sleep_health_mult = ch.get_value( "sleep_health_mult" ).dbl();
-        ch.mod_daily_health( sleep_health_mult * to_hours<int>( ch.get_daily_sleep() ), 10 );
+        ch.mod_daily_health( sleep_health_mult * to_hours<int>( ccb::domains::character::get_daily_sleep( ch ) ), 10 );
         ch.set_value( "sleep_health_mult", 1 );
     }
     if( calendar::once_every( ch.world(), 1_days ) ) {
-        ch.reset_daily_sleep();
+        ccb::domains::character::reset_daily_sleep( ch );
     }
     ch.set_value( "was_sleeping", ch.in_sleep_state() ? "true" : "false" );
 }
@@ -224,7 +224,7 @@ void update_body_daily_cardio_health( Character &ch )
 void update_body_vitamins( Character &ch, const time_point &from, const time_point &to )
 {
     for( const vitamin &v : vitamin::all() ) {
-        const time_duration rate = ch.vitamin_rate( v.id );
+        const time_duration rate = ccb::domains::character::vitamin_rate( ch,  v.id );
 
         // No blood volume regeneration if body lacks fluids
         if( v.id == vitamin_blood && ch.has_effect( effect_hypovolemia ) && ch.get_thirst() > 240 ) {
@@ -244,7 +244,7 @@ void update_body_vitamins( Character &ch, const time_point &from, const time_poi
             }
         }
         if( calendar::once_every( ch.world(), 24_hours ) && v.type() == vitamin_type::VITAMIN ) {
-            const int vit_quantity = ch.get_daily_vitamin( v.id, true );
+            const int vit_quantity = ccb::domains::character::get_daily_vitamin( ch,  v.id, true );
             const int RDA = ccb::domains::character::vitamin_RDA( ch, v.id, vit_quantity );
             if( RDA >= 50 ) {
                 ch.mod_daily_health( 1, 200 );
@@ -254,7 +254,7 @@ void update_body_vitamins( Character &ch, const time_point &from, const time_poi
             }
 
             // once we've checked daily intake we should reset it
-            ch.reset_daily_vitamin( v.id );
+            ccb::domains::character::reset_daily_vitamin( ch,  v.id );
         }
     }
 }
@@ -271,7 +271,7 @@ void Character::update_body( const time_point &from, const time_point &to )
     if( simulates_stamina_and_cardio() ) {
         ccb::domains::character::update_stamina( *this,  to_turns<int>( to - from ) );
     }
-    const int oxygen_capacity = get_oxygen_max();
+    const int oxygen_capacity = ccb::domains::character::get_oxygen_max( *this );
     if( north_america::elevation_active( world() ) ) {
         metabolism_.oxygen = std::min( metabolism_.oxygen, oxygen_capacity );
     }

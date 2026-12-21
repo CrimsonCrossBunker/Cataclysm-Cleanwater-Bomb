@@ -119,6 +119,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 enum class direction : unsigned int;
 
@@ -170,7 +171,7 @@ void action_wait()
         return;
     }
 
-    if( player_character.has_alarm_clock() ) {
+    if( ccb::domains::character::has_alarm_clock( player_character ) ) {
         int alarm_query = try_set_alarm();
         if( !lifetime || !context ||
             alarm_query == ccb::sim::prompts::PROMPT_CANCEL ) {
@@ -179,7 +180,7 @@ void action_wait()
         setting_alarm = alarm_query == 1;
     }
 
-    const bool has_watch = player_character.has_watch() || setting_alarm;
+    const bool has_watch = ccb::domains::character::has_watch( player_character ) || setting_alarm;
 
     struct wait_menu_entry {
         int retval;
@@ -377,7 +378,7 @@ void action_sleep()
     if( player_character.is_deaf() && !player_character.has_flag( json_flag_ALARMCLOCK ) ) {
         deaf_text = _( "<color_c_red> (DEAF!)</color>" );
     }
-    if( player_character.has_alarm_clock() ) {
+    if( ccb::domains::character::has_alarm_clock( player_character ) ) {
         /* Ask player whether they want to set an alarm. */
         bool can_hibernate = player_character.get_hunger() < -60 &&
                              player_character.has_active_mutation( trait_HIBERNATE );

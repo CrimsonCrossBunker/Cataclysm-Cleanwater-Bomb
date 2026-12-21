@@ -190,7 +190,7 @@ bool start_automatic_reading( Character &you, item_location book )
         return true;
     }
     activity_helpers::reserve_activity_item( you, book );
-    player_activity activity( read_activity_actor( you.time_to_read( *book, *reader ), book, ereader,
+    player_activity activity( read_activity_actor( ccb::domains::character::time_to_read( you,  *book, *reader ), book, ereader,
             true, you.getID().get_value() ) );
     activity.set_execution( you.mind().activity.execution() );
     you.assign_activity( activity );

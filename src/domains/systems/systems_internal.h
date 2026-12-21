@@ -14,13 +14,6 @@
 #include "domains/systems/magic.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
 
-struct Character::bionic_fuels {
-    std::vector<vehicle *> connected_vehicles;
-    std::vector<item *> connected_solar;
-    std::vector<item *> connected_fuel;
-    bool can_be_on = true;
-};
-
 namespace ccb::sim
 {
 class WorldRuntime;
@@ -28,6 +21,15 @@ class WorldRuntime;
 
 namespace ccb::internal::bionics_split
 {
+struct bionic_fuels {
+    std::vector<vehicle *> connected_vehicles;
+    std::vector<item *> connected_solar;
+    std::vector<item *> connected_fuel;
+    bool can_be_on = true;
+};
+
+bionic_fuels bionic_fuel_check( Character &char_self, bionic &bio, bool start );
+void burn_fuel( Character &char_self, bionic &bio );
 int prompt_bio_remote_choice( ccb::sim::WorldRuntime *world );
 const std::vector<bionic_id> &faulty_bionics_list();
 int bionic_manip_cos( const Character &char_self, float adjusted_skill, int bionic_difficulty );

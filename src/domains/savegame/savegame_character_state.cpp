@@ -733,7 +733,7 @@ void Character::load_player_state( const JsonObject &snapshot )
         ccb::domains::character::invalidate_pseudo_items( *this );
         ccb::domains::character::invalidate_leak_level_cache( *this );
         invalidate_weight_carried_cache();
-        invalidate_inventory_validity_cache();
+        ccb::domains::character::invalidate_inventory_validity_cache( *this );
         invalidate_crafting_inventory();
         recalculate_enchantment_cache( false );
         body_state_.my_mutations_dirty.clear();

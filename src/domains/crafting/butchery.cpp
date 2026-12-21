@@ -340,7 +340,7 @@ bool start_owned_butchery( Character &who, const std::vector<butchery_selection>
     if( ( wr->mp_hooks() != nullptr &&
           wr->mp_hooks()->is_client_mode( *wr ) ) ||
         who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
-        !who.has_morale_to_craft() || selected.empty() ) {
+        !ccb::domains::character::has_morale_to_craft( who ) || selected.empty() ) {
         return false;
     }
     std::set<int64_t> seen;

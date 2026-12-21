@@ -1,4 +1,5 @@
 #include "mp_inventory_test_helpers.h"
+#include "domains/character/char_movement_ops.h"
 
 using namespace mp_inventory_test;
 
@@ -1263,7 +1264,7 @@ TEST_CASE( "local_zone_construction_completion_resumes_the_original_work_order",
     CHECK_FALSE( ccb::domains::maps::partial_con_at( here,  target ) );
     CHECK( here.ter( target ) == ter_str_id( "t_wall_half" ) );
     // This is the same resume performed by player_activity after completion.
-    who.resume_backlog_activity();
+    ccb::domains::character::resume_backlog_activity( who );
     const auto *parent = dynamic_cast<const multi_build_construction_activity_actor *>(
                              who.mind().activity.actor.get() );
     REQUIRE( parent );

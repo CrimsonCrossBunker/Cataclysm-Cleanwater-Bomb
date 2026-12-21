@@ -259,30 +259,30 @@ int apply_wish_mutation( Character *you, const trait_id &mstr )
     int rc = 0;
     const mutation_branch &mdata = mstr.obj();
     if( mdata.threshold || mdata.profession ) {
-        if( you->has_permanent_trait( mstr ) ) {
+        if( ccb::domains::character::has_permanent_trait( *you,  mstr ) ) {
             do {
                 ccb::domains::character::remove_mutation( *you, mstr );
                 rc++;
-            } while( you->has_permanent_trait( mstr ) && rc < 10 );
+            } while( ccb::domains::character::has_permanent_trait( *you,  mstr ) && rc < 10 );
             return rc;
         }
         do {
             you->set_mutation( mstr );
             rc++;
-        } while( !you->has_permanent_trait( mstr ) && rc < 10 );
+        } while( !ccb::domains::character::has_permanent_trait( *you,  mstr ) && rc < 10 );
         return rc;
     }
-    if( you->has_permanent_trait( mstr ) ) {
+    if( ccb::domains::character::has_permanent_trait( *you,  mstr ) ) {
         do {
             ccb::domains::character::remove_mutation( *you, mstr );
             rc++;
-        } while( you->has_permanent_trait( mstr ) && rc < 10 );
+        } while( ccb::domains::character::has_permanent_trait( *you,  mstr ) && rc < 10 );
         return rc;
     }
     do {
         you->mutate_towards( mstr );
         rc++;
-    } while( !you->has_permanent_trait( mstr ) && rc < 10 );
+    } while( !ccb::domains::character::has_permanent_trait( *you,  mstr ) && rc < 10 );
     return rc;
 }
 
@@ -331,7 +331,7 @@ void install_wish_bionic( Character *you, const std::vector<const itype *> &cbm_
         upbio_uid = ( *upbio )->get_uid();
     }
 
-    you->perform_install( bio, upbio_uid, difficulty, success, level, "NOT_MED",
+    ccb::domains::character::perform_install( *you,  bio, upbio_uid, difficulty, success, level, "NOT_MED",
                           bio->canceled_mutations,
                           you->pos_bub(), std::nullopt );
 }
@@ -415,7 +415,7 @@ void toggle_all_wish_proficiencies( Character *you,
             cur.second = false;
             prmenu.entries[i + proffset].txt = string_format( "%s", cur.first->name() );
             prmenu.entries[i + proffset].text_color = prmenu.text_color;
-            you->lose_proficiency( cur.first, true );
+            ccb::domains::character::lose_proficiency( *you,  cur.first, true );
         }
         know_all = false;
         return;
@@ -701,7 +701,7 @@ void debug_menu::wishproficiency( Character *you )
             prmenu.entries[prmenu.selected].txt = string_format( "%s", cur.first->name() );
             prmenu.entries[prmenu.selected].text_color = prmenu.text_color;
             you->add_msg_if_player( m_bad, _( "You are no longer proficient in %s." ), prof->name() );
-            you->lose_proficiency( prof, true );
+            ccb::domains::character::lose_proficiency( *you,  prof, true );
         }
     } while( prmenu.ret != UILIST_CANCEL );
 }

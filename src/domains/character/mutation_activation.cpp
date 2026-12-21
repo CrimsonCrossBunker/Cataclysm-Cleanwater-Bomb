@@ -270,12 +270,12 @@ bool Character::has_active_mutation( const trait_id &b ) const
     return iter != body_state_.cached_mutations.end() && iter->second.powered;
 }
 
-time_duration Character::get_cost_timer( const trait_id &mut ) const
+time_duration ccb::domains::character::get_cost_timer( const Character &char_self,  const trait_id &mut )
 {
-    const auto iter = body_state_.cached_mutations.find( mut );
-    const std::vector<trait_id> &all_mut = ccb::domains::character::get_functioning_mutations( *this );
+    const auto iter = char_self.body_state().cached_mutations.find( mut );
+    const std::vector<trait_id> &all_mut = ccb::domains::character::get_functioning_mutations( char_self );
     const auto all_iter = std::find( all_mut.begin(), all_mut.end(), mut );
-    if( iter != body_state_.cached_mutations.end() ) {
+    if( iter != char_self.body_state().cached_mutations.end() ) {
         return iter->second.charge;
     } else if( all_iter == all_mut.end() ) {
         // dont have the mutation personally and can't find it in enchantments (this shouldn't happen)
@@ -301,7 +301,7 @@ void ccb::domains::character::set_cost_timer( Character &char_self,  const trait
 
 void ccb::domains::character::mod_cost_timer( Character &char_self,  const trait_id &mut, time_duration mod )
 {
-    ccb::domains::character::set_cost_timer( char_self,  mut, char_self.get_cost_timer( mut ) + mod );
+    ccb::domains::character::set_cost_timer( char_self,  mut, ccb::domains::character::get_cost_timer( char_self,  mut ) + mod );
 }
 
 bool ccb::domains::character::is_category_allowed( const Character &char_self,  const std::vector<mutation_category_id> &category )
@@ -587,7 +587,7 @@ void ccb::domains::character::activate_cached_mutation( Character &char_self,  c
     int cost = mdata.cost;
     // You can take yourself halfway to Near Death levels of hunger/thirst.
     // Sleepiness can go to Exhausted.
-    if( !char_self.can_power_mutation( mut ) ) {
+    if( !ccb::domains::character::can_power_mutation( char_self,  mut ) ) {
         // Insufficient Foo to *maintain* operation is handled in player::suffer
         char_self.add_msg_if_player( m_warning, _( "You feel like using your %s would kill you!" ),
                            char_self.mutation_name( mut ) );

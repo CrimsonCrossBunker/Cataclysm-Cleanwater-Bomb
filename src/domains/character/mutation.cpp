@@ -83,9 +83,9 @@ bool Character::has_trait( const trait_id &b ) const
     return false;
 }
 
-bool Character::has_permanent_trait( const trait_id &b ) const
+bool ccb::domains::character::has_permanent_trait( const Character &char_self,  const trait_id &b )
 {
-    return body_state_.my_mutations.count( b );
+    return char_self.body_state().my_mutations.count( b );
 }
 
 bool ccb::domains::character::has_trait_variant( const Character &char_self,  const trait_and_var &test )
@@ -185,21 +185,21 @@ int ccb::domains::character::get_instability_per_category( const Character &char
     return mut_count;
 }
 
-int Character::get_total_in_category( const mutation_category_id &categ,
-                                      enum mut_count_type count_type ) const
+int ccb::domains::character::get_total_in_category( const Character &char_self,  const mutation_category_id &categ,
+                                      enum mut_count_type count_type )
 {
-    std::vector<trait_id> list = ccb::domains::character::get_in_category( *this,  categ, count_type );
+    std::vector<trait_id> list = ccb::domains::character::get_in_category( char_self,  categ, count_type );
     return list.size();
 
 }
 
-int Character::get_total_in_category_char_has( const mutation_category_id &categ,
-        enum mut_count_type count_type ) const
+int ccb::domains::character::get_total_in_category_char_has( const Character &char_self,  const mutation_category_id &categ,
+        enum mut_count_type count_type )
 {
     int mut_count = 0;
-    std::vector<trait_id> list = ccb::domains::character::get_in_category( *this,  categ, count_type );
+    std::vector<trait_id> list = ccb::domains::character::get_in_category( char_self,  categ, count_type );
     for( const trait_id mut : list ) {
-        if( has_permanent_trait( mut ) ) {
+        if( ccb::domains::character::has_permanent_trait( char_self, mut ) ) {
             mut_count++;
         }
     }
@@ -301,15 +301,15 @@ void Character::set_mutation( const trait_id &trait, const mutation_variant *var
     ccb::domains::character::set_mutation_unsafe( *this,  trait, variant );
 }
 
-void Character::set_mut_variant( const trait_id &trait, const mutation_variant *variant )
+void ccb::domains::character::set_mut_variant( Character &char_self,  const trait_id &trait, const mutation_variant *variant )
 {
-    auto mutit = body_state_.cached_mutations.find( trait );
-    if( mutit != body_state_.cached_mutations.end() ) {
+    auto mutit = char_self.body_state().cached_mutations.find( trait );
+    if( mutit != char_self.body_state().cached_mutations.end() ) {
         mutit->second.variant = variant;
-        if( body_state_.my_mutations.count( trait ) ) {
-            body_state_.my_mutations[trait].variant = variant;
+        if( char_self.body_state().my_mutations.count( trait ) ) {
+            char_self.body_state().my_mutations[trait].variant = variant;
         }
-        body_state_.trait_flag_cache.clear();
+        char_self.body_state().trait_flag_cache.clear();
     }
 }
 
@@ -359,20 +359,20 @@ void ccb::domains::character::switch_mutations( Character &char_self,  const tra
     char_self.body_state().trait_flag_cache.clear();
 }
 
-bool Character::can_power_mutation( const trait_id &mut ) const
+bool ccb::domains::character::can_power_mutation( const Character &char_self,  const trait_id &mut )
 {
-    bool hunger = mut->hunger && get_kcal_percent() < 0.5f;
-    bool thirst = mut->thirst && get_thirst() >= 260;
-    bool sleepiness = mut->sleepiness && get_sleepiness() >= sleepiness_levels::EXHAUSTED;
-    bool mana = mut->mana && progression_.magic->available_mana() <= mut->cost;
-    bool stamina = mut->stamina && get_stamina() <= mut->cost;
+    bool hunger = mut->hunger && char_self.get_kcal_percent() < 0.5f;
+    bool thirst = mut->thirst && char_self.get_thirst() >= 260;
+    bool sleepiness = mut->sleepiness && char_self.get_sleepiness() >= sleepiness_levels::EXHAUSTED;
+    bool mana = mut->mana && char_self.progression().magic->available_mana() <= mut->cost;
+    bool stamina = mut->stamina && char_self.get_stamina() <= mut->cost;
 
     return !hunger && !sleepiness && !thirst && !mana && !stamina;
 }
 
 void ccb::domains::character::mutation_reflex_trigger( Character &char_self,  const trait_id &mut )
 {
-    if( mut->trigger_list.empty() || !char_self.can_power_mutation( mut ) ) {
+    if( mut->trigger_list.empty() || !ccb::domains::character::can_power_mutation( char_self,  mut ) ) {
         return;
     }
 

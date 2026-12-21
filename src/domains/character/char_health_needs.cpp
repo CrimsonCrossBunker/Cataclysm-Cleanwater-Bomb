@@ -176,7 +176,7 @@ void apply_asleep_needs_recovery( Character &char_self, effect &sleep, const nee
             }
 
             // Recovered is multiplied by 2 as well, since we spend 1/3 of the day sleeping
-            char_self.mod_sleep_deprivation( -roll_remainder( char_self.world(),
+            ccb::domains::character::mod_sleep_deprivation( char_self,  -roll_remainder( char_self.world(),
                                              rest_modifier * ( recovered * 2 ) ) );
         }
     }
@@ -429,7 +429,7 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
                                                       enchant_vals::mod::SLEEPINESS, 1.0f );
                 const float deprivation_modifier = 1.0f - std::clamp(
                                                        ( 1.0f - sleepiness_modifier ) * 0.25f, 0.0f, 0.25f );
-                char_self.mod_sleep_deprivation( roll_remainder( char_self.world(),
+                ccb::domains::character::mod_sleep_deprivation( char_self,  roll_remainder( char_self.world(),
                                                  sleepiness_roll * 5 * deprivation_modifier ) );
             }
         }
@@ -637,7 +637,7 @@ bool ccb::domains::character::is_hibernating( const Character &char_self )
 
 
 
-int Character::thirst_speed_penalty( int thirst )
+int ccb::domains::character::thirst_speed_penalty( int thirst )
 {
     // We die at 1200 thirst
     // Start by dropping speed really fast, but then level it off a bit

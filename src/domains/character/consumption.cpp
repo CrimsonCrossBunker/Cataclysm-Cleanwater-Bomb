@@ -536,7 +536,7 @@ static bool consume_med( item &target, Character &you )
         for( const auto &vitamin : food_nutrients.vitamins() ) {
             std::map<vitamin_id, int> vitamins;
             vitamins[vitamin.first] = vitamin.second;
-            ccb::domains::character::vitamins_mod( you,  you.effect_vitamin_mod( vitamins ) );
+            ccb::domains::character::vitamins_mod( you,  ccb::domains::character::effect_vitamin_mod( you,  vitamins ) );
         }
         activate_consume_eocs( you, target );
     } else {

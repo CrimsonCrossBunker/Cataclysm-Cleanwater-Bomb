@@ -92,13 +92,13 @@ int ccb::domains::character::count_softwares( Character &char_self,  const itype
     return count;
 }
 
-bool Character::has_software( const itype_id &software_id, int min_charges,
-                              const itype_id &device_id ) const
+bool ccb::domains::character::has_software( const Character &char_self,  const itype_id &software_id, int min_charges,
+                              const itype_id &device_id )
 {
-    map *const here = ( world() != nullptr && world()->active_map_context() != nullptr )
-                      ? &active_map() : nullptr;
+    map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+                      ? &char_self.active_map() : nullptr;
 
-    for( const item_location &it_loc : const_cast<Character *>( this )->all_items_loc() ) {
+    for( const item_location &it_loc : const_cast<Character *>( &char_self )->all_items_loc() ) {
         if( !ccb::domains::items::is_estorage( *(it_loc) ) ) {
             continue;
         }
@@ -125,7 +125,7 @@ bool Character::has_software( const itype_id &software_id, int min_charges,
 
         if( it_loc->is_tool() ) {
             const int device_charges = here != nullptr
-                                       ? ccb::domains::items::ammo_remaining_linked( *(it_loc), *here, this )
+                                       ? ccb::domains::items::ammo_remaining_linked( *(it_loc), *here, &char_self )
                                        : it_loc->ammo_remaining();
             if( device_charges >= min_charges ) {
                 return true;
@@ -208,7 +208,7 @@ item_location ccb::domains::character::try_add_impl( Character &char_self,  item
 {
     const character_action_guard lifetime( char_self );
     ccb::domains::items::bind_item_world( it, char_self.world() );
-    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( char_self );
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     itype_id item_type_id = it.typeId();
     char_self.inventory_state().last_item = item_type_id;
@@ -275,7 +275,7 @@ item_location Character::try_add( item it, int &copies_remaining, const item *av
                                   const bool allow_wield, bool ignore_pkt_settings )
 {
     ccb::domains::items::bind_item_world( it, world() );
-    invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( *this );
     ccb::domains::character::invalidate_leak_level_cache( *this );
     itype_id item_type_id = it.typeId();
     inventory_.last_item = item_type_id;
@@ -362,7 +362,7 @@ bool Character::can_add( const item &it, const item *avoid,
                          bool allow_wield,
                          bool ignore_pkt_settings )
 {
-    invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( *this );
     ccb::domains::character::invalidate_leak_level_cache( *this );
 
     std::pair<item_location, item_pocket *> pocket = ccb::domains::character::best_pocket( *this,  it, avoid, ignore_pkt_settings );
@@ -382,7 +382,7 @@ item_location Character::i_add( item it, bool /* should_stack */, const item *av
                                 const bool allow_wield, bool ignore_pkt_settings )
 {
     ccb::domains::items::bind_item_world( it, world() );
-    invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( *this );
     ccb::domains::character::invalidate_leak_level_cache( *this );
     item_location added = try_add( it, avoid, original_inventory_item, allow_wield,
                                    ignore_pkt_settings );
@@ -415,7 +415,7 @@ item_location Character::i_add( item it, int &copies_remaining,
                       allow_drop, allow_wield, ignore_pkt_settings );
     }
     ccb::domains::items::bind_item_world( it, world() );
-    invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( *this );
     ccb::domains::character::invalidate_leak_level_cache( *this );
     item_location added = try_add( it, copies_remaining, avoid, original_inventory_item, allow_wield,
                                    ignore_pkt_settings );
@@ -480,7 +480,7 @@ const item &ccb::domains::character::i_at( const Character &char_self,  int posi
         return char_self.inventory_state().weapon;
     }
     if( position < -1 ) {
-        return char_self.inventory_state().worn.i_at( Character::worn_position_to_index( position ) );
+        return char_self.inventory_state().worn.i_at( ccb::domains::character::worn_position_to_index( position ) );
     }
 
     return char_self.inventory_state().inv->find_item( position );
@@ -607,7 +607,7 @@ void ccb::domains::character::refresh_carried_item_caches( Character &char_self 
     ccb::domains::character::clear_inventory_search_cache( char_self );
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     char_self.invalidate_weight_carried_cache();
-    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( char_self );
     char_self.invalidate_crafting_inventory();
     ccb::domains::character::flag_encumbrance( char_self );
     char_self.recalculate_enchantment_cache( false );

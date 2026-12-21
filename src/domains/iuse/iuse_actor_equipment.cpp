@@ -103,6 +103,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const efftype_id effect_asthma( "asthma" );
 static const efftype_id effect_playing_instrument( "playing_instrument" );
@@ -647,7 +648,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
     if( pos >= 0 ) {
         item_location weapon =  you->get_wielded_item();
         if( weapon && weapon.get_item()->has_flag( flag_NO_UNWIELD ) ) {
-            std::optional<bionic *> bio_opt = you->find_bionic_by_uid( you->get_weapon_bionic_uid() );
+            std::optional<bionic *> bio_opt = you->find_bionic_by_uid( ccb::domains::character::get_weapon_bionic_uid( *you ) );
             if( !bio_opt || !you->deactivate_bionic( **bio_opt ) ) {
                 you->add_msg_if_player( m_bad, _( "You can't unwield your %s." ), weapon.get_item()->tname() );
                 return std::nullopt;

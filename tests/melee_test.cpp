@@ -343,11 +343,11 @@ TEST_CASE( "Charcter_can_dodge" )
     dude.clear_effects();
     REQUIRE( dude.get_dodge() > 0.0 );
 
-    const int dodges_left = dude.get_dodges_left();
+    const int dodges_left = ccb::domains::character::get_dodges_left( dude );
     for( int i = 0; i < 10000; ++i ) {
         dude.deal_melee_attack( &zed, 1 );
-        if( dodges_left < dude.get_dodges_left() ) {
-            CHECK( dodges_left < dude.get_dodges_left() );
+        if( dodges_left < ccb::domains::character::get_dodges_left( dude ) ) {
+            CHECK( dodges_left < ccb::domains::character::get_dodges_left( dude ) );
             break;
         }
     }
@@ -362,10 +362,10 @@ TEST_CASE( "Incapacited_character_can_not_dodge" )
     dude.add_effect( effect_sleep, 1_hours );
     REQUIRE( dude.get_dodge() == 0.0 );
 
-    const int dodges_left = dude.get_dodges_left();
+    const int dodges_left = ccb::domains::character::get_dodges_left( dude );
     for( int i = 0; i < 10000; ++i ) {
         dude.deal_melee_attack( &zed, 1 );
-        CHECK( dodges_left == dude.get_dodges_left() );
+        CHECK( dodges_left == ccb::domains::character::get_dodges_left( dude ) );
     }
 }
 

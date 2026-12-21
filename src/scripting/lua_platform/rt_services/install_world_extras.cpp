@@ -29,6 +29,8 @@
 #include "domains/systems/type_id.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/units.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_sleep( "sleep" );
 
@@ -198,7 +200,7 @@ void install_recipe_basic_extras( sol::table &recipes, const service_install_con
         }
         const recipe *target = &recipe_id( id.value() ).obj();
         const bool before = character->knows_recipe( target );
-        character->forget_recipe( target );
+        ccb::domains::character::forget_recipe( *character,  target );
         const bool known = character->knows_recipe( target );
         sol::table value = lua_state.create_table();
         value["changed"] = known != before;
@@ -237,15 +239,15 @@ void install_recipe_forget_category( sol::table &recipes, const service_install_
         if( character == nullptr ) {
             return cata::lua_platform::make_game_error_result( lua_state, *error );
         }
-        const recipe_subset &known_recipes = character->get_learned_recipes();
+        const recipe_subset &known_recipes = ccb::domains::character::get_learned_recipes( *character );
         const std::size_t known_before = known_recipes.size();
         const std::vector<const recipe *> recipes_to_forget =
             recipes_from_cat( known_recipes, crafting_category_id( category.value() ),
                               native_subcategory, character->world() ).first;
         for( const recipe *entry : recipes_to_forget ) {
-            character->forget_recipe( entry );
+            ccb::domains::character::forget_recipe( *character,  entry );
         }
-        const std::size_t known_after = character->get_learned_recipes().size();
+        const std::size_t known_after = ccb::domains::character::get_learned_recipes( *character ).size();
         const std::size_t forgotten_count = known_before > known_after ?
                                             known_before - known_after : 0;
         sol::table value = lua_state.create_table();
@@ -316,7 +318,7 @@ void install_services_sound_extras( sol::table &services,
             const int depth = std::max( 0, -here.get_abs_sub().z() );
             if( depth > 0 ) {
                 const double hearing = std::max(
-                                           0.01, static_cast<double>( player.hearing_ability() ) );
+                                           0.01, static_cast<double>( ccb::domains::character::hearing_ability( player ) ) );
                 const int denominator = std::max(
                                             1, static_cast<int>( std::ceil(
                                                     2.0 * depth / hearing ) ) );

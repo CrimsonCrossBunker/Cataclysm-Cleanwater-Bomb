@@ -31,6 +31,8 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const dimension_id dimension_world_default( "default" );
 
@@ -195,7 +197,7 @@ void mission_ui_impl::draw_controls()
         }
         if( ImGui::BeginTabItem( _( "COMPLETED" ), nullptr, flags ) ) {
             selected_tab = mission_ui_tab_enum::COMPLETED;
-            umissions = get_avatar().get_completed_missions();
+            umissions = ccb::domains::character::get_completed_missions( get_avatar() );
             ImGui::EndTabItem();
         }
         flags = ImGuiTabItemFlags_None;
@@ -205,7 +207,7 @@ void mission_ui_impl::draw_controls()
         }
         if( ImGui::BeginTabItem( _( "FAILED" ), nullptr, flags ) ) {
             selected_tab = mission_ui_tab_enum::FAILED;
-            umissions = get_avatar().get_failed_missions();
+            umissions = ccb::domains::character::get_failed_missions( get_avatar() );
             ImGui::EndTabItem();
         }
         flags = ImGuiTabItemFlags_None;
@@ -274,9 +276,9 @@ void mission_ui_impl::draw_controls()
         return;
     }
 
-    if( get_avatar().get_active_mission() ) {
+    if( ccb::domains::character::get_active_mission( get_avatar() ) ) {
         ImGui::TextWrapped( _( "Current objective: %s" ),
-                            get_avatar().get_active_mission()->name().c_str() );
+                            ccb::domains::character::get_active_mission( get_avatar() )->name().c_str() );
     } else if( ccb::domains::character::get_active_point_of_interest( get_avatar() ).pos !=
                tripoint_abs_omt::invalid ) {
         ImGui::TextWrapped( _( "Current point of interest: %s" ),
@@ -432,7 +434,7 @@ void mission_ui_impl::draw_selected_description( std::vector<mission *> missions
             std::string remaining_time;
             if( remaining <= 0_turns ) {
                 remaining_time = _( "None!" );
-            } else if( get_player_character().has_watch() ) {
+            } else if( ccb::domains::character::has_watch( get_player_character() ) ) {
                 remaining_time = to_string( remaining );
             } else {
                 remaining_time = to_string_approx( remaining );
@@ -441,7 +443,7 @@ void mission_ui_impl::draw_selected_description( std::vector<mission *> missions
         } else {
             const time_duration time_in_past = calendar::turn - deadline;
             std::string time_in_past_string;
-            if( get_player_character().has_watch() ) {
+            if( ccb::domains::character::has_watch( get_player_character() ) ) {
                 time_in_past_string = to_string( time_in_past );
             } else {
                 time_in_past_string = to_string_approx( time_in_past );

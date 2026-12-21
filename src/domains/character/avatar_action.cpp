@@ -84,6 +84,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const efftype_id effect_bile_irritant( "bile_irritant" );
 static const efftype_id effect_glowing( "glowing" );
@@ -454,9 +455,9 @@ bool avatar_action::mounted_charge_available( const Character &you, bool body_ch
 {
     const matec_id technique = body_charge ? tec_wild_charge : tec_mounted_charge;
     if( !you.body_state().mounted_creature ||
-        you.body_state().mounted_creature->get_load_weight() >
+        ccb::domains::creatures::get_load_weight( *you.body_state().mounted_creature ) >
         you.body_state().mounted_creature->weight_capacity() ||
-        !you.active_technique_availability( technique ).success() ) {
+        !ccb::domains::character::active_technique_availability( you,  technique ).success() ) {
         return false;
     }
     if( body_charge ) {

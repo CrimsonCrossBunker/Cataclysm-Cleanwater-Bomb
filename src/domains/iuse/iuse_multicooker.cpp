@@ -259,7 +259,7 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
     int counter = 0;
     static const std::set<std::string> multicooked_subcats = { "CSC_FOOD_MEAT", "CSC_FOOD_VEGGI", "CSC_FOOD_PASTA" };
 
-    for( const recipe * const &r : world->u().get_learned_recipes().in_category(
+    for( const recipe * const &r : ccb::domains::character::get_learned_recipes( world->u() ).in_category(
              crafting_category_CC_FOOD ) ) {
         if( multicooked_subcats.count( r->subcategory ) > 0 ) {
             std::vector<const recipe *> recipes_to_add;
@@ -336,7 +336,7 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
 
 std::optional<int> multicooker_upgrade( Character *p, item *it )
 {
-    if( !p->has_morale_to_craft() ) {
+    if( !ccb::domains::character::has_morale_to_craft( *p ) ) {
         p->add_msg_if_player( m_info, _( "Your morale is too low to craft…" ) );
         return std::nullopt;
     }

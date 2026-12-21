@@ -46,7 +46,7 @@ static void prepare_material_inspection()
     clear_avatar();
     clear_map_without_vision();
     avatar &you = get_avatar();
-    recipe_subset &known = const_cast<recipe_subset &>( you.get_learned_recipes() );
+    recipe_subset &known = const_cast<recipe_subset &>( ccb::domains::character::get_learned_recipes( you ) );
     known.clear();
     for( const auto &entry : recipe_dict ) {
         if( !entry.second.result().is_null() ) {

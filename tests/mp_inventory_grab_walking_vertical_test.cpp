@@ -1,4 +1,5 @@
 #include "mp_inventory_test_helpers.h"
+#include "domains/character/char_movement_ops.h"
 
 using namespace mp_inventory_test;
 
@@ -1020,7 +1021,7 @@ TEST_CASE( "walking_uses_native_injured_leg_and_player_mode_transition_rules",
         who.set_part_hp_cur( bodypart_id( "leg_l" ), 0 );
         who.set_part_hp_cur( bodypart_id( "leg_r" ), 0 );
     }
-    const int switch_cost = who.move_mode_switch_cost( who.current_movement_mode(),
+    const int switch_cost = ccb::domains::character::move_mode_switch_cost( who,  who.current_movement_mode(),
         move_mode_id( requested_mode ) );
     who.set_stamina( who.get_stamina_max() );
     const int stamina = who.get_stamina();

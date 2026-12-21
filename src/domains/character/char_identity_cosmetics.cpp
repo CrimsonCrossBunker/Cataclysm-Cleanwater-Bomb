@@ -129,7 +129,7 @@ void ccb::domains::character::randomize_height( Character &char_self )
     // Height distribution data is taken from CDC distributes statistics for the US population
     // https://github.com/CleverRaven/Cataclysm-DDA/pull/49270#issuecomment-861339732
     const int x = std::round( normal_roll( char_self.world(),  168.35, 15.50 ) );
-    char_self.identity().init_height = clamp( x, Character::min_height(), Character::max_height() );
+    char_self.identity().init_height = clamp( x, ccb::domains::character::min_height(), Character::max_height() );
 }
 
 int ccb::domains::character::count_threshold_substitute_traits( const Character &char_self )
@@ -148,9 +148,9 @@ int ccb::domains::character::count_threshold_substitute_traits( const Character 
     return count;
 }
 
-int Character::get_oxygen_max() const
+int ccb::domains::character::get_oxygen_max( const Character &char_self )
 {
-    return 30 + ( has_bionic( bio_synlungs ) ? 30 : 2 * get_str() );
+    return 30 + ( char_self.has_bionic( bio_synlungs ) ? 30 : 2 * char_self.get_str() );
 }
 
 void ccb::domains::character::randomize_heartrate( Character &char_self )
@@ -417,9 +417,9 @@ void ccb::domains::character::reset_chargen_attributes( Character &char_self )
     char_self.identity().init_height = 175;
 }
 
-int Character::base_age() const
+int ccb::domains::character::base_age( const Character &char_self )
 {
-    return identity_.init_age;
+    return char_self.identity().init_age;
 }
 
 void ccb::domains::character::set_base_age( Character &char_self,  int age )
@@ -427,9 +427,9 @@ void ccb::domains::character::set_base_age( Character &char_self,  int age )
     char_self.identity().init_age = age;
 }
 
-void Character::mod_base_age( int mod )
+void ccb::domains::character::mod_base_age( Character &char_self,  int mod )
 {
-    identity_.init_age += mod;
+    char_self.identity().init_age += mod;
 }
 
 int Character::age() const
@@ -474,14 +474,24 @@ static const std::map < creature_size, HeightLimits > size_category_height_limit
     { creature_size::huge, { 251, 280, 320 } },
 };
 
-int Character::min_height( creature_size size_category )
+int ccb::domains::character::min_height( creature_size size_category )
 {
     return size_category_height_limits.at( size_category ).min_height;
 }
 
-int Character::default_height( creature_size size_category )
+int ccb::domains::character::min_height()
+{
+    return ccb::domains::character::min_height( creature_size::medium );
+}
+
+int ccb::domains::character::default_height( creature_size size_category )
 {
     return size_category_height_limits.at( size_category ).base_height;
+}
+
+int ccb::domains::character::default_height()
+{
+    return ccb::domains::character::default_height( creature_size::medium );
 }
 
 int Character::max_height( creature_size size_category )
@@ -489,14 +499,14 @@ int Character::max_height( creature_size size_category )
     return size_category_height_limits.at( size_category ).max_height;
 }
 
-int Character::base_height() const
+int ccb::domains::character::base_height( const Character &char_self )
 {
-    return identity_.init_height;
+    return char_self.identity().init_height;
 }
 
-void Character::set_base_height( int height )
+void ccb::domains::character::set_base_height( Character &char_self,  int height )
 {
-    identity_.init_height = height;
+    char_self.identity().init_height = height;
 }
 
 void ccb::domains::character::mod_base_height( Character &char_self,  int mod )
@@ -523,8 +533,8 @@ std::string ccb::domains::character::height_string( const Character &char_self )
 
 int Character::height() const
 {
-    const double base_height_deviation = base_height() / static_cast < double >
-                                         ( Character::default_height() );
+    const double base_height_deviation = ccb::domains::character::base_height( *this ) / static_cast < double >
+                                         ( ccb::domains::character::default_height() );
     const HeightLimits &limits = size_category_height_limits.at( get_size() );
     return clamp < int > ( std::round( base_height_deviation * limits.base_height ),
                            limits.min_height, limits.max_height );
@@ -544,27 +554,27 @@ int ccb::domains::character::base_bmr( const Character &char_self )
 
 
 
-int Character::intimidation() const
+int ccb::domains::character::intimidation( const Character &char_self )
 {
     /** @EFFECT_STR increases intimidation factor */
-    int ret = get_str() * 2;
-    if( inventory_.weapon.is_gun() ) {
+    int ret = char_self.get_str() * 2;
+    if( char_self.inventory_state().weapon.is_gun() ) {
         ret += 10;
     }
     for( const damage_type &dt : damage_type::get_all() ) {
-        if( dt.melee_only && ccb::domains::items::damage_melee( inventory_.weapon,  dt.id ) >= 12 ) {
+        if( dt.melee_only && ccb::domains::items::damage_melee( char_self.inventory_state().weapon,  dt.id ) >= 12 ) {
             ret += 5;
             break;
         }
     }
 
-    if( get_stim() > 20 ) {
+    if( char_self.get_stim() > 20 ) {
         ret += 2;
     }
-    if( has_effect( effect_drunk ) ) {
+    if( char_self.has_effect( effect_drunk ) ) {
         ret -= 4;
     }
-    ret = enchantment_cache->modify_value( enchant_vals::mod::SOCIAL_INTIMIDATE, ret );
+    ret = char_self.enchantment_cache->modify_value( enchant_vals::mod::SOCIAL_INTIMIDATE, ret );
     return ret;
 }
 

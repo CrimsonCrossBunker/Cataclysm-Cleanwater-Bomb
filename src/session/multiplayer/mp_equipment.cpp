@@ -186,7 +186,7 @@ bool execute_equipment_intent( Character &who, map &here, const equipment_intent
     const character_action_guard actor( who );
     const auto context = here.get_context_reference();
     if( wield && who.has_wield_conflicts( *source ) ) {
-        if( !who.can_unwield( *source ).success() ||
+        if( !ccb::domains::character::can_unwield( who,  *source ).success() ||
             ( !unwield && weapon->has_item( *source ) ) ) {
             return false;
         }

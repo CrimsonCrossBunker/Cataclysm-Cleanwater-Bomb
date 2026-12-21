@@ -256,23 +256,23 @@ void Character::set_gender( const bool is_male, const bool notify )
     const bool previous_gender = get_gender();
     identity_.male = is_male;
     if( notify ) {
-        notify_gender_change( previous_gender );
+        ccb::domains::character::notify_gender_change( *this,  previous_gender );
     }
 }
 
-void Character::notify_gender_change( const bool previous_gender )
+void ccb::domains::character::notify_gender_change( Character &char_self,  const bool previous_gender )
 {
-    const ccb::sim::WorldRuntime *const rt = world();
-    if( previous_gender == get_gender() || rt == nullptr ) {
+    const ccb::sim::WorldRuntime *const rt = char_self.world();
+    if( previous_gender == char_self.get_gender() || rt == nullptr ) {
         return;
     }
-    const bool in_world = ( !is_npc() && rt->primary_character() == this ) ||
-                          ( rt->creatures() != nullptr && rt->creatures()->shared_from( *this ) );
+    const bool in_world = ( !char_self.is_npc() && rt->primary_character() == (&char_self) ) ||
+                          ( rt->creatures() != nullptr && rt->creatures()->shared_from( char_self ) );
     if( !in_world ) {
         return;
     }
     ccb::sim::scripting::domain_script_port( rt ).dispatch_character_gender_changed(
-        *this, previous_gender, get_gender() );
+        char_self, previous_gender, char_self.get_gender() );
 }
 
 void Character::bind_world( ccb::sim::WorldRuntime *const w ) noexcept
@@ -317,19 +317,19 @@ character_id Character::getID() const
     return this->identity().id;
 }
 
-void Character::swap_character( Character &other )
+void ccb::domains::character::swap_character( Character &char_self,  Character &other )
 {
     std::unique_ptr<ccb::domains::character::PlayerSessionState> self_ps =
-        std::move( mind_.player_session );
+        std::move( char_self.mind().player_session );
     std::unique_ptr<ccb::domains::character::PlayerSessionState> other_ps =
-        std::move( other.mind_.player_session );
+        std::move( other.mind().player_session );
     npc tmp_npc;
     Character &tmp = tmp_npc;
     tmp = std::move( other );
-    other = std::move( *this );
-    *this = std::move( tmp );
-    mind_.player_session = std::move( self_ps );
-    other.mind_.player_session = std::move( other_ps );
+    other = std::move( char_self );
+    char_self = std::move( tmp );
+    char_self.mind().player_session = std::move( self_ps );
+    other.mind().player_session = std::move( other_ps );
 }
 
 
@@ -491,7 +491,7 @@ const ccb::sim::ModifierStack &ccb::domains::character::get_stat_modifiers( cons
     return char_self.body_state().stat_modifiers;
 }
 
-int Character::worn_position_to_index( int position )
+int ccb::domains::character::worn_position_to_index( int position )
 {
     return -2 - position;
 }
@@ -577,7 +577,7 @@ void Character::hurt_all_parts( const int dam, Creature *const source )
 
 units::volume Character::get_volume() const
 {
-    return get_total_volume();
+    return ccb::domains::character::get_total_volume( *this );
 }
 
 bool Character::wields_gun_item() const
@@ -594,4 +594,105 @@ bool Character::is_boarded_in_vehicle() const
 bool Character::is_npc_dead_state() const
 {
     return is_dead_state();
+}
+
+bool Character::simulates_stamina_and_cardio() const
+{
+    return true;
+}
+
+bool Character::respects_npc_needs_option() const
+{
+    return false;
+}
+
+bool Character::tracks_activity_output_items() const
+{
+    return false;
+}
+
+bool Character::uses_zone_npc_rules() const
+{
+    return false;
+}
+
+bool Character::rejects_marloss_food() const
+{
+    return false;
+}
+
+bool Character::allows_ai_molotov_fire_source() const
+{
+    return false;
+}
+
+bool Character::uses_npc_chargen_tables() const
+{
+    return false;
+}
+
+bool Character::counts_as_npc_for_missions() const
+{
+    return false;
+}
+
+bool Character::uses_npc_activity_catchup() const
+{
+    return false;
+}
+
+bool Character::allows_unwitnessed_vehicle_theft() const
+{
+    return false;
+}
+
+bool Character::is_player_ally_character() const
+{
+    return true;
+}
+
+const faction_price_rule *Character::find_trade_price_rules(
+    const item &, const Character * ) const
+{
+    return nullptr;
+}
+
+std::string Character::get_zeus_faction_id() const
+{
+    return std::string();
+}
+
+bool Character::has_npc_class_title() const
+{
+    return false;
+}
+
+bool Character::can_provide_npc_trade_services() const
+{
+    return false;
+}
+
+std::string_view Character::trade_party_kind() const
+{
+    return "character";
+}
+
+uint64_t Character::platform_identity_gen() const
+{
+    return 0;
+}
+
+bool Character::is_in_safe_space() const
+{
+    return true;
+}
+
+bool Character::is_mp_player_proxy() const
+{
+    return false;
+}
+
+bool Character::is_harvest_self_care_goal() const
+{
+    return false;
 }

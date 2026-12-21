@@ -33,6 +33,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 namespace pet_inventory_ui
 {
@@ -203,18 +204,18 @@ units::volume pet_cargo_volume( const std::vector<pet_cargo_entry> &cargo )
 bool can_pet_carry( const monster &pet, const item &candidate, std::string &reason,
                     const item *source )
 {
-    const item *storage = pet.get_pet_storage();
+    const item *storage = ccb::domains::creatures::get_pet_storage( pet );
     if( storage == nullptr ) {
         reason = _( "Equip a storage item first." );
         return false;
     }
     if( ( pet.mounted_player == nullptr ||
           !pet.mounted_player->has_item( source != nullptr ? *source : candidate ) ) &&
-        candidate.weight() > pet.weight_capacity() - pet.get_load_weight() ) {
+        candidate.weight() > pet.weight_capacity() - ccb::domains::creatures::get_load_weight( pet ) ) {
         reason = _( "The animal cannot carry that much additional weight." );
         return false;
     }
-    if( pet.find_pet_storage( candidate ) == nullptr ) {
+    if( ccb::domains::creatures::find_pet_storage( pet,  candidate ) == nullptr ) {
         reason = _( "No equipped storage pocket can hold this item." );
         return false;
     }
@@ -332,7 +333,7 @@ void draw_transfer_controls( const menu_layout &layout, const input_context &con
                              const std::string &filter )
 {
     units::volume total_capacity = 0_ml;
-    for( const item *storage : pet.get_pet_storages() ) {
+    for( const item *storage : ccb::domains::creatures::get_pet_storages( pet ) ) {
         total_capacity += ccb::domains::items::get_volume_capacity( *storage );
     }
     units::mass weight_delta = 0_gram;
@@ -359,7 +360,7 @@ void draw_transfer_controls( const menu_layout &layout, const input_context &con
             volume_delta -= payload.volume();
         }
     }
-    const units::mass projected = pet.get_load_weight() +
+    const units::mass projected = ccb::domains::creatures::get_load_weight( pet ) +
                                   ( pet.mounted_player == &player ? 0_gram : weight_delta );
     werase( layout.controls );
     trim_and_print( layout.controls, point::zero, getmaxx( layout.controls ),
@@ -445,7 +446,7 @@ void handle_transfer_select_all( pane_side active, const std::vector<item_locati
 void show_transfer( monster &pet )
 {
     avatar &player = get_avatar();
-    if( pet.get_pet_storage() == nullptr ) {
+    if( ccb::domains::creatures::get_pet_storage( pet ) == nullptr ) {
         popup( _( "Equip the animal with a storage item before transferring cargo." ) );
         return;
     }

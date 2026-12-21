@@ -1,5 +1,11 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_combat_ops.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -21,7 +27,7 @@ sol::table character_needs_state( sol::state_view lua, const Character &characte
     needs["sleep_deprivation"] = character.get_sleep_deprivation();
     needs["instant_thirst"] = character.get_instant_thirst();
     needs["oxygen"] = character.metabolism().oxygen;
-    needs["oxygen_max"] = character.get_oxygen_max();
+    needs["oxygen_max"] = ccb::domains::character::get_oxygen_max( character );
     needs["stimulant"] = character.get_stim();
     needs["stored_kcal"] = character.get_stored_kcal();
     needs["healthy_kcal"] = character.get_healthy_kcal();
@@ -32,8 +38,8 @@ sol::table character_needs_state( sol::state_view lua, const Character &characte
     needs["radiation"] = character.get_rad();
     needs["painkiller"] = character.get_painkiller();
     needs["lifestyle"] = character.get_lifestyle();
-    needs["daily_health"] = character.get_daily_health();
-    needs["health_tally"] = character.get_health_tally();
+    needs["daily_health"] = ccb::domains::character::get_daily_health( character );
+    needs["health_tally"] = ccb::domains::character::get_health_tally( character );
     return needs;
 }
 
@@ -42,14 +48,14 @@ sol::table character_senses_state( sol::state_view lua, const Character &charact
     sol::table senses = lua.create_table();
     senses["blind"] = character.is_blind();
     senses["deaf"] = character.is_deaf();
-    senses["invisible"] = character.is_invisible();
-    senses["quiet"] = character.is_quiet();
-    senses["stealthy"] = character.is_stealthy();
+    senses["invisible"] = ccb::domains::character::is_invisible( character );
+    senses["quiet"] = ccb::domains::character::is_quiet( character );
+    senses["stealthy"] = ccb::domains::character::is_stealthy( character );
     senses["can_see"] = !character.is_blind() &&
                         ( !character.in_sleep_state() ||
                           character.has_flag( json_flag_SEESLEEP ) );
-    senses["has_watch"] = character.has_watch();
-    senses["has_alarm_clock"] = character.has_alarm_clock();
+    senses["has_watch"] = ccb::domains::character::has_watch( character );
+    senses["has_alarm_clock"] = ccb::domains::character::has_alarm_clock( character );
     senses["fine_detail_vision_modifier"] =
         character.fine_detail_vision_mod();
     senses["fine_detail_vision_legacy"] = static_cast<int>(
@@ -66,9 +72,9 @@ sol::table character_combat_state( sol::state_view lua, const Character &charact
     combat["hit_base"] = character.get_hit_base();
     combat["melee"] = character.get_melee();
     combat["blocks_left"] = character.get_num_blocks();
-    combat["dodges_left"] = character.get_dodges_left();
-    combat["working_arms"] = character.get_working_arm_count();
-    combat["working_legs"] = character.get_working_leg_count();
+    combat["dodges_left"] = ccb::domains::character::get_dodges_left( character );
+    combat["working_arms"] = ccb::domains::character::get_working_arm_count( character );
+    combat["working_legs"] = ccb::domains::character::get_working_leg_count( character );
     const item_location weapon_location = character.used_weapon();
     const item current_weapon = weapon_location ? *weapon_location : null_item_reference();
     combat["attack_speed"] = character.attack_speed( current_weapon );
@@ -76,7 +82,7 @@ sol::table character_combat_state( sol::state_view lua, const Character &charact
         character.enchantment_cache->get_value_add(
             enchant_vals::mod::ARTIFACT_RESONANCE );
     combat["ugliness"] = character.ugliness();
-    combat["vision_range"] = character.unimpaired_range();
+    combat["vision_range"] = ccb::domains::character::unimpaired_range( character );
     return combat;
 }
 
@@ -93,7 +99,7 @@ sol::table character_movement_state(
     movement["speed_base"] = character.get_speed_base();
     movement["speed_bonus"] = character.get_speed_bonus();
     movement["mounted"] = character.is_mounted();
-    movement["driving"] = character.is_driving();
+    movement["driving"] = ccb::domains::character::is_driving( character );
     movement["in_vehicle"] = character.body_state().in_vehicle;
     const ccb::sim::WorldRuntime *const rt =
         character.world() != nullptr ? character.world() : world;
@@ -142,7 +148,7 @@ static sol::table snapshot_character(
     carrying["weight_grams"] = units::to_gram( character.weight_carried() );
     carrying["weight_capacity_grams"] = units::to_gram( character.weight_capacity() );
     carrying["free_weight_capacity_grams"] =
-        units::to_gram( character.free_weight_capacity() );
+        units::to_gram( ccb::domains::character::free_weight_capacity( character ) );
     carrying["volume_ml"] = units::to_milliliter( character.volume_carried() );
     result["carrying"] = std::move( carrying );
 
@@ -150,7 +156,7 @@ static sol::table snapshot_character(
 
     sol::table activity = lua.create_table();
     activity["active"] = !character.mind().activity.is_null();
-    activity["level_index"] = character.activity_level_index();
+    activity["level_index"] = ccb::domains::character::activity_level_index( character );
     if( !character.mind().activity.is_null() ) {
         activity["id"] = script_game_id(
                              "activity", character.mind().activity.id().str() );
@@ -165,7 +171,7 @@ static sol::table snapshot_character(
     environment["safe_space"] =
         omb != nullptr && omb->is_safe( character.pos_abs_omt() ) &&
         character.is_in_safe_space();
-    const std::pair<int, int> climate_control = character.climate_control_strength();
+    const std::pair<int, int> climate_control = ccb::domains::character::climate_control_strength( character );
     environment["climate_control_heat"] = climate_control.first;
     environment["climate_control_chill"] = climate_control.second;
     result["environment"] = std::move( environment );
@@ -280,13 +286,13 @@ sol::table character_training_offers(
         return make_game_error_result( state, *error );
     }
     const std::vector<skill_id> skills =
-        trainer->skills_offered_to( student );
+        ccb::domains::character::skills_offered_to( *trainer,  student );
     const std::vector<proficiency_id> proficiencies =
-        trainer->proficiencies_offered_to( student );
+        ccb::domains::character::proficiencies_offered_to( *trainer,  student );
     const std::vector<matype_id> styles =
-        trainer->styles_offered_to( student );
+        ccb::domains::character::styles_offered_to( *trainer,  student );
     const std::vector<spell_id> spells =
-        trainer->spells_offered_to( student );
+        ccb::domains::character::spells_offered_to( *trainer,  student );
     sol::table value = state.create_table();
     value["skills"] = training_id_list(
                           state, skills, "skill" );

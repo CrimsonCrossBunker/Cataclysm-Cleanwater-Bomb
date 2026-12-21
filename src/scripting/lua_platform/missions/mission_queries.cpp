@@ -37,6 +37,7 @@ extern "C" {
 
 #include "scripting/lua_platform/missions/missions_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform::missions_detail
 {
@@ -366,7 +367,7 @@ sol::table selected_instance(
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    mission *entry = owner->get_active_mission();
+    mission *entry = ccb::domains::character::get_active_mission( *owner );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, game_handle_error{

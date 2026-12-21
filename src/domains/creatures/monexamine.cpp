@@ -46,6 +46,8 @@
 #include "protocol/command.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monexamine_internal.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );
@@ -74,7 +76,7 @@ bool Character::can_mount( const monster &critter ) const
     return critter.has_flag( mon_flag_PET_MOUNTABLE ) && critter.friendly == -1 &&
            !critter.has_effect( effect_controlled ) && !critter.has_effect( effect_ridden ) &&
            critter.get_size() >= ( get_size() + 1 ) &&
-           critter.get_load_weight( this ) <= critter.weight_capacity();
+           ccb::domains::creatures::get_load_weight( critter,  this ) <= critter.weight_capacity();
 }
 
 namespace
@@ -145,8 +147,8 @@ void append_pet_core_and_care_entries( monster &z, Character &player_character,
     }
     if( !z.has_flag( mon_flag_RIDEABLE_MECH ) ) {
         add_entry( pet_menu_choice::manage_equipment, true, 'E', _( "Manage animal equipment" ) );
-        add_entry( pet_menu_choice::transfer_items, z.get_pet_storage() != nullptr, 'I',
-                   z.get_pet_storage() != nullptr ? _( "Transfer items" ) :
+        add_entry( pet_menu_choice::transfer_items, ccb::domains::creatures::get_pet_storage( z ) != nullptr, 'I',
+                   ccb::domains::creatures::get_pet_storage( z ) != nullptr ? _( "Transfer items" ) :
                    _( "Transfer items (equip storage first)" ) );
     }
     add_entry( pet_menu_choice::attack, true, 'A', _( "Attack" ) );
@@ -184,7 +186,7 @@ void append_pet_core_and_care_entries( monster &z, Character &player_character,
         add_entry( pet_menu_choice::milk, true, 'm',
                    string_format( _( "Milk the %s" ), pet_name ) );
     }
-    if( z.shearable() ) {
+    if( ccb::domains::creatures::shearable( z ) ) {
         bool available = true;
         if( season_of_year( z.world(), calendar::now( z.world() ) ) == WINTER ) {
             add_entry( pet_menu_choice::shear, false, 'S',
@@ -238,7 +240,7 @@ void append_pet_mount_and_mech_entries( monster &z, Character &player_character,
         } else if( z.get_size() <= player_character.get_size() ) {
             add_entry( pet_menu_choice::mount, false, 'r',
                        string_format( _( "The %s is too small to carry your weight" ), pet_name ) );
-        } else if( z.get_load_weight( &player_character ) > z.weight_capacity() ) {
+        } else if( ccb::domains::creatures::get_load_weight( z,  &player_character ) > z.weight_capacity() ) {
             add_entry( pet_menu_choice::mount, false, 'r',
                        string_format( _( "You and the equipment are too heavy for the %s" ),
                                       pet_name ) );

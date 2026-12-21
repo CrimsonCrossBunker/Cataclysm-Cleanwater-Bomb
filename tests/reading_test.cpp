@@ -266,8 +266,8 @@ TEST_CASE( "estimated_reading_time_for_a_book", "[reading][book][time]" )
         REQUIRE( dummy.fine_detail_vision_mod() == 1 );
 
         THEN( "identifying books takes 1/10th of the normal reading time" ) {
-            CHECK( dummy.time_to_read( *western, dummy ) == moves_western / 10 );
-            CHECK( dummy.time_to_read( *child, dummy ) == moves_child / 10 );
+            CHECK( ccb::domains::character::time_to_read( dummy,  *western, dummy ) == moves_western / 10 );
+            CHECK( ccb::domains::character::time_to_read( dummy,  *child, dummy ) == moves_child / 10 );
         }
     }
 
@@ -290,11 +290,11 @@ TEST_CASE( "estimated_reading_time_for_a_book", "[reading][book][time]" )
             REQUIRE( ccb::domains::character::read_speed( dummy ) * 60 == 6000 ); // 60s, "normal"
 
             THEN( "they can read books at their reading level in the normal amount time" ) {
-                CHECK( dummy.time_to_read( *child, dummy ) == moves_child );
-                CHECK( dummy.time_to_read( *western, dummy ) == moves_western );
+                CHECK( ccb::domains::character::time_to_read( dummy,  *child, dummy ) == moves_child );
+                CHECK( ccb::domains::character::time_to_read( dummy,  *western, dummy ) == moves_western );
             }
             AND_THEN( "they can read books above their reading level, but it takes longer" ) {
-                CHECK( dummy.time_to_read( *alpha, dummy ) > moves_alpha );
+                CHECK( ccb::domains::character::time_to_read( dummy,  *alpha, dummy ) > moves_alpha );
             }
         }
 
@@ -304,9 +304,9 @@ TEST_CASE( "estimated_reading_time_for_a_book", "[reading][book][time]" )
             REQUIRE( ccb::domains::character::read_speed( dummy ) * 60 == 6480 ); // 65s
 
             THEN( "they take longer than average to read any book" ) {
-                CHECK( dummy.time_to_read( *child, dummy ) > moves_child );
-                CHECK( dummy.time_to_read( *western, dummy ) > moves_western );
-                CHECK( dummy.time_to_read( *alpha, dummy ) > moves_alpha );
+                CHECK( ccb::domains::character::time_to_read( dummy,  *child, dummy ) > moves_child );
+                CHECK( ccb::domains::character::time_to_read( dummy,  *western, dummy ) > moves_western );
+                CHECK( ccb::domains::character::time_to_read( dummy,  *alpha, dummy ) > moves_alpha );
             }
         }
 
@@ -316,9 +316,9 @@ TEST_CASE( "estimated_reading_time_for_a_book", "[reading][book][time]" )
             REQUIRE( ccb::domains::character::read_speed( dummy ) * 60 == 5460 ); // 55s
 
             THEN( "they take less time than average to read any book" ) {
-                CHECK( dummy.time_to_read( *child, dummy ) < moves_child );
-                CHECK( dummy.time_to_read( *western, dummy ) < moves_western );
-                CHECK( dummy.time_to_read( *alpha, dummy ) < moves_alpha );
+                CHECK( ccb::domains::character::time_to_read( dummy,  *child, dummy ) < moves_child );
+                CHECK( ccb::domains::character::time_to_read( dummy,  *western, dummy ) < moves_western );
+                CHECK( ccb::domains::character::time_to_read( dummy,  *alpha, dummy ) < moves_alpha );
             }
         }
     }
@@ -520,8 +520,8 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
         dummy.identify( *booklc );
         REQUIRE( dummy.get_int() >= booklc->type->book->intel );
         const time_duration chapter_time = booklc->type->book->time * ccb::domains::character::read_speed( dummy ) / 100;
-        CHECK( dummy.time_to_read( *booklc, dummy ) == chapter_time );
-        read_activity_actor actor( dummy.time_to_read( *booklc, dummy ), booklc, ereader, true,
+        CHECK( ccb::domains::character::time_to_read( dummy,  *booklc, dummy ) == chapter_time );
+        read_activity_actor actor( ccb::domains::character::time_to_read( dummy,  *booklc, dummy ), booklc, ereader, true,
                                    dummy.getID().get_value() );
         dummy.mind().activity = player_activity( actor );
 
@@ -541,7 +541,7 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
         AND_THEN( "the displayed chapter time matches a complete reading activity" ) {
             const int speed = GENERATE( 80, 100, 125, 150 );
             dummy.set_int_base( speed < 125 ? 8 : 12 );
-            const time_duration work = dummy.time_to_read( *booklc, dummy );
+            const time_duration work = ccb::domains::character::time_to_read( dummy,  *booklc, dummy );
             dummy.set_speed_base( speed );
             dummy.set_speed_bonus( 0 );
             dummy.set_moves( 0 );
@@ -549,7 +549,7 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
             REQUIRE( dummy.get_speed() == speed );
             REQUIRE( dummy.get_kcal_percent() >= 0.95f );
             CAPTURE( speed, dummy.get_int(), ccb::domains::character::read_speed( dummy ) );
-            CHECK( dummy.time_to_read( *booklc, dummy ) == work );
+            CHECK( ccb::domains::character::time_to_read( dummy,  *booklc, dummy ) == work );
 
             const std::string displayed = game_menus::inv::read_chapter_time( dummy, *booklc, dummy );
             CHECK( displayed.find( "<color_light_red>" ) == std::string::npos );
@@ -608,14 +608,14 @@ TEST_CASE( "reading_chapter_time_uses_the_activity_owner_speed", "[reading][book
         reader.setpos( get_map(), dummy.pos_bub() );
         reader.set_speed_base( 150 );
 
-        const time_duration work = dummy.time_to_read( book, reader );
+        const time_duration work = ccb::domains::character::time_to_read( dummy,  book, reader );
         REQUIRE( work == 30_minutes );
         const std::string displayed = game_menus::inv::read_chapter_time( dummy, book, reader );
         CHECK( displayed == to_string_approx( 37_minutes + 30_seconds, false ) );
         reader.set_speed_base( 40 );
         CHECK( game_menus::inv::read_chapter_time( dummy, book, reader ) == displayed );
         dummy.set_speed_base( 150 );
-        CHECK( dummy.time_to_read( book, reader ) == work );
+        CHECK( ccb::domains::character::time_to_read( dummy,  book, reader ) == work );
         CHECK( game_menus::inv::read_chapter_time( dummy, book, reader ) ==
                to_string_approx( 20_minutes, false ) );
     }
@@ -625,7 +625,7 @@ TEST_CASE( "reading_chapter_time_uses_the_activity_owner_speed", "[reading][book
         dummy.identify( book );
         dummy.set_knowledge_level( skill_chemistry, 6 );
         dummy.set_speed_base( 150 );
-        const time_duration work = dummy.time_to_read( book, dummy );
+        const time_duration work = ccb::domains::character::time_to_read( dummy,  book, dummy );
         REQUIRE( work > book.type->book->time * ccb::domains::character::read_speed( dummy ) / 100 );
 
         const std::string displayed = game_menus::inv::read_chapter_time( dummy, book, dummy );
@@ -645,7 +645,7 @@ TEST_CASE( "ebook_reading_ignores_only_ambient_darkness", "[reading][book][eread
 
     item_location lamp = dummy.i_add( item( itype_test_lamp ) );
     REQUIRE( dummy.fine_detail_vision_mod() == 1 );
-    const time_duration bright_time = dummy.time_to_read( book, dummy );
+    const time_duration bright_time = ccb::domains::character::time_to_read( dummy,  book, dummy );
     lamp.remove_item();
     set_time( calendar::turn - time_past_midnight( calendar::turn ) + 1_days );
     REQUIRE( dummy.fine_detail_vision_mod() > 4 );
@@ -659,10 +659,10 @@ TEST_CASE( "ebook_reading_ignores_only_ambient_darkness", "[reading][book][eread
     REQUIRE( npc_reader.fine_detail_vision_mod() > 4 );
 
     REQUIRE_FALSE( book.has_flag( flag_CAN_USE_IN_DARK ) );
-    CHECK( dummy.time_to_read( book, dummy ) > bright_time );
+    CHECK( ccb::domains::character::time_to_read( dummy,  book, dummy ) > bright_time );
     CHECK( npc_reader.time_to_read( book, npc_reader ) > bright_time );
     book.set_flag( flag_CAN_USE_IN_DARK );
-    CHECK( dummy.time_to_read( book, dummy ) == bright_time );
+    CHECK( ccb::domains::character::time_to_read( dummy,  book, dummy ) == bright_time );
     CHECK( npc_reader.time_to_read( book, npc_reader ) == bright_time );
 
     const efftype_id impairment = GENERATE( effect_blind, effect_boomered, effect_darkness );
@@ -671,7 +671,7 @@ TEST_CASE( "ebook_reading_ignores_only_ambient_darkness", "[reading][book][eread
     npc_reader.add_effect( impairment, 1_hours );
     REQUIRE( dummy.fine_detail_vision_mod() == 11 );
     REQUIRE( npc_reader.fine_detail_vision_mod() == 11 );
-    CHECK( dummy.time_to_read( book, dummy ) == bright_time * 11 );
+    CHECK( ccb::domains::character::time_to_read( dummy,  book, dummy ) == bright_time * 11 );
     CHECK( npc_reader.time_to_read( book, npc_reader ) == bright_time * 11 );
 }
 

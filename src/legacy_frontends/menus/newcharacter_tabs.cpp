@@ -1,6 +1,7 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
 
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/char_health_ops.h"
 
 namespace ccb::legacy_frontends::menus::newcharacter_detail
 {
@@ -73,7 +74,7 @@ static void dispatch_adaptive_mobile_action( character_creator_ui &ui,
     if( mobile_action.type == adaptive_character_creator_action_type::set_height ) {
         const ret_val<int> height = try_parse_integer<int>( mobile_action.value, true );
         if( height.success() ) {
-            get_avatar().set_base_height( clamp( height.value(), Character::min_height(),
+            ccb::domains::character::set_base_height( get_avatar(),  clamp( height.value(), ccb::domains::character::min_height(),
                                                  Character::max_height() ) );
         }
         return;

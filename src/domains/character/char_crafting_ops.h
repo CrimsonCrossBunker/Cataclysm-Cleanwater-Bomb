@@ -36,6 +36,7 @@ struct itype;
 struct requirement_data;
 struct tool_comp;
 struct vitamin_resource_cost;
+enum class recipe_filter_flags : int;
 
 namespace ccb::domains::character
 {
@@ -111,6 +112,16 @@ void consume_tools( Character &char_self, const comp_selection < tool_comp > &to
 void consume_tools( Character &char_self, map &m, const comp_selection < tool_comp > &tool, int batch, const tripoint_bub_ms &origin = tripoint_bub_ms::zero, int radius = pickup_range, basecamp *bcp = nullptr );
 void consume_tools( Character &char_self, map &m, const comp_selection < tool_comp > &tool, int batch, const std::vector < tripoint_bub_ms > &reachable_pts = {},   basecamp *bcp = nullptr );
 void consume_tools( Character &char_self, const std::vector < tool_comp > &tools, int batch = 1 );
+bool has_morale_to_craft( const Character &char_self );
+void forget_recipe( Character &char_self, const recipe *rec );
+bool has_recipe_requirements( const Character &char_self, const recipe &rec );
+const recipe_subset &get_learned_recipes( const Character &char_self );
+bool can_start_craft( const Character &char_self, const recipe *rec, recipe_filter_flags filter,
+                      int batch_size = 1 );
+void make_craft( Character &char_self, const recipe_id &id, int batch_size,
+                 const std::optional < tripoint_bub_ms > &loc = std::nullopt );
+void make_all_craft( Character &char_self, const recipe_id &id, int batch_size,
+                     const std::optional < tripoint_bub_ms > &loc );
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_CRAFTING_OPS_H

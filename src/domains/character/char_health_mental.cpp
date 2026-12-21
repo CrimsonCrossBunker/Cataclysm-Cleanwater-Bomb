@@ -454,7 +454,7 @@ void ccb::domains::character::fulfill_pyromania( Character &char_self,  int bonu
                                    const time_duration &duration, const time_duration &decay_start )
 {
     char_self.add_morale( morale_pyromania_startfire, bonus, max_bonus, duration, decay_start );
-    char_self.rem_morale( morale_pyromania_nofire );
+    ccb::domains::character::rem_morale( char_self,  morale_pyromania_nofire );
 }
 
 void ccb::domains::character::fulfill_pyromania_msg( Character &char_self,  const std::string &message, int bonus, int max_bonus,

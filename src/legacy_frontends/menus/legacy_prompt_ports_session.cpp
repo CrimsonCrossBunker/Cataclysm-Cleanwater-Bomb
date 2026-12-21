@@ -355,7 +355,7 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
                         if( cata_mp::is_client_mode() ) {
                             u.cancel_activity();
                             ccb::domains::character::abort_automove( u );
-                            u.resume_backlog_activity();
+                            ccb::domains::character::resume_backlog_activity( u );
                         } else {
                             ccb::legacy_frontends::menus::run_with_interactive_choices(
                                 g->runtime(), [&]() {

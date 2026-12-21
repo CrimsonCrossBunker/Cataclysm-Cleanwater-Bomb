@@ -579,7 +579,7 @@ void butcher( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &
     }
 
     const int MULTIBUTCHER = max_item_in_square + 2;
-    if( !u.has_morale_to_craft() ) {
+    if( !ccb::domains::character::has_morale_to_craft( u ) ) {
         if( choice->kind == butcher_menu_kind::corpse ||
             ( choice->kind == butcher_menu_kind::other && choice->index == MULTIBUTCHER ) ) {
             ccb::sim::messages::push( u.world(),  m_info,

@@ -53,7 +53,7 @@ static float healing_rate_at_health( Character &dummy, const int healthy_value,
                                      const float rest_quality )
 {
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
-    dummy.set_lifestyle( healthy_value );
+    ccb::domains::character::set_lifestyle( dummy,  healthy_value );
     return ccb::domains::character::healing_rate( dummy,  rest_quality );
 }
 
@@ -259,7 +259,7 @@ static float untreated_rate( const std::string &bp_name, const float rest_qualit
     avatar dummy;
     dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
-    return dummy.healing_rate_medicine( rest_quality, bodypart_id( bp_name ) );
+    return ccb::domains::character::healing_rate_medicine( dummy,  rest_quality, bodypart_id( bp_name ) );
 }
 
 // Return `healing_rate_medicine` for a `bandaged` body part at a given rest quality
@@ -270,7 +270,7 @@ static float bandaged_rate( const std::string &bp_name, const float rest_quality
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     const bodypart_id &bp = bodypart_id( bp_name );
     dummy.add_effect( effect_bandaged, 1_turns, bp );
-    return dummy.healing_rate_medicine( rest_quality, bp );
+    return ccb::domains::character::healing_rate_medicine( dummy,  rest_quality, bp );
 }
 
 // Treatment to other parts should not affect healing rate of this part
@@ -287,7 +287,7 @@ static float bandaged_rate_with_extras( const std::string &bp_name,
         dummy.add_effect( effect_bandaged, 1_turns, bp );
         dummy.add_effect( effect_disinfected, 1_turns, bp );
     }
-    return dummy.healing_rate_medicine( rest_quality, bp );
+    return ccb::domains::character::healing_rate_medicine( dummy,  rest_quality, bp );
 }
 
 // Return `healing_rate_medicine` for a `disinfected` body part at a given rest quality
@@ -298,7 +298,7 @@ static float disinfected_rate( const std::string &bp_name, const float rest_qual
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
     const bodypart_id &bp = bodypart_id( bp_name );
     dummy.add_effect( effect_disinfected, 1_turns, bp );
-    return dummy.healing_rate_medicine( rest_quality, bp );
+    return ccb::domains::character::healing_rate_medicine( dummy,  rest_quality, bp );
 }
 
 // Return `healing_rate_medicine` for a `bandaged` AND `disinfected` body part at a given rest quality
@@ -310,7 +310,7 @@ static float together_rate( const std::string &bp_name, const float rest_quality
     const bodypart_id &bp = bodypart_id( bp_name );
     dummy.add_effect( effect_bandaged, 1_turns, bp );
     dummy.add_effect( effect_disinfected, 1_turns, bp );
-    return dummy.healing_rate_medicine( rest_quality, bp );
+    return ccb::domains::character::healing_rate_medicine( dummy,  rest_quality, bp );
 }
 
 // Treatment to other parts should not affect healing rate of this part
@@ -328,7 +328,7 @@ static float together_rate_with_extras( const std::string &bp_name,
         dummy.add_effect( effect_bandaged, 1_turns, bp );
         dummy.add_effect( effect_disinfected, 1_turns, bp );
     }
-    return dummy.healing_rate_medicine( rest_quality, bp );
+    return ccb::domains::character::healing_rate_medicine( dummy,  rest_quality, bp );
 }
 
 // Healing effects of bandages and disinfectant are calculated by Character::healing_rate_medicine.

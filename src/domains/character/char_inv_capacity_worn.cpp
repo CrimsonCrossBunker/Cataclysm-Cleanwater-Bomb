@@ -82,34 +82,34 @@ static const json_character_flag json_flag_WATCH( "WATCH" );
 static const trait_id trait_BURROW( "BURROW" );
 static const trait_id trait_BURROWLARGE( "BURROWLARGE" );
 
-bool Character::has_alarm_clock() const
+bool ccb::domains::character::has_alarm_clock( const Character &char_self )
 {
-    if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_ALARMCLOCK, true ) ) {
+    if( ccb::domains::character::cache_has_item_with_flag( char_self,  flag_ALARMCLOCK, true ) ) {
         return true;
     }
-    if( world() != nullptr && world()->active_map_context() != nullptr ) {
-        const map &here = active_map();
-        const optional_vpart_position &vp = here.veh_at( pos_bub( here ) );
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+        const map &here = char_self.active_map();
+        const optional_vpart_position &vp = here.veh_at( char_self.pos_bub( here ) );
         if( vp && !empty( vp->vehicle().get_avail_parts( "ALARMCLOCK" ) ) ) {
             return true;
         }
     }
-    return has_flag( json_flag_ALARMCLOCK );
+    return char_self.has_flag( json_flag_ALARMCLOCK );
 }
 
-bool Character::has_watch() const
+bool ccb::domains::character::has_watch( const Character &char_self )
 {
-    if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_WATCH, true ) ) {
+    if( ccb::domains::character::cache_has_item_with_flag( char_self,  flag_WATCH, true ) ) {
         return true;
     }
-    if( world() != nullptr && world()->active_map_context() != nullptr ) {
-        const map &here = active_map();
-        const optional_vpart_position &vp = here.veh_at( pos_bub( here ) );
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+        const map &here = char_self.active_map();
+        const optional_vpart_position &vp = here.veh_at( char_self.pos_bub( here ) );
         if( vp && !empty( vp->vehicle().get_avail_parts( "WATCH" ) ) ) {
             return true;
         }
     }
-    return has_flag( json_flag_WATCH );
+    return char_self.has_flag( json_flag_WATCH );
 }
 
 bool ccb::domains::character::can_stash( Character &char_self,  const item &it, bool ignore_pkt_settings )
@@ -301,7 +301,7 @@ std::vector<intrinsic_quality_source> ccb::domains::character::intrinsic_quality
 
 std::list<item> ccb::domains::character::remove_worn_items_with( Character &char_self,  const std::function<bool( item & )> &filter )
 {
-    char_self.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( char_self );
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     return char_self.inventory_state().worn.remove_worn_items_with( filter, char_self );
 }
@@ -462,7 +462,7 @@ void Character::calc_encumbrance( const item &new_item )
     std::map<bodypart_id, encumbrance_data> enc;
     inventory_.worn.item_encumb( enc, new_item, *this );
     ccb::domains::character::mut_cbm_encumb( *this,  enc );
-    calc_bmi_encumb( enc );
+    ccb::domains::character::calc_bmi_encumb( *this,  enc );
 
     for( const std::pair<const bodypart_id, encumbrance_data> &elem : enc ) {
         set_part_encumbrance_data( elem.first, elem.second );
@@ -543,11 +543,11 @@ units::volume ccb::domains::character::free_space( const Character &char_self,  
            + char_self.inventory_state().worn.remaining_volume_recursive( include_pocket, check_pocket_tree );
 }
 
-units::mass Character::free_weight_capacity() const
+units::mass ccb::domains::character::free_weight_capacity( const Character &char_self )
 {
     units::mass weight_capacity = 0_gram;
-    weight_capacity += ccb::domains::items::get_remaining_weight_capacity( inventory_.weapon );
-    weight_capacity += inventory_.worn.free_weight_capacity();
+    weight_capacity += ccb::domains::items::get_remaining_weight_capacity( char_self.inventory_state().weapon );
+    weight_capacity += char_self.inventory_state().worn.free_weight_capacity();
     return weight_capacity;
 }
 
@@ -593,7 +593,7 @@ units::volume Character::volume_carried() const
 std::optional<std::list<item>::iterator> Character::wear_item( const item &to_wear,
         bool interactive, bool do_calc_encumbrance, bool do_sort_items, bool quiet )
 {
-    invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( *this );
     ccb::domains::character::invalidate_leak_level_cache( *this );
     const auto ret = can_wear( to_wear );
     if( !ret.success() ) {

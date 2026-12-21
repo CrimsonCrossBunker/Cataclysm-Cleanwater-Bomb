@@ -456,7 +456,7 @@ TEST_CASE( "lua_core_punch_combinations_resolve_as_single_attacks",
     damage_instance damage( damage_bash, 100.0f );
     int move_cost = 100;
     item_location weapon;
-    attacker.perform_technique( *technique, target, damage, move_cost, weapon );
+    ccb::domains::character::perform_technique( attacker,  *technique, target, damage, move_cost, weapon );
     CHECK( damage.type_damage( damage_bash ) == Approx( double_jab ? 65.0f : 50.0f ) );
     CHECK( damage.total_damage() == Approx( double_jab ? 65.0f : 50.0f ) );
     CHECK( move_cost == ( double_jab ? 85 : 80 ) );

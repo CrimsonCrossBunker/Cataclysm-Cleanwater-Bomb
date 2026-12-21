@@ -62,6 +62,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/creatures/monmove_internal.h"
+#include "domains/creatures/monster_ops.h"
 
 using ccb::internal::monmove_split::target_map;
 
@@ -148,17 +149,17 @@ static bool is_monster_scent_compatible( const mtype *type, const scenttype_id &
     return right_scent;
 }
 
-tripoint_bub_ms monster::scent_move()
+tripoint_bub_ms ccb::domains::creatures::scent_move( monster &mon )
 {
-    map &here = target_map( *this );
+    map &here = target_map( mon );
     // TODO: Remove when scentmap is 3D
-    if( std::abs( posz() - here.get_abs_sub().z() ) > SCENT_MAP_Z_REACH ) {
+    if( std::abs( mon.posz() - here.get_abs_sub().z() ) > SCENT_MAP_Z_REACH ) {
         return { -1, -1, INT_MIN };
     }
-    ccb::sim::WorldRuntime *const rt = world();
+    ccb::sim::WorldRuntime *const rt = mon.world();
     cata_assert( rt != nullptr && rt->scent() != nullptr && rt->primary_character() != nullptr );
     scent_map &scents = *rt->scent();
-    bool in_range = scents.inbounds( pos_bub() );
+    bool in_range = scents.inbounds( mon.pos_bub() );
     if( !in_range ) {
         return { -1, -1, INT_MIN };
     }
@@ -168,52 +169,52 @@ tripoint_bub_ms monster::scent_move()
 
     int bestsmell = 10; // Squares with smell 0 are not eligible targets.
     int smell_threshold = 200; // Squares at or above this level are ineligible.
-    if( has_flag( mon_flag_KEENNOSE ) ) {
+    if( mon.has_flag( mon_flag_KEENNOSE ) ) {
         bestsmell = 1;
         smell_threshold = 400;
     }
-    if( here.is_outside( pos_bub() ) && !is_likely_underwater( here ) &&
+    if( here.is_outside( mon.pos_bub() ) && !mon.is_likely_underwater( here ) &&
         rt->weather() != nullptr ) {
         weather_manager &weather = *rt->weather();
         const int precipitation = static_cast<int>( weather.weather_id->precip );
         const int wind = std::max( 0, weather.windspeed );
         bestsmell += precipitation * 3 + wind / 5;
-        if( weather.get_temperature( pos_bub() ) < units::from_celsius( 0 ) ) {
-            bestsmell *= is_warm() && !in_species( species_ZOMBIE ) ? 2 : 3;
+        if( weather.get_temperature( mon.pos_bub() ) < units::from_celsius( 0 ) ) {
+            bestsmell *= mon.is_warm() && !mon.in_species( species_ZOMBIE ) ? 2 : 3;
         }
     }
 
     Character &player_character = rt->player();
-    const bool fleeing = is_fleeing( player_character );
-    int scent_here = scents.get_unsafe( pos_bub() );
+    const bool fleeing = mon.is_fleeing( player_character );
+    int scent_here = scents.get_unsafe( mon.pos_bub() );
     if( fleeing ) {
         bestsmell = scent_here;
     }
 
-    tripoint_bub_ms next( -1, -1, posz() );
+    tripoint_bub_ms next( -1, -1, mon.posz() );
     // Scent is too weak, can't follow it.
     if( scent_here == 0 ) {
         return next;
     }
     // Check for the scent type being compatible.
     const scenttype_id &type_scent = scents.get_type();
-    if( !is_monster_scent_compatible( type, type_scent ) ) {
+    if( !is_monster_scent_compatible( mon.type, type_scent ) ) {
         return { -1, -1, INT_MIN };
     }
 
-    const bool can_bash = !type->bash_skill.empty();
+    const bool can_bash = !mon.type->bash_skill.empty();
     if( !fleeing && scent_here > smell_threshold ) {
         // Smell too strong to track, wander around
-        sdirection.push_back( pos_bub() );
+        sdirection.push_back( mon.pos_bub() );
     } else if( const auto prepared = fleeing ? std::nullopt :
-                                     monster_scent_batch::directions( here, scents, pos_bub(), bestsmell ) ) {
+                                     monster_scent_batch::directions( here, scents, mon.pos_bub(), bestsmell ) ) {
         sdirection = *prepared;
     } else {
         const bool sample_scent = monster_scent_batch::should_observe_serial( here );
         const auto scent_started = sample_scent ? std::chrono::steady_clock::now() :
                                    std::chrono::steady_clock::time_point{};
         // Get direction of scent
-        for( const tripoint_bub_ms &dest : here.points_in_radius( pos_bub(), 1, SCENT_MAP_Z_REACH ) ) {
+        for( const tripoint_bub_ms &dest : here.points_in_radius( mon.pos_bub(), 1, SCENT_MAP_Z_REACH ) ) {
             int smell = scents.get( dest );
 
             if( ( !fleeing && smell < bestsmell ) || ( fleeing && smell > bestsmell ) ) {
@@ -235,7 +236,7 @@ tripoint_bub_ms monster::scent_move()
 
     monster_local_cache<bool, 2, SCENT_MAP_Z_REACH> movement_cache;
     std::optional<std::map<damage_type_id, int>> estimate;
-    const tripoint_bub_ms origin = pos_bub();
+    const tripoint_bub_ms origin = mon.pos_bub();
     for( const tripoint_bub_ms &direction : sdirection ) {
         // Retain duplicate destinations: they weight the random choice.
         for( const tripoint_bub_ms &dest : here.points_in_radius( direction, 1 ) ) {
@@ -244,14 +245,14 @@ tripoint_bub_ms monster::scent_move()
             if( !ccb::domains::maps::valid_move( here,  origin, dest, can_bash, true ) ) {
                     return false;
                 }
-                if( can_move_to( dest ) || dest == player_character.pos_bub() ) {
+                if( mon.can_move_to( dest ) || dest == player_character.pos_bub() ) {
                     return true;
                 }
                 if( !can_bash ) {
                     return false;
                 }
                 if( !estimate ) {
-                    estimate = bash_estimate();
+                    estimate = ccb::domains::creatures::bash_estimate( mon );
                 }
                 return ccb::domains::maps::bash_rating( here,  *estimate, dest ) > 0;
             } ) ) {
@@ -301,7 +302,7 @@ static bool calc_monster_tile_movecost( const monster &mon, const map &here,
     if( veh != nullptr && !mon.has_flag( json_flag_AQUATIC ) ) {
         const vpart_position vpos( const_cast<vehicle &>( *veh ), part );
         int veh_movecost = vpos.get_movecost();
-        if( veh_movecost == 0 && mon.can_climb_vehicle_window( here, where ) ) {
+        if( veh_movecost == 0 && ccb::domains::creatures::can_climb_vehicle_window( mon,  here, where ) ) {
             veh_movecost = vpart_position::window_climb_movecost;
         }
         const int fieldcost = calc_monster_filtered_fieldcost( mon, fld );
@@ -319,7 +320,7 @@ static bool calc_monster_tile_movecost( const monster &mon, const map &here,
                   mon.get_name(), terrain.name() );
         return false;
     }
-    if( mon.is_aquatic_danger( where ) && where == to ) {
+    if( ccb::domains::creatures::is_aquatic_danger( mon,  where ) && where == to ) {
         debugmsg( "%s cannot swim or move in %s. monster::calc_movecost expects to be called with valid destination.",
                   mon.get_name(), veh ? veh->disp_name() : terrain.name() );
         return false;
@@ -327,7 +328,7 @@ static bool calc_monster_tile_movecost( const monster &mon, const map &here,
     if( terrain.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
         terrain.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER ) ) {
         if( mon.swims() ) {
-            cost += mon.get_swim_mod();
+            cost += ccb::domains::creatures::get_swim_mod( mon );
             return true;
         }
         cost += terrain.movecost;
@@ -336,12 +337,12 @@ static bool calc_monster_tile_movecost( const monster &mon, const map &here,
                   mon.get_name(), veh ? veh->disp_name() : terrain.name() );
         return false;
     } else if( mon.digging() && terrain.has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
-        cost += mon.get_dig_mod();
+        cost += ccb::domains::creatures::get_dig_mod( mon );
         return true;
     } else if( terrain.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
                ( from.z() != to.z() && terrain.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z ) ) ) {
         if( mon.climbs() ) {
-            cost += terrain.movecost * mon.get_climb_mod();
+            cost += terrain.movecost * ccb::domains::creatures::get_climb_mod( mon );
         } else if( force || where == from ) {
             cost += terrain.movecost;
             return true;
@@ -361,7 +362,7 @@ static bool calc_monster_tile_movecost( const monster &mon, const map &here,
         } else if( furniture.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
                    ( from.z() != to.z() && terrain.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z ) ) ) {
             if( mon.climbs() || force ) {
-                cost += furniture.movecost * mon.get_climb_mod();
+                cost += furniture.movecost * ccb::domains::creatures::get_climb_mod( mon );
             } else if( where == to ) {
                 cost += furniture.movecost;
             } else {
@@ -383,24 +384,24 @@ static bool calc_monster_tile_movecost( const monster &mon, const map &here,
     return true;
 }
 
-int monster::calc_movecost( const map &here, const tripoint_bub_ms &from,
-                            const tripoint_bub_ms &to, const bool force ) const
+int ccb::domains::creatures::calc_movecost( const monster &mon,  const map &here, const tripoint_bub_ms &from,
+                            const tripoint_bub_ms &to, const bool force )
 {
     std::map<tripoint_bub_ms, int> tilecosts = { { from, 0 }, { to, 0 } };
     for( auto &[where, cost] : tilecosts ) {
-        if( !calc_monster_tile_movecost( *this, here, from, to, where, force, cost ) ) {
+        if( !calc_monster_tile_movecost( mon, here, from, to, where, force, cost ) ) {
             return 0;
         }
     }
     int movecost = std::max( tilecosts[from] + tilecosts[to], 1 ) * 25;
-    if( !has_flag( json_flag_FLIES ) && !has_flag( json_flag_SNOWWALKING ) ) {
-        const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+    if( !mon.has_flag( json_flag_FLIES ) && !mon.has_flag( json_flag_SNOWWALKING ) ) {
+        const ccb::sim::WorldRuntime *const rt = mon.world() != nullptr ? mon.world() : here.world();
         cata_assert( rt != nullptr && rt->weather() != nullptr );
         movecost += snow_move_penalty( rt->weather()->get_snow_cover( here, to ) );
     }
-    const bool swimming = swims() &&
+    const bool swimming = mon.swims() &&
                           here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE, to );
-    if( ( !flies() || swimming ) && north_america::elevation_active( here.world() ) ) {
+    if( ( !mon.flies() || swimming ) && north_america::elevation_active( here.world() ) ) {
         const double grade = north_america::grade_between( here, from, to );
         movecost = std::max( 1, static_cast<int>( std::lround(
                                  movecost * north_america::grade_move_multiplier( grade ) ) ) );
@@ -440,41 +441,41 @@ static std::vector<tripoint_bub_ms> get_bashing_zone( const tripoint_bub_ms &bas
     return zone;
 }
 
-bool monster::bash_at( const tripoint_bub_ms &p )
+bool ccb::domains::creatures::bash_at( monster &mon,  const tripoint_bub_ms &p )
 {
-    monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
+    monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( mon ),
                                           monster_motion_profile::stage::bash );
-    map &here = target_map( *this );
+    map &here = target_map( mon );
 
-    if( p.z() != posz() ) {
+    if( p.z() != mon.posz() ) {
         // TODO: Remove this
         return false;
     }
 
     //Hallucinations can't bash stuff.
-    if( is_hallucination() || ( can_climb_vehicle_window( here, p ) && can_move_to( p ) ) ) {
+    if( mon.is_hallucination() || ( ccb::domains::creatures::can_climb_vehicle_window( mon, here, p ) && mon.can_move_to( p ) ) ) {
         return false;
     }
 
     // Don't bash if a friendly monster is standing there
-    const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+    const ccb::sim::WorldRuntime *const rt = mon.world() != nullptr ? mon.world() : here.world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );
     monster *target = rt->creatures()->creature_at<monster>( p );
-    if( target != nullptr && attitude_to( *target ) == Attitude::FRIENDLY ) {
+    if( target != nullptr && mon.attitude_to( *target ) == Creature::Attitude::FRIENDLY ) {
         return false;
     }
 
     // Note: Cramped space preventing movement is currently 'turned off', so the chance for them bashing is purposefully low
     // This variable remains for maintenance purposes and the 1-in-1000 chance to prevent clang from complaining.
-    const bool cramped = will_be_cramped_in_vehicle_tile( here, here.get_abs( p ) );
-    bool try_bash = !can_move_to( p ) ||
+    const bool cramped = mon.will_be_cramped_in_vehicle_tile( here, here.get_abs( p ) );
+    bool try_bash = !mon.can_move_to( p ) ||
                     ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  3 ) || ( cramped &&
                             ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  1000 ) );
     if( !try_bash ) {
         return false;
     }
 
-    if( type->bash_skill.empty() ) {
+    if( mon.type->bash_skill.empty() ) {
         return false;
     }
 
@@ -488,16 +489,16 @@ bool monster::bash_at( const tripoint_bub_ms &p )
         }
     }
 
-    std::map<damage_type_id, int> bashskill = group_bash_skill( p );
+    std::map<damage_type_id, int> bashskill = ccb::domains::creatures::group_bash_skill( mon, p );
     ccb::domains::maps::bash( here,  p, bashskill );
-    mod_moves( -get_speed() );
+    mon.mod_moves( -mon.get_speed() );
     return true;
 }
 
-std::map<damage_type_id, int> monster::bash_estimate() const
+std::map<damage_type_id, int> ccb::domains::creatures::bash_estimate( const monster &mon )
 {
-    std::map<damage_type_id, int> estimate = bash_skill();
-    if( has_flag( mon_flag_GROUP_BASH ) ) {
+    std::map<damage_type_id, int> estimate = ccb::domains::creatures::bash_skill( mon );
+    if( mon.has_flag( mon_flag_GROUP_BASH ) ) {
         // Right now just give them a boost so they try to bash a lot of stuff.
         // TODO: base it on number of nearby friendlies.
         for( std::pair<const damage_type_id, int> &pr : estimate ) {
@@ -507,9 +508,9 @@ std::map<damage_type_id, int> monster::bash_estimate() const
     return estimate;
 }
 
-std::map<damage_type_id, int> monster::bash_skill() const
+std::map<damage_type_id, int> ccb::domains::creatures::bash_skill( const monster &mon )
 {
-    return type->bash_skill;
+    return mon.type->bash_skill;
 }
 
 static void add_map( std::map<damage_type_id, int> &to, const std::map<damage_type_id, int> &from,
@@ -524,22 +525,22 @@ static void add_map( std::map<damage_type_id, int> &to, const std::map<damage_ty
     }
 }
 
-std::map<damage_type_id, int> monster::group_bash_skill( const tripoint_bub_ms &target )
+std::map<damage_type_id, int> ccb::domains::creatures::group_bash_skill( monster &mon,  const tripoint_bub_ms &target )
 {
-    if( !has_flag( mon_flag_GROUP_BASH ) ) {
-        return bash_skill();
+    if( !mon.has_flag( mon_flag_GROUP_BASH ) ) {
+        return ccb::domains::creatures::bash_skill( mon );
     }
     std::map<damage_type_id, int> ret;
 
     // pileup = more bash skill, but only help bashing mob directly in front of target
     const int max_helper_depth = 5;
-    const std::vector<tripoint_bub_ms> bzone = get_bashing_zone( target, pos_bub(), max_helper_depth );
+    const std::vector<tripoint_bub_ms> bzone = get_bashing_zone( target, mon.pos_bub(), max_helper_depth );
 
-    const ccb::sim::WorldRuntime *const rt = world();
+    const ccb::sim::WorldRuntime *const rt = mon.world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );
     creature_tracker &creatures = *rt->creatures();
     monster_local_cache < monster *, max_helper_depth + 1, 0 > helper_cache;
-    const tripoint_bub_ms origin = pos_bub();
+    const tripoint_bub_ms origin = mon.pos_bub();
     for( const tripoint_bub_ms &candidate : bzone ) {
         monster *mon = nullptr;
         const auto visit = [&]( const tripoint_bub_ms & in_path ) {

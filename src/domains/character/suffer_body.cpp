@@ -103,7 +103,7 @@ void suffer::from_addictions( Character &you )
         // Higher intensity addictions heal faster
         if( cur_addiction.sated - 10_minutes * cur_addiction.intensity < timer ) {
             if( cur_addiction.intensity <= 2 ) {
-                you.rem_addiction( cur_addiction.type );
+                ccb::domains::character::rem_addiction( you,  cur_addiction.type );
                 break;
             } else {
                 cur_addiction.intensity--;
@@ -547,21 +547,21 @@ void ccb::domains::character::apply_wetness_morale( Character &char_self,  units
     char_self.add_morale( morale_wet, morale_effect, total_morale, 61_seconds, 61_seconds, true );
 }
 
-void Character::add_addiction( const addiction_id &type, int strength )
+void ccb::domains::character::add_addiction( Character &char_self,  const addiction_id &type, int strength )
 {
     if( type.is_null() ) {
         return;
     }
     time_duration timer = 2_hours;
-    if( has_trait( trait_ADDICTIVE ) ) {
+    if( char_self.has_trait( trait_ADDICTIVE ) ) {
         strength *= 2;
         timer = 1_hours;
-    } else if( has_trait( trait_NONADDICTIVE ) ) {
+    } else if( char_self.has_trait( trait_NONADDICTIVE ) ) {
         strength /= 2;
         timer = 6_hours;
     }
     //Update existing addiction
-    for( addiction &i : metabolism_.addictions ) {
+    for( addiction &i : char_self.metabolism().addictions ) {
         if( i.type != type ) {
             continue;
         }
@@ -575,7 +575,7 @@ void Character::add_addiction( const addiction_id &type, int strength )
             i.sated += timer / 2;
         }
         if( i.intensity < MAX_ADDICTION_LEVEL &&
-            strength > i.intensity * ccb::sim::random::range( world(),  2, 5 ) ) {
+            strength > i.intensity * ccb::sim::random::range( char_self.world(),  2, 5 ) ) {
             i.intensity++;
         }
 
@@ -586,14 +586,14 @@ void Character::add_addiction( const addiction_id &type, int strength )
     }
 
     // Add a new addiction
-    const int roll = ccb::sim::random::range( world(),  0, 100 );
+    const int roll = ccb::sim::random::range( char_self.world(),  0, 100 );
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "Addiction: roll %d vs strength %d", roll, strength );
     if( roll < strength ) {
         const std::string type_name = type->get_type_name().translated();
-        add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s got addicted to %s", disp_name(), type_name );
-        metabolism_.addictions.emplace_back( type, 1 );
-        if( world() != nullptr && world()->events() != nullptr ) {
-            world()->events()->send<event_type::gains_addiction>( getID(), type );
+        add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s got addicted to %s", char_self.disp_name(), type_name );
+        char_self.metabolism().addictions.emplace_back( type, 1 );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::gains_addiction>( char_self.getID(), type );
         }
     }
 }
@@ -607,17 +607,17 @@ bool ccb::domains::character::has_addiction( const Character &char_self,  const 
     } );
 }
 
-void Character::rem_addiction( const addiction_id &type )
+void ccb::domains::character::rem_addiction( Character &char_self,  const addiction_id &type )
 {
-    auto iter = std::find_if( metabolism_.addictions.begin(), metabolism_.addictions.end(),
+    auto iter = std::find_if( char_self.metabolism().addictions.begin(), char_self.metabolism().addictions.end(),
     [type]( const addiction & ad ) {
         return ad.type == type;
     } );
 
-    if( iter != metabolism_.addictions.end() ) {
-        metabolism_.addictions.erase( iter );
-        if( world() != nullptr && world()->events() != nullptr ) {
-            world()->events()->send<event_type::loses_addiction>( getID(), type );
+    if( iter != char_self.metabolism().addictions.end() ) {
+        char_self.metabolism().addictions.erase( iter );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::loses_addiction>( char_self.getID(), type );
         }
     }
 }

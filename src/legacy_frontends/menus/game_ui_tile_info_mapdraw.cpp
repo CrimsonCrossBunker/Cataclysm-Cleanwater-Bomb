@@ -137,6 +137,7 @@
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdl_utils.h"
+#include "domains/creatures/monster_ops.h"
 #endif
 
 enum class om_vision_level : int8_t;
@@ -608,7 +609,7 @@ int creature_ui::print_monster_info( const monster &m, const catacurses::window 
     oss << get_tag_from_color( bar_color ) << bar_str << "</color>";
     oss << "<color_white>" << std::string( 5 - utf8_width( bar_str ), '.' ) << "</color> ";
     oss << get_tag_from_color( m.basic_symbol_color() ) << m.name() << "</color> ";
-    oss << "<color_h_white>" << m.get_effect_status() << "</color>";
+    oss << "<color_h_white>" << ccb::domains::creatures::get_effect_status( m ) << "</color>";
     vStart += fold_and_print( w, point( column, vStart ), max_width, c_white, oss.str() );
 
     Character &pc = get_player_character();
@@ -728,7 +729,7 @@ void monster::print_info_imgui() const
     nc_color symbol_color = basic_symbol_color();
     ImGui::SameLine();
     ImGui::TextColored( symbol_color, "%s %s", name().c_str(),
-                        get_effect_status().c_str() );
+                        ccb::domains::creatures::get_effect_status( *this ).c_str() );
 
     if( debug_mode ) {
         dialogue d( get_talker_for( const_cast<monster *>( this ) ), get_talker_for( get_avatar() ) );

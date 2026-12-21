@@ -29,6 +29,7 @@
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_stunned( "stunned" );
 
@@ -84,7 +85,7 @@ TEST_CASE( "creature_color_grading_mask_and_overlay_masks_stay_aligned",
     u.add_effect( effect_stunned, 1_minutes );
 
     std::vector<std::optional<color_grading_mask>> char_masks;
-    const auto char_overlays = u.get_overlay_ids( &char_masks );
+    const auto char_overlays = ccb::domains::character::get_overlay_ids( u,  &char_masks );
     REQUIRE( char_masks.size() == char_overlays.size() );
     bool found_coat_mask = false;
     for( std::size_t i = 0; i < char_overlays.size(); ++i ) {
@@ -126,17 +127,17 @@ TEST_CASE( "frozen_monster_dormancy_and_shatter_actor_roundtrip",
     u.wield( hammer );
     monster z( mon_zombie );
     z.bind_world( &g->runtime() );
-    CHECK_FALSE( z.is_weather_frozen() );
+    CHECK_FALSE( ccb::domains::creatures::is_weather_frozen( z ) );
     CHECK( shatter_frozen_activity_actor::estimated_moves( u, z ) == 0 );
 
-    z.init_frozen_temperature( -16.0 );
-    CHECK( z.is_weather_frozen() );
-    CHECK( z.is_deep_frozen() );
-    CHECK( z.frozen_temperature_c() == Approx( -16.0 ) );
+    ccb::domains::creatures::init_frozen_temperature( z,  -16.0 );
+    CHECK( ccb::domains::creatures::is_weather_frozen( z ) );
+    CHECK( ccb::domains::creatures::is_deep_frozen( z ) );
+    CHECK( ccb::domains::creatures::frozen_temperature_c( z ) == Approx( -16.0 ) );
     CHECK( shatter_frozen_activity_actor::estimated_moves( u, z ) > 0 );
 
-    z.warm_frozen_body( 20 );
-    CHECK( z.frozen_temperature_c() > -16.0 );
+    ccb::domains::creatures::warm_frozen_body( z,  20 );
+    CHECK( ccb::domains::creatures::frozen_temperature_c( z ) > -16.0 );
 
     const shatter_frozen_activity_actor actor( z.uid().get_value() );
     std::ostringstream out_before;
@@ -165,7 +166,7 @@ TEST_CASE( "gender_burst_cap_and_world_transient_flag_defaults",
     CHECK_FALSE( u.get_gender() );
     u.set_gender( true, true );
     CHECK( u.get_gender() );
-    u.notify_gender_change( true );
+    ccb::domains::character::notify_gender_change( u,  true );
     CHECK( u.get_gender() );
 
     CHECK( short_firearm_burst_rounds == 3 );

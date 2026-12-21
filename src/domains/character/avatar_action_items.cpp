@@ -79,6 +79,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
@@ -305,7 +306,7 @@ static bool validate_plthrow_preconditions( Character &you, bool &in_mech )
     if( you.is_mounted() ) {
         monster *mons = you.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            if( !mons->check_mech_powered() ) {
+            if( !ccb::domains::creatures::check_mech_powered( *mons ) ) {
                 ccb::sim::messages::push( you.world(), m_bad,
                                           _( "Your %s refuses to move as its batteries have been drained." ),
                                           mons->get_name() );

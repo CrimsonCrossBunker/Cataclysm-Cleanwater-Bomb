@@ -24,6 +24,7 @@
 #include "domains/systems/units_utility.h"
 #include "item.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 static const activity_id ACT_PET_TRANSFER( "ACT_PET_TRANSFER" );
 
@@ -39,15 +40,15 @@ bool is_transferable_cargo( const item &candidate )
 
 ret_val<void> can_pet_carry( const monster &pet, const item &candidate, const item *source = nullptr )
 {
-    if( pet.get_pet_storage() == nullptr ) {
+    if( ccb::domains::creatures::get_pet_storage( pet ) == nullptr ) {
         return ret_val<void>::make_failure( _( "Equip a storage item first." ) );
     }
     const bool carried_by_rider = pet.mounted_player != nullptr &&
                                   pet.mounted_player->has_item( source != nullptr ? *source : candidate );
-    if( !carried_by_rider && candidate.weight() > pet.weight_capacity() - pet.get_load_weight() ) {
+    if( !carried_by_rider && candidate.weight() > pet.weight_capacity() - ccb::domains::creatures::get_load_weight( pet ) ) {
         return ret_val<void>::make_failure( _( "The animal cannot carry that much additional weight." ) );
     }
-    if( pet.find_pet_storage( candidate ) == nullptr ) {
+    if( ccb::domains::creatures::find_pet_storage( pet,  candidate ) == nullptr ) {
         return ret_val<void>::make_failure(
                    _( "No equipped storage pocket can hold this item." ) );
     }
@@ -68,7 +69,7 @@ ret_val<void> move_character_item_to_pet( Character &who, monster &pet, item_loc
     if( !carry_check.success() ) {
         return carry_check;
     }
-    item *storage = pet.find_pet_storage( payload );
+    item *storage = ccb::domains::creatures::find_pet_storage( pet,  payload );
     if( storage == nullptr ) {
         return ret_val<void>::make_failure( _( "Equip a storage item first." ) );
     }
@@ -159,7 +160,7 @@ void migrate_legacy_pet_cargo( monster &pet )
             ++iter;
             continue;
         }
-        item *storage = pet.find_pet_storage( *iter );
+        item *storage = ccb::domains::creatures::find_pet_storage( pet,  *iter );
         if( storage != nullptr &&
             storage->put_in( *iter, pocket_type::CONTAINER, false, nullptr, true ).success() ) {
             iter = pet.inv.erase( iter );
@@ -172,7 +173,7 @@ void migrate_legacy_pet_cargo( monster &pet )
 std::vector<pet_cargo_entry> transferable_pet_items( monster &pet )
 {
     std::vector<pet_cargo_entry> result;
-    for( item *storage : pet.get_pet_storages() ) {
+    for( item *storage : ccb::domains::creatures::get_pet_storages( pet ) ) {
         const std::vector<item_pocket *> pockets = ccb::domains::items::get_container_pockets( *storage );
         for( std::size_t pocket_index = 0; pocket_index < pockets.size(); ++pocket_index ) {
             item_pocket *pocket = pockets[pocket_index];
@@ -196,14 +197,14 @@ std::vector<pet_cargo_entry> transferable_pet_items( monster &pet )
 
 std::string load_summary( const monster &pet, const Character &who )
 {
-    const units::mass carried = pet.get_carried_weight();
+    const units::mass carried = ccb::domains::creatures::get_carried_weight( pet );
     if( !pet.has_flag( mon_flag_PET_MOUNTABLE ) ) {
         return string_format( _( "Equipment/cargo: %.1f / %.1f %s  Remaining: %.1f %s" ),
                               convert_weight( carried ), convert_weight( pet.weight_capacity() ), weight_units(),
                               convert_weight( pet.weight_capacity() - carried ), weight_units() );
     }
     const Character &rider = pet.mounted_player != nullptr ? *pet.mounted_player : who;
-    const units::mass total = pet.get_load_weight( &rider );
+    const units::mass total = ccb::domains::creatures::get_load_weight( pet,  &rider );
     return string_format(
                _( "Equipment/cargo: %.1f %s  Rider: %.1f %s\n%s: %.1f / %.1f %s  Remaining: %.1f %s" ),
                convert_weight( carried ), weight_units(), convert_weight( rider.get_weight() ),
@@ -233,14 +234,14 @@ ret_val<void> install_equipment( Character &who, monster &pet, const pet_slot_id
     }
     const units::mass added = pet.mounted_player == &who && who.has_item( *source ) ?
                               0_gram : source->weight();
-    if( added > 0_gram && pet.get_load_weight() + added > pet.weight_capacity() ) {
+    if( added > 0_gram && ccb::domains::creatures::get_load_weight( pet ) + added > pet.weight_capacity() ) {
         return ret_val<void>::make_failure( _( "That equipment is too heavy for the animal." ) );
     }
     if( const auto missing = missing_install_quality( who, *source ) ) {
         return ret_val<void>::make_failure( _( "Installing this equipment requires %s quality level %d." ),
                                             missing->first.obj().name, missing->second );
     }
-    if( !pet.equip_pet_equipment( slot, *source ) ) {
+    if( !ccb::domains::creatures::equip_pet_equipment( pet,  slot, *source ) ) {
         return ret_val<void>::make_failure( _( "The equipment could not be installed in that slot." ) );
     }
     source.remove_item();

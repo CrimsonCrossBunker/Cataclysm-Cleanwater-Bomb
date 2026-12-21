@@ -12,6 +12,7 @@
 #include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
 
 static const bionic_id bio_uncanny_dodge( "bio_uncanny_dodge" );
 static const damage_type_id damage_cut( "cut" );
@@ -95,7 +96,7 @@ bool fungus_fortify_hedgerows( monster *z, ccb::sim::WorldRuntime *wr,
         }
         if( monster *const wall = ccb::domains::game::place_critter_at(
                                       *wr, mon_fungal_hedgerow, dest ) ) {
-            wall->make_ally( *z );
+            ccb::domains::creatures::make_ally( *wall,  *z );
             fortified = true;
         }
     }
@@ -132,7 +133,7 @@ void fungus_fortify_spawn_tendril( monster *z, ccb::sim::WorldRuntime *wr,
                                             *wr, mon_fungal_tendril, hit_pos ) ) {
         ccb::sim::messages::push( player_character.world(),  m_bad,
                                   _( "A fungal tendril bursts forth from the earth!" ) );
-        tendril->make_ally( *z );
+        ccb::domains::creatures::make_ally( *tendril,  *z );
     }
 }
 

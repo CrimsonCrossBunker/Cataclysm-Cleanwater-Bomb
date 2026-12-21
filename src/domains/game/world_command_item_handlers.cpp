@@ -33,6 +33,8 @@
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/type_id.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 namespace ccb::domains::game
 {
@@ -248,7 +250,7 @@ protocol::CommandResult handle_drop( sim::WorldRuntime &rt, sim::WorldMutationLo
         return protocol::CommandResult::rejected(
                    "item_not_found", "Item not found in inventory: " + drop.item_id );
     }
-    who->invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( *who );
     who->invalidate_weight_carried_cache();
     emit_item_event( log, sim::DomainEventKind::item_transferred, *who,
                      who->pos_abs(), who->pos_abs(), dropped, "drop" );
@@ -367,7 +369,7 @@ protocol::CommandResult handle_wield( sim::WorldRuntime &rt, sim::WorldMutationL
         return protocol::CommandResult::rejected( "cannot_wield", "Cannot wield item: " + wield.item_id );
     }
     if( item_location cur = who->get_wielded_item(); cur && who->has_wield_conflicts( *loc ) ) {
-        if( !who->can_unwield( *cur ).success() ) {
+        if( !ccb::domains::character::can_unwield( *who,  *cur ).success() ) {
             return protocol::CommandResult::rejected(
                        "cannot_unwield", "Cannot unwield current weapon" );
         }
@@ -464,7 +466,7 @@ protocol::CommandResult handle_craft( sim::WorldRuntime &rt, sim::WorldMutationL
     const recipe &rec = *rid;
     const recipe_filter_flags f = recipe_filter_flags::no_rotten | recipe_filter_flags::no_favorite;
     const int batch = std::max( 1, craft.batch );
-    if( !who->can_make( &rec, batch ) || !who->can_start_craft( &rec, f, batch ) ||
+    if( !who->can_make( &rec, batch ) || !ccb::domains::character::can_start_craft( *who,  &rec, f, batch ) ||
         !rec.character_has_required_proficiencies( *who ) ) {
         return protocol::CommandResult::rejected(
                    "cannot_craft", "Actor cannot start craft non-interactively: " + craft.recipe_id );

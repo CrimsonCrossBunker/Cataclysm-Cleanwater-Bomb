@@ -50,6 +50,7 @@
 #include "domains/systems/type_id.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/game/worldfactory.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_item_hedge_cure_cold_or_flu( "item_hedge_cure_cold_or_flu" );
 static const itype_id itype_mutagen( "mutagen" );
@@ -266,7 +267,7 @@ TEST_CASE( "xedra_lua_vampire_diet_preserves_blood_effects", "[.][mods][xedra_ev
             player.set_mutation( trait_VAMPIRE_DRINK_VAMPIRE_BLOOD );
         }
         player.add_effect( effect_vampire_virus, 1_turns, true, 1 );
-        player.vitamin_set( vitamin_human_blood_vitamin, 0 );
+        ccb::domains::character::vitamin_set( player,  vitamin_human_blood_vitamin, 0 );
         player.add_effect( effect_anathema_need_vampire_blood, 4_hours );
         const std::string counter = "counter_anathema_mind_chaos";
         player.set_value( counter, diag_value( nourishes ? 100.0 : -1.0 ) );
@@ -287,7 +288,7 @@ TEST_CASE( "xedra_lua_vampire_diet_preserves_blood_effects", "[.][mods][xedra_ev
     SECTION( "feed from a demihuman applies the withdrawal after direct feeding" ) {
         player.set_mutation( trait_VAMPIRE );
         player.set_mutation( trait_VAMPIRE_WEAKNESS_NEED_HUMAN_BLOOD );
-        player.vitamin_set( vitamin_human_blood_vitamin, 1000 );
+        ccb::domains::character::vitamin_set( player,  vitamin_human_blood_vitamin, 1000 );
         item blood( itype_demihuman_blood, calendar::turn, 1 );
         REQUIRE( ccb::domains::character::consume( player,  blood, true, true ) != trinary::NONE );
         const int nourishment = player.vitamin_get( vitamin_human_blood_vitamin );
@@ -305,8 +306,8 @@ TEST_CASE( "xedra_lua_living_blood_through_item_and_dialogue", "[.][mods][xedra_
     cata::lua_platform::runtime_world_ready( true );
     player.set_mutation( trait_DHAMPIR_TRAIT );
     player.set_mutation( trait_DHAMPIR_WEAKNESS_LOWER_KCAL_FROM_FOOD );
-    player.vitamin_set( vitamin_human_blood_vitamin, 0 );
-    player.vitamin_set( vitamin_drank_fae_blood, 0 );
+    ccb::domains::character::vitamin_set( player,  vitamin_human_blood_vitamin, 0 );
+    ccb::domains::character::vitamin_set( player,  vitamin_drank_fae_blood, 0 );
 
     SECTION( "a bag of fae blood feeds the player and advances the dhampir counter" ) {
         const bool repeated = GENERATE( false, true );
@@ -329,8 +330,8 @@ TEST_CASE( "xedra_lua_living_blood_through_item_and_dialogue", "[.][mods][xedra_
         npc donor;
         donor.normalize();
         ccb::domains::character::setID( donor,  character_id( 2718 ), true );
-        donor.vitamin_set( vitamin_blood, 0 );
-        donor.vitamin_set( vitamin_redcells, 0 );
+        ccb::domains::character::vitamin_set( donor,  vitamin_blood, 0 );
+        ccb::domains::character::vitamin_set( donor,  vitamin_redcells, 0 );
         const int trust_before = donor.op_of_u.trust;
         const int opinion_before = donor.op_of_u.value;
         const int kcal_before = player.get_stored_kcal();
@@ -695,7 +696,7 @@ TEST_CASE( "xedra_sky_island_vampire_recipe_unlocks_and_repair",
         rng( 0, 0 );
         CHECK( next_after_unlock == rng( 0, 1000000 ) );
 
-        player.forget_recipe( &tier_four.obj() );
+        ccb::domains::character::forget_recipe( player,  &tier_four.obj() );
         enter();
         CHECK_FALSE( player.knows_recipe( &tier_four.obj() ) );
         CHECK( writes.changes.size() == 1 );
@@ -709,7 +710,7 @@ TEST_CASE( "xedra_sky_island_vampire_recipe_unlocks_and_repair",
         REQUIRE( writes.changes.size() == 2 );
         CHECK( writes.changes[1] == std::make_pair( std::string( "know_tier_5_recipes" ),
                 std::string( "yes" ) ) );
-        player.forget_recipe( &knowledge.obj() );
+        ccb::domains::character::forget_recipe( player,  &knowledge.obj() );
         enter();
         CHECK_FALSE( player.knows_recipe( &knowledge.obj() ) );
         CHECK( writes.changes.size() == 2 );
@@ -775,11 +776,11 @@ TEST_CASE( "xedra_lua_interrupts_the_queued_combat_blood_reward", "[.][mods][xed
     cata::lua_platform::runtime_world_ready( true );
     player.set_mutation( trait_VAMPIRE );
     player.set_mutation( trait_VAMPIRE_WEAKNESS_HOLY_BURN );
-    player.vitamin_set( vitamin_human_blood_vitamin, 0 );
+    ccb::domains::character::vitamin_set( player,  vitamin_human_blood_vitamin, 0 );
     npc &donor = spawn_npc( player.pos_bub().xy() + point::east, "test_talker" );
     donor.set_attitude( NPCATT_KILL );
-    donor.vitamin_set( vitamin_blood, 0 );
-    donor.vitamin_set( vitamin_redcells, 0 );
+    ccb::domains::character::vitamin_set( donor,  vitamin_blood, 0 );
+    ccb::domains::character::vitamin_set( donor,  vitamin_redcells, 0 );
     const spell fangs( spell_vampire_drink_blood_with_fangs );
     REQUIRE( fangs.is_valid_target( player, donor.pos_bub() ) );
     fangs.cast_all_effects( player, donor.pos_bub() );
@@ -829,7 +830,7 @@ TEST_CASE( "xedra_lua_restores_a_saved_combat_blood_reward", "[.][mods][xedra_ev
     avatar &player = get_avatar();
     cata::lua_platform::runtime_world_ready( true );
     player.set_mutation( trait_VAMPIRE );
-    player.vitamin_set( vitamin_human_blood_vitamin, 0 );
+    ccb::domains::character::vitamin_set( player,  vitamin_human_blood_vitamin, 0 );
     player.add_effect( effect_vampire_blood_drinking, 4_turns );
     const time_point due = calendar::turn + 2_turns;
     player.identity().lua_turn_tasks.push_back( {
@@ -1058,9 +1059,9 @@ TEST_CASE( "xedra_weakness_reshuffle_preserves_crafting_and_saved_attempts",
 
     SECTION( "craft spends blood, starts an eight-hour activity, and cancellation stops the attempt" ) {
         const int blood = GENERATE( 2999, 3000 );
-        player.vitamin_set( vitamin_human_blood_vitamin, blood );
+        ccb::domains::character::vitamin_set( player,  vitamin_human_blood_vitamin, blood );
         player.learn_recipe( &reshuffle_recipe.obj() );
-        player.make_craft( reshuffle_recipe, 1 );
+        ccb::domains::character::make_craft( player,  reshuffle_recipe, 1 );
         REQUIRE( player.mind().activity.id() == activity_id( "ACT_CRAFT" ) );
         for( int turn = 0; turn < 120 && player.mind().activity.id() == activity_id( "ACT_CRAFT" ); ++turn ) {
             player.set_moves( 100 );
@@ -1211,7 +1212,7 @@ TEST_CASE( "xedra_anathema_catalyst_and_progression_preserve_native_outcomes",
             }
         }
         const int stored_blood = stage == 0 ? 599 : 700;
-        player.vitamin_set( blood, stored_blood );
+        ccb::domains::character::vitamin_set( player,  blood, stored_blood );
         CHECK( player.vitamin_get( blood ) == stored_blood );
         const time_point due = calendar::turn + 5_turns;
         player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", progression.handler, {} } );
@@ -1339,7 +1340,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
         const int blood = GENERATE( -450, -449 );
         player.set_mutation( trait_VAMPIRE );
         player.add_effect( sickness, 1_turns, true, 1 );
-        player.vitamin_set( vitamin_human_blood_vitamin, blood );
+        ccb::domains::character::vitamin_set( player,  vitamin_human_blood_vitamin, blood );
         player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", hunger.handler, {} } );
         reload_xedra_avatar( player );
         CHECK( hunger.due( player ) == due );
@@ -1390,7 +1391,7 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
 
     SECTION( "a queued legacy deadline survives a save round trip and grants the recipe once due" ) {
         player.set_mutation( inventor_trait );
-        player.forget_recipe( &research.obj() );
+        ccb::domains::character::forget_recipe( player,  &research.obj() );
         REQUIRE_FALSE( player.knows_recipe( &research.obj() ) );
         const time_point due = calendar::turn + 2_hours;
         player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", inventor.handler, {} } );
@@ -1449,7 +1450,7 @@ TEST_CASE( "xedra_recurring_timers_keep_saved_deadlines_and_reactivate",
         if( storage == 2 ) {
             player.set_mutation( trait_id( "VAMPIRE_STORE_MORE_BLOOD_UPGRADE" ) );
         }
-        player.vitamin_set( vitamin_human_blood_vitamin, 14000 );
+        ccb::domains::character::vitamin_set( player,  vitamin_human_blood_vitamin, 14000 );
         const int capacity = storage == 2 ? 13500 : storage == 1 ? 7900 : 5600;
         const time_point due = calendar::turn + 1_turns;
         player.identity().lua_turn_tasks.push_back( { due, "xedra_evolved", blood.handler, {} } );

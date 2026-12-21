@@ -623,7 +623,7 @@ static void setup_test_craft( const recipe_id &rid )
     REQUIRE( player_character.has_recipe( &rec ) );
     player_character.remove_weapon();
     REQUIRE( !player_character.is_armed() );
-    player_character.make_craft( rid, 1 );
+    ccb::domains::character::make_craft( player_character,  rid, 1 );
     REQUIRE( player_character.mind().activity );
     REQUIRE( player_character.mind().activity.id() == ACT_CRAFT );
     // Extra safety
@@ -2118,7 +2118,7 @@ TEST_CASE( "partial_proficiency_mitigation", "[crafting][proficiency]" )
 
         WHEN( "player acquires partial proficiency" ) {
             for( const proficiency_id &prof : test_recipe.used_proficiencies() ) {
-                ccb::domains::character::set_proficiency_practice( tester,  prof, tester.proficiency_training_needed( prof ) / 2 );
+                ccb::domains::character::set_proficiency_practice( tester,  prof, ccb::domains::character::proficiency_training_needed( tester,  prof ) / 2 );
             }
             int mitigated_time_taken = test_recipe.batch_time( tester, 1, 1, 0, {} );
             THEN( "it takes less time to craft the recipe" ) {
@@ -2138,7 +2138,7 @@ TEST_CASE( "partial_proficiency_mitigation", "[crafting][proficiency]" )
 static void clear_and_setup( Character &c, map &m, item &tool )
 {
     clear_character( c );
-    c.get_learned_recipes(); // cache auto-learned recipes
+    ccb::domains::character::get_learned_recipes( c ); // cache auto-learned recipes
     c.set_skill_level( skill_fabrication, 10 );
     c.wield( tool );
     m.i_clear( c.pos_bub() );
@@ -2623,8 +2623,8 @@ TEST_CASE( "Warn_when_using_favorited_component", "[crafting]" )
             REQUIRE( !items.empty() );
             REQUIRE( !items.begin()->is_favorite );
             THEN( "no warning" ) {
-                CHECK( c.can_start_craft( &*recipe_makeshift_funnel, recipe_filter_flags::none ) );
-                CHECK( c.can_start_craft( &*recipe_makeshift_funnel, recipe_filter_flags::no_favorite ) );
+                CHECK( ccb::domains::character::can_start_craft( c,  &*recipe_makeshift_funnel, recipe_filter_flags::none ) );
+                CHECK( ccb::domains::character::can_start_craft( c,  &*recipe_makeshift_funnel, recipe_filter_flags::no_favorite ) );
             }
         }
         WHEN( "all favorited components" ) {
@@ -2638,8 +2638,8 @@ TEST_CASE( "Warn_when_using_favorited_component", "[crafting]" )
             REQUIRE( !items.empty() );
             REQUIRE( items.begin()->is_favorite );
             THEN( "warning" ) {
-                CHECK( c.can_start_craft( &*recipe_makeshift_funnel, recipe_filter_flags::none ) );
-                CHECK( !c.can_start_craft( &*recipe_makeshift_funnel, recipe_filter_flags::no_favorite ) );
+                CHECK( ccb::domains::character::can_start_craft( c,  &*recipe_makeshift_funnel, recipe_filter_flags::none ) );
+                CHECK( !ccb::domains::character::can_start_craft( c,  &*recipe_makeshift_funnel, recipe_filter_flags::no_favorite ) );
             }
         }
         WHEN( "1 favorited component" ) {
@@ -2653,8 +2653,8 @@ TEST_CASE( "Warn_when_using_favorited_component", "[crafting]" )
             items.begin()->is_favorite = true;
             REQUIRE( items.begin()->is_favorite );
             THEN( "warning" ) {
-                CHECK( c.can_start_craft( &*recipe_makeshift_funnel, recipe_filter_flags::none ) );
-                CHECK( !c.can_start_craft( &*recipe_makeshift_funnel, recipe_filter_flags::no_favorite ) );
+                CHECK( ccb::domains::character::can_start_craft( c,  &*recipe_makeshift_funnel, recipe_filter_flags::none ) );
+                CHECK( !ccb::domains::character::can_start_craft( c,  &*recipe_makeshift_funnel, recipe_filter_flags::no_favorite ) );
             }
         }
         WHEN( "1 favorited component, extra non-favorited components" ) {
@@ -2668,8 +2668,8 @@ TEST_CASE( "Warn_when_using_favorited_component", "[crafting]" )
             items.begin()->is_favorite = true;
             REQUIRE( items.begin()->is_favorite );
             THEN( "no warning" ) {
-                CHECK( c.can_start_craft( &*recipe_makeshift_funnel, recipe_filter_flags::none ) );
-                CHECK( c.can_start_craft( &*recipe_makeshift_funnel, recipe_filter_flags::no_favorite ) );
+                CHECK( ccb::domains::character::can_start_craft( c,  &*recipe_makeshift_funnel, recipe_filter_flags::none ) );
+                CHECK( ccb::domains::character::can_start_craft( c,  &*recipe_makeshift_funnel, recipe_filter_flags::no_favorite ) );
             }
         }
     }

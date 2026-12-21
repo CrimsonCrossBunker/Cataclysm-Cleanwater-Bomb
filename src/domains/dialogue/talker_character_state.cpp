@@ -58,6 +58,7 @@
 struct bionic;
 
 #include "domains/dialogue/talker_character_internal.h"
+#include "domains/character/char_bionics_ops.h"
 
 static const flag_id json_flag_FIT( "FIT" );
 static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );
@@ -69,12 +70,12 @@ bool talker_character_const::knows_proficiency( const proficiency_id &proficienc
 
 time_duration talker_character_const::proficiency_practiced_time( const proficiency_id &prof ) const
 {
-    return me_chr_const->get_proficiency_practiced_time( prof );
+    return ccb::domains::character::get_proficiency_practiced_time( *me_chr_const,  prof );
 }
 
 void talker_character::set_proficiency_practiced_time( const proficiency_id &prof, int turns )
 {
-    me_chr->set_proficiency_practiced_time( prof, turns );
+    ccb::domains::character::set_proficiency_practiced_time( *me_chr,  prof, turns );
 }
 
 void talker_character::train_proficiency_for( const proficiency_id &prof, int turns )
@@ -244,8 +245,8 @@ bool talker_character_const::unarmed_attack() const
 bool talker_character_const::can_stash_weapon() const
 {
     std::optional<bionic *> bionic_weapon = me_chr_const->find_bionic_by_uid(
-            me_chr_const->get_weapon_bionic_uid() );
-    if( bionic_weapon && me_chr_const->can_deactivate_bionic( **bionic_weapon ).success() ) {
+            ccb::domains::character::get_weapon_bionic_uid( *me_chr_const ) );
+    if( bionic_weapon && ccb::domains::character::can_deactivate_bionic( *me_chr_const,  **bionic_weapon ).success() ) {
         return true;
     }
 
@@ -268,7 +269,7 @@ bool talker_character_const::has_stolen_item( const_talker const &guy ) const
 bool talker_character_const::has_software( const itype_id &software_id, int min_charges,
         const itype_id &device_id ) const
 {
-    return me_chr_const->has_software( software_id, min_charges, device_id );
+    return ccb::domains::character::has_software( *me_chr_const,  software_id, min_charges, device_id );
 }
 
 faction *talker_character_const::get_faction() const
@@ -293,7 +294,7 @@ bool talker_character_const::is_mounted() const
 
 int talker_character_const::get_activity_level() const
 {
-    return me_chr_const->activity_level_index();
+    return ccb::domains::character::activity_level_index( *me_chr_const );
 }
 
 int talker_character_const::get_sleepiness() const
@@ -323,7 +324,7 @@ int talker_character_const::get_oxygen() const
 
 int talker_character_const::get_oxygen_max() const
 {
-    return me_chr_const->get_oxygen_max();
+    return ccb::domains::character::get_oxygen_max( *me_chr_const );
 }
 
 int talker_character_const::get_stored_kcal() const
@@ -521,7 +522,7 @@ void talker_character::set_hunger( int amount )
 
 void talker_character::mod_livestyle( int amount )
 {
-    me_chr->mod_livestyle( amount );
+    ccb::domains::character::mod_livestyle( *me_chr,  amount );
 }
 
 int talker_character_const::morale_cur() const
@@ -557,7 +558,7 @@ void talker_character::add_morale( const morale_type &new_morale, int bonus, int
 
 void talker_character::remove_morale( const morale_type &old_morale )
 {
-    me_chr->rem_morale( old_morale );
+    ccb::domains::character::rem_morale( *me_chr,  old_morale );
 }
 
 int talker_character_const::focus_cur() const

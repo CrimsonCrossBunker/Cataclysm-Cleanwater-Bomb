@@ -42,6 +42,7 @@
 #include "domains/worldgen/north_america_elevation.h"
 
 #include "domains/movement/vertical_movement_internal.h"
+#include "domains/character/char_mutations_ops.h"
 
 void vertical_move_choices::serialize( JsonOut &out ) const
 {
@@ -452,7 +453,7 @@ std::optional<tripoint_bub_ms> slope_climb_landing( const Character &who, const 
     const tripoint_bub_ms pos = who.pos_bub( here );
     if( !north_america::elevation_active( here.world() ) || pos.z() != 0 || !here.is_outside( pos ) ||
         who.is_mounted() || who.is_underwater() || who.get_grab_type() != object_type::NONE ||
-        who.get_working_arm_count() < 2 || here.veh_at( pos ) ||
+        ccb::domains::character::get_working_arm_count( who ) < 2 || here.veh_at( pos ) ||
         here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) ) {
         return std::nullopt;
     }

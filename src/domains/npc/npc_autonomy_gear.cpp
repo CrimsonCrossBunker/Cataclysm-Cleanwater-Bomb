@@ -542,7 +542,7 @@ bool npc::autonomous_weapon_step()
                           rules.engagement != combat_engagement::FREE_FIRE;
     const int radius = may_move ? 3 : 1;
     const item_location held = get_wielded_item();
-    if( held && ( held->is_favorite || !can_unwield( *held ).success() ||
+    if( held && ( held->is_favorite || !ccb::domains::character::can_unwield( *this,  *held ).success() ||
                   craft_reservation::contains_reserved( world(), *held ) ||
                   craft_reservation::contains_live_craft( *held ) ) ) {
         autonomy.weapon_goal = {};

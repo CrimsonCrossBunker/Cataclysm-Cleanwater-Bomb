@@ -1,4 +1,6 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace debug_menu
 {
@@ -137,19 +139,19 @@ void apply_char_edit_healthy( Character &you )
 {
     uilist smenu;
     smenu.addentry( 0, true, 'h', "%s: %d", _( "Health" ), you.get_lifestyle() );
-    smenu.addentry( 1, true, 'm', "%s: %d", _( "Health modifier" ), you.get_daily_health() );
+    smenu.addentry( 1, true, 'm', "%s: %d", _( "Health modifier" ), ccb::domains::character::get_daily_health( you ) );
     smenu.addentry( 2, true, 'r', "%s: %d", _( "Radiation" ), you.get_rad() );
     smenu.query();
     int value = 0;
     if( smenu.ret == 0 ) {
         value = you.get_lifestyle();
         if( query_int( value, true, _( "Set lifestyle value to?" ) ) ) {
-            you.set_lifestyle( value );
+            ccb::domains::character::set_lifestyle( you,  value );
         }
     } else if( smenu.ret == 1 ) {
-        value = you.get_daily_health();
+        value = ccb::domains::character::get_daily_health( you );
         if( query_int( value, true, _( "Set the daily health value to?" ) ) ) {
-            you.set_daily_health( value );
+            ccb::domains::character::set_daily_health( you,  value );
         }
     } else if( smenu.ret == 2 ) {
         value = you.get_rad();
@@ -235,7 +237,7 @@ void apply_char_edit_stats_items( Character &you, avatar &player_character, int 
         case CHAR_D_MORALE: {
             int value = you.get_morale_level();
             if( query_int( value, true, _( "Set the morale to?" ) ) ) {
-                you.rem_morale( morale_perm_debug );
+                ccb::domains::character::rem_morale( you,  morale_perm_debug );
                 const int morale_level_delta = value - you.get_morale_level();
                 you.add_morale( morale_perm_debug, morale_level_delta );
                 ccb::domains::character::apply_persistent_morale( you );

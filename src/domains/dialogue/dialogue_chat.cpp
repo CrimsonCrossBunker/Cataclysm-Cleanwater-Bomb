@@ -119,7 +119,7 @@ std::vector<training_option_entry> build_training_options( const Character &c )
             p->is_teachable()
         } );
     }
-    for( const matype_id &m : c.known_styles( true ) ) {
+    for( const matype_id &m : ccb::domains::character::known_styles( c,  true ) ) {
         entries.push_back( {
             m.c_str(),
             string_format( "%s: %s", _( "Style" ), m->name.translated() ),

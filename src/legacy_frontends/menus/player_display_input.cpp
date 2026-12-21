@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/player_display_internal.h"
+#include "domains/character/char_mutations_ops.h"
 
 namespace ccb::legacy_frontends::menus::player_display_detail
 {
@@ -290,7 +291,7 @@ bool handle_player_display_action( Character &you, unsigned int &line,
             } else {
                 var = traitslist[line].trait->pick_variant_menu( nullptr );
             }
-            you.set_mut_variant( traitslist[line].trait, var );
+            ccb::domains::character::set_mut_variant( you,  traitslist[line].trait, var );
             const std::string &varid = var == nullptr ? "" : var->id;
             traitslist[line].variant = varid;
         }

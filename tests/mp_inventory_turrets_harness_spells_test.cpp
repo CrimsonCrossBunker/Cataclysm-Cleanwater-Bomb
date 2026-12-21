@@ -1,4 +1,5 @@
 #include "mp_inventory_test_helpers.h"
+#include "domains/character/char_bionics_ops.h"
 
 using namespace mp_inventory_test;
 
@@ -382,7 +383,7 @@ TEST_CASE( "owned_bionic_weapon_uses_the_operators_disposition_and_restores_its_
     } );
     const std::string reply = fixture.run( who, request );
     REQUIRE( ccb::domains::character::is_using_bionic_weapon( who ) );
-    CHECK( who.get_weapon_bionic_uid() == uid );
+    CHECK( ccb::domains::character::get_weapon_bionic_uid( who ) == uid );
     CHECK( who.get_power_level() == power - id->power_activate );
     REQUIRE( host.get_wielded_item() );
     CHECK( host.get_wielded_item()->typeId() == itype_id( "wrench" ) );
@@ -397,7 +398,7 @@ TEST_CASE( "owned_bionic_weapon_uses_the_operators_disposition_and_restores_its_
     JsonOut turn_out( turn );
     who.store_turn_state( turn_out );
     host.load_turn_state( json_loader::from_string( turn.str() ).get_object() );
-    CHECK( host.get_weapon_bionic_uid() == uid );
+    CHECK( ccb::domains::character::get_weapon_bionic_uid( host ) == uid );
     REQUIRE( host.get_wielded_item() );
     CHECK( host.get_wielded_item()->typeId() == itype_id( "wrench" ) );
 
@@ -411,7 +412,7 @@ TEST_CASE( "owned_bionic_weapon_uses_the_operators_disposition_and_restores_its_
     REQUIRE( cata_mp::client_apply_message( reply ) );
     cata_mp::client_update_inventory_activity_view();
     REQUIRE( ccb::domains::character::is_using_bionic_weapon( host ) );
-    CHECK( host.get_weapon_bionic_uid() == uid );
+    CHECK( ccb::domains::character::get_weapon_bionic_uid( host ) == uid );
     CHECK( rng_get_engine() == rng );
     cata_mp::set_client_mode( false );
 
@@ -420,7 +421,7 @@ TEST_CASE( "owned_bionic_weapon_uses_the_operators_disposition_and_restores_its_
     ccb::domains::character::store_player_state( who,  out );
     host.load_player_state( json_loader::from_string( encoded.str() ).get_object() );
     CHECK( ccb::domains::character::is_using_bionic_weapon( host ) );
-    CHECK( host.get_weapon_bionic_uid() == uid );
+    CHECK( ccb::domains::character::get_weapon_bionic_uid( host ) == uid );
     CHECK( rng_get_engine() == rng );
     REQUIRE( host.deactivate_bionic( **host.find_bionic_by_uid( uid ) ) );
     CHECK_FALSE( host.get_wielded_item() );

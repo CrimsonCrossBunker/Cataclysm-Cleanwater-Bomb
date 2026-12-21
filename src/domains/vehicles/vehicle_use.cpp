@@ -437,7 +437,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
             if( vpi.has_flag( "MUSCLE_ARMS" ) && !ccb::domains::character::has_two_arms_lifting( player_character ) ) {
                 player_character.add_msg_if_player( _( "You cannot use %s with a broken arm." ), vp.name() );
                 return false;
-            } else if( vpi.has_flag( "MUSCLE_LEGS" ) && ( player_character.get_working_leg_count() < 2 ) ) {
+            } else if( vpi.has_flag( "MUSCLE_LEGS" ) && ( ccb::domains::character::get_working_leg_count( player_character ) < 2 ) ) {
                 player_character.add_msg_if_player( _( "You cannot use %s without at least two legs." ),
                                                     vp.name() );
                 return false;
@@ -450,7 +450,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     }
 
     if( has_part( player_character.pos_abs(), "NEED_LEG" ) &&
-        player_character.get_working_leg_count() < 1 &&
+        ccb::domains::character::get_working_leg_count( player_character ) < 1 &&
         !has_part( player_character.pos_abs(), "IGNORE_LEG_REQUIREMENT" ) ) {
         player_character.add_msg_if_player( _( "You need at least one leg to control the %s." ),
                                             vp.name() );

@@ -540,9 +540,9 @@ bool ccb::domains::character::suffer( Character &char_self )
         size_t next = 0;
         for( const bionic_uid uid : pending ) {
             if( next < bionics.size() && bionics[next].get_uid() == uid ) {
-                char_self.process_bionic( bionics[next] );
+                ccb::domains::character::process_bionic( char_self,  bionics[next] );
             } else if( const auto installed = char_self.find_bionic_by_uid( uid ) ) {
-                char_self.process_bionic( **installed );
+                ccb::domains::character::process_bionic( char_self,  **installed );
             }
             if( !self ) {
                 return false;

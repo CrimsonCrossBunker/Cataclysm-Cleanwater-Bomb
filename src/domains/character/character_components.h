@@ -40,7 +40,6 @@
 #include "sim/stats/modifier_stack.h"
 #include "domains/character/sleep.h"
 #include "domains/character/stomach.h"
-#include "domains/crafting/temp_crafting_inventory.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/systems/weighted_list.h"
@@ -66,6 +65,7 @@ class proficiency_set;
 class recipe_subset;
 struct mutation_variant;
 struct player_control_state;
+class temp_crafting_inventory;
 
 namespace ccb::domains::character
 {
@@ -92,6 +92,13 @@ using CharacterMoncamCache = cata::flat_set<CharacterCachedMoncam>;
 using CharacterTrapMap = std::map<tripoint_abs_ms, std::string>;
 
 struct CharacterCraftingCache {
+    CharacterCraftingCache();
+    ~CharacterCraftingCache();
+    CharacterCraftingCache( CharacterCraftingCache && ) noexcept;
+    CharacterCraftingCache &operator=( CharacterCraftingCache && ) noexcept;
+    CharacterCraftingCache( const CharacterCraftingCache & ) = delete;
+    CharacterCraftingCache &operator=( const CharacterCraftingCache & ) = delete;
+
     bool valid = false;
     time_point time;
     int moves = 0;

@@ -32,6 +32,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 namespace cata_mp
 {
@@ -46,7 +47,7 @@ void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
     ccb::domains::character::store_carried_items( actor,  appearance );
     appearance.member( "mutations" );
     appearance.start_array();
-    for( const trait_and_var &mutation : actor.get_mutations_variants() ) {
+    for( const trait_and_var &mutation : ccb::domains::character::get_mutations_variants( actor ) ) {
         appearance.start_object();
         appearance.member( "id", mutation.trait.str() );
         appearance.member( "variant", mutation.variant );
@@ -211,7 +212,7 @@ void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, p
     }
     applied = true;
     if( !created ) {
-        actor->notify_gender_change( previous_gender );
+        ccb::domains::character::notify_gender_change( *actor,  previous_gender );
     }
 }
 
@@ -240,7 +241,7 @@ void write_npc_view( JsonOut &out, const npc &actor, const Character &viewer,
     ccb::domains::character::store_carried_items( actor,  appearance );
     appearance.member( "mutations" );
     appearance.start_array();
-    for( const trait_and_var &mutation : actor.get_mutations_variants() ) {
+    for( const trait_and_var &mutation : ccb::domains::character::get_mutations_variants( actor ) ) {
         appearance.start_object();
         appearance.member( "id", mutation.trait.str() );
         appearance.member( "variant", mutation.variant );
@@ -470,7 +471,7 @@ void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_
     }
     applied = true;
     if( !created ) {
-        actor->notify_gender_change( previous_gender );
+        ccb::domains::character::notify_gender_change( *actor,  previous_gender );
     }
 }
 
@@ -489,8 +490,8 @@ void write_mission_view( JsonOut &out, const Character &who )
         }
     };
     collect( who.get_active_missions() );
-    collect( who.get_completed_missions() );
-    collect( who.get_failed_missions() );
+    collect( ccb::domains::character::get_completed_missions( who ) );
+    collect( ccb::domains::character::get_failed_missions( who ) );
     if( world != nullptr && world->missions() != nullptr ) {
         for( const mission *live : world->missions()->get_all_active() ) {
             if( live != nullptr && live->get_assigned_player_id() == who.getID() ) {

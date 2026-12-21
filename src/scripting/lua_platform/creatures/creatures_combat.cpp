@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
 #include "domains/systems/rng.h"
+#include "domains/character/char_combat_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -287,7 +288,7 @@ sol::table choose_character_technique(
         return make_game_error_result( state, *target.error );
     }
     const auto [technique, attack_vector, contact_area] =
-        attacker->pick_technique(
+        ccb::domains::character::pick_technique( *attacker, 
             *target.value, attacker->used_weapon(), options.critical,
             options.dodge_counter, options.block_counter, options.blacklist );
 

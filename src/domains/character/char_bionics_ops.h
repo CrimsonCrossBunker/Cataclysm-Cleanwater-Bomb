@@ -5,6 +5,7 @@
 // Domain service declarations for Character bionics operations.
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -111,6 +112,22 @@ units::mass bionics_weight( const Character &char_self );
 void burn_energy_arms( Character &char_self, int mod );
 void burn_energy_legs( Character &char_self, int mod );
 void burn_energy_all( Character &char_self, int mod );
+bionic_uid get_weapon_bionic_uid( const Character &char_self );
+void process_bionic( Character &char_self, bionic &bio );
+ret_val<void> can_deactivate_bionic( const Character &char_self, bionic &bio, bool eff_only = false );
+bool install_bionics( Character &char_self, const itype &type, Character &installer,
+                      bool autodoc = false, int skill_level = -1 );
+bool install_bionics( Character &char_self, const itype &type, Character &installer,
+                      bool autodoc, int skill_level, const std::optional<item> &source_item );
+void perform_install( Character &char_self, const bionic_id &bid, bionic_uid upbio_uid,
+                      int difficulty, int success, int pl_skill,
+                      const std::string &installer_name, const std::vector<trait_id> &trait_to_rem,
+                      const tripoint_bub_ms &patient_pos );
+void perform_install( Character &char_self, const bionic_id &bid, bionic_uid upbio_uid,
+                      int difficulty, int success, int pl_skill,
+                      const std::string &installer_name, const std::vector<trait_id> &trait_to_rem,
+                      const tripoint_bub_ms &patient_pos, const std::optional<item> &source_item );
+bool has_max_power( const Character &char_self );
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_BIONICS_OPS_H

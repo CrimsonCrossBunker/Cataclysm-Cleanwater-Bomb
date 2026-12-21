@@ -100,6 +100,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_crafting_ops.h"
 
 namespace
 {
@@ -252,7 +253,7 @@ std::optional<int> salvage_actor::use_with_choices( Character *p, item &cutter, 
         return std::nullopt;
     }
     if( !choices.salvage_batch.empty() ) {
-        if( p->mind().activity || !p->has_morale_to_craft() ||
+        if( p->mind().activity || !ccb::domains::character::has_morale_to_craft( *p ) ||
             choices.salvage_batch.size() > here->i_at( p->pos_bub() ).size() ) {
             return std::nullopt;
         }

@@ -338,7 +338,7 @@ std::string peek_related_recipe( const recipe *current, const recipe_subset &ava
     // use this item
     const itype_id tid = tmp.typeId();
     const std::set<const recipe *> &known_recipes =
-        crafter.get_learned_recipes().of_component( tid );
+        ccb::domains::character::get_learned_recipes( crafter ).of_component( tid );
     for( const recipe * const &b : known_recipes ) {
         if( available.contains( b ) ) {
             related_results.emplace_back( b->result(), b->result_name( /*decorated=*/true, crafter.world() ) );

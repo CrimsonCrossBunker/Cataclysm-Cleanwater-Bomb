@@ -107,7 +107,7 @@ double learned_mounted_damage_fraction( const Character &character, const item &
 
 void practice_mounted_melee( Character &character, const item &weapon )
 {
-    if( !character.is_mounted() || character.get_steed_type() != steed_type::ANIMAL ) {
+    if( !character.is_mounted() || ccb::domains::character::get_steed_type( character ) != steed_type::ANIMAL ) {
         return;
     }
 

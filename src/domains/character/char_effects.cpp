@@ -158,11 +158,11 @@ static void apply_character_bounded_effect_mods( Character &ch, effect &it,
         }
     };
 
-    apply_stat( "H_MOD", ch.get_daily_health(), [&]( const int bounded ) {
-        ch.mod_daily_health( bounded, ch.get_daily_health() + bounded );
+    apply_stat( "H_MOD", ccb::domains::character::get_daily_health( ch ), [&]( const int bounded ) {
+        ch.mod_daily_health( bounded, ccb::domains::character::get_daily_health( ch ) + bounded );
     } );
     apply_stat( "HEALTH", ch.get_lifestyle(), [&]( const int b ) {
-        ch.mod_livestyle( b );
+        ccb::domains::character::mod_livestyle( ch,  b );
     } );
     apply_stat( "STIM", ch.get_stim(), [&]( const int b ) {
         ch.mod_stim( b );

@@ -74,6 +74,7 @@
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 namespace
 {
@@ -103,11 +104,11 @@ static const json_character_flag json_flag_CANNOT_GAIN_EFFECTS( "CANNOT_GAIN_EFF
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const skill_id skill_unarmed( "unarmed" );
 
-std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> Character::pick_technique(
+std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> ccb::domains::character::pick_technique( const Character &char_self, 
     Creature const &t, const item_location &weap, bool crit,
-    bool dodge_counter, bool block_counter, const std::vector<matec_id> &blacklist ) const
+    bool dodge_counter, bool block_counter, const std::vector<matec_id> &blacklist )
 {
-    const std::vector<matec_id> all = progression_.martial_arts_data->get_all_techniques( weap, *this );
+    const std::vector<matec_id> all = char_self.progression().martial_arts_data->get_all_techniques( weap, char_self );
 
     std::vector<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>> possible;
 
@@ -125,7 +126,7 @@ std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> Character::pick_tech
             continue;
         }
 
-        auto tec = ccb::domains::character::evaluate_technique( *this,  tec_id, t, weap, crit,
+        auto tec = ccb::domains::character::evaluate_technique( char_self,  tec_id, t, weap, crit,
                                        dodge_counter, block_counter );
         if( tec ) {
             possible.push_back( tec.value() );
@@ -215,43 +216,43 @@ std::vector<matec_id> ccb::domains::character::active_techniques( const Characte
     return available;
 }
 
-ret_val<void> Character::active_technique_availability( const matec_id &technique ) const
+ret_val<void> ccb::domains::character::active_technique_availability( const Character &char_self,  const matec_id &technique )
 {
-    const std::vector<matec_id> known = ccb::domains::character::active_techniques( *this,  true );
+    const std::vector<matec_id> known = ccb::domains::character::active_techniques( char_self,  true );
     if( std::find( known.begin(), known.end(), technique ) == known.end() ) {
         return ret_val<void>::make_failure( _( "Technique not available with this style and weapon." ) );
     }
-    if( has_flag( json_flag_CANNOT_ATTACK ) ||
-        ( is_mounted() && body_state_.mounted_creature &&
-          body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
+    if( char_self.has_flag( json_flag_CANNOT_ATTACK ) ||
+        ( char_self.is_mounted() && char_self.body_state().mounted_creature &&
+          char_self.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
         return ret_val<void>::make_failure( _( "You cannot attack right now." ) );
     }
-    const time_point now = calendar::now( world() );
-    time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining(
+    const time_point now = calendar::now( char_self.world() );
+    time_duration remaining = char_self.progression().martial_arts_data->technique_cooldown_remaining(
                                   technique, now );
     if( technique == tec_mounted_charge || technique == tec_wild_charge ) {
-        remaining = std::max( remaining, progression_.martial_arts_data->technique_cooldown_remaining(
+        remaining = std::max( remaining, char_self.progression().martial_arts_data->technique_cooldown_remaining(
                                   technique == tec_mounted_charge ? tec_wild_charge : tec_mounted_charge,
                                   now ) );
-        if( !is_mounted() || !body_state_.mounted_creature ||
-            body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+        if( !char_self.is_mounted() || !char_self.body_state().mounted_creature ||
+            char_self.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             return ret_val<void>::make_failure( _( "Requires an animal mount." ) );
         }
-        if( body_state_.mounted_creature->get_load_weight() >
-            body_state_.mounted_creature->weight_capacity() ) {
+        if( ccb::domains::creatures::get_load_weight( *char_self.body_state().mounted_creature ) >
+            char_self.body_state().mounted_creature->weight_capacity() ) {
             return ret_val<void>::make_failure( _( "The mount is overloaded." ) );
         }
-        if( technique == tec_wild_charge && !is_running() ) {
+        if( technique == tec_wild_charge && !char_self.is_running() ) {
             return ret_val<void>::make_failure( _( "The mount must be trotting to charge." ) );
         }
     }
     if( remaining > 0_turns ) {
-        return ret_val<void>::make_failure( _( "Cooldown: %s" ), to_string( world(), remaining ) );
+        return ret_val<void>::make_failure( _( "Cooldown: %s" ), to_string( char_self.world(), remaining ) );
     }
-    if( !technique->is_valid_character( *this ) ) {
+    if( !technique->is_valid_character( char_self ) ) {
         return ret_val<void>::make_failure( _( "Technique requirements are not met." ) );
     }
-    if( !technique->activation_allowed( *this, "menu" ) ) {
+    if( !technique->activation_allowed( char_self, "menu" ) ) {
         return ret_val<void>::make_failure( _( "Activation conditions are not met." ) );
     }
     return ret_val<void>::make_success();
@@ -581,7 +582,7 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  Creat
         char_self.pos_bub().z() != target.pos_bub().z() ) {
         return false;
     }
-    if( !char_self.active_technique_availability( technique ).success() ||
+    if( !ccb::domains::character::active_technique_availability( char_self,  technique ).success() ||
         !technique->activation_allowed( char_self, "start" ) ) {
         return false;
     }

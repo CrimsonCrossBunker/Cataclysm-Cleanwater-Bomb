@@ -158,6 +158,31 @@ float activity_level( const Character &char_self );
 float instantaneous_activity_level( const Character &char_self );
 std::string activity_level_str( const Character &char_self, float level );
 void reset_bonuses_preserving_hardcoded( Character &char_self );
+std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> pick_technique(
+    const Character &char_self, Creature const &t, const item_location &weap, bool crit,
+    bool dodge_counter, bool block_counter, const std::vector<matec_id> &blacklist = {} );
+ret_val<void> active_technique_availability( const Character &char_self,
+        const matec_id &technique );
+void perform_technique( Character &char_self, const ma_technique &technique, Creature &t,
+                        damage_instance &di, int &move_cost, item_location &cur_weapon );
+bool can_melee( const Character &char_self );
+int mabuff_armor_bonus( const Character &char_self, const damage_type_id &type );
+bool has_mabuff( const Character &char_self, const mabuff_id &buff_id );
+float mabuff_tohit_bonus( const Character &char_self );
+float mabuff_critical_hit_chance_bonus( const Character &char_self );
+float mabuff_dodge_bonus( const Character &char_self );
+int mabuff_block_effectiveness_bonus( const Character &char_self );
+int mabuff_block_bonus( const Character &char_self );
+int mabuff_speed_bonus( const Character &char_self );
+int mabuff_arpen_bonus( const Character &char_self, const damage_type_id &type );
+float mabuff_damage_mult( const Character &char_self, const damage_type_id &type );
+int mabuff_damage_bonus( const Character &char_self, const damage_type_id &type );
+int mabuff_attack_cost_penalty( const Character &char_self );
+float mabuff_attack_cost_mult( const Character &char_self );
+bool has_mabuff_flag( const Character &char_self, const json_character_flag &flag );
+int count_mabuff_flag( const Character &char_self, const json_character_flag &flag );
+bool is_melee_bash_damage_cap_bonus( const Character &char_self );
+int get_dodges_left( const Character &char_self );
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_COMBAT_OPS_H

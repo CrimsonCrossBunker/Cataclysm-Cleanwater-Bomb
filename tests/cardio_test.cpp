@@ -18,6 +18,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 // Cardio Fitness
 // --------------
@@ -169,7 +170,7 @@ TEST_CASE( "base_cardio", "[cardio][base]" )
     REQUIRE( ccb::domains::character::get_cardiofit( they ) == 1000 );
     // Ensure that the character has the correct leg configuration
     ccb::domains::character::recalc_limb_energy_usage( they );
-    REQUIRE( they.get_working_leg_count() == 2 );
+    REQUIRE( ccb::domains::character::get_working_leg_count( they ) == 2 );
     REQUIRE( ccb::domains::character::get_legs_power_use( they ) == 0 );
     REQUIRE( ccb::domains::character::get_legs_stam_mult( they ) == 1 );
 
@@ -211,7 +212,7 @@ TEST_CASE( "cardio_is_and_is_not_affected_by_certain_traits", "[cardio][traits]"
     REQUIRE( ccb::domains::character::get_cardiofit( they ) == 1000 );
     // Ensure that the character has the correct leg configuration
     ccb::domains::character::recalc_limb_energy_usage( they );
-    REQUIRE( they.get_working_leg_count() == 2 );
+    REQUIRE( ccb::domains::character::get_working_leg_count( they ) == 2 );
     REQUIRE( ccb::domains::character::get_legs_power_use( they ) == 0 );
     REQUIRE( ccb::domains::character::get_legs_stam_mult( they ) == 1 );
 
@@ -298,11 +299,11 @@ TEST_CASE( "cardio_is_not_affected_by_character_height", "[cardio][height]" )
     REQUIRE( they.body_state().size_class == creature_size::medium );
 
     SECTION( "No difference in cardio between heights" ) {
-        they.set_base_height( Character::default_height( they.body_state().size_class ) );
+        ccb::domains::character::set_base_height( they,  ccb::domains::character::default_height( they.body_state().size_class ) );
         CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
-        they.set_base_height( Character::max_height( they.body_state().size_class ) );
+        ccb::domains::character::set_base_height( they,  Character::max_height( they.body_state().size_class ) );
         CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
-        they.set_base_height( Character::min_height( they.body_state().size_class ) );
+        ccb::domains::character::set_base_height( they,  ccb::domains::character::min_height( they.body_state().size_class ) );
         CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
     }
 }
@@ -319,11 +320,11 @@ TEST_CASE( "cardio_is_affected_by_character_health", "[cardio][health]" )
     clear_avatar();
 
     SECTION( "Hidden health stat adds directly to cardio fitness" ) {
-        they.set_lifestyle( 0 );
+        ccb::domains::character::set_lifestyle( they,  0 );
         CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
-        they.set_lifestyle( 200 );
+        ccb::domains::character::set_lifestyle( they,  200 );
         CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 1.20f ) );
-        they.set_lifestyle( -200 );
+        ccb::domains::character::set_lifestyle( they,  -200 );
         CHECK( ccb::domains::character::get_cardiofit( they ) == static_cast<int>( base_cardio * 0.60f ) );
     }
 }

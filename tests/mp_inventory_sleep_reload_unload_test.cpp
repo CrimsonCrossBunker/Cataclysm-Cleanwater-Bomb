@@ -1,4 +1,5 @@
 #include "mp_inventory_test_helpers.h"
+#include "domains/character/char_inventory_ops.h"
 
 using namespace mp_inventory_test;
 
@@ -28,7 +29,7 @@ TEST_CASE( "owned_sleep_validates_the_site_and_alarm_and_restores_the_attempt",
     CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( who.has_effect( alarm ) );
     who.set_wielded_item( item( itype_id( "wristwatch" ) ) );
-    REQUIRE( who.has_alarm_clock() );
+    REQUIRE( ccb::domains::character::has_alarm_clock( who ) );
     const auto origin = choice.origin;
     choice.origin += tripoint::east;
     start();
@@ -123,7 +124,7 @@ TEST_CASE( "owned_wait_uses_the_operators_conditions_and_preserves_interruptions
         fixture.run( who, fixture.request( who, "step" ) );
     };
     SECTION( "the host resolves the selected time of day and validates watch options" ) {
-        REQUIRE_FALSE( who.has_watch() );
+        REQUIRE_FALSE( ccb::domains::character::has_watch( who ) );
         start();
         CHECK_FALSE( who.mind().activity );
         const restore_on_out_of_scope restore_turn( calendar::turn );

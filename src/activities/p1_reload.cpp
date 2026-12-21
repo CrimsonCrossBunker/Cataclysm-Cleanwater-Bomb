@@ -137,7 +137,7 @@ bool reload_activity_actor::prepare_owned_turn( Character &who )
     }
     destination.first.on_contents_changed();
     destination.second->on_contents_changed();
-    who.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( who );
     return true;
 }
 

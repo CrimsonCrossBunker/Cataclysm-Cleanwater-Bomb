@@ -238,21 +238,21 @@ bool Character::can_make( const recipe *r, int batch_size ) const
                this, crafting_inv, r->get_component_filter(), batch_size );
 }
 
-bool Character::can_start_craft( const recipe *rec, recipe_filter_flags flags,
-                                 int batch_size ) const
+bool ccb::domains::character::can_start_craft( const Character &char_self,  const recipe *rec, recipe_filter_flags flags,
+                                 int batch_size )
 {
     if( !rec ) {
         return false;
     }
 
-    if( !rec->character_has_required_proficiencies( *this ) ||
-        !rec->character_meets_requirements( *this ) ) {
+    if( !rec->character_has_required_proficiencies( char_self ) ||
+        !rec->character_meets_requirements( char_self ) ) {
         return false;
     }
 
-    const temp_crafting_inventory &inv = crafting_inventory();
+    const temp_crafting_inventory &inv = char_self.crafting_inventory();
     return rec->deduped_requirements().can_make_with_inventory(
-               this, inv, rec->get_component_filter( flags ), batch_size, craft_flags::start_only );
+               &char_self, inv, rec->get_component_filter( flags ), batch_size, craft_flags::start_only );
 }
 
 const temp_crafting_inventory &Character::crafting_inventory( bool clear_path ) const
@@ -378,16 +378,16 @@ book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Cha
     return result;
 }
 
-void Character::make_craft( const recipe_id &id_to_make, int batch_size,
+void ccb::domains::character::make_craft( Character &char_self,  const recipe_id &id_to_make, int batch_size,
                             const std::optional<tripoint_bub_ms> &loc )
 {
-    ccb::domains::character::make_craft_with_command( *this,  id_to_make, batch_size, false, loc );
+    ccb::domains::character::make_craft_with_command( char_self,  id_to_make, batch_size, false, loc );
 }
 
-void Character::make_all_craft( const recipe_id &id_to_make, int batch_size,
+void ccb::domains::character::make_all_craft( Character &char_self,  const recipe_id &id_to_make, int batch_size,
                                 const std::optional<tripoint_bub_ms> &loc )
 {
-    ccb::domains::character::make_craft_with_command( *this,  id_to_make, batch_size, true, loc );
+    ccb::domains::character::make_craft_with_command( char_self,  id_to_make, batch_size, true, loc );
 }
 
 void ccb::domains::character::make_craft_with_command( Character &char_self,  const recipe_id &id_to_make, int batch_size, bool is_long,

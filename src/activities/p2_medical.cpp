@@ -32,6 +32,7 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_health_ops.h"
 
 namespace
 {
@@ -479,7 +480,7 @@ void fix_wound_activity_actor::finish( player_activity &act, Character &who )
 
     for( const wound_type_id &id : fix.wounds_added ) {
         if( bodypart::is_thermal_wound( id ) ) {
-            who.apply_wound( part_id, id );
+            ccb::domains::character::apply_wound( who,  part_id, id );
             bp = find_limb();
             if( bp == nullptr ) {
                 return;

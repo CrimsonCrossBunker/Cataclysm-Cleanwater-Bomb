@@ -170,9 +170,9 @@ int Character::sight_range( float light_level ) const
     return clamp( range, 1, body_state_.sight_max );
 }
 
-int Character::unimpaired_range() const
+int ccb::domains::character::unimpaired_range( const Character &char_self )
 {
-    return std::min( body_state_.sight_max, MAX_VIEW_DISTANCE );
+    return std::min( char_self.body_state().sight_max, MAX_VIEW_DISTANCE );
 }
 
 bool ccb::domains::character::overmap_los( const Character &char_self,  const tripoint_abs_omt &omt, int sight_points )
@@ -497,17 +497,17 @@ bool ccb::domains::character::has_nv_goggles( Character &char_self )
 }
 
 
-bool Character::is_invisible() const
+bool ccb::domains::character::is_invisible( const Character &char_self )
 {
-    return has_flag( json_flag_INVISIBLE ) ||
-           ccb::domains::character::is_wearing_active_optcloak( *this ) ||
-           has_trait( trait_DEBUG_CLOAK );
+    return char_self.has_flag( json_flag_INVISIBLE ) ||
+           ccb::domains::character::is_wearing_active_optcloak( char_self ) ||
+           char_self.has_trait( trait_DEBUG_CLOAK );
 }
 
 int ccb::domains::character::visibility( const Character &char_self,  bool, int )
 {
     // 0-100 %
-    if( char_self.is_invisible() ) {
+    if( ccb::domains::character::is_invisible( char_self ) ) {
         return 0;
     }
     // TODO:

@@ -254,7 +254,7 @@ TEST_CASE( "step_recipe_deduped_requirements_craftable", "[recipe][steps]" )
     guy.i_add( item( itype_knife_hunting ) );
     guy.invalidate_crafting_inventory();
 
-    CHECK( guy.can_start_craft( &r, recipe_filter_flags::none, 1 ) );
+    CHECK( ccb::domains::character::can_start_craft( guy,  &r, recipe_filter_flags::none, 1 ) );
 }
 
 TEST_CASE( "step_recipe_get_proficiencies", "[recipe][steps]" )
@@ -297,7 +297,7 @@ TEST_CASE( "step_recipe_can_start_craft_requires_all_step_tools", "[recipe][step
     guy.i_add( item( itype_2x4 ) );
     guy.invalidate_crafting_inventory();
 
-    CHECK_FALSE( guy.can_start_craft( &r, recipe_filter_flags::none, 1 ) );
+    CHECK_FALSE( ccb::domains::character::can_start_craft( guy,  &r, recipe_filter_flags::none, 1 ) );
 }
 
 // ---- Proficiency time math ----
@@ -355,7 +355,7 @@ TEST_CASE( "step_recipe_partial_proficiency_sigmoid_mitigation", "[recipe][steps
     const int64_t no_malus = r.time_to_craft_moves( guy, {} );
 
     // Train to ~75%, well past the sigmoid midpoint
-    guy.lose_proficiency( proficiency_prof_test_step_a, true );
+    ccb::domains::character::lose_proficiency( guy,  proficiency_prof_test_step_a, true );
     const time_duration three_quarter = proficiency_prof_test_step_a->time_to_learn() * 3 / 4;
     guy.practice_proficiency( proficiency_prof_test_step_a, three_quarter );
     REQUIRE( !guy.has_proficiency( proficiency_prof_test_step_a ) );
@@ -789,7 +789,7 @@ static void setup_step_craft( const recipe_id &rid )
 
     set_time( calendar::turn_zero + 12_hours );
     guy.remove_weapon();
-    guy.make_craft( rid, 1 );
+    ccb::domains::character::make_craft( guy,  rid, 1 );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 }
@@ -895,7 +895,7 @@ static void setup_step_craft_no_profs( const recipe_id &rid )
     // Strip all step proficiencies (setup_step_craft grants them)
     for( const recipe_proficiency &p : r.get_proficiencies() ) {
         if( !p.required ) {
-            guy.lose_proficiency( p.id, true );
+            ccb::domains::character::lose_proficiency( guy,  p.id, true );
         }
     }
 
@@ -911,7 +911,7 @@ static void setup_step_craft_no_profs( const recipe_id &rid )
     }
     guy.invalidate_crafting_inventory();
     ccb::domains::character::set_focus( guy,  100 );
-    guy.make_craft( rid, 1 );
+    ccb::domains::character::make_craft( guy,  rid, 1 );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 }
@@ -999,7 +999,7 @@ TEST_CASE( "step_budget_moves_direct", "[recipe][steps]" )
     }
 
     SECTION( "prof_A missing, batch 1" ) {
-        guy.lose_proficiency( proficiency_prof_test_step_a, true );
+        ccb::domains::character::lose_proficiency( guy,  proficiency_prof_test_step_a, true );
         // Step 0 has prof_A with 2x malus -> doubled
         CHECK( r.step_budget_moves( guy, 0, 1, {} ) == Approx( 120000.0 ) );
         // Other steps unaffected
@@ -1848,7 +1848,7 @@ TEST_CASE( "step_recipe_required_prof_no_crash_in_learning", "[recipe][steps][cr
     set_time( calendar::turn_zero + 12_hours );
     guy.remove_weapon();
     ccb::domains::character::set_focus( guy,  100 );
-    guy.make_craft( recipe_cudgel_test_steps_required_prof, 1 );
+    ccb::domains::character::make_craft( guy,  recipe_cudgel_test_steps_required_prof, 1 );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
@@ -2203,7 +2203,7 @@ static void setup_step_craft_with_tool( const recipe_id &rid, const itype_id &cu
     set_time( calendar::turn_zero + 12_hours );
     guy.remove_weapon();
     ccb::domains::character::set_focus( guy,  100 );
-    guy.make_craft( rid, 1 );
+    ccb::domains::character::make_craft( guy,  rid, 1 );
     REQUIRE( guy.mind().activity );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 }

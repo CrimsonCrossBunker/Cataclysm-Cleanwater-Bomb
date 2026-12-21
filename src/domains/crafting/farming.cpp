@@ -44,6 +44,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/character/char_health_ops.h"
 
 maple_tree_items inspect_maple_tree( map &here, const tripoint_abs_ms &position )
 {
@@ -407,7 +408,7 @@ bool drink_flower_nectar( Character &who, map &here, const tripoint_abs_ms &orig
         return false;
     }
     if( ccb::sim::random::chance( who.world(), 20 ) ) {
-        who.add_addiction( addiction_id( "opiate" ), 1 );
+        ccb::domains::character::add_addiction( who,  addiction_id( "opiate" ), 1 );
     }
     return lifetime && context && who.pos_abs() == origin &&
            who.mind().activity.identity_generation() == generation;

@@ -98,12 +98,12 @@ void process_single_npc_turn( ccb::sim::WorldRuntime &wr, map &m, npc &guy, bool
             guy.mind().activity.id() == ACT_MIGRATION_CANCEL ) &&
            guy.get_moves() > 0 && turns < 10 ) {
         const int moves = guy.get_moves();
-        const bool has_destination = guy.has_destination_activity();
+        const bool has_destination = ccb::domains::character::has_destination_activity( guy );
         guy.move();
         if( moves == guy.get_moves() ) {
             // Count every time we exit npc::move() without spending any moves.
             real_count++;
-            if( has_destination == guy.has_destination_activity() || real_count > count_limit ) {
+            if( has_destination == ccb::domains::character::has_destination_activity( guy ) || real_count > count_limit ) {
                 turns++;
             }
         }

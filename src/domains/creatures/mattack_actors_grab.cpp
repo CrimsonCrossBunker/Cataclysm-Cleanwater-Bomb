@@ -59,6 +59,7 @@
 #include "domains/map/map_world_ops.h"
 
 #include "domains/creatures/mattack_actors_internal.h"
+#include "domains/creatures/monster_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_grabbed( "grabbed" );
@@ -473,7 +474,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
 
     if( grab_data.grab_effect != ccb::internal::mattack_actors_split::effect_null_id() ) {
         if( foe ) {
-            z.add_grab( bp_id.id() );
+            ccb::domains::creatures::add_grab( z,  bp_id.id() );
             add_msg_debug( debugmode::DF_MATTACK, "Added grabbing on %s", bp_id->name );
             target->add_effect( grab_data.grab_effect, 1_days, bp_id, true, eff_grab_strength );
         } else {

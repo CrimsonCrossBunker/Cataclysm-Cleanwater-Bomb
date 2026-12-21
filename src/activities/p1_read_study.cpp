@@ -325,7 +325,7 @@ bool apply_learner_book_skill_and_proficiencies(
 
     for( const book_proficiency_bonus &bonus : islotbook->proficiencies ) {
         const time_duration cap_time = bonus.id->time_to_learn() * bonus.cap;
-        const time_duration practiced = learner.get_proficiency_practiced_time( bonus.id );
+        const time_duration practiced = ccb::domains::character::get_proficiency_practiced_time( learner,  bonus.id );
         if( practiced >= cap_time ) {
             if( &learner == &you && !learner.has_proficiency( bonus.id ) ) {
                 you.add_msg_if_player( m_info,
@@ -429,7 +429,7 @@ bool read_activity_actor::player_read( Character &you )
         ccb::domains::items::mark_chapter_as_read( *(book),  *learner );
         if( reading_for_skill ) {
             if( learner != &you ) {
-                const time_duration read_time = you.time_to_read( *book, *reader, learner );
+                const time_duration read_time = ccb::domains::character::time_to_read( you,  *book, *reader, learner );
                 penalty = static_cast<double>( moves_total ) / to_moves<int>( read_time );
             }
         } else {
@@ -668,7 +668,7 @@ void read_activity_actor::finish( player_activity &act, Character &who )
                 return;
             }
 
-            time_taken = who.time_to_read( *book, *reader );
+            time_taken = ccb::domains::character::time_to_read( who,  *book, *reader );
             add_msg_debug( debugmode::DF_ACT_READ, "reading time = %s",
                            to_string_writable( time_taken ) );
         }

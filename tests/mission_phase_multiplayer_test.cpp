@@ -108,12 +108,12 @@ TEST_CASE( "offline_mission_failure_runs_the_saved_owner_phase_once_after_return
     get_missions().process_all();
     CHECK( remote.has_morale( morale_feeling_good ) == -10 );
     CHECK( host.has_morale( morale_feeling_good ) == 0 );
-    CHECK( remote.get_failed_missions() == std::vector<mission *> { task } );
-    CHECK( host.get_failed_missions().empty() );
+    CHECK( ccb::domains::character::get_failed_missions( remote ) == std::vector<mission *> { task } );
+    CHECK( ccb::domains::character::get_failed_missions( host ).empty() );
     get_missions().process_all();
     task->fail( remote );
     CHECK( remote.has_morale( morale_feeling_good ) == -10 );
-    CHECK( remote.get_failed_missions().size() == 1 );
+    CHECK( ccb::domains::character::get_failed_missions( remote ).size() == 1 );
     std::ostringstream completed;
     JsonOut completed_out( completed );
     task->serialize( completed_out );
@@ -145,8 +145,8 @@ TEST_CASE( "host_item_filter_does_not_hide_remote_mission_inputs", "[mission][mu
     get_missions().process_all();
     CHECK( remote_task->has_succeeded() );
     CHECK( host_task->in_progress() );
-    CHECK( remote.get_completed_missions() == std::vector<mission *> { remote_task } );
-    CHECK( host.get_completed_missions().empty() );
+    CHECK( ccb::domains::character::get_completed_missions( remote ) == std::vector<mission *> { remote_task } );
+    CHECK( ccb::domains::character::get_completed_missions( host ).empty() );
 }
 
 TEST_CASE( "reentrant_mission_start_does_not_revive_or_reuse_a_finished_task",
@@ -177,7 +177,7 @@ TEST_CASE( "reentrant_mission_start_does_not_revive_or_reuse_a_finished_task",
         ++starts;
         CHECK( who.getID() == remote.getID() );
         if( remove ) {
-            who.remove_active_mission( *task );
+            ccb::domains::character::remove_active_mission( who,  *task );
         } else {
             task->wrap_up( who );
         }
@@ -570,7 +570,7 @@ TEST_CASE( "dead_mission_giver_still_runs_the_surviving_owners_failure_phase",
     CHECK( task->has_failed() );
     CHECK( remote.has_morale( morale_feeling_good ) == -10 );
     CHECK( host.has_morale( morale_feeling_good ) == 0 );
-    CHECK( remote.get_failed_missions() == std::vector<mission *> { task } );
+    CHECK( ccb::domains::character::get_failed_missions( remote ) == std::vector<mission *> { task } );
     task->process();
     CHECK( remote.has_morale( morale_feeling_good ) == -10 );
 }

@@ -11,6 +11,8 @@
 #include "domains/systems/options.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -474,10 +476,10 @@ void monster::make_friendly()
     friendly = ccb::sim::random::range( world(),  5, 30 ) + ccb::sim::random::range( world(),  0, 20 );
 }
 
-void monster::make_ally( const monster &z )
+void ccb::domains::creatures::make_ally( monster &mon,  const monster &z )
 {
-    friendly = z.friendly;
-    faction = z.faction;
+    mon.friendly = z.friendly;
+    mon.faction = z.faction;
 }
 
 void monster::make_pet()
@@ -525,7 +527,7 @@ void monster::add_msg_player_or_npc( const game_message_params &params,
 void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const int dist,
                           bool provocative )
 {
-    if( is_weather_frozen() || !can_hear() || get_effect_int( effect_weather_torpor ) >= 2 ) {
+    if( ccb::domains::creatures::is_weather_frozen( *this ) || !can_hear() || get_effect_int( effect_weather_torpor ) >= 2 ) {
         return;
     }
 
@@ -542,7 +544,7 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
         if( volume < 30 ) {
             return;
         }
-        disturb_hibernation();
+        ccb::domains::creatures::disturb_hibernation( *this );
     }
     // Error is based on volume, louder sound = less error
     if( volume <= 0 ) {

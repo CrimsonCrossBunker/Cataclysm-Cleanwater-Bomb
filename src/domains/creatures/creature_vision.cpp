@@ -170,12 +170,12 @@ static bool creature_sees_through_cover( const Creature &observer, const map &he
 {
     if( !( ch.is_crouching() || ch.has_effect( effect_all_fours ) || ch.is_prone() ||
            pos.z() != ch.posz() ) ) {
-        return !ch.is_invisible();
+        return !ccb::domains::character::is_invisible( ch );
     }
     const int coverage = std::max( ccb::domains::maps::obstacle_coverage( here, pos, critter_pos ),
                                    ccb::domains::maps::ledge_coverage( here, observer, critter_pos ) );
     if( coverage < 30 ) {
-        return !ch.is_invisible();
+        return !ccb::domains::character::is_invisible( ch );
     }
     float size_modifier = 1.0f;
     switch( ch.get_size() ) {
@@ -205,7 +205,7 @@ static bool creature_sees_through_cover( const Creature &observer, const map &he
     }
     if( coverage < profile ) {
         const int vision_modifier = std::max( 30 * ( 1 - coverage / profile ), 1 );
-        return target_range <= vision_modifier && !ch.is_invisible();
+        return target_range <= vision_modifier && !ccb::domains::character::is_invisible( ch );
     }
     return false;
 }
@@ -311,7 +311,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
 
     const Character *ch = critter.as_character();
     const auto visible = []( const Character * c ) {
-        return c == nullptr || !c->is_invisible();
+        return c == nullptr || !ccb::domains::character::is_invisible( *c );
     };
     if( !is_likely_underwater( here ) && critter.is_underwater() &&
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, critter_pos ) ) {

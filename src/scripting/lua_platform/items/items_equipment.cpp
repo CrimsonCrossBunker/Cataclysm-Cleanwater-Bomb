@@ -1,5 +1,7 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -102,7 +104,7 @@ std::optional<game_handle_error> stage_displaced_equipment_item(
         return std::nullopt;
     }
     if( slot == "wielded" ) {
-        if( const ret_val<void> permitted = owner->can_unwield( *candidate );
+        if( const ret_val<void> permitted = ccb::domains::character::can_unwield( *owner,  *candidate );
             !permitted.success() ) {
             return game_handle_error{ "cannot_unwield", permitted.str() };
         }
@@ -237,7 +239,7 @@ std::optional<game_handle_error> validate_equipment_operation(
                    displaced_items, state );
     }
     if( source_descriptor.slot == "wielded" ) {
-        if( const ret_val<void> permitted = actor.can_unwield( requested_item );
+        if( const ret_val<void> permitted = ccb::domains::character::can_unwield( actor,  requested_item );
             !permitted.success() ) {
             return game_handle_error{ "cannot_unwield", permitted.str() };
         }
@@ -586,7 +588,7 @@ sol::table equipment_stow_current_weapon(
     // Match player_weapon_away's action directly; can_stash_weapon is only a
     // response condition and is not a precondition on the native effect.
     const std::optional<bionic *> weapon_bionic =
-        actor->find_bionic_by_uid( actor->get_weapon_bionic_uid() );
+        actor->find_bionic_by_uid( ccb::domains::character::get_weapon_bionic_uid( *actor ) );
     if( weapon_bionic ) {
         value["path"] = "weapon_bionic";
         value["bionic_deactivated"] =

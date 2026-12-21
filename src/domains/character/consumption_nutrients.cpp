@@ -472,11 +472,11 @@ std::pair<int, int> ccb::domains::character::fun_for( const Character &char_self
     return { static_cast< int >( fun ), static_cast< int >( fun_max ) };
 }
 
-time_duration Character::vitamin_rate( const vitamin_id &vit ) const
+time_duration ccb::domains::character::vitamin_rate( const Character &char_self,  const vitamin_id &vit )
 {
     time_duration res = vit.obj().rate();
 
-    for( const auto &m : ccb::domains::character::get_functioning_mutations( *this ) ) {
+    for( const auto &m : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         const mutation_branch &mut = m.obj();
         auto iter = mut.vitamin_rates.find( vit );
         if( iter != mut.vitamin_rates.end() && iter->second != 0_turns ) {
@@ -492,7 +492,7 @@ time_duration Character::vitamin_rate( const vitamin_id &vit ) const
     // Stronger characters metabolize blood alcohol faster, mirroring the
     // strength-based shortening of the legacy drunk duration.
     if( vit == vitamin_bac ) {
-        const float strength_factor = 1.0f + ( get_str_base() - 8 ) * 0.07f;
+        const float strength_factor = 1.0f + ( char_self.get_str_base() - 8 ) * 0.07f;
         if( strength_factor > 0.0f && res > 0_turns ) {
             res = time_duration::from_turns( to_turns<int>( res ) / strength_factor );
         }
@@ -511,14 +511,14 @@ void ccb::domains::character::clear_vitamins( Character &char_self )
     }
 }
 
-std::map<vitamin_id, int> Character::effect_vitamin_mod( const std::map<vitamin_id, int> &vits )
+std::map<vitamin_id, int> ccb::domains::character::effect_vitamin_mod( const Character &char_self,  const std::map<vitamin_id, int> &vits )
 {
     std::vector<std::pair<vitamin_id, float>> mods;
     // Yuck!
     // Construct mods, for easy iteration over to modify vitamins
-    for( const std::pair<const efftype_id, std::map<bodypart_id, effect>> &elem : *effects ) {
+    for( const std::pair<const efftype_id, std::map<bodypart_id, effect>> &elem : char_self.get_effects_map() ) {
         for( const std::pair<const bodypart_id, effect> &veffect : elem.second ) {
-            const bool reduced = resists_effect( veffect.second );
+            const bool reduced = char_self.resists_effect( veffect.second );
             for( const vitamin_applied_effect &rate_mod : veffect.second.vit_effects( reduced ) ) {
                 if( !rate_mod.absorb_mult ) {
                     continue;
@@ -609,39 +609,39 @@ int Character::vitamin_get( const vitamin_id &vit ) const
     return v != metabolism_.vitamin_levels.end() ? v->second : 0;
 }
 
-int Character::get_daily_vitamin( const vitamin_id &vit, bool actual ) const
+int ccb::domains::character::get_daily_vitamin( const Character &char_self,  const vitamin_id &vit, bool actual )
 {
-    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+    if( options_manager::get_option<bool>( char_self.world() != nullptr ? char_self.world()->options() : nullptr,
                                            "NO_VITAMINS" ) &&
         vit->type() == vitamin_type::VITAMIN ) {
         return 0;
     }
 
-    const auto &v = metabolism_.daily_vitamins.find( vit );
+    const auto &v = char_self.metabolism().daily_vitamins.find( vit );
     // we didn't find it
-    if( v == metabolism_.daily_vitamins.end() ) {
+    if( v == char_self.metabolism().daily_vitamins.end() ) {
         return 0;
     }
     // if we should get the guess or the real value
     return actual ? v->second.second : v->second.first;
 }
 
-void Character::reset_daily_vitamin( const vitamin_id &vit )
+void ccb::domains::character::reset_daily_vitamin( Character &char_self,  const vitamin_id &vit )
 {
-    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+    if( options_manager::get_option<bool>( char_self.world() != nullptr ? char_self.world()->options() : nullptr,
                                            "NO_VITAMINS" ) &&
         vit->type() == vitamin_type::VITAMIN ) {
         return;
     }
 
-    metabolism_.daily_vitamins[vit] = { 0, 0 };
+    char_self.metabolism().daily_vitamins[vit] = { 0, 0 };
 }
 
-void Character::vitamin_set( const vitamin_id &vit, int qty )
+void ccb::domains::character::vitamin_set( Character &char_self,  const vitamin_id &vit, int qty )
 {
-    auto v = metabolism_.vitamin_levels.find( vit );
-    if( v == metabolism_.vitamin_levels.end() ) {
-        v = metabolism_.vitamin_levels.emplace( vit, 0 ).first;
+    auto v = char_self.metabolism().vitamin_levels.find( vit );
+    if( v == char_self.metabolism().vitamin_levels.end() ) {
+        v = char_self.metabolism().vitamin_levels.emplace( vit, 0 ).first;
     }
-    vitamin_mod( vit, qty - v->second );
+    char_self.vitamin_mod( vit, qty - v->second );
 }

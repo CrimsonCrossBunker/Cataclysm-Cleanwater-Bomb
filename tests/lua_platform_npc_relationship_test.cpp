@@ -56,6 +56,7 @@
 #include "player_helpers.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"
+#include "domains/character/char_progression_social_ops.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const faction_id faction_hells_raiders( "hells_raiders" );
@@ -180,7 +181,7 @@ TEST_CASE( "lua_migrated_social_conditions_match_native_talker_slots",
         return result["value"].get<bool>();
     };
     alpha.add_proficiency( proficiency_prof_carving, true );
-    beta.lose_proficiency( proficiency_prof_carving );
+    ccb::domains::character::lose_proficiency( beta,  proficiency_prof_carving );
     CHECK_FALSE( npc_proficiency_condition( context ) );
     CHECK( platform_knows_proficiency( alpha_handle ) );
     CHECK_FALSE( platform_knows_proficiency( beta_handle ) );
@@ -194,7 +195,7 @@ TEST_CASE( "lua_migrated_social_conditions_match_native_talker_slots",
     const sol::table unknown_proficiency_result = unknown_proficiency_call;
     REQUIRE( unknown_proficiency_result["ok"].get<bool>() );
     CHECK_FALSE( unknown_proficiency_result["value"].get<bool>() );
-    alpha.lose_proficiency( proficiency_prof_carving );
+    ccb::domains::character::lose_proficiency( alpha,  proficiency_prof_carving );
     beta.add_proficiency( proficiency_prof_carving, true );
     CHECK( npc_proficiency_condition( context ) );
     CHECK_FALSE( platform_knows_proficiency( alpha_handle ) );

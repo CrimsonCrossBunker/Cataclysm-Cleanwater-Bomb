@@ -239,7 +239,7 @@ void view_recipe_crafting_menu( const item &it )
                 const auto [crafter, rec] = select_crafter_and_crafting_recipe( batch_size, id, &you );
                 ( void )crafter;
                 if( rec != nullptr && crafting_allowed( you, *rec ) ) {
-                    you.make_craft( rec->ident(), std::max( 1, batch_size ), std::nullopt );
+                    ccb::domains::character::make_craft( you,  rec->ident(), std::max( 1, batch_size ), std::nullopt );
                 }
             } else {
                 ccb::domains::character::craft( you, std::nullopt, id );

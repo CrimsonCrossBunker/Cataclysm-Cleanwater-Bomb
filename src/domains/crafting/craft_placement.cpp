@@ -146,7 +146,7 @@ bool can_place_selected_craft( const Character &who, const item &craft,
         case craft_placement::wield:
             return ccb::domains::character::has_two_arms_lifting( who ) && who.can_wield( craft ).success() &&
                    ( !who.has_wield_conflicts( craft ) ||
-                     who.can_unwield( *who.get_wielded_item() ).success() );
+                     ccb::domains::character::can_unwield( who,  *who.get_wielded_item() ).success() );
         case craft_placement::work_on_ground:
         case craft_placement::drop:
             return can_place_craft( who, craft, who.pos_bub(), true );
@@ -278,7 +278,7 @@ item_location place_craft_or_disassembly(
             const std::string prompt_text = string_format( pgettext( "in progress craft",
                 "What to do with the %s?" ),
                 craft.display_name() );
-            const bool can_wield_craft = ch.can_unwield( *ch.get_wielded_item() ).success();
+            const bool can_wield_craft = ccb::domains::character::can_unwield( ch,  *ch.get_wielded_item() ).success();
             const std::string wield_label = string_format(
                                                 _( "Dispose of your wielded %s and start working." ),
                                                 ch.get_wielded_item()->tname() );

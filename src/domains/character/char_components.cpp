@@ -115,6 +115,12 @@ noexcept( map_is_noexcept ) = default;
 CharacterInventoryAndWorn &CharacterInventoryAndWorn::operator=(
     CharacterInventoryAndWorn && ) noexcept( list_is_noexcept ) = default;
 
+CharacterCraftingCache::CharacterCraftingCache() = default;
+CharacterCraftingCache::~CharacterCraftingCache() = default;
+CharacterCraftingCache::CharacterCraftingCache( CharacterCraftingCache && ) noexcept = default;
+CharacterCraftingCache &CharacterCraftingCache::operator=(
+    CharacterCraftingCache && ) noexcept = default;
+
 CharacterProgression::CharacterProgression() = default;
 CharacterProgression::~CharacterProgression() = default;
 CharacterProgression::CharacterProgression( CharacterProgression && )
@@ -246,13 +252,13 @@ std::vector<trait_id> ccb::domains::character::get_functioning_mutations( const 
     return result;
 }
 
-std::vector<trait_and_var> Character::get_mutations_variants( bool include_hidden,
-        bool ignore_enchantments ) const
+std::vector<trait_and_var> ccb::domains::character::get_mutations_variants( const Character &char_self,  bool include_hidden,
+        bool ignore_enchantments )
 {
     std::vector<trait_and_var> result;
-    const auto &test = ignore_enchantments ? body_state_.my_mutations : body_state_.cached_mutations;
+    const auto &test = ignore_enchantments ? char_self.body_state().my_mutations : char_self.body_state().cached_mutations;
     result.reserve( test.size() );
-    for( const std::pair<const trait_id, trait_data> &t : test ) {
+    for( const std::pair<const trait_id, Character::trait_data> &t : test ) {
         if( t.second.corrupted == 0 ) {
             if( include_hidden || t.first.obj().player_display ) {
                 const std::string &variant = t.second.variant != nullptr ? t.second.variant->id : "";

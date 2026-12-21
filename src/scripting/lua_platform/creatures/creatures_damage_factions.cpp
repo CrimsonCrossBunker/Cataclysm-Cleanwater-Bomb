@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "domains/character/char_movement_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -351,7 +352,7 @@ sol::table set_character_movement_mode(
         return make_game_error_result( state, *error );
     }
     const move_mode_id mode( requested_mode.value() );
-    if( !character->can_switch_to( mode ) ) {
+    if( !ccb::domains::character::can_switch_to( *character,  mode ) ) {
         return make_game_error_result(
         state, {
             "unavailable",

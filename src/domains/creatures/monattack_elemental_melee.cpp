@@ -10,6 +10,8 @@
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -383,7 +385,7 @@ void revive_selected_corpse( monster *z, map &here, Character &player_character,
         debugmsg( "Misplaced or failed to revive a zombie corpse" );
         return;
     }
-    zed->make_ally( *z );
+    ccb::domains::creatures::make_ally( *zed,  *z );
     if( player_character.sees( here, *zed ) ) {
         ccb::sim::messages::push( player_character.world(),  m_warning,
                                   _( "A nearby %s rises from the dead!" ), zed->name() );
@@ -501,7 +503,7 @@ void mattack::smash_specific( monster *z, Creature *target )
         return;
     }
     if( z->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-        z->use_mech_power( 5_kJ );
+        ccb::domains::creatures::use_mech_power( *z,  5_kJ );
     }
     z->set_dest( target->pos_abs() );
     smash( z );

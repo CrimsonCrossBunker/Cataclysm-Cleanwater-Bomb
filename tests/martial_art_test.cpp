@@ -165,7 +165,7 @@ TEST_CASE( "martial_art_techniques_do_not_filter_flying_targets", "[martial_arts
     damage_instance damage;
     int move_cost = 100;
     item_location weapon;
-    dude.perform_technique( *technique, target, damage, move_cost, weapon );
+    ccb::domains::character::perform_technique( dude,  *technique, target, damage, move_cost, weapon );
     if( technique->down_dur > 0 ) {
         CHECK_FALSE( target.is_immune_effect( effect_downed ) );
         CHECK( target.has_effect( effect_downed ) );

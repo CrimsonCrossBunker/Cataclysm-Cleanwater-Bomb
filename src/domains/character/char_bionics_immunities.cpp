@@ -80,6 +80,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/character/char_combat_ops.h"
 
 
 static const bionic_id bio_voice( "bio_voice" );
@@ -156,9 +157,9 @@ bool ccb::domains::character::has_power( const Character &char_self )
     return char_self.get_power_level() > 0_kJ;
 }
 
-bool Character::has_max_power() const
+bool ccb::domains::character::has_max_power( const Character &char_self )
 {
-    return get_max_power_level() > 0_kJ;
+    return char_self.get_max_power_level() > 0_kJ;
 }
 
 bool ccb::domains::character::enough_power_for( const Character &char_self,  const bionic_id &bid )
@@ -550,7 +551,7 @@ bool Character::has_flag( const json_character_flag &flag ) const
            ccb::domains::character::has_bionic_with_flag( *this,  flag ) ||
            has_effect_with_flag( flag ) ||
            ccb::domains::character::has_bodypart_with_flag( *this,  flag ) ||
-           has_mabuff_flag( flag );
+           ccb::domains::character::has_mabuff_flag( *this,  flag );
 }
 
 bionic *ccb::domains::character::bionic_by_invlet( Character &char_self,  const int ch )
@@ -575,5 +576,5 @@ int ccb::domains::character::count_flag( const Character &char_self,  const json
            ccb::domains::character::count_bionic_with_flag( char_self,  flag ) +
            char_self.has_effect_with_flag( flag ) +
            ccb::domains::character::count_bodypart_with_flag( char_self,  flag ) +
-           char_self.count_mabuff_flag( flag );
+           ccb::domains::character::count_mabuff_flag( char_self,  flag );
 }

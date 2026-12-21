@@ -97,6 +97,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/creatures/monster_ops.h"
 
 static const efftype_id effect_adrenaline( "adrenaline" );
 static const efftype_id effect_antibiotic( "antibiotic" );
@@ -264,7 +266,7 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
                                                 _( "The %s is covered in tiny spores!" ),
                                                 critter.name() );
                     }
-                    if( !critter.make_fungus() ) {
+                    if( !ccb::domains::creatures::make_fungus( critter ) ) {
                         critter.die( &here, p ); // counts as kill by player
                     }
                 } else {
@@ -578,7 +580,7 @@ std::optional<int> iuse::adrenaline_injector( Character *p, item *it, const trip
     if( p->has_effect( effect_adrenaline ) ) {
         p->add_msg_if_player( m_bad, _( "Your heart spasms!" ) );
         // Note: not the mod, the health
-        p->mod_livestyle( -20 );
+        ccb::domains::character::mod_livestyle( *p,  -20 );
     }
 
     p->add_effect( effect_adrenaline, 20_minutes );

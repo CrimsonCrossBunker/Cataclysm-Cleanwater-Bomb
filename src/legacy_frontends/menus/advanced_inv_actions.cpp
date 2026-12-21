@@ -314,7 +314,7 @@ void advanced_inventory::execute_inventory_or_worn_move( advanced_inv_listitem *
         if( cata_mp::is_client_mode() ) {
             cata_mp::client_select_equipment( "takeoff", sitem->items.front() );
         } else {
-            player_character.takeoff( Character::worn_position_to_index( sitem->idx ) + 1 );
+            player_character.takeoff( ccb::domains::character::worn_position_to_index( sitem->idx ) + 1 );
         }
         return;
     }

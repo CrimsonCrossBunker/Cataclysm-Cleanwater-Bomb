@@ -54,6 +54,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/char_crafting_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const ammotype ammo_test_liquid( "test_liquid" );
@@ -217,7 +218,7 @@ static void test_craft_via_rig( const std::vector<item> &items, int give_battery
         REQUIRE( can_craft );
 
         REQUIRE_FALSE( character.is_armed() );
-        character.make_craft( recipe.ident(), 1 );
+        ccb::domains::character::make_craft( character,  recipe.ident(), 1 );
         REQUIRE( character.mind().activity );
         REQUIRE( character.mind().activity.id() == ACT_CRAFT );
         while( character.mind().activity.id() == ACT_CRAFT ) {

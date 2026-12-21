@@ -32,8 +32,11 @@ class item;
 class map;
 class mission;
 class monster;
+class profession;
 class spell;
 class vehicle;
+struct color_grading_mask;
+struct itype;
 struct mutation_branch;
 struct trap;
 enum class hint_rating;
@@ -213,6 +216,41 @@ bool has_unreserved_quality( const Character &char_self, const quality_id &qual,
 std::pair < int, int > kcal_range( const Character &char_self, const itype_id &id, const std::function < bool( const item & ) > &filter, Character &player_character );
 int base_bmr( const Character &char_self );
 bool is_visible_in_range( const Character &char_self, const Creature &critter, int range );
+void set_fac_id( Character &char_self, const std::string &my_fac_id );
+const profession *get_profession( const Character &char_self );
+std::set<const profession *> get_hobbies( const Character &char_self );
+std::vector<skill_id> skills_offered_to( const Character &char_self, const Character *you );
+std::vector<proficiency_id> proficiencies_offered_to( const Character &char_self,
+        const Character *guy );
+std::vector<matype_id> styles_offered_to( const Character &char_self, const Character *you );
+std::vector<spell_id> spells_offered_to( const Character &char_self, const Character *you );
+/** Notify a net change after a batch of silent gender updates. */
+void notify_gender_change( Character &char_self, bool previous_gender );
+std::vector<std::pair<std::string, std::string>> get_overlay_ids( const Character &char_self,
+        std::vector<std::optional<color_grading_mask>> *masks = nullptr );
+std::vector<std::pair<std::string, std::string>> get_overlay_ids_when_override_look(
+            const Character &char_self );
+int intimidation( const Character &char_self );
+time_duration get_proficiency_practiced_time( const Character &char_self,
+        const proficiency_id &prof );
+bool has_prof_prereqs( const Character &char_self, const proficiency_id &prof );
+void lose_proficiency( Character &char_self, const proficiency_id &prof,
+                       bool ignore_requirements = false );
+time_duration proficiency_training_needed( const Character &char_self,
+        const proficiency_id &prof );
+void set_proficiency_practiced_time( Character &char_self, const proficiency_id &prof,
+                                     int turns );
+std::vector<proficiency_id> learning_proficiencies( const Character &char_self );
+time_duration time_to_read( const Character &char_self, const item &book, const Character &reader,
+                            const Character *learner = nullptr );
+std::vector<mission *> get_completed_missions( const Character &char_self );
+std::vector<mission *> get_failed_missions( const Character &char_self );
+mission *get_active_mission( const Character &char_self );
+void remove_active_mission( Character &char_self, mission &cur_mission );
+std::vector<matype_id> known_styles( const Character &char_self, bool teachable_only );
+void rem_morale( Character &char_self, const morale_type &type, const itype *item_type = nullptr );
+void check_and_recover_morale( Character &char_self );
+void swap_character( Character &char_self, Character &other );
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_PROGRESSION_SOCIAL_OPS_H

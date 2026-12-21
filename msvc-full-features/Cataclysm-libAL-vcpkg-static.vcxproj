@@ -399,8 +399,10 @@
     <ClInclude Include="..\src\domains\creatures\monster_local_cache.h" />
     <ClInclude Include="..\src\domains\creatures\monster_motion_profile.h" />
     <ClInclude Include="..\src\domains\creatures\monster_movement_plan.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_ops.h" />
     <ClInclude Include="..\src\domains\creatures\monster_oracle.h" />
     <ClInclude Include="..\src\domains\creatures\monster_path_batch.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_pet_ops.h" />
     <ClInclude Include="..\src\domains\creatures\monster_planning_reaction.h" />
     <ClInclude Include="..\src\domains\creatures\monster_scent_batch.h" />
     <ClInclude Include="..\src\domains\creatures\monster_scent_search.h" />

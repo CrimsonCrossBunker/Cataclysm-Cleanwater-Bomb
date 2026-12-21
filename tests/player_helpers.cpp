@@ -155,12 +155,12 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.set_speed_bonus( 0 );
     dummy.set_sleep_deprivation( 0 );
     dummy.set_moves( 0 );
-    dummy.metabolism().oxygen = dummy.get_oxygen_max();
+    dummy.metabolism().oxygen = ccb::domains::character::get_oxygen_max( dummy );
     for( const proficiency_id &prof : ccb::domains::character::known_proficiencies( dummy ) ) {
-        dummy.lose_proficiency( prof, true );
+        ccb::domains::character::lose_proficiency( dummy,  prof, true );
     }
-    for( const proficiency_id &prof : dummy.learning_proficiencies() ) {
-        dummy.set_proficiency_practiced_time( prof, 0 );
+    for( const proficiency_id &prof : ccb::domains::character::learning_proficiencies( dummy ) ) {
+        ccb::domains::character::set_proficiency_practiced_time( dummy,  prof, 0 );
     }
 
     // Reset cardio_acc to baseline

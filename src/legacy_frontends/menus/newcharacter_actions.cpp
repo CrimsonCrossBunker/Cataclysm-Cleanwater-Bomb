@@ -1,4 +1,6 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/character/char_mutations_ops.h"
 
 using namespace ccb::legacy_frontends::menus::newcharacter_detail;
 
@@ -224,7 +226,7 @@ bool handle_char_desc_action( avatar &you, const std::string &action )
         return true;
     }
     if( action == "CHANGE_AGE" ) {
-        const int age_current = you.base_age();
+        const int age_current = ccb::domains::character::base_age( you );
         number_input_popup<int> age_query( 0, age_current,
                                            string_format( _( "Enter age in years.  Minimum %d, maximum %d" ),
                                                    CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
@@ -236,15 +238,15 @@ bool handle_char_desc_action( avatar &you, const std::string &action )
         return true;
     }
     if( action == "CHANGE_HEIGHT" ) {
-        const int height_current = you.base_height();
-        const int min_allowed_height = Character::min_height();
+        const int height_current = ccb::domains::character::base_height( you );
+        const int min_allowed_height = ccb::domains::character::min_height();
         const int max_allowed_height = Character::max_height();
         number_input_popup<int> height_query( 0, height_current,
                                               string_format( _( "Enter height in centimeters.  Minimum %d, maximum %d" ),
                                                       min_allowed_height, max_allowed_height ) );
         const int height_result = height_query.query();
         if( height_result != height_current ) {
-            you.set_base_height( clamp( height_result, min_allowed_height, max_allowed_height ) );
+            ccb::domains::character::set_base_height( you,  clamp( height_result, min_allowed_height, max_allowed_height ) );
         }
         return true;
     }
@@ -421,7 +423,7 @@ int compute_existing_trait_removal( avatar &u, const trait_id &cur_trait )
         if( rval == nullptr ) {
             return -1;
         }
-        u.set_mut_variant( cur_trait, rval );
+        ccb::domains::character::set_mut_variant( u,  cur_trait, rval );
         return 0;
     }
     int inc_type = -1;

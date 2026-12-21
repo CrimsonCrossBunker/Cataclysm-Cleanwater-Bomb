@@ -161,7 +161,7 @@ std::string format_food_vitamin_entry( const Character &player_character,
 {
     const bool is_vitamin = v.first->type() == vitamin_type::VITAMIN;
     // only display vitamins that we actually require
-    if( player_character.vitamin_rate( v.first ) == 0_turns || v.second == 0 ||
+    if( ccb::domains::character::vitamin_rate( player_character,  v.first ) == 0_turns || v.second == 0 ||
         display_vitamins != is_vitamin || v.first->has_flag( flag_NO_DISPLAY ) ) {
         return std::string();
     }

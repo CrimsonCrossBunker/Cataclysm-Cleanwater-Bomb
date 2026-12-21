@@ -79,6 +79,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_movement_ops.h"
 
 static const ammo_effect_str_id ammo_effect_SHOT( "SHOT" );
 static const ammotype ammo_120mm( "120mm" );
@@ -673,7 +674,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self, map &here,
         return 0;
     }
 
-    if( char_self.is_mounted() && char_self.get_steed_type() == steed_type::ANIMAL ) {
+    if( char_self.is_mounted() && ccb::domains::character::get_steed_type( char_self ) == steed_type::ANIMAL ) {
         const riding_config &config = get_riding_config();
         char_self.practice( skill_swimming, config.ranged_practice );
         const time_duration practice_time = time_duration::from_seconds( config.proficiency_practice_seconds );

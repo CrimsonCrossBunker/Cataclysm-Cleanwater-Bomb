@@ -34,6 +34,7 @@ extern "C" {
 static const mutation_category_id mutation_category_ANY( "ANY" );
 
 #include "scripting/lua_platform/mutations/mutations_internal.h"
+#include "domains/character/char_mutations_ops.h"
 
 namespace cata::lua_platform::mutations_detail
 {
@@ -321,7 +322,7 @@ mutation_category_id resolve_mutation_category(
 
 std::vector<trait_and_var> mutation_state( const Character &character )
 {
-    std::vector<trait_and_var> result = character.get_mutations_variants(
+    std::vector<trait_and_var> result = ccb::domains::character::get_mutations_variants( character, 
                                             true, false );
     std::sort(
         result.begin(), result.end(),

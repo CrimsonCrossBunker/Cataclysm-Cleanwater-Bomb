@@ -65,7 +65,7 @@ void draw_proficiency_actions( Character &ch, character_edit_state &st )
     ImGui::SameLine();
     if( ImGui::SmallButton( "Forget all##profs" ) ) {
         for( const proficiency_id &pid : ccb::domains::character::known_proficiencies( ch ) ) {
-            ch.lose_proficiency( pid, true );
+            ccb::domains::character::lose_proficiency( ch,  pid, true );
         }
     }
     if( ImGui::IsItemHovered() ) {
@@ -86,7 +86,7 @@ void draw_proficiency_row( Character &ch, const proficiency &pr )
         if( known ) {
             ch.add_proficiency( pid, true );
         } else {
-            ch.lose_proficiency( pid, true );
+            ccb::domains::character::lose_proficiency( ch,  pid, true );
         }
     }
     ImGui::TableNextColumn();
@@ -94,14 +94,14 @@ void draw_proficiency_row( Character &ch, const proficiency &pr )
         ImGui::TextDisabled( "%s", "learned" );
     } else {
         const int max_turns = to_turns<int>( pr.time_to_learn() );
-        const int cur_turns = to_turns<int>( ch.get_proficiency_practiced_time( pid ) );
+        const int cur_turns = to_turns<int>( ccb::domains::character::get_proficiency_practiced_time( ch,  pid ) );
         int pct = max_turns > 0 ? cur_turns * 100 / max_turns : 0;
         ImGui::SetNextItemWidth( -1.0f );
         if( ImGui::SliderInt( ( "##p_" + pid.str() ).c_str(), &pct, 0, 100, "%d%%" ) ) {
             if( pct >= 100 ) {
                 ch.add_proficiency( pid, true );
             } else {
-                ch.set_proficiency_practiced_time( pid, pct * max_turns / 100 );
+                ccb::domains::character::set_proficiency_practiced_time( ch,  pid, pct * max_turns / 100 );
             }
         }
     }

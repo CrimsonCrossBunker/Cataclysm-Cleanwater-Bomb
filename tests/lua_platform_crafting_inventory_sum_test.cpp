@@ -43,6 +43,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "domains/character/char_crafting_ops.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const faction_id faction_tacoma_commune( "tacoma_commune" );
@@ -309,11 +310,11 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
     if( g != nullptr ) {
         native_pair.bind_world( &g->runtime() );
     }
-    alpha.forget_recipe( &regular );
+    ccb::domains::character::forget_recipe( alpha,  &regular );
     native_pair.actor( false )->learn_recipe( recipe_cudgel_test_no_tools );
     const bool native_avatar_learned = alpha.knows_recipe( &regular );
     REQUIRE( native_avatar_learned );
-    alpha.forget_recipe( &regular );
+    ccb::domains::character::forget_recipe( alpha,  &regular );
     sol::protected_function_result avatar_learn_call = learn(
                 alpha_handle,
                 cata::lua_platform::script_game_id( "recipe", recipe_cudgel_test_no_tools.str() ), false );
@@ -331,7 +332,7 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
     CHECK( service_after( avatar_forget_call ) == native_avatar_forgotten );
     CHECK( alpha.knows_recipe( &regular ) == native_avatar_forgotten );
 
-    alpha.forget_recipe( &never_learn );
+    ccb::domains::character::forget_recipe( alpha,  &never_learn );
     native_pair.actor( false )->learn_recipe( recipe_faction_base_bare_bones_NPC_camp_0 );
     const bool native_never_learned = alpha.knows_recipe( &never_learn );
     REQUIRE_FALSE( native_never_learned );
@@ -342,11 +343,11 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
     CHECK_FALSE( service_after( never_learn_call ) );
     CHECK( alpha.knows_recipe( &never_learn ) == native_never_learned );
 
-    beta.forget_recipe( &regular );
+    ccb::domains::character::forget_recipe( beta,  &regular );
     native_pair.actor( true )->learn_recipe( recipe_cudgel_test_no_tools );
     const bool native_npc_learned = beta.knows_recipe( &regular );
     REQUIRE( native_npc_learned );
-    beta.forget_recipe( &regular );
+    ccb::domains::character::forget_recipe( beta,  &regular );
     sol::protected_function_result npc_learn_call = learn(
                 beta_handle,
                 cata::lua_platform::script_game_id( "recipe", recipe_cudgel_test_no_tools.str() ), false );
@@ -364,7 +365,7 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
     CHECK( service_after( npc_forget_call ) == native_npc_forgotten );
     CHECK( beta.knows_recipe( &regular ) == native_npc_forgotten );
 
-    alpha.forget_recipe( &regular );
+    ccb::domains::character::forget_recipe( alpha,  &regular );
     dialogue avatar_beta_pair( get_talker_for( beta ), get_talker_for( alpha ) );
     if( g != nullptr ) {
         avatar_beta_pair.bind_world( &g->runtime() );
@@ -372,7 +373,7 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
     avatar_beta_pair.actor( true )->learn_recipe( recipe_cudgel_test_no_tools );
     const bool native_avatar_beta_learned = alpha.knows_recipe( &regular );
     REQUIRE( native_avatar_beta_learned );
-    alpha.forget_recipe( &regular );
+    ccb::domains::character::forget_recipe( alpha,  &regular );
     sol::protected_function_result avatar_beta_learn_call = learn(
                 alpha_handle,
                 cata::lua_platform::script_game_id( "recipe", recipe_cudgel_test_no_tools.str() ), false );
@@ -382,9 +383,9 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
     const cata::lua_platform::script_game_id category_id(
         "crafting_category", regular.category.str() );
     alpha.learn_recipe( &regular );
-    for( const recipe *def : recipes_from_cat( alpha.get_learned_recipes(),
+    for( const recipe *def : recipes_from_cat( ccb::domains::character::get_learned_recipes( alpha ),
             regular.category, "", alpha.world() ).first ) {
-        alpha.forget_recipe( def );
+        ccb::domains::character::forget_recipe( alpha,  def );
     }
     REQUIRE_FALSE( alpha.knows_recipe( &regular ) );
     alpha.learn_recipe( &regular );
@@ -396,9 +397,9 @@ TEST_CASE( "lua_platform_recipe_mutations_match_native_talk_effects",
     CHECK_FALSE( alpha.knows_recipe( &regular ) );
 
     alpha.learn_recipe( &regular );
-    for( const recipe *def : recipes_from_cat( alpha.get_learned_recipes(),
+    for( const recipe *def : recipes_from_cat( ccb::domains::character::get_learned_recipes( alpha ),
             regular.category, regular.subcategory, alpha.world() ).first ) {
-        alpha.forget_recipe( def );
+        ccb::domains::character::forget_recipe( alpha,  def );
     }
     REQUIRE_FALSE( alpha.knows_recipe( &regular ) );
     alpha.learn_recipe( &regular );

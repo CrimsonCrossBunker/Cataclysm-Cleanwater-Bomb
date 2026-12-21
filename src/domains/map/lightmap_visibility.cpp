@@ -60,7 +60,7 @@ struct light_observer {
     const int unimpaired_range;
 
     light_observer( const map &here, const Character &u ) :
-        character( u ), position( ccb::domains::maps::observer_position( here,  u ) ), unimpaired_range( u.unimpaired_range() ) {}
+        character( u ), position( ccb::domains::maps::observer_position( here,  u ) ), unimpaired_range( ccb::domains::character::unimpaired_range( u ) ) {}
 };
 
 ccb::domains::maps::apparent_light_info apparent_light_helper( const level_cache &map_cache,

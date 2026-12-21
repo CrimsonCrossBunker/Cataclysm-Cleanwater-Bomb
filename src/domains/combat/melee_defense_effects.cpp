@@ -73,6 +73,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_movement_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const bionic_id bio_heat_absorb( "bio_heat_absorb" );
@@ -223,7 +224,7 @@ static void finalize_block_hit_effects( Character &defender, Creature *source,
         { "damage_blocked", static_cast<double>( damage_blocked ) }
     } );
 
-    const matec_id tec = std::get<0>( defender.pick_technique( *source, shield, false, false, true ) );
+    const matec_id tec = std::get<0>( ccb::domains::character::pick_technique( defender,  *source, shield, false, false, true ) );
     if( tec != tec_none && !defender.is_dead_state() ) {
         const int twenty_percent = std::round( ( 20 * wielded_weapon.type->mat_portion_total ) / 100.0f );
         if( defender.get_stamina() < defender.get_stamina_max() / 3 ) {
@@ -242,7 +243,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
 {
     // Shouldn't block if player is asleep or winded
     if( in_sleep_state() || has_effect( effect_narcosis ) ||
-        has_effect( effect_winded ) || has_effect( effect_fearparalyze ) || is_driving() ) {
+        has_effect( effect_winded ) || has_effect( effect_fearparalyze ) || ccb::domains::character::is_driving( *this ) ) {
         return false;
     }
 
@@ -271,7 +272,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
     }
 
     body_state_.blocks_left--;
-    const float total_phys_block = mabuff_block_bonus();
+    const float total_phys_block = ccb::domains::character::mabuff_block_bonus( *this );
     item_location shield = ccb::domains::character::best_shield( *this );
 
     const bool has_shield = !!shield;
@@ -310,7 +311,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
         return false;
     }
 
-    block_score += mabuff_block_effectiveness_bonus();
+    block_score += ccb::domains::character::mabuff_block_effectiveness_bonus( *this );
 
     std::string thing_blocked_with;
     if( !( unarmed || force_unarmed || worn_shield || armed_body_block ) && allow_weapon_blocking ) {

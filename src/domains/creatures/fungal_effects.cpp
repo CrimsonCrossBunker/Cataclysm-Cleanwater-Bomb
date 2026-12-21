@@ -29,6 +29,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
+#include "domains/creatures/monster_ops.h"
 
 static const efftype_id effect_spores( "spores" );
 static const efftype_id effect_stunned( "stunned" );
@@ -233,7 +234,7 @@ void fungalize_on_map( map &here, ccb::sim::WorldRuntime &wr, const tripoint_bub
         if( !mon->type->in_species( species_FUNGUS ) ) {
             add_msg_if_player_sees( &wr, p, _( "The %s is covered in tiny spores!" ), mon->name() );
         }
-        if( !mon->make_fungus() && context && monster_reference.get() == mon ) {
+        if( !ccb::domains::creatures::make_fungus( *mon ) && context && monster_reference.get() == mon ) {
             // Don't insta-kill non-fungables. Jabberwocks, for example.
             mon->add_effect( effect_stunned, ccb::sim::random::range( here.world(),  1_turns, 3_turns ) );
             if( context && monster_reference.get() == mon && ( !origin || origin_reference ) ) {

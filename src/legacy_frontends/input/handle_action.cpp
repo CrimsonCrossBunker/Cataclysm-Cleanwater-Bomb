@@ -151,7 +151,7 @@ static bool handle_pending_world_or_menu_turn( game &g_inst, avatar &player_char
         }
         return true;
     }
-    if( player_character.has_destination_activity() ) {
+    if( ccb::domains::character::has_destination_activity( player_character ) ) {
         ccb::domains::character::start_destination_activity( player_character );
         return false;
     }

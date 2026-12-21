@@ -1,6 +1,7 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "domains/systems/memorial_logger.h"
+#include "domains/character/char_progression_social_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -156,7 +157,7 @@ void register_character_social_and_lookup(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        return make_game_value_result( state, sol::make_object( state, character->intimidation() ) );
+        return make_game_value_result( state, sol::make_object( state, ccb::domains::character::intimidation( *character ) ) );
     } );
     characters.set_function(
         "kill_experience",

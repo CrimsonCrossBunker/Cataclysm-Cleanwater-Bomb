@@ -20,6 +20,7 @@
 #include "domains/character/character.h"
 #include "scripting/lua_platform/lua_platform_bindings_values.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/character/char_health_ops.h"
 
 namespace cata::lua_platform
 {
@@ -240,7 +241,7 @@ sol::table expose_state(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    character->add_addiction( id, strength );
+    ccb::domains::character::add_addiction( *character,  id, strength );
     Character *after_character = resolve_exact_character(
                                      handle, runtime_generation,
                                      world_generation, error );
@@ -290,7 +291,7 @@ sol::table remove_state(
     }
     const bool changed = find_addiction( *character, id ) != nullptr;
     if( changed ) {
-        character->rem_addiction( id );
+        ccb::domains::character::rem_addiction( *character,  id );
     }
     Character *after_character = resolve_exact_character(
                                      handle, runtime_generation,
@@ -393,7 +394,7 @@ sol::table set_state(
     if( adjustments.intensity &&
         *adjustments.intensity == 0 ) {
         if( entry != nullptr ) {
-            character->rem_addiction( id );
+            ccb::domains::character::rem_addiction( *character,  id );
         }
     } else {
         if( entry == nullptr ) {
@@ -402,7 +403,7 @@ sol::table set_state(
                     "services.addictions.set cannot set sated "
                     "for an absent addiction" );
             }
-            character->add_addiction(
+            ccb::domains::character::add_addiction( *character, 
                 id, maximum_exposure_strength );
             character = resolve_exact_character(
                             handle, runtime_generation,

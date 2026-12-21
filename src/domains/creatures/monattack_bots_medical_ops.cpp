@@ -6,6 +6,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
 
 namespace
 {
@@ -156,7 +157,7 @@ bool handle_grabbed_nurse_patient( const map &here, monster *z, Character *targe
             sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                            string_format(
                                _( "a soft robotic voice say, \"Unhand this patient immediately!  If you keep interfering with the procedure I'll be forced to call law enforcement.\"" ) ) );
-            z->push_to( critter->pos_bub(), 6, 0 );
+            ccb::domains::creatures::push_to( *z,  critter->pos_bub(), 6, 0 );
         } else {
             sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                            string_format(
