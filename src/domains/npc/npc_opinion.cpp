@@ -10,6 +10,9 @@
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_drunk( "drunk" );
 static const efftype_id effect_high( "high" );

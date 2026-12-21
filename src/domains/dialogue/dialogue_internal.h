@@ -32,7 +32,6 @@
 
 #include "domains/systems/achievement.h" // IWYU pragma: export
 #include "domains/game/action.h" // IWYU pragma: export
-#include "activities/activity_actor_definitions.h" // IWYU pragma: export
 #include "domains/items/auto_pickup.h" // IWYU pragma: export
 #include "domains/camp/basecamp.h" // IWYU pragma: export
 #include "domains/character/bionics.h" // IWYU pragma: export
@@ -80,7 +79,6 @@
 #include "domains/items/gun_mode.h" // IWYU pragma: export
 #include "domains/systems/help.h" // IWYU pragma: export
 #include "domains/systems/input_enums.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_category.h" // IWYU pragma: export
 #include "domains/items/item_group.h" // IWYU pragma: export
 #include "domains/items/item_location.h" // IWYU pragma: export
@@ -91,7 +89,6 @@
 #include "domains/systems/localized_comparator.h" // IWYU pragma: export
 #include "domains/systems/magic.h" // IWYU pragma: export
 #include "domains/systems/magic_teleporter_list.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/map/map_iterator.h" // IWYU pragma: export
 #include "domains/map/map_scale_constants.h" // IWYU pragma: export
 #include "domains/map/map_selector.h" // IWYU pragma: export
@@ -106,10 +103,8 @@
 #include "domains/missions/mission.h" // IWYU pragma: export
 #include "domains/missions/mission_dialogue.h" // IWYU pragma: export
 #include "domains/creatures/mongroup.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
 #include "domains/character/mutation.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/npc/npc_class.h" // IWYU pragma: export
 #include "domains/npc/npc_opinion.h" // IWYU pragma: export
 #include "domains/npc/npctalk.h" // IWYU pragma: export
@@ -151,7 +146,6 @@
 #include "domains/systems/units_utility.h" // IWYU pragma: export
 #include "domains/systems/value_ptr.h" // IWYU pragma: export
 #include "domains/vehicles/veh_type.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/game/viewer.h" // IWYU pragma: export
 #include "domains/items/visitable.h" // IWYU pragma: export
 #include "domains/character/vitamin.h" // IWYU pragma: export

@@ -9,6 +9,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/options.h"
+#include "domains/npc/npc.h"
 using namespace ccb::internal::item_sub_split;
 
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );

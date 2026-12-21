@@ -36,6 +36,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const flag_id json_flag_HINT_THE_LOCATION( "HINT_THE_LOCATION" );
 static const flag_id json_flag_LOCATION_PRECISE_CLOSEST_CITY( "LOCATION_PRECISE_CLOSEST_CITY" );

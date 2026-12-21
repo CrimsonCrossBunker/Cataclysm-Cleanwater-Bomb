@@ -55,6 +55,8 @@
 
 #include "domains/map/map_field_internal.h"
 #include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_electric( "electric" );

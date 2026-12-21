@@ -15,7 +15,6 @@
 #include <vector> // IWYU pragma: export
 
 #include "domains/game/action.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/systems/color.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/systems/memory_fast.h" // IWYU pragma: export
@@ -23,6 +22,8 @@
 #include "domains/combat/ranged.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
 #include "sim/world/world_runtime.h" // IWYU pragma: export
+#include "core/character_fwd.h" // IWYU pragma: export
+#include "domains/character/character_types.h" // IWYU pragma: export
 
 class Creature;
 class creature_tracker;

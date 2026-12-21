@@ -4,6 +4,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 using namespace ccb::internal::item_sub_split;
 

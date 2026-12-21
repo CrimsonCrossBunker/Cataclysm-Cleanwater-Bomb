@@ -32,6 +32,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/character.h"
 
 static const addiction_id addiction_nicotine( "nicotine" );
 static const character_modifier_id

@@ -6,6 +6,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );

@@ -30,7 +30,6 @@
 #include "domains/systems/calendar.h" // IWYU pragma: export
 #include "domains/systems/cata_scope_helpers.h" // IWYU pragma: export
 #include "domains/systems/cata_variant.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/character/character_action_guard.h" // IWYU pragma: export
 #include "domains/character/character_id.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
@@ -42,7 +41,6 @@
 #include "domains/systems/enums.h" // IWYU pragma: export
 #include "domains/systems/event.h" // IWYU pragma: export
 #include "domains/map/field.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "domains/items/item_uid.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
@@ -51,12 +49,9 @@
 #include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_hooks.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_sol.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/map/mapdata.h" // IWYU pragma: export
 #include "domains/systems/messages.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/map/point.h" // IWYU pragma: export
 #include "domains/systems/safe_reference.h" // IWYU pragma: export
 #include "sim/world/world_runtime.h" // IWYU pragma: export
@@ -64,7 +59,6 @@
 #include "domains/dialogue/talker.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/systems/units.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 namespace cata
 {

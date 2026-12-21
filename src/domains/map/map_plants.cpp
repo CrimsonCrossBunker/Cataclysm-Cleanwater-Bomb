@@ -6,6 +6,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/systems/options.h"
+#include "domains/character/character.h"
 
 #include <map>
 

@@ -32,6 +32,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const addiction_id addiction_nicotine( "nicotine" );

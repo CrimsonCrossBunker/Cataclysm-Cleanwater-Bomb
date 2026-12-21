@@ -8,7 +8,6 @@
 #include <vector> // IWYU pragma: export
 
 #include "domains/character/bionics.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/systems/color.h" // IWYU pragma: export
 #include "domains/dialogue/dialogue_helpers.h" // IWYU pragma: export
 #include "domains/systems/magic.h" // IWYU pragma: export

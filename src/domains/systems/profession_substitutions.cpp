@@ -32,6 +32,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "item.h"
 
 
 namespace

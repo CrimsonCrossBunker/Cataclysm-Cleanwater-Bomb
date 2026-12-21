@@ -46,6 +46,9 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/systems/sounds_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
 static const efftype_id effect_alarm_clock( "alarm_clock" );

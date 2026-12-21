@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/rng.h"
+#include "domains/character/character.h"
 static const flag_id json_flag_DIGGABLE( "DIGGABLE" );
 static const flag_id json_flag_EASY_DECONSTRUCT( "EASY_DECONSTRUCT" );
 static const flag_id json_flag_FLAT( "FLAT" );

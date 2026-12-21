@@ -33,6 +33,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 template<typename TKey>
 static void load_add_and_multiply( const JsonObject &jo, std::string_view array_key,

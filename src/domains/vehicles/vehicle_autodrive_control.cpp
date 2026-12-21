@@ -32,6 +32,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_autodrive_internal.h"
+#include "domains/character/character.h"
 
 using namespace vehicle_autodrive_detail;
 

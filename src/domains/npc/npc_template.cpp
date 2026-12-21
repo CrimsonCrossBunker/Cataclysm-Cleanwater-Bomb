@@ -2,6 +2,8 @@
 #include "sim/world/world_runtime.h"
 #include "domains/missions/mission.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/game/world_ops.h"
 
 namespace
 {

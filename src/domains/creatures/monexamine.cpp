@@ -48,6 +48,7 @@
 #include "domains/creatures/monexamine_internal.h"
 #include "domains/creatures/monster_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );

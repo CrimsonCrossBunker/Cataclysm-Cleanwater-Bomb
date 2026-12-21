@@ -3,6 +3,7 @@
 #include "domains/systems/messages.h"
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 #include "sim/world/world_sim_ops.h"
+#include "domains/npc/npc.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

@@ -4,6 +4,8 @@
 
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/character/character.h"
+#include "domains/creatures/monster.h"
 static const ammo_effect_str_id ammo_effect_IGNITE( "IGNITE" );
 static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
 static const ammo_effect_str_id ammo_effect_LASER( "LASER" );

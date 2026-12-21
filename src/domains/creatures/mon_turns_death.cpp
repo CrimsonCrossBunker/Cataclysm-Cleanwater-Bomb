@@ -14,6 +14,9 @@
 #include "domains/creatures/monster_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
 #include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_blind( "blind" );

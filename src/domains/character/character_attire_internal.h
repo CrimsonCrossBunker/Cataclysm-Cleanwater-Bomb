@@ -2,7 +2,6 @@
 #ifndef CATA_SRC_CHARACTER_ATTIRE_INTERNAL_H
 #define CATA_SRC_CHARACTER_ATTIRE_INTERNAL_H
 
-#include "domains/character/character.h" // IWYU pragma: export
 
 class Character;
 class item;

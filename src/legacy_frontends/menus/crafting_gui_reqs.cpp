@@ -20,6 +20,7 @@
 #include "item.h"
 #include "domains/items/visitable.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "domains/character/character.h"
 
 namespace ccb::legacy_frontends::menus::crafting_detail
 {

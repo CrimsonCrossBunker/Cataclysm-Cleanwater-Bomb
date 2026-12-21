@@ -12,6 +12,11 @@
 #include "domains/map/clzones.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_zone_multi.h"
+#include "activities/actor_defs_sort_mount.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );

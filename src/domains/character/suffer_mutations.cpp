@@ -44,6 +44,8 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/systems/output_text.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_dis_acid( "bio_dis_acid" );
 static const bionic_id bio_dis_shock( "bio_dis_shock" );

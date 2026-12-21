@@ -12,6 +12,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_study_loot.h"
 
 static const efftype_id effect_mending( "mending" );
 static const item_group_id Item_spawn_data_guns_pistol_common( "guns_pistol_common" );

@@ -74,6 +74,8 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/magic_spell_effect_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_teleglow( "teleglow" );
 

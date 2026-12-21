@@ -41,6 +41,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 
 #include "domains/map/map_extras_internal.h"
+#include "domains/map/map.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 static const furn_str_id furn_f_barricade_road( "f_barricade_road" );

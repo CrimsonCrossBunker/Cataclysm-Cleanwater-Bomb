@@ -97,6 +97,29 @@ std::string enum_to_string<mongroup::horde_behaviour>( mongroup::horde_behaviour
 
 } // namespace io
 
+mongroup::mongroup( const mongroup_id &ptype, const tripoint_abs_sm &ppos,
+                    unsigned int ppop )
+    : type( ptype )
+    , abs_pos( ppos )
+    , population( ppop )
+    , target( abs_pos.xy() )
+{
+}
+
+mongroup::mongroup( const std::string &ptype, const tripoint_abs_sm &ppos,
+                    unsigned int ppop, point_abs_sm ptarget, int pint, bool pdie, bool phorde )
+    : type( ptype ), abs_pos( ppos ), population( ppop ), target( ptarget ),
+      interest( pint ), dying( pdie ), horde( phorde )
+{
+}
+
+mongroup::mongroup() = default;
+mongroup::mongroup( const mongroup & ) = default;
+mongroup::mongroup( mongroup && ) noexcept = default;
+mongroup &mongroup::operator=( const mongroup & ) = default;
+mongroup &mongroup::operator=( mongroup && ) noexcept = default;
+mongroup::~mongroup() = default;
+
 bool mongroup::is_safe() const
 {
     return type.obj().is_safe;

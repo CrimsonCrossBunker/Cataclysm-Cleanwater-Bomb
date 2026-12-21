@@ -4,6 +4,7 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/vehicles/vehicle.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const item_group_id Item_spawn_data_EMPTY_GROUP( "EMPTY_GROUP" );

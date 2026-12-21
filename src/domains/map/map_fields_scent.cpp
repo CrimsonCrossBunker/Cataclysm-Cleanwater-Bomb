@@ -3,6 +3,7 @@
 
 
 #include "sim/world/world_runtime.h"
+#include "domains/vehicles/vehicle.h"
 bool ccb::domains::maps::is_water_shallow_current( const map &map_self,  const tripoint_bub_ms &p )
 {
     return map_self.has_flag( ter_furn_flag::TFLAG_CURRENT, p ) &&

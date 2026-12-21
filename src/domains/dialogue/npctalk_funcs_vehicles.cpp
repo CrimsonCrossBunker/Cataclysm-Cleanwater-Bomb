@@ -9,6 +9,10 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_wait_service.h"
 
 namespace
 {

@@ -3,8 +3,6 @@
 #define CATA_SRC_GAME_IO_INTERNAL_H
 
 #include "domains/systems/cata_path.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 
 namespace ccb::sim
 {

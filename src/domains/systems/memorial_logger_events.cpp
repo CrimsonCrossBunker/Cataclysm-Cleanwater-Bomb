@@ -42,6 +42,7 @@
 
 // IWYU pragma: no_forward_declare debug_menu::debug_menu_index
 #include "domains/systems/memorial_logger_internal.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_adrenaline( "adrenaline" );
 static const efftype_id effect_datura( "datura" );

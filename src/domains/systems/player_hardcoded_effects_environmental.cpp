@@ -47,6 +47,8 @@
 
 #include "domains/systems/player_hardcoded_effects_internal.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const damage_type_id damage_heat( "heat" );

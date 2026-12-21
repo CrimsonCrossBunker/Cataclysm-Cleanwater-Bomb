@@ -8,6 +8,8 @@
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/rng.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
 

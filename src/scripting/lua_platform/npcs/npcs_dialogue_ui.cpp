@@ -7,6 +7,7 @@
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
+#include "domains/npc/npc.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

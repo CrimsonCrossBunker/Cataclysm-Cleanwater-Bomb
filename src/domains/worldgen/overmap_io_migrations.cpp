@@ -1,6 +1,7 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map.h"
 
 namespace
 {

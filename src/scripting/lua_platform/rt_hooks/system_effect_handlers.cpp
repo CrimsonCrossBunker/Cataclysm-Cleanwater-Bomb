@@ -1,4 +1,6 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

@@ -1,4 +1,9 @@
 #include "legacy_frontends/menus/ranged_target_ui_internal.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/npc/npc.h"
+#include "domains/character/character.h"
+#include "activities/actor_defs_combat_tech.h"
 
 static const trap_str_id tr_practice_target( "tr_practice_target" );
 static const trap_str_id tr_target_spinner( "tr_target_spinner" );

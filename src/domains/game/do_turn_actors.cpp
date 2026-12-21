@@ -77,6 +77,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 class Creature;
 #include "domains/game/do_turn_internal.h"

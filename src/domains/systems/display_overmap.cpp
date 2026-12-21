@@ -48,6 +48,9 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 
 static const itype_id fuel_type_battery( "battery" );

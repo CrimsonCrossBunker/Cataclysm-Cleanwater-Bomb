@@ -48,6 +48,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const activity_id ACT_SPELLCASTING( "ACT_SPELLCASTING" );
 static const bionic_id bio_syringe( "bio_syringe" );

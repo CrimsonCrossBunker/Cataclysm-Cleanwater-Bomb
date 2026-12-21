@@ -51,6 +51,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/crafting/craft_command_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/character/character.h"
 
 static const itype_id itype_candle( "candle" );
 

@@ -8,6 +8,9 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/calendar.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const item_category_id item_category_food( "food" );
 static const itype_id itype_water( "water" );

@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/camps/camps_internal.h"
+#include "domains/npc/npc.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

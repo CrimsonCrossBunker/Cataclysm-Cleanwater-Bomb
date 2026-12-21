@@ -12,6 +12,8 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_part_sprite.h"
 #include "domains/systems/rng.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 static const trap_str_id tr_unfinished_construction( "tr_unfinished_construction" );
 

@@ -41,6 +41,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 
 #include "domains/combat/ballistics_internal.h"
+#include "domains/map/map.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );

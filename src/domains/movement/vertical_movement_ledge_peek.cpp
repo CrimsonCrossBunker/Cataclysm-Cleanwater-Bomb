@@ -41,6 +41,7 @@
 #include "domains/movement/vertical_movement_internal.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static bool can_glide_from_ledge( const Character &who )
 {

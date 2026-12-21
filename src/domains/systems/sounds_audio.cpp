@@ -5,6 +5,8 @@
 #include "domains/items/itype.h" // IWYU pragma: keep
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h" // IWYU pragma: keep
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 #if defined(SDL_SOUND)
 #include <algorithm>

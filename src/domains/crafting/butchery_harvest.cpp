@@ -47,6 +47,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/items/inventory_transaction.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
 static const harvest_drop_type_id harvest_drop_blood( "blood" );

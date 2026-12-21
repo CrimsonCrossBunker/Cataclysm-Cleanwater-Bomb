@@ -38,6 +38,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 /** @relates visitable */
 item *read_only_visitable::find_parent( const item &it ) const

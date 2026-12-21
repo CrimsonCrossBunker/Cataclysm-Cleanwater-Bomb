@@ -140,6 +140,7 @@
 
 
 #include "domains/game/init_internal.h"
+#include "domains/npc/npc.h"
 
 namespace
 {

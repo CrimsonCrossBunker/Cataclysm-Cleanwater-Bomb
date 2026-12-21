@@ -12,6 +12,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
 
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
 static const efftype_id effect_lying_down( "lying_down" );

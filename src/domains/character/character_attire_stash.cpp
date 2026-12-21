@@ -61,6 +61,7 @@
 #include "domains/character/player_control.h"
 
 #include "domains/character/character_attire_internal.h"
+#include "domains/character/character.h"
 
 void outfit::prepare_bodymap_info( bodygraph_info &info, const bodypart_id &bp,
                                    const std::set<sub_bodypart_id> &sub_parts, const Character &person ) const

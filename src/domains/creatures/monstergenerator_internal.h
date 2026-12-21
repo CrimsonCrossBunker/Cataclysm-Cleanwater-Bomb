@@ -5,7 +5,7 @@
 #include <map> // IWYU pragma: export
 
 #include "domains/systems/type_id.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
+#include "domains/systems/units.h" // IWYU pragma: export
 
 enum class creature_size : int;
 class JsonObject;

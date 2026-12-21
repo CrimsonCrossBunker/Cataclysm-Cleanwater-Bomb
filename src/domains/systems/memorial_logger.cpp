@@ -60,6 +60,7 @@
 
 // IWYU pragma: no_forward_declare debug_menu::debug_menu_index
 #include "domains/systems/memorial_logger_internal.h"
+#include "domains/character/character.h"
 
 memorial_log_entry::memorial_log_entry( const std::string &preformatted_msg ) :
     preformatted_( preformatted_msg )

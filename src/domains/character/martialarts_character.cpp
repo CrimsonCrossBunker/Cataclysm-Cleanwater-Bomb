@@ -37,6 +37,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/systems/rng.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/character.h"
 
 static const bionic_id bio_armor_arms( "bio_armor_arms" );
 static const bionic_id bio_armor_legs( "bio_armor_legs" );

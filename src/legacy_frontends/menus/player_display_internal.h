@@ -24,7 +24,6 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
-#include "domains/character/character.h"
 #include "legacy_frontends/menus/character_ui.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/character/character_modifier.h"
@@ -41,7 +40,6 @@
 #include "domains/systems/game_constants.h"
 #include "domains/items/game_inventory.h"
 #include "legacy_frontends/input/input_context.h"
-#include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
 #include "domains/systems/magic_enchantment.h"
@@ -78,6 +76,8 @@
 #include "legacy_frontends/legacy_world_globals.h"
 
 #include "domains/character/character_action_guard.h"
+#include "core/character_fwd.h"
+#include "core/item_fwd.h"
 
 namespace ccb::legacy_frontends::menus::player_display_detail
 {

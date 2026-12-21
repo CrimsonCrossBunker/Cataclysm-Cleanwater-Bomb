@@ -45,6 +45,9 @@
 #include "domains/game/init.h"
 #include "domains/systems/options.h"
 #include "domains/map/lightmap_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const half_open_rectangle<point_bub_ms> lightmap_boundaries(
     lightmap_boundary_min, lightmap_boundary_max );

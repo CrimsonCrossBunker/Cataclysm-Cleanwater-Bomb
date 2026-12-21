@@ -34,6 +34,8 @@
 #include "sim/world/world_session_hooks.h"
 #include "domains/map/submap.h" // IWYU pragma: keep
 #include "domains/systems/type_id.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 void creature_tracker::invalidate_reachability_preparation()
 {

@@ -44,6 +44,8 @@
 #include "domains/movement/vertical_movement_internal.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 void vertical_move_choices::serialize( JsonOut &out ) const
 {

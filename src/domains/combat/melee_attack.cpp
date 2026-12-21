@@ -80,6 +80,7 @@
 #include "domains/character/player_control.h"
 #include "domains/creatures/monster_pet_ops.h"
 #include "domains/map/map.h"
+#include "domains/character/character.h"
 
 namespace
 {

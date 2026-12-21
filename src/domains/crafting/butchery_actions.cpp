@@ -52,6 +52,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/items/inventory_transaction.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const harvest_drop_type_id harvest_drop_blood( "blood" );
 static const harvest_drop_type_id harvest_drop_offal( "offal" );

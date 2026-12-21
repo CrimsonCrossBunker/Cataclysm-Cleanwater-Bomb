@@ -12,6 +12,7 @@
 #include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/submap.h"
+#include "domains/map/map.h"
 
 namespace finite_water::split
 {

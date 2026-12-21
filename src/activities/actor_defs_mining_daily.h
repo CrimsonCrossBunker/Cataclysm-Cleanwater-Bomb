@@ -4,6 +4,7 @@
 
 #include "activities/actor_defs_common.h"
 #include "item.h"
+#include "activities/actor_defs_study_loot.h"
 
 
 /**

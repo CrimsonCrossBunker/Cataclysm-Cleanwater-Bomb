@@ -61,6 +61,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
 static const bionic_id bio_cqb( "bio_cqb" );

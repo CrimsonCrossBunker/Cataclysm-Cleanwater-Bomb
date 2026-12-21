@@ -50,6 +50,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output.h"
+#include "domains/creatures/monster.h"
 
 #ifdef TILES
     #include "domains/systems/cached_options.h"

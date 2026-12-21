@@ -68,6 +68,7 @@
 #include "sim/world/choice_session.h"
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
 
 namespace
 {

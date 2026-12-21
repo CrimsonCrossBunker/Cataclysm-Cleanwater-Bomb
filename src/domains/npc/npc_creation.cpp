@@ -13,6 +13,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/npc/npc.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );

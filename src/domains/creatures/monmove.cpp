@@ -67,6 +67,8 @@
 
 #include "domains/creatures/monmove_internal.h"
 #include "domains/creatures/monster_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 namespace ccb::internal::monmove_split
 {

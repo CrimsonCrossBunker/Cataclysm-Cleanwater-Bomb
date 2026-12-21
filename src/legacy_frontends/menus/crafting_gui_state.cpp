@@ -549,4 +549,25 @@ void deprioritize_components( const recipe &recipe )
     }
 }
 
+void crafting_ui_impl::reset_quality_cache()
+{
+    quality_cache.reset();
+    inventory_cache.reset();
+    inventory_cache = std::make_unique<scoped_crafting_inventory_cache>(
+                          inventory_override ? *inventory_override : crafter->crafting_inventory() );
+    quality_cache = std::make_unique<scoped_provider_quality_cache>(
+                        inventory_override ? *inventory_override : crafter->crafting_inventory() );
+}
+
+int64_t crafting_ui_impl::expected_time( const recipe &rec, int batch_size )
+{
+    const auto key = std::make_pair( &rec, batch_size );
+    auto found = expected_time_cache.find( key );
+    if( found == expected_time_cache.end() ) {
+        found = expected_time_cache.emplace( key,
+                                             ccb::domains::character::expected_time_to_craft( *( crafter ), rec, batch_size ) ).first;
+    }
+    return found->second;
+}
+
 } // namespace ccb::legacy_frontends::menus::crafting_detail

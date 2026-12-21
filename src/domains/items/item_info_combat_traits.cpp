@@ -6,6 +6,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/options.h"
+#include "domains/npc/npc.h"
 using namespace ccb::internal::item_sub_split;
 
 static const itype_id itype_disassembly( "disassembly" );

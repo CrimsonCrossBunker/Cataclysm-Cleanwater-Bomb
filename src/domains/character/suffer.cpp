@@ -33,6 +33,8 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const bionic_id bio_gills( "bio_gills" );
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );

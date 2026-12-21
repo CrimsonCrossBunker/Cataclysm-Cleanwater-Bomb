@@ -37,7 +37,6 @@
 #include "domains/systems/cata_assert.h" // IWYU pragma: export
 #include "domains/systems/cata_type_traits.h" // IWYU pragma: export
 #include "domains/systems/cata_utility.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/character/character_id.h" // IWYU pragma: export
 #include "domains/worldgen/climate_seasons.h" // IWYU pragma: export
 #include "domains/map/clzones.h" // IWYU pragma: export
@@ -67,7 +66,6 @@
 #include "domains/items/harvest.h" // IWYU pragma: export
 #include "domains/iexamine/iexamine.h" // IWYU pragma: export
 #include "domains/crafting/smoking_rack.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_category.h" // IWYU pragma: export
 #include "domains/items/item_factory.h" // IWYU pragma: export
 #include "domains/items/item_group.h" // IWYU pragma: export
@@ -96,7 +94,6 @@
 #include "domains/systems/messages.h" // IWYU pragma: export
 #include "domains/creatures/mondeath.h" // IWYU pragma: export
 #include "domains/creatures/mongroup.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
 #include "domains/worldgen/north_america.h" // IWYU pragma: export
 #include "domains/worldgen/north_america_soil.h" // IWYU pragma: export
@@ -127,7 +124,6 @@
 #include "domains/systems/units_utility.h" // IWYU pragma: export
 #include "domains/systems/value_ptr.h" // IWYU pragma: export
 #include "domains/vehicles/veh_type.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle_selector.h" // IWYU pragma: export
 #include "domains/game/viewer.h" // IWYU pragma: export
 #include "domains/vehicles/vpart_position.h" // IWYU pragma: export

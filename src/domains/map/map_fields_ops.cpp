@@ -1,6 +1,8 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 /*
  * Get wrapper for all fields at xyz

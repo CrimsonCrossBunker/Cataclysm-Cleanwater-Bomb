@@ -3,6 +3,8 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/rng.h"
 #include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/character/character.h"
+#include "domains/creatures/monster.h"
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
 static const species_id species_FERAL( "FERAL" );

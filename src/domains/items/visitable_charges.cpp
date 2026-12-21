@@ -45,6 +45,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 

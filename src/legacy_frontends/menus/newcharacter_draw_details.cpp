@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "domains/creatures/monster.h"
 
 namespace char_creation
 {

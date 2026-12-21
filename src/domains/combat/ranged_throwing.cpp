@@ -71,6 +71,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BURST( "BURST" );

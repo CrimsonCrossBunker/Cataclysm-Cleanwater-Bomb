@@ -11,6 +11,9 @@
 #include "domains/character/player_identity.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 namespace
 {

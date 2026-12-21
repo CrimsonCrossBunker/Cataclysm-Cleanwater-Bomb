@@ -4,6 +4,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_gliding( "gliding" );
 static const flag_id json_flag_AVATAR_ONLY( "AVATAR_ONLY" );

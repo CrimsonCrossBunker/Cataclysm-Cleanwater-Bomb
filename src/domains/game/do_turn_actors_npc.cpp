@@ -26,6 +26,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_session_hooks.h"
+#include "domains/npc/npc.h"
 
 static const activity_id ACT_MIGRATION_CANCEL( "ACT_MIGRATION_CANCEL" );
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );

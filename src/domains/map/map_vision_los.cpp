@@ -2,6 +2,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 static const efftype_id effect_boomered( "boomered" );
 static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );

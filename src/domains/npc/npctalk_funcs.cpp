@@ -11,6 +11,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const std::string vehicle_part_service_status = "vehicle_part_service_status";
 

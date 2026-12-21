@@ -3,6 +3,7 @@
 #include "sim/world/world_sim_ops.h"
 #include "domains/systems/timed_event.h"
 #include "domains/systems/calendar.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

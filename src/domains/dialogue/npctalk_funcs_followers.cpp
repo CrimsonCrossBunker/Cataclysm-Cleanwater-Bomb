@@ -9,6 +9,9 @@
 #include "domains/map/clzones.h"
 #include "domains/systems/messages.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_craft_farm.h"
 
 namespace
 {

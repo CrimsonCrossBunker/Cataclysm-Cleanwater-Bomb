@@ -60,6 +60,9 @@
 
 #include "domains/creatures/mattack_actors_internal.h"
 #include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_grabbed( "grabbed" );

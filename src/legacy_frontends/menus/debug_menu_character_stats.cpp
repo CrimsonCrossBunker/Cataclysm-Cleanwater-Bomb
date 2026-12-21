@@ -5,6 +5,8 @@
 #include "domains/systems/try_parse_integer.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace debug_menu
 {

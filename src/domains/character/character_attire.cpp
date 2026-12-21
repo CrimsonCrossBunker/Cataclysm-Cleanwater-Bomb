@@ -56,6 +56,7 @@
 #include "domains/character/player_control.h"
 
 #include "domains/character/character_attire_internal.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_incorporeal( "incorporeal" );

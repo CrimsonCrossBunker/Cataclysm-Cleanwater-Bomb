@@ -52,6 +52,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 
 #include "domains/map/map_extras_internal.h"
+#include "domains/map/map.h"
 
 namespace ccb::internal::map_extras_split
 {

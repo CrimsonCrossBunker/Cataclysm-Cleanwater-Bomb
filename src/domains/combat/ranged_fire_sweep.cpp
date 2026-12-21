@@ -82,6 +82,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
 
 static const ammo_effect_str_id ammo_effect_SHOT( "SHOT" );
 static const ammotype ammo_120mm( "120mm" );

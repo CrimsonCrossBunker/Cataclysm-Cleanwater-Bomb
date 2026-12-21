@@ -83,6 +83,7 @@
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
 
 static const bionic_id bio_blood_anal( "bio_blood_anal" );
 static const bionic_id bio_cqb( "bio_cqb" );

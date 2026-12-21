@@ -55,6 +55,10 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/vehicles/vehicle_control_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace
 {

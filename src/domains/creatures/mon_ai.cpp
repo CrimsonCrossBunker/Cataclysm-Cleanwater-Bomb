@@ -13,6 +13,9 @@
 #include "domains/systems/rng.h"
 #include "domains/creatures/monster_ops.h"
 #include "domains/creatures/monster_weather_dormancy.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 namespace
 {
 map &target_map( const Creature &who )

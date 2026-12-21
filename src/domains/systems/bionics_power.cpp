@@ -79,6 +79,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
 
 static const bionic_id afs_bio_dopamine_stimulators( "afs_bio_dopamine_stimulators" );
 static const bionic_id bio_evap( "bio_evap" );

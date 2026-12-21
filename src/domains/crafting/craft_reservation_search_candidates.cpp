@@ -20,6 +20,7 @@
 #include "domains/items/item_pockets_ops.h"
 
 #include "domains/crafting/craft_reservation_search_internal.h"
+#include "domains/character/character.h"
 
 // nullopt rejects the candidate; lower ranks better.
 static std::optional<int> score_reservation_candidate(

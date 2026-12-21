@@ -6,6 +6,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 static const efftype_id effect_controlled( "controlled" );
 static const efftype_id effect_infection( "infection" );
