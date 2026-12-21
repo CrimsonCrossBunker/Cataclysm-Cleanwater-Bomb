@@ -356,7 +356,7 @@ function MW.attach(core)
         if not pos then
             return 0
         end
-        local r = services.characters.count_nearby(pos, { radius = math.floor(rad or 1000), attitude = attitude or "any" })
+        local r = services.characters.count_nearby(pos, actor, { radius = math.floor(rad or 1000), attitude = attitude or "any" })
         return (r and r.ok and r.value) or 0
     end
 
