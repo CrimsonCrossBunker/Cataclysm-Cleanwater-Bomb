@@ -1,3 +1,5 @@
+#include <string_view>
+
 #include "domains/systems/cata_assert.h"
 #include "dialogue_internal.h"
 #include "domains/character/player_session_state.h"
@@ -248,6 +250,45 @@ void dialogue::finish_conversation()
     }
 }
 
+namespace
+{
+
+enum class dialogue_choice_status {
+    advance,
+    retry,
+    stop
+};
+
+dialogue_choice_status resolve_dialogue_choice(
+    dialogue &d, const ccb::protocol::ChoiceAnswer &ans,
+    const bool is_computer, const bool is_not_conversation,
+    const bool is_remote, std::optional<talk_topic> &out_topic )
+{
+    if( ans.cancelled ) {
+        return dialogue_choice_status::stop;
+    }
+    constexpr std::string_view special_prefix = "special::";
+    if( !ans.selected_index &&
+        ans.selected_id.rfind( special_prefix, 0 ) == 0 ) {
+        const std::string action = ans.selected_id.substr( special_prefix.size() );
+        out_topic = d.select_special_talk(
+                        action, d.response_revision(),
+                        is_computer, is_not_conversation, is_remote );
+        return out_topic ? dialogue_choice_status::advance
+               : dialogue_choice_status::retry;
+    }
+    if( !ans.selected_index || *ans.selected_index < 0 ||
+        static_cast<std::size_t>( *ans.selected_index ) >= d.responses.size() ) {
+        return dialogue_choice_status::stop;
+    }
+    out_topic = d.select_response( static_cast<std::size_t>( *ans.selected_index ),
+                                   d.response_revision(), false );
+    return out_topic ? dialogue_choice_status::advance
+           : dialogue_choice_status::stop;
+}
+
+} // namespace
+
 avatar_talk_to_result ccb::domains::character::talk_to(
     Character &who,
     std::unique_ptr < talker > talk_with,
@@ -303,14 +344,17 @@ avatar_talk_to_result ccb::domains::character::talk_to(
             ccb::sim::ChoiceSession::consume_active( who.world(), ccb::protocol::ChoiceSpec::select_one(
                     "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
                     prompt, std::move( options ) ) );
-        if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
-            static_cast<std::size_t>( *ans->selected_index ) >= d.responses.size() ) {
+        if( !ans ) {
             break;
         }
-        const std::optional<talk_topic> next =
-            d.select_response( static_cast<std::size_t>( *ans->selected_index ),
-                               d.response_revision(), false );
-        if( !next || !d.advance_conversation( *next ) ) {
+        std::optional<talk_topic> next;
+        const dialogue_choice_status status = resolve_dialogue_choice(
+                d, *ans, is_computer, is_not_conversation, !remote_name.empty(), next );
+        if( status == dialogue_choice_status::retry ) {
+            continue;
+        }
+        if( status == dialogue_choice_status::stop || !next ||
+            !d.advance_conversation( *next ) ) {
             break;
         }
     }

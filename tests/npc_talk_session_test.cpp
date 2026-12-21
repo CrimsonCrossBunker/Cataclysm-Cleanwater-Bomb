@@ -1,4 +1,7 @@
 #include "npc_talk_test_helpers.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 
@@ -476,4 +479,71 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         CHECK_FALSE( remote.is_armed() );
         CHECK( host.is_armed() );
     }
+}
+
+TEST_CASE( "npc_dialogue_special_talk_actions_via_choice_spec", "[npc_talk][dialogue]" )
+{
+    clear_avatar();
+    clear_map();
+    npc &partner = create_test_talker();
+    const on_out_of_scope cleanup( []() {
+        clear_npcs();
+    } );
+    avatar &you = get_avatar();
+
+    const auto run_sequence = [&]( const bool is_computer, const std::string & remote_name,
+                                   const std::vector<std::string> &inputs ) {
+        std::vector<std::string> visited;
+        const ccb::sim::ScopedInteractiveChoiceHandler handler(
+            g->runtime(), [&]( const ccb::protocol::ChoiceSpec & spec ) {
+            const std::size_t step = visited.size();
+            visited.push_back( spec.choice_id );
+            ccb::protocol::ChoiceAnswer ans;
+            ans.choice_id = spec.choice_id;
+            if( step < inputs.size() ) {
+                ans.confirmed = true;
+                ans.selected_id = inputs[step];
+            } else {
+                ans.cancelled = true;
+            }
+            return ans;
+        } );
+        const avatar_talk_to_result res =
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return ccb::domains::character::talk_to(
+                       you, get_talker_for( partner ), !remote_name.empty(), is_computer,
+                       false, "TALK_DONE", remote_name, true );
+        } );
+        CHECK( res == avatar_talk_to_result::completed );
+        return visited;
+    };
+
+    CHECK( run_sequence( false, "", {
+        "special::LOOK_AT",
+        "special::SIZE_UP_STATS",
+        "special::ASSESS_PERSONALITY",
+        "special::CHECK_OPINION",
+        "special::YELL"
+    } ) == std::vector<std::string> {
+        "dialogue::topic::TALK_DONE::0",
+        "dialogue::topic::TALK_LOOK_AT::1",
+        "dialogue::topic::TALK_SIZE_UP::2",
+        "dialogue::topic::TALK_ASSESS_PERSON::3",
+        "dialogue::topic::TALK_OPINION::4",
+        "dialogue::topic::TALK_SHOUT::5"
+    } );
+
+    CHECK( run_sequence( true, "", { "special::LOOK_AT" } ) == std::vector<std::string> {
+        "dialogue::topic::TALK_DONE::0",
+        "dialogue::topic::TALK_DONE::1"
+    } );
+
+    CHECK( run_sequence( false, "intercom", {
+        "special::LOOK_AT",
+        "special::CHECK_OPINION"
+    } ) == std::vector<std::string> {
+        "dialogue::topic::TALK_DONE::0",
+        "dialogue::topic::TALK_DONE::1",
+        "dialogue::topic::TALK_OPINION::2"
+    } );
 }

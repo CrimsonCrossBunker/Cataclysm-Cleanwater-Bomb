@@ -223,11 +223,31 @@ void populate_dialogue_responses( dialogue_window &d_win, input_context &ctxt,
     d_win.set_responses( response_lines );
 }
 
-std::optional<std::size_t> run_dialogue_window_select(
+struct dialogue_select_result {
+    std::optional<std::size_t> selected_index;
+    std::string special_action;
+};
+
+bool is_allowed_special_talk_action( const dialogue_window &d_win, const std::string &action )
+{
+    if( d_win.is_computer || d_win.is_not_conversation ) {
+        return false;
+    }
+    const bool is_special = action == "LOOK_AT" || action == "SIZE_UP_STATS" ||
+                            action == "ASSESS_PERSONALITY" || action == "YELL" ||
+                            action == "CHECK_OPINION";
+    if( !is_special ) {
+        return false;
+    }
+    return !d_win.is_remote || action == "YELL" || action == "CHECK_OPINION";
+}
+
+dialogue_select_result run_dialogue_window_select(
     dialogue_window &d_win, const std::string &speaker,
     const std::vector<protocol::ChoiceOption> &options,
     std::vector<talk_data> &response_lines )
 {
+    dialogue_select_result result;
     ui_adaptor ui;
     const auto resize_cb = [&]( ui_adaptor & adaptor ) {
         d_win.resize( adaptor );
@@ -253,29 +273,35 @@ std::optional<std::size_t> run_dialogue_window_select(
         ui_manager::redraw();
         std::string action = ctxt.handle_input();
         if( g != nullptr && g->sim_world().u.is_dead_state() ) {
-            return std::nullopt;
+            return result;
         }
         const input_event evt = ctxt.get_raw_input();
         if( evt.type == input_event_t::error || evt.type == input_event_t::timeout ) {
             continue;
         }
         d_win.handle_scrolling( action, ctxt );
+        if( is_allowed_special_talk_action( d_win, action ) ) {
+            result.special_action = action;
+            return result;
+        }
         if( action == "HELP_KEYBINDINGS" ) {
             populate_dialogue_responses( d_win, ctxt, options, response_lines, response_hotkeys );
         } else if( action == "CONFIRM" ) {
             const std::size_t idx = static_cast<std::size_t>( std::max( 0, d_win.sel_response ) );
             if( idx < options.size() && options[idx].enabled ) {
-                return idx;
+                result.selected_index = idx;
+                return result;
             }
         } else if( action == "ANY_INPUT" ) {
             const auto it = std::find( response_hotkeys.begin(), response_hotkeys.end(), evt );
             const std::size_t idx = static_cast<std::size_t>(
                                         std::distance( response_hotkeys.begin(), it ) );
             if( idx < options.size() && options[idx].enabled ) {
-                return idx;
+                result.selected_index = idx;
+                return result;
             }
         } else if( action == "QUIT" ) {
-            return std::nullopt;
+            return result;
         }
     }
 }
@@ -304,18 +330,24 @@ protocol::ChoiceAnswer present_dialogue_topic_spec( const protocol::ChoiceSpec &
     append_dialogue_challenge( *win_ptr, speaker, challenge );
 
     std::vector<talk_data> response_lines;
-    const std::optional<std::size_t> picked =
+    const dialogue_select_result picked =
         run_dialogue_window_select( *win_ptr, speaker, spec.options, response_lines );
-    if( !picked || *picked >= spec.options.size() ) {
+    if( !picked.special_action.empty() ) {
+        ans.confirmed = true;
+        ans.selected_id = "special::" + picked.special_action;
+        return ans;
+    }
+    if( !picked.selected_index || *picked.selected_index >= spec.options.size() ) {
         rt.set_domain_slot( sim::WorldDomainSlot::dialogue_ui_window, nullptr );
         ans.cancelled = true;
         return ans;
     }
+    const std::size_t idx = *picked.selected_index;
     win_ptr->add_history_separator();
-    win_ptr->add_to_history( response_lines[*picked].text, _( "You" ), c_light_blue );
+    win_ptr->add_to_history( response_lines[idx].text, _( "You" ), c_light_blue );
     ans.confirmed = true;
-    ans.selected_index = static_cast<int>( *picked );
-    ans.selected_id = spec.options[*picked].id;
+    ans.selected_index = static_cast<int>( idx );
+    ans.selected_id = spec.options[idx].id;
     return ans;
 }
 
