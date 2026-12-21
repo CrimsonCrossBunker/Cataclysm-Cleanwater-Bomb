@@ -26,6 +26,15 @@ overmap::overmap( overmapbuffer &omb, const point_abs_om &p ) : loc( p )
     hordes.set_location( loc );
 }
 
+overmap::overmap( ccb::sim::WorldRuntime *const wr, const region_settings_id &region,
+                  const point_abs_om &p ) : loc( p )
+{
+    bind_world( wr );
+    settings = region;
+    init_layers();
+    hordes.set_location( loc );
+}
+
 overmap::~overmap() = default;
 
 oter_id overmap::get_default_terrain( int z ) const
@@ -484,6 +493,10 @@ void overmap::clear_overmap_special_placements()
 {
     overmap_special_placements.clear();
     safe_at_worldgen.clear();
+    if( gen_scratch_ != nullptr ) {
+        gen_scratch_->placed_special_ids.clear();
+        gen_scratch_->placed_specials_valid = true;
+    }
     mapgen_args_index.clear();
     mapgen_arg_storage.clear();
     omt_stack_arguments_map.clear();
@@ -496,6 +509,9 @@ void overmap::clear_overmap_special_placements()
 void overmap::release_special_tile( const tripoint_om_omt &p )
 {
     overmap_special_placements.erase( p );
+    if( gen_scratch_ != nullptr ) {
+        gen_scratch_->placed_specials_valid = false;
+    }
     mapgen_args_index.erase( p );
     pp_decisions_index.erase( p );
     safe_at_worldgen.erase( p );

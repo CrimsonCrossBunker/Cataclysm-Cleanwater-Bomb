@@ -18,12 +18,17 @@
 #include "domains/worldgen/overmap_display.h" // IWYU pragma: export
 #include "domains/worldgen/overmap_structures.h" // IWYU pragma: export
 
+struct overmap_gen_scratch;
+struct overmap_speculative_ctx;
+
 class overmap
 {
     public:
         overmap( const overmap & ) = default;
         overmap( overmap && ) = default;
         explicit overmap( overmapbuffer &omb, const point_abs_om &p );
+        explicit overmap( ccb::sim::WorldRuntime *wr, const region_settings_id &region,
+                          const point_abs_om &p );
         ~overmap();
 
         overmap &operator=( const overmap & ) = default;
@@ -31,6 +36,7 @@ class overmap
         // Create content in the overmap.
         void populate( overmap_special_batch &enabled_specials );
         void populate();
+        void generate_speculative( overmap_speculative_ctx &ctx );
 
         const point_abs_om &pos() const {
             return loc;
@@ -586,6 +592,7 @@ class overmap
         void place_mongroups();
         void place_radios();
         void load_pregenerated_overmap_if_configured();
+        void filter_specials_by_region( overmap_special_batch &enabled_specials ) const;
         void finalize_generated_layers_and_spawns( bool atlas );
 
         void add_mon_group( const mongroup &group );
@@ -612,9 +619,27 @@ class overmap
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_.get();
         }
+        bool cached_controlled_highway( point_abs_omt abs_tile, bool city_streets ) const;
+        bool cached_building_blocked_road( point_abs_omt abs_tile, bool mapped,
+                                           bool city_streets ) const;
+        std::vector<unsigned char> cached_building_blocked_road_grid( bool mapped,
+                bool city_streets ) const;
+        double cached_surface_elevation_center( point_om_omt local_pt ) const;
+        double cached_cardinal_edge_grade( point_om_omt from, point_om_omt to ) const;
+        overmap_gen_scratch *gen_scratch() const noexcept {
+            return gen_scratch_;
+        }
+        overmap_speculative_ctx *speculative_ctx() const noexcept {
+            return spec_ctx_;
+        }
+        const std::unordered_set<tripoint_om_omt> &safe_worldgen_tiles() const noexcept {
+            return safe_at_worldgen;
+        }
     private:
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
         mutable overmap_save_cache save_cache_; // NOLINT(cata-serialize)
+        mutable overmap_gen_scratch *gen_scratch_ = nullptr; // NOLINT(cata-serialize)
+        overmap_speculative_ctx *spec_ctx_ = nullptr; // NOLINT(cata-serialize)
 };
 
 #endif // CATA_SRC_OVERMAP_H

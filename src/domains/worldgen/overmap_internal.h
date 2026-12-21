@@ -26,7 +26,9 @@
 #include "domains/systems/translation.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
 #include <algorithm> // IWYU pragma: export
+#include <array> // IWYU pragma: export
 #include <cmath> // IWYU pragma: export
+#include <cstdint> // IWYU pragma: export
 #include <exception> // IWYU pragma: export
 #include <filesystem> // IWYU pragma: export
 #include <optional> // IWYU pragma: export
@@ -79,6 +81,32 @@
 #include "domains/systems/translations.h" // IWYU pragma: export
 #include "domains/game/worldfactory.h" // IWYU pragma: export
 #include "domains/systems/zzip.h" // IWYU pragma: export
+
+struct overmap_road_cell_scratch {
+    std::uint8_t state = 0;
+    bool existing_connection = false;
+    bool is_water = false;
+    bool is_bridge = false;
+    const overmap_connection::subtype *subtype = nullptr;
+    oter_id id;
+};
+
+struct overmap_gen_scratch {
+    std::array<bool, 2> controlled_highway_ready{ false, false };
+    std::array<std::vector<unsigned char>, 2> controlled_highway_grid;
+    std::array<bool, 4> building_blocked_ready{ false, false, false, false };
+    std::array<std::vector<unsigned char>, 4> building_blocked_grid;
+    bool surface_corners_ready = false;
+    std::vector<double> surface_corners;
+    std::vector<std::uint32_t> road_cell_stamps;
+    std::vector<overmap_road_cell_scratch> road_cells;
+    std::uint32_t road_cell_stamp = 0;
+    std::vector<std::uint32_t> bfs_visited_stamps;
+    std::uint32_t bfs_visited_stamp = 0;
+    std::vector<point_om_omt> bfs_queue;
+    bool placed_specials_valid = true;
+    std::unordered_set<overmap_special_id> placed_special_ids;
+};
 
 namespace ccb::internal::overmap_split
 {
