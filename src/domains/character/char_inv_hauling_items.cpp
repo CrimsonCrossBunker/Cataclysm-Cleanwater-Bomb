@@ -139,142 +139,143 @@ std::string ccb::domains::character::weapname_mode( const Character &char_self )
     }
 }
 
+namespace
+{
+
+std::string format_multimag_pocket_ammo( const item_pocket &p, const ccb::sim::WorldRuntime *world )
+{
+    int cur = 0;
+    int max = 0;
+    if( p.is_type( pocket_type::MAGAZINE_WELL ) ) {
+        if( const item *mag = p.magazine_current() ) {
+            cur = mag->ammo_remaining();
+            const itype *adata = ccb::domains::items::ammo_data( *mag );
+            if( adata != nullptr ) {
+                max = ccb::domains::items::ammo_capacity( *mag, adata->ammo->type, false, world );
+            } else if( const std::optional<ammotype> at =
+                           ccb::domains::items::ammotype_of( mag->ammo_default() ) ) {
+                max = ccb::domains::items::ammo_capacity( *mag, *at, false, world );
+            }
+        } else {
+            const pocket_data *pd = p.get_pocket_data();
+            if( pd != nullptr && !pd->default_magazine.is_null() && pd->default_magazine->magazine ) {
+                max = pd->default_magazine->magazine->capacity;
+            }
+        }
+    } else if( p.is_type( pocket_type::MAGAZINE ) ) {
+        for( const item *e : p.all_items_top() ) {
+            if( !e->has_flag( flag_CASING ) ) {
+                cur += e->charges > 0 ? e->charges : 1;
+            }
+        }
+        const pocket_data *pd = p.get_pocket_data();
+        if( pd != nullptr && !pd->ammo_restriction.empty() ) {
+            max = pd->ammo_restriction.begin()->second;
+        }
+    } else {
+        return std::string();
+    }
+    nc_color color = c_white;
+    if( cur == 0 ) {
+        color = c_light_red;
+    } else if( max > 0 && cur < max ) {
+        const double ratio = static_cast<double>( cur ) / static_cast<double>( max );
+        color = ratio < 1.0 / 3.0 ? c_red : ( ratio < 2.0 / 3.0 ? c_yellow : c_light_green );
+    }
+    return colorize( string_format( "%i/%i", cur, max ), color );
+}
+
+std::string format_multimag_weapname_ammo( const item &weapon, const ccb::sim::WorldRuntime *world )
+{
+    std::vector<std::string> parts;
+    for( const item_pocket *p : ccb::domains::items::get_pockets( weapon, []( const item_pocket & ) {
+    return true;
+} ) ) {
+        std::string entry = format_multimag_pocket_ammo( *p, world );
+        if( !entry.empty() ) {
+            parts.emplace_back( std::move( entry ) );
+        }
+    }
+    if( parts.empty() ) {
+        return std::string();
+    }
+    std::string joined;
+    for( size_t i = 0; i < parts.size(); ++i ) {
+        if( i > 0 ) {
+            joined += ", ";
+        }
+        joined += parts[i];
+    }
+    return "(" + joined + ")";
+}
+
+} // namespace
+
 std::string ccb::domains::character::weapname_ammo( const Character &char_self )
 {
     // Per-pocket summary for multimag guns. Single-well aggregation
     // resolves ammo_capacity(NULL_ID) == 0 on an empty projectile
     // pocket and prints "/0".
-    if( ccb::domains::items::uses_firing_requirements( char_self.inventory_state().weapon ) && char_self.inventory_state().weapon.is_gun() ) {
-        std::vector<std::string> parts;
-        for( const item_pocket *p : ccb::domains::items::get_pockets( char_self.inventory_state().weapon,  []( const item_pocket & ) {
-        return true;
-    } ) ) {
-            int cur = 0;
-            int max = 0;
-            if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
-                if( const item *mag = p->magazine_current() ) {
-                    cur = mag->ammo_remaining( );
-                    const itype *adata = ccb::domains::items::ammo_data( *(mag) );
-                    if( adata ) {
-                        max = ccb::domains::items::ammo_capacity( *mag, adata->ammo->type, false,
-                                char_self.world() );
-                    } else if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( mag->ammo_default() ) ) {
-                        max = ccb::domains::items::ammo_capacity( *mag, *at, false, char_self.world() );
-                    }
-                } else {
-                    const pocket_data *pd = p->get_pocket_data();
-                    if( pd && !pd->default_magazine.is_null() && pd->default_magazine->magazine ) {
-                        max = pd->default_magazine->magazine->capacity;
-                    }
-                }
-            } else if( p->is_type( pocket_type::MAGAZINE ) ) {
-                for( const item *e : p->all_items_top() ) {
-                    if( e->has_flag( flag_CASING ) ) {
-                        continue;
-                    }
-                    cur += e->charges > 0 ? e->charges : 1;
-                }
-                const pocket_data *pd = p->get_pocket_data();
-                if( pd != nullptr && !pd->ammo_restriction.empty() ) {
-                    max = pd->ammo_restriction.begin()->second;
-                }
-            } else {
-                continue;
-            }
-            nc_color color = c_white;
-            if( cur == 0 ) {
-                color = c_light_red;
-            } else if( max > 0 && cur < max ) {
-                const double ratio = static_cast<double>( cur ) / static_cast<double>( max );
-                if( ratio < 1.0 / 3.0 ) {
-                    color = c_red;
-                } else if( ratio < 2.0 / 3.0 ) {
-                    color = c_yellow;
-                } else {
-                    color = c_light_green;
-                }
-            }
-            parts.emplace_back( colorize( string_format( "%i/%i", cur, max ), color ) );
-        }
-        if( parts.empty() ) {
-            return std::string();
-        }
-        std::string joined;
-        for( size_t i = 0; i < parts.size(); ++i ) {
-            if( i > 0 ) {
-                joined += ", ";
-            }
-            joined += parts[i];
-        }
-        return "(" + joined + ")";
+    if( ccb::domains::items::uses_firing_requirements( char_self.inventory_state().weapon ) &&
+        char_self.inventory_state().weapon.is_gun() ) {
+        return format_multimag_weapname_ammo( char_self.inventory_state().weapon, char_self.world() );
     }
-    if( char_self.inventory_state().weapon.is_gun() ) {
-        gun_mode current_mode = ccb::domains::items::gun_current_mode( char_self.inventory_state().weapon );
-        const bool no_mode = !current_mode.target;
-        // only required for empty mags and empty guns
-        std::string mag_ammo;
-
-        if( !no_mode && ( ccb::domains::items::uses_magazine( *(current_mode) ) || ccb::domains::items::magazine_integral( *(current_mode) ) ) ) {
-            if( ccb::domains::items::supports_chamber( *(current_mode) ) ) {
-                const bool has_mag = !ccb::domains::items::uses_magazine( *current_mode ) ||
-                                     ccb::domains::items::magazine_current( *current_mode ) != nullptr;
-                const int cur_ammo = current_mode->ammo_remaining();
-                int max_ammo = 0;
-                if( has_mag ) {
-                    if( cur_ammo == 0 ) {
-                        max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
-                                   item( current_mode->ammo_default() ).ammo_type(), false, char_self.world() );
-                    } else if( const itype *adata = ccb::domains::items::ammo_data( *current_mode ) ) {
-                        max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
-                                   adata->ammo->type, false, char_self.world() );
-                    }
-                }
-                const int mag_count = has_mag ?
-                                      std::max( 0, cur_ammo - ccb::domains::items::chamber_ammo_count( *current_mode ) ) :
-                                      0;
-                mag_ammo = ccb::domains::items::format_chamber_ammo_display(
-                               *current_mode, mag_count, max_ammo, "" );
-                if( !mag_ammo.empty() && mag_ammo.front() == ' ' ) {
-                    mag_ammo.erase( 0, 1 );
-                }
-                return mag_ammo;
-            }
-            if( ccb::domains::items::uses_magazine( *(current_mode) ) && !ccb::domains::items::magazine_current( *(current_mode) ) ) {
-                mag_ammo = _( "(empty)" );
-            } else {
-                int cur_ammo = current_mode->ammo_remaining( );
-                int max_ammo;
-                if( cur_ammo == 0 ) {
-                    max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
-                               item( current_mode->ammo_default() ).ammo_type(), false, char_self.world() );
-                } else {
-                    max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
-                               ccb::domains::items::loaded_ammo( *current_mode ).ammo_type(), false, char_self.world() );
-                }
-
-                const double ratio = static_cast<double>( cur_ammo ) / static_cast<double>( max_ammo );
-                nc_color charges_color;
-                if( cur_ammo == 0 ) {
-                    charges_color = c_light_red;
-                } else if( cur_ammo == max_ammo ) {
-                    charges_color = c_white;
-                } else if( ratio < 1.0 / 3.0 ) {
-                    charges_color = c_red;
-                } else if( ratio < 2.0 / 3.0 ) {
-                    charges_color = c_yellow;
-                } else {
-                    charges_color = c_light_green;
-                }
-                mag_ammo = string_format( "(%s)", colorize( string_format( "%i/%i", cur_ammo, max_ammo ),
-                    charges_color ) );
-            }
-        }
-
-        return mag_ammo;
-
-    } else {
+    if( !char_self.inventory_state().weapon.is_gun() ) {
         return "";
     }
+    gun_mode current_mode = ccb::domains::items::gun_current_mode( char_self.inventory_state().weapon );
+    if( !current_mode.target ||
+        ( !ccb::domains::items::uses_magazine( *current_mode ) &&
+          !ccb::domains::items::magazine_integral( *current_mode ) ) ) {
+        return std::string();
+    }
+    if( ccb::domains::items::supports_chamber( *current_mode ) ) {
+        const bool has_mag = !ccb::domains::items::uses_magazine( *current_mode ) ||
+                             ccb::domains::items::magazine_current( *current_mode ) != nullptr;
+        const int cur_ammo = current_mode->ammo_remaining();
+        int max_ammo = 0;
+        if( has_mag && cur_ammo == 0 ) {
+            max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
+                       item( current_mode->ammo_default() ).ammo_type(), false, char_self.world() );
+        } else if( has_mag ) {
+            if( const itype *adata = ccb::domains::items::ammo_data( *current_mode ) ) {
+                max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
+                           adata->ammo->type, false, char_self.world() );
+            }
+        }
+        const int mag_count = has_mag ?
+                              std::max( 0, cur_ammo - ccb::domains::items::chamber_ammo_count( *current_mode ) ) :
+                              0;
+        std::string mag_ammo = ccb::domains::items::format_chamber_ammo_display(
+                                   *current_mode, mag_count, max_ammo, "" );
+        if( !mag_ammo.empty() && mag_ammo.front() == ' ' ) {
+            mag_ammo.erase( 0, 1 );
+        }
+        return mag_ammo;
+    }
+    if( ccb::domains::items::uses_magazine( *current_mode ) &&
+        !ccb::domains::items::magazine_current( *current_mode ) ) {
+        return _( "(empty)" );
+    }
+    const int cur_ammo = current_mode->ammo_remaining();
+    const int max_ammo = cur_ammo == 0
+                         ? ccb::domains::items::ammo_capacity( *current_mode,
+                                 item( current_mode->ammo_default() ).ammo_type(), false, char_self.world() )
+                         : ccb::domains::items::ammo_capacity( *current_mode,
+                                 ccb::domains::items::loaded_ammo( *current_mode ).ammo_type(), false, char_self.world() );
+    const double ratio = static_cast<double>( cur_ammo ) / static_cast<double>( max_ammo );
+    nc_color charges_color = c_light_green;
+    if( cur_ammo == 0 ) {
+        charges_color = c_light_red;
+    } else if( cur_ammo == max_ammo ) {
+        charges_color = c_white;
+    } else if( ratio < 1.0 / 3.0 ) {
+        charges_color = c_red;
+    } else if( ratio < 2.0 / 3.0 ) {
+        charges_color = c_yellow;
+    }
+    return string_format( "(%s)", colorize( string_format( "%i/%i", cur_ammo, max_ammo ),
+                                            charges_color ) );
 }
 
 void ccb::domains::character::toggle_hauling( Character &char_self )

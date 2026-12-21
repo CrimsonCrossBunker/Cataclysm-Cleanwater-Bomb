@@ -144,6 +144,34 @@ class SyncMsvcVcxprojTest(unittest.TestCase):
                 share, 0.65, f"{fname} share too large: {share:.2%}"
             )
 
+    def test_lua_platform_sources_use_release_minspace_without_pch(self):
+        mz_path = MSVC_DIR / "Cataclysm-libMZ-vcpkg-static.vcxproj"
+        tree = ET.parse(mz_path)
+        cond = "$(Configuration.StartsWith(Release))"
+        lua_prefix = "..\\src\\scripting\\lua_platform\\"
+        lua_items = 0
+        for elem in tree.findall(".//msb:ItemGroup/msb:ClCompile", MSBUILD_NS):
+            inc = elem.attrib.get("Include", "")
+            if not inc:
+                continue
+            opt = elem.find("msb:Optimization", MSBUILD_NS)
+            forced = elem.find("msb:ForcedIncludeFiles", MSBUILD_NS)
+            pch = elem.find("msb:PrecompiledHeader", MSBUILD_NS)
+            if inc.startswith(lua_prefix):
+                lua_items += 1
+                self.assertIsNotNone(opt, inc)
+                self.assertEqual(opt.text, "MinSpace")
+                self.assertEqual(opt.attrib.get("Condition"), cond)
+                self.assertIsNotNone(forced, inc)
+                self.assertIsNone(forced.text)
+                self.assertEqual(forced.attrib.get("Condition"), cond)
+                self.assertIsNotNone(pch, inc)
+                self.assertEqual(pch.text, "NotUsing")
+                self.assertEqual(pch.attrib.get("Condition"), cond)
+            else:
+                self.assertIsNone(opt, inc)
+        self.assertGreater(lua_items, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1216,390 +1216,1782 @@
     <ClCompile Include="..\src\legacy_frontends\wish.cpp" />
     <ClCompile Include="..\src\legacy_frontends\worldfactory.cpp" />
     <ClCompile Include="..\src\legacy_frontends\zone_manager_ui.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\achievements\achievement_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\activities\activities_extended.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\activities\activities_helpers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\activities\activities_inventory.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\bindings_values\time_types.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\bindings_values\units.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\bionics\bionic_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_common.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_core.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_expansions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_resources.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_task_descriptors.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_task_snapshots.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_tasks_exec.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_tasks_manage.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_tokens.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\apply_combat.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\apply_professions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\apply_spells.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\achievements\achievement_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\activities\activities_extended.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\activities\activities_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\activities\activities_inventory.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\bindings_values\time_types.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\bindings_values\units.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\bionics\bionic_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_common.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_core.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_expansions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_resources.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_task_descriptors.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_task_snapshots.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_tasks_exec.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_tasks_manage.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\camps\camps_tokens.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\apply_combat.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\apply_professions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\apply_spells.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\content_character\builders_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_content_character_builders_helpers.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\fingerprint_abilities_missions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\fingerprint_combat_professions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\install_abilities.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\install_combat.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\install_professions.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\fingerprint_abilities_missions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\fingerprint_combat_professions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\install_abilities.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\install_combat.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\install_professions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\content_character\lifecycle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_content_character_lifecycle.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\validate_abilities.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\validate_combat.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\validate_professions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_character\validate_spells.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\apply_core.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\apply_monsters.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\apply_mutations.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\validate_abilities.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\validate_combat.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\validate_professions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_character\validate_spells.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\apply_core.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\apply_monsters.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\apply_mutations.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\content_creatures\apply_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_content_creatures_apply_world.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\fingerprint_effects_body.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\fingerprint_monsters_mutations.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\install_builders.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\fingerprint_effects_body.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\fingerprint_monsters_mutations.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\install_builders.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\content_creatures\lifecycle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_content_creatures_lifecycle.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\validate_core.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\validate_entities.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\apply_catalogs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\apply_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\apply_groups_recipes.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\apply_item_actions.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\validate_core.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_creatures\validate_entities.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\apply_catalogs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\apply_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\apply_groups_recipes.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\apply_item_actions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\content_items\builders_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_content_items_builders_helpers.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_catalogs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_items.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_recipes.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_tables.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_catalogs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_items.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_recipes.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\fingerprint_tables.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\content_items\lifecycle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_content_items_lifecycle.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\register_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\validate_foundations.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\validate_groups.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\validate_items.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items\validate_recipes.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\catalog_handles.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\groups_ammo_handles.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\item_builders.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\item_handle_actions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\item_handle_core.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\material_handles.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\recipe_handle.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\content_presentation\apply.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\register_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\validate_foundations.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\validate_groups.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\validate_items.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items\validate_recipes.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\catalog_handles.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\groups_ammo_handles.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\item_builders.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\item_handle_actions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\item_handle_core.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\material_handles.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_items_ext\recipe_handle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\content_presentation\apply.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\content_presentation\validate.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_content_presentation_validate.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\coords\point_coord.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\crafting\crafting_recipes.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\crafting\crafting_requirements.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_character_health.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_character_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_character_stats.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_combat.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_damage_factions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_nearby.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_register_character_combat.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_register_character_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_register_creatures.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_snapshots.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_spells_death.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\dialogue\dialogue_responses.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\dialogue\dialogue_sessions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\effects\effect_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\factions\faction_mutations.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\factions\faction_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\handle\handle_identity.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hook_cli.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hook_dispatch_engine.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hook_marshalling.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hook_registry.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hook_registry_api.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hook_resolution.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_entities.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_legacy.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_scanning.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\interaction\interaction_helpers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_equipment.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_equipment_ops.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_faults_owners.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_holders.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_inventory_consume.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_inventory_give.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_inventory_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_page.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_properties.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_query.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_recipe_escrow.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_register.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_register_inventory.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_selection.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_snapshot.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_trade.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_transfer.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\items\items_vars_flags.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\bytecode_cache.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\flex_writer.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\mod_definition.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\mod_lifecycle.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\ordered_data.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_character_professions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_combat_magic.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_construction_fields.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_dialogue_rules.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_dialogue_topic.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_fb_cache.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_fb_dispatch.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_items_actions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_items_fields.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_items_loader.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_items_subtypes.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_mapgen_layout.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_mapgen_placements.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_monsters.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_mutations.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_overmap_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_regions_misc.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_tiles_traps.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_vehicles_npcs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\loader\static_vehicles_powertrain.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_content_registry_forwarders_entities.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_content_registry_forwarders_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_achievements.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_activities.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_activities_helpers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_addiction_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_addictions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_coords.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_enums.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_serde.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_values.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bionics.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_camps.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_character.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_creatures.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_items.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_presentation.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_text.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_worldgen.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_crafting.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_creatures.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_dialogue.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_effects.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_environment_models.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_factions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_handle.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_hooks.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_hordes.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_interaction.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_items.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_loader.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_magic.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_mapgen.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_mapgen_dispatch.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_martial_arts.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_missions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_mutations.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_needs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_npc_services.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_npcs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_overmap.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_proficiencies.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_registry.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime_dialogue.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime_hooks.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime_lifecycle.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime_services.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_services.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_skills.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_snapshots.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_space_models.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_state.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_statistics.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_time.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_trade.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_values.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_variables.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_vehicles.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_vitamins.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_weather.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_world_content.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_world_info.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_world_services.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_zones.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter_combat_magic.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter_ext.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\magic\magic_casting.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\magic\magic_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\magic\magic_learning.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\mapgen\mapgen_context_core.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\mapgen\mapgen_context_place.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\mapgen\mapgen_service.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\martial_arts\martial_arts_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\missions\mission_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\missions\mission_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\mutations\mutation_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\mutations\mutation_states.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\needs\needs_nutrition.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\needs\needs_pain.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\needs\needs_state.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_medical_grooming.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_missions_action.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_missions_query.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_orders_training.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_ai_rules.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_dialogue_ui.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_identity_opinion.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_relationships.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_snapshots.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_travel_companion.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\overmap\overmap_edits.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\overmap\overmap_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\overmap\overmap_search.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\overmap\overmap_selectors.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\proficiencies\proficiency_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\registry\registry_snapshots.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_core\constructors_catalogs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_core\constructors_world_systems.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_core\disabled_stubs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_core\handles_entities.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_core\handles_systems.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\coords\point_coord.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\crafting\crafting_recipes.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\crafting\crafting_requirements.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_character_health.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_character_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_character_stats.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_combat.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_damage_factions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_nearby.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_register_character_combat.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_register_character_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_register_creatures.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_snapshots.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\creatures\creatures_spells_death.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\dialogue\dialogue_responses.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\dialogue\dialogue_sessions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\effects\effect_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\factions\faction_mutations.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\factions\faction_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\handle\handle_identity.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hook_cli.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hook_dispatch_engine.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hook_marshalling.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hook_registry.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hook_registry_api.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hook_resolution.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_entities.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_legacy.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\hordes\horde_scanning.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\interaction\interaction_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_equipment.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_equipment_ops.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_faults_owners.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_holders.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_inventory_consume.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_inventory_give.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_inventory_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_page.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_properties.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_query.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_recipe_escrow.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_register.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_register_inventory.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_selection.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_snapshot.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_trade.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_transfer.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\items\items_vars_flags.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\bytecode_cache.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\flex_writer.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\mod_definition.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\mod_lifecycle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\ordered_data.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_character_professions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_combat_magic.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_construction_fields.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_dialogue_rules.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_dialogue_topic.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_fb_cache.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_fb_dispatch.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_items_actions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_items_fields.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_items_loader.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_items_subtypes.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_mapgen_layout.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_mapgen_placements.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_monsters.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_mutations.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_overmap_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_regions_misc.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_tiles_traps.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_vehicles_npcs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\static_vehicles_powertrain.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_content_registry_forwarders_entities.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_content_registry_forwarders_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_achievements.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_activities.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_activities_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_addiction_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_addictions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_coords.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_enums.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_serde.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bindings_values.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_bionics.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_camps.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_character.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_creatures.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_items.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_presentation.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_text.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_content_worldgen.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_crafting.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_creatures.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_dialogue.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_effects.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_environment_models.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_factions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_handle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_hooks.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_hordes.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_interaction.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_items.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_loader.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_magic.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_mapgen.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_mapgen_dispatch.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_martial_arts.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_missions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_mutations.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_needs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_npc_services.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_npcs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_overmap.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_proficiencies.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_registry.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime_dialogue.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime_hooks.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime_lifecycle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_runtime_services.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_services.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_skills.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_snapshots.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_space_models.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_state.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_statistics.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_time.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_trade.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_values.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_variables.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_vehicles.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_vitamins.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_weather.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_world_content.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_world_info.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_world_services.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_platform_zones.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter_combat_magic.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_script_hook_adapter_ext.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\magic\magic_casting.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\magic\magic_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\magic\magic_learning.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\mapgen\mapgen_context_core.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\mapgen\mapgen_context_place.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\mapgen\mapgen_service.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\martial_arts\martial_arts_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\missions\mission_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\missions\mission_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\mutations\mutation_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\mutations\mutation_states.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\needs\needs_nutrition.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\needs\needs_pain.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\needs\needs_state.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_medical_grooming.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_missions_action.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_missions_query.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npc_services\npc_orders_training.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_ai_rules.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_dialogue_ui.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_identity_opinion.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_relationships.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_snapshots.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\npcs\npcs_travel_companion.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\overmap\overmap_edits.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\overmap\overmap_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\overmap\overmap_search.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\overmap\overmap_selectors.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\proficiencies\proficiency_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\registry\registry_snapshots.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_core\constructors_catalogs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_core\constructors_world_systems.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_core\disabled_stubs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_core\handles_entities.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_core\handles_systems.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\rt_core\handles_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_rt_core_handles_world.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\rt_dialogue\canvas_context.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_dialogue\declarative_responses.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_dialogue\dialogue_callbacks.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_dialogue\ordered_dialogue.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\activity_magic_emission_handlers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\combat_handlers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\creature_behavior_handlers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\enchantment_handlers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\enchantment_inputs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\event_bridge.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\hook_dispatch.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\platform_event_dispatch.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\spell_mission_mutation.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\system_effect_handlers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\world_content_handlers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\lifecycle_events.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\state_scopes.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\state_values.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\task_migration.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\task_runner.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\environment_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\helpers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_character_extras.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_core.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_gameplay_events.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_text_random.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_world_extras.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\rt_dialogue\canvas_context.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_dialogue\declarative_responses.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_dialogue\dialogue_callbacks.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_dialogue\ordered_dialogue.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\activity_magic_emission_handlers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\combat_handlers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\creature_behavior_handlers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\enchantment_handlers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\enchantment_inputs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\event_bridge.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\hook_dispatch.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\platform_event_dispatch.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\spell_mission_mutation.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\system_effect_handlers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\world_content_handlers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\lifecycle_events.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\state_scopes.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\state_values.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\task_migration.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_lifecycle\task_runner.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\environment_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_character_extras.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_core.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_gameplay_events.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_text_random.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\install_world_extras.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\rt_services\lifecycle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_rt_services_lifecycle.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_dispatch.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_register.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_symbols.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_symbols_helpers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\tileset_register.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\rt_services\wounds_thermal_helpers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\runtime_helpers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_core.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_effects.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_systems.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_finalize.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_fingerprint_catalogs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_fingerprint_core.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_fingerprint_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_lifecycle.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_rollback.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_shopkeeper_rules.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_catalogs.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_core.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_effects.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_profiles.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_systems.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\snapshots\snapshots_character.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\statistics\statistics_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\trade\trade_helpers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\trade\trade_service.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\trade\trade_validation.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\variables\variables_scoped.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\vehicles\vehicle_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\vehicles\vehicle_live.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\vehicles\vehicle_mutations.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\weather\weather_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\weather\weather_forecast.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world\world_coords_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world\world_events_transform.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world\world_location_search.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world\world_map_mutate.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world\world_map_parse.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world\world_map_tokens.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world\world_nearby_queries.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world\world_snapshots.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world\world_spawning.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_content\apply_vehicle_part_flags.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_content\apply_vehicles.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_dispatch.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_register.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_symbols.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\mapgen_symbols_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\tileset_register.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_services\wounds_thermal_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\runtime_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_core.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_effects.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_systems.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_apply_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_finalize.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_fingerprint_catalogs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_fingerprint_core.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_fingerprint_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_lifecycle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_rollback.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_shopkeeper_rules.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_catalogs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_core.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_effects.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_profiles.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_systems.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\runtime\transaction_validate_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\snapshots\snapshots_character.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\statistics\statistics_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\trade\trade_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\trade\trade_service.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\trade\trade_validation.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\variables\variables_scoped.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\vehicles\vehicle_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\vehicles\vehicle_live.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\vehicles\vehicle_mutations.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\weather\weather_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\weather\weather_forecast.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world\world_coords_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world\world_events_transform.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world\world_location_search.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world\world_map_mutate.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world\world_map_parse.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world\world_map_tokens.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world\world_nearby_queries.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world\world_snapshots.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world\world_spawning.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\apply_vehicle_part_flags.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\apply_vehicles.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\world_content\apply_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_world_content_apply_world.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\world_content\helpers_hash.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_content\helpers_hash_vehicles.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_content\helpers_readers.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\helpers_hash.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\helpers_hash_vehicles.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\helpers_readers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\world_content\lifecycle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_world_content_lifecycle.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\world_content\register_npcs_factions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_content\register_overmap_special.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_content\register_vehicle_parts.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_content\register_vehicles.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\register_npcs_factions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\register_overmap_special.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\register_vehicle_parts.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_content\register_vehicles.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\world_content\validate.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_world_content_validate.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_common.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_followers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_creatures.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_helpers.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_objects.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_teleport.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_spawns_monsters.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_spawns_npc.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\worldgen\apply_regions.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_common.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_followers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_creatures.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_objects.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_teleport.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_relocation_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_spawns_monsters.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\world_services\ws_spawns_npc.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\worldgen\apply_regions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\worldgen\apply_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_worldgen_apply_world.obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\worldgen\builders_helpers.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_worldgen_builders_helpers.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\worldgen\fingerprint.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\worldgen\handles_regions.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\worldgen\fingerprint.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\worldgen\handles_regions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\worldgen\handles_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_worldgen_handles_world.obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\worldgen\lifecycle.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
       <ObjectFileName>$(IntDir)scripting_lua_platform_worldgen_lifecycle.obj</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\src\scripting\lua_platform\worldgen\register_regions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\worldgen\register_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\worldgen\validate_regions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\worldgen\validate_world.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\zones\zone_create.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\zones\zone_definitions.cpp" />
-    <ClCompile Include="..\src\scripting\lua_platform\zones\zone_mutations.cpp" />
+    <ClCompile Include="..\src\scripting\lua_platform\worldgen\register_regions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\worldgen\register_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\worldgen\validate_regions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\worldgen\validate_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\zones\zone_create.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\zones\zone_definitions.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\zones\zone_mutations.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\session\ai_reachability.cpp" />
     <ClCompile Include="..\src\session\command_router.cpp" />
     <ClCompile Include="..\src\session\compute_budget.cpp" />

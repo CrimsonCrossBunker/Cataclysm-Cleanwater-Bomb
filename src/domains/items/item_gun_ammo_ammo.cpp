@@ -556,6 +556,49 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map &here, con
     return ccb::domains::items::ammo_consume( item_self, qty, &here, pos, carrier );
 }
 
+static int consume_chamber_round( item &item_self, int qty, Character *carrier,
+                                  bool &consumed_from_chamber )
+{
+    if( !item_self.is_gun() || qty <= 0 || !ccb::domains::items::has_chamber_round( item_self ) ) {
+        return qty;
+    }
+    const itype_id spent = ccb::domains::items::chambered_ammo_id( item_self );
+    ccb::domains::items::set_chambered_ammo( item_self, itype_id::NULL_ID() );
+    if( ccb::domains::items::is_manual_bolt_action( item_self ) ) {
+        ccb::domains::items::set_spent_chamber_casing( item_self, spent );
+    }
+    consumed_from_chamber = true;
+    if( carrier != nullptr ) {
+        carrier->invalidate_weight_carried_cache();
+    }
+    return qty - 1;
+}
+
+static int consume_magazine_pockets_offline( item &item_self, int qty, const tripoint_bub_ms &pos )
+{
+    for( item_pocket *pocket : ccb::domains::items::get_pockets( item_self, []( const item_pocket & p ) {
+    return p.is_type( pocket_type::MAGAZINE_WELL ) || p.is_type( pocket_type::MAGAZINE );
+} ) ) {
+        if( qty <= 0 ) {
+            break;
+        }
+        if( pocket->is_type( pocket_type::MAGAZINE_WELL ) ) {
+            item *mag = pocket->magazine_current();
+            if( mag == nullptr ) {
+                continue;
+            }
+            const int res = ccb::domains::items::ammo_consume( *mag, qty, nullptr, pos, nullptr );
+            if( res && mag->ammo_remaining() == 0 && mag->has_flag( flag_MAG_DESTROY ) ) {
+                pocket->remove_item( *mag );
+            }
+            qty -= res;
+        } else {
+            qty -= pocket->ammo_consume( qty );
+        }
+    }
+    return qty;
+}
+
 int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, const tripoint_bub_ms &pos, Character *carrier )
 {
     if( qty < 0 ) {
@@ -600,44 +643,14 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, con
 
     // Consume a chambered round before drawing from the magazine or integral pocket.
     bool consumed_from_chamber = false;
-    if( item_self.is_gun() && qty > 0 && ccb::domains::items::has_chamber_round( item_self ) ) {
-        const itype_id spent = ccb::domains::items::chambered_ammo_id( item_self );
-        ccb::domains::items::set_chambered_ammo( item_self, itype_id::NULL_ID() );
-        if( ccb::domains::items::is_manual_bolt_action( item_self ) ) {
-            ccb::domains::items::set_spent_chamber_casing( item_self, spent );
-        }
-        qty -= 1;
-        consumed_from_chamber = true;
-        if( carrier != nullptr ) {
-            carrier->invalidate_weight_carried_cache();
-        }
-    }
+    qty = consume_chamber_round( item_self, qty, carrier, consumed_from_chamber );
 
     // Consume charges loaded in the item or its magazines
     if( qty > 0 && ( item_self.is_magazine() || ccb::domains::items::uses_magazine( item_self ) ) ) {
         if( here != nullptr || !ccb::domains::items::has_pocket_type( item_self, pocket_type::MAGAZINE_WELL ) ) {
             qty -= item_self.get_contents().ammo_consume( qty, here, pos );
         } else {
-            for( item_pocket *pocket : ccb::domains::items::get_pockets( item_self, []( const item_pocket & p ) {
-            return p.is_type( pocket_type::MAGAZINE_WELL ) || p.is_type( pocket_type::MAGAZINE );
-            } ) ) {
-                if( qty <= 0 ) {
-                    break;
-                }
-                if( pocket->is_type( pocket_type::MAGAZINE_WELL ) ) {
-                    item *mag = pocket->magazine_current();
-                    if( mag == nullptr ) {
-                        continue;
-                    }
-                    const int res = ccb::domains::items::ammo_consume( *mag, qty, nullptr, pos, nullptr );
-                    if( res && mag->ammo_remaining() == 0 && mag->has_flag( flag_MAG_DESTROY ) ) {
-                        pocket->remove_item( *mag );
-                    }
-                    qty -= res;
-                } else {
-                    qty -= pocket->ammo_consume( qty );
-                }
-            }
+            qty = consume_magazine_pockets_offline( item_self, qty, pos );
         }
         const ccb::sim::WorldRuntime *const world =
             here != nullptr ? ccb::sim::map_world( *here ) : item_self.runtime_state().world;

@@ -12,8 +12,9 @@ on:
       - 'lang/update_pot.sh'
       - 'lang/extract_json_strings.py'
       - 'lang/string_extractor/**'
-      - 'src/*.h'
-      - 'src/*.cpp'
+      - 'src/**/*.h'
+      - 'src/**/*.hpp'
+      - 'src/**/*.cpp'
       - '**.json'
       - '**.lua'
 
@@ -27,13 +28,8 @@ permissions:
 
 jobs:
   analyze-text-changes:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
-      - name: "Install dependencies"
-        run: |
-          sudo apt-get update
-          sudo apt-get install python3-pip gettext
-          sudo pip3 install polib pyspellchecker regex
       - name: "Checkout test merge commit"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,6 +40,28 @@ jobs:
           echo "test_merge_commit=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
           echo "head_commit=$(git log -1 --format='%B' | grep -o -E -e 'Merge\s([0-9a-f]{40})\sinto' | grep -o -E -e '[0-9a-f]{40}')" >> $GITHUB_OUTPUT
           echo "base_commit=$(git log -1 --format='%B' | grep -o -E -e 'into\s([0-9a-f]{40})$' | grep -o -E -e '[0-9a-f]{40}')" >> $GITHUB_OUTPUT
+      - name: "Detect Python version"
+        id: py-env
+        run: |
+          echo "version=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" >> "$GITHUB_OUTPUT"
+      - name: "Install system dependencies"
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gettext python3-venv
+      - name: "Cache Python spell-check venv"
+        id: venv-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.venv/text-changes-analyzer
+          key: text-analyzer-venv-v1-ubuntu-24.04-py${{ steps.py-env.outputs.version }}-polib-pyspellchecker-regex
+      - name: "Install Python dependencies into venv"
+        if: steps.venv-cache.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv "$HOME/.venv/text-changes-analyzer"
+          "$HOME/.venv/text-changes-analyzer/bin/pip" install --upgrade pip
+          "$HOME/.venv/text-changes-analyzer/bin/pip" install polib pyspellchecker regex
+      - name: "Activate Python venv"
+        run: echo "$HOME/.venv/text-changes-analyzer/bin" >> "$GITHUB_PATH"
       - name: "Test Lua translation extraction and POT integration"
         run: python3 -m unittest discover -s tools/lua_api -p 'test_*translat*.py'
       - name: "Generate translation template on test merge commit"
@@ -51,12 +69,20 @@ jobs:
           rm -f lang/po/cataclysm-dda.pot
           ./lang/update_pot.sh
           cp lang/po/cataclysm-dda.pot ~/merge.pot
+      - name: "Cache base translation template"
+        id: base-pot-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/base.pot
+          key: base-pot-v1-${{ steps.get-commit-hash.outputs.base_commit }}-${{ hashFiles('tools/lua_api/extract_translations.py', 'lang/update_pot.sh', 'lang/extract_json_strings.py', 'lang/string_extractor/**', 'lang/unicode_check.py') }}
       - name: "Checkout base commit"
+        if: steps.base-pot-cache.outputs.cache-hit != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.get-commit-hash.outputs.base_commit }}
           persist-credentials: false
       - name: "Use PR's translation extractor for base pot generation"
+        if: steps.base-pot-cache.outputs.cache-hit != 'true'
         # The base POT must use one complete extractor implementation from the
         # PR.  Overlay only the extractor runtime; all data remains checked out
         # from base so the comparison stays base-vs-test-merge.
@@ -75,11 +101,13 @@ jobs:
             lang/string_extractor \
             lang/unicode_check.py
       - name: "Generate translation template on base commit"
+        if: steps.base-pot-cache.outputs.cache-hit != 'true'
         run: |
           rm -f lang/po/cataclysm-dda.pot
           ./lang/update_pot.sh
           cp lang/po/cataclysm-dda.pot ~/base.pot
       - name: "Checkout test merge commit"
+        if: steps.base-pot-cache.outputs.cache-hit != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.get-commit-hash.outputs.test_merge_commit }}

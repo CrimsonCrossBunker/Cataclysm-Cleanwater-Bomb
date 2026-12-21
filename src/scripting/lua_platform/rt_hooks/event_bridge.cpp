@@ -536,6 +536,7 @@ sol::object platform_talker_to_lua( runtime &owner, const const_talker &talker )
                 "platform_callback_talker_item", value->uid().get_value(), 0, 0, 0, {}
             }, owner.handle_runtime(), runtime_world_generation_storage() ) );
         }
+        return sol::make_object( lua, sol::lua_nil );
     }
     if( const vehicle *value = talker.get_const_vehicle() ) {
         const tripoint_abs_ms position = value->pos_abs();

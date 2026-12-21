@@ -16,10 +16,18 @@ KEYWORDS = (
     "ccb.services.translate:1,2c,2t",
     "ccb.services.translate_plural:1,2,3t",
     "ccb.services.translate_plural:1,2,4c,4t",
+    "services.translate:1,1t",
+    "services.translate:1,2c,2t",
+    "services.translate_plural:1,2,3t",
+    "services.translate_plural:1,2,4c,4t",
     "ccb.content.text:1,1t",
     "ccb.content.text:1,2c,2t",
     "ccb.content.plural_text:1,2,2t",
     "ccb.content.plural_text:1,2,3c,3t",
+    "content.text:1,1t",
+    "content.text:1,2c,2t",
+    "content.plural_text:1,2,2t",
+    "content.plural_text:1,2,3c,3t",
     "ccb.lua_api_dialogue_translation:1",
     "ccb.lua_api_dialogue_translation:1,2c,2t",
 )
@@ -605,6 +613,9 @@ def extract(files: list[Path], executable: str = "xgettext") -> str:
             "--flag=ccb.services.translate:1:pass-lua-format",
             "--flag=ccb.services.translate_plural:1:pass-lua-format",
             "--flag=ccb.services.translate_plural:2:pass-lua-format",
+            "--flag=services.translate:1:pass-lua-format",
+            "--flag=services.translate_plural:1:pass-lua-format",
+            "--flag=services.translate_plural:2:pass-lua-format",
         )
     )
     command.append("--")

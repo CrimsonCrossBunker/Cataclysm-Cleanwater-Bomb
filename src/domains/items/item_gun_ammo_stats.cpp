@@ -347,6 +347,59 @@ bool ccb::domains::items::allows_speedloader( const item &item_self,  const ityp
     return item_self.get_contents().allows_speedloader( speedloader_id );
 }
 
+static bool mag_accepts_ammo_type( const itype_id &mag_id, const ammotype &loaded_at )
+{
+    if( !mag_id->magazine ) {
+        return false;
+    }
+    for( const pocket_data &mp : mag_id->pockets ) {
+        if( mp.type == pocket_type::MAGAZINE && mp.ammo_restriction.count( loaded_at ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool any_well_accepts_ammo_type( const item &item_self, const ammotype &loaded_at )
+{
+    for( const item_pocket *p : item_self.get_contents().get_all_reloadable_pockets() ) {
+        if( !p->is_type( pocket_type::MAGAZINE_WELL ) ) {
+            continue;
+        }
+        for( const itype_id &mag_id : p->item_type_restrictions() ) {
+            if( mag_accepts_ammo_type( mag_id, loaded_at ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool can_reload_chamber_now( const item &item_self, const item &ammo, bool now )
+{
+    if( !item_self.is_gun() || !ccb::domains::items::supports_chamber( item_self ) ) {
+        return false;
+    }
+    const int ch_space = ccb::domains::items::chamber_free_capacity( item_self ) +
+                         ( ccb::domains::items::has_spent_chamber_casing( item_self ) ? 1 : 0 );
+    if( ch_space <= 0 ) {
+        return false;
+    }
+    if( ammo.is_ammo() && item_self.ammo_types().count( ammo.ammo_type() ) != 0 ) {
+        return true;
+    }
+    if( !now || !ammo.has_flag( flag_SPEEDLOADER ) || ammo.ammo_remaining() <= 0 ||
+        !ccb::domains::items::allows_speedloader( item_self, ammo.typeId() ) ) {
+        return false;
+    }
+    const item &clip_ammo = ccb::domains::items::loaded_ammo( ammo );
+    if( clip_ammo.is_null() || item_self.ammo_types().count( clip_ammo.ammo_type() ) == 0 ) {
+        return false;
+    }
+    const int pocket_free = ccb::domains::items::remaining_ammo_capacity( item_self );
+    return pocket_free + ch_space >= ammo.ammo_remaining();
+}
+
 bool ccb::domains::items::can_reload_with( const item &item_self,  const item &ammo, bool now )
 {
     if( item_self.has_flag( flag_NO_RELOAD ) && !item_self.has_flag( flag_VEHICLE ) ) {
@@ -357,56 +410,15 @@ bool ccb::domains::items::can_reload_with( const item &item_self,  const item &a
         const ammotype loaded_at = ammo.get_contents().first_ammo().ammo_type();
         const bool tool_match = item_self.is_tool() && item_self.type->tool->ammo_id.count( loaded_at );
         const bool gun_match = !item_self.is_tool() && item_self.ammo_types().count( loaded_at );
-        if( !tool_match && !gun_match ) {
-            // Sibling MAGAZINE_WELLs may take auxiliary ammotypes outside the
-            // host's declared `ammo` field. Accept if any well's allowed mags
-            // have a MAGAZINE pocket restricted to this ammo type.
-            bool well_match = false;
-            for( const item_pocket *p : item_self.get_contents().get_all_reloadable_pockets() ) {
-                if( !p->is_type( pocket_type::MAGAZINE_WELL ) ) {
-                    continue;
-                }
-                for( const itype_id &mag_id : p->item_type_restrictions() ) {
-                    if( !mag_id->magazine ) {
-                        continue;
-                    }
-                    for( const pocket_data &mp : mag_id->pockets ) {
-                        if( mp.type == pocket_type::MAGAZINE &&
-                            mp.ammo_restriction.count( loaded_at ) ) {
-                            well_match = true;
-                            break;
-                        }
-                    }
-                    if( well_match ) {
-                        break;
-                    }
-                }
-                if( well_match ) {
-                    break;
-                }
-            }
-            if( !well_match ) {
-                return false;
-            }
+        // Sibling MAGAZINE_WELLs may take auxiliary ammotypes outside the
+        // host's declared `ammo` field.
+        if( !tool_match && !gun_match && !any_well_accepts_ammo_type( item_self, loaded_at ) ) {
+            return false;
         }
     }
 
-    if( item_self.is_gun() && ccb::domains::items::supports_chamber( item_self ) ) {
-        const int ch_space = ccb::domains::items::chamber_free_capacity( item_self ) +
-                             ( ccb::domains::items::has_spent_chamber_casing( item_self ) ? 1 : 0 );
-        if( ch_space > 0 && ammo.is_ammo() && item_self.ammo_types().count( ammo.ammo_type() ) != 0 ) {
-            return true;
-        }
-        if( now && ch_space > 0 && ammo.has_flag( flag_SPEEDLOADER ) && ammo.ammo_remaining() > 0 &&
-            ccb::domains::items::allows_speedloader( item_self, ammo.typeId() ) ) {
-            const item &clip_ammo = ccb::domains::items::loaded_ammo( ammo );
-            if( !clip_ammo.is_null() && item_self.ammo_types().count( clip_ammo.ammo_type() ) != 0 ) {
-                const int pocket_free = ccb::domains::items::remaining_ammo_capacity( item_self );
-                if( pocket_free + ch_space >= ammo.ammo_remaining() ) {
-                    return true;
-                }
-            }
-        }
+    if( can_reload_chamber_now( item_self, ammo, now ) ) {
+        return true;
     }
 
     // Check if the item is in general compatible with any reloadable pocket.

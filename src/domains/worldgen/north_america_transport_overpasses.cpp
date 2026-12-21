@@ -171,6 +171,66 @@ bool merge_existing_overpass_span( const ccb::sim::WorldRuntime *const world, po
     return false;
 }
 
+bool overpass_span_conflicts( const urban_viaduct_registry &viaduct_reg,
+                              const std::vector<wide_bridge_span> &spans,
+                              const std::vector<overpass_span_meta> &meta,
+                              const wide_bridge_span &span )
+{
+    // Never emit a z=1 road overpass whose deck or ramps collide with an elevated
+    // highway viaduct or another non-collinear overpass on the same z=1 level.
+    if( span_conflicts_viaducts( viaduct_reg, span, 2.0 ) ) {
+        return true;
+    }
+    for( std::size_t k = 0; k < spans.size(); ++k ) {
+        if( meta[k].connections_only || meta[k].is_viaduct ) {
+            continue;
+        }
+        const bool collinear = std::abs( spans[k].east * span.east +
+                                         spans[k].south * span.south ) > 0.995;
+        if( !collinear && spans_obb_overlap( span, spans[k], 2.0 ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool surface_crossing_allowed( const wide_route &route_i, const highway_stroke &a,
+                               const wide_route &route_j, const highway_stroke &b,
+                               point center, const urban_viaduct_registry &viaduct_reg,
+                               std::vector<std::pair<point, highway_stroke>> &kept_crossings )
+{
+    if( covered_by_viaduct_registry( viaduct_reg, route_i, center ) ) {
+        // Surface roads and arterials pass cleanly beneath an elevated viaduct.
+        return false;
+    }
+    const double cross = a.east * b.south - a.south * b.east;
+    const point_abs_omt center_omt = project_to<coords::omt>( point_abs_ms( center ) );
+    const bool urban = in_urban_footprint( center_omt, 2 );
+    // Urban arterial superblocks are spaced ~14-16 OMT apart; keep bridges
+    // rather than letting arterials smash into grounded highways at grade.
+    const double min_sep = urban
+                           ? ( route_j.lanes >= 4 ? 8.0 * road_span : 18.0 * road_span )
+                           : 28.0 * road_span;
+    const bool too_dense = std::any_of( kept_crossings.begin(), kept_crossings.end(),
+    [&]( const std::pair<point, highway_stroke> &kept ) {
+        return std::abs( kept.second.east * a.east + kept.second.south * a.south ) >= 0.85 &&
+               std::abs( ( kept.first.y - center.y ) * a.east - ( kept.first.x - center.x ) * a.south ) <
+               a.half_width + road_span &&
+               std::hypot( kept.first.x - center.x, kept.first.y - center.y ) < min_sep;
+    } );
+    if( too_dense ) {
+        return false;
+    }
+    kept_crossings.emplace_back( center, a );
+    const double cross_span = ( a.half_width + highway_shoulder +
+                                ( b.half_width + highway_shoulder ) *
+                                std::abs( a.east * b.east + a.south * b.south ) ) / std::abs( cross );
+    const double ramp_margin = route_j.lanes >= 4
+                               ? ( urban_viaduct_ramp * 0.5 + cross_span )
+                               : ( urban_viaduct_ramp * 0.5 + 2.0 * road_span + cross_span );
+    return !covered_by_viaduct_registry( viaduct_reg, route_i, center, ramp_margin );
+}
+
 void process_crossing_candidate( const ccb::sim::WorldRuntime *const world, std::size_t i,
                                  std::size_t j, int pass, const std::vector<wide_route> &routes,
                                  const highway_route_index &route_index,
@@ -217,38 +277,10 @@ void process_crossing_candidate( const ccb::sim::WorldRuntime *const world, std:
     const bool elev_i = covered_by_viaduct_registry( viaduct_reg, routes[i], center );
     const bool elev_j = routes[j].controlled_access &&
                         covered_by_viaduct_registry( viaduct_reg, routes[j], center );
-    if( !routes[j].controlled_access && !is_perim_exit ) {
-        if( elev_i ) {
-            // Surface roads and arterials pass cleanly beneath an elevated viaduct.
-            return;
-        }
-        const point_abs_omt center_omt = project_to<coords::omt>( point_abs_ms( center ) );
-        const bool urban = in_urban_footprint( center_omt, 2 );
-        // Urban arterial superblocks are spaced ~14-16 OMT apart; keep bridges
-        // rather than letting arterials smash into grounded highways at grade.
-        const double min_sep = urban
-                               ? ( routes[j].lanes >= 4 ? 8.0 * road_span : 18.0 * road_span )
-                               : 28.0 * road_span;
-        const bool too_dense = std::any_of( kept_crossings.begin(), kept_crossings.end(),
-        [&]( const std::pair<point, highway_stroke> &kept ) {
-            return std::abs( kept.second.east * a.east + kept.second.south * a.south ) >= 0.85 &&
-                   std::abs( ( kept.first.y - center.y ) * a.east - ( kept.first.x - center.x ) * a.south ) <
-                   a.half_width + road_span &&
-                   std::hypot( kept.first.x - center.x, kept.first.y - center.y ) < min_sep;
-        } );
-        if( too_dense ) {
-            return;
-        }
-        kept_crossings.emplace_back( center, a );
-        const double cross_span = ( a.half_width + highway_shoulder +
-                                    ( b.half_width + highway_shoulder ) *
-                                    std::abs( a.east * b.east + a.south * b.south ) ) / std::abs( cross );
-        const double ramp_margin = routes[j].lanes >= 4
-                                   ? ( urban_viaduct_ramp * 0.5 + cross_span )
-                                   : ( urban_viaduct_ramp * 0.5 + 2.0 * road_span + cross_span );
-        if( covered_by_viaduct_registry( viaduct_reg, routes[i], center, ramp_margin ) ) {
-            return;
-        }
+    if( !routes[j].controlled_access && !is_perim_exit &&
+        !surface_crossing_allowed( routes[i], a, routes[j], b, center, viaduct_reg,
+                                   kept_crossings ) ) {
+        return;
     }
     const bool lift_a = routes[j].controlled_access && (
                             elev_i != elev_j ? elev_i :
@@ -293,22 +325,8 @@ void process_crossing_candidate( const ccb::sim::WorldRuntime *const world, std:
     span.across_high = normal + upper.half_width + highway_shoulder;
     span.deck_height = surface_elevation( world, point_abs_ms( center ) ) + 5;
     recompute_overpass_approaches( world, span );
-    if( !routes[j].controlled_access ) {
-        // Never emit a z=1 road overpass whose deck or ramps collide with an elevated
-        // highway viaduct or another non-collinear overpass on the same z=1 level.
-        if( span_conflicts_viaducts( viaduct_reg, span, 2.0 ) ) {
-            return;
-        }
-        for( std::size_t k = 0; k < spans.size(); ++k ) {
-            if( meta[k].connections_only || meta[k].is_viaduct ) {
-                continue;
-            }
-            const bool collinear = std::abs( spans[k].east * span.east +
-                                             spans[k].south * span.south ) > 0.995;
-            if( !collinear && spans_obb_overlap( span, spans[k], 2.0 ) ) {
-                return;
-            }
-        }
+    if( !routes[j].controlled_access && overpass_span_conflicts( viaduct_reg, spans, meta, span ) ) {
+        return;
     }
     attach_local_crossing_roads( routes[j], upper, lower, center, local_sides, synthetic_exits, dry,
                                  routes[i], a, span );

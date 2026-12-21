@@ -581,39 +581,43 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
     return dispersion;
 }
 
+static itype_id default_gun_value_ammo( const item &weap )
+{
+    if( !weap.ammo_current().is_null() ) {
+        return weap.ammo_current();
+    }
+    if( ccb::domains::items::magazine_current( weap ) ) {
+        return ccb::domains::items::common_ammo_default( weap );
+    }
+    if( weap.is_magazine() ) {
+        return weap.ammo_default();
+    }
+    if( !ccb::domains::items::magazine_default( weap ).is_null() ) {
+        return item( ccb::domains::items::magazine_default( weap ) ).ammo_default();
+    }
+    return itype_id::NULL_ID();
+}
+
 double ccb::domains::character::gun_value( const Character &char_self,  const item &weap, int ammo )
 {
     // TODO: Mods
     // TODO: Allow using a specified type of ammo rather than default or current
-    if( !weap.type->gun ) {
-        return 0.0;
-    }
-
-    if( ammo <= 0 || !char_self.meets_requirements( weap ) ) {
+    if( !weap.type->gun || ammo <= 0 || !char_self.meets_requirements( weap ) ) {
         return 0.0;
     }
 
     const islot_gun &gun = *weap.type->gun;
-    itype_id ammo_type = itype_id::NULL_ID();
-    if( !weap.ammo_current().is_null() ) {
-        ammo_type = weap.ammo_current();
-    } else if( ccb::domains::items::magazine_current( weap ) ) {
-        ammo_type = ccb::domains::items::common_ammo_default( weap );
-    } else if( weap.is_magazine() ) {
-        ammo_type = weap.ammo_default();
-    } else if( !ccb::domains::items::magazine_default( weap ).is_null() ) {
-        ammo_type = item( ccb::domains::items::magazine_default( weap ) ).ammo_default();
-    }
-    const itype *def_ammo_i = !ammo_type.is_null() ?
-                              item::find_type( ammo_type ) :
-                              nullptr;
+    const itype_id ammo_type = default_gun_value_ammo( weap );
+    const itype *def_ammo_i = !ammo_type.is_null() ? item::find_type( ammo_type ) : nullptr;
 
     damage_instance gun_damage = ccb::domains::items::gun_damage( weap );
     item tmp = weap;
-    if( tmp.is_magazine() || ccb::domains::items::magazine_current( tmp ) || ccb::domains::items::magazine_default( tmp ) ) {
+    if( tmp.is_magazine() || ccb::domains::items::magazine_current( tmp ) ||
+        ccb::domains::items::magazine_default( tmp ) ) {
         tmp.ammo_set( ammo_type );
     }
-    int total_dispersion = ccb::domains::character::get_weapon_dispersion( char_self,  tmp ).max() + ccb::domains::items::sight_dispersion( tmp,  char_self ).second;
+    int total_dispersion = ccb::domains::character::get_weapon_dispersion( char_self, tmp ).max() +
+                           ccb::domains::items::sight_dispersion( tmp, char_self ).second;
 
     if( def_ammo_i != nullptr && def_ammo_i->ammo ) {
         const islot_ammo &def_ammo = *def_ammo_i->ammo;
@@ -630,58 +634,34 @@ double ccb::domains::character::gun_value( const Character &char_self,  const it
     int move_cost = time_to_attack( char_self, *weap.type );
     if( gun.clip != 0 && gun.clip < 10 ) {
         // TODO: RELOAD_ONE should get a penalty here
-        int reload_cost = gun.reload_time + ccb::domains::character::encumb( char_self,  bodypart_id( "hand_l" ) ) + ccb::domains::character::encumb( char_self, 
-                              bodypart_id( "hand_r" ) );
+        int reload_cost = gun.reload_time +
+                          ccb::domains::character::encumb( char_self, bodypart_id( "hand_l" ) ) +
+                          ccb::domains::character::encumb( char_self, bodypart_id( "hand_r" ) );
         reload_cost /= gun.clip;
         move_cost += reload_cost;
     }
 
     // "Medium range" below means 9 tiles, "short range" means 4
     // Those are guarantees (assuming maximum time spent aiming)
-    static const std::vector < std::pair < float, float>> dispersion_thresholds = {{
-            // Headshots all the time
+    static const std::vector<std::pair<float, float>> dispersion_thresholds = { {
             { 0.0f, 5.0f },
-            // Critical at medium range
             { 100.0f, 4.5f },
-            // Critical at short range or good hit at medium
             { 200.0f, 3.5f },
-            // OK hits at medium
             { 300.0f, 3.0f },
-            // Point blank headshots
             { 450.0f, 2.5f },
-            // OK hits at short
             { 700.0f, 1.5f },
-            // Glances at medium, criticals at point blank
             { 1000.0f, 1.0f },
-            // Nothing guaranteed, pure gamble
             { 2000.0f, 0.1f },
         }
     };
-
-    static const std::vector < std::pair < float, float>> move_cost_thresholds = {{
+    static const std::vector<std::pair<float, float>> move_cost_thresholds = { {
             { 10.0f, 4.0f },
             { 25.0f, 3.0f },
             { 100.0f, 1.0f },
             { 500.0f, 0.5f },
         }
     };
-
-    float move_cost_factor = multi_lerp( move_cost_thresholds, move_cost );
-
-    // Penalty for dodging in melee makes the gun unusable in melee
-    // Until NPCs get proper kiting, at least
-    int melee_penalty = weap.volume() / 250_ml - char_self.get_skill_level( skill_dodge );
-    if( melee_penalty <= 0 ) {
-        // Dispersion matters less if you can just use the gun in melee
-        total_dispersion = std::min < int > ( total_dispersion / move_cost_factor, total_dispersion );
-    }
-
-    float dispersion_factor = multi_lerp( dispersion_thresholds, total_dispersion );
-
-    float damage_and_accuracy = damage_factor * dispersion_factor;
-
-    // TODO: Some better approximation of the ability to keep on shooting
-    static const std::vector < std::pair < float, float>> capacity_thresholds = {{
+    static const std::vector<std::pair<float, float>> capacity_thresholds = { {
             { 1.0f, 0.5f },
             { 5.0f, 1.0f },
             { 10.0f, 1.5f },
@@ -690,18 +670,27 @@ double ccb::domains::character::gun_value( const Character &char_self,  const it
         }
     };
 
-    // How much until reload
-    float capacity = gun.clip > 0 ? std::min < float > ( gun.clip, ammo ) : ammo;
-    // How much until dry and a new weapon is needed
-    capacity += std::min < float > ( 1.0, ammo / 20.0 );
-    double capacity_factor = multi_lerp( capacity_thresholds, capacity );
+    const float move_cost_factor = multi_lerp( move_cost_thresholds, move_cost );
+    // Penalty for dodging in melee makes the gun unusable in melee
+    // Until NPCs get proper kiting, at least
+    const int melee_penalty = weap.volume() / 250_ml - char_self.get_skill_level( skill_dodge );
+    if( melee_penalty <= 0 ) {
+        // Dispersion matters less if you can just use the gun in melee
+        total_dispersion = std::min<int>( total_dispersion / move_cost_factor, total_dispersion );
+    }
 
-    double gun_value = damage_and_accuracy * capacity_factor;
+    const float dispersion_factor = multi_lerp( dispersion_thresholds, total_dispersion );
+    const float damage_and_accuracy = damage_factor * dispersion_factor;
+    // How much until reload, plus until dry and a new weapon is needed
+    float capacity = gun.clip > 0 ? std::min<float>( gun.clip, ammo ) : ammo;
+    capacity += std::min<float>( 1.0, ammo / 20.0 );
+    const double capacity_factor = multi_lerp( capacity_thresholds, capacity );
+    const double value = damage_and_accuracy * capacity_factor;
 
     add_msg_debug( debugmode::DF_RANGED,
                    "%s as gun: %.1f total, %.1f dispersion, %.1f damage, %.1f capacity",
-                   weap.type->get_id().str(), gun_value, dispersion_factor, damage_factor,
+                   weap.type->get_id().str(), value, dispersion_factor, damage_factor,
                    capacity_factor );
-    return std::max( 0.0, gun_value );
+    return std::max( 0.0, value );
 }
 

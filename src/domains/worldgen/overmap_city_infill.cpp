@@ -26,6 +26,7 @@
 static const oter_type_str_id oter_type_road( "road" );
 
 static const overmap_special_id overmap_special_botanical_garden( "botanical_garden" );
+static const overmap_special_id overmap_special_hospital( "hospital" );
 static const overmap_special_id overmap_special_nature_trail_city( "nature_trail_city" );
 static const overmap_special_id overmap_special_park( "park" );
 static const overmap_special_id overmap_special_park_5( "park_5" );
@@ -38,6 +39,13 @@ static const overmap_special_id overmap_special_playground( "playground" );
 static const overmap_special_id overmap_special_s_apt( "s_apt" );
 static const overmap_special_id overmap_special_s_apt_2( "s_apt_2" );
 static const overmap_special_id overmap_special_shopping_plaza( "shopping_plaza" );
+static const overmap_special_id
+overmap_special_urban_13_dense_house_apt_house( "urban_13_dense_house_apt_house" );
+static const overmap_special_id
+overmap_special_urban_14_dense_house_mart_food( "urban_14_dense_house_mart_food" );
+static const overmap_special_id overmap_special_urban_25_dense_diner_apt( "urban_25_dense_diner_apt" );
+static const overmap_special_id overmap_special_urban_29_dense_row( "urban_29_dense_row" );
+static const overmap_special_id overmap_special_urban_35_hospital( "urban_35_hospital" );
 
 namespace ccb::internal::overmap_city
 {
@@ -141,12 +149,12 @@ struct atlas_lot_placer {
     const std::vector<const north_america::place *> &owners;
     const std::unordered_map<const north_america::place *, urban_region_profile> &city_profiles;
     std::unordered_set<point_om_omt> &city_tiles;
-    std::unordered_map<const city *, std::unordered_set<overmap_special_id>> placed_unique{};
-    std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> footprints{};
+    std::unordered_map<const city *, std::unordered_set<overmap_special_id>> placed_unique;
+    std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> footprints;
     std::size_t park_budget = 0;
     std::size_t park_tiles_placed = 0;
-    std::vector<point_om_omt> park_anchors{};
-    std::vector<point_om_omt> large_park_anchors{};
+    std::vector<point_om_omt> park_anchors;
+    std::vector<point_om_omt> large_park_anchors;
 
     bool try_place( const atlas_lot &lot, const overmap_special_id &id,
                     om_direction::type dir,
@@ -205,10 +213,16 @@ std::size_t compute_atlas_park_budget(
     const std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors )
 {
     std::unordered_map<const north_america::place *, int> city_park_rates;
-    std::unordered_map<const north_america::place *, std::size_t> city_lot_counts;
+    for( const north_america::urban_district &district : districts ) {
+        const north_america::place *owner = &north_america::cities()[district.city_index];
+        city_park_rates.try_emplace( owner, regional_park_per_mille( *owner, district.center ) );
+    }
+    std::size_t weighted_sum = 0;
     const auto count_lot = [&]( const atlas_lot & lot ) {
         if( const north_america::place *owner = owners[urban_cell( lot.pos.xy() )] ) {
-            ++city_lot_counts[owner];
+            const auto rate_it = city_park_rates.find( owner );
+            const int rate = rate_it != city_park_rates.end() ? rate_it->second : 94;
+            weighted_sum += static_cast<std::size_t>( rate );
         }
     };
     for( const atlas_lot &lot : fronts ) {
@@ -218,16 +232,6 @@ std::size_t compute_atlas_park_budget(
         for( const atlas_lot &lot : lots ) {
             count_lot( lot );
         }
-    }
-    for( const north_america::urban_district &district : districts ) {
-        const north_america::place *owner = &north_america::cities()[district.city_index];
-        city_park_rates.try_emplace( owner, regional_park_per_mille( *owner, district.center ) );
-    }
-    std::size_t weighted_sum = 0;
-    for( const auto &[owner, lots] : city_lot_counts ) {
-        const auto rate_it = city_park_rates.find( owner );
-        const int rate = rate_it != city_park_rates.end() ? rate_it->second : 94;
-        weighted_sum += lots * static_cast<std::size_t>( rate );
     }
     return ( weighted_sum + 500 ) / 1000;
 }
@@ -332,8 +336,8 @@ void place_atlas_priority_civic_anchors( atlas_lot_placer &placer,
         const std::vector<atlas_lot> &fronts )
 {
     static const std::array<overmap_special_id, 2> civic_anchors = { {
-            overmap_special_id( "hospital" ),
-            overmap_special_id( "urban_35_hospital" )
+            overmap_special_hospital,
+            overmap_special_urban_35_hospital
         }
     };
     static constexpr std::array<urban_zone, 4> preferred_zones = { {
@@ -357,10 +361,10 @@ void place_atlas_priority_civic_anchors( atlas_lot_placer &placer,
 void place_atlas_large_fronts( atlas_lot_placer &placer, const std::vector<atlas_lot> &fronts )
 {
     static const std::array<overmap_special_id, 4> dense_rows = { {
-            overmap_special_id( "urban_13_dense_house_apt_house" ),
-            overmap_special_id( "urban_14_dense_house_mart_food" ),
-            overmap_special_id( "urban_25_dense_diner_apt" ),
-            overmap_special_id( "urban_29_dense_row" )
+            overmap_special_urban_13_dense_house_apt_house,
+            overmap_special_urban_14_dense_house_mart_food,
+            overmap_special_urban_25_dense_diner_apt,
+            overmap_special_urban_29_dense_row
         }
     };
     place_atlas_priority_civic_anchors( placer, fronts );

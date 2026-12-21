@@ -1,16 +1,22 @@
 #include <list>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "cata_catch.h"
-#include "legacy_frontends/avatar.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_thermal_wounds_ops.h"
-#include "domains/character/effect.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/character/pimpl.h"
 #include "domains/character/wound.h"
 #include "domains/combat/damage.h"
 #include "domains/combat/weakpoint.h"
+#include "domains/creatures/creature.h"
 #include "item.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -19,22 +25,33 @@
 #include "domains/map/fire.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/enums.h"
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/event_subscriber.h"
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
 
+static const bionic_id bionic_test_bio_limb_leg_l( "test_bio_limb_leg_l" );
+static const bodypart_str_id body_part_test_bird_wing_l( "test_bird_wing_l" );
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cold( "cold" );
 static const damage_type_id damage_heat( "heat" );
 static const efftype_id effect_onfire( "onfire" );
+static const enchantment_id enchantment_ENCH_TEST_ALT_ARMS( "ENCH_TEST_ALT_ARMS" );
+static const enchantment_id enchantment_ENCH_TEST_BIRD_PARTS( "ENCH_TEST_BIRD_PARTS" );
 static const itype_id itype_test_bird_boots( "test_bird_boots" );
 static const itype_id itype_test_protective_clothing( "test_protective_clothing" );
 static const itype_id itype_test_winglets( "test_winglets" );
+static const json_character_flag json_flag_PAIN_IMMUNE( "PAIN_IMMUNE" );
+static const limb_score_id limb_score_manip( "manip" );
+static const material_id material_leather( "leather" );
+static const trait_id trait_NOPAIN( "NOPAIN" );
 static const wound_type_id wound_thermal_blister( "thermal_blister" );
 static const wound_type_id wound_thermal_burn( "thermal_burn" );
 
@@ -54,7 +71,7 @@ TEST_CASE( "thermal_contact_uses_resolved_damage_at_the_contacted_part",
         const int hp = arm.get_hp_cur();
         const units::temperature target = u.get_part_temp_conv( body_part_hand_l );
         const dealt_damage_instance dealt = u.deal_damage( nullptr, body_part_hand_l,
-                                            damage_instance( damage_heat, 8 ) );
+            damage_instance( damage_heat, 8 ) );
         REQUIRE( dealt.type_damage( damage_heat ) == 8 );
         CHECK( hp - arm.get_hp_cur() == 8 );
         CHECK( u.get_part_temp_cur( body_part_hand_l ) == BODYTEMP_COLD + 2_C_delta );
@@ -84,6 +101,7 @@ TEST_CASE( "thermal_contact_uses_resolved_damage_at_the_contacted_part",
         {
             public:
                 explicit temperature_observer( avatar &u ) : u( u ) {}
+                using event_subscriber::notify;
 
                 void notify( const cata::event &e ) override {
                     if( e.type() != event_type::character_takes_damage ) {
@@ -121,12 +139,10 @@ TEST_CASE( "thermal_contact_uses_resolved_damage_at_the_contacted_part",
         CHECK_FALSE( arm.has_wounds() );
     }
     SECTION( "pain immunity suppresses burn pain but not injury or limb penalties" ) {
-        const trait_id deadened( "NOPAIN" );
-        const limb_score_id manip( "manip" );
-        u.set_mutation( deadened );
-        REQUIRE( u.has_flag( json_character_flag( "PAIN_IMMUNE" ) ) );
+        u.set_mutation( trait_NOPAIN );
+        REQUIRE( u.has_flag( json_flag_PAIN_IMMUNE ) );
         const int hp = arm.get_hp_cur();
-        const float unwounded_score = arm.get_limb_score( u, manip );
+        const float unwounded_score = arm.get_limb_score( u, limb_score_manip );
 
         u.deal_damage( nullptr, body_part_hand_l, damage_instance( damage_heat, 15 ) );
         CHECK( hp - arm.get_hp_cur() == 15 );
@@ -134,9 +150,9 @@ TEST_CASE( "thermal_contact_uses_resolved_damage_at_the_contacted_part",
         CHECK( u.get_pain() == 0 );
         CHECK( u.get_perceived_pain() == 0 );
         arm.set_hp_to_max();
-        CHECK( arm.get_limb_score( u, manip ) < unwounded_score );
+        CHECK( arm.get_limb_score( u, limb_score_manip ) < unwounded_score );
 
-        u.unset_mutation( deadened );
+        u.unset_mutation( trait_NOPAIN );
         CHECK( u.get_perceived_pain() > 0 );
     }
     SECTION( "fully absorbed heat leaves neither a wound nor a temperature impulse" ) {
@@ -144,7 +160,8 @@ TEST_CASE( "thermal_contact_uses_resolved_damage_at_the_contacted_part",
         const int armor = u.get_armor_type( damage_heat, body_part_torso );
         REQUIRE( armor >= 4 );
         const int hp = u.get_hp( body_part_torso );
-        const auto dealt = u.deal_damage( nullptr, body_part_torso, damage_instance( damage_heat, 4 ) );
+        const dealt_damage_instance dealt = u.deal_damage( nullptr, body_part_torso,
+            damage_instance( damage_heat, 4 ) );
         CHECK( dealt.type_damage( damage_heat ) == 0 );
         CHECK( u.get_hp( body_part_torso ) == hp );
         CHECK( u.get_part_temp_cur( body_part_torso ) == BODYTEMP_NORM );
@@ -159,8 +176,7 @@ TEST_CASE( "thermal_contact_resolves_replacement_anatomy", "[character][thermal_
     const override_option always_wound( "WOUND_CHANCE", "1" );
 
     SECTION( "a missing hand alias warms and cools its actual contact without redirecting HP" ) {
-        const enchantment_id bird_parts( "ENCH_TEST_BIRD_PARTS" );
-        u.enchantment_cache->force_add( *bird_parts, u );
+        u.enchantment_cache->force_add( *enchantment_ENCH_TEST_BIRD_PARTS, u );
         u.recalculate_bodyparts();
         REQUIRE_FALSE( u.has_part( body_part_hand_l, body_part_filter::strict ) );
         CHECK( ccb::domains::character::thermal_wound_part( u, body_part_hand_l ) ==
@@ -189,7 +205,7 @@ TEST_CASE( "thermal_contact_resolves_replacement_anatomy", "[character][thermal_
         }
         SECTION( "losing the HP recipient does not prevent undoing the surviving burn" ) {
             ccb::domains::character::save_thermal_wounds( u, "before_arm_replacement" );
-            u.enchantment_cache->force_add( *enchantment_id( "ENCH_TEST_ALT_ARMS" ), u );
+            u.enchantment_cache->force_add( *enchantment_ENCH_TEST_ALT_ARMS, u );
             u.recalculate_bodyparts();
             REQUIRE_FALSE( u.has_part( body_part_arm_l ) );
             REQUIRE( u.has_part( body_part_arm_l, body_part_filter::next_best ) );
@@ -207,8 +223,7 @@ TEST_CASE( "thermal_contact_resolves_replacement_anatomy", "[character][thermal_
         }
     }
     SECTION( "a fresh fire still deals its first tick at an unchanged contact" ) {
-        const enchantment_id bird_parts( "ENCH_TEST_BIRD_PARTS" );
-        u.enchantment_cache->force_add( *bird_parts, u );
+        u.enchantment_cache->force_add( *enchantment_ENCH_TEST_BIRD_PARTS, u );
         u.recalculate_bodyparts();
         REQUIRE_FALSE( u.has_part( body_part_hand_l ) );
         const bodypart_id contact = u.get_part_id( body_part_hand_l );
@@ -226,9 +241,8 @@ TEST_CASE( "thermal_contact_resolves_replacement_anatomy", "[character][thermal_
         CHECK( u.has_effect( effect_onfire, contact ) );
     }
     SECTION( "an actual hand can burn its replacement main part" ) {
-        const enchantment_id alt_arms( "ENCH_TEST_ALT_ARMS" );
         const bodypart_id alt_arm( "test_alt_arm_l" );
-        u.enchantment_cache->force_add( *alt_arms, u );
+        u.enchantment_cache->force_add( *enchantment_ENCH_TEST_ALT_ARMS, u );
         u.recalculate_bodyparts();
         REQUIRE( u.has_part( body_part_hand_l, body_part_filter::strict ) );
         REQUIRE_FALSE( u.has_part( body_part_arm_l, body_part_filter::strict ) );
@@ -264,7 +278,7 @@ TEST_CASE( "thermal_contact_resolves_replacement_anatomy", "[character][thermal_
             CHECK_FALSE( ccb::domains::character::apply_thermal_burn( u, body_part_hand_l, true ) );
         }
         SECTION( "reject a missing main with no equivalent" ) {
-            main = bodypart_str_id( "test_bird_wing_l" );
+            main = body_part_test_bird_wing_l;
             REQUIRE_FALSE( u.has_part( main, body_part_filter::next_best ) );
             CHECK( ccb::domains::character::thermal_wound_part( u, body_part_hand_l ) ==
                    bodypart_str_id::NULL_ID() );
@@ -272,9 +286,8 @@ TEST_CASE( "thermal_contact_resolves_replacement_anatomy", "[character][thermal_
         }
     }
     SECTION( "a bionic replacement takes HP damage without a temperature impulse or burn" ) {
-        const bionic_id leg_cbm( "test_bio_limb_leg_l" );
         const bodypart_id bionic_leg( "test_bionic_basic_leg_l" );
-        u.add_bionic( leg_cbm );
+        u.add_bionic( bionic_test_bio_limb_leg_l );
         REQUIRE_FALSE( u.has_part( body_part_leg_l, body_part_filter::strict ) );
         REQUIRE( u.has_part( bionic_leg, body_part_filter::strict ) );
         CHECK( ccb::domains::character::thermal_wound_part( u, bionic_leg ) ==
@@ -288,11 +301,11 @@ TEST_CASE( "thermal_contact_resolves_replacement_anatomy", "[character][thermal_
         CHECK( u.get_part_temp_cur( bionic_leg ) == BODYTEMP_NORM );
         CHECK_FALSE( u.get_part( bionic_leg )->has_wounds() );
 
-        auto &protection = const_cast<bionic_data &>( *leg_cbm ).protec;
+        auto &protection = const_cast<bionic_data &>( *bionic_test_bio_limb_leg_l ).protec;
         const restore_on_out_of_scope restore_protection( protection );
         protection[bionic_leg.id()].set_resist( damage_cold, 5 );
         const dealt_damage_instance dealt = u.deal_damage( nullptr, body_part_leg_l,
-                                            damage_instance( damage_cold, 8 ) );
+            damage_instance( damage_cold, 8 ) );
         CHECK( dealt.type_damage( damage_cold ) == 3 );
         CHECK( u.get_part_hp_cur( bionic_leg ) == hp - 11 );
         CHECK( u.get_part_temp_cur( bionic_leg ) == BODYTEMP_NORM );
@@ -305,8 +318,7 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
     avatar &u = get_avatar();
     clear_character( u );
     const override_option always_wound( "WOUND_CHANCE", "1" );
-    const enchantment_id bird_parts( "ENCH_TEST_BIRD_PARTS" );
-    u.enchantment_cache->force_add( *bird_parts, u );
+    u.enchantment_cache->force_add( *enchantment_ENCH_TEST_BIRD_PARTS, u );
     u.recalculate_bodyparts();
     REQUIRE_FALSE( u.has_part( body_part_hand_l, body_part_filter::strict ) );
     const bodypart_id contact = u.get_part_id( body_part_hand_l );
@@ -342,7 +354,7 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
         u.set_part_hp_max( body_part_arm_l, 200 );
         u.set_part_hp_cur( body_part_arm_l, 200 );
         const dealt_damage_instance dealt = u.deal_damage( nullptr, body_part_hand_l,
-                                            damage_instance( damage_heat, 150 ) );
+            damage_instance( damage_heat, 150 ) );
         const int heat = dealt.type_damage( damage_heat );
         REQUIRE( heat > 100 );
         CHECK( u.get_effect_dur( effect_onfire, contact ) > 1_turns );
@@ -352,7 +364,7 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
     }
     SECTION( "burning armor and penetrating heat start only one fire without extra HP damage" ) {
         REQUIRE( u.remove_effect( effect_onfire, contact ) );
-        mat_burn_data &leather = const_cast<mat_burn_data &>( material_id( "leather" )->burn_data( 2 ) );
+        mat_burn_data &leather = const_cast<mat_burn_data &>( material_leather->burn_data( 2 ) );
         const restore_on_out_of_scope restore_burn_data( leather );
         leather.volume_per_turn = 0_ml;
         leather.fuel = 10.0f;
@@ -367,6 +379,7 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
                 public:
                     ignition_observer( avatar &u, const enchantment &parts, bool recreate ) :
                         u( u ), parts( parts ), recreate( recreate ) {}
+                    using event_subscriber::notify;
 
                     void notify( const cata::event &e ) override {
                         if( e.type() != event_type::character_gains_effect ||
@@ -392,14 +405,14 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
                     avatar &u;
                     const enchantment &parts;
                     bool recreate;
-            } observer( u, *bird_parts, recreate_contact );
+            } observer( u, *enchantment_ENCH_TEST_BIRD_PARTS, recreate_contact );
             get_event_bus().subscribe( &observer );
 
             u.set_part_hp_max( body_part_arm_l, 400 );
             u.set_part_hp_cur( body_part_arm_l, 400 );
             damage_instance hit( damage_heat, 150 );
             hit.damage_units.emplace_back( damage_heat, 150 );
-            const auto dealt = u.deal_damage( nullptr, body_part_hand_l, hit );
+            const dealt_damage_instance dealt = u.deal_damage( nullptr, body_part_hand_l, hit );
             const int heat = dealt.type_damage( damage_heat );
             REQUIRE( heat > 250 );
             CHECK( observer.ignitions == 1 );
@@ -409,11 +422,11 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
             REQUIRE( current == ( recreate_contact ? contact : body_part_hand_l.id() ) );
             CHECK( u.get_part_temp_cur( current ) == BODYTEMP_NORM );
             CHECK_FALSE( u.get_part( ccb::domains::character::thermal_wound_part( u,
-                                     current ) )->has_wounds() );
+                    current ) )->has_wounds() );
         }
 
         SECTION( "the ignition event takes off the burning layer before it can absorb damage" ) {
-            leather.burn = 1.0f / armor.made_of().at( material_id( "leather" ) );
+            leather.burn = 1.0f / armor.made_of().at( material_leather );
             const item_location inner( u, ccb::domains::character::item_worn_with_id( u, armor.typeId() ) );
             REQUIRE( inner );
             const auto outer = u.wear_item( armor, false );
@@ -424,6 +437,7 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
                 public:
                     ignition_observer( avatar &u, const item_location &outer ) :
                         u( u ), outer( outer ) {}
+                    using event_subscriber::notify;
 
                     void notify( const cata::event &e ) override {
                         if( e.type() == event_type::character_gains_effect &&
@@ -465,7 +479,7 @@ TEST_CASE( "thermal_contact_mitigates_only_thermal_units_on_replacement_parts",
             u.set_part_hp_max( body_part_arm_l, 200 );
             u.set_part_hp_cur( body_part_arm_l, 200 );
             const dealt_damage_instance dealt = u.deal_damage( nullptr, body_part_hand_l,
-                                                damage_instance( damage_heat, 150 ) );
+                damage_instance( damage_heat, 150 ) );
             const int heat = dealt.type_damage( damage_heat );
             REQUIRE( heat > 100 );
             REQUIRE( u.get_effects().size() == 1 );

@@ -9,6 +9,28 @@
 #include "domains/systems/options.h"
 using namespace ccb::internal::item_sub_split;
 
+static std::string format_compatible_mag_names( const std::set<itype_id> &mag_compatible,
+        const ccb::sim::WorldRuntime *world )
+{
+    if( !options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
+                                            "SHOW_GUN_VARIANTS" ) ) {
+        const std::vector<itype_id> compat_sorted = sorted_lex( mag_compatible );
+        return enumerate_as_string( compat_sorted, []( const itype_id & id ) {
+            return item::nname( id );
+        } );
+    }
+    std::set<std::string> compat;
+    for( const itype_id &i : mag_compatible ) {
+        const std::set<std::string> all_variant_names = i->all_variant_names();
+        if( all_variant_names.empty() ) {
+            compat.insert( item::nname( i ) );
+            continue;
+        }
+        compat.insert( all_variant_names.begin(), all_variant_names.end() );
+    }
+    return enumerate_as_string( compat );
+}
+
 std::string ccb::domains::items::print_compatible_mags_or_flags( const item &item_self,
         const ccb::sim::WorldRuntime *world )
 {
@@ -17,35 +39,7 @@ std::string ccb::domains::items::print_compatible_mags_or_flags( const item &ite
     // check magazines
     std::set<itype_id> mag_compatible = ccb::domains::items::magazine_compatible( item_self );
     if( !mag_compatible.empty() ) {
-        std::set<std::string> compat;
-        std::string mag_names;
-
-        // if variants are on…
-        if( options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
-                                               "SHOW_GUN_VARIANTS" ) ) {
-            for( const itype_id &i : mag_compatible ) {
-                const std::set<std::string> all_variant_names = i->all_variant_names();
-                // and magazine actually has variants…
-                if( !all_variant_names.empty() ) {
-                    for( const std::string &variant_name : all_variant_names ) {
-                        // print variant names
-                        compat.insert( variant_name );
-                    }
-                } else {
-                    // otherwise print the name of the magazine itself
-                    compat.insert( item::nname( i ) );
-                }
-            }
-            mag_names = enumerate_as_string( compat );
-        } else {
-            // print just item names if variants are turned off
-            const std::vector<itype_id> compat_sorted = sorted_lex( mag_compatible );
-            mag_names = enumerate_as_string( compat_sorted,
-            []( const itype_id & id ) {
-                return item::nname( id );
-            } );
-        }
-        display += _( "\n<bold>Types</bold>: " ) + mag_names;
+        display += _( "\n<bold>Types</bold>: " ) + format_compatible_mag_names( mag_compatible, world );
     }
 
     // check flags
@@ -284,13 +278,60 @@ void append_gun_handling_info( const item *mod, const item *loaded_mod, const it
     }
 }
 
+std::string gun_capacity_label( const item *mod, const ammotype &at, bool annotate_wells )
+{
+    if( !annotate_wells ) {
+        return _( "Capacity: " );
+    }
+    const item_pocket *p = ccb::domains::items::pocket_for_ammo( *mod, at );
+    const pocket_data *pd = p != nullptr ? p->get_pocket_data() : nullptr;
+    if( pd == nullptr ) {
+        return _( "Capacity: " );
+    }
+    const std::string display = pd->pocket_name.translated();
+    if( !display.empty() ) {
+        return string_format( _( "Capacity (%s): " ), display );
+    }
+    if( !pd->pocket_id.empty() ) {
+        return string_format( _( "Capacity (%s): " ), pd->pocket_id );
+    }
+    return _( "Capacity: " );
+}
+
+void append_gun_chamber_info( const item *mod, std::vector<iteminfo> &info,
+                              const ccb::sim::WorldRuntime *const world )
+{
+    if( ccb::domains::items::is_open_bolt( *mod ) ) {
+        info.emplace_back( "GUN", _( "Action: " ), _( "open bolt (no +1 chamber)" ) );
+        return;
+    }
+    if( !ccb::domains::items::supports_chamber( *mod ) ) {
+        return;
+    }
+    info.emplace_back( "GUN", _( "Action: " ), _( "closed bolt (+1 chamber)" ) );
+    if( ccb::domains::items::has_spent_chamber_casing( *mod ) ) {
+        info.emplace_back( "GUN", _( "Chamber: " ),
+                           _( "<bad>spent casing (bolt needs cycling)</bad>" ) );
+    } else if( ccb::domains::items::has_chamber_round( *mod ) ) {
+        const itype_id ch = ccb::domains::items::chambered_ammo_id( *mod );
+        info.emplace_back( "GUN", _( "Chamber: " ),
+                           string_format( "<stat>%s</stat>", ch->nname( 1 ) ) );
+    } else {
+        info.emplace_back( "GUN", _( "Chamber: " ), _( "empty" ) );
+    }
+    if( ccb::domains::items::is_manual_bolt_action( *mod ) ) {
+        info.emplace_back( "GUN", _( "Bolt cycle time: " ), _( "<num> moves" ),
+                           iteminfo::lower_is_better,
+                           ccb::domains::items::bolt_cycle_moves( world->u(), *mod ) );
+    }
+}
+
 void append_gun_magazine_capacity_info( const item &item_self, const item *mod,
                                         std::vector<iteminfo> &info, const iteminfo_query *parts,
                                         const ccb::sim::WorldRuntime *const world )
 {
-    if( ccb::domains::items::magazine_integral( *( mod ) ) ||
-        !ccb::domains::items::magazines_current( *( mod ) ).empty() ) {
-        const std::vector<const item *> loaded_mags = ccb::domains::items::magazines_current( *( mod ) );
+    const std::vector<const item *> loaded_mags = ccb::domains::items::magazines_current( *mod );
+    if( ccb::domains::items::magazine_integral( *mod ) || !loaded_mags.empty() ) {
         if( !loaded_mags.empty() && parts->test( iteminfo_parts::GUN_MAGAZINE ) ) {
             std::string mag_names;
             for( size_t i = 0; i < loaded_mags.size(); ++i ) {
@@ -303,109 +344,81 @@ void append_gun_magazine_capacity_info( const item &item_self, const item *mod,
                                string_format( "<stat>%s</stat>", mag_names ) );
         }
         if( !mod->ammo_types().empty() && parts->test( iteminfo_parts::GUN_CAPACITY ) ) {
-            const bool annotate_wells = ccb::domains::items::uses_firing_requirements( *( mod ) );
+            const bool annotate_wells = ccb::domains::items::uses_firing_requirements( *mod );
             for( const ammotype &at : mod->ammo_types() ) {
-                std::string label = _( "Capacity: " );
-                if( annotate_wells ) {
-                    if( const item_pocket *p = ccb::domains::items::pocket_for_ammo( *( mod ), at ) ) {
-                        const pocket_data *pd = p->get_pocket_data();
-                        if( pd != nullptr ) {
-                            const std::string display = pd->pocket_name.translated();
-                            if( !display.empty() ) {
-                                label = string_format( _( "Capacity (%s): " ), display );
-                            } else if( !pd->pocket_id.empty() ) {
-                                label = string_format( _( "Capacity (%s): " ), pd->pocket_id );
-                            }
-                        }
-                    }
-                }
-                const std::string fmt = string_format( n_gettext( "<num> round of %s",
-                                                       "<num> rounds of %s",
-                                                       ccb::domains::items::ammo_capacity( *mod, at, false, world ) ),
-                                                       at->name() );
-                info.emplace_back( "GUN", label, fmt, iteminfo::no_flags,
-                                   ccb::domains::items::ammo_capacity( *mod, at, false, world ) );
+                const int cap = ccb::domains::items::ammo_capacity( *mod, at, false, world );
+                const std::string fmt = string_format(
+                                            n_gettext( "<num> round of %s", "<num> rounds of %s", cap ),
+                                            at->name() );
+                info.emplace_back( "GUN", gun_capacity_label( mod, at, annotate_wells ), fmt,
+                                   iteminfo::no_flags, cap );
                 std::string ammo_details = ccb::domains::items::print_ammo( item_self, at );
                 if( !ammo_details.empty() && !ccb::domains::items::magazine_integral( item_self ) ) {
                     info.emplace_back( "GUN", _( "Variants: " ), ammo_details, iteminfo::no_flags );
                 }
             }
         }
-    } else if( parts->test( iteminfo_parts::GUN_TYPE ) ) {
-        const std::set<ammotype> types_of_ammo = mod->ammo_types();
-        if( !types_of_ammo.empty() ) {
-            info.emplace_back( "GUN", _( "Type: " ), enumerate_as_string( types_of_ammo,
-            []( const ammotype & at ) {
-                return at->name();
-            }, enumeration_conjunction::none ) );
-        }
+    } else if( parts->test( iteminfo_parts::GUN_TYPE ) && !mod->ammo_types().empty() ) {
+        info.emplace_back( "GUN", _( "Type: " ), enumerate_as_string( mod->ammo_types(),
+        []( const ammotype & at ) {
+            return at->name();
+        }, enumeration_conjunction::none ) );
     }
     if( mod->is_gun() && parts->test( iteminfo_parts::GUN_CAPACITY ) ) {
-        if( ccb::domains::items::is_open_bolt( *mod ) ) {
-            info.emplace_back( "GUN", _( "Action: " ), _( "open bolt (no +1 chamber)" ) );
-        } else if( ccb::domains::items::supports_chamber( *mod ) ) {
-            info.emplace_back( "GUN", _( "Action: " ), _( "closed bolt (+1 chamber)" ) );
-            if( ccb::domains::items::has_spent_chamber_casing( *mod ) ) {
-                info.emplace_back( "GUN", _( "Chamber: " ),
-                                   _( "<bad>spent casing (bolt needs cycling)</bad>" ) );
-            } else if( ccb::domains::items::has_chamber_round( *mod ) ) {
-                const itype_id ch = ccb::domains::items::chambered_ammo_id( *mod );
-                info.emplace_back( "GUN", _( "Chamber: " ),
-                                   string_format( "<stat>%s</stat>", ch->nname( 1 ) ) );
-            } else {
-                info.emplace_back( "GUN", _( "Chamber: " ), _( "empty" ) );
+        append_gun_chamber_info( mod, info, world );
+    }
+}
+
+std::string format_pocket_ammo_usage_line( const item_pocket &p )
+{
+    int amount = 0;
+    const itype *adata = nullptr;
+    if( p.is_type( pocket_type::MAGAZINE_WELL ) ) {
+        if( const item *m = p.magazine_current() ) {
+            amount = m->ammo_remaining();
+            adata = ccb::domains::items::ammo_data( *m );
+        }
+    } else {
+        for( const item *e : p.all_items_top() ) {
+            if( e->has_flag( flag_CASING ) ) {
+                continue;
             }
-            if( ccb::domains::items::is_manual_bolt_action( *mod ) ) {
-                info.emplace_back( "GUN", _( "Bolt cycle time: " ), _( "<num> moves" ),
-                                   iteminfo::lower_is_better,
-                                   ccb::domains::items::bolt_cycle_moves( world->u(), *mod ) );
+            amount += e->charges > 0 ? e->charges : 1;
+            if( adata == nullptr && e->is_ammo() ) {
+                adata = e->type;
             }
         }
     }
+    if( adata == nullptr || amount == 0 ) {
+        return std::string();
+    }
+    std::string entry = adata->nname( amount );
+    const pocket_data *pd = p.get_pocket_data();
+    if( pd != nullptr ) {
+        const std::string display = pd->pocket_name.translated();
+        if( !display.empty() ) {
+            entry = string_format( "%s: %s", display, entry );
+        } else if( !pd->pocket_id.empty() ) {
+            entry = string_format( "%s: %s", pd->pocket_id, entry );
+        }
+    }
+    return entry;
 }
 
 void append_gun_ammo_usage_info( const item *mod, std::vector<iteminfo> &info,
                                  const iteminfo_query *parts )
 {
     if( parts->test( iteminfo_parts::AMMO_REMAINING ) ) {
-        if( ccb::domains::items::uses_firing_requirements( *( mod ) ) ) {
+        if( ccb::domains::items::uses_firing_requirements( *mod ) ) {
             std::vector<std::string> loaded_lines;
-            for( const item_pocket *p : ccb::domains::items::get_pockets( *( mod ),
+            for( const item_pocket *p : ccb::domains::items::get_pockets( *mod,
             []( const item_pocket & q ) {
                 return q.is_type( pocket_type::MAGAZINE_WELL ) || q.is_type( pocket_type::MAGAZINE );
             } ) ) {
-                int amount = 0;
-                const itype *adata = nullptr;
-                if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
-                    if( const item *m = p->magazine_current() ) {
-                        amount = m->ammo_remaining();
-                        adata = ccb::domains::items::ammo_data( *( m ) );
-                    }
-                } else {
-                    for( const item *e : p->all_items_top() ) {
-                        if( e->has_flag( flag_CASING ) ) {
-                            continue;
-                        }
-                        amount += e->charges > 0 ? e->charges : 1;
-                        if( adata == nullptr && e->is_ammo() ) {
-                            adata = e->type;
-                        }
-                    }
+                std::string entry = format_pocket_ammo_usage_line( *p );
+                if( !entry.empty() ) {
+                    loaded_lines.emplace_back( std::move( entry ) );
                 }
-                if( adata == nullptr || amount == 0 ) {
-                    continue;
-                }
-                std::string entry = adata->nname( amount );
-                const pocket_data *pd = p->get_pocket_data();
-                if( pd != nullptr ) {
-                    const std::string display = pd->pocket_name.translated();
-                    if( !display.empty() ) {
-                        entry = string_format( "%s: %s", display, entry );
-                    } else if( !pd->pocket_id.empty() ) {
-                        entry = string_format( "%s: %s", pd->pocket_id, entry );
-                    }
-                }
-                loaded_lines.emplace_back( entry );
             }
             if( !loaded_lines.empty() ) {
                 std::string joined;
@@ -417,9 +430,9 @@ void append_gun_ammo_usage_info( const item *mod, std::vector<iteminfo> &info,
                 }
                 info.emplace_back( "AMMO", _( "Ammunition: " ), string_format( "<stat>%s</stat>", joined ) );
             }
-        } else if( ccb::domains::items::has_ammo_data( *( mod ) ) ) {
+        } else if( ccb::domains::items::has_ammo_data( *mod ) ) {
             info.emplace_back( "AMMO", _( "Ammunition: " ), string_format( "<stat>%s</stat>",
-                               ccb::domains::items::ammo_data( *( mod ) )->nname( mod->ammo_remaining() ) ) );
+                               ccb::domains::items::ammo_data( *mod )->nname( mod->ammo_remaining() ) ) );
         }
     }
     if( ccb::domains::items::ammo_required( *( mod ) ) > 1 && parts->test( iteminfo_parts::AMMO_TO_FIRE ) ) {
