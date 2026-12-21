@@ -358,10 +358,27 @@ void collect_urban_tiles( point_abs_omt origin, int width, int height,
     }
 }
 
+struct pending_street_edge {
+    point p;
+    point q;
+    urban_road street = urban_road::none;
+};
+
+void mark_corner_cell( std::vector<std::uint8_t> &mask, int corner_stride, point cell )
+{
+    for( int dy = 0; dy <= 1; ++dy ) {
+        for( int dx = 0; dx <= 1; ++dx ) {
+            mask[( cell.y + dy ) * corner_stride + ( cell.x + dx )] = 1;
+        }
+    }
+}
+
 void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_omt origin,
                            int width, int height, const std::vector<urban_tile> &tiles,
                            const std::vector<terrain> &water, bool grade_streets,
-                           point p, point q, std::vector<road_cell> &roads )
+                           const std::vector<unsigned char> &grounded_highways,
+                           point p, point q, std::vector<road_cell> &roads,
+                           std::vector<pending_street_edge> &pending )
 {
     const int stride = width + 2;
     const auto index = [stride]( point pt ) {
@@ -388,14 +405,20 @@ void try_link_street_pair( const ccb::sim::WorldRuntime *const world, point_abs_
     // Keep local and collector streets from dead-ending into grounded highways as bogus T-junctions.
     // Arterials stay continuous along highway flanks; z=1 overpass conflicts are rejected strictly
     // in north_america_transport_overpasses.cpp rather than slicing corridors near hubs.
-    if( street != urban_road::arterial &&
-        ( grounded_controlled_highway_at( world, origin + p ) ||
-          grounded_controlled_highway_at( world, origin + q ) ) ) {
-        return;
+    if( street != urban_road::arterial ) {
+        const bool p_grounded = !grounded_highways.empty() ?
+                                grounded_highways[index( p )] != 0 :
+                                grounded_controlled_highway_at( world, origin + p );
+        const bool q_grounded = !grounded_highways.empty() ?
+                                grounded_highways[index( q )] != 0 :
+                                grounded_controlled_highway_at( world, origin + q );
+        if( p_grounded || q_grounded ) {
+            return;
+        }
     }
     if( grade_streets && water[index( p )] == terrain::land &&
-        water[index( q )] == terrain::land &&
-        road_edge_grade( world, origin + p, origin + q ) > 0.12 ) {
+        water[index( q )] == terrain::land ) {
+        pending.push_back( { p, q, street } );
         return;
     }
     set_road_link( roads, width, height, p, q, 0, street );
@@ -412,13 +435,46 @@ void link_urban_streets( const ccb::sim::WorldRuntime *const world, point_abs_om
                                        atlas_terrain_rect( world, origin - point::south_east,
                                                stride, height + 2 ) :
                                        std::vector<terrain> {};
+    std::vector<unsigned char> grounded_highways;
+    if( world != nullptr ) {
+        fill_grounded_controlled_highway_rect(
+            world, origin - point::south_east, stride, height + 2, grounded_highways );
+    }
+    std::vector<pending_street_edge> pending;
     for( int y = -1; y < height; ++y ) {
         for( int x = -1; x < width; ++x ) {
             const point p( x, y );
-            try_link_street_pair( world, origin, width, height, tiles, water,
-                                  grade_streets, p, p + point::east, roads );
-            try_link_street_pair( world, origin, width, height, tiles, water,
-                                  grade_streets, p, p + point::south, roads );
+            try_link_street_pair( world, origin, width, height, tiles, water, grade_streets,
+                                  grounded_highways, p, p + point::east, roads, pending );
+            try_link_street_pair( world, origin, width, height, tiles, water, grade_streets,
+                                  grounded_highways, p, p + point::south, roads, pending );
+        }
+    }
+    if( pending.empty() ) {
+        return;
+    }
+    const int corner_stride = stride + 1;
+    std::vector<double> surface_corners;
+    if( world != nullptr ) {
+        std::vector<std::uint8_t> needed_corners(
+            static_cast<std::size_t>( corner_stride ) * ( height + 3 ), 0 );
+        for( const pending_street_edge &edge : pending ) {
+            mark_corner_cell( needed_corners, corner_stride, edge.p + point::south_east );
+            mark_corner_cell( needed_corners, corner_stride, edge.q + point::south_east );
+        }
+        fill_surface_corners(
+            world, origin - point::south_east, corner_stride, height + 3,
+            surface_corners, &needed_corners );
+    }
+    for( const pending_street_edge &edge : pending ) {
+        const double grade = !surface_corners.empty() ?
+                             cardinal_edge_grade_from_corners(
+                                 surface_corners.data(), corner_stride,
+                                 edge.p + point::south_east, edge.q + point::south_east ) :
+                             road_edge_grade( world, origin + edge.p, origin + edge.q );
+        if( grade <= 0.12 ) {
+            set_road_link( roads, width, height, edge.p, edge.q, 0, edge.street );
+            set_road_link( roads, width, height, edge.q, edge.p, 0, edge.street );
         }
     }
 }

@@ -36,6 +36,7 @@
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_elevation.h"
+#include "domains/worldgen/north_america_soil.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "sim/world/world_runtime.h"
@@ -643,10 +644,15 @@ bool draw_mapped_road( mapgendata &dat )
 void prewarm_static_atlases()
 {
     ( void )detail::atlas_loaded();
+    ( void )jurisdiction_at( point_abs_ms::zero );
     ( void )cities();
     ( void )transport_detail::get_transport_atlas();
     ( void )transport_detail::get_urban_viaduct_registry();
     ( void )land_elevation( nullptr, point_abs_ms::zero );
+    ( void )water_surface_elevation( nullptr, point_abs_ms::zero );
+    ( void )military_base_region( point_abs_om::zero, 0U );
+    ( void )forest_adjustment( point_abs_omt::zero );
+    prewarm_soil_atlases();
 }
 
 void prewarm_static_atlases_async()
@@ -659,8 +665,21 @@ void prewarm_static_atlases_async()
         return;
     }
     ( void )ccb::sim::submit_background_compute_task( []() {
-        prewarm_static_atlases();
+        ( void )detail::atlas_loaded();
+        ( void )cities();
+        ( void )transport_detail::get_transport_atlas();
+        ( void )transport_detail::get_urban_viaduct_registry();
+        ( void )jurisdiction_at( point_abs_ms::zero );
     } );
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        ( void )land_elevation( nullptr, point_abs_ms::zero );
+        ( void )water_surface_elevation( nullptr, point_abs_ms::zero );
+    } );
+    ( void )ccb::sim::submit_background_compute_task( []() {
+        ( void )forest_adjustment( point_abs_omt::zero );
+        ( void )military_base_region( point_abs_om::zero, 0U );
+    } );
+    prewarm_soil_atlases_async();
 }
 
 } // namespace north_america

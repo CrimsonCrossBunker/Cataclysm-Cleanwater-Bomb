@@ -13,6 +13,7 @@
 #include "domains/map/point.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/coordinates.h"
+#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
 
@@ -159,6 +160,17 @@ double embankment_sample::lift_offset() const
 bridge_span_owner highway_plans_at( const ccb::sim::WorldRuntime *const world, point_abs_omt bucket,
                                     bool city_streets )
 {
+    if( !has_any_road( bucket.raw() - point( 24, 24 ), bucket.raw() + point( 87, 87 ), 4 ) ) {
+        static const bridge_span_owner empty_plans = std::make_shared<bridge_spans>();
+        return empty_plans;
+    }
+    if( city_streets ) {
+        const point_abs_omt origin = bucket - point( 80, 80 );
+        if( !urban_footprint_intersects_box( origin - point::south_east,
+                                             origin + point( 224, 224 ), 28 ) ) {
+            return highway_plans_at( world, bucket, false );
+        }
+    }
     const tripoint key( bucket.raw(), city_streets ? 1 : 0 );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     if( cache_owner != nullptr ) {

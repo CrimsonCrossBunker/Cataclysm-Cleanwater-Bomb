@@ -300,12 +300,17 @@ void build_service_interchange_ramps( const ccb::sim::WorldRuntime *const world,
     }
 }
 
-void build_service_plaza_sites( const std::map<point, wide_route> &service_routes,
+void build_service_plaza_sites( point_abs_omt bucket, const std::map<point, wide_route> &service_routes,
                                 const std::function<bool( point )> &dry,
                                 std::vector<wide_bridge_span> &spans )
 {
     for( const auto &service_route : service_routes ) {
         const point &center = service_route.first;
+        const point plaza_tile = project_to<coords::omt>( point_abs_ms( center ) ).raw();
+        if( plaza_tile.x < bucket.x() - 1 || plaza_tile.y < bucket.y() - 1 ||
+            plaza_tile.x >= bucket.x() + 65 || plaza_tile.y >= bucket.y() + 65 ) {
+            continue;
+        }
         const highway_stroke main = make_highway_stroke( service_route.second );
         if( std::any_of( spans.begin(), spans.end(), [&center]( const wide_bridge_span & span ) {
         return span.contains( center, 360.0 );
@@ -391,7 +396,7 @@ void build_service_plaza_sites( const std::map<point, wide_route> &service_route
 } // namespace
 
 void build_overpass_ramps_and_services( const ccb::sim::WorldRuntime *const world,
-                                        point_abs_omt origin, int side,
+                                        point_abs_omt bucket, point_abs_omt origin, int side,
                                         const std::vector<road_cell> &network,
                                         const std::vector<terrain> &water,
                                         const std::map<point, wide_route> &service_routes,
@@ -407,13 +412,18 @@ void build_overpass_ramps_and_services( const ccb::sim::WorldRuntime *const worl
         if( meta[i].is_viaduct ) {
             continue;
         }
+        const point center_tile = project_to<coords::omt>(
+                                      point_abs_ms( spans[i].at( ( spans[i].low + spans[i].high ) / 2 ) ) ).raw();
+        if( divide_xy_round_to_minus_infinity( center_tile, 64 ) * 64 != bucket.raw() ) {
+            continue;
+        }
         if( meta[i].b.controlled_access ) {
             build_system_interchange_ramps( world, origin, side, network, water, meta[i], dry, spans[i] );
         } else if( should_build_rural_ramps( i, meta[i], meta ) ) {
             build_service_interchange_ramps( world, origin, side, network, water, meta[i], dry, spans[i] );
         }
     }
-    build_service_plaza_sites( service_routes, dry, spans );
+    build_service_plaza_sites( bucket, service_routes, dry, spans );
 }
 
 } // namespace north_america::transport_detail

@@ -29,6 +29,7 @@
 #include "domains/systems/path_info.h"
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
@@ -295,7 +296,8 @@ point highway_alignment( const road_segment &route )
 double highway_distance( const highway_stroke &stroke, double east, double south )
 {
     const double along = std::clamp( east * stroke.east + south * stroke.south, 0.0, stroke.length );
-    return std::hypot( east - stroke.east * along, south - stroke.south * along );
+    const double dx = east - stroke.east * along, dy = south - stroke.south * along;
+    return std::sqrt( dx * dx + dy * dy );
 }
 
 route_projection project_to_corridor( const highway_stroke &stroke, double east, double south,
@@ -508,17 +510,18 @@ void visit_local_road_routes( const ccb::sim::WorldRuntime *const world, point_a
     }
 }
 
-unsigned char highway_footprint_at( const ccb::sim::WorldRuntime *const world, point_abs_omt tile,
-                                    bool mapped, bool city_streets, bool controlled_only )
+namespace
+{
+std::shared_ptr<const std::vector<unsigned char>> highway_footprint_chunk(
+            const ccb::sim::WorldRuntime *const world, point bucket, bool mapped, bool city_streets )
 {
     constexpr int side = 64;
-    const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), side ) * side;
     const tripoint key( bucket, ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 ) );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
-    std::shared_ptr<const std::vector<unsigned char>> cells;
+    using chunk_owner = std::shared_ptr<const std::vector<unsigned char>>;
+    chunk_owner cells;
     if( cache_owner != nullptr ) {
-        cells = cache_owner->get_locked( cache_owner->highway_footprint, key,
-                                         std::shared_ptr<const std::vector<unsigned char>> {} );
+        cells = cache_owner->get_locked( cache_owner->highway_footprint, key, chunk_owner{} );
     }
     if( !cells ) {
         cells = std::make_shared<const std::vector<unsigned char>>(
@@ -528,10 +531,72 @@ unsigned char highway_footprint_at( const ccb::sim::WorldRuntime *const world, p
             cache_owner->insert_locked( cache_owner->highway_footprint, 512, key, cells );
         }
     }
+    return cells;
+}
+} // namespace
+
+unsigned char highway_footprint_at( const ccb::sim::WorldRuntime *const world, point_abs_omt tile,
+                                    bool mapped, bool city_streets, bool controlled_only )
+{
+    const bool near_mapped_hw =
+        mapped && has_any_road( tile.raw() - point( 64, 64 ), tile.raw() + point( 64, 64 ), 4 );
+    if( controlled_only ) {
+        if( !near_mapped_hw ) {
+            return 0;
+        }
+    } else if( !near_mapped_hw &&
+               ( !city_streets ||
+                 !urban_footprint_intersects_box( tile - point( 6, 6 ), tile + point( 6, 6 ), 0 ) ) ) {
+        return 0;
+    }
+    constexpr int side = 64;
+    const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), side ) * side;
+    const auto cells = highway_footprint_chunk( world, bucket, mapped, city_streets );
     const point local = tile.raw() - bucket;
     const unsigned char raw = ( *cells )[local.y * side + local.x];
     return controlled_only ? static_cast<unsigned char>( ( raw & 0x80U ) != 0 ? 1U : 0U )
            : static_cast<unsigned char>( raw & 0x7FU );
+}
+
+std::vector<unsigned char> highway_footprint_rect_raw( const ccb::sim::WorldRuntime *const world,
+        point_abs_omt origin, int width, int height, bool mapped, bool city_streets )
+{
+    if( width <= 0 || height <= 0 ) {
+        return {};
+    }
+    const point first = origin.raw();
+    const point last = first + point( width - 1, height - 1 );
+    const bool near_mapped_hw =
+        mapped && has_any_road( first - point( 64, 64 ), last + point( 64, 64 ), 4 );
+    if( !near_mapped_hw &&
+        ( !city_streets ||
+          !urban_footprint_intersects_box( origin - point( 6, 6 ),
+                                           origin + point( width + 5, height + 5 ), 0 ) ) ) {
+        return std::vector<unsigned char>( static_cast<std::size_t>( width ) * height, 0 );
+    }
+    if( world == nullptr ) {
+        return highway_footprint_combined( nullptr, origin, width, height, mapped, city_streets );
+    }
+    constexpr int side = 64;
+    std::vector<unsigned char> result( static_cast<std::size_t>( width ) * height );
+    const point c_min = divide_xy_round_to_minus_infinity( first, side ) * side;
+    const point c_max = divide_xy_round_to_minus_infinity( last, side ) * side;
+    for( int cy = c_min.y; cy <= c_max.y; cy += side ) {
+        for( int cx = c_min.x; cx <= c_max.x; cx += side ) {
+            const auto chunk = highway_footprint_chunk( world, point( cx, cy ), mapped, city_streets );
+            const int y0 = std::max( first.y, cy );
+            const int y1 = std::min( last.y + 1, cy + side );
+            const int x0 = std::max( first.x, cx );
+            const int x1 = std::min( last.x + 1, cx + side );
+            const int count = x1 - x0;
+            for( int y = y0; y < y1; ++y ) {
+                const unsigned char *const src = chunk->data() + ( y - cy ) * side + ( x0 - cx );
+                unsigned char *const dst = result.data() + ( y - first.y ) * width + ( x0 - first.x );
+                std::copy_n( src, count, dst );
+            }
+        }
+    }
+    return result;
 }
 
 namespace
@@ -678,7 +743,7 @@ std::vector<unsigned char> wide_highway_footprint( const ccb::sim::WorldRuntime 
         point_abs_omt origin, int width, int height, bool mapped, bool arterials )
 {
     std::vector<unsigned char> cells =
-        transport_detail::highway_footprint_combined( world, origin, width, height, mapped, arterials );
+        transport_detail::highway_footprint_rect_raw( world, origin, width, height, mapped, arterials );
     for( unsigned char &cell : cells ) {
         cell &= 0x7FU;
     }
@@ -689,6 +754,23 @@ bool controlled_highway_at( const ccb::sim::WorldRuntime *const world, point_abs
                             bool city_streets )
 {
     return transport_detail::highway_footprint_at( world, tile, true, city_streets, true ) != 0;
+}
+
+std::vector<unsigned char> controlled_highway_footprint( const ccb::sim::WorldRuntime *const world,
+        point_abs_omt origin, int width, int height, bool city_streets )
+{
+    std::vector<unsigned char> cells =
+        transport_detail::highway_footprint_rect_raw( world, origin, width, height, true, city_streets );
+    for( unsigned char &cell : cells ) {
+        cell = ( cell & 0x80U ) != 0 ? 1U : 0U;
+    }
+    return cells;
+}
+
+std::vector<terrain> cached_terrain_rect( const ccb::sim::WorldRuntime *const world,
+        point_abs_omt origin, int width, int height )
+{
+    return transport_detail::atlas_terrain_rect( world, origin, width, height );
 }
 
 bool wide_highway_at( const ccb::sim::WorldRuntime *const world, point_abs_omt tile,
@@ -710,20 +792,6 @@ bool highway_service_connection_at( const ccb::sim::WorldRuntime *const world, p
         }
     }
     return false;
-}
-
-bool dry_road_site( const ccb::sim::WorldRuntime *const world, point_abs_omt position )
-{
-    if( transport_detail::atlas_terrain_at( world, position ) != terrain::land ) {
-        return false;
-    }
-    std::array<terrain, transport_detail::road_span *transport_detail::road_span> shore_kinds{};
-    if( !shoreline_water_tiles( world, position, shore_kinds ) ) {
-        return true;
-    }
-    return std::all_of( shore_kinds.begin(), shore_kinds.end(), []( terrain kind ) {
-        return kind == terrain::land;
-    } );
 }
 
 } // namespace north_america
