@@ -44,9 +44,12 @@ static const ammotype ammo_battery( "battery" );
 
 bool ccb::domains::items::has_ammo( const item &item_self )
 {
+    if( item_self.is_gun() && ccb::domains::items::has_chamber_round( item_self ) ) {
+        return true;
+    }
     const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
-        return ccb::domains::items::has_ammo( *(mag) );
+        return ccb::domains::items::has_ammo( *( mag ) );
     }
     // Multimag gun identity is anchored to the projectile pocket; never
     // borrow sibling-pocket ammo (e.g. battery wells) when it is empty.
@@ -74,9 +77,12 @@ bool ccb::domains::items::has_ammo( const item &item_self )
 
 bool ccb::domains::items::has_ammo_data( const item &item_self )
 {
+    if( item_self.is_gun() && ccb::domains::items::has_chamber_round( item_self ) ) {
+        return true;
+    }
     const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
-        return ccb::domains::items::has_ammo_data( *(mag) );
+        return ccb::domains::items::has_ammo_data( *( mag ) );
     }
     if( ccb::domains::items::uses_firing_requirements( item_self ) && item_self.is_gun() ) {
         return false;
@@ -102,9 +108,15 @@ bool ccb::domains::items::has_ammo_data( const item &item_self )
 
 const itype *ccb::domains::items::ammo_data( const item &item_self )
 {
+    if( item_self.is_gun() && ccb::domains::items::has_chamber_round( item_self ) ) {
+        const itype_id ch = ccb::domains::items::chambered_ammo_id( item_self );
+        if( !ch.is_null() && item_controller->has_template( ch ) ) {
+            return item_controller->find_template( ch );
+        }
+    }
     const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
-        return ccb::domains::items::ammo_data( *(mag) );
+        return ccb::domains::items::ammo_data( *( mag ) );
     }
     if( ccb::domains::items::uses_firing_requirements( item_self ) && item_self.is_gun() ) {
         return nullptr;

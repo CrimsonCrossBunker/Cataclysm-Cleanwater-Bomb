@@ -754,6 +754,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_security_locks.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_selector.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_shell_armor.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_splitting.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_collision.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_geom.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_interior.cpp" />
@@ -823,12 +824,14 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_driveways.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_footprints.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_markings.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpass_exits.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpass_paths.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpass_ramps.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpasses.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_routes.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_streets.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_surfaces.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_transport_viaduct_queries.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_viaducts.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_components.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_crossings.cpp" />

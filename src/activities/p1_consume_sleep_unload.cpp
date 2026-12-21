@@ -464,6 +464,38 @@ void unload_activity_actor::finish( player_activity &act, Character &who )
     }
 }
 
+namespace
+{
+bool unload_gun_chamber( Character &who, item &it, const unload_liquid_choices &choices )
+{
+    if( !it.is_gun() ) {
+        return false;
+    }
+    bool unloaded = false;
+    if( ccb::domains::items::has_spent_chamber_casing( it ) ) {
+        const itype_id spent = ccb::domains::items::spent_chamber_ammo_id( it );
+        ccb::domains::items::set_spent_chamber_casing( it, itype_id::NULL_ID() );
+        if( !spent.is_null() && spent->ammo && spent->ammo->casing ) {
+            item casing( *spent->ammo->casing );
+            who.i_add_or_drop( casing );
+        }
+        unloaded = true;
+    }
+    if( ccb::domains::items::has_chamber_round( it ) ) {
+        const itype_id ch = ccb::domains::items::chambered_ammo_id( it );
+        item round( ch, calendar::now( who.world() ), 1 );
+        if( it.is_filthy() ) {
+            round.set_flag( flag_FILTHY );
+        }
+        if( receive_unloaded_item( who, round, it, nullptr, choices ) ) {
+            ccb::domains::items::set_chambered_ammo( it, itype_id::NULL_ID() );
+            unloaded = true;
+        }
+    }
+    return unloaded;
+}
+} // namespace
+
 void unload_activity_actor::unload( Character &who, item_location &target,
                                     const unload_liquid_choices &choices )
 {
@@ -522,6 +554,10 @@ void unload_activity_actor::unload( Character &who, item_location &target,
         }
 
         return;
+    }
+
+    if( unload_gun_chamber( who, it, choices ) ) {
+        actually_unloaded = true;
     }
 
     std::vector<item *> remove_contained;

@@ -543,7 +543,6 @@ class game
         void save_shortcuts( std::ostream &fout );
 #endif
 
-    public:
         input_context get_player_input( std::string &action );
     private:
         void open_consume_item_menu();

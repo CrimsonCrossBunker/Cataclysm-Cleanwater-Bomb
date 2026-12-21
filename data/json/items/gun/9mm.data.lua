@@ -430,6 +430,7 @@ ccb.content.define_item {
     materials = { "steel" },
     pockets = { { magazine_well = "40 ml", kind = "MAGAZINE_WELL", allowed_items = { "mp40mag_32rd" } } },
     gun = {
+        open_bolt = true,
         barrel_length = "251 mm",
         skill = "smg",
         range = 4,
@@ -464,6 +465,7 @@ ccb.content.define_item {
     pockets = { { magazine_well = "40 ml", kind = "MAGAZINE_WELL", allowed_items = { "mp40mag_32rd" } } },
     melee_damage = { bash = 10 },
     gun = {
+        open_bolt = false,
         barrel_length = "274 mm",
         range = 4,
         dispersion = 360,
@@ -657,6 +659,7 @@ ccb.content.define_item {
     materials = { "steel" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "stenmag", "survivor9mm_mag" } } },
     gun = {
+        open_bolt = true,
         reload_noise_volume = 10,
         barrel_length = "198 mm",
         skill = "smg",
@@ -728,6 +731,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        open_bolt = true,
         barrel_length = "260 mm",
         skill = "smg",
         range = 7,

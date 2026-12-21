@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <map>
 #include <memory>
@@ -352,11 +353,13 @@ std::size_t service_lane_links( const mapgendata &dat );
 bool is_junction_road( const oter_id &terrain );
 std::size_t road_links_at( const oter_id &terrain );
 bool is_urban_junction( overmapbuffer &omb, const tripoint_abs_omt &omt );
+bool is_underpass_crossroads( overmapbuffer &omb, const tripoint_abs_omt &omt );
 junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
                                         overmapbuffer &omb, const tripoint_abs_omt &omt,
-                                        bool mapped, bool arterials );
+                                        bool mapped, bool arterials, bool underpasses_only );
 void filter_local_road_controls( mapgendata &dat, std::size_t lane_links );
-void paint_junction_controls( mapgendata &dat );
+void paint_junction_controls( mapgendata &dat,
+                              const std::array<bool, road_span *road_span> *protected_freeway = nullptr );
 void paint_service_lane_mouths( mapgendata &dat, std::size_t lane_links );
 void paint_service_lane_edges( mapgendata &dat );
 point boundary_local( point outward, int across, int depth );
@@ -402,6 +405,10 @@ std::pair<point, point> canonical_route_endpoints( const wide_route &route );
 const urban_viaduct_registry &get_urban_viaduct_registry();
 bool is_viaduct_underpass( const ccb::sim::WorldRuntime *world, point_abs_omt tile,
                            const oter_id &ground );
+bool grounded_controlled_highway_at( const ccb::sim::WorldRuntime *world, point_abs_omt tile );
+bool spans_obb_overlap( const wide_bridge_span &a, const wide_bridge_span &b, double pad = 0.0 );
+bool span_conflicts_viaducts( const urban_viaduct_registry &viaduct_reg,
+                              const wide_bridge_span &span, double pad = 0.0 );
 
 // Water crossings & spans
 bool span_cross_section_wet( point p, double east, double south, double half_width,
@@ -418,6 +425,39 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( const ccb::sim::WorldRu
 void append_highway_overpasses( const ccb::sim::WorldRuntime *world,
                                 std::vector<wide_bridge_span> &spans,
                                 point_abs_omt bucket, bool city_streets );
+
+struct exit_candidate {
+    point center;
+    std::size_t highway_idx;
+    std::size_t city_idx;
+    double dist_to_city;
+    bool synthetic = true;
+};
+
+struct synthetic_exit_plan {
+    int city_side;
+    point target_road;
+};
+
+bool covered_by_viaduct_registry( const urban_viaduct_registry &viaduct_reg,
+                                  const wide_route &route, point p, double extra_margin = 0.0 );
+void collect_service_plazas( std::size_t mapped_count, point_abs_omt origin, int side,
+                             const std::vector<wide_route> &routes,
+                             const std::function<bool( point )> &dry,
+                             std::map<point, wide_route> &service_routes );
+void collect_perimeter_candidates( std::size_t mapped_count, const std::vector<wide_route> &routes,
+                                   const highway_route_index &initial_highways,
+                                   const urban_viaduct_registry &viaduct_reg,
+                                   const std::function<bool( point )> &dry,
+                                   std::map<std::size_t, std::vector<exit_candidate>> &city_exits );
+void select_perimeter_exits( const ccb::sim::WorldRuntime *world, bool city_streets,
+                             std::map<std::size_t, std::vector<exit_candidate>> &city_exits,
+                             std::vector<wide_route> &routes,
+                             const highway_route_index &initial_highways,
+                             const urban_viaduct_registry &viaduct_reg,
+                             const std::function<bool( point )> &dry,
+                             std::set<point> &approved_perimeter_ramps,
+                             std::map<point, synthetic_exit_plan> &synthetic_exits );
 
 struct overpass_span_meta {
     point center;

@@ -28,6 +28,7 @@ ccb.content.define_item {
     gun = {
         skill = "launcher",
         ammunition = { "m235" },
+        chamber_capacity = 0,
         reload_noise_volume = 10,
         dispersion = 300,
         durability = 7,

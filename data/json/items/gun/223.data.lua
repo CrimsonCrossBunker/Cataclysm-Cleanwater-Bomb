@@ -242,6 +242,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        open_bolt = true,
         barrel_length = "533 mm",
         dispersion = 200,
         reload_time = 400,
@@ -266,7 +267,7 @@ ccb.content.define_item {
     copy_from = "m249",
     name = ccb.content.text("M249S machine gun"),
     description = ccb.content.text("This is a semi-automatic civilian variant of the M249 machine gun, manufactured for sport shooting and collectors market.  Notably, it retains the ability to be belt fed, an uncommon feature in civilian firearms."),
-    gun = { modes = { { id = "DEFAULT", label = ccb.content.text("semi-auto"), quantity = 1 } } },
+    gun = { open_bolt = false, modes = { { id = "DEFAULT", label = ccb.content.text("semi-auto"), quantity = 1 } } },
 }
 
 -- The volume, weight, and overall length of an average AR-15's complete upper receiver module have been deducted and will be made up for by the installable upper assemblies.

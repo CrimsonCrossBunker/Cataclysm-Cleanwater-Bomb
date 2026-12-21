@@ -1462,6 +1462,7 @@
     <ClCompile Include="..\src\domains\combat\projectile.cpp" />
     <ClCompile Include="..\src\domains\combat\ranged_aiming.cpp" />
     <ClCompile Include="..\src\domains\combat\ranged_ballistics.cpp" />
+    <ClCompile Include="..\src\domains\combat\ranged_bolt_action.cpp" />
     <ClCompile Include="..\src\domains\combat\ranged_fire_sweep.cpp" />
     <ClCompile Include="..\src\domains\combat\ranged_gun_fire.cpp" />
     <ClCompile Include="..\src\domains\combat\ranged_target_actions.cpp" />
@@ -1793,6 +1794,7 @@
     <ClCompile Include="..\src\domains\items\item_factory_slots_armor.cpp" />
     <ClCompile Include="..\src\domains\items\item_factory_slots_gear.cpp" />
     <ClCompile Include="..\src\domains\items\item_factory_slots_misc.cpp" />
+    <ClCompile Include="..\src\domains\items\item_firearm_chamber.cpp" />
     <ClCompile Include="..\src\domains\items\item_group.cpp" />
     <ClCompile Include="..\src\domains\items\item_group_modifiers.cpp" />
     <ClCompile Include="..\src\domains\items\item_gun_ammo_ammo.cpp" />

@@ -42,6 +42,8 @@ struct wide_bridge_cell {
     bool vertical = false;
     bool lower_end = false;
     bool elevated_underpass = false;
+    bool overpass_ns = false;
+    bool overpass_ew = false;
     bool block_local_ns = false;
     bool block_local_ew = false;
     bool covered_by_span = false;
