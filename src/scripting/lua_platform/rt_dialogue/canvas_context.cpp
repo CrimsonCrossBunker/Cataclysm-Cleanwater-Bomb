@@ -56,17 +56,95 @@ namespace cata::lua_platform
 {
 using namespace rt_dialogue_detail;
 
+namespace
+{
+struct canvas_key_name {
+    std::string_view name;
+    canvas_key key;
+};
+
+constexpr canvas_key_name canvas_key_names[] = {
+    { "w", canvas_key::w },
+    { "a", canvas_key::a },
+    { "s", canvas_key::s },
+    { "d", canvas_key::d },
+    { "up", canvas_key::up },
+    { "down", canvas_key::down },
+    { "left", canvas_key::left },
+    { "right", canvas_key::right },
+    { "space", canvas_key::space },
+    { "enter", canvas_key::enter },
+    { "escape", canvas_key::escape },
+    { "tab", canvas_key::tab },
+    { "shift", canvas_key::shift },
+    { "ctrl", canvas_key::ctrl },
+    { "e", canvas_key::e },
+    { "r", canvas_key::r },
+    { "q", canvas_key::q },
+    { "f", canvas_key::f },
+    { "1", canvas_key::key_1 },
+    { "2", canvas_key::key_2 },
+    { "3", canvas_key::key_3 },
+    { "4", canvas_key::key_4 },
+    { "5", canvas_key::key_5 },
+    { "6", canvas_key::key_6 },
+    { "7", canvas_key::key_7 },
+    { "8", canvas_key::key_8 },
+    { "9", canvas_key::key_9 },
+};
+
+char ascii_lower( const char ch ) noexcept
+{
+    if( ch >= 'A' && ch <= 'Z' ) {
+        return static_cast<char>( ch - 'A' + 'a' );
+    }
+    return ch;
+}
+
+bool equals_ascii_icase( const std::string_view a, const std::string_view b ) noexcept
+{
+    if( a.size() != b.size() ) {
+        return false;
+    }
+    for( std::size_t i = 0; i < a.size(); ++i ) {
+        if( ascii_lower( a[i] ) != b[i] ) {
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
+std::optional<canvas_key> parse_canvas_key( const std::string_view key ) noexcept
+{
+    if( key.empty() || key.size() > 16 ) {
+        return std::nullopt;
+    }
+    for( const canvas_key_name &entry : canvas_key_names ) {
+        if( equals_ascii_icase( key, entry.name ) ) {
+            return entry.key;
+        }
+    }
+    return std::nullopt;
+}
+
 platform_canvas_context::platform_canvas_context( const int width, const int height,
         const std::int64_t elapsed_ms, const std::int64_t delta_ms,
-        const float origin_x, const float origin_y, const float scale ) :
+        const float origin_x, const float origin_y, const float scale,
+        const canvas_input_state &input ) :
     width_( width ), height_( height ), elapsed_ms_( elapsed_ms ), delta_ms_( delta_ms ),
-    origin_x_( origin_x ), origin_y_( origin_y ), scale_( scale )
+    origin_x_( origin_x ), origin_y_( origin_y ), scale_( scale ), input_( input )
 {
     if( width < 1 || width > 2048 || height < 1 || height > 2048 ||
         elapsed_ms < 0 || delta_ms < 0 || delta_ms > 250 ||
         !std::isfinite( origin_x_ ) || !std::isfinite( origin_y_ ) ||
         !std::isfinite( scale_ ) || scale_ <= 0 || scale_ > 1 ) {
         throw std::invalid_argument( "invalid Platform canvas frame" );
+    }
+    if( !std::isfinite( input_.mouse_x ) || !std::isfinite( input_.mouse_y ) ) {
+        input_.mouse_x = 0.0F;
+        input_.mouse_y = 0.0F;
+        input_.mouse_inside = false;
     }
 }
 
@@ -116,6 +194,40 @@ void platform_canvas_context::close()
 {
     require_active();
     open_ = false;
+}
+
+bool platform_canvas_context::key_down( const std::string_view key ) const
+{
+    require_active();
+    const std::optional<canvas_key> parsed = parse_canvas_key( key );
+    if( !parsed ) {
+        return false;
+    }
+    return ( input_.keys_down & canvas_key_bit( *parsed ) ) != 0;
+}
+
+bool platform_canvas_context::key_pressed( const std::string_view key ) const
+{
+    require_active();
+    const std::optional<canvas_key> parsed = parse_canvas_key( key );
+    if( !parsed ) {
+        return false;
+    }
+    return ( input_.keys_pressed & canvas_key_bit( *parsed ) ) != 0;
+}
+
+canvas_mouse_state platform_canvas_context::mouse() const
+{
+    require_active();
+    return canvas_mouse_state{
+        input_.mouse_x,
+        input_.mouse_y,
+        input_.mouse_inside,
+        input_.mouse_left_down,
+        input_.mouse_left_pressed,
+        input_.mouse_right_down,
+        input_.mouse_right_pressed
+    };
 }
 
 void platform_canvas_context::operation( const float x, const float y,
@@ -220,6 +332,22 @@ int canvas_dimension( const sol::table &options, const char *key, const int fall
     const double value = raw.as<double>();
     if( !std::isfinite( value ) || std::floor( value ) != value || value < 1 || value > 2048 ) {
         throw std::invalid_argument( "canvas dimensions must be integers within 1..2048" );
+    }
+    return static_cast<int>( value );
+}
+
+int canvas_fps( const sol::table &options, const char *key, const int fallback )
+{
+    const sol::object raw = options.raw_get<sol::object>( key );
+    if( raw == sol::lua_nil ) {
+        return fallback;
+    }
+    if( raw.get_type() != sol::type::number ) {
+        throw std::invalid_argument( "canvas fps must be an integer within 15..120" );
+    }
+    const double value = raw.as<double>();
+    if( !std::isfinite( value ) || std::floor( value ) != value || value < 15 || value > 120 ) {
+        throw std::invalid_argument( "canvas fps must be an integer within 15..120" );
     }
     return static_cast<int>( value );
 }

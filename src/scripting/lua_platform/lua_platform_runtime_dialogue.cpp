@@ -116,6 +116,7 @@ void install_presentation_canvas_api(
         require_presentation_text( title, "canvas title", 256 );
         const int width = canvas_dimension( options, "width", 960 );
         const int height = canvas_dimension( options, "height", 720 );
+        const int fps = canvas_fps( options, "fps", 60 );
         if( width < 1 || width > 2048 || height < 1 || height > 2048 || !draw.valid() ) {
             throw std::invalid_argument( "canvas requires a callback and dimensions within 1..2048" );
         }
@@ -144,10 +145,16 @@ void install_presentation_canvas_api(
                 keep_open = false;
                 return;
             }
+            const canvas_input_state frame_input{
+                params.input.keys_down, params.input.keys_pressed,
+                params.input.mouse_x, params.input.mouse_y, params.input.mouse_inside,
+                params.input.mouse_left_down, params.input.mouse_left_pressed,
+                params.input.mouse_right_down, params.input.mouse_right_pressed
+            };
             const auto frame = std::make_shared<platform_canvas_context>(
                                    params.width, params.height, params.elapsed_ms,
                                    params.delta_ms, params.origin_x, params.origin_y,
-                                   params.scale );
+                                   params.scale, frame_input );
             const on_out_of_scope invalidate_frame( [&]() {
                 frame->invalidate();
             } );
@@ -160,7 +167,7 @@ void install_presentation_canvas_api(
             } else if( !frame->is_open() ) {
                 keep_open = false;
             }
-        } );
+        }, fps );
     } );
 }
 
@@ -273,6 +280,24 @@ void detail::install_runtime_dialogue_presentation_api(
         "delta_ms", sol::property( &platform_canvas_context::delta_ms ),
         "is_open", &platform_canvas_context::is_open,
         "close", &platform_canvas_context::close,
+        "key_down", []( const platform_canvas_context & context, const std::string & key ) {
+        return context.key_down( key );
+    },
+        "key_pressed", []( const platform_canvas_context & context, const std::string & key ) {
+        return context.key_pressed( key );
+    },
+        "mouse", []( sol::this_state state, const platform_canvas_context & context ) {
+        const canvas_mouse_state m = context.mouse();
+        sol::state_view lua_state( state );
+        return lua_state.create_table_with(
+                   "x", m.x,
+                   "y", m.y,
+                   "inside", m.inside,
+                   "left_down", m.left_down,
+                   "left_pressed", m.left_pressed,
+                   "right_down", m.right_down,
+                   "right_pressed", m.right_pressed );
+    },
         "rect", &platform_canvas_context::rect,
         "text", &platform_canvas_context::text,
         "sprite", &platform_canvas_context::sprite,

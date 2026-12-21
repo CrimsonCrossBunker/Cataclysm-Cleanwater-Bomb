@@ -385,7 +385,7 @@ class MockScriptingPromptPort final : public IScriptingPromptPort
         }
         bool run_platform_canvas_window_ui(
             const std::string &, int, int, bool, const std::string &,
-            const ScriptingCanvasFrameCallback & ) override {
+            const ScriptingCanvasFrameCallback &, int ) override {
             return true;
         }
         void presentation_notice_ui( const char * /*s*/, const std::string & /*m*/ ) override {}

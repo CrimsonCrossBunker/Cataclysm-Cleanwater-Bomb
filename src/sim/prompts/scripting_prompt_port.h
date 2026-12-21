@@ -29,6 +29,18 @@ struct ScriptingPresentationChoice {
     std::optional<ccb::protocol::world_coord> position;
 };
 
+struct ScriptingCanvasInputState {
+    std::uint64_t keys_down = 0;
+    std::uint64_t keys_pressed = 0;
+    float mouse_x = 0.0f;
+    float mouse_y = 0.0f;
+    bool mouse_inside = false;
+    bool mouse_left_down = false;
+    bool mouse_left_pressed = false;
+    bool mouse_right_down = false;
+    bool mouse_right_pressed = false;
+};
+
 struct ScriptingCanvasFrameParams {
     int width = 0;
     int height = 0;
@@ -37,6 +49,7 @@ struct ScriptingCanvasFrameParams {
     float origin_x = 0.0f;
     float origin_y = 0.0f;
     float scale = 1.0f;
+    ScriptingCanvasInputState input;
 };
 
 using ScriptingCanvasFrameCallback = std::function<void(
@@ -119,7 +132,8 @@ class IScriptingPromptPort
             int height,
             bool allow_quit,
             const std::string &music_asset,
-            const ScriptingCanvasFrameCallback &on_frame ) = 0;
+            const ScriptingCanvasFrameCallback &on_frame,
+            int fps ) = 0;
 
         virtual void presentation_notice_ui(
             const char *source, const std::string &message ) = 0;
@@ -215,7 +229,8 @@ bool run_platform_canvas_window_ui(
     int height,
     bool allow_quit,
     const std::string &music_asset,
-    const ScriptingCanvasFrameCallback &on_frame );
+    const ScriptingCanvasFrameCallback &on_frame,
+    int fps = 60 );
 
 void presentation_notice_ui( const char *source, const std::string &message );
 int presentation_notice_any_key_ui( const char *source, const std::string &message );

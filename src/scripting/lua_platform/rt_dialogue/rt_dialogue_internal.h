@@ -110,6 +110,7 @@ void require_presentation_text( const std::string_view value,
                                 const std::string_view field,
                                 const std::size_t maximum = maximum_presentation_text_bytes );
 int canvas_dimension( const sol::table &options, const char *key, const int fallback );
+int canvas_fps( const sol::table &options, const char *key, const int fallback );
 std::string presentation_asset_path( const runtime &owner, const std::string &file );
 std::vector<ccb::sim::prompts::ScriptingPresentationChoice> presentation_choices_from_lua(
     const sol::table &entries,
