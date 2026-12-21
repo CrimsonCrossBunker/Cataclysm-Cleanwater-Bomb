@@ -367,8 +367,9 @@ int ccb::domains::character::fire_gun_sweep( Character &char_self,  map &here, c
     if( shots == 0 ) {
         return 0;
     }
-    const int fired = ccb::domains::character::fire_gun_impl( char_self,  here, sweep.start, shots, *mode.target, item_location(), false,
-                                     mode.rpm, false, &targets, protect_friendlies );
+    const int fired = ccb::domains::character::fire_gun_impl( char_self,  here, sweep.start, shots,
+                      *mode.target, item_location(), false,
+                      mode.rpm, false, &targets, protect_friendlies );
     if( !char_self.is_fake() && fired > 0 ) {
         const double duration = sweep.duration( origin );
         const double seconds = fired == static_cast<int>( targets.size() ) ? duration :
@@ -377,7 +378,8 @@ int ccb::domains::character::fire_gun_sweep( Character &char_self,  map &here, c
         char_self.mind().last_target_pos = here.get_abs( targets[fired - 1] );
         char_self.mind().last_target.reset();
         char_self.mark_aim_cache_dirty();
-        char_self.add_msg_if_player( n_gettext( "You sweep with %d round.", "You sweep with %d rounds.", fired ),
+        char_self.add_msg_if_player( n_gettext( "You sweep with %d round.", "You sweep with %d rounds.",
+                                                fired ),
                                      fired );
     }
     return fired;

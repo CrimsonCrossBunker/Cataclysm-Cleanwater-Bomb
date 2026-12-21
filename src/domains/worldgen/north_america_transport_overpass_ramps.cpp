@@ -51,7 +51,7 @@ void append_bezier_ramp( std::vector<wide_route> &out, const point &p0, const po
 }
 
 point auxiliary_taper_nose( const point &center, const highway_stroke &axis,
-                           double station_anchor, int normal_side, int aux_half_width )
+                            double station_anchor, int normal_side, int aux_half_width )
 {
     const double outer_offset = normal_side * ( axis.half_width + aux_half_width - 2 );
     return center + point(

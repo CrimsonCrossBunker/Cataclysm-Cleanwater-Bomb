@@ -80,13 +80,13 @@ std::vector<item_location> unload_targets( const item_location &root )
     std::vector<item_location> result{ root };
     if( !root->is_container() ) {
         item_location mutable_root = root;
-        for( item *mod : ccb::domains::items::gunmods( *(mutable_root) ) ) {
+        for( item *mod : ccb::domains::items::gunmods( *( mutable_root ) ) ) {
             if( ( mod->is_gun() && !mod->has_flag( flag_NO_UNLOAD ) &&
-                  ( ccb::domains::items::magazine_current( *(mod) ) || mod->ammo_remaining() > 0 ||
-                    ccb::domains::items::casings_count( *(mod) ) > 0 ||
-                    ccb::domains::items::has_chamber_round( *(mod) ) ||
-                    ccb::domains::items::has_spent_chamber_casing( *(mod) ) ) ) ||
-                ( mod->has_flag( flag_BRASS_CATCHER ) && !ccb::domains::items::is_container_empty( *(mod) ) ) ) {
+                  ( ccb::domains::items::magazine_current( *( mod ) ) || mod->ammo_remaining() > 0 ||
+                    ccb::domains::items::casings_count( *( mod ) ) > 0 ||
+                    ccb::domains::items::has_chamber_round( *( mod ) ) ||
+                    ccb::domains::items::has_spent_chamber_casing( *( mod ) ) ) ) ||
+                ( mod->has_flag( flag_BRASS_CATCHER ) && !ccb::domains::items::is_container_empty( *( mod ) ) ) ) {
                 result.emplace_back( root, mod );
             }
         }

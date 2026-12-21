@@ -150,7 +150,7 @@ bool Character::list_ammo( const item_location &base, std::vector<item::reload_o
         bool chamber_well_seen = false;
         if( entry.pocket_index >= 0 ) {
             int idx = 0;
-            for( const item_pocket *pp : ccb::domains::items::get_pockets( *(p),  []( const item_pocket & ) {
+            for( const item_pocket *pp : ccb::domains::items::get_pockets( *( p ),  []( const item_pocket & ) {
             return true;
         } ) ) {
                 if( idx == entry.pocket_index ) {
@@ -297,11 +297,11 @@ hint_rating ccb::domains::character::rate_action_unload( const Character & /*cha
 
     for( const item *e : ccb::domains::items::gunmods( it ) ) {
         if( ( e->is_gun() && !e->has_flag( flag_NO_UNLOAD ) &&
-              ( !ccb::domains::items::magazines_current( *(e) ).empty() || e->ammo_remaining( ) > 0 ||
-                ccb::domains::items::casings_count( *(e) ) > 0 ||
-                ccb::domains::items::has_chamber_round( *(e) ) ||
-                ccb::domains::items::has_spent_chamber_casing( *(e) ) ) ) ||
-            ( e->has_flag( flag_BRASS_CATCHER ) && !ccb::domains::items::is_container_empty( *(e) ) ) ) {
+              ( !ccb::domains::items::magazines_current( *( e ) ).empty() || e->ammo_remaining( ) > 0 ||
+                ccb::domains::items::casings_count( *( e ) ) > 0 ||
+                ccb::domains::items::has_chamber_round( *( e ) ) ||
+                ccb::domains::items::has_spent_chamber_casing( *( e ) ) ) ) ||
+            ( e->has_flag( flag_BRASS_CATCHER ) && !ccb::domains::items::is_container_empty( *( e ) ) ) ) {
             return hint_rating::good;
         }
     }
