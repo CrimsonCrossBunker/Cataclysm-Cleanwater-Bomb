@@ -294,4 +294,12 @@ void options_manager::add_options_debug()
     add_empty_line( "debug" );
     add( "NO_ERROR_POPUP", "debug", to_translation( "No error popup" ),
          to_translation( "If enabled, debug message won't popup on the screen." ), false );
+    add_empty_line( "debug" );
+    add( "LUA_ERROR_NOTIFY", "debug", to_translation( "Lua error notification mode" ),
+         to_translation( "Controls how Lua mod errors are surfaced in-game: popup shows a deduplicated alert dialog, notice posts a sidebar warning and console badge, silent records to the Lua Errors tab only." ),
+    {
+        { "popup", to_translation( "Popup alert (deduplicated)" ) },
+        { "notice", to_translation( "Notice + console badge" ) },
+        { "silent", to_translation( "Record only" ) }
+    }, "popup" );
 }

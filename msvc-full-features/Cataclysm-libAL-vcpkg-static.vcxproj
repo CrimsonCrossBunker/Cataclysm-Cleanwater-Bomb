@@ -763,6 +763,7 @@
     <ClInclude Include="..\src\domains\systems\loading_ui.h" />
     <ClInclude Include="..\src\domains\systems\localized_comparator.h" />
     <ClInclude Include="..\src\domains\systems\lru_cache.h" />
+    <ClInclude Include="..\src\domains\systems\lua_error_log.h" />
     <ClInclude Include="..\src\domains\systems\magic.h" />
     <ClInclude Include="..\src\domains\systems\magic_effects.h" />
     <ClInclude Include="..\src\domains\systems\magic_enchantment.h" />
@@ -2137,6 +2138,7 @@
     <ClCompile Include="..\src\domains\systems\json_text_in.cpp" />
     <ClCompile Include="..\src\domains\systems\lang_stats.cpp" />
     <ClCompile Include="..\src\domains\systems\localized_comparator.cpp" />
+    <ClCompile Include="..\src\domains\systems\lua_error_log.cpp" />
     <ClCompile Include="..\src\domains\systems\magic.cpp" />
     <ClCompile Include="..\src\domains\systems\magic_book_migration.cpp" />
     <ClCompile Include="..\src\domains\systems\magic_data.cpp" />

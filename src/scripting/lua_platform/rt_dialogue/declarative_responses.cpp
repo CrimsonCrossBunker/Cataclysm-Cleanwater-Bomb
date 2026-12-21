@@ -43,6 +43,7 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: keep
 #include "scripting/lua_platform/lua_platform_canvas.h"
 #include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_npc_services.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/npc/npc_opinion.h"
@@ -74,9 +75,7 @@ void report_declarative_platform_dialogue_error(
     const declarative_platform_dialogue_topic_registration &registration,
     const std::string_view topic_id, const std::string &error )
 {
-    DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << registration.owner->mod_id
-                                << "' declarative dialogue topic '" << topic_id
-                                << "': " << error;
+    detail::report_lua_error( *registration.owner, topic_id, "dialogue", error );
 }
 
 std::string evaluate_declarative_platform_dialogue_line(
@@ -101,7 +100,8 @@ std::string evaluate_declarative_platform_dialogue_line(
         const sol::protected_function callback = source.as<sol::protected_function>();
         callback_scope scope( *registration.owner );
         const auto npc_services = npc_services_for_callback( *registration.owner, d, topic.id );
-        const sol::protected_function_result result = callback( context );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, context );
         context->invalidate();
         if( !result.valid() ) {
             const sol::error error = result;
@@ -135,7 +135,8 @@ sol::object evaluate_declarative_platform_dialogue_responses(
         const sol::protected_function callback = source.as<sol::protected_function>();
         callback_scope scope( *owner );
         const auto npc_services = npc_services_for_callback( *owner, d, topic_id );
-        const sol::protected_function_result result = callback( context );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, context );
         context->invalidate();
         if( !result.valid() ) {
             const sol::error error = result;
@@ -173,7 +174,8 @@ bool evaluate_platform_dialogue_boolean(
         const sol::protected_function callback = source.as<sol::protected_function>();
         callback_scope scope( *owner );
         const auto npc_services = npc_services_for_callback( *owner, d, topic_id );
-        const sol::protected_function_result result = callback( context );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, context );
         context->invalidate();
         if( !result.valid() ) {
             const sol::error error = result;
@@ -375,14 +377,12 @@ void apply_response_text_condition(
                                callback_owner, current_dialogue, condition_topic_id,
                                text_condition, "response text_condition" );
                 } catch( const std::exception &exception ) {
-                    DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << callback_owner->mod_id
-                                                << "' dialogue text_condition '"
-                                                << condition_topic_id << "': " << exception.what();
+                    detail::report_lua_error( *callback_owner, condition_topic_id,
+                                              "dialogue:text_condition", exception.what() );
                 } catch( ... ) {
-                    DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << callback_owner->mod_id
-                                                << "' dialogue text_condition '"
-                                                << condition_topic_id
-                                                << "' failed with an unknown exception";
+                    detail::report_lua_error( *callback_owner, condition_topic_id,
+                                              "dialogue:text_condition",
+                                              "failed with an unknown exception" );
                 }
                 return false;
             };

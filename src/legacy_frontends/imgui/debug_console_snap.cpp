@@ -272,7 +272,7 @@ std::function<std::string()> world_active_mission_count()
     };
 }
 
-std::function<std::string()> world_active_eoc_depth()
+std::function<std::string()> world_lua_turn_task_depth()
 {
     return []() {
         return string_format( "global=%d avatar=%d",
@@ -705,7 +705,7 @@ std::function<std::string()> event_count_this_turn( int event_type_idx,
                             calendar::turn - calendar::turn_zero );
         int n = 0;
         for( const event_log_entry &e :
-             debug_capture::instance().events() ) {
+             debug_capture::instance().events_snapshot() ) {
             if( e.event_type_idx == event_type_idx && e.turn_num == now ) {
                 n++;
             }

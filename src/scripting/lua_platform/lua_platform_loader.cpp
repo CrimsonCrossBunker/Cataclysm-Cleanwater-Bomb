@@ -27,130 +27,134 @@ namespace cata::lua_platform
 
 namespace fs = std::filesystem;
 
-void install_mod_definition( sol::table &ccb )
+namespace
 {
-    ccb.new_usertype<detail::localized_text>( "LocalizedText", sol::no_constructor );
-    ccb.new_usertype<mod_definition>(
-        "_ModDefinitionNative", sol::no_constructor,
-        "id", sol::property(
+
+void bind_mod_definition_metadata( sol::usertype<mod_definition> &type )
+{
+    type["id"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.id;
     },
     []( mod_definition & definition, std::string value ) {
         definition.id = std::move( value );
         definition.id_set = true;
-    } ),
-    "name", sol::property(
+    } );
+    type["name"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.name;
     },
     []( mod_definition & definition, const sol::object & value ) {
         loader_detail::set_mod_text( value, "ModDefinition name", definition.name,
                                      definition.localized_name, definition.name_set );
-    } ),
-    "version", sol::property(
+    } );
+    type["version"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.version;
     },
     []( mod_definition & definition, std::string value ) {
         definition.version = std::move( value );
         definition.version_set = true;
-    } ),
-    "data_path", &mod_definition::data_path,
-    "entry", sol::property(
+    } );
+    type["data_path"] = &mod_definition::data_path;
+    type["entry"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.entry;
     },
     []( mod_definition & definition, std::string value ) {
         definition.entry = std::move( value );
         definition.entry_set = true;
-    } ),
-    "dependencies", sol::property(
+    } );
+    type["dependencies"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.dependencies;
     },
     []( mod_definition & definition, const sol::table & value ) {
         definition.dependencies = loader_detail::bounded_string_array( value, "dependencies" );
         definition.dependencies_set = true;
-    } ),
-    "authors", sol::property(
+    } );
+    type["authors"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.authors;
     },
     []( mod_definition & definition, const sol::table & value ) {
         definition.authors = loader_detail::bounded_string_array( value, "authors" );
         definition.authors_set = true;
-    } ),
-    "description", sol::property(
+    } );
+    type["description"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.description;
     },
     []( mod_definition & definition, const sol::object & value ) {
         loader_detail::set_mod_text( value, "ModDefinition description", definition.description,
                                      definition.localized_description, definition.description_set );
-    } ),
-    "category", sol::property(
+    } );
+    type["category"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.category;
     },
     []( mod_definition & definition, std::string value ) {
         definition.category = std::move( value );
         definition.category_set = true;
-    } ),
-    "core", sol::property(
+    } );
+    type["core"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.core;
     },
     []( mod_definition & definition, bool value ) {
         definition.core = value;
         definition.core_set = true;
-    } ),
-    "conflicts", sol::property(
+    } );
+}
+
+void bind_mod_definition_options( sol::usertype<mod_definition> &type )
+{
+    type["conflicts"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.conflicts.value_or( std::vector<std::string>() );
     },
     []( mod_definition & definition, const sol::table & value ) {
         definition.conflicts = loader_detail::bounded_string_array( value, "conflicts" );
-    } ),
-    "maintainers", sol::property(
+    } );
+    type["maintainers"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.maintainers.value_or( std::vector<std::string>() );
     },
     []( mod_definition & definition, const sol::table & value ) {
         definition.maintainers = loader_detail::bounded_string_array( value, "maintainers" );
-    } ),
-    "loading_images", sol::property(
+    } );
+    type["loading_images"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.loading_images.value_or( std::vector<std::string>() );
     },
     []( mod_definition & definition, const sol::table & value ) {
         definition.loading_images = loader_detail::bounded_string_array( value, "loading_images" );
-    } ),
-    "disable_other_loading_screens", sol::property(
+    } );
+    type["disable_other_loading_screens"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.disable_other_loading_screens.value_or( false );
     },
     []( mod_definition & definition, bool value ) {
         definition.disable_other_loading_screens = value;
-    } ),
-    "obsolete", sol::property(
+    } );
+    type["obsolete"] = sol::property(
     []( const mod_definition & definition ) {
         return definition.obsolete.value_or( false );
     },
     []( mod_definition & definition, bool value ) {
         definition.obsolete = value;
-    } ),
-    "load_with_data", &mod_definition::load_with_data,
-    "ordered_data_files", &mod_definition::ordered_data_files,
-    "world_options", sol::property(
+    } );
+    type["load_with_data"] = &mod_definition::load_with_data;
+    type["ordered_data_files"] = &mod_definition::ordered_data_files;
+    type["world_options"] = sol::property(
     []( const mod_definition & definition, sol::this_state state ) {
         return loader_detail::write_world_options(
                    sol::state_view( state ), definition.world_options );
     },
     []( mod_definition & definition, const sol::table & value ) {
         definition.world_options = loader_detail::read_world_options( value );
-    } ),
-    "interaction_world_options", sol::property(
+    } );
+    type["interaction_world_options"] = sol::property(
     []( const mod_definition & definition, sol::this_state state ) {
         sol::state_view lua( state );
         sol::table result = lua.create_table();
@@ -162,7 +166,18 @@ void install_mod_definition( sol::table &ccb )
     []( mod_definition & definition, const sol::table & value ) {
         definition.interaction_world_options =
             loader_detail::read_interaction_world_options( value );
-    } ) );
+    } );
+}
+
+} // namespace
+
+void install_mod_definition( sol::table &ccb )
+{
+    ccb.new_usertype<detail::localized_text>( "LocalizedText", sol::no_constructor );
+    sol::usertype<mod_definition> type = ccb.new_usertype<mod_definition>(
+            "_ModDefinitionNative", sol::no_constructor );
+    bind_mod_definition_metadata( type );
+    bind_mod_definition_options( type );
     ccb["_ModDefinitionNative"] = sol::lua_nil;
     ccb.set_function( "ModDefinition", []( const sol::table & values ) {
         return loader_detail::make_mod_definition( values );
@@ -404,6 +419,20 @@ void release_baseline_session_for_tests()
 std::vector<std::string> loaded_mod_ids()
 {
     return {};
+}
+
+std::vector<mod_runtime_stats> collect_runtime_stats()
+{
+    return {};
+}
+
+bool run_lua_gc( const std::string &, bool,
+                 std::size_t &before_bytes, std::size_t &after_bytes, std::string &error )
+{
+    before_bytes = 0;
+    after_bytes = 0;
+    error = disabled_error;
+    return false;
 }
 
 bool has_primary_mapgen_for( std::string_view )

@@ -53,9 +53,8 @@ void invoke_martial_art_handler( const std::string_view martial_art_id,
     }
     const auto handler = owner->handlers.find( handler_id );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN )
-                << "Lua-first martial-art handler unavailable for '"
-                << owner->mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "martial_art",
+                                  "Lua-first martial-art handler unavailable" );
         return;
     }
     sol::table payload = owner->lua->create_table();
@@ -64,7 +63,7 @@ void invoke_martial_art_handler( const std::string_view martial_art_id,
     payload["character"] = platform_creature_handle( *owner, character );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &character );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -81,14 +80,15 @@ void invoke_technique_application_handler(
     }
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first technique runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "technique_application",
+                                  "Lua-first technique runtime unavailable",
+                                  {}, attacker.world() );
         return;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first technique handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "technique_application",
+                                  "Lua-first technique handler unavailable" );
         return;
     }
     sol::table payload = owner->lua->create_table();
@@ -109,7 +109,7 @@ void invoke_technique_application_handler(
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &attacker );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -138,18 +138,20 @@ std::optional<double> invoke_technique_cooldown_handler(
     payload["base_cooldown_seconds"] = base_cooldown_seconds;
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::number ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first technique cooldown must return one number";
+        detail::report_lua_error( *owner, handler_id, "technique_cooldown",
+                                  "Lua-first technique cooldown must return one number" );
         return std::nullopt;
     }
     const double seconds = result.get<double>();
     if( !std::isfinite( seconds ) || seconds < 0.0 || seconds > to_seconds<double>( 1_days ) ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first technique cooldown must be within zero and one day";
+        detail::report_lua_error( *owner, handler_id, "technique_cooldown",
+                                  "Lua-first technique cooldown must be within zero and one day" );
         return std::nullopt;
     }
     return seconds;
@@ -183,20 +185,20 @@ std::optional<double> invoke_mounted_charge_damage_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::number ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mounted charge damage handler '"
-                                    << mod_id << ':' << handler_id << "' must return exactly one number";
+        detail::report_lua_error( *owner, handler_id, "mounted_charge_damage",
+                                  "Lua-first mounted charge damage handler must return exactly one number" );
         return std::nullopt;
     }
     const double multiplier = result.get<double>();
     if( !std::isfinite( multiplier ) ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mounted charge damage handler '"
-                                    << mod_id << ':' << handler_id << "' must return a finite number";
+        detail::report_lua_error( *owner, handler_id, "mounted_charge_damage",
+                                  "Lua-first mounted charge damage handler must return a finite number" );
         return std::nullopt;
     }
     return std::clamp( multiplier, 1.0, static_cast<double>( profile.max_multiplier ) );
@@ -212,8 +214,8 @@ bool invoke_technique_combat_predicate(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first combat predicate unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "combat_predicate",
+                                  "Lua-first combat predicate unavailable" );
         return false;
     }
     const monster *const defender = target.as_monster();
@@ -228,14 +230,14 @@ bool invoke_technique_combat_predicate(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return false;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first combat predicate '"
-                                    << mod_id << ':' << handler_id << "' must return exactly one boolean";
+        detail::report_lua_error( *owner, handler_id, "combat_predicate",
+                                  "Lua-first combat predicate must return exactly one boolean" );
         return false;
     }
     return result.get<bool>();
@@ -262,8 +264,8 @@ std::optional<bool> invoke_technique_condition_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first technique condition unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "technique_condition",
+                                  "Lua-first technique condition unavailable" );
         return std::nullopt;
     }
 
@@ -325,15 +327,14 @@ std::optional<bool> invoke_technique_condition_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first technique condition '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        detail::report_lua_error( *owner, handler_id, "technique_condition",
+                                  "Lua-first technique condition must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -375,19 +376,21 @@ std::optional<technique_position_plan> invoke_technique_position_handler(
     payload["bash_resistance"] = here.bash_resistance( position );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::table ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first position plan must return exactly one table";
+        detail::report_lua_error( *owner, handler_id, "position_plan",
+                                  "Lua-first position plan must return exactly one table" );
         return std::nullopt;
     }
     const sol::table value = result.get<sol::table>();
     const sol::object allowed = value.raw_get<sol::object>( "allowed" );
     if( allowed.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first position plan requires boolean allowed";
+        detail::report_lua_error( *owner, handler_id, "position_plan",
+                                  "Lua-first position plan requires boolean allowed" );
         return std::nullopt;
     }
     technique_position_plan plan;
@@ -413,7 +416,8 @@ std::optional<technique_position_plan> invoke_technique_position_handler(
     const std::optional<int> moves = read_cost( "move_cost", 1 );
     const std::optional<int> bash = read_cost( "bash_power", 0 );
     if( !stamina || !moves || !bash ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first position plan has invalid costs or bash power";
+        detail::report_lua_error( *owner, handler_id, "position_plan",
+                                  "Lua-first position plan has invalid costs or bash power" );
         return std::nullopt;
     }
     plan.stamina_cost = *stamina;
@@ -433,8 +437,8 @@ std::optional<grapple_plan> invoke_technique_grapple_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first grapple plan unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "grapple_plan",
+                                  "Lua-first grapple plan unavailable" );
         return std::nullopt;
     }
     sol::table payload = owner->lua->create_table();
@@ -449,19 +453,21 @@ std::optional<grapple_plan> invoke_technique_grapple_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::table ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first grapple plan must return exactly one table";
+        detail::report_lua_error( *owner, handler_id, "grapple_plan",
+                                  "Lua-first grapple plan must return exactly one table" );
         return std::nullopt;
     }
     const sol::table value = result.get<sol::table>();
     const sol::object allowed = value.raw_get<sol::object>( "allowed" );
     if( allowed.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first grapple plan requires boolean allowed";
+        detail::report_lua_error( *owner, handler_id, "grapple_plan",
+                                  "Lua-first grapple plan requires boolean allowed" );
         return std::nullopt;
     }
     grapple_plan plan;
@@ -490,8 +496,8 @@ std::optional<grapple_plan> invoke_technique_grapple_handler(
     if( !stamina || !moves || !duration || damage.get_type() != sol::type::number ||
         !std::isfinite( damage.as<double>() ) || damage.as<double>() < 0.0 ||
         damage.as<double>() > std::numeric_limits<float>::max() ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first grapple plan '" << mod_id << ':' << handler_id
-                                    << "' has invalid costs, duration or damage";
+        detail::report_lua_error( *owner, handler_id, "grapple_plan",
+                                  "Lua-first grapple plan has invalid costs, duration or damage" );
         return std::nullopt;
     }
     plan.stamina_cost = *stamina;
@@ -510,14 +516,15 @@ void invoke_item_consumption_handler(
     }
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first consumption runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "item_consumption",
+                                  "Lua-first consumption runtime unavailable",
+                                  {}, character.world() );
         return;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first consumption handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "item_consumption",
+                                  "Lua-first consumption handler unavailable" );
         return;
     }
     sol::table payload = owner->lua->create_table();
@@ -529,7 +536,7 @@ void invoke_item_consumption_handler(
     }, owner->handle_runtime(), detail::runtime_world_generation_storage() );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &character );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -545,14 +552,15 @@ void invoke_weakpoint_effect_handler(
     }
     const std::shared_ptr<runtime> owner = detail::find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first weakpoint runtime unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( mod_id, handler_id, "weakpoint_effect",
+                                  "Lua-first weakpoint runtime unavailable",
+                                  {}, target.world() );
         return;
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first weakpoint handler unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        detail::report_lua_error( *owner, handler_id, "weakpoint_effect",
+                                  "Lua-first weakpoint handler unavailable" );
         return;
     }
     const auto attack_type_name = []( const weakpoint_attack::attack_type type ) {
@@ -618,7 +626,7 @@ void invoke_weakpoint_effect_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }

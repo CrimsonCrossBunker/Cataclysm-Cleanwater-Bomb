@@ -12,8 +12,11 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/debug_capture.h"
+#include "domains/systems/lua_error_log.h"
+#include "sim/world/opaque_sync.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "scripting/lua_platform/hook_registry.h"
@@ -154,6 +157,7 @@ TEST_CASE( "capture_hook_trace_from_hook_registry_dispatch", "[debug_capture]" )
     CHECK( cap.hook_traces().back().hook_id == "trace_test:demo.ping" );
     CHECK( cap.hook_traces().back().success );
     CHECK( cap.hook_traces().back().depth == 1 );
+    CHECK( cap.hook_traces().back().error.empty() );
 
     CHECK_THROWS( registry->dispatch_value_by_id(
                       "trace_test:demo.boom", *runtime, cata::lua_platform::HookValue{} ) );
@@ -161,6 +165,8 @@ TEST_CASE( "capture_hook_trace_from_hook_registry_dispatch", "[debug_capture]" )
     CHECK( cap.hook_traces().back().hook_id == "trace_test:demo.boom" );
     CHECK_FALSE( cap.hook_traces().back().success );
     CHECK( cap.hook_traces().back().depth == 1 );
+    CHECK( cap.hook_traces().back().error.find( "boom" ) != std::string::npos );
+    CHECK( cap.hook_traces().back().error.find( "stack traceback:" ) != std::string::npos );
 }
 #endif // CATA_ENABLE_LUA_PLATFORM
 
@@ -299,4 +305,174 @@ TEST_CASE( "capture_trace_file_rotation", "[debug_capture]" )
         const int rc = std::remove( p.c_str() );
         ( void )rc;
     }
+}
+
+TEST_CASE( "capture_hook_trace_jsonl_includes_error", "[debug_capture]" )
+{
+    const std::string path = "test_hook_trace_err.jsonl";
+    static_cast<void>( std::remove( path.c_str() ) );
+    debug_menu::debug_capture &cap = debug_menu::debug_capture::instance();
+    const bool prev_main = cap.settings().main_enabled;
+    const bool prev_hook = cap.settings().hook_trace_capture;
+    const bool prev_file = cap.settings().trace_file.enabled;
+    const std::string prev_path = cap.settings().trace_file.path;
+    const std::set<std::string> prev_sources = cap.settings().trace_file.sources;
+    const on_out_of_scope restore( [&]() {
+        cap.settings().main_enabled = prev_main;
+        cap.settings().hook_trace_capture = prev_hook;
+        cap.settings().trace_file.enabled = prev_file;
+        cap.settings().trace_file.path = prev_path;
+        cap.settings().trace_file.sources = prev_sources;
+        cap.clear_hook_traces();
+        cap.on_game_shutdown();
+        static_cast<void>( std::remove( path.c_str() ) );
+    } );
+
+    cap.clear_hook_traces();
+    cap.settings().main_enabled = true;
+    cap.settings().hook_trace_capture = true;
+    cap.settings().trace_file.path = path;
+    cap.settings().trace_file.format = debug_menu::capture_format::jsonl;
+    cap.settings().trace_file.sources = { "hooks" };
+    cap.settings().trace_file.enabled = true;
+
+    cap.push_hook_trace( "mod:ok", true, std::chrono::microseconds( 10 ), 1 );
+    cap.push_hook_trace( "mod:fail", false, std::chrono::microseconds( 25 ), 2, "bad \"arg\"\ntrace" );
+    cap.flush_trace_file();
+
+    std::ifstream in( path );
+    std::string lines;
+    std::string line;
+    while( std::getline( in, line ) ) {
+        lines += line + "\n";
+    }
+    CHECK( lines.find( R"("id":"mod:ok","ok":true,"us":10,"depth":1})" ) != std::string::npos );
+    CHECK( lines.find( R"("id":"mod:fail","ok":false,"us":25,"depth":2,"error":"bad \"arg\"\ntrace"})" )
+           != std::string::npos );
+}
+
+TEST_CASE( "lua_error_log_records_folds_splits_and_formats", "[debug_capture][lua_error_log]" )
+{
+    debug_menu::lua_error_log &log = debug_menu::lua_error_log::instance();
+    debug_menu::debug_capture &cap = debug_menu::debug_capture::instance();
+    const bool prev_debug_mode = debug_mode;
+    const bool prev_capture_main = cap.settings().main_enabled;
+    const std::size_t prev_max = log.max_entries();
+    const on_out_of_scope restore( [&]() {
+        debug_mode = prev_debug_mode;
+        cap.settings().main_enabled = prev_capture_main;
+        log.set_max_entries( prev_max );
+        log.clear_notify_mode_override();
+        log.clear();
+    } );
+
+    log.clear();
+    log.set_max_entries( 2 );
+    log.set_notify_mode( debug_menu::lua_error_notify_mode::silent );
+    debug_mode = false;
+    cap.settings().main_enabled = false;
+
+    std::string split_err;
+    std::string split_tb;
+    debug_menu::lua_error_log::split_error_and_traceback(
+        "main.lua:3: boom\nstack traceback:\n\tmain.lua:3: in main chunk", split_err, split_tb );
+    CHECK( split_err == "main.lua:3: boom" );
+    CHECK( split_tb.find( "stack traceback:" ) == 0 );
+
+    debug_menu::lua_error_record_request req;
+    req.mod_id = "demo_mod";
+    req.handler = "on_turn";
+    req.source = "hook";
+    req.error = "main.lua:9: nil index\nstack traceback:\n\tmain.lua:9: in function 'tick'";
+    req.notify_user = false;
+    CHECK( log.record( req ) );
+    CHECK_FALSE( log.record( req ) );
+    CHECK( log.entry_count() == 1 );
+    CHECK( log.total_occurrences() == 2 );
+    CHECK( log.unread_count() == 2 );
+
+    auto snap = log.entries_snapshot();
+    REQUIRE( snap.size() == 1 );
+    CHECK( snap[0].repeat_count == 2 );
+    CHECK( snap[0].error == "main.lua:9: nil index" );
+    CHECK( snap[0].traceback.find( "stack traceback:" ) == 0 );
+
+    log.mark_all_read();
+    CHECK( log.unread_count() == 0 );
+    CHECK( log.entry_count() == 1 );
+
+    const std::string text = debug_menu::lua_error_log::format_entry_text( snap[0] );
+    CHECK( text.find( "demo_mod" ) != std::string::npos );
+    CHECK( text.find( "Count: 2" ) != std::string::npos );
+    const std::string md = debug_menu::lua_error_log::format_markdown_report( snap );
+    CHECK( md.find( "## Lua Errors (1)" ) != std::string::npos );
+    const std::string js = debug_menu::lua_error_log::format_json_report( snap );
+    CHECK( js.find( R"("mod_id":"demo_mod")" ) != std::string::npos );
+    CHECK( js.find( R"("repeat_count":2)" ) != std::string::npos );
+
+    req.handler = "second";
+    CHECK( log.record( req ) );
+    req.handler = "third";
+    CHECK( log.record( req ) );
+    CHECK( log.entry_count() == 2 );
+    snap = log.entries_snapshot();
+    CHECK( snap[0].handler == "second" );
+    CHECK( snap[1].handler == "third" );
+
+    CHECK( debug_menu::lua_error_log::parse_notify_mode( "notice" ) ==
+           debug_menu::lua_error_notify_mode::notice );
+    CHECK( debug_menu::lua_error_log::parse_notify_mode( "silent" ) ==
+           debug_menu::lua_error_notify_mode::silent );
+    CHECK( debug_menu::lua_error_log::parse_notify_mode( "popup" ) ==
+           debug_menu::lua_error_notify_mode::popup );
+    CHECK( log.notify_mode() == debug_menu::lua_error_notify_mode::silent );
+}
+
+TEST_CASE( "lua_error_log_and_debug_capture_thread_safety", "[debug_capture][lua_error_log]" )
+{
+    debug_menu::lua_error_log &log = debug_menu::lua_error_log::instance();
+    debug_menu::debug_capture &cap = debug_menu::debug_capture::instance();
+    const bool prev_main = cap.settings().main_enabled;
+    const bool prev_hook = cap.settings().hook_trace_capture;
+    const std::size_t prev_max = log.max_entries();
+    const on_out_of_scope restore( [&]() {
+        cap.settings().main_enabled = prev_main;
+        cap.settings().hook_trace_capture = prev_hook;
+        cap.clear_hook_traces();
+        log.set_max_entries( prev_max );
+        log.clear_notify_mode_override();
+        log.clear();
+    } );
+
+    log.clear();
+    log.set_max_entries( 64 );
+    log.set_notify_mode( debug_menu::lua_error_notify_mode::silent );
+    cap.clear_hook_traces();
+    cap.settings().main_enabled = true;
+    cap.settings().hook_trace_capture = true;
+
+    ccb::sim::parallel_for_compute_indices( 8, [&]( const int shard ) {
+        for( int i = 0; i < 40; ++i ) {
+            const std::string handler = "h_" + std::to_string( ( shard * 40 + i ) % 16 );
+            debug_menu::lua_error_record_request req;
+            req.mod_id = "ts_mod";
+            req.handler = handler;
+            req.source = "parallel_test";
+            req.error = "concurrent error";
+            req.traceback = "stack traceback:\n\ttest.lua:1";
+            req.notify_user = false;
+            static_cast<void>( log.record( req ) );
+            cap.push_hook_trace( handler, ( i % 2 ) == 0,
+                                 std::chrono::microseconds( i ), 1,
+                                 ( i % 2 ) == 0 ? std::string() : std::string( "err" ) );
+            if( ( i % 8 ) == 0 ) {
+                static_cast<void>( log.entries_snapshot() );
+                static_cast<void>( cap.hook_traces_snapshot() );
+            }
+        }
+    } );
+
+    CHECK( log.total_occurrences() == 320 );
+    CHECK( log.entry_count() == 16 );
+    CHECK( cap.hook_traces_snapshot().size() == 320 );
 }

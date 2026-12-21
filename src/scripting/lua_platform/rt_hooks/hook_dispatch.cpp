@@ -5,6 +5,7 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/event_bus.h"
 #include "domains/systems/event_subscriber.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
@@ -229,8 +230,7 @@ void dispatch_platform_event( ccb::sim::WorldRuntime *world,
             continue;
         }
         if( owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first event recursion limit reached for '"
-                                        << owner->mod_id << ':' << event_name << "'";
+            report_lua_error( *owner, event_name, "event", "event recursion limit reached" );
             continue;
         }
         const std::vector<std::string> handler_ids = subscription->second;
@@ -248,9 +248,8 @@ void dispatch_platform_event( ccb::sim::WorldRuntime *world,
                                                        beta_actor ) )
                     } );
                 } catch( const std::exception &exception ) {
-                    DebugLog( D_ERROR, D_MAIN ) << "Lua-first event payload for '"
-                                                << owner->mod_id << ':' << event_name << ':'
-                                                << handler_id << "' failed: " << exception.what();
+                    report_lua_error( *owner, handler_id, "event_payload " + event_name,
+                                      exception.what() );
                 }
             }
         }
@@ -283,9 +282,8 @@ void dispatch_platform_event( ccb::sim::WorldRuntime *world,
             payload = sol::make_object( *owner.lua, event_to_lua( owner, event, characters,
                                         nullptr, nullptr, nullptr, damage ) );
         } catch( const std::exception &exception ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first event payload for '"
-                                        << owner.mod_id << ':' << event_name << ':'
-                                        << callback.handler_id << "' failed: " << exception.what();
+            report_lua_error( owner, callback.handler_id, "event_payload " + event_name,
+                              exception.what() );
             continue;
         }
         dispatch_event_handler( owner, event_name, callback.handler_id, payload,
@@ -503,9 +501,8 @@ bool apply_hook_returned_object( const std::string_view name, const runtime &own
 {
     if( returned.get_type() == sol::type::boolean ) {
         if( !cata::lua_platform::native_hook_supports_result_field( name, "allow" ) ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first signal hook '" << name
-                                        << "' ignored a boolean result from '"
-                                        << owner.mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( owner, handler_id, "hook " + std::string( name ),
+                                      "signal hook ignored a boolean result" );
         } else {
             const bool allowed = returned.as<bool>();
             candidate.allowed = candidate.allowed && allowed;
@@ -517,7 +514,8 @@ bool apply_hook_returned_object( const std::string_view name, const runtime &own
         cata::lua_platform::native_hook_supports_result_field( name, "result" ) ) {
         const std::string replacement = returned.as<std::string>();
         if( replacement.size() > 512 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook result exceeds 512 bytes";
+            detail::report_lua_error( owner, handler_id, "hook " + std::string( name ),
+                                      "native hook result exceeds 512 bytes" );
             return false;
         }
         candidate.result = replacement;
@@ -528,16 +526,14 @@ bool apply_hook_returned_object( const std::string_view name, const runtime &own
             apply_platform_hook_table( name, returned.as<sol::table>(), candidate, stop, false );
             return true;
         } catch( const std::exception &exception ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook '" << owner.mod_id
-                                        << ':' << handler_id << "' returned invalid data: "
-                                        << exception.what();
+            detail::report_lua_error( owner, handler_id, "hook " + std::string( name ),
+                                      std::string( "returned invalid data: " ) + exception.what() );
             return false;
         }
     }
     if( returned.get_type() != sol::type::nil ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook '" << owner.mod_id
-                                    << ':' << handler_id
-                                    << "' must return nil, boolean, string, or table";
+        detail::report_lua_error( owner, handler_id, "hook " + std::string( name ),
+                                  "must return nil, boolean, string, or table" );
         return false;
     }
     return true;
@@ -581,8 +577,7 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
             continue;
         }
         if( owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook recursion limit reached for '"
-                                        << owner->mod_id << ':' << name << "'";
+            detail::report_lua_error( *owner, name, "hook", "native hook recursion limit reached" );
             continue;
         }
         sol::table payload = platform_callback_payload( *owner, arguments );
@@ -611,7 +606,8 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
         if( const sol::optional<game_handle> character = payload[actor_field] ) {
             owner->callback_character = *character;
         }
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, payload );
         if( !result.valid() ) {
             report_callback_error( *owner, entry.handler_id, result, "hook " + std::string( name ) );
             continue;
@@ -621,10 +617,8 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
         try {
             apply_platform_hook_table( name, shared, candidate, stop, true );
         } catch( const std::exception &exception ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first native hook '" << owner->mod_id
-                                        << ':' << entry.handler_id
-                                        << "' mutated invalid shared results: "
-                                        << exception.what();
+            detail::report_lua_error( *owner, entry.handler_id, "hook " + std::string( name ),
+                                      std::string( "mutated invalid shared results: " ) + exception.what() );
             continue;
         }
         sol::object returned = result.return_count() > 0
