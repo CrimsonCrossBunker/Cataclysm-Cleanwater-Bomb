@@ -1,5 +1,7 @@
 #include "domains/movement/vertical_movement.h"
 #include "domains/map/deployed_furniture.h"
+#include "domains/map/map_lazy_z.h"
+#include "domains/map/submap.h"
 
 #include <algorithm>
 #include <array>
@@ -115,6 +117,11 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
     const auto stairs_flag = direction > 0 ? ter_furn_flag::TFLAG_GOES_UP :
                              ter_furn_flag::TFLAG_GOES_DOWN;
     if( here.has_flag( stairs_flag, origin ) ) {
+        if( const submap *const probe_sm = here.unsafe_get_submap_at( vertical );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() &&
+            &here == &here.bubble_map() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( here.bubble_map(), vertical );
+        }
         ccb::sim::WorldRuntime *const wr = who.world();
         cata_assert( wr != nullptr );
         if( const auto stairs = ccb::domains::game::find_stairs( *wr, here, vertical.z(), origin ) ) {

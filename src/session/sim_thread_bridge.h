@@ -43,6 +43,10 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         // ISimUiMarshaler
         bool on_sim_thread() const noexcept override;
         bool on_sim_owner_thread() const noexcept override;
+        bool is_in_sim_ui_sync_call() const noexcept override;
+        void set_loading_progress( bool active, int completed, int total,
+                                   std::string_view label ) noexcept override;
+        ccb::sim::session::LoadingProgressSnapshot read_loading_progress() const noexcept override;
         void invoke_sync_on_ui_thread( std::function<void()> fn ) override;
         void post_async_to_ui_thread( std::function<void()> fn ) override;
         void request_viewport_invalidation() noexcept override;
@@ -102,6 +106,13 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         std::atomic<bool> sync_pending_{ false };
         std::atomic<bool> sync_done_{ false };
         std::atomic<std::uint64_t> sync_ui_thread_token_{ 0 };
+
+        // Lock-free-when-inactive loading progress state (render path skips mutex when false)
+        std::atomic<bool> loading_active_{ false };
+        mutable std::mutex loading_mtx_;
+        int loading_completed_ = 0;
+        int loading_total_ = 0;
+        std::string loading_label_;
         std::function<void()> *sync_fn_ = nullptr;
         std::exception_ptr sync_exception_;
         std::mutex sync_wait_mtx_;

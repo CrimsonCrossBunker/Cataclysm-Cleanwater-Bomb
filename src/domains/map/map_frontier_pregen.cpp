@@ -184,8 +184,10 @@ int pregenerate_frontier_omts( ccb::sim::WorldRuntime &wr, const int hint_dx, co
         const auto omt_t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
                             : std::chrono::steady_clock::time_point{};
         bool dummy_cleanup = false;
+        const std::optional<int> focus_z = here->supports_zlevels() ?
+                                           std::optional<int>( here->get_abs_sub().z() ) : std::nullopt;
         ccb::internal::map_split::generate_incomplete_omt(
-            *here, *mb, cand.omt, /*main_inbounds=*/false, dummy_cleanup );
+            *here, *mb, cand.omt, /*main_inbounds=*/false, dummy_cleanup, focus_z );
         if( slow_ms > 0.0 ) {
             const double omt_ms = elapsed_ms_since( omt_t0 );
             if( omt_ms >= 5.0 ) {

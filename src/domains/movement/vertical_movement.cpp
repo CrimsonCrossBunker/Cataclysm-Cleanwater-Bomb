@@ -1,5 +1,6 @@
 #include "domains/movement/vertical_movement.h"
 #include "domains/map/deployed_furniture.h"
+#include "domains/map/map_lazy_z.h"
 
 #include <algorithm>
 
@@ -592,6 +593,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             prompt.title = _( "The way is blocked off." );
             return prompt;
         }
+        ccb::domains::maps::materialize_deferred_at_bub( here, vertical );
         if( populate_vertical_terrain_option( who, here, direction, pos, vertical, swimming, phase,
                                               prompt, option, append_landings ) ) {
             return prompt;

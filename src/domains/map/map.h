@@ -363,7 +363,9 @@ class map
         void set_graffiti( const tripoint_bub_ms &p, const std::string &contents );
         void delete_graffiti( const tripoint_bub_ms &p );
         void generate( const tripoint_abs_omt &p, const time_point &when, bool save_results,
-                       bool run_post_process = true );
+                       bool run_post_process = true,
+                       std::optional<int> lazy_focus_z = std::nullopt,
+                       std::vector<std::unique_ptr<submap>> *replaced_deferred_out = nullptr );
         void delete_unmerged_submaps();
         void place_spawns( const mongroup_id &group, int chance,
                            const point_bub_ms &p1, const point_bub_ms &p2, int z_level, float density,

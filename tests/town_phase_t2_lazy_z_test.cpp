@@ -1,0 +1,164 @@
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <memory>
+
+#include "avatar.h"
+#include "cata_catch.h"
+#include "domains/game/game_internal.h"
+#include "domains/game/gamemode.h"
+#include "domains/game/sim_world.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_lazy_z.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/map/submap.h"
+#include "domains/map/tinymap.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "map_helpers_tests.h"
+#include "options_helpers.h"
+#include "player_helpers.h"
+
+namespace
+{
+
+void setup_clean_test_world()
+{
+    sounds::reset_sounds( g->runtime() );
+    sounds::reset_markers( g->runtime() );
+    g->clear_zombies();
+    clear_vehicles();
+    clear_avatar();
+    clear_map_without_vision();
+    set_time( calendar::turn_zero + 12_hours );
+    get_weather().forced_temperature = 20_C;
+    get_weather().windspeed = 0;
+    g->sim_world().safe_mode = SAFE_MODE_OFF;
+    g->sim_world().new_game = false;
+    if( !g->sim_world().gamemode ) {
+        g->sim_world().gamemode = std::make_unique<special_game>();
+    }
+}
+
+void prefill_field_ring( const tripoint_abs_omt &center_omt )
+{
+    const tripoint_abs_sm center_sm = project_to<coords::sm>( center_omt ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    for( int gx = 0; gx < MAPSIZE; ++gx ) {
+        for( int gy = 0; gy < MAPSIZE; ++gy ) {
+            const tripoint_abs_sm sm_xy = center_sm + point( gx, gy );
+            const tripoint_abs_omt omt_xy = project_to<coords::omt>( sm_xy );
+            if( omt_xy.xy() == center_omt.xy() ) {
+                continue;
+            }
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                overmap_buffer.ter_set( { omt_xy.xy(), z },
+                                        oter_id( z == 0 ? "field" : ( z < 0 ? "solid_earth" : "open_air" ) ) );
+                const tripoint_abs_sm sm_z( sm_xy.xy(), z );
+                if( MAPBUFFER.get_submap_if_loaded( sm_z ) == nullptr ) {
+                    MAPBUFFER.generate_uniform( sm_z, ter_str_id( z == 0 ? "t_grass" : ( z < 0 ? "t_rock" : "t_open_air" ) ) );
+                }
+            }
+        }
+    }
+}
+
+bool omt_z_is_deferred( const tripoint_abs_omt &omt_pos )
+{
+    const tripoint_abs_sm base = project_to<coords::sm>( omt_pos );
+    for( int gx = 0; gx <= 1; ++gx ) {
+        for( int gy = 0; gy <= 1; ++gy ) {
+            const submap *const sm = MAPBUFFER.get_submap_if_loaded( base + point_rel_sm{ gx, gy } );
+            if( sm == nullptr || !sm->is_deferred_mapgen() ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool omt_z_has_non_deferred( const tripoint_abs_omt &omt_pos )
+{
+    const tripoint_abs_sm base = project_to<coords::sm>( omt_pos );
+    for( int gx = 0; gx <= 1; ++gx ) {
+        for( int gy = 0; gy <= 1; ++gy ) {
+            const submap *const sm = MAPBUFFER.get_submap_if_loaded( base + point_rel_sm{ gx, gy } );
+            if( sm == nullptr || sm->is_deferred_mapgen() ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+TEST_CASE( "town_phase_t2_lazy_z_mapgen_defers_and_materializes", "[town][t2][lazyz]" )
+{
+    const restore_on_out_of_scope restore_turn( calendar::turn );
+    const restore_on_out_of_scope restore_safe( g->sim_world().safe_mode );
+    const override_option no_autosave( "AUTOSAVE", "false" );
+    const on_out_of_scope cleanup( []() {
+        setup_clean_test_world();
+        MAPBUFFER.clear();
+        clear_overmaps();
+    } );
+
+    setup_clean_test_world();
+    MAPBUFFER.clear();
+    clear_overmaps();
+
+    map &here = get_map();
+    const tripoint_abs_omt tower_omt( 260, 260, 0 );
+    prefill_field_ring( tower_omt );
+    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+        overmap_buffer.ter_set( { tower_omt.xy(), z }, oter_id( z < 0 ? "solid_earth" : "open_air" ) );
+    }
+    overmap_buffer.ter_set( { tower_omt.xy(), 0 }, oter_id( "apartments_con_tower_110_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 1 }, oter_id( "apartments_con_tower_111_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 2 }, oter_id( "apartments_con_tower_113_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 3 }, oter_id( "apartments_con_tower_112_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 4 }, oter_id( "apartments_con_tower_113_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 5 }, oter_id( "apartments_con_tower_112_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 6 }, oter_id( "apartments_con_tower_114_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 7 }, oter_id( "apartments_con_tower_115_south" ) );
+
+    const tripoint_abs_sm load_origin =
+        project_to<coords::sm>( tower_omt ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    here.load( load_origin, true, false );
+
+    // Z=0 and Z=+1 generated immediately; upper floors Z=+2..+7 deferred initially.
+    CHECK( omt_z_has_non_deferred( { tower_omt.xy(), 0 } ) );
+    CHECK( omt_z_has_non_deferred( { tower_omt.xy(), 1 } ) );
+    for( int z = 2; z <= 7; ++z ) {
+        CHECK( omt_z_is_deferred( { tower_omt.xy(), z } ) );
+    }
+
+    // Write guard materializes Z=+2 before applying a terrain change.
+    const tripoint_bub_ms upper_tile( HALF_MAPSIZE_X + 6, HALF_MAPSIZE_Y + 6, 2 );
+    here.ter_set( upper_tile, ter_id( "t_wall" ) );
+    CHECK( omt_z_has_non_deferred( { tower_omt.xy(), 2 } ) );
+    CHECK( here.ter( upper_tile ) == ter_id( "t_wall" ) );
+
+    // Vertical shift materializes target Z=+4 and Z=+5 proactively.
+    get_player_character().setpos( here, tripoint_bub_ms( HALF_MAPSIZE_X + 6, HALF_MAPSIZE_Y + 6, 0 ) );
+    REQUIRE( ccb::internal::game_split::vertical_shift( g->runtime(), 4 ) );
+    CHECK( omt_z_has_non_deferred( { tower_omt.xy(), 4 } ) );
+    CHECK( omt_z_has_non_deferred( { tower_omt.xy(), 5 } ) );
+    CHECK( omt_z_is_deferred( { tower_omt.xy(), 7 } ) );
+
+    // Non-bubble tinymap load materializes all remaining deferred layers (including Z=+7).
+    tinymap tm( &g->runtime() );
+    tm.load( tower_omt, true, false );
+    for( int z = 0; z <= 7; ++z ) {
+        CHECK( omt_z_has_non_deferred( { tower_omt.xy(), z } ) );
+    }
+}

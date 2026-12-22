@@ -651,6 +651,31 @@ class monster : public Creature
         bool on_dissector_trap_precheck( map &here, const tripoint_bub_ms &p, bool player_sees ) override;
         void on_lava_trap_burn() override;
         sinkhole_outcome on_sinkhole_trap_escape( map &here, const tripoint_bub_ms &p ) override;
+        void wake_ai_tier( const time_point &until ) noexcept {
+            if( until > ai_wake_until_ ) {
+                ai_wake_until_ = until;
+            }
+        }
+        const time_point &ai_wake_until() const noexcept {
+            return ai_wake_until_;
+        }
+        std::uint8_t ai_deferred_turns() const noexcept {
+            return ai_deferred_turns_;
+        }
+        void set_ai_deferred_turns( const std::uint8_t turns ) noexcept {
+            ai_deferred_turns_ = turns;
+        }
+        void tick_deferred_special_cooldowns( const int turns ) noexcept {
+            if( turns <= 0 ) {
+                return;
+            }
+            for( auto &entry : special_attacks ) {
+                if( entry.second.enabled && entry.second.cooldown > 0 ) {
+                    entry.second.cooldown =
+                        entry.second.cooldown > turns ? entry.second.cooldown - turns : 0;
+                }
+            }
+        }
     private:
         void process_trigger( mon_trigger trig, int amount );
         void process_trigger( mon_trigger trig, const std::function<int()> &amount_func );
@@ -686,6 +711,8 @@ class monster : public Creature
 
         std::bitset<NUM_MEFF> effect_cache;
         int turns_since_target = 0;
+        time_point ai_wake_until_ = calendar::before_time_starts; // NOLINT(cata-serialize)
+        std::uint8_t ai_deferred_turns_ = 0; // NOLINT(cata-serialize)
 
     protected:
         void store( JsonOut &json ) const;

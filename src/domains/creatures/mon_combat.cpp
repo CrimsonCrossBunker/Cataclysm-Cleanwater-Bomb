@@ -387,6 +387,7 @@ void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
     }
     if( dam > 0 ) {
         ccb::domains::creatures::disturb_hibernation( *this );
+        wake_ai_tier( calendar::now( world() ) + 10_turns );
     }
     // Ensure we can try to get at what hit us.
     reset_pathfinding_cd();

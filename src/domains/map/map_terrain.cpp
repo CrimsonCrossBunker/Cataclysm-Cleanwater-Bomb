@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/character/player_session_state.h"
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
@@ -379,6 +380,12 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         }
     }
 
+    if( !cache_state_.mapgen_in_progress ) {
+        if( const submap *const probe_sm = unsafe_get_submap_at( p );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( *this, p );
+        }
+    }
     point_sm_ms l;
     submap *const current_submap = unsafe_get_submap_at( tripoint_bub_ms( p ), l );
     if( current_submap == nullptr ) {

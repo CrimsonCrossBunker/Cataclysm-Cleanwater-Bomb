@@ -427,6 +427,8 @@ void submap::mirror( bool horizontally )
 void submap::revert_submap( submap &sr )
 {
     geometry_version_.changed();
+    invalidate_actualize_feature_mask();
+    deferred_mapgen_ = false;
     reverted = true;
     if( sr.is_uniform() ) {
         m.reset();
@@ -557,6 +559,8 @@ void merge_submap_tiles( submap &dst, maptile_soa &dst_m, const submap &src,
 void submap::merge_submaps( submap *copy_from, bool copy_from_is_overlay )
 {
     geometry_version_.changed();
+    invalidate_actualize_feature_mask();
+    deferred_mapgen_ = false;
     this->field_count = 0;
 
     merge_submap_tiles( *this, *this->m, *copy_from, *copy_from->m, copy_from_is_overlay );
@@ -655,4 +659,31 @@ void submap::set_original_ter( const point_sm_ms &p, const ter_id &t )
 void submap::clear_original_ter( const point_sm_ms &p )
 {
     original_terrain.erase( p );
+}
+
+std::uint16_t submap::get_actualize_feature_mask() const
+{
+    if( actualize_feature_mask_valid_ ) {
+        return actualize_feature_mask_;
+    }
+    std::uint16_t mask = 0;
+    if( is_uniform() ) {
+        mask = uniform_ter.obj().actualize_feature_mask;
+    } else {
+        for( int x = 0; x < SEEX; ++x ) {
+            for( int y = 0; y < SEEY; ++y ) {
+                mask |= m->ter[x][y].obj().actualize_feature_mask;
+                mask |= m->frn[x][y].obj().actualize_feature_mask;
+                if( m->trp[x][y] != tr_null ) {
+                    mask |= ccb::domains::maps::SMF_TILE_TRAP;
+                }
+                if( m->rad[x][y] > 0 ) {
+                    mask |= ccb::domains::maps::SMF_RADIATION;
+                }
+            }
+        }
+    }
+    actualize_feature_mask_ = mask;
+    actualize_feature_mask_valid_ = true;
+    return mask;
 }

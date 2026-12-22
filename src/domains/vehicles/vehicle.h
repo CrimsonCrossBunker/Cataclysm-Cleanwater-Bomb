@@ -238,6 +238,7 @@ class vehicle
         bool enchantment_cache_dirty = true; // NOLINT(cata-serialize)
         bool has_dynamic_enchantments = false; // NOLINT(cata-serialize)
         bool support_check_dirty = true; // NOLINT(cata-serialize)
+        bool actualize_overflow_checked = false; // NOLINT(cata-serialize)
         std::uint64_t map_cache_revision = 0; // NOLINT(cata-serialize)
         unsigned char vehicle_noise = 0;
 

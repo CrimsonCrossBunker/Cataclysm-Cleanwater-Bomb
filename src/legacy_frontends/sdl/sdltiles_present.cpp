@@ -11,6 +11,7 @@
 #include "domains/character/character.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
+#include "domains/systems/color.h"
 #include "game.h"
 #include "legacy_frontends/curses/cursesport.h"
 #include "legacy_frontends/imgui/android_hud.h"
@@ -22,7 +23,10 @@
 #include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/frame_profiler_overlay.h"
 #include "legacy_frontends/sdl/screen_shake.h"
+#include "legacy_frontends/sdl/sdl_font.h"
+#include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/shockwave.h"
 #include "sim/session/sim_ui_marshal_port.h"
 #if defined(SDL_SOUND)
@@ -343,6 +347,53 @@ void refresh_display()
 #endif
     draw_gamepad_radial_menu();
     ccb::frame_profiler::draw_perf_overlay();
+    {
+        const ccb::sim::session::LoadingProgressSnapshot prog =
+            ccb::sim::session::read_loading_progress();
+        if( prog.active && sdltiles_shared::renderer && sdltiles_shared::font &&
+            sdltiles_shared::geometry ) {
+            int rw = 0;
+            int rh = 0;
+            GetRenderCoordinateSpaceSize( sdltiles_shared::renderer, &rw, &rh );
+            if( rw > 0 && rh > 0 ) {
+                const int box_w = std::min( 420, std::max( 220, rw / 2 ) );
+                const int box_h = std::max( 52, sdltiles_shared::font->height * 2 + 24 );
+                const int x0 = ( rw - box_w ) / 2;
+                const int y0 = std::max( 16, rh - box_h - 48 );
+                SDL_BlendMode prev_blend = SDL_BLENDMODE_NONE;
+                GetRenderDrawBlendMode( sdltiles_shared::renderer, prev_blend );
+                SetRenderDrawBlendMode( sdltiles_shared::renderer, SDL_BLENDMODE_BLEND );
+                sdltiles_shared::geometry->rect(
+                    sdltiles_shared::renderer, SDL_Rect{ x0, y0, box_w, box_h },
+                    SDL_Color{ 14, 18, 28, 225 } );
+                SetRenderDrawColor( sdltiles_shared::renderer, 110, 150, 200, 210 );
+                const SDL_Rect border{ x0, y0, box_w, box_h };
+                RenderDrawRect( sdltiles_shared::renderer, &border );
+                const std::string caption = prog.label.empty() ? std::string( "Loading..." ) : prog.label;
+                sdltiles_shared::draw_string(
+                    *sdltiles_shared::font, sdltiles_shared::renderer, caption,
+                    point( x0 + 12, y0 + 8 ),
+                    static_cast<unsigned char>( c_white.to_color_pair_index() ) );
+                if( prog.total > 0 ) {
+                    const int bar_x = x0 + 12;
+                    const int bar_y = y0 + sdltiles_shared::font->height + 16;
+                    const int bar_w = std::max( 40, box_w - 24 );
+                    const int bar_h = 10;
+                    sdltiles_shared::geometry->rect(
+                        sdltiles_shared::renderer, SDL_Rect{ bar_x, bar_y, bar_w, bar_h },
+                        SDL_Color{ 40, 48, 66, 220 } );
+                    const float ratio = std::clamp(
+                        static_cast<float>( prog.completed ) / static_cast<float>( prog.total ),
+                        0.0f, 1.0f );
+                    const int fill_w = std::max( 1, static_cast<int>( bar_w * ratio ) );
+                    sdltiles_shared::geometry->rect(
+                        sdltiles_shared::renderer, SDL_Rect{ bar_x, bar_y, fill_w, bar_h },
+                        SDL_Color{ 90, 180, 255, 240 } );
+                }
+                SetRenderDrawBlendMode( sdltiles_shared::renderer, prev_blend );
+            }
+        }
+    }
     int64_t present_dur_us = 0;
     {
         ccb::frame_profiler::scoped_phase prof_present( ccb::frame_profiler::frame_phase::present );

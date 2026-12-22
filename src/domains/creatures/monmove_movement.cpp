@@ -330,14 +330,17 @@ static void run_monster_turn_specials(
 {
     namespace profile = monster_motion_profile;
     timing.next( profile::stage::move_behavior );
-    behavior::monster_oracle_t oracle( &mon );
-    behavior::tree goals;
-    goals.add( mon.type->get_goals() );
-    const std::string action = goals.tick( &oracle );
-    const auto attack = mon.type->special_attacks.find( action );
-    if( attack != mon.type->special_attacks.end() && attack->second->call( mon ) &&
-        special_attacks.count( action ) != 0 ) {
-        mon.reset_special( action );
+    const behavior::node_t *const root_goal = mon.type->get_goals();
+    if( root_goal != nullptr && !root_goal->is_empty() ) {
+        behavior::monster_oracle_t oracle( &mon );
+        behavior::tree goals;
+        goals.add( root_goal );
+        const std::string action = goals.tick( &oracle );
+        const auto attack = mon.type->special_attacks.find( action );
+        if( attack != mon.type->special_attacks.end() && attack->second->call( mon ) &&
+            special_attacks.count( action ) != 0 ) {
+            mon.reset_special( action );
+        }
     }
     timing.next( profile::stage::move_specials );
 

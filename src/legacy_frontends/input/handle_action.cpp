@@ -1,5 +1,6 @@
 #include "game.h" // IWYU pragma: associated
 #include "domains/game/sim_world.h"
+#include "legacy_frontends/input/pending_teleport.h"
 #include "domains/character/player_session_state.h"
 #include "domains/combat/combat_internal.h"
 
@@ -668,6 +669,9 @@ bool game::handle_action()
         : ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
             return do_regular_action( act, player_character, mouse_target );
         } );
+        if( const auto pending_tp = ccb::legacy_frontends::consume_pending_overmap_teleport() ) {
+            g->place_player_overmap( pending_tp->dest, pending_tp->force, pending_tp->auto_safe );
+        }
         if( !ok ) {
             return false;
         }

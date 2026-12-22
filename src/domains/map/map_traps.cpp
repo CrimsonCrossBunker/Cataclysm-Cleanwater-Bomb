@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
@@ -131,6 +132,12 @@ void map::trap_set( const tripoint_bub_ms &p, const trap_id &type )
     if( !inbounds( p ) ) {
         return;
     }
+    if( !cache_state_.mapgen_in_progress ) {
+        if( const submap *const probe_sm = unsafe_get_submap_at( p );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( *this, p );
+        }
+    }
 
     point_sm_ms l;
     submap *const current_submap = unsafe_get_submap_at( p, l );
@@ -170,6 +177,12 @@ void map::remove_trap( const tripoint_bub_ms &p )
 {
     if( !inbounds( p ) ) {
         return;
+    }
+    if( !cache_state_.mapgen_in_progress ) {
+        if( const submap *const probe_sm = unsafe_get_submap_at( p );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( *this, p );
+        }
     }
 
     point_sm_ms l;

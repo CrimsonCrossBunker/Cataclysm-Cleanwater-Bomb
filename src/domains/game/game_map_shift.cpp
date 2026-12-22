@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/savegame/async_save_writer.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/player_session_state.h"
@@ -346,6 +347,8 @@ bool vertical_shift( ccb::sim::WorldRuntime &wr, const int z_after )
     sw.scent.reset();
 
     const int z_before = sw.u.posz();
+    ccb::domains::maps::materialize_deferred_around_focus(
+        here, tripoint_bub_ms( sw.u.pos_bub( here ).xy(), z_after ), 2, true );
     sw.u.move_to( tripoint_abs_ms( sw.u.pos_abs().xy(), z_after ) );
 
     // Shift the map itself
@@ -673,6 +676,8 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
     // m.get_abs_sub().z should later be removed, when there is no longer such a thing
     // as "current z-level"
     sw.u.setpos( here, tripoint_bub_ms( x, y, here.get_abs_sub().z() ) );
+    ccb::domains::maps::materialize_deferred_around_focus(
+        here, sw.u.pos_bub( here ), 1, false );
 
     // Only do the loading after all coordinates have been shifted.
 

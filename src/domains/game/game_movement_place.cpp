@@ -1,6 +1,7 @@
 #include "domains/game/game_internal.h"
 #include "domains/game/world_ops.h"
 #include "protocol/command.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/world/choice_session.h"
 
 #include <array>
@@ -814,18 +815,14 @@ void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &o
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
     here.access_cache( here.get_abs_sub().z() ).map_memory_cache_dec.reset();
     here.access_cache( here.get_abs_sub().z() ).map_memory_cache_ter.reset();
-    // offset because load_map expects the coordinates of the top left corner, but the
-    // player will be centered in the middle of the map.
-    const tripoint_abs_sm map_sm_pos =
-        project_to<coords::sm>( om_dest ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    ccb::sim::session::ScopedLoadingProgress loading_guard( "Loading area...", 0, MAPSIZE );
+    const tripoint_abs_sm map_sm_pos = project_to<coords::sm>( om_dest ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
     const tripoint_bub_ms previous_local_pos( sw.u.pos_bub().xy(), map_sm_pos.z() );
     load_map( wr, map_sm_pos );
     const tripoint_bub_ms player_pos = atlas && debug_landing ?
                                        here.get_bub( project_to<coords::ms>( om_dest ) + point( SEEX, SEEY ) ) :
                                        previous_local_pos;
     if( move_player ) {
-        // Reserve the landing before loading creatures: the old absolute position
-        // is no longer inside this bubble. Apply landing effects after population.
         sw.u.setpos( here, player_pos, false );
     }
     if( hosting ) {

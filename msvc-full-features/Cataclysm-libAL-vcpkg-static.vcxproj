@@ -393,6 +393,7 @@
     <ClInclude Include="..\src\domains\creatures\mongroup_internal.h" />
     <ClInclude Include="..\src\domains\creatures\monmove_internal.h" />
     <ClInclude Include="..\src\domains\creatures\monster.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_ai_tier.h" />
     <ClInclude Include="..\src\domains\creatures\monster_batch_policy.h" />
     <ClInclude Include="..\src\domains\creatures\monster_destination_plan.h" />
     <ClInclude Include="..\src\domains\creatures\monster_disposition.h" />
@@ -590,6 +591,7 @@
     <ClInclude Include="..\src\domains\map\map_internal.h" />
     <ClInclude Include="..\src\domains\map\map_items_ops.h" />
     <ClInclude Include="..\src\domains\map\map_iterator.h" />
+    <ClInclude Include="..\src\domains\map\map_lazy_z.h" />
     <ClInclude Include="..\src\domains\map\map_memory.h" />
     <ClInclude Include="..\src\domains\map\map_memory_internal.h" />
     <ClInclude Include="..\src\domains\map\map_movement_query.h" />
@@ -622,6 +624,7 @@
     <ClInclude Include="..\src\domains\map\shadowcasting.h" />
     <ClInclude Include="..\src\domains\map\simple_pathfinding.h" />
     <ClInclude Include="..\src\domains\map\submap.h" />
+    <ClInclude Include="..\src\domains\map\submap_actualize_flags.h" />
     <ClInclude Include="..\src\domains\map\submap_prefetch.h" />
     <ClInclude Include="..\src\domains\map\tileray.h" />
     <ClInclude Include="..\src\domains\map\tinymap.h" />
@@ -1620,6 +1623,7 @@
     <ClCompile Include="..\src\domains\creatures\monmove_movement.cpp" />
     <ClCompile Include="..\src\domains\creatures\monmove_planning.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster.cpp" />
+    <ClCompile Include="..\src\domains\creatures\monster_ai_tier.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_destination_plan.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_movement_plan.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_oracle.cpp" />
@@ -1949,6 +1953,7 @@
     <ClCompile Include="..\src\domains\map\map_items_consume.cpp" />
     <ClCompile Include="..\src\domains\map\map_items_process.cpp" />
     <ClCompile Include="..\src\domains\map\map_items_query.cpp" />
+    <ClCompile Include="..\src\domains\map\map_lazy_z.cpp" />
     <ClCompile Include="..\src\domains\map\map_memory.cpp" />
     <ClCompile Include="..\src\domains\map\map_memory_save.cpp" />
     <ClCompile Include="..\src\domains\map\map_misc.cpp" />

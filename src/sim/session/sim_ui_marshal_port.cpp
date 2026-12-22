@@ -10,6 +10,10 @@ namespace
 {
 
 std::atomic<ISimUiMarshaler *> g_sim_ui_marshaler{ nullptr };
+std::atomic<bool> g_fallback_loading_active{ false };
+int g_fallback_loading_completed = 0;
+int g_fallback_loading_total = 0;
+std::string g_fallback_loading_label;
 
 } // namespace
 
@@ -33,6 +37,84 @@ bool on_sim_owner_thread() noexcept
 {
     ISimUiMarshaler *const m = current_sim_ui_marshaler();
     return m != nullptr && m->on_sim_owner_thread();
+}
+
+bool is_in_sim_ui_sync_call() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->is_in_sim_ui_sync_call();
+}
+
+void set_loading_progress( const bool active, const int completed, const int total,
+                           const std::string_view label ) noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->set_loading_progress( active, completed, total, label );
+        return;
+    }
+    try {
+        g_fallback_loading_active.store( false, std::memory_order_release );
+        g_fallback_loading_completed = completed;
+        g_fallback_loading_total = total;
+        if( !active ) {
+            g_fallback_loading_label.clear();
+        } else {
+            g_fallback_loading_label.assign( label );
+            g_fallback_loading_active.store( true, std::memory_order_release );
+        }
+    } catch( ... ) {
+        g_fallback_loading_active.store( false, std::memory_order_release );
+    }
+}
+
+void update_loading_progress_if_active( const int completed, const int total ) noexcept
+{
+    const LoadingProgressSnapshot cur = read_loading_progress();
+    if( !cur.active ) {
+        return;
+    }
+    set_loading_progress( true, completed, total, cur.label );
+}
+
+LoadingProgressSnapshot read_loading_progress() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        return m->read_loading_progress();
+    }
+    if( !g_fallback_loading_active.load( std::memory_order_acquire ) ) {
+        return {};
+    }
+    try {
+        return LoadingProgressSnapshot{ true, g_fallback_loading_completed,
+                                        g_fallback_loading_total, g_fallback_loading_label };
+    } catch( ... ) {
+        return {};
+    }
+}
+
+ScopedLoadingProgress::ScopedLoadingProgress(
+    const std::string_view label, const int completed, const int total ) noexcept
+    : active_( true )
+{
+    set_loading_progress( true, completed, total, label );
+}
+
+ScopedLoadingProgress::~ScopedLoadingProgress() noexcept
+{
+    if( active_ ) {
+        set_loading_progress( false, 0, 0, {} );
+    }
+}
+
+void ScopedLoadingProgress::update( const int completed, const int total ) noexcept
+{
+    update_loading_progress_if_active( completed, total );
+}
+
+void ScopedLoadingProgress::update( const int completed, const int total,
+                                    const std::string_view label ) noexcept
+{
+    set_loading_progress( true, completed, total, label );
 }
 
 void invoke_sync_on_ui_thread( std::function<void()> fn )

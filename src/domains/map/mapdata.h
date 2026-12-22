@@ -412,6 +412,8 @@ struct ter_t : map_data_common_t {
 
     ter_t();
 
+    std::uint16_t actualize_feature_mask = 0;
+
     std::optional<map_common_bash_info> bash_info() const override {
         return bash;
     }
@@ -477,6 +479,8 @@ struct furn_t : map_data_common_t {
     std::vector<const itype *> crafting_ammo_item_types() const;
 
     furn_t();
+
+    std::uint16_t actualize_feature_mask = 0;
 
     std::optional<map_common_bash_info> bash_info() const override {
         return bash;

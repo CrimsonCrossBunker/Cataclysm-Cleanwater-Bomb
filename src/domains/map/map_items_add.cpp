@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
@@ -342,6 +343,12 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
 
     if( !inbounds( p ) ) {
         return null_item_reference();
+    }
+    if( !cache_state_.mapgen_in_progress ) {
+        if( const submap *const probe_sm = unsafe_get_submap_at( p );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( *this, p );
+        }
     }
 
     point_sm_ms l;

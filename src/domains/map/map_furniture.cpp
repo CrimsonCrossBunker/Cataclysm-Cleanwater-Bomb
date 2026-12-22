@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
 #include "domains/items/item_thermal_ops.h"
@@ -48,6 +49,12 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
         Creature *c = world()->creatures()->creature_at( get_abs( p ), true );
         if( c ) {
             return false;
+        }
+    }
+    if( !cache_state_.mapgen_in_progress ) {
+        if( const submap *const probe_sm = unsafe_get_submap_at( p );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( *this, p );
         }
     }
     point_sm_ms l;

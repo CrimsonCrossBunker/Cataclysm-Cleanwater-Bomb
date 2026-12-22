@@ -7,6 +7,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/map/map.h"
 #include "domains/npc/npc.h"
+#include "legacy_frontends/input/pending_teleport.h"
 
 namespace debug_menu
 {
@@ -145,7 +146,7 @@ void teleport_overmap( bool specific_coordinates )
     if( specific_coordinates && where && north_america::elevation_active( &g->runtime() ) ) {
         debug_menu::teleport_to_overmap( *where );
     } else if( !!where ) {
-        g->place_player_overmap( *where );
+        ccb::legacy_frontends::execute_or_queue_overmap_teleport( *g, *where, true, false );
 
         const tripoint_abs_om new_pos =
             project_to<coords::om>( player_character.pos_abs_omt() );
@@ -209,7 +210,7 @@ void teleport_city()
         if( north_america::elevation_active( &g->runtime() ) ) {
             debug_menu::teleport_to_overmap( where );
         } else {
-            g->place_player_overmap( where );
+            ccb::legacy_frontends::execute_or_queue_overmap_teleport( *g, where, true, false );
         }
     }
 }

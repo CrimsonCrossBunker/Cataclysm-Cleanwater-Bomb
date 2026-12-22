@@ -173,7 +173,11 @@ void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
 void reconcile_loaded_submaps( map &map_self, const std::vector<tripoint_rel_sm> &loaded_grids );
 bool omt_submaps_complete( mapbuffer &mb, const tripoint_abs_sm &grid_sm_base );
 bool generate_incomplete_omt( map &here, mapbuffer &mb, const tripoint_abs_omt &grid_abs_omt,
-                              bool main_inbounds, bool &main_requires_cleanup );
+                              bool main_inbounds, bool &main_requires_cleanup,
+                              std::optional<int> lazy_focus_z = std::nullopt );
+void attach_loaded_submap_at_grid( map &m, const point_bub_sm &grid, int z, submap *tmpsub,
+                                   bool update_vehicles, bool already_active, bool replica,
+                                   bool main_inbounds, bool &main_requires_cleanup );
 
 } // namespace ccb::internal::map_split
 

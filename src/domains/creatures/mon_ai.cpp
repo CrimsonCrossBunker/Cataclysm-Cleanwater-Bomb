@@ -93,6 +93,7 @@ void monster::set_dest( const tripoint_abs_ms &p )
         reset_pathfinding_cd();
     }
     goal = p;
+    wake_ai_tier( calendar::now( world() ) + 10_turns );
 }
 
 void monster::unset_dest()
@@ -110,6 +111,7 @@ void monster::wander_to( const tripoint_abs_ms &p, int f )
 {
     wander_pos = p;
     wandf = f;
+    wake_ai_tier( calendar::now( world() ) + 10_turns );
 }
 
 Creature *monster::attack_target()
@@ -553,6 +555,7 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
     if( volume <= 0 ) {
         return;
     }
+    wake_ai_tier( calendar::now( world() ) + 10_turns );
 
     int tmp_provocative = provocative || volume >= normal_roll( world(),  30, 5 );
     // already following a more interesting sound,

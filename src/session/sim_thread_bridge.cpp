@@ -45,6 +45,52 @@ bool SimThreadBridge::on_sim_owner_thread() const noexcept
     return sync_tok != 0 && sync_tok == current_thread_token_u64();
 }
 
+bool SimThreadBridge::is_in_sim_ui_sync_call() const noexcept
+{
+    const std::uint64_t sync_tok = sync_ui_thread_token_.load( std::memory_order_acquire );
+    return sync_tok != 0 && sync_tok == current_thread_token_u64();
+}
+
+void SimThreadBridge::set_loading_progress(
+    const bool active, const int completed, const int total,
+    const std::string_view label ) noexcept
+{
+    try {
+        std::lock_guard<std::mutex> lock( loading_mtx_ );
+        loading_completed_ = completed;
+        loading_total_ = total;
+        if( !active ) {
+            loading_label_.clear();
+            loading_active_.store( false, std::memory_order_release );
+        } else {
+            loading_label_.assign( label );
+            loading_active_.store( true, std::memory_order_release );
+        }
+    } catch( ... ) {
+        loading_active_.store( false, std::memory_order_release );
+    }
+    if( active ) {
+        notify_ui_waiter_if_sleeping();
+    }
+}
+
+ccb::sim::session::LoadingProgressSnapshot SimThreadBridge::read_loading_progress() const noexcept
+{
+    if( !loading_active_.load( std::memory_order_acquire ) ) {
+        return {};
+    }
+    try {
+        std::lock_guard<std::mutex> lock( loading_mtx_ );
+        if( !loading_active_.load( std::memory_order_relaxed ) ) {
+            return {};
+        }
+        return ccb::sim::session::LoadingProgressSnapshot{
+            true, loading_completed_, loading_total_, loading_label_ };
+    } catch( ... ) {
+        return {};
+    }
+}
+
 void SimThreadBridge::notify_ui_waiter_if_sleeping() noexcept
 {
     ui_wake_flag_.store( true, std::memory_order_seq_cst );

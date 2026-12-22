@@ -25,6 +25,7 @@
 #include "item.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapdata.h"
+#include "domains/map/submap_actualize_flags.h"
 #include "domains/worldgen/mapgen_primitives.h"
 #include "domains/systems/mdarray.h"
 #include "domains/map/point.h"
@@ -117,11 +118,19 @@ class submap
         void set_trap( const point_sm_ms &p, trap_id trap ) {
             ensure_nonuniform();
             m->trp[p.x()][p.y()] = trap;
+            if( trap != tr_null ) {
+                if( actualize_feature_mask_valid_ ) {
+                    actualize_feature_mask_ |= ccb::domains::maps::SMF_TILE_TRAP;
+                }
+            } else {
+                actualize_feature_mask_valid_ = false;
+            }
         }
 
         void set_all_traps( const trap_id &trap ) {
             ensure_nonuniform();
             std::uninitialized_fill_n( &m->trp[0][0], elements, trap );
+            actualize_feature_mask_valid_ = false;
         }
 
         furn_id get_furn( const point_sm_ms &p ) const {
@@ -135,12 +144,14 @@ class submap
             geometry_version_.changed();
             ensure_nonuniform();
             m->frn[p.x()][p.y()] = furn;
+            actualize_feature_mask_valid_ = false;
         }
 
         void set_all_furn( const furn_id &furn ) {
             geometry_version_.changed();
             ensure_nonuniform();
             std::uninitialized_fill_n( &m->frn[0][0], elements, furn );
+            actualize_feature_mask_valid_ = false;
         }
         int get_map_damage( const point_sm_ms &p ) const {
             auto it = ephemeral_data.find( p );
@@ -208,6 +219,7 @@ class submap
             geometry_version_.changed();
             ensure_nonuniform();
             m->ter[p.x()][p.y()] = terr;
+            actualize_feature_mask_valid_ = false;
         }
 
         void set_all_ter( const ter_id &terr, bool uniform_ok = false ) {
@@ -220,6 +232,7 @@ class submap
             } else {
                 std::uninitialized_fill_n( &m->ter[0][0], elements, terr );
             }
+            actualize_feature_mask_valid_ = false;
         }
 
         void make_uniform( const ter_id &terr ) {
@@ -230,6 +243,8 @@ class submap
             finite_liquids.clear();
             cosmetics.clear();
             uniform_ter = terr;
+            actualize_feature_mask_valid_ = false;
+            deferred_mapgen_ = false;
         }
 
         int get_radiation( const point_sm_ms &p ) const {
@@ -242,6 +257,13 @@ class submap
         void set_radiation( const point_sm_ms &p, const int radiation ) {
             ensure_nonuniform();
             m->rad[p.x()][p.y()] = radiation;
+            if( radiation > 0 ) {
+                if( actualize_feature_mask_valid_ ) {
+                    actualize_feature_mask_ |= ccb::domains::maps::SMF_RADIATION;
+                }
+            } else {
+                actualize_feature_mask_valid_ = false;
+            }
         }
 
         uint8_t get_lum( const point_sm_ms &p ) const {
@@ -436,8 +458,29 @@ class submap
 
         // Runtime cache metadata is separate from serialized terrain state.
         geometry_version geometry_version_; // NOLINT(cata-serialize)
+        mutable std::uint16_t actualize_feature_mask_ = 0; // NOLINT(cata-serialize)
+        mutable bool actualize_feature_mask_valid_ = false; // NOLINT(cata-serialize)
+        bool deferred_mapgen_ = false; // NOLINT(cata-serialize)
+        time_point deferred_gen_time_ = calendar::turn_zero; // NOLINT(cata-serialize)
 
     public:
+        std::uint16_t get_actualize_feature_mask() const;
+        void invalidate_actualize_feature_mask() noexcept {
+            actualize_feature_mask_valid_ = false;
+        }
+        bool is_deferred_mapgen() const noexcept {
+            return deferred_mapgen_;
+        }
+        const time_point &deferred_gen_time() const noexcept {
+            return deferred_gen_time_;
+        }
+        void mark_deferred_mapgen( const time_point &when ) noexcept {
+            deferred_mapgen_ = true;
+            deferred_gen_time_ = when;
+        }
+        void clear_deferred_mapgen() noexcept {
+            deferred_mapgen_ = false;
+        }
         bool has_original_ter( const point_sm_ms &p ) const;
         ter_id get_original_ter( const point_sm_ms &p ) const;
         void set_original_ter( const point_sm_ms &p, const ter_id &t );

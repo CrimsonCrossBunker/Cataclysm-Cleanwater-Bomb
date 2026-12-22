@@ -7,6 +7,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -27,6 +28,13 @@ struct QueuedGameplayInput {
     std::string text;
     std::string action;
     bool requires_ui_sync = false;
+};
+
+struct LoadingProgressSnapshot {
+    bool active = false;
+    int completed = 0;
+    int total = 0;
+    std::string label;
 };
 
 /**
@@ -51,6 +59,13 @@ class ISimUiMarshaler
         virtual bool on_sim_thread() const noexcept = 0;
         virtual bool on_sim_owner_thread() const noexcept {
             return on_sim_thread();
+        }
+        virtual bool is_in_sim_ui_sync_call() const noexcept {
+            return false;
+        }
+        virtual void set_loading_progress( bool, int, int, std::string_view ) noexcept {}
+        virtual LoadingProgressSnapshot read_loading_progress() const noexcept {
+            return {};
         }
         virtual void invoke_sync_on_ui_thread( std::function<void()> fn ) = 0;
         virtual void post_async_to_ui_thread( std::function<void()> fn ) = 0;
@@ -80,6 +95,27 @@ void set_sim_ui_marshaler( ISimUiMarshaler *marshaler ) noexcept;
 
 bool on_sim_thread() noexcept;
 bool on_sim_owner_thread() noexcept;
+bool is_in_sim_ui_sync_call() noexcept;
+void set_loading_progress( bool active, int completed, int total, std::string_view label ) noexcept;
+void update_loading_progress_if_active( int completed, int total ) noexcept;
+LoadingProgressSnapshot read_loading_progress() noexcept;
+
+class ScopedLoadingProgress
+{
+    public:
+        explicit ScopedLoadingProgress( std::string_view label, int completed = 0,
+                                        int total = 0 ) noexcept;
+        ~ScopedLoadingProgress() noexcept;
+
+        ScopedLoadingProgress( const ScopedLoadingProgress & ) = delete;
+        ScopedLoadingProgress &operator=( const ScopedLoadingProgress & ) = delete;
+
+        void update( int completed, int total ) noexcept;
+        void update( int completed, int total, std::string_view label ) noexcept;
+
+    private:
+        bool active_ = false;
+};
 void invoke_sync_on_ui_thread( std::function<void()> fn );
 void post_async_to_ui_thread( std::function<void()> fn );
 void request_viewport_invalidation_from_sim() noexcept;

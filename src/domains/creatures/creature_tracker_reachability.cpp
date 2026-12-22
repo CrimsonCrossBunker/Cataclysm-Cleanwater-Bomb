@@ -27,6 +27,7 @@
 #include "domains/map/mapdata.h"
 #include "domains/map/maptile_fwd.h"
 #include "domains/creatures/monster.h"
+#include "domains/creatures/monster_ai_tier.h"
 #include "domains/systems/options.h"
 #include "domains/systems/profiling.h"
 #include "sim/world/opaque_sync.h"
@@ -132,10 +133,31 @@ void creature_tracker::fill_passability_bitmap( const map &terrain, passability_
         const level_cache &cache = terrain.get_cache_ref( z );
         const auto &transparent_wo_fields = cache.transparent_cache_wo_fields;
         auto &layer = bitmap[terrain.layer_for_z( z )];
-        for( int x = 0; x < MAPSIZE_X; x++ ) {
-            for( int y = 0; y < MAPSIZE_Y; y++ ) {
-                tripoint_bub_ms loc( x, y, z );
-                layer[x][y] = transparent_wo_fields[x][y] || terrain.passable( loc );
+        const bool no_vehicles_on_z = cache.vehicle_list.empty();
+        for( int sx = 0; sx < MAPSIZE; ++sx ) {
+            const int x0 = sx * SEEX;
+            for( int sy = 0; sy < MAPSIZE; ++sy ) {
+                const int y0 = sy * SEEY;
+                const submap *const sm = terrain.get_submap_at_grid( tripoint_rel_sm{ sx, sy, z } );
+                if( sm != nullptr && sm->is_uniform() && sm->field_count == 0 && no_vehicles_on_z ) {
+                    const bool uniform_pass = terrain.passable( tripoint_bub_ms( x0, y0, z ) );
+                    for( int dx = 0; dx < SEEX; ++dx ) {
+                        const int x = x0 + dx;
+                        for( int dy = 0; dy < SEEY; ++dy ) {
+                            const int y = y0 + dy;
+                            layer[x][y] = transparent_wo_fields[x][y] || uniform_pass;
+                        }
+                    }
+                    continue;
+                }
+                for( int dx = 0; dx < SEEX; ++dx ) {
+                    const int x = x0 + dx;
+                    for( int dy = 0; dy < SEEY; ++dy ) {
+                        const int y = y0 + dy;
+                        layer[x][y] = transparent_wo_fields[x][y] ||
+                                      terrain.passable( tripoint_bub_ms( x, y, z ) );
+                    }
+                }
             }
         }
     }
@@ -380,9 +402,23 @@ void creature_tracker::precompute_all_zones()
     }
     // Snapshot the original order, as before. No worker reads a live creature,
     // runs a flood visitor or assigns zones; later origins observe prior floods.
+    std::optional<ccb::domains::creatures::MonsterTierTurnContext> tier_ctx;
+    map *tier_map = nullptr;
+    if( world() != nullptr && world()->primary_character() != nullptr ) {
+        tier_map = &creature_tracker_map( *this );
+        tier_ctx.emplace( ccb::domains::creatures::build_monster_tier_context(
+                              *world(), *world()->primary_character(), *tier_map ) );
+    }
     std::vector<Creature *> needs_zone;
     for( const auto &m : monsters_list ) {
         if( m && !m->is_dead() && !( m->get_reachable_zone() * zone_tick_ > 0 ) ) {
+            if( tier_ctx.has_value() && tier_map != nullptr ) {
+                const auto tier = ccb::domains::creatures::classify_monster_ai_tier(
+                                      *tier_ctx, *world(), *tier_map, *m );
+                if( !ccb::domains::creatures::should_run_ai_this_turn( *tier_ctx, *m, tier ) ) {
+                    continue;
+                }
+            }
             needs_zone.push_back( m.get() );
         }
     }

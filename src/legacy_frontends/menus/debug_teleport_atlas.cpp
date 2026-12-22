@@ -10,6 +10,7 @@
 #include "domains/systems/translations.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "game.h"
+#include "legacy_frontends/input/pending_teleport.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/popup.h"
@@ -41,7 +42,7 @@ bool teleport_to_overmap( tripoint_abs_omt where )
         }
         where = *destination;
     }
-    g->place_player_overmap( where, true, true );
+    ccb::legacy_frontends::execute_or_queue_overmap_teleport( *g, where, true, true );
     add_msg( _( "You teleport to submap %s." ),
              display::overmap_position_text( &g->runtime(), where ) );
     return true;

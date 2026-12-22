@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
 #include "domains/character/character.h"
@@ -255,6 +256,12 @@ bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int
     intensity = std::min( intensity, fd_type.get_max_intensity() );
     if( intensity <= 0 ) {
         return false;
+    }
+    if( !cache_state_.mapgen_in_progress ) {
+        if( const submap *const probe_sm = unsafe_get_submap_at( p );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( *this, p );
+        }
     }
 
     point_sm_ms l;

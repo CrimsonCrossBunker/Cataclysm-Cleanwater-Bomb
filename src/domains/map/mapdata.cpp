@@ -1,4 +1,5 @@
 #include "domains/map/mapdata.h"
+#include "domains/map/submap_actualize_flags.h"
 
 #include "domains/crafting/requirements.h"
 #include "domains/systems/translation.h"
@@ -496,6 +497,21 @@ void finalize_furniture( )
 {
     validate_provisional_connect_groups();
     furniture_data.finalize();
+    for( const furn_t &elem : furniture_data.get_all() ) {
+        furn_t &furn = const_cast<furn_t &>( elem );
+        std::uint16_t mask = 0;
+        if( !furn.emissions.empty() ) {
+            mask |= ccb::domains::maps::SMF_FURN_EMISSIONS;
+        }
+        if( furn.has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
+            mask |= ccb::domains::maps::SMF_FURN_PLANT;
+        }
+        const std::string &fid_str = furn.id.str();
+        if( fid_str == "f_smoking_rack_active" || fid_str == "f_metal_smoking_rack_active" ) {
+            mask |= ccb::domains::maps::SMF_FURN_SMOKING_RACK;
+        }
+        furn.actualize_feature_mask = mask;
+    }
 }
 
 void load_terrain( const JsonObject &jo, const std::string &src )
@@ -510,6 +526,29 @@ void finalize_terrain( )
 {
     validate_provisional_connect_groups();
     terrain_data.finalize();
+    for( const ter_t &elem : terrain_data.get_all() ) {
+        ter_t &ter = const_cast<ter_t &>( elem );
+        std::uint16_t mask = 0;
+        if( !ter.phase_method.empty() ) {
+            mask |= ccb::domains::maps::SMF_TER_PHASE_CHANGE;
+        }
+        if( !ter.emissions.empty() ) {
+            mask |= ccb::domains::maps::SMF_TER_EMISSIONS;
+        }
+        if( ter.trap != tr_null ) {
+            mask |= ccb::domains::maps::SMF_TER_TRAP;
+        }
+        if( ter.terrain_growth ) {
+            mask |= ccb::domains::maps::SMF_TER_GROWTH;
+        }
+        if( ter.has_flag( ter_furn_flag::TFLAG_HARVESTED ) ) {
+            mask |= ccb::domains::maps::SMF_TER_HARVESTED;
+        }
+        if( ter.id.str() == "t_tree_maple_tapped" ) {
+            mask |= ccb::domains::maps::SMF_TER_MAPLE_TAPPED;
+        }
+        ter.actualize_feature_mask = mask;
+    }
 }
 
 void map_data_common_t::set_groups( std::bitset<NUM_TERCONN> &bits,

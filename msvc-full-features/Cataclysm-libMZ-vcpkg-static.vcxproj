@@ -318,6 +318,7 @@
     <ClInclude Include="..\src\legacy_frontends\input\input_subtile.h" />
     <ClInclude Include="..\src\legacy_frontends\input\input_wait.h" />
     <ClInclude Include="..\src\legacy_frontends\input\mouse_button_capture.h" />
+    <ClInclude Include="..\src\legacy_frontends\input\pending_teleport.h" />
     <ClInclude Include="..\src\legacy_frontends\legacy_world_globals.h" />
     <ClInclude Include="..\src\legacy_frontends\map_draw_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\advanced_inv.h" />
@@ -958,6 +959,7 @@
     <ClCompile Include="..\src\legacy_frontends\input\input_queries.cpp" />
     <ClCompile Include="..\src\legacy_frontends\input\input_subtile.cpp" />
     <ClCompile Include="..\src\legacy_frontends\input\input_wait.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\input\pending_teleport.cpp" />
     <ClCompile Include="..\src\legacy_frontends\inventory_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_game_app.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_game_delegates.cpp" />

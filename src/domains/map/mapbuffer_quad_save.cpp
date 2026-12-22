@@ -56,13 +56,16 @@ std::uint64_t hash_quad_payload( const std::string &payload ) noexcept
 void inspect_quad_uniform_state( const tripoint_abs_omt &om_addr,
                                  const std::map<tripoint_abs_sm, std::unique_ptr<submap>> &submaps,
                                  std::vector<tripoint_abs_sm> &submap_addrs,
-                                 bool &all_uniform, bool &reverted_to_uniform )
+                                 bool &all_uniform, bool &reverted_to_uniform,
+                                 bool *const out_all_deferred_only = nullptr )
 {
     static const std::array<point_rel_sm, 4> offsets = {{
             point_rel_sm::zero, point_rel_sm::south,
             point_rel_sm::east, point_rel_sm::south_east
         }
     };
+    bool all_deferred = true;
+    bool any_deferred = false;
     submap_addrs.reserve( 4 );
     for( const point_rel_sm &offset : offsets ) {
         const tripoint_abs_sm submap_addr = project_to<coords::sm>( om_addr ) + offset.raw();
@@ -70,12 +73,20 @@ void inspect_quad_uniform_state( const tripoint_abs_omt &om_addr,
         const auto existing = submaps.find( submap_addr );
         submap *sm = existing == submaps.end() ? nullptr : existing->second.get();
         if( sm != nullptr ) {
-            if( !sm->is_uniform() ) {
-                all_uniform = false;
-            } else if( sm->reverted ) {
-                reverted_to_uniform = true;
+            if( sm->is_deferred_mapgen() ) {
+                any_deferred = true;
+            } else {
+                all_deferred = false;
+                if( !sm->is_uniform() ) {
+                    all_uniform = false;
+                } else if( sm->reverted ) {
+                    reverted_to_uniform = true;
+                }
             }
         }
+    }
+    if( out_all_deferred_only != nullptr ) {
+        *out_all_deferred_only = ( all_deferred && any_deferred );
     }
 }
 
@@ -157,6 +168,12 @@ std::string serialize_quad_submaps(
             continue;
         }
         const submap *const sm = existing->second.get();
+        if( sm->is_deferred_mapgen() ) {
+            if( delete_after_save ) {
+                submaps_to_delete.push_back( submap_addr );
+            }
+            continue;
+        }
         if( !sm->vehicles.empty() ) {
             has_vehicles = true;
         }
@@ -221,6 +238,8 @@ struct quad_submap_bundle {
     bool evict = false;
     bool all_uniform = true;
     bool reverted_to_uniform = false;
+    bool all_deferred = true;
+    bool any_deferred = false;
 };
 
 bool is_outside_resident_maps(
@@ -269,17 +288,22 @@ void collect_quad_bundles(
         auto [it, inserted] = bundle_idx.emplace( om_addr, bundles.size() );
         if( inserted ) {
             const bool evict = delete_after_save || is_outside_resident_maps( resident_maps, om_addr );
-            bundles.push_back( quad_submap_bundle{ om_addr, {}, evict, true, false } );
+            bundles.push_back( quad_submap_bundle{ om_addr, {}, evict, true, false, true, false } );
         }
         quad_submap_bundle &bundle = bundles[it->second];
         const int slot = assign_quad_slot( bundle, sm_pos );
         if( slot >= 0 ) {
             bundle.entries[static_cast<std::size_t>( slot )] = { sm_pos, sm };
         }
-        if( !sm->is_uniform() ) {
-            bundle.all_uniform = false;
-        } else if( sm->reverted ) {
-            bundle.reverted_to_uniform = true;
+        if( sm->is_deferred_mapgen() ) {
+            bundle.any_deferred = true;
+        } else {
+            bundle.all_deferred = false;
+            if( !sm->is_uniform() ) {
+                bundle.all_uniform = false;
+            } else if( sm->reverted ) {
+                bundle.reverted_to_uniform = true;
+            }
         }
     }
 }
@@ -327,6 +351,13 @@ void classify_quad_bundles(
         stats->total_quads = bundles.size();
     }
     for( const quad_submap_bundle &bundle : bundles ) {
+        if( bundle.all_deferred && bundle.any_deferred ) {
+            append_bundle_deletions( bundle, submaps_to_delete );
+            if( stats != nullptr ) {
+                ++stats->uniform_skipped;
+            }
+            continue;
+        }
         const bool regenerable_uniform = bundle.all_uniform && static_cast<bool>( uniform_terrain );
         if( regenerable_uniform && !bundle.reverted_to_uniform ) {
             append_bundle_deletions( bundle, submaps_to_delete );
@@ -356,6 +387,12 @@ void classify_quad_bundles(
         bool parallel_safe = true;
         for( const auto &[sm_addr, sm] : bundle.entries ) {
             if( sm == nullptr ) {
+                continue;
+            }
+            if( sm->is_deferred_mapgen() ) {
+                if( bundle.evict ) {
+                    submaps_to_delete.push_back( sm_addr );
+                }
                 continue;
             }
             if( submap_requires_serial_save( *sm ) ) {
@@ -456,11 +493,17 @@ void mapbuffer::save_quad(
     std::vector<tripoint_abs_sm> submap_addrs;
     bool all_uniform = true;
     bool reverted_to_uniform = false;
-    inspect_quad_uniform_state( om_addr, submaps, submap_addrs, all_uniform, reverted_to_uniform );
+    bool all_deferred_only = false;
+    inspect_quad_uniform_state( om_addr, submaps, submap_addrs, all_uniform, reverted_to_uniform,
+                                &all_deferred_only );
 
     // An explicit storage owner may have no overmap terrain resolver. In that
     // case even uniform submaps must be persisted, because they cannot be
     // reconstructed after eviction or reload.
+    if( all_deferred_only ) {
+        collect_quad_deletions( submap_addrs, submaps, submaps_to_delete, delete_after_save );
+        return;
+    }
     const bool regenerable_uniform = all_uniform && static_cast<bool>( uniform_terrain_ );
     if( regenerable_uniform && !reverted_to_uniform ) {
         collect_quad_deletions( submap_addrs, submaps, submaps_to_delete, delete_after_save );
@@ -494,7 +537,14 @@ std::optional<mapbuffer::prepared_quad_write> mapbuffer::prepare_quad_write(
     std::vector<tripoint_abs_sm> submap_addrs;
     bool all_uniform = true;
     bool reverted_to_uniform = false;
-    inspect_quad_uniform_state( om_addr, submaps, submap_addrs, all_uniform, reverted_to_uniform );
+    bool all_deferred_only = false;
+    inspect_quad_uniform_state( om_addr, submaps, submap_addrs, all_uniform, reverted_to_uniform,
+                                &all_deferred_only );
+
+    if( all_deferred_only ) {
+        collect_quad_deletions( submap_addrs, submaps, submaps_to_delete, delete_after_save );
+        return std::nullopt;
+    }
 
     const bool regenerable_uniform = all_uniform && static_cast<bool>( uniform_terrain_ );
     if( regenerable_uniform && !reverted_to_uniform ) {

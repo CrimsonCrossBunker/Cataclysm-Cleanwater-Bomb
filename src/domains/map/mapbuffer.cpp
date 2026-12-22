@@ -191,6 +191,32 @@ bool mapbuffer::add_submap( const tripoint_abs_sm &p, submap *sm )
     return result;
 }
 
+std::unique_ptr<submap> mapbuffer::replace_deferred_submap(
+    const tripoint_abs_sm &p, std::unique_ptr<submap> fresh )
+{
+    if( !fresh ) {
+        return nullptr;
+    }
+    ccb::sim::OpaqueLock lk( submaps_mutex_ );
+    storage();
+    const auto it = submaps.find( p );
+    if( it == submaps.end() || !it->second || !it->second->is_deferred_mapgen() ) {
+        return nullptr;
+    }
+    ccb::sim::WorldRuntime *const rt = world();
+    for( const std::unique_ptr<vehicle> &veh : fresh->vehicles ) {
+        veh->sm_pos = p;
+        if( rt != nullptr ) {
+            veh->bind_world( rt );
+        }
+    }
+    std::unique_ptr<submap> displaced = std::move( it->second );
+    it->second = std::move( fresh );
+    saved_quad_hashes_.erase( project_to<coords::omt>( p ) );
+    ++content_revision_;
+    return displaced;
+}
+
 void mapbuffer::remove_submap( const tripoint_abs_sm &addr )
 {
     ccb::sim::OpaqueLock lk( submaps_mutex_ );
