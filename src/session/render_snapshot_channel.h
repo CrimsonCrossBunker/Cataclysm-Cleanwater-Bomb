@@ -25,7 +25,7 @@ class TripleBufferChannel
         static constexpr std::uint8_t kIndexMask = 0x03U;
         static constexpr std::uint8_t kDirtyFlag = 0x04U;
 
-        TripleBufferChannel() noexcept = default;
+        TripleBufferChannel() = default;
 
         TripleBufferChannel( const TripleBufferChannel & ) = delete;
         TripleBufferChannel &operator=( const TripleBufferChannel & ) = delete;

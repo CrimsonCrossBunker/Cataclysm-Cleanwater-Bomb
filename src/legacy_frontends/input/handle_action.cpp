@@ -79,6 +79,7 @@
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/map/map.h"
 #include "domains/map/map_vision_ops.h"
 
 #if defined(__ANDROID__)
@@ -142,7 +143,7 @@ bool can_use_async_top_level_input( game &g_inst, const avatar &player_character
     flush_pending_world_ui_requests_to_uistate( g_inst.runtime() );
     if( g_inst.runtime().activity_choices().has_pending_choice() ||
         player_character.has_destination() ||
-        player_character.has_destination_activity() ||
+        ccb::domains::character::has_destination_activity( player_character ) ||
         uistate.open_menu ||
         uistate.reopen_consume_menu ||
         uistate.reopen_gunmod_loc ) {

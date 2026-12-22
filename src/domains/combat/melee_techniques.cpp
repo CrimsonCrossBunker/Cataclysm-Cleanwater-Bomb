@@ -105,11 +105,13 @@ static const json_character_flag json_flag_CANNOT_GAIN_EFFECTS( "CANNOT_GAIN_EFF
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const skill_id skill_unarmed( "unarmed" );
 
-std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> ccb::domains::character::pick_technique( const Character &char_self, 
+std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> ccb::domains::character::pick_technique(
+    const Character &char_self,
     Creature const &t, const item_location &weap, bool crit,
     bool dodge_counter, bool block_counter, const std::vector<matec_id> &blacklist )
 {
-    const std::vector<matec_id> all = char_self.progression().martial_arts_data->get_all_techniques( weap, char_self );
+    const std::vector<matec_id> all = char_self.progression().martial_arts_data->get_all_techniques(
+                                          weap, char_self );
 
     std::vector<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>> possible;
 
@@ -219,7 +221,8 @@ std::vector<matec_id> ccb::domains::character::active_techniques( const Characte
     return available;
 }
 
-ret_val<void> ccb::domains::character::active_technique_availability( const Character &char_self,  const matec_id &technique )
+ret_val<void> ccb::domains::character::active_technique_availability( const Character &char_self,
+        const matec_id &technique )
 {
     const std::vector<matec_id> known = ccb::domains::character::active_techniques( char_self,  true );
     if( std::find( known.begin(), known.end(), technique ) == known.end() ) {
@@ -234,7 +237,8 @@ ret_val<void> ccb::domains::character::active_technique_availability( const Char
     time_duration remaining = char_self.progression().martial_arts_data->technique_cooldown_remaining(
                                   technique, now );
     if( technique == tec_mounted_charge || technique == tec_wild_charge ) {
-        remaining = std::max( remaining, char_self.progression().martial_arts_data->technique_cooldown_remaining(
+        remaining = std::max( remaining,
+                              char_self.progression().martial_arts_data->technique_cooldown_remaining(
                                   technique == tec_mounted_charge ? tec_wild_charge : tec_mounted_charge,
                                   now ) );
         if( !char_self.is_mounted() || !char_self.body_state().mounted_creature ||
@@ -250,7 +254,8 @@ ret_val<void> ccb::domains::character::active_technique_availability( const Char
         }
     }
     if( remaining > 0_turns ) {
-        return ret_val<void>::make_failure( _( "Cooldown: %s" ), to_string( char_self.world(), remaining ) );
+        return ret_val<void>::make_failure( _( "Cooldown: %s" ), to_string( char_self.world(),
+                                            remaining ) );
     }
     if( !technique->is_valid_character( char_self ) ) {
         return ret_val<void>::make_failure( _( "Technique requirements are not met." ) );

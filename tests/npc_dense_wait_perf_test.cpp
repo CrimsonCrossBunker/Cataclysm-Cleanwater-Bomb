@@ -16,6 +16,7 @@
 #include "domains/character/character_id.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
+#include "domains/creatures/monster.h"
 #include "domains/creatures/scent_map.h"
 #include "domains/game/do_turn_internal.h"
 #include "domains/game/gamemode.h"

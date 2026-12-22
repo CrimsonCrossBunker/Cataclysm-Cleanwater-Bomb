@@ -33,6 +33,7 @@
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/std_hash_fs_path.h"
 #include "domains/systems/string_formatter.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/systems/zzip.h"
 #include "sim/world/opaque_sync.h"
 

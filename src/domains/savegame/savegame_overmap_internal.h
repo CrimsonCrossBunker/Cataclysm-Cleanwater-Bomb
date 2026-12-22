@@ -21,13 +21,13 @@
 class JsonObject;
 class JsonOut;
 class basecamp;
-class city;
+struct city;
 class horde_map;
-class mapgen_arguments;
+struct mapgen_arguments;
 class npc;
 struct mongroup;
 struct pp_resolved_generator;
-struct scent_trace;
+class scent_trace;
 
 namespace ccb::internal::overmap_save_split
 {

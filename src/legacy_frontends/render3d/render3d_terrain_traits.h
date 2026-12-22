@@ -42,6 +42,7 @@ bool skip_untextured_terrain_surface( const ter_t &t );
 const terrain_class &terrain_class_of( const ter_t &t );
 bool flat_furniture( const furn_t &f );
 bool wants_layered_face( const map_data_common_t &d );
+bool map_inbounds( const tripoint_bub_ms &p );
 template<typename TerAt>
 const ter_t *panel_run_end( const tripoint_bub_ms &p, const point &step,
                             const TerAt &get_ter, tripoint_bub_ms &wall_pos )
@@ -49,7 +50,7 @@ const ter_t *panel_run_end( const tripoint_bub_ms &p, const point &step,
     tripoint_bub_ms q = p;
     for( ;; ) {
         q += step;
-        if( !get_map().inbounds( q ) ) {
+        if( !map_inbounds( q ) ) {
             return nullptr;
         }
         const ter_t *nt = get_ter( q );

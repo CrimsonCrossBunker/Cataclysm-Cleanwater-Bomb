@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "domains/character/character.h"
 #include "domains/character/diary.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"

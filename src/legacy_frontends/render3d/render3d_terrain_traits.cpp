@@ -748,6 +748,10 @@ uint8_t terrain_connections_cached( map &here, const avatar &you,
 // Sub-tile (0.125 m) vehicles: 2D draws a whole SET of parts per tile through
 // vehicle::get_subtile_sprites, each with its own sub-tile offset, scale and
 
+bool map_inbounds( const tripoint_bub_ms &p )
+{
+    return get_map().inbounds( p );
+}
 
 } // namespace render3d::detail
 
