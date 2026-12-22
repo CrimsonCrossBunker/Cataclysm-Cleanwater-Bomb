@@ -180,6 +180,14 @@ int ammo_remaining_impl( const item &item_self, const map *here, const std::set<
         }
     }
 
+    if( item_self.is_gun() ) {
+        const itype_id ch = ccb::domains::items::chambered_ammo_id( item_self );
+        if( !ch.is_null() &&
+            ( ammo.empty() || ( ch->ammo && ammo.find( ch->ammo->type ) != ammo.end() ) ) ) {
+            ret += 1;
+        }
+    }
+
     return ret;
 }
 
@@ -359,7 +367,10 @@ int ccb::domains::items::remaining_ammo_capacity( const item &item_self )
         return 0;
     }
     // Clamp: a capacity-shrinking mod can leave an integral pocket overfilled.
-    return std::max( 0, ccb::domains::items::ammo_capacity( item_self,  loaded_ammo->ammo->type ) - item_self.ammo_remaining( ) );
+    const int mag_only = item_self.ammo_remaining() - ccb::domains::items::chamber_ammo_count(
+                             item_self );
+    return std::max( 0, ccb::domains::items::ammo_capacity( item_self,
+                     loaded_ammo->ammo->type ) - mag_only );
 }
 
 // Returns the MAGAZINE_WELL pocket at well_idx in contents, or nullptr if
@@ -551,7 +562,52 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map &here, con
     return ccb::domains::items::ammo_consume( item_self, qty, &here, pos, carrier );
 }
 
-int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, const tripoint_bub_ms &pos, Character *carrier )
+static int consume_chamber_round( item &item_self, int qty, Character *carrier,
+                                  bool &consumed_from_chamber )
+{
+    if( !item_self.is_gun() || qty <= 0 || !ccb::domains::items::has_chamber_round( item_self ) ) {
+        return qty;
+    }
+    const itype_id spent = ccb::domains::items::chambered_ammo_id( item_self );
+    ccb::domains::items::set_chambered_ammo( item_self, itype_id::NULL_ID() );
+    if( ccb::domains::items::is_manual_bolt_action( item_self ) ) {
+        ccb::domains::items::set_spent_chamber_casing( item_self, spent );
+    }
+    consumed_from_chamber = true;
+    if( carrier != nullptr ) {
+        carrier->invalidate_weight_carried_cache();
+    }
+    return qty - 1;
+}
+
+static int consume_magazine_pockets_offline( item &item_self, int qty, const tripoint_bub_ms &pos )
+{
+    for( item_pocket *pocket : ccb::domains::items::get_pockets( item_self, [](
+    const item_pocket & p ) {
+    return p.is_type( pocket_type::MAGAZINE_WELL ) || p.is_type( pocket_type::MAGAZINE );
+    } ) ) {
+        if( qty <= 0 ) {
+            break;
+        }
+        if( pocket->is_type( pocket_type::MAGAZINE_WELL ) ) {
+            item *mag = pocket->magazine_current();
+            if( mag == nullptr ) {
+                continue;
+            }
+            const int res = ccb::domains::items::ammo_consume( *mag, qty, nullptr, pos, nullptr );
+            if( res && mag->ammo_remaining() == 0 && mag->has_flag( flag_MAG_DESTROY ) ) {
+                pocket->remove_item( *mag );
+            }
+            qty -= res;
+        } else {
+            qty -= pocket->ammo_consume( qty );
+        }
+    }
+    return qty;
+}
+
+int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here,
+                                       const tripoint_bub_ms &pos, Character *carrier )
 {
     if( qty < 0 ) {
         debugmsg( "Cannot consume negative quantity of ammo for %s", item_self.tname() );
@@ -593,31 +649,17 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, con
         }
     }
 
+    // Consume a chambered round before drawing from the magazine or integral pocket.
+    bool consumed_from_chamber = false;
+    qty = consume_chamber_round( item_self, qty, carrier, consumed_from_chamber );
+
     // Consume charges loaded in the item or its magazines
-    if( item_self.is_magazine() || ccb::domains::items::uses_magazine( item_self ) ) {
-        if( here != nullptr || !ccb::domains::items::has_pocket_type( item_self, pocket_type::MAGAZINE_WELL ) ) {
+    if( qty > 0 && ( item_self.is_magazine() || ccb::domains::items::uses_magazine( item_self ) ) ) {
+        if( here != nullptr ||
+            !ccb::domains::items::has_pocket_type( item_self, pocket_type::MAGAZINE_WELL ) ) {
             qty -= item_self.get_contents().ammo_consume( qty, here, pos );
         } else {
-            for( item_pocket *pocket : ccb::domains::items::get_pockets( item_self, []( const item_pocket & p ) {
-            return p.is_type( pocket_type::MAGAZINE_WELL ) || p.is_type( pocket_type::MAGAZINE );
-            } ) ) {
-                if( qty <= 0 ) {
-                    break;
-                }
-                if( pocket->is_type( pocket_type::MAGAZINE_WELL ) ) {
-                    item *mag = pocket->magazine_current();
-                    if( mag == nullptr ) {
-                        continue;
-                    }
-                    const int res = ccb::domains::items::ammo_consume( *mag, qty, nullptr, pos, nullptr );
-                    if( res && mag->ammo_remaining() == 0 && mag->has_flag( flag_MAG_DESTROY ) ) {
-                        pocket->remove_item( *mag );
-                    }
-                    qty -= res;
-                } else {
-                    qty -= pocket->ammo_consume( qty );
-                }
-            }
+            qty = consume_magazine_pockets_offline( item_self, qty, pos );
         }
         const ccb::sim::WorldRuntime *const world =
             here != nullptr ? ccb::sim::map_world( *here ) : item_self.runtime_state().world;
@@ -625,6 +667,15 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, con
             carrier != nullptr ) {
             carrier->invalidate_weight_carried_cache();
         }
+    }
+    if( consumed_from_chamber && ccb::domains::items::can_auto_feed_chamber( item_self ) ) {
+        if( !ccb::domains::items::feed_chamber_from_magazine( item_self, here, pos, carrier ) ) {
+            ccb::domains::items::eject_empty_magazine_if_needed(
+                item_self, here, pos, carrier, true );
+        }
+    } else if( consumed_from_chamber && !ccb::domains::items::has_chamber_round( item_self ) ) {
+        ccb::domains::items::eject_empty_magazine_if_needed(
+            item_self, here, pos, carrier, true );
     }
 
     // Dirty fix: activating a container of meds leads here, and used to use up all of the charges.

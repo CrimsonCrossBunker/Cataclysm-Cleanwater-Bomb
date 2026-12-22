@@ -140,8 +140,28 @@ wide_bridge_cell eval_bridge_footprint_cell( const ccb::sim::WorldRuntime *const
                                     max_across >= span.across_low - road_span &&
                                     min_across <= span.across_high + road_span &&
                                     span.ramp_distance( center ) >= 4.0;
-        if( span_underpass ) {
+        if( span_underpass && !grounded_controlled_highway_at( world, tile ) ) {
             cell.elevated_underpass = true;
+        }
+        const bool road_overpass = span.overpass && !span.follow_terrain &&
+                                   std::any_of( span.connections.begin(), span.connections.end(),
+        []( const wide_route & r ) {
+            return !r.controlled_access && !r.ramp && !r.auxiliary;
+        } );
+        if( road_overpass ) {
+            const double low_ext = span.has_low_ramp ? span.low_approach : 0.0;
+            const double high_ext = span.has_high_ramp ? span.high_approach : 0.0;
+            if( tile_intersects_rotated_box(
+                    box_min, span.east, span.south,
+                    span.low - low_ext - SEEX, span.high + high_ext + SEEX,
+                    span.across_low - SEEX, span.across_high + SEEX ) ) {
+                if( std::abs( span.south ) > 0.35 ) {
+                    cell.overpass_ns = true;
+                }
+                if( std::abs( span.east ) > 0.35 ) {
+                    cell.overpass_ew = true;
+                }
+            }
         }
         if( !span.overpass && !span_underpass &&
             max_across >= span.across_low - 1.0 && min_across <= span.across_high + 1.0 &&

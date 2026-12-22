@@ -320,6 +320,9 @@ marking_adjustment resolve_corridor_markings( const std::vector<active_corridor>
             if( other.route.auxiliary || other.route.ramp ) {
                 continue;
             }
+            if( chosen.route.controlled_access && !other.route.controlled_access ) {
+                continue;
+            }
             const route_projection op = project_to_corridor( other.stroke,
                                         absolute.x + 0.5 - other.route.begin.x,
                                         absolute.y + 0.5 - other.route.begin.y,
@@ -381,12 +384,13 @@ ter_id highway_lane_surface( unsigned lanes, int stripe, bool dashed, bool contr
         return asphalt;
     }
     if( auxiliary ) {
-        return ( !suppress_stripes && ( on_line( half_width - 1 ) || ( on_line( 0 ) && dashed ) ) ) ?
+        return ( !suppress_stripes && ( on_line( half_width - 1 ) ||
+                                        ( half_width >= 8 && on_line( 0 ) && dashed ) ) ) ?
                stripe_white : asphalt;
     }
     if( ramp ) {
         return ( !suppress_stripes && ( on_line( half_width - 1 ) ||
-                                        ( half_width >= 4 && on_line( 0 ) && dashed ) ) ) ?
+                                        ( half_width >= 8 && on_line( 0 ) && dashed ) ) ) ?
                stripe_white : asphalt;
     }
     const int median = controlled ? 2 : 0;
@@ -417,8 +421,13 @@ static bool allows_junction_markings( const oter_id &terrain )
 static bool uses_atlas_junction_controls( const mapgendata &dat, overmapbuffer &omb,
         bool mapped, bool arterials )
 {
-    return is_urban_junction( omb, dat.pos() ) &&
-           !( mapped && controlled_highway_at( dat.m.world(), dat.pos().xy(), arterials ) );
+    if( !is_urban_junction( omb, dat.pos() ) ) {
+        return false;
+    }
+    if( !mapped || !controlled_highway_at( dat.m.world(), dat.pos().xy(), arterials ) ) {
+        return true;
+    }
+    return is_viaduct_underpass( dat.m.world(), dat.pos().xy(), dat.terrain_type() );
 }
 
 void filter_local_road_controls( mapgendata &dat, std::size_t lane_links )
@@ -433,7 +442,8 @@ void filter_local_road_controls( mapgendata &dat, std::size_t lane_links )
     const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
     const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
     const bool replace_stop_signs = omb && std::bitset<4>( links ).count() >= 3 &&
-                                    uses_atlas_junction_controls( dat, *omb, mapped, arterials );
+                                    ( uses_atlas_junction_controls( dat, *omb, mapped, arterials ) ||
+                                      is_underpass_crossroads( *omb, dat.pos() ) );
     for( int y = 0; y < road_span; ++y ) {
         for( int x = 0; x < road_span; ++x ) {
             const point_bub_ms pos( x, y );
@@ -473,7 +483,8 @@ static void paint_junction_cell( map &here, point_bub_ms pos, crosswalk_tile mar
     }
 }
 
-void paint_junction_controls( mapgendata &dat )
+void paint_junction_controls( mapgendata &dat,
+                              const std::array<bool, road_span *road_span> *protected_freeway )
 {
     if( !allows_junction_markings( dat.terrain_type() ) || dat.m.world() == nullptr ||
         dat.m.world()->overmaps() == nullptr ) {
@@ -482,12 +493,17 @@ void paint_junction_controls( mapgendata &dat )
     overmapbuffer &omb = *dat.m.world()->overmaps();
     const bool mapped = dat.region.place_roads || dat.region.overmap_highway.has_value();
     const bool arterials = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
-    if( !uses_atlas_junction_controls( dat, omb, mapped, arterials ) ) {
+    const bool underpasses_only = !uses_atlas_junction_controls( dat, omb, mapped, arterials );
+    if( underpasses_only && !is_junction_road( dat.terrain_type() ) ) {
         return;
     }
-    const auto marks = junction_markings_at( dat.m.world(), omb, dat.pos(), mapped, arterials );
+    const auto marks = junction_markings_at( dat.m.world(), omb, dat.pos(), mapped, arterials,
+                       underpasses_only );
     for( int y = 0; y < road_span; ++y ) {
         for( int x = 0; x < road_span; ++x ) {
+            if( protected_freeway != nullptr && ( *protected_freeway )[y * road_span + x] ) {
+                continue;
+            }
             paint_junction_cell( dat.m, point_bub_ms( x, y ), marks[y * road_span + x] );
         }
     }

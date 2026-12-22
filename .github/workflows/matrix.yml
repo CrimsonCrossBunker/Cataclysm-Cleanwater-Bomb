@@ -30,38 +30,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 # Overall strategy for what sorts of builds to include:
-# We want a build for the newest and oldest supported version of each compiler.
-# We want a build for each platform.
-# We also want to ensure that each of the following tweaks are covered in at
-# least one PR build:
-# - TILES=1
-# - SOUND=1
-# - RELEASE=1
-# - CMAKE=1
-# - LOCALIZE=0
-# - LTO=1 (to catch ODR violations)
-# - LIBBACKTRACE=1 (on Linux and Windows)
-# - Broad tests with important mods enabled on explicit workflow dispatch
-# - A clang-tidy run
-# - SANITIZE=address,undefined
-# We try to minimize the number of builds subject to those constraints.
+# Keep PRs fast with a lean 2-leg matrix covering native Linux compilation/focused
+# semantic & Lua acceptance tests plus Android arm64-v8a compilation.
+# Full multi-platform release builds (Windows, macOS universal, Linux, Android)
+# run in `.github/workflows/release.yml` on `master`, while standalone sanitizer
+# coverage runs in `.github/workflows/replay-validation.yml`.
 #
-# To see what toolchains are available, the following may be useful:
-# https://launchpad.net/%7Eubuntu-toolchain-r/+archive/ubuntu/test/+index
-# https://apt.llvm.org/
-# For github provided runners: https://github.com/actions/runner-images
-# See also build and compiler notes in CONTRIBUTING.md and https://crimsoncrossbunker.github.io/CCB-Docs/
-#
-# At the time of writing (June 2025), the feature matrix for the above criteria looks like this:
-# | name                                 | OS       | compiler | newest/ oldest | tiles | sound | localize | cmake | backtrace | lto | sanitize | mods |
-# | ------------------------------------ | -------- | -------- | -------------- | ----- | ----- | -------- | ----- | --------- | --- | -------- | ---- |
-# | Basic Build                          | ubuntu   | clang-14 | oldest (clang) |       |       | yes      |       |           |     |          | yes  |
-# | Clang 22, Ubuntu, Tiles, ASan        | ubuntu   | clang-22 | newest (clang) | yes   |       | yes      |       | yes       |     | address  |      |
-# | GCC 9, Curses, LTO                   | ubuntu   | gcc-9    | oldest   (gcc) |       |       | yes      |       | yes       | yes |          |      |
-# | GCC 16, Ubuntu, Curses               | ubuntu   | gcc-16   | newest   (gcc) |       |       | yes      |       |           |     |          |      |
-# | GCC 9, Ubuntu, Tiles, Sound, CMake   | ubuntu   | gcc-9    | oldest   (gcc) | yes   | yes   |          | yes   |           |     |          |      |
-# | macOS 15, Apple Clang 17             | macOS 15 | apple clang-17  |  N/A    | yes   | yes   | yes      |       |           |     |          |      |
-# | Windows (in msvc-full-features.yml)  | windows  | msvc     |     N/A        | yes   | yes   | yes      |       | yes?      |     |          |      |
+# | name                                         | OS     | compiler | tiles | sound | sdl3 | localize | mods |
+# | -------------------------------------------- | ------ | -------- | ----- | ----- | ---- | -------- | ---- |
+# | Linux Tiles, Sound, SDL3, Lua (Clang 18)     | ubuntu | clang-18 | yes   | yes   | yes  | yes      | yes  |
+# | Android arm64-v8a (build only)               | ubuntu | NDK      | yes   | yes   | yes  | yes      |      |
+# | Windows (in msvc-full-features.yml)          | win    | msvc     | yes   | yes   | yes  | opt-in   |      |
 
 jobs:
   skip-duplicates-code:
@@ -75,7 +54,7 @@ jobs:
         uses: fkirc/skip-duplicate-actions@68d9818f695f5790eaca026a4c1531c4985ccc4b # master
         with:
           skip_after_successful_duplicate: 'false'
-          paths_ignore: '["**/*.md", "ai/**", ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".github/ISSUE_TEMPLATE/**", ".github/*.yml", ".github/vcpkg_*", ".github/workflows/agent-context.yml", ".github/workflows/clang-tidy.yml", ".github/workflows/cmake-format.yml", ".github/workflows/comment-commands.yml", ".github/workflows/compose-tilesets.yml", ".github/workflows/flake8.yml", ".github/workflows/greet-*.yml", ".github/workflows/iwyu.yml", ".github/workflows/label*.yml", ".github/workflows/linter.yml", ".github/workflows/msvc-full-features.yml", ".github/workflows/post-*.yml", ".github/workflows/request-review.yml", ".github/workflows/text-changes-analyzer.yml", ".github/workflows/validate-github-config.yml", "build-data/osx/**", "doc/**", "doxygen_doc/**", "gfx/**", "lgtm/**", "msvc-**", "tools/**", "utilities/**", "data/**", "lang/**"]'
+          paths_ignore: '["**/*.md", "ai/**", ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".github/ISSUE_TEMPLATE/**", ".github/*.yml", ".github/vcpkg_*", ".github/workflows/agent-context.yml", ".github/workflows/clang-tidy.yml", ".github/workflows/cmake-format.yml", ".github/workflows/comment-commands.yml", ".github/workflows/compose-tilesets.yml", ".github/workflows/flake8.yml", ".github/workflows/iwyu.yml", ".github/workflows/label*.yml", ".github/workflows/linter.yml", ".github/workflows/msvc-full-features.yml", ".github/workflows/prune-caches.yml", ".github/workflows/text-changes-analyzer.yml", ".github/workflows/validate-github-config.yml", "build-data/osx/**", "doc/**", "doxygen_doc/**", "gfx/**", "lgtm/**", "msvc-**", "tools/**", "utilities/**", "data/**", "lang/**"]'
   skip-duplicates-data:
     continue-on-error: true
     runs-on: ubuntu-latest
@@ -87,16 +66,18 @@ jobs:
         uses: fkirc/skip-duplicate-actions@68d9818f695f5790eaca026a4c1531c4985ccc4b # master
         with:
           skip_after_successful_duplicate: 'false'
-          paths_ignore: '["**/*.md", "ai/**", ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".github/ISSUE_TEMPLATE/**", ".github/*.yml", ".github/vcpkg_*", ".github/workflows/agent-context.yml", ".github/workflows/clang-tidy.yml", ".github/workflows/cmake-format.yml", ".github/workflows/comment-commands.yml", ".github/workflows/compose-tilesets.yml", ".github/workflows/flake8.yml", ".github/workflows/greet-*.yml", ".github/workflows/iwyu.yml", ".github/workflows/label*.yml", ".github/workflows/linter.yml", ".github/workflows/msvc-full-features.yml", ".github/workflows/post-*.yml", ".github/workflows/request-review.yml", ".github/workflows/text-changes-analyzer.yml", ".github/workflows/validate-github-config.yml", "data/lua/reference/**", "data/lua/types/**", "android/**", "build-data/osx/**", "doc/**", "doxygen_doc/**", "gfx/**", "lgtm/**", "msvc-**", "tools/**", "utilities/**"]'
+          paths_ignore: '["**/*.md", "ai/**", ".agents/**", ".claude/**", ".codex/**", ".gemini/**", ".github/ISSUE_TEMPLATE/**", ".github/*.yml", ".github/vcpkg_*", ".github/workflows/agent-context.yml", ".github/workflows/clang-tidy.yml", ".github/workflows/cmake-format.yml", ".github/workflows/comment-commands.yml", ".github/workflows/compose-tilesets.yml", ".github/workflows/flake8.yml", ".github/workflows/iwyu.yml", ".github/workflows/label*.yml", ".github/workflows/linter.yml", ".github/workflows/msvc-full-features.yml", ".github/workflows/prune-caches.yml", ".github/workflows/text-changes-analyzer.yml", ".github/workflows/validate-github-config.yml", "data/lua/reference/**", "data/lua/types/**", "android/**", "build-data/osx/**", "doc/**", "doxygen_doc/**", "gfx/**", "lgtm/**", "msvc-**", "tools/**", "utilities/**"]'
   matrix-variables:
     permissions:
-      contents: none
+      contents: read
     continue-on-error: true
     runs-on: ubuntu-latest
     outputs:
       fail_fast: ${{ steps.matrix_vars.outputs.fail_fast }}
       skip_tests: ${{ steps.matrix_vars.outputs.skip_tests }}
       max_parallel: ${{ steps.matrix_vars.outputs.max_parallel }}
+      shaders_cached: ${{ steps.shader-cache.outputs.cache-hit }}
+      shader_cache_key: ${{ steps.shader-key.outputs.key }}
     steps:
       - id: matrix_vars
         env:
@@ -110,6 +91,32 @@ jobs:
             echo "skip_tests=true" >> "$GITHUB_OUTPUT"
           fi
           echo "max_parallel=$([ "$GITHUB_REF_NAME" = "master" -o "$GITHUB_REPOSITORY_OWNER" != "CleverRaven" ] && echo 20 || echo 1)" >> $GITHUB_OUTPUT
+      - name: Checkout shader inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            data/shaders
+            tools/build_shaders.py
+            .github/actions/build-sdl3-shaders/action.yml
+      - name: Compute shader cache key
+        id: shader-key
+        run: |
+          config_hash="$(printf '%s\n' 'data/shaders' 'spv,dxil,msl' 'data/shaders/build-spv-dxil-msl.stamp' | sha256sum | cut -d ' ' -f1)"
+          printf 'key=sdl3-shaders-Linux-%s-%s\n' "$config_hash" "${{ hashFiles('data/shaders/**', 'tools/build_shaders.py', '.github/actions/build-sdl3-shaders/action.yml') }}" >> "$GITHUB_OUTPUT"
+      - name: Check shader cache
+        id: shader-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            data/shaders/*.spv
+            data/shaders/*.dxil
+            data/shaders/*.msl
+            data/shaders/build-*.stamp
+          key: ${{ steps.shader-key.outputs.key }}
+          lookup-only: true
   build-translations:
     needs: [ skip-duplicates-code, skip-duplicates-data ]
     if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'workflow_dispatch' || needs.skip-duplicates-code.outputs.should_skip_code != 'true' || needs.skip-duplicates-data.outputs.should_skip_data != 'true') }}
@@ -121,8 +128,8 @@ jobs:
       TX_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TX_TOKEN || '' }}
   compile-shaders:
     name: Compile shaders
-    needs: [ skip-duplicates-code, skip-duplicates-data ]
-    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'workflow_dispatch' || needs.skip-duplicates-code.outputs.should_skip_code != 'true' || needs.skip-duplicates-data.outputs.should_skip_data != 'true') }}
+    needs: [ skip-duplicates-code, skip-duplicates-data, matrix-variables ]
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'workflow_dispatch' || needs.skip-duplicates-code.outputs.should_skip_code != 'true' || needs.skip-duplicates-data.outputs.should_skip_data != 'true') && needs.matrix-variables.outputs.shaders_cached != 'true' }}
     runs-on: ubuntu-24.04
     steps:
     - name: checkout repository
@@ -140,123 +147,36 @@ jobs:
       max-parallel: ${{ fromJSON(needs.matrix-variables.outputs.max_parallel) }}
       matrix:
         include:
-          - compiler: clang++-14
+          - compiler: clang++-18
             os: ubuntu-24.04
             tiles: 1
             sdl3: 1
-            sound: 0
+            sound: 1
             cmake: 0
             localize: 1
             test-stage: 1
             native: linux64
             pch: 1
             lua_platform: 1
+            full_debug_symbols: 0
             pr_artifact: linux-tiles
             dont_skip_data_only_changes: 1
+            semantic_acceptance: true
+            native_tests: true
             mods: magiclysm|xedra_evolved
-            title: Basic Build (Clang oldest supported, Ubuntu, Tiles, SDL3)
-            ccache_limit: 4.5G
-            ccache_key: linux-llvm-14-tiles
-            extra_package: clang-14
-
-          - compiler: clang++
-            os: macos-15
-            cmake: 0
-            native: osx
-            pch: 1
-            tiles: 1
-            sound: 1
-            sdl3: 1
-            localize: 1
-            lua_platform: 1
-            # Preserve universal Lua game-link and DMG coverage; other matrix
-            # legs cover test compilation.
-            title: macOS 15, Apple Clang 17, Tiles, Sound, SDL3
-            ccache_limit: 12G
-            ccache_key: macos-llvm-17-sdl3
+            title: Linux Tiles, Sound, SDL3, Lua (Clang 18)
+            ccache_limit: 5G
+            ccache_key: linux-llvm-18-tiles-sound
+            extra_package: clang-18
 
           - title: Android arm64-v8a (build only)
             os: ubuntu-latest
             android: arm64
             lua_platform: 1
             sdl3: 1 # Android remains on SDL3.
+            dont_skip_data_only_changes: 0
             ccache_limit: 4G
             ccache_key: android-arm64-sdl3
-
-          - compiler: g++-9
-            os: ubuntu-24.04
-            cmake: 0
-            tiles: 1
-            sdl3: 1
-            sound: 0
-            localize: 1
-            gold: 1
-            lto: 1
-            libbacktrace: 1
-            lua_platform: 1
-            native: linux64
-            pch: 1
-            cxxflags: -gsplit-dwarf
-            title: GCC 9, Tiles, SDL3, LTO
-            ccache_limit: 7.5G
-            ccache_key: linux-gcc-9-tiles-lto
-            extra_package: g++-9
-
-          - compiler: clang++-22
-            os: ubuntu-26.04
-            cmake: 0
-            tiles: 1
-            sound: 0
-            sdl3: 1
-            localize: 1
-            lua_platform: 1
-            native: linux64
-            pch: 1
-            sanitize: address
-            title: Clang 22, Ubuntu, Tiles, ASan
-            native_tests: true
-            ccache_limit: 6G
-            ccache_key: linux-llvm-22-asan
-
-          - compiler: g++-16
-            os: ubuntu-26.04
-            cmake: 0
-            tiles: 1
-            sdl3: 1
-            sound: 0
-            localize: 1
-            dont_skip_data_only_changes: 1
-            lua_platform: 1
-            native: linux64
-            # This leg does not publish an artifact.  Avoid full -g debug
-            # metadata and a second concurrent TU around the large sol2 TU.
-            full_debug_symbols: 0
-            num_build_jobs: 1
-            pch: 1
-            semantic_acceptance: true
-            native_tests: true
-            timeout_minutes: 360
-            title: GCC 16, Ubuntu, Tiles, SDL3, Lua API
-            ccache_limit: 6.5G
-            ccache_key: linux-gcc-16-tiles
-            extra_package: g++-16
-
-          - compiler: g++-9
-            os: ubuntu-24.04
-            cmake: 1
-            tiles: 1
-            sound: 1
-            sdl3: 1
-            localize: 0
-            lua_platform: 1
-            native: linux64
-            num_build_jobs: 2
-            sanitize: undefined
-            pch: 1
-            title: GCC 9, Ubuntu, Tiles, Sound, CMake
-            ccache_limit: 1G
-            ccache_key: linux-gcc-9-cmake
-            extra_package: g++-9
 
     name: ${{ matrix.title }}
     runs-on: ${{ matrix.os }}
@@ -307,17 +227,24 @@ jobs:
       uses: AdityaGarg8/remove-unwanted-software@90e01b21170618765a73370fcc3abbd1684a7793 # v5
       with:
         remove-android: ${{ matrix.android == '' }}
-    - name: Maximize build space (mac)
-      if: ${{ env.SKIP == 'false' && runner.os == 'macos' && matrix.android == '' }}
-      run: |
-        sudo rm -rf $ANDROID_HOME
     - name: checkout repository
       if: ${{ env.SKIP == 'false' }}
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+    - name: restore prebuilt shaders from cache
+      id: restore-shaders
+      if: ${{ env.SKIP == 'false' && ((matrix.tiles == 1 && matrix.sdl3 == 1) || matrix.android != '') && needs.matrix-variables.outputs.shader_cache_key != '' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          data/shaders/*.spv
+          data/shaders/*.dxil
+          data/shaders/*.msl
+          data/shaders/build-*.stamp
+        key: ${{ needs.matrix-variables.outputs.shader_cache_key }}
     - name: download prebuilt shader artifacts
-      if: ${{ env.SKIP == 'false' && ((matrix.tiles == 1 && matrix.sdl3 == 1) || matrix.android != '') }}
+      if: ${{ env.SKIP == 'false' && ((matrix.tiles == 1 && matrix.sdl3 == 1) || matrix.android != '') && steps.restore-shaders.outputs.cache-hit != 'true' }}
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: cdda-shaders
@@ -330,7 +257,7 @@ jobs:
       if: ${{ env.SKIP == 'false' && runner.os == 'Linux' }}
       run: |
           sudo apt-get update
-          sudo apt-get install ccache gettext parallel ${{ matrix.extra_package }}
+          sudo apt-get install -y ccache gettext parallel ${{ matrix.extra_package }}
           sudo locale-gen en_US.UTF-8 de_DE.UTF-8
     - name: setup SDL3 stack (ubuntu)
       if: ${{ env.SKIP == 'false' && runner.os == 'Linux' && matrix.tiles == 1 && matrix.sdl3 == 1 }}
@@ -350,22 +277,6 @@ jobs:
           sudo tar Jxvf "$archive" --strip-components 1 -C /usr/bin \
             ccache-4.10.2-linux-x86_64/ccache
           ccache --version
-    - name: install build dependencies (mac)
-      if: ${{ env.SKIP == 'false' && runner.os == 'macOS' }}
-      run: |
-          HOMEBREW_NO_AUTO_UPDATE=yes HOMEBREW_NO_INSTALL_CLEANUP=yes brew install gettext ccache parallel
-          rustup target add x86_64-apple-darwin aarch64-apple-darwin
-    - name: install PR dmgdist dependencies (mac)
-      if: ${{ env.SKIP == 'false' && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name == 'workflow_dispatch' && inputs.package_artifacts)) && runner.os == 'macOS' && matrix.tiles == 1 && matrix.sdl3 == 1 }}
-      continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
-      run: |
-          HOMEBREW_NO_AUTO_UPDATE=yes HOMEBREW_NO_INSTALL_CLEANUP=yes brew install dylibbundler
-          pip3 install --break-system-packages dmgbuild biplist
-    - name: Setup universal SDL3 stack (mac)
-      if: ${{ env.SKIP == 'false' && runner.os == 'macOS' && matrix.tiles == 1 }}
-      uses: ./.github/actions/setup-sdl3-stack-macos
-      with:
-        prefix: ${{ github.workspace }}/../sdl3_prefix
     - name: Verify SDL3 build contract
       if: ${{ env.SKIP == 'false' && runner.os == 'Linux' && matrix.test-stage == 1 }}
       run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tools.test_sdl3_build_contract -v
@@ -427,11 +338,11 @@ jobs:
       run: bash ./build-scripts/gha_test_only.sh
     # Activity re-entry must preserve AIM's UI even when broad tests are skipped.
     - name: run advanced inventory activity regressions
-      if: ${{ env.SKIP == 'false' && env.SKIP_TESTS == 'true' && matrix.compiler == 'clang++-22' }}
+      if: ${{ env.SKIP == 'false' && env.SKIP_TESTS == 'true' && matrix.semantic_acceptance == true }}
       run: ./tests/cata_test '[advanced_inv][activity]' --rng-seed 1001 --order lex --user-dir=test_user_dir_advanced_inventory --error-format=github-action
     # This hidden test clears global session state; keep its process isolated.
     - name: run isolated wait popup cleanup regression
-      if: ${{ env.SKIP == 'false' && matrix.compiler == 'clang++-22' }}
+      if: ${{ env.SKIP == 'false' && matrix.semantic_acceptance == true }}
       run: ./tests/cata_test '[.wait_popup_cleanup]' --rng-seed 20260921 --order lex --user-dir=test_user_dir_wait_popup --error-format=github-action
     # Run both focused batches in one process to load game data once.
     - name: run Lua and horde map regressions
@@ -456,8 +367,7 @@ jobs:
         retention-days: 9
     - name: package PR Linux tiles artifact
       id: package-pr-linux-tiles
-      if: ${{ env.SKIP == 'false' && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name == 'workflow_dispatch' && inputs.package_artifacts)) && runner.os == 'Linux' && matrix.pr_artifact == 'linux-tiles' && success() }}
-      continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
+      if: ${{ env.SKIP == 'false' && github.event_name == 'workflow_dispatch' && inputs.package_artifacts && runner.os == 'Linux' && matrix.pr_artifact == 'linux-tiles' && success() }}
       env:
         PR_NUMBER: ${{ github.event.pull_request.number || github.run_id }}
       shell: bash
@@ -480,45 +390,15 @@ jobs:
     - name: upload PR Linux tiles artifact
       id: upload-pr-linux-tiles
       if: ${{ steps.package-pr-linux-tiles.outcome == 'success' }}
-      continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ccb-pr-linux-tiles-pr-${{ github.event.pull_request.number || github.run_id }}
         path: ccb-pr-linux-tiles-${{ github.event.pull_request.number || github.run_id }}.tar.gz
         if-no-files-found: error
         retention-days: 14
-    - name: package PR macOS tiles artifact
-      id: package-pr-macos-tiles
-      if: ${{ env.SKIP == 'false' && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name == 'workflow_dispatch' && inputs.package_artifacts)) && runner.os == 'macOS' && matrix.tiles == 1 && matrix.sdl3 == 1 && success() }}
-      continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
-      env:
-        PR_NUMBER: ${{ github.event.pull_request.number || github.run_id }}
-      shell: bash
-      run: |
-        set -eo pipefail
-        pr_langs="all"
-        if [ -f lang/po/zh_CN.po ] && [ -f lang/po/zh_TW.po ]; then
-          pr_langs="zh_CN zh_TW"
-          mkdir -p lang/mo
-          find lang/mo -mindepth 1 -maxdepth 1 -type d ! -name 'zh_CN' ! -name 'zh_TW' -exec rm -rf {} +
-        fi
-        make -j3 CCACHE=1 LINTJSON=0 DEBUG_SYMBOLS=1 NATIVE=osx TILES=1 SOUND=1 SDL3=1 RELEASE=1 LOCALIZE=1 LANGUAGES="${pr_langs}" BACKTRACE=1 PCH=0 UNIVERSAL_BINARY=1 WARN_STALE_DATA=0 dmgdist
-        lipo Cataclysm.app/Contents/Resources/libccb_bevy_ecs_coop.dylib -verify_arch x86_64 arm64
-        cp -- Cataclysm.dmg "ccb-pr-macos-tiles-${PR_NUMBER}.dmg"
-    - name: upload PR macOS tiles artifact
-      id: upload-pr-macos-tiles
-      if: ${{ steps.package-pr-macos-tiles.outcome == 'success' }}
-      continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: ccb-pr-macos-tiles-pr-${{ github.event.pull_request.number || github.run_id }}
-        path: ccb-pr-macos-tiles-${{ github.event.pull_request.number || github.run_id }}.dmg
-        if-no-files-found: error
-        retention-days: 14
     - name: package PR Android arm64-v8a artifact
       id: package-pr-android-arm64-v8a
-      if: ${{ env.SKIP == 'false' && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name == 'workflow_dispatch' && inputs.package_artifacts)) && runner.os == 'Linux' && matrix.android == 'arm64' && success() }}
-      continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
+      if: ${{ env.SKIP == 'false' && github.event_name == 'workflow_dispatch' && inputs.package_artifacts && runner.os == 'Linux' && matrix.android == 'arm64' && success() }}
       env:
         PR_NUMBER: ${{ github.event.pull_request.number || github.run_id }}
       shell: bash
@@ -535,7 +415,6 @@ jobs:
     - name: upload PR Android arm64-v8a artifact
       id: upload-pr-android-arm64-v8a
       if: ${{ steps.package-pr-android-arm64-v8a.outcome == 'success' }}
-      continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ccb-pr-android-arm64-v8a-pr-${{ github.event.pull_request.number || github.run_id }}

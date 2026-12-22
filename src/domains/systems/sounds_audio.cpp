@@ -386,7 +386,8 @@ void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *const world,
         heard_volume = 30;
     }
 
-    ammotype ammo_type = ccb::domains::items::loaded_ammo( firing ).ammo_type();
+    const itype *adata = ccb::domains::items::ammo_data( firing );
+    ammotype ammo_type = ( adata && adata->ammo ) ? adata->ammo->type : ammotype::NULL_ID();
     itype_id weapon_id = firing.typeId();
     units::angle angle = 0_degrees;
     int distance = 0;

@@ -23,17 +23,28 @@ class overmap_test_helper
                 ( OMAPX + 2 ) * ( OMAPY + 2 ), north_america::terrain::land );
             om.place_atlas_roads( network, land );
         }
-        static bool generate_atlas_streets_and_buildings( overmap &om ) {
-            std::vector<north_america::terrain> coast;
-            if( !om.place_north_american_water( coast ) ) {
-                return false;
-            }
-            const auto streets = north_america::road_network( om.global_base_point(), OMAPX, OMAPY );
+        static void place_atlas_roads_on_coast( overmap &om,
+                                                const std::vector<north_america::road_cell> &network,
+                                                const std::vector<north_america::terrain> &coast ) {
+            om.place_atlas_roads( network, coast );
+        }
+        static void finish_atlas_streets_and_buildings(
+            overmap &om,
+            const std::vector<north_america::road_cell> &streets,
+            const std::vector<north_america::terrain> &coast ) {
             om.place_atlas_roads( streets, coast );
             om.place_cities();
             om.build_cities();
             om.build_atlas_neighborhoods( *overmap_connection_id( "local_road" ), streets );
             om.flood_fill_city_tiles();
+        }
+        static bool generate_atlas_streets_and_buildings( overmap &om ) {
+            std::vector<north_america::terrain> coast;
+            if( !om.place_north_american_water( coast ) ) {
+                return false;
+            }
+            finish_atlas_streets_and_buildings(
+                om, north_america::road_network( om.global_base_point(), OMAPX, OMAPY ), coast );
             return true;
         }
         static void place_specials( overmap &om, overmap_special_batch &specials ) {
