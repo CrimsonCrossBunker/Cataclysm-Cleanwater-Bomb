@@ -11,9 +11,11 @@ on:
     - master
     paths:
     - '**.py'
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -28,8 +30,58 @@ jobs:
       with:
         persist-credentials: false
     - name: install dependencies
-      run: sudo apt-get install flake8
+      run: sudo apt-get update && sudo apt-get install -y flake8
     - name: Enable flake8 problem matcher
       run: echo "::add-matcher::build-scripts/problem-matchers/flake8.json"
     - name: run Flake8
-      run: make python-check
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT_NAME: ${{ github.event_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        BEFORE_SHA: ${{ github.event.before }}
+      run: |
+        set -euo pipefail
+        if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+          make python-check
+          exit 0
+        fi
+        candidates=()
+        if [ "$EVENT_NAME" = "pull_request" ] && [ -n "${PR_NUMBER:-}" ]; then
+          mapfile -t candidates < <(
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+              --jq '.[] | select(.status != "removed") | .filename'
+          )
+        elif [ "$EVENT_NAME" = "push" ] && [ -n "${BEFORE_SHA:-}" ] && \
+             [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+          if ! mapfile -t candidates < <(
+            gh api "repos/${GITHUB_REPOSITORY}/compare/${BEFORE_SHA}...${GITHUB_SHA}" \
+              --jq '.files[]? | select(.status != "removed") | .filename'
+          ); then
+            echo "::warning::Failed to resolve push delta via GitHub compare API; running full python-check."
+            make python-check
+            exit 0
+          fi
+        else
+          make python-check
+          exit 0
+        fi
+        py_files=()
+        for path in "${candidates[@]}"; do
+          case "$path" in
+            obj-lua|obj-lua/*|tests/obj-lua|tests/obj-lua/*|lang/json/*|tools/clang-tidy-plugin/test/check_clang_tidy.py)
+              continue
+              ;;
+            *.py)
+              if [ -f "$path" ]; then
+                py_files+=("$path")
+              fi
+              ;;
+          esac
+        done
+        if [ "${#py_files[@]}" -eq 0 ]; then
+          echo "No lintable Python files changed; skipping flake8."
+          exit 0
+        fi
+        printf 'Linting %d Python file(s):\n' "${#py_files[@]}"
+        printf '  %s\n' "${py_files[@]}"
+        flake8 "${py_files[@]}"

@@ -185,6 +185,7 @@ ccb.content.define_item {
     materials = { "steel" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "mac10mag", "smg_45_mag" } } },
     gun = {
+        open_bolt = true,
         barrel_length = "146 mm",
         skill = "smg",
         dispersion = 520,
@@ -304,6 +305,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        open_bolt = true,
         barrel_length = "267 mm",
         range = 4,
         skill = "smg",
@@ -552,6 +554,7 @@ ccb.content.define_item {
     materials = { "steel" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "greasegun30mag" } } },
     gun = {
+        open_bolt = true,
         reload_noise_volume = 10,
         barrel_length = "203 mm",
         range = 2,

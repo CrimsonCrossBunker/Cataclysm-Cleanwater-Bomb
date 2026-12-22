@@ -53,6 +53,7 @@ ccb.content.define_item {
     gun = {
         ammunition = { "nail" },
         range = 12,
+        chamber_capacity = 0,
         damage = { type = "bullet", amount = 1 },
         dispersion = 180,
         durability = 5,

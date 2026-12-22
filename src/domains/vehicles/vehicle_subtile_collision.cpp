@@ -422,7 +422,20 @@ std::vector<std::vector<int>> find_subtile_split_components( const vehicle &self
             components.push_back( std::move( comp ) );
         }
     }
-    return components.size() > 1 ? components : std::vector<std::vector<int>>();
+    if( components.size() <= 1 ) {
+        return {};
+    }
+    // Keep the largest connected component on self; detach only smaller fragments.
+    std::size_t keep_idx = 0;
+    for( std::size_t i = 1; i < components.size(); ++i ) {
+        if( components[i].size() > components[keep_idx].size() ||
+            ( components[i].size() == components[keep_idx].size() &&
+              components[i].front() < components[keep_idx].front() ) ) {
+            keep_idx = i;
+        }
+    }
+    components.erase( components.begin() + static_cast<std::ptrdiff_t>( keep_idx ) );
+    return components;
 }
 
 } // namespace ccb::domains::vehicles::subtile

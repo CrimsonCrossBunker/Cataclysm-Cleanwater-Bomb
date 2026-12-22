@@ -50,6 +50,15 @@ void append_bezier_ramp( std::vector<wide_route> &out, const point &p0, const po
     }
 }
 
+point auxiliary_taper_nose( const point &center, const highway_stroke &axis,
+                            double station_anchor, int normal_side, int aux_half_width )
+{
+    const double outer_offset = normal_side * ( axis.half_width + aux_half_width - 2 );
+    return center + point(
+               std::lround( station_anchor * axis.east - outer_offset * axis.south ),
+               std::lround( station_anchor * axis.south + outer_offset * axis.east ) );
+}
+
 point append_auxiliary_taper( std::vector<wide_route> &out, const point &center,
                               const highway_stroke &axis, double station_anchor, int along,
                               int normal_side, int aux_half_width, double parallel_len,
@@ -91,6 +100,10 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
         return;
     }
     const point center = smeta.center;
+    // Flat z=0 slip and loop ramps slice diagonally across urban street grids and viaducts.
+    if( in_urban_footprint( project_to<coords::omt>( point_abs_ms( center ) ), 2 ) ) {
+        return;
+    }
     const double span_len = smeta.connections_only ?
                             ( 2.0 * ( std::max( main_a.half_width, main_b.half_width ) +
                                       highway_shoulder + road_span / 2.0 ) / std::abs( cross_ab ) ) :
@@ -109,17 +122,17 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
              } ) {
             const int na = sb * ( main_b.south * main_a.east - main_b.east * main_a.south ) < 0 ? -1 : 1;
             const int nb = sa * ( main_a.south * main_b.east - main_a.east * main_b.south ) < 0 ? -1 : 1;
-            const point nose_a = append_auxiliary_taper(
-                                     span.connections, center, main_a, sa * slip_anchor, sa, na, 5, 48.0, 36.0 );
-            const point nose_b = append_auxiliary_taper(
-                                     span.connections, center, main_b, sb * slip_anchor, sb, nb, 5, 48.0, 36.0 );
+            const point nose_a = auxiliary_taper_nose( center, main_a, sa * slip_anchor, na, 5 );
+            const point nose_b = auxiliary_taper_nose( center, main_b, sb * slip_anchor, nb, 5 );
             const point ctrl_a = nose_a - point( std::lround( sa * 85.0 * main_a.east ),
                                                  std::lround( sa * 85.0 * main_a.south ) );
             const point ctrl_b = nose_b - point( std::lround( sb * 85.0 * main_b.east ),
                                                  std::lround( sb * 85.0 * main_b.south ) );
             const point mid( ( nose_a.x + ctrl_a.x + ctrl_b.x + nose_b.x ) / 4,
                              ( nose_a.y + ctrl_a.y + ctrl_b.y + nose_b.y ) / 4 );
-            if( dry( mid ) ) {
+            if( dry( nose_a ) && dry( nose_b ) && dry( mid ) ) {
+                append_auxiliary_taper( span.connections, center, main_a, sa * slip_anchor, sa, na, 5, 48.0, 36.0 );
+                append_auxiliary_taper( span.connections, center, main_b, sb * slip_anchor, sb, nb, 5, 48.0, 36.0 );
                 append_bezier_ramp( span.connections, nose_a, ctrl_a, ctrl_b, nose_b, 5, 24 );
             }
             if( sa * sb > 0 ) {
@@ -260,25 +273,29 @@ void build_service_interchange_ramps( const ccb::sim::WorldRuntime *const world,
         const double local_station = ( local.x - center.x ) * main.east +
                                      ( local.y - center.y ) * main.south;
         const double bridge_half = ( span.high - span.low ) * 0.5;
-        const double nose_offset = std::max( 165.0,
-                                             bridge_half * std::abs( main.east * span.east +
-                                                     main.south * span.south ) + 95.0 );
+        const double min_flare = std::max( 180.0,
+                                           bridge_half * std::abs( main.east * span.east +
+                                                   main.south * span.south ) + 110.0 );
         for( const int along : {
                  -1, 1
-             } ) {
-            const double anchor_s = along < 0 ? std::min( local_station - 165.0, -nose_offset ) :
-                                    std::max( local_station + 165.0, nose_offset );
-            const point nose = append_auxiliary_taper( span.connections, center, main, anchor_s,
-                               along, normal_side, 4, 48.0, 32.0 );
-            const point terminal = local + point( std::lround( along * 5.0 * main.east ),
-                                                  std::lround( along * 5.0 * main.south ) );
-            const point control_a = nose - point( std::lround( along * 72.0 * main.east ),
-                                                  std::lround( along * 72.0 * main.south ) );
-            const point control_b = terminal + point(
-                                        std::lround( along * 46.0 * main.east + normal_side * 12.0 * main.south ),
-                                        std::lround( along * 46.0 * main.south - normal_side * 12.0 * main.east ) );
-            append_bezier_ramp( span.connections, nose, control_a, control_b, terminal, 4, 24 );
-            span.connections.push_back( { terminal, local, 2, false, 5, true, false, false } );
+                 } ) {
+            // Symmetric diamond interchange ramps flare cleanly from both sides of the
+            // highway shoulder to meet the crossing road right outside the bridge landing.
+            const double anchor_s = along < 0 ? std::min( local_station - 150.0, -min_flare ) :
+                                    std::max( local_station + 150.0, min_flare );
+            const point nose = auxiliary_taper_nose( center, main, anchor_s, normal_side, 4 );
+            const point control_a = nose - point( std::lround( along * 52.0 * main.east ),
+                                                  std::lround( along * 52.0 * main.south ) );
+            const point control_b = local + point(
+                                        std::lround( along * 26.0 * main.east + normal_side * 34.0 * main.south ),
+                                        std::lround( along * 26.0 * main.south - normal_side * 34.0 * main.east ) );
+            const point mid( ( nose.x + control_a.x + control_b.x + local.x ) / 4,
+                             ( nose.y + control_a.y + control_b.y + local.y ) / 4 );
+            if( dry( nose ) && dry( mid ) ) {
+                append_auxiliary_taper( span.connections, center, main, anchor_s,
+                                        along, normal_side, 4, 48.0, 32.0 );
+                append_bezier_ramp( span.connections, nose, control_a, control_b, local, 4, 24 );
+            }
         }
     }
 }

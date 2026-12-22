@@ -338,7 +338,8 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
 {
     bool result = true;
     if( !ccb::domains::items::ammo_sufficient( *(gmode),  &you ) &&
-        !gmode->has_flag( flag_RELOAD_AND_SHOOT ) ) {
+        !gmode->has_flag( flag_RELOAD_AND_SHOOT ) &&
+        !ccb::domains::items::has_spent_chamber_casing( *(gmode) ) ) {
         if( !gmode->ammo_remaining( ) ) {
             messages.push_back( string_format( _( "Your %s is empty!" ), gmode->tname() ) );
         } else if( ccb::domains::items::uses_firing_requirements( *(gmode) ) ) {

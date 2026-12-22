@@ -67,6 +67,7 @@ ccb.content.define_item {
     gun = {
         barrel_length = "1143 mm",
         range = 110,
+        chamber_capacity = 0,
         dispersion = 250,
         modes = {
             { id = "DEFAULT", label = ccb.content.text("semi-auto"), quantity = 1 },
