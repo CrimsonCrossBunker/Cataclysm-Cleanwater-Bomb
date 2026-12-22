@@ -406,30 +406,32 @@ void tab_trace_view::save_state( JsonOut &jo ) const
 namespace
 {
 
-std::vector<export_column<trace_row>> make_trace_export_cols( const char *const *source_names )
+const std::vector<export_column<trace_row>> &trace_export_columns()
 {
-    return {
-        {
-            "Turn", "turn",
-            []( const trace_row & r ) { return std::to_string( r.turn ); },
-            []( const trace_row & r ) { return std::to_string( r.turn ); },
+    static const char *const source_names[] = { "Log", "Event", "Hook" };
+    static const std::vector<export_column<trace_row>> cols = {
+        { "Turn", "turn", []( const trace_row & r ) { return std::to_string( r.turn ); }, []( const trace_row & r )
+            {
+                return std::to_string( r.turn );
+            }
         },
-        {
-            "Source", "src",
-            [source_names]( const trace_row & r ) { return std::string( source_names[r.source] ); },
-            [source_names]( const trace_row & r ) { return "\"" + std::string( source_names[r.source] ) + "\""; },
+        { "Source", "src", []( const trace_row & r ) { return std::string( source_names[r.source] ); }, []( const trace_row & r )
+            {
+                return "\"" + std::string( source_names[r.source] ) + "\"";
+            }
         },
-        {
-            "Label", "label",
-            []( const trace_row & r ) { return r.label; },
-            []( const trace_row & r ) { return "\"" + capture_json_escape( r.label ) + "\""; },
+        { "Label", "label", []( const trace_row & r ) { return r.label; }, []( const trace_row & r )
+            {
+                return "\"" + capture_json_escape( r.label ) + "\"";
+            }
         },
-        {
-            "Detail", "body",
-            []( const trace_row & r ) { return r.body; },
-            []( const trace_row & r ) { return "\"" + capture_json_escape( r.body ) + "\""; },
+        { "Detail", "body", []( const trace_row & r ) { return r.body; }, []( const trace_row & r )
+            {
+                return "\"" + capture_json_escape( r.body ) + "\"";
+            }
         },
     };
+    return cols;
 }
 
 } // namespace
@@ -502,8 +504,7 @@ void tab_trace_view::draw_body( debug_console &host )
         ImVec4( 0.7f, 1.0f, 0.7f, 1.0f ),
         ImVec4( 1.0f, 0.8f, 0.5f, 1.0f ),
     };
-    const std::vector<export_column<trace_row>> export_cols = make_trace_export_cols( source_names );
-    export_rows( host, "trace", "trace", rows, export_cols );
+    export_rows( host, "trace", "trace", rows, trace_export_columns() );
 
     label_value( "Entries", "%d", static_cast<int>( rows.size() ) );
     if( !ImGui::BeginTable( "trace_feed", 4,
