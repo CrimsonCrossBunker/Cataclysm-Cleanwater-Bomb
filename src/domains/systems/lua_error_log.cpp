@@ -32,7 +32,7 @@ std::atomic<bool> lua_error_log_destroyed{ false };
 
 std::int64_t current_wall_ms() noexcept
 {
-    const auto now = std::chrono::system_clock::now().time_since_epoch();
+    const std::chrono::system_clock::duration now = std::chrono::system_clock::now().time_since_epoch();
     return std::chrono::duration_cast<std::chrono::milliseconds>( now ).count();
 }
 
@@ -414,17 +414,17 @@ std::string lua_error_log::format_json_report( const std::vector<lua_error_entry
             os << ',';
         }
         const lua_error_entry &e = entries[i];
-        os << "{\"id\":" << e.id
-           << ",\"mod_id\":\"" << capture_json_escape( e.mod_id ) << "\""
-           << ",\"handler\":\"" << capture_json_escape( e.handler ) << "\""
-           << ",\"source\":\"" << capture_json_escape( e.source ) << "\""
-           << ",\"error\":\"" << capture_json_escape( e.error ) << "\""
-           << ",\"traceback\":\"" << capture_json_escape( e.traceback ) << "\""
-           << ",\"repeat_count\":" << e.repeat_count
-           << ",\"first_turn\":" << e.first_turn
-           << ",\"last_turn\":" << e.last_turn
-           << ",\"first_seen_ms\":" << e.first_seen_ms
-           << ",\"last_seen_ms\":" << e.last_seen_ms
+        os << R"({"id":)" << e.id
+           << R"(,"mod_id":")" << capture_json_escape( e.mod_id ) << '"'
+           << R"(,"handler":")" << capture_json_escape( e.handler ) << '"'
+           << R"(,"source":")" << capture_json_escape( e.source ) << '"'
+           << R"(,"error":")" << capture_json_escape( e.error ) << '"'
+           << R"(,"traceback":")" << capture_json_escape( e.traceback ) << '"'
+           << R"(,"repeat_count":)" << e.repeat_count
+           << R"(,"first_turn":)" << e.first_turn
+           << R"(,"last_turn":)" << e.last_turn
+           << R"(,"first_seen_ms":)" << e.first_seen_ms
+           << R"(,"last_seen_ms":)" << e.last_seen_ms
            << '}';
     }
     os << ']';

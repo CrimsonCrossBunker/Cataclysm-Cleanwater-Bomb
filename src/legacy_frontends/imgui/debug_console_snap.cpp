@@ -285,8 +285,8 @@ std::function<std::string()> world_active_items()
 {
     return []() {
         map &m = get_map();
-        std::list<item_location> items = ccb::domains::maps::get_active_items_in_radius( m, 
-                                             get_avatar().pos_bub( m ), 60 );
+        std::list<item_location> items = ccb::domains::maps::get_active_items_in_radius( m,
+                                         get_avatar().pos_bub( m ), 60 );
         std::map<itype_id, int> counts;
         for( const item_location &it : items ) {
             if( it.get_item() != nullptr ) {
@@ -349,7 +349,7 @@ std::function<std::string()> vehicle_under_avatar()
             return std::string( "(not in vehicle)" );
         }
         return string_format( "%s vel=%d battery=%d", v->name, v->velocity,
-                              static_cast<int>( ccb::domains::vehicles::power_grid::battery_left( *(v),  m ) ) );
+                              static_cast<int>( ccb::domains::vehicles::power_grid::battery_left( *( v ),  m ) ) );
     };
 }
 
@@ -461,7 +461,7 @@ std::function<std::string()> char_metabolism( character_id id )
         return string_format( "hunger=%d thirst=%d kcal=%d/%d bmi=%.1f bmr=%d",
                               c->get_hunger(), c->get_thirst(),
                               c->get_stored_kcal(), c->get_healthy_kcal(),
-                              c->get_bmi_fat(), ccb::domains::character::get_bmr( *(c) ) );
+                              c->get_bmi_fat(), ccb::domains::character::get_bmr( *( c ) ) );
     };
 }
 

@@ -346,20 +346,21 @@ TEST_CASE( "capture_hook_trace_jsonl_includes_error", "[debug_capture]" )
     while( std::getline( in, line ) ) {
         lines += line + "\n";
     }
-    CHECK( lines.find( R"("id":"mod:ok","ok":true,"us":10,"depth":1})" ) != std::string::npos );
-    CHECK( lines.find( R"("id":"mod:fail","ok":false,"us":25,"depth":2,"error":"bad \"arg\"\ntrace"})" )
-           != std::string::npos );
+    const std::string expected_ok = R"("id":"mod:ok","ok":true,"us":10,"depth":1})";
+    const std::string expected_fail =
+        R"("id":"mod:fail","ok":false,"us":25,"depth":2,"error":"bad \"arg\"\ntrace"})";
+    CHECK( lines.find( expected_ok ) != std::string::npos );
+    CHECK( lines.find( expected_fail ) != std::string::npos );
 }
 
 TEST_CASE( "lua_error_log_records_folds_splits_and_formats", "[debug_capture][lua_error_log]" )
 {
     debug_menu::lua_error_log &log = debug_menu::lua_error_log::instance();
     debug_menu::debug_capture &cap = debug_menu::debug_capture::instance();
-    const bool prev_debug_mode = debug_mode;
+    const restore_on_out_of_scope restore_debug_mode( debug_mode );
     const bool prev_capture_main = cap.settings().main_enabled;
     const std::size_t prev_max = log.max_entries();
     const on_out_of_scope restore( [&]() {
-        debug_mode = prev_debug_mode;
         cap.settings().main_enabled = prev_capture_main;
         log.set_max_entries( prev_max );
         log.clear_notify_mode_override();
@@ -375,7 +376,7 @@ TEST_CASE( "lua_error_log_records_folds_splits_and_formats", "[debug_capture][lu
     std::string split_err;
     std::string split_tb;
     debug_menu::lua_error_log::split_error_and_traceback(
-        "main.lua:3: boom\nstack traceback:\n\tmain.lua:3: in main chunk", split_err, split_tb );
+        "main.lua:3: boom\nstack traceback:\n    main.lua:3: in main chunk", split_err, split_tb );
     CHECK( split_err == "main.lua:3: boom" );
     CHECK( split_tb.find( "stack traceback:" ) == 0 );
 
@@ -383,7 +384,7 @@ TEST_CASE( "lua_error_log_records_folds_splits_and_formats", "[debug_capture][lu
     req.mod_id = "demo_mod";
     req.handler = "on_turn";
     req.source = "hook";
-    req.error = "main.lua:9: nil index\nstack traceback:\n\tmain.lua:9: in function 'tick'";
+    req.error = "main.lua:9: nil index\nstack traceback:\n    main.lua:9: in function 'tick'";
     req.notify_user = false;
     CHECK( log.record( req ) );
     CHECK_FALSE( log.record( req ) );
@@ -459,7 +460,7 @@ TEST_CASE( "lua_error_log_and_debug_capture_thread_safety", "[debug_capture][lua
             req.handler = handler;
             req.source = "parallel_test";
             req.error = "concurrent error";
-            req.traceback = "stack traceback:\n\ttest.lua:1";
+            req.traceback = "stack traceback:\n    test.lua:1";
             req.notify_user = false;
             static_cast<void>( log.record( req ) );
             cap.push_hook_trace( handler, ( i % 2 ) == 0,

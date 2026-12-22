@@ -70,7 +70,10 @@ native_callback_entity::native_callback_entity( const vehicle *value ) : native_
         *this = from_vehicle( const_cast<vehicle &>( *value ) );
     }
 }
-native_callback_entity_kind native_callback_entity::kind() const noexcept { return kind_; }
+native_callback_entity_kind native_callback_entity::kind() const noexcept
+{
+    return kind_;
+}
 bool native_callback_entity::valid() const noexcept
 {
     switch( kind_ ) {
@@ -85,9 +88,18 @@ bool native_callback_entity::valid() const noexcept
     }
     return false;
 }
-safe_reference<Creature> native_callback_entity::creature_reference() const noexcept { return creature_; }
-safe_reference<item> native_callback_entity::item_reference() const noexcept { return item_; }
-safe_reference<vehicle> native_callback_entity::vehicle_reference() const noexcept { return vehicle_; }
+safe_reference<Creature> native_callback_entity::creature_reference() const noexcept
+{
+    return creature_;
+}
+safe_reference<item> native_callback_entity::item_reference() const noexcept
+{
+    return item_;
+}
+safe_reference<vehicle> native_callback_entity::vehicle_reference() const noexcept
+{
+    return vehicle_;
+}
 
 native_callback_talker snapshot_native_callback_talker( const const_talker &value )
 {

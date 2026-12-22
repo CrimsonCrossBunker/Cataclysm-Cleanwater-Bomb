@@ -126,7 +126,7 @@ tile_snapshot capture_tile_snapshot( map &here, const tripoint_bub_ms &target )
     for( const item &it : tile_items ) {
         const std::string nm = remove_color_tags( it.tname() );
         auto it_entry = std::find_if( snap.item_summary.begin(), snap.item_summary.end(),
-                                      [&]( const auto & p ) {
+        [&]( const auto & p ) {
             return p.first == nm;
         } );
         if( it_entry != snap.item_summary.end() ) {
@@ -333,10 +333,10 @@ void tab_tiles_view::draw_body( debug_console &host )
 
     const tile_snapshot snap = capture_tile_snapshot( here, target );
     host.export_bar( "tile",
-                     [&]() {
+    [&]() {
         return format_tile_markdown( snap );
     },
-                     [&]() {
+    [&]() {
         return format_tile_json( snap );
     } );
     draw_tile_sections( snap );

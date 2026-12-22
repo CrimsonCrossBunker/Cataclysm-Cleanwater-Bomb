@@ -127,14 +127,14 @@ void bind_ordered_mutation_lifecycle( mutation_branch &definition, const JsonObj
     }
     const JsonObject handlers = lifecycle->get_object();
     const auto bind = [&]( const char *field, const char *phase,
-                           mutation_branch::lifecycle_callback & callback ) {
+    mutation_branch::lifecycle_callback & callback ) {
         if( handlers.has_member( field ) ) {
             const std::string name = handlers.get_string( field );
             if( name.empty() || name.find( '\0' ) != std::string::npos ) {
                 handlers.throw_error_at( field, "mutation lifecycle requires a registered handler name" );
             }
             callback = [owner = std::string( source ), name, phase]( Character & actor,
-                const trait_id & id ) {
+            const trait_id & id ) {
                 detail::invoke_mutation_lifecycle_handler( owner, id.str(), phase, name, actor );
             };
         }
@@ -153,7 +153,7 @@ void load_core_content( const fs::path &root )
 
     const auto no_world_mods = std::make_shared<const std::set<std::string>>();
     const loader_detail::runtime_state core = loader_detail::load_source( { "core", root, entry, mod_source_type::core_content },
-        no_world_mods );
+            no_world_mods );
     const bool core_already_loaded =
         bodypart_str_id( "bp_null" ).is_valid() && sub_bodypart_str_id( "sub_bp_null" ).is_valid();
     std::string error;
@@ -196,7 +196,7 @@ bool read_mod_definition( const fs::path &root, mod_definition &result, std::str
         sol::state lua;
         initialize_state( lua, canonical_root, nullptr, nullptr, mod_source_type::mod, true );
         const loader_detail::file_execution_result execution = loader_detail::execute_file( lua, path,
-            "Lua-first Mod metadata" );
+                "Lua-first Mod metadata" );
         if( execution.return_count != 1 ) {
             error = "Lua-first Mod metadata [" + path.generic_u8string() +
                     "]: expected exactly one ccb.ModDefinition return value; "
@@ -525,7 +525,7 @@ void restore_baseline_session_for_tests()
         stash.stashed = false;
     }
     const std::vector<std::shared_ptr<runtime>> &baseline =
-        detail::protected_test_baseline_runtimes();
+                detail::protected_test_baseline_runtimes();
     detail::stop_runtime_event_bridge();
     for( const std::shared_ptr<runtime> &owner : baseline ) {
         if( owner ) {
@@ -569,9 +569,9 @@ bool has_primary_mapgen_for( const std::string_view terrain_id )
 {
     const loader_detail::loader_session_state &s = loader_detail::session_state();
     const std::vector<loader_detail::runtime_state> &states = s.candidate_is_prepared ?
-        s.prepared_states : s.active_states;
+            s.prepared_states : s.active_states;
     return std::any_of( states.begin(), states.end(),
-                        [terrain_id]( const loader_detail::runtime_state & state ) {
+    [terrain_id]( const loader_detail::runtime_state & state ) {
         return runtime_has_primary_mapgen_for( state.platform, terrain_id );
     } );
 }

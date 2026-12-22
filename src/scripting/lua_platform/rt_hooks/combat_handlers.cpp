@@ -63,7 +63,8 @@ void invoke_martial_art_handler( const std::string_view martial_art_id,
     payload["character"] = platform_creature_handle( *owner, character );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &character );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -109,7 +110,8 @@ void invoke_technique_application_handler(
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &attacker );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -138,7 +140,8 @@ std::optional<double> invoke_technique_cooldown_handler(
     payload["base_cooldown_seconds"] = base_cooldown_seconds;
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -185,7 +188,8 @@ std::optional<double> invoke_mounted_charge_damage_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -230,7 +234,8 @@ bool invoke_technique_combat_predicate(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return false;
@@ -327,7 +332,8 @@ std::optional<bool> invoke_technique_condition_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -365,7 +371,7 @@ std::optional<technique_position_plan> invoke_technique_position_handler(
     payload["unarmed_skill"] = static_cast<float>( attacker.get_skill_level( skill_unarmed ) );
     payload["armed"] = attacker.is_armed();
     payload["weapon_bash"] = attacker.is_armed() ?
-                             ccb::domains::items::damage_melee( *(attacker.get_wielded_item()),  damage_bash ) : 0;
+                             ccb::domains::items::damage_melee( *( attacker.get_wielded_item() ),  damage_bash ) : 0;
     payload["terrain"] = here.ter( position ).id().str();
     payload["furniture"] = here.furn( position ).id().str();
     payload["window"] = here.has_flag( ter_furn_flag::TFLAG_WINDOW, position );
@@ -376,7 +382,8 @@ std::optional<technique_position_plan> invoke_technique_position_handler(
     payload["bash_resistance"] = here.bash_resistance( position );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -453,7 +460,8 @@ std::optional<grapple_plan> invoke_technique_grapple_handler(
 
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -536,7 +544,8 @@ void invoke_item_consumption_handler(
     }, owner->handle_runtime(), detail::runtime_world_generation_storage() );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &character );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -606,7 +615,7 @@ void invoke_weakpoint_effect_handler(
     // public creature handle before native weakpoint effects have finished.
     const auto struck = std::make_shared<safe_reference<Creature>>( target.get_safe_reference() );
     payload.set_function( "add_target_effect", [weak = std::weak_ptr<safe_reference<Creature>>
-        ( struck )](
+                               ( struck )](
                               const script_game_id & id, const script_time_duration & duration,
     sol::optional<bool> permanent ) {
         const auto reference = weak.lock();
@@ -626,7 +635,8 @@ void invoke_weakpoint_effect_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }

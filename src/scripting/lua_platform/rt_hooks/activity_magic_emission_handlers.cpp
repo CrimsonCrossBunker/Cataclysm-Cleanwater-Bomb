@@ -147,7 +147,8 @@ bool invoke_activity_type_handler(
             return true;
         }
 
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return true;
@@ -223,7 +224,8 @@ bool invoke_snippet_examine_handler( const std::string_view snippet_id_value,
         payload["character"] = platform_creature_handle( *owner, character );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner, &character );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -269,7 +271,8 @@ std::optional<double> evaluate_magic_number_callback(
                         sol::make_object( *owner->lua, sol::lua_nil );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -365,7 +368,8 @@ void invoke_magic_type_failure_handler( const std::string_view magic_type_id_val
     payload["caster"] = platform_creature_handle( *owner, caster );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &caster );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -414,7 +418,8 @@ std::optional<emission_profile> invoke_emission_profile_handler(
 
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return std::nullopt;

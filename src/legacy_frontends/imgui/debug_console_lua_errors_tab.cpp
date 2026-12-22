@@ -118,7 +118,8 @@ bool entry_matches( const lua_error_entry &e, const std::string &mod_filter,
 void draw_error_detail_pane( const lua_error_entry &entry )
 {
     ImGui::SeparatorText( _( "Error Details" ) );
-    if( ImGui::SmallButton( ( std::string( _( "Copy This Error" ) ) + "###lua_err_copy_one" ).c_str() ) ) {
+    if( ImGui::SmallButton( ( std::string( _( "Copy This Error" ) ) +
+                              "###lua_err_copy_one" ).c_str() ) ) {
         const std::string report = lua_error_log::format_entry_text( entry );
         ImGui::SetClipboardText( report.c_str() );
     }

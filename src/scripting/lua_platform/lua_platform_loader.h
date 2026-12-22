@@ -98,7 +98,8 @@ struct mod_source {
 void load_core_content( const std::filesystem::path &root );
 
 /** Execute a Mod's static entry at the native data load position. */
-void load_mod_content_with_data( const mod_source &source, const std::set<std::string> &selected_mod_ids );
+void load_mod_content_with_data( const mod_source &source,
+                                 const std::set<std::string> &selected_mod_ids );
 
 /** Flush any newly compiled Lua 5.4 bytecode chunks to the disk pack cache. */
 void flush_bytecode_cache();

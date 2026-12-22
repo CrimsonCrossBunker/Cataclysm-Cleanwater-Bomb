@@ -314,7 +314,7 @@ sol::load_result load_platform_file( sol::state &lua, const fs::path &path,
         }
         if( mem_bytecode ) {
             sol::load_result loaded = lua.load_buffer( mem_bytecode->data(), mem_bytecode->size(),
-                chunk_name, sol::load_mode::binary );
+                                      chunk_name, sol::load_mode::binary );
             if( loaded.valid() ) {
                 return loaded;
             }

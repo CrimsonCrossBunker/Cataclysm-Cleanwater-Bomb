@@ -329,7 +329,7 @@ script_game_id script_mapgen_context::get_nesw( const int index ) const
     consume( 1 );
     return overmap_terrain_id(
                require_state().data->t_nesw[
-                   static_cast<std::size_t>( index )] );
+                static_cast<std::size_t>( index )] );
 }
 
 int script_mapgen_context::zlevel() const

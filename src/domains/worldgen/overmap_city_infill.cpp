@@ -350,8 +350,10 @@ void place_atlas_priority_civic_anchors( atlas_lot_placer &placer,
         if( !anchor.is_valid() ) {
             continue;
         }
-        for( const double max_relief_m : { north_america::floor_height_m,
-                                           north_america::floor_height_m * 2.0 } ) {
+        for( const double max_relief_m : {
+                 north_america::floor_height_m,
+                 north_america::floor_height_m * 2.0
+             } ) {
             for( const urban_zone zone_filter : preferred_zones ) {
                 place_civic_anchor_pass( placer, fronts, anchor, zone_filter, max_relief_m );
             }
@@ -647,7 +649,8 @@ void populate_atlas_neighborhood_lots(
     const std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors )
 {
     atlas_lot_placer placer{
-        om, origin, blocked_roads, special_placements, owners, city_profiles, city_tiles
+        om, origin, blocked_roads, special_placements, owners, city_profiles, city_tiles,
+        {}, {}, 0, 0, {}, {}
     };
     placer.park_budget = compute_atlas_park_budget( districts, owners, fronts, interiors );
     std::shuffle( fronts.begin(), fronts.end(), ccb::sim::random::engine( om.world() ) );

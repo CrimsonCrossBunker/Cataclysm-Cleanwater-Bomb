@@ -371,7 +371,7 @@ std::vector<HookValue> HookRegistry::invoke_chain(
     next_holder.set_function(
         "next",
         [this, &hook, frame_index, frame_id, step_index, step_alive,
-         params_val, wr_rt]( sol::this_state lua_state, sol::variadic_args va ) -> sol::variadic_results {
+          params_val, wr_rt]( sol::this_state lua_state, sol::variadic_args va ) -> sol::variadic_results {
         if( !*step_alive || frame_index >= call_stack_.size() ||
             call_stack_[frame_index].frame_id != frame_id )
         {
@@ -379,10 +379,10 @@ std::vector<HookValue> HookRegistry::invoke_chain(
                 "stale or out-of-scope hook next() call for '" + hook.id + "'" );
         }
         const HookValue next_params = va.size() > 0 ?
-                                      marshal_from_lua( sol::object( va[0] ), wr_rt.get(), hook.id ) :
-                                      params_val;
+        marshal_from_lua( sol::object( va[0] ), wr_rt.get(), hook.id ) :
+        params_val;
         const std::vector<HookValue> inner_results = invoke_chain(
-                hook, frame_index, frame_id, step_index + 1, next_params );
+            hook, frame_index, frame_id, step_index + 1, next_params );
         return unmarshal_variadic_results( lua_state, inner_results, *wr_rt );
     } );
     sol::protected_function next_fn = next_holder["next"];

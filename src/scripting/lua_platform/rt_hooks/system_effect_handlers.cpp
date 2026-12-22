@@ -71,7 +71,8 @@ void invoke_damage_type_handler( const std::string_view damage_id,
                             sol::make_object( *owner->lua, sol::lua_nil );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -137,7 +138,8 @@ void invoke_ammo_effect_handler( const std::string_view ammo_effect_id,
         payload["position"] = std::move( point );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -175,7 +177,8 @@ std::optional<bool> invoke_addiction_type_handler(
         payload["character"] = platform_creature_handle( *owner, character );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner, &character );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return false;
@@ -219,7 +222,8 @@ std::optional<double> invoke_character_modifier_handler(
         payload["character"] = platform_creature_handle( *owner, character );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return 0.0;
@@ -293,7 +297,8 @@ std::optional<bool> invoke_weather_type_handler(
         payload["location"] = std::move( location );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return false;
@@ -338,7 +343,8 @@ bool invoke_weather_debug_handler( const std::string_view weather_type_id_value,
         payload["character"] = platform_creature_handle( *owner, character );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner, &character );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -395,7 +401,8 @@ std::optional<bool> invoke_end_screen_handler(
         payload["items"] = std::move( items );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return false;

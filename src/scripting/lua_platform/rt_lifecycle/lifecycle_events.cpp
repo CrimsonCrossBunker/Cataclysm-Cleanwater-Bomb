@@ -389,7 +389,7 @@ void invoke_character_task( Character &actor, time_point due, const std::string 
         if( key.compare( 0, character_task_data_prefix.size(), character_task_data_prefix ) == 0 ) {
             const JsonValue serialized = json_loader::from_string( value.str() );
             data[key.substr( character_task_data_prefix.size() )] = script_persistent_value_to_lua(
-                    *owner->lua, detail::read_persistent_value( serialized.get_object() ) );
+                        *owner->lua, detail::read_persistent_value( serialized.get_object() ) );
         }
     }
     payload["data"] = std::move( data );
@@ -564,7 +564,7 @@ std::vector<lua_turn_task> extract_due_turn_tasks( std::vector<lua_turn_task> &q
     }
     queue = std::move( remaining );
     std::stable_sort( due_tasks.begin(), due_tasks.end(),
-                      []( const lua_turn_task & lhs, const lua_turn_task & rhs ) {
+    []( const lua_turn_task & lhs, const lua_turn_task & rhs ) {
         return lhs.due < rhs.due;
     } );
     return due_tasks;

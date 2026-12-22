@@ -153,7 +153,7 @@ void attach_dialogue_lookup_methods(
                sol::make_object( lua, value->str() );
     } );
     methods.set_function( "interlocutor_variable_string", [require_alive, d_ptr,
-            lua]( const sol::object &,
+                                         lua]( const sol::object &,
     const std::string & key ) {
         require_alive();
         const const_talker *actor = d_ptr->has_beta ? d_ptr->const_actor( true ) : nullptr;

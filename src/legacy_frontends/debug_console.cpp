@@ -519,14 +519,14 @@ void debug_console::execute()
         // TAB still reaches the input_context tab switch.
         const bool imgui_owns_keys = io.WantTextInput || ImGui::IsAnyItemActive() ||
                                      ImGui::IsPopupOpen( nullptr,
-                                         ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel );
+                                             ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel );
         if( imgui_owns_keys ) {
             continue;
         }
 
         bool should_break = false;
         apply_console_nav_action( action, tab_views.size(), selected_tab_idx_, switch_tab_idx_,
-                                  [this]() {
+        [this]() {
             stepper_->request_step();
         }, should_break );
         if( should_break ) {

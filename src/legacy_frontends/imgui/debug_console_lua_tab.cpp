@@ -354,7 +354,8 @@ void tab_lua_view::draw_body( debug_console &host )
     if( err_count > 0 ) {
         ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0.72f, 0.18f, 0.18f, 1.0f ) );
         ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.85f, 0.25f, 0.25f, 1.0f ) );
-        const std::string badge = string_format( _( "View Lua Errors (%zu)" ), err_count ) + "###lua_goto_err";
+        const std::string badge = string_format( _( "View Lua Errors (%zu)" ),
+                                  err_count ) + "###lua_goto_err";
         if( ImGui::SmallButton( badge.c_str() ) ) {
             host.request_tab_switch( "lua_errors" );
         }
@@ -385,7 +386,8 @@ void tab_lua_view::draw_body( debug_console &host )
         ImGui::EndCombo();
     }
     ImGui::SameLine();
-    if( ImGui::Button( ( std::string( _( "Reload Lua Mod scripts" ) ) + "###lua_reload_btn" ).c_str() ) ) {
+    if( ImGui::Button( ( std::string( _( "Reload Lua Mod scripts" ) ) +
+                         "###lua_reload_btn" ).c_str() ) ) {
         host.request_lua_reload();
     }
     if( ImGui::IsItemHovered() ) {
@@ -410,7 +412,8 @@ void tab_lua_view::draw_body( debug_console &host )
     const bool selected_loaded = std::find( mods.begin(), mods.end(), selected_mod ) != mods.end();
     draw_history_and_snippets( host, selected_loaded );
     if( !selected_loaded ) {
-        ImGui::TextUnformatted( _( "The selected Mod is no longer loaded.  Choose another Mod explicitly." ) );
+        ImGui::TextUnformatted(
+            _( "The selected Mod is no longer loaded.  Choose another Mod explicitly." ) );
     }
     ImGui::BeginDisabled( !selected_loaded );
     if( ImGui::Button( ( std::string( _( "Run Lua" ) ) + "###lua_run_btn" ).c_str() ) ) {

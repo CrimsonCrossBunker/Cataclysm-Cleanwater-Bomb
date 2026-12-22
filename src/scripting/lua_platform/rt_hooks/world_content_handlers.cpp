@@ -102,7 +102,8 @@ std::optional<bool> invoke_shop_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -164,7 +165,8 @@ void invoke_overmap_terrain_handler(
         add_position( "new_position", new_position );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -236,7 +238,8 @@ std::optional<bool> invoke_overmap_special_condition_handler(
                                  city_name, city_size, city_population );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return false;
@@ -281,7 +284,8 @@ void invoke_overmap_special_placement_handler(
                                  city_name, city_size, city_population );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -333,7 +337,8 @@ void invoke_vehicle_part_activation_handler(
 
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner, &character );
-        const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -378,7 +383,8 @@ void invoke_character_start_handler(
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &character );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -410,7 +416,8 @@ void invoke_recipe_completion_handler(
     payload["batch"] = batch;
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner, &character );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -459,7 +466,8 @@ std::optional<bool> invoke_trap_trigger_handler(
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return false;
@@ -551,7 +559,8 @@ void invoke_plant_lifecycle_handlers(
             payload["numbers"] = std::move( numbers );
             sol::protected_function callback = handler->second.callback;
             callback_scope scope( *owner, &character );
-            const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+            const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                    payload );
             if( !result.valid() ) {
                 report_callback_error( *owner, handler_id, result );
             }

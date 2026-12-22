@@ -219,15 +219,18 @@ std::string format_console_table( lua_State *const lua, const int index,
         }
         const auto fmt_val = [&]( const int idx ) -> std::string {
             const int t = lua_type( lua, idx );
-            if( t == LUA_TTABLE ) {
+            if( t == LUA_TTABLE )
+            {
                 return format_console_table( lua, idx, depth + 1, visited );
             }
-            if( t == LUA_TSTRING ) {
+            if( t == LUA_TSTRING )
+            {
                 std::size_t sz = 0;
                 const char *s = lua_tolstring( lua, idx, &sz );
                 return console_string( s, sz );
             }
-            if( t == LUA_TNUMBER ) {
+            if( t == LUA_TNUMBER )
+            {
                 if( lua_isinteger( lua, idx ) ) {
                     return std::to_string( lua_tointeger( lua, idx ) );
                 }
@@ -236,10 +239,12 @@ std::string format_console_table( lua_State *const lua, const int index,
                     << lua_tonumber( lua, idx );
                 return num.str();
             }
-            if( t == LUA_TBOOLEAN ) {
+            if( t == LUA_TBOOLEAN )
+            {
                 return lua_toboolean( lua, idx ) ? "true" : "false";
             }
-            if( t == LUA_TNIL ) {
+            if( t == LUA_TNIL )
+            {
                 return "nil";
             }
             return std::string( "<" ) + lua_typename( lua, t ) + ">";
@@ -325,7 +330,7 @@ bool execute_console( const std::string &mod_id, const std::string &source,
         return false;
     }
     const auto found = std::find_if( s.active_states.begin(), s.active_states.end(),
-                                     [&mod_id]( const loader_detail::runtime_state & state ) {
+    [&mod_id]( const loader_detail::runtime_state & state ) {
         return state.type == mod_source_type::mod && state.id == mod_id;
     } );
     if( found == s.active_states.end() ) {

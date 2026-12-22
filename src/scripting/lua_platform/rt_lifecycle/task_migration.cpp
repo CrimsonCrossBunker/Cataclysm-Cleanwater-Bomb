@@ -78,7 +78,7 @@ std::uint64_t allocate_migrated_task_id( runtime &target, const std::string &sco
     std::uint64_t candidate = std::max<std::uint64_t>( next_id, 1 );
     auto id_in_use = [&target, &scope]( const std::uint64_t id ) {
         return std::any_of( target.tasks.begin(), target.tasks.end(),
-                            [&scope, id]( const persistent_task & t ) {
+        [&scope, id]( const persistent_task & t ) {
             return t.owner == scope && t.id == id;
         } );
     };
@@ -494,7 +494,7 @@ void process_hook_character_recurring(
     auto params_table = std::make_shared<HookTable>();
     params_table->entries.emplace_back(
         std::string( "actor" ),
-        HookValue( HookReboundHandle{
+    HookValue( HookReboundHandle{
         actor_handle, owner.handle_runtime(), detail::runtime_world_generation_storage()
     } ) );
 

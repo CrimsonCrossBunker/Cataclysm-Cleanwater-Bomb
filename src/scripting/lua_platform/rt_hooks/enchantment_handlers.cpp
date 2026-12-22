@@ -32,7 +32,8 @@ std::optional<bool> invoke_widget_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -65,7 +66,8 @@ std::optional<widget_custom_handler_result> invoke_widget_custom_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -137,16 +139,17 @@ std::optional<bool> invoke_enchantment_condition_handler(
                              owner->world_is_ready );
     if( load_character_inputs ) {
         payload["character_inputs"] = collect_enchantment_character_inputs( *owner, dialogue,
-            *load_character_inputs );
+                                      *load_character_inputs );
     }
     if( target_inputs ) {
         payload["target_inputs"] = collect_enchantment_vision_target( *owner, dialogue,
-            *target_inputs );
+                                   *target_inputs );
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner, load_character_inputs.has_value() ||
                                    target_inputs.has_value() );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -180,7 +183,7 @@ std::optional<double> invoke_enchantment_number_handler(
         return std::nullopt;
     }
     sol::table payload = enchantment_handler_payload( *owner, dialogue, enchantment, scope,
-        target, part, owner->world_is_ready );
+                         target, part, owner->world_is_ready );
     if( load_inputs && dialogue.has_alpha ) {
         const const_talker &speaker = *dialogue.const_actor( false );
         payload["stats"] = owner->lua->create_table_with(
@@ -203,11 +206,12 @@ std::optional<double> invoke_enchantment_number_handler(
     }
     if( load_character_inputs ) {
         payload["character_inputs"] = collect_enchantment_character_inputs( *owner, dialogue,
-            *load_character_inputs );
+                                      *load_character_inputs );
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner, load_inputs );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;

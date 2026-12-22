@@ -39,7 +39,8 @@ std::optional<bool> invoke_spell_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -82,7 +83,8 @@ std::optional<double> invoke_spell_stat_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -134,7 +136,8 @@ static void run_spell_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -188,7 +191,8 @@ std::optional<bool> invoke_mission_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -230,7 +234,8 @@ std::optional<std::int64_t> invoke_mission_deadline_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -273,7 +278,8 @@ std::optional<bool> invoke_mission_place_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
@@ -323,7 +329,8 @@ void invoke_mission_phase_handler(
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner, character_handle );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -349,7 +356,8 @@ void invoke_mutation_lifecycle_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope guard( *owner, &character );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -383,7 +391,8 @@ std::optional<bool> invoke_mutation_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = detail::call_protected_with_traceback( callback, payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;

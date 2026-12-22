@@ -275,7 +275,7 @@ void omnibox_state::draw( debug_console &host )
             }
         }
         std::sort( cached_hits.begin(), cached_hits.end(),
-                   []( const auto & a, const auto & b ) {
+        []( const auto & a, const auto & b ) {
             return a.first > b.first;
         } );
         cached_query = query;

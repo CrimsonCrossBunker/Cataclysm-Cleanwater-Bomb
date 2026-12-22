@@ -355,7 +355,8 @@ void tab_hooks_view::draw_hook_browser( debug_console &host )
     if( selected != nullptr ) {
         draw_hook_detail_panel( host, *selected );
     } else {
-        ImGui::TextDisabled( "%s", _( "Select a hook to inspect ownership, chain, wrappers, listeners, conflicts, and params." ) );
+        ImGui::TextDisabled( "%s",
+                             _( "Select a hook to inspect ownership, chain, wrappers, listeners, conflicts, and params." ) );
     }
     ImGui::EndChild();
 #else
