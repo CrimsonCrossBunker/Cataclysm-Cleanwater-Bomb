@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from check_docs_impact import (
+    changed_files,
     documentation_field_warnings,
     impacts,
     inventory_metadata_only_change,
@@ -19,6 +20,7 @@ from check_docs_impact import (
     load_rules,
     main,
     report,
+    resolve_diff_base,
     validate_pr_body,
 )
 
@@ -198,6 +200,117 @@ entries:
             item["id"] for item in result if item["enforcement"] == "required"
         }
         self.assertEqual(required, {"json-public-contract"})
+
+    def test_changed_files_uses_merge_base_when_base_advances(self) -> None:
+        def run_git(repo: Path, *args: str) -> None:
+            subprocess.run(
+                ["git", *args],
+                cwd=repo,
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            run_git(repo, "init", "-b", "main")
+            run_git(repo, "config", "user.name", "Test User")
+            run_git(repo, "config", "user.email", "test@example.com")
+            (repo / "README.md").write_text("base\n", encoding="utf-8")
+            run_git(repo, "add", "README.md")
+            run_git(repo, "commit", "-m", "base")
+            run_git(repo, "checkout", "-b", "feature")
+            road = repo / "src/domains/worldgen/road.cpp"
+            road.parent.mkdir(parents=True)
+            road.write_text("// road change\n", encoding="utf-8")
+            run_git(repo, "add", "src/domains/worldgen/road.cpp")
+            run_git(repo, "commit", "-m", "feature")
+            run_git(repo, "checkout", "main")
+            lua_api = repo / "data/lua/types/ccb_platform_v1.d.lua"
+            lua_api.parent.mkdir(parents=True)
+            lua_api.write_text("-- contract\n", encoding="utf-8")
+            run_git(repo, "add", "data/lua/types/ccb_platform_v1.d.lua")
+            run_git(repo, "commit", "-m", "main advances")
+            with mock.patch("check_docs_impact.ROOT", repo):
+                self.assertEqual(
+                    changed_files("main", "feature"),
+                    ["src/domains/worldgen/road.cpp"],
+                )
+
+    def test_resolve_diff_base_falls_back_when_merge_base_unavailable(
+        self,
+    ) -> None:
+        failed = subprocess.CompletedProcess(
+            ["git", "merge-base", "base_sha", "head_sha"],
+            128,
+            stdout="",
+            stderr="fatal: Not a valid object name base_sha\n",
+        )
+        with mock.patch(
+            "check_docs_impact.subprocess.run", return_value=failed
+        ):
+            self.assertEqual(
+                resolve_diff_base("base_sha", "head_sha"), "base_sha"
+            )
+
+    def test_internal_cpp_files_are_advisory_while_contracts_required(
+        self,
+    ) -> None:
+        rules = load_rules()
+        placeholder_body = """#### Responsible human
+@maintainer
+#### Documentation impact
+None
+#### Related CCB-Docs PR
+None
+#### Affected documentation IDs
+None
+#### Generated reference impact
+None
+"""
+        internal_files = [
+            "src/domains/game/init.cpp",
+            "src/domains/items/item_factory_slots_misc.cpp",
+            "src/domains/systems/generic_factory.h",
+            "src/domains/systems/event.h",
+            "src/scripting/lua_platform/loader/static_items_fields.cpp",
+        ]
+        for path in internal_files:
+            with self.subTest(internal=path):
+                result = impacts([path], rules)
+                self.assertTrue(result)
+                self.assertEqual(
+                    {item["enforcement"] for item in result}, {"advisory"}
+                )
+                self.assertEqual(
+                    validate_pr_body(placeholder_body, result), []
+                )
+        for path in (
+            "data/lua/types/ccb_platform_v1.d.lua",
+            "data/lua/reference/ccb_platform_api_v1.json",
+            "tools/lua_api/generate_contracts.py",
+        ):
+            with self.subTest(lua_contract=path):
+                result = impacts([path], rules)
+                required = {
+                    item["id"]
+                    for item in result
+                    if item["enforcement"] == "required"
+                }
+                self.assertEqual(required, {"lua-public-contract"})
+        for path in (
+            "data/reference/json/ccb_json_object_types.json",
+            "tools/json_api/generate_contracts.py",
+        ):
+            with self.subTest(json_contract=path):
+                result = impacts([path], rules)
+                required = {
+                    item["id"]
+                    for item in result
+                    if item["enforcement"] == "required"
+                }
+                self.assertEqual(required, {"json-public-contract"})
 
 
 class InventoryMetadataImpactTest(unittest.TestCase):
@@ -398,7 +511,10 @@ class InventoryMetadataImpactTest(unittest.TestCase):
     def test_refresh_does_not_hide_a_source_contract_change(self) -> None:
         self.assertEqual(self.cli_result([self.path]), 0)
         self.assertEqual(
-            self.cli_result([self.path, "src/domains/game/init.cpp"]), 1
+            self.cli_result(
+                [self.path, "tools/json_api/generate_contracts.py"]
+            ),
+            1,
         )
 
     def test_without_revision_evidence_inventory_stays_required(self) -> None:
