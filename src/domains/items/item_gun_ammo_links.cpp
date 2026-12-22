@@ -33,6 +33,8 @@
 #include "domains/items/item_reload.h"
 #include "domains/items/item_uid.h"
 #include "domains/items/item_transformation.h"
+#include "domains/map/power_network.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
 #include "domains/iuse/iuse_actor.h"
@@ -347,11 +349,24 @@ ret_val<void> ccb::domains::items::link_to( item &item_self, vehicle &veh,
         ccb::domains::items::link( item_self ).s_bub_pos = tripoint_bub_ms::min; // Forces the item to check the length during process_link.
 
         ccb::domains::items::update_link_traits( item_self, calendar::now( here.world() ) );
+        here.cache_state().appliance_power_dirty = true;
+        if( here.world() != nullptr && here.world()->power_networks() != nullptr ) {
+            here.world()->power_networks()->mark_topology_dirty();
+        }
+        ccb::domains::vehicles::sleep::wake_vehicle_grid( here, veh );
         return ret_val<void>::make_success();
     }
 
     // There's already a link, so connect the previous vehicle/appliance to the new one.
-    return connect_two_vehicles_with_cable( item_self, here, veh, mount, link_type );
+    const ret_val<void> multi = connect_two_vehicles_with_cable( item_self, here, veh, mount, link_type );
+    if( multi.success() ) {
+        here.cache_state().appliance_power_dirty = true;
+        if( here.world() != nullptr && here.world()->power_networks() != nullptr ) {
+            here.world()->power_networks()->mark_topology_dirty();
+        }
+        ccb::domains::vehicles::sleep::wake_vehicle_grid( here, veh );
+    }
+    return multi;
 }
 
 void ccb::domains::items::update_link_traits( item &item_self, const time_point &now )
@@ -558,6 +573,43 @@ bool apply_linked_item_power_draw( item &item_self, map &here, vehicle &t_veh, b
 
 } // namespace
 
+static bool resolve_linked_vehicle_for_process(
+    item &item_self, map &here, Character *carrier, const tripoint_bub_ms &pos,
+    const bool last_t_abs_pos_is_oob, const bool is_eoc_relocation, vehicle *&out_veh )
+{
+    if( !ccb::domains::items::link( item_self ).t_veh ) {
+        vehicle *found_veh = vehicle::find_vehicle( here, ccb::domains::items::link( item_self ).t_abs_pos );
+        if( !found_veh ) {
+            if( last_t_abs_pos_is_oob || is_eoc_relocation ) {
+                return false;
+            }
+            item_self.erase_var( EOC_CABLE_RELOCATION_TURN_VAR );
+            return ccb::domains::items::reset_link( item_self, true, carrier, -2, true, pos );
+        }
+        if( debug_mode ) {
+            add_msg_debug( debugmode::DF_IUSE, "Re-established link of %s to %s.", item_self.type_name(),
+                           found_veh->disp_name() );
+        }
+        ccb::domains::items::link( item_self ).t_veh = found_veh->get_safe_reference();
+    }
+
+    vehicle *t_veh = ccb::domains::items::link( item_self ).t_veh.get();
+    if( is_eoc_relocation && ccb::domains::items::link( item_self ).t_abs_pos != t_veh->pos_abs() ) {
+        if( vehicle *translated_veh = vehicle::find_vehicle( here,
+                ccb::domains::items::link( item_self ).t_abs_pos ) ) {
+            ccb::domains::items::link( item_self ).t_veh = translated_veh->get_safe_reference();
+            t_veh = translated_veh;
+        } else {
+            return false;
+        }
+    }
+    if( is_eoc_relocation ) {
+        item_self.erase_var( EOC_CABLE_RELOCATION_TURN_VAR );
+    }
+    out_veh = t_veh;
+    return true;
+}
+
 bool ccb::domains::items::process_link( item &item_self, map &here, Character *carrier,
                                         const tripoint_bub_ms &pos )
 {
@@ -586,48 +638,16 @@ bool ccb::domains::items::process_link( item &item_self, map &here, Character *c
         item_self.erase_var( EOC_CABLE_RELOCATION_TURN_VAR );
     }
 
-    // Check if the item has moved positions this turn.
     bool length_check_needed = false;
     if( ccb::domains::items::link( item_self ).s_bub_pos != pos ) {
         ccb::domains::items::link( item_self ).s_bub_pos = pos;
         length_check_needed = true;
     }
 
-    // Re-establish vehicle pointer if it got lost or if this item just got loaded.
-    if( !ccb::domains::items::link( item_self ).t_veh ) {
-        vehicle *found_veh = vehicle::find_vehicle( here, ccb::domains::items::link( item_self ).t_abs_pos );
-        if( !found_veh ) {
-            if( last_t_abs_pos_is_oob || is_eoc_relocation ) {
-                return false;
-            }
-            item_self.erase_var( EOC_CABLE_RELOCATION_TURN_VAR );
-            return ccb::domains::items::reset_link( item_self, true, carrier, -2, true, pos );
-        }
-        if( debug_mode ) {
-            add_msg_debug( debugmode::DF_IUSE, "Re-established link of %s to %s.", item_self.type_name(),
-                           found_veh->disp_name() );
-        }
-        ccb::domains::items::link( item_self ).t_veh = found_veh->get_safe_reference();
-    }
-
-    // Regular pointers are faster, so make one now that we know the reference is valid.
-    vehicle *t_veh = ccb::domains::items::link( item_self ).t_veh.get();
-
-    // copy_location moves map items before matching vehicle EOCs run.  During
-    // that interval t_abs_pos already names the destination, while t_veh may
-    // still point to the vehicle at the source.  Prefer the translated target
-    // during the short relocation window.
-    if( is_eoc_relocation && ccb::domains::items::link( item_self ).t_abs_pos != t_veh->pos_abs() ) {
-        if( vehicle *translated_veh = vehicle::find_vehicle( here,
-                ccb::domains::items::link( item_self ).t_abs_pos ) ) {
-            ccb::domains::items::link( item_self ).t_veh = translated_veh->get_safe_reference();
-            t_veh = translated_veh;
-        } else {
-            return false;
-        }
-    }
-    if( is_eoc_relocation ) {
-        item_self.erase_var( EOC_CABLE_RELOCATION_TURN_VAR );
+    vehicle *t_veh = nullptr;
+    if( !resolve_linked_vehicle_for_process(
+            item_self, here, carrier, pos, last_t_abs_pos_is_oob, is_eoc_relocation, t_veh ) ) {
+        return false;
     }
 
     // We should skip processing if the last saved target point is out of bounds, since vehicles give innacurate absolute coordinates when out of bounds.

@@ -1,4 +1,5 @@
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 
@@ -558,6 +559,7 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
     if( veh_self.is_autodriving ) {
         ccb::domains::vehicles::autopilot::stop_autodriving( veh_self,  false );
     }
+    ccb::domains::vehicles::sleep::wake_vehicle( here, veh_self, true );
     ccb::domains::maps::memory_cache_dec_set_dirty( here,  vppos, true );
     if( vp.is_broken() ) {
         return ccb::domains::vehicles::collision::break_off( veh_self,  here, vp, dmg );
@@ -582,6 +584,7 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
     }
     int overkill_dmg = dmg - vp.hp();
     if( veh_self.mod_hp( vp, -dmg ) ) {
+        veh_self.enchantment_cache_dirty = true;
         if( veh_self.is_flyable() && !veh_self.rotors.empty() && !vpi.has_flag( VPFLAG_SIMPLE_PART ) ) {
             // If we break a part, we can no longer fly the vehicle.
             ccb::domains::vehicles::kinematics::set_flyable( veh_self,  false );

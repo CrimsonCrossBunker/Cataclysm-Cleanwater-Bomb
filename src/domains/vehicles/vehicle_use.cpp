@@ -1,5 +1,6 @@
 #include "domains/vehicles/vehicle_turret_control.h"
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_harness.h"
 #include "domains/vehicles/vehicle_electronics.h"
 #include "domains/vehicles/vehicle_appliance.h"
@@ -388,6 +389,31 @@ bool ccb::domains::vehicles::fuel::auto_select_fuel( vehicle &veh_self,  map &he
         }
     }
     return false; // not a single fuel type left for this engine
+}
+
+bool vehicle::start_engine( map &here, vehicle_part &vp, bool turn_on )
+{
+    if( vp.enabled == turn_on ) {
+        return false;
+    }
+    bool res = false;
+    if( turn_on ) {
+        vp.enabled = true;
+        // prevent starting of the faulty engines
+        if( !start_engine( here, vp ) ) {
+            vp.enabled = false;
+        } else {
+            res = true;
+        }
+    } else {
+        vp.enabled = false;
+        res = true;
+    }
+    if( res ) {
+        enchantment_cache_dirty = true;
+        ccb::domains::vehicles::sleep::wake_vehicle( here, *this );
+    }
+    return res;
 }
 
 bool vehicle::start_engine( map &here, vehicle_part &vp )

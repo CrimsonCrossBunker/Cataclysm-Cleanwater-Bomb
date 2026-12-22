@@ -576,10 +576,6 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
 
     constexpr float light_transparency_solid = LIGHT_TRANSPARENCY_SOLID;
     constexpr int map_dimensions = MAPSIZE_X * MAPSIZE_Y;
-    if( !cumulative ) {
-        std::uninitialized_fill_n(
-            &camera_cache[0][0], map_dimensions, light_transparency_solid );
-    }
 
     // Cache the caches (pointers to them)
     array_of_grids_of<const float> transparency_caches;
@@ -594,15 +590,25 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
         floor_caches[layer] = &cur_cache.floor_cache;
         if( capture_floor_blocked ) {
             floor_blocked_caches[layer] = &cur_cache.floor_blocked_seen_cache;
-            if( !cumulative ) {
+            if( !cumulative && !cur_cache.floor_blocked_seen_empty ) {
                 std::uninitialized_fill_n(
                     &cur_cache.floor_blocked_seen_cache[0][0], map_dimensions,
                     light_transparency_solid );
+                cur_cache.floor_blocked_seen_empty = true;
             }
         }
         if( !cumulative ) {
-            std::uninitialized_fill_n(
-                &( *seen_caches[layer] )[0][0], map_dimensions, light_transparency_solid );
+            bool &empty_flag = camera ? cur_cache.camera_cache_empty : cur_cache.seen_cache_empty;
+            if( !empty_flag ) {
+                std::uninitialized_fill_n(
+                    &( *seen_caches[layer] )[0][0], map_dimensions, light_transparency_solid );
+                empty_flag = true;
+            }
+            if( !camera && !cur_cache.camera_cache_empty ) {
+                std::uninitialized_fill_n(
+                    &cur_cache.camera_cache[0][0], map_dimensions, light_transparency_solid );
+                cur_cache.camera_cache_empty = true;
+            }
         }
         cur_cache.seen_cache_dirty = false;
         if( origin.z() == z && cur_cache.no_floor_gaps ) {
@@ -611,12 +617,34 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
     }
     if( origin.z() == target_z ) {
         ( *seen_caches[ map_self.layer_for_z( target_z ) ] )[origin.x()][origin.y()] = VISIBILITY_FULL;
+        if( camera ) {
+            map_cache.camera_cache_empty = false;
+        } else {
+            map_cache.seen_cache_empty = false;
+        }
     }
 
     const tripoint_bub_ms window_origin( origin.xy(), origin.z() - map_self.z_origin() );
     cast_vision_to_seen_caches( map_self, seen_caches, transparency_caches, floor_caches,
                                 window_origin, penalty, directions_to_cast,
                                 capture_floor_blocked ? &floor_blocked_caches : nullptr );
+    const int min_cast_z = directions_to_cast == vertical_direction::UP
+                           ? std::max( origin.z(), map_self.min_z() )
+                           : map_self.min_z();
+    const int max_cast_z = directions_to_cast == vertical_direction::DOWN
+                           ? std::min( origin.z(), map_self.max_z() )
+                           : map_self.max_z();
+    for( int z = min_cast_z; z <= max_cast_z; z++ ) {
+        level_cache &zc = map_self.get_cache( z );
+        if( camera ) {
+            zc.camera_cache_empty = false;
+        } else {
+            zc.seen_cache_empty = false;
+            if( capture_floor_blocked ) {
+                zc.floor_blocked_seen_empty = false;
+            }
+        }
+    }
     if( cumulative || directions_to_cast != vertical_direction::UP ) {
         ccb::domains::maps::seen_cache_process_ledges( map_self, seen_caches, floor_caches,
                 std::nullopt );
@@ -624,6 +652,10 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
     // set here too: the early return inside mirror pass skips the final set
     map_self.cache_state().seen_cache_generation = next_cache_generation();
 
+    if( map_self.veh_at( origin ) ) {
+        map_cache.seen_cache_empty = false;
+        map_cache.camera_cache_empty = false;
+    }
     apply_vehicle_mirrors_to_seen_cache( map_self, origin, extension_range, penalty,
                                          out_cache, camera_cache, transparency_cache );
 }

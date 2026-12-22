@@ -138,14 +138,31 @@ void zone_manager::unfreeze_personal_shift()
     personal_shift_frozen = false;
 }
 
+void zone_manager::cache_vzones_if_dirty( map *pmap )
+{
+    map *const here = pmap == nullptr ? ccb::internal::clzones_split::zone_map( *this ) : pmap;
+    if( here == nullptr ) {
+        return;
+    }
+    if( !vzones_dirty_ && cached_vzones_abs_sub_ == here->get_abs_sub() &&
+        !ccb::domains::maps::check_vehicle_zones( *here, here->get_abs_sub().z() ) ) {
+        return;
+    }
+    cache_vzones( here );
+}
+
 void zone_manager::cache_vzones( map *pmap )
 {
     invalidate_zone_queries();
     vzone_cache.clear();
     map *const here = pmap == nullptr ? ccb::internal::clzones_split::zone_map( *this ) : pmap;
     if( here == nullptr ) {
+        vzones_dirty_ = true;
+        cached_vzones_abs_sub_ = tripoint_abs_sm::invalid;
         return;
     }
+    vzones_dirty_ = false;
+    cached_vzones_abs_sub_ = here->get_abs_sub();
     auto vzones = ccb::domains::maps::get_vehicle_zones( *here, here->get_abs_sub().z() );
     for( zone_data *elem : vzones ) {
         if( !elem->get_enabled() ) {

@@ -49,6 +49,9 @@ void load_map_memory( Character &who )
 void clear_map_memory( Character &who )
 {
     player_session( who ).player_map_memory->clear();
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        ccb::domains::maps::invalidate_map_memory_cache( who.world()->current_map() );
+    }
 }
 
 void use_guest_map_memory( Character &who, const cata_path &directory )

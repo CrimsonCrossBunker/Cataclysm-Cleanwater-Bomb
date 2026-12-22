@@ -338,6 +338,11 @@ struct MapCacheState {
     uint64_t pathfinding_cache_revision_ = 0;
     // Incremented whenever a z-level lightmap is dirtied or rebuilt.
     uint64_t lightmap_revision_ = 0;
+    // Incremented whenever cached terrain/decoration map memory is invalidated or shifted.
+    mutable uint64_t memory_dirty_revision_ = 1; // NOLINT(cata-serialize)
+    void bump_memory_dirty_revision() const noexcept {
+        ++memory_dirty_revision_;
+    }
     // Owner-thread capture/merge; workers never retain map/cache references.
     std::unique_ptr<vision_preparation::frame> vision_preparation_;
     double vision_horizontal_cost_ms_ = 0.0;
@@ -349,10 +354,45 @@ struct MapCacheState {
     mutable lru_cache_t skew_vision_cache;
     mutable lru_cache_t skew_vision_wo_fields_cache;
 
+    struct VehicleOverlayCacheEntry {
+        const vehicle *veh = nullptr;
+        std::uint64_t revision = 0;
+        std::uint8_t min_smx = 0;
+        std::uint8_t max_smx = 0;
+        std::uint8_t min_smy = 0;
+        std::uint8_t max_smy = 0;
+        bool spans_above = false;
+        bool operator==( const VehicleOverlayCacheEntry &rhs ) const noexcept {
+            return veh == rhs.veh && revision == rhs.revision;
+        }
+    };
+
+    struct MemoryUpdateKey {
+        int observer_id = -1;
+        tripoint_abs_ms abs_pos;
+        uint64_t seen_gen = 0;
+        uint64_t vis_gen = 0;
+        uint64_t memory_dirty_rev = 0;
+        int lowest_vis_z = 0;
+        int highest_mem_z = 0;
+        bool draw_tiles = false;
+        bool cross_level_memory = false;
+        bool valid = false;
+        bool operator==( const MemoryUpdateKey &rhs ) const noexcept {
+            return valid && rhs.valid && observer_id == rhs.observer_id &&
+                   abs_pos == rhs.abs_pos && seen_gen == rhs.seen_gen &&
+                   vis_gen == rhs.vis_gen && memory_dirty_rev == rhs.memory_dirty_rev &&
+                   lowest_vis_z == rhs.lowest_vis_z && highest_mem_z == rhs.highest_mem_z &&
+                   draw_tiles == rhs.draw_tiles &&
+                   cross_level_memory == rhs.cross_level_memory;
+        }
+    };
+
     // The observer belongs to this map's seen cache, not to the process.
     std::optional<std::pair<tripoint_abs_ms, int>> previous_visibility_observer;
-    std::vector<std::pair<const vehicle *, std::uint64_t>>
-            vehicle_overlay_versions_; // NOLINT(cata-serialize)
+    std::array<std::vector<VehicleOverlayCacheEntry>, OVERMAP_LAYERS>
+            vehicle_overlay_versions_by_z_; // NOLINT(cata-serialize)
+    MemoryUpdateKey last_memory_update_key_; // NOLINT(cata-serialize)
     std::optional<map_viewpoint> viewpoint_;
 
     struct char_light_state {
@@ -376,6 +416,10 @@ struct MapCacheState {
     // Caches the highest zlevel above which all zlevels are uniform.
     // !value || value->first != map::abs_sub means cache is invalid.
     std::optional<std::pair<tripoint_abs_sm, int>> max_populated_zlev;
+
+    int last_veh_substep_attempts = 0; // NOLINT(cata-serialize)
+    int last_veh_substep_paces = 0; // NOLINT(cata-serialize)
+    bool appliance_power_dirty = true; // NOLINT(cata-serialize)
 
     bool mapgen_in_progress = false;
     // This is set for maps loaded in bounds of the main map.

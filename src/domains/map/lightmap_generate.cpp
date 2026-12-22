@@ -305,11 +305,12 @@ void apply_monster_and_mp_lights( map &map_self )
     }
 }
 
-void apply_vehicle_light_sources( map &map_self )
+void apply_vehicle_light_sources( map &map_self, const int zlev )
 {
-    VehicleList vehs = map_self.get_vehicles();
-    for( wrapped_vehicle &vv : vehs ) {
-        vehicle *v = vv.v;
+    for( vehicle *const v : map_self.access_cache( zlev ).vehicle_list ) {
+        if( v == nullptr ) {
+            continue;
+        }
         auto lights = ccb::domains::vehicles::power_grid::lights( *( v ) );
         float veh_luminance = 0.0f;
         float iteration = 1.0f;
@@ -538,7 +539,7 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
     collect_submap_light_sources( map_self, map_cache, zlev, natural_light, ddc, lm_override );
     probe.mark( probe.submap_ms );
     apply_monster_and_mp_lights( map_self );
-    apply_vehicle_light_sources( map_self );
+    apply_vehicle_light_sources( map_self, zlev );
     probe.mark( probe.actors_veh_ms );
 
     const tripoint_bub_ms cache_start( 0, 0, zlev );

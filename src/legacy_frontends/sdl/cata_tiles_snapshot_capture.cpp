@@ -47,6 +47,7 @@
 #include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
+#include "legacy_frontends/sdl/render_world_snapshot_tiles.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/sdl/smooth_camera.h"
 
@@ -567,6 +568,8 @@ void cata_tiles::rebuild_draw_cache_grid( map &here, avatar &you, const sim_view
     const tripoint_bub_ms you_pos = ccb::domains::maps::observer_position( here, you );
     capture_upper_wall_points( here, proj, cache, center, width, height, you_pos.xy().raw(),
                                min_visible, max_visible, top_any_tile_range );
+    ccb::legacy_frontends::sdl_snapshot::compute_view_snapshot_populated_z_mask(
+        draw_points_cache_, draw_min_z, center.z(), min_row, max_row );
     cache_rebuild.complete();
 }
 

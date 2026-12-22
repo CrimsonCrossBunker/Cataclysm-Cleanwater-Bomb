@@ -33,6 +33,7 @@ bool memory_cache_ter_is_dirty( const map &map_self, const tripoint_bub_ms &p );
 void memory_cache_dec_set_dirty( const map &map_self, const tripoint_bub_ms &p, bool value );
 void memory_cache_ter_set_dirty( const map &map_self, const tripoint_bub_ms &p, bool value );
 void memory_clear_vehicle_points( const map &map_self, const vehicle &veh );
+void invalidate_map_memory_cache( map &map_self );
 void update_map_memory( map &map_self, Character &you );
 bool has_potential_los( const map &map_self, const tripoint_bub_ms &from, const tripoint_bub_ms &to );
 apparent_light_info apparent_light_helper( const map &here, const level_cache &map_cache, const tripoint_bub_ms &p, bool include_wall_surfaces = false );

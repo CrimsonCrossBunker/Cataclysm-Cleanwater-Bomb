@@ -10,6 +10,8 @@
 #include "domains/systems/rng.h"
 #include "domains/character/character.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_sleep.h"
+#include "domains/map/clzones.h"
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
 
@@ -85,47 +87,20 @@ vehicle *ccb::domains::maps::restore_vehicle_snapshot( map &map_self,  std::uniq
     destination->ensure_nonuniform();
     destination->vehicles.push_back( std::move( replica ) );
     ccb::domains::maps::invalidate_max_populated_zlev( map_self,  pos.z() );
-    map_self.get_cache( pos.z() ).vehicle_list.insert( restored );
+    ccb::internal::map_split::add_vehicle_to_list( map_self.get_cache( pos.z() ), restored );
     ccb::domains::maps::add_vehicle_to_cache( map_self,  restored );
     ccb::domains::maps::on_vehicle_moved( map_self,  pos.z() );
+    ccb::domains::vehicles::sleep::wake_world_appliances_and_power( map_self.world() );
     return restored;
 }
 
 
-void ccb::domains::maps::rebuild_vehicle_level_caches( map &map_self )
-{
-    ccb::domains::maps::clear_vehicle_level_caches( map_self );
-
-    for( int gridz = map_self.min_z(); gridz <= map_self.max_z(); gridz++ ) {
-        // Cache all vehicles
-        level_cache *ch = map_self.get_cache_lazy( gridz );
-
-        if( ch ) {
-            for( vehicle * const &elem : ch->vehicle_list ) {
-                ccb::domains::maps::cache_vehicle_parts( map_self,  *elem );
-            }
-        }
-    }
-}
-
-
-void ccb::domains::maps::add_vehicle_to_cache( map &map_self,  vehicle *veh )
-{
-    if( veh == nullptr ) {
-        debugmsg( "Tried to add null vehicle to cache" );
-        return;
-    }
-    ccb::domains::maps::cache_vehicle_parts( map_self,  *veh );
-    ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  *veh, veh->sm_pos, nullptr );
-}
-
-
-void ccb::domains::maps::cache_vehicle_parts( map &map_self,  vehicle &veh )
+static void cache_vehicle_parts_impl( map &map_self, vehicle &veh,
+                                      std::set<int> *occupied_levels_out )
 {
     erase_cached_vehicle_ladders( map_self.cached_veh_ladders, &veh );
     veh.rebuild_world_tile_parts();
 
-    std::set<int> occupied_levels;
     std::set<tripoint_bub_ms> cached_tiles;
     // Get parts
     for( const vpart_reference &vpr : veh.get_all_parts_with_fakes() ) {
@@ -136,7 +111,9 @@ void ccb::domains::maps::cache_vehicle_parts( map &map_self,  vehicle &veh )
         if( !map_self.inbounds_z( p.z() ) ) {
             continue;
         }
-        occupied_levels.insert( p.z() );
+        if( occupied_levels_out != nullptr ) {
+            occupied_levels_out->insert( p.z() );
+        }
         if( cached_tiles.insert( p ).second ) {
             level_cache &ch = map_self.get_cache( p.z() );
             int rep_idx = static_cast<int>( vpr.part_index() );
@@ -167,8 +144,49 @@ void ccb::domains::maps::cache_vehicle_parts( map &map_self,  vehicle &veh )
             }
         }
     }
-    for( int level : occupied_levels ) {
-        ccb::domains::maps::on_vehicle_moved( map_self,  level );
+}
+
+void ccb::domains::maps::rebuild_vehicle_level_caches( map &map_self, const bool notify_moved )
+{
+    ccb::domains::maps::clear_vehicle_level_caches( map_self );
+
+    std::set<int> occupied_levels;
+    std::set<int> *const levels_out = notify_moved ? &occupied_levels : nullptr;
+    for( int gridz = map_self.min_z(); gridz <= map_self.max_z(); gridz++ ) {
+        // Cache all vehicles
+        level_cache *ch = map_self.get_cache_lazy( gridz );
+
+        if( ch ) {
+            for( vehicle * const &elem : ch->vehicle_list ) {
+                cache_vehicle_parts_impl( map_self, *elem, levels_out );
+            }
+        }
+    }
+    for( const int level : occupied_levels ) {
+        ccb::domains::maps::on_vehicle_moved( map_self, level );
+    }
+}
+
+
+void ccb::domains::maps::add_vehicle_to_cache( map &map_self,  vehicle *veh )
+{
+    if( veh == nullptr ) {
+        debugmsg( "Tried to add null vehicle to cache" );
+        return;
+    }
+    ccb::domains::maps::cache_vehicle_parts( map_self,  *veh );
+    ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  *veh, veh->sm_pos, nullptr );
+    ccb::domains::vehicles::sleep::wake_vehicle( map_self, *veh );
+    ccb::domains::vehicles::sleep::wake_world_appliances_and_power( map_self.world() );
+}
+
+
+void ccb::domains::maps::cache_vehicle_parts( map &map_self,  vehicle &veh )
+{
+    std::set<int> occupied_levels;
+    cache_vehicle_parts_impl( map_self, veh, &occupied_levels );
+    for( const int level : occupied_levels ) {
+        ccb::domains::maps::on_vehicle_moved( map_self, level );
     }
 }
 
@@ -206,13 +224,20 @@ void ccb::domains::maps::clear_vehicle_level_caches( map &map_self  )
 void ccb::domains::maps::remove_vehicle_from_cache( map &map_self,  vehicle *veh, int zmin, int zmax )
 {
     erase_cached_vehicle_ladders( map_self.cached_veh_ladders, veh );
+    bool had_zone = veh != nullptr && !veh->loot_zones.empty();
     for( int gridz = zmin; gridz <= zmax; gridz++ ) {
         level_cache *const ch = map_self.get_cache_lazy( gridz );
         if( ch != nullptr ) {
             ch->vehicle_list.erase( veh );
-            ch->zone_vehicles.erase( veh );
+            ch->active_vehicle_list.erase( veh );
+            ch->weather_gen_vehicles.erase( veh );
+            had_zone = had_zone || ch->zone_vehicles.erase( veh ) != 0;
         }
         map_self.dirty_vehicle_list.erase( veh );
+    }
+    ccb::domains::vehicles::sleep::wake_world_appliances_and_power( map_self.world() );
+    if( had_zone && map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+        map_self.world()->zones()->mark_vzones_dirty();
     }
 }
 
@@ -245,9 +270,16 @@ void ccb::domains::maps::clear_vehicle_list( map &map_self,  const int zlev )
 {
     auto *ch = map_self.get_cache_lazy( zlev );
     if( ch ) {
+        const bool had_zone = !ch->zone_vehicles.empty();
         ch->vehicle_list.clear();
+        ch->active_vehicle_list.clear();
+        ch->weather_gen_vehicles.clear();
         ch->zone_vehicles.clear();
+        if( had_zone && map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+            map_self.world()->zones()->mark_vzones_dirty();
+        }
     }
+    ccb::domains::vehicles::sleep::wake_world_appliances_and_power( map_self.world() );
 }
 
 
@@ -257,6 +289,9 @@ void ccb::domains::maps::update_vehicle_list( map &map_self,  const submap *cons
     level_cache &ch = map_self.get_cache( zlev );
     for( const auto &elem : to->vehicles ) {
         ccb::internal::map_split::add_vehicle_to_list( ch, elem.get() );
+    }
+    if( !to->vehicles.empty() ) {
+        ccb::domains::vehicles::sleep::wake_world_appliances_and_power( map_self.world() );
     }
 }
 
@@ -367,10 +402,16 @@ std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  veh
                 }
             }
             ch.vehicle_list.erase( veh );
-            ch.zone_vehicles.erase( veh );
+            ch.active_vehicle_list.erase( veh );
+            ch.weather_gen_vehicles.erase( veh );
+            const bool had_zone = ch.zone_vehicles.erase( veh ) != 0 || !veh->loot_zones.empty();
             std::unique_ptr<vehicle> result = std::move( current_submap->vehicles[i] );
             current_submap->vehicles.erase( current_submap->vehicles.begin() + i );
             ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  *veh, veh->sm_pos, current_submap );
+            ccb::domains::vehicles::sleep::wake_world_appliances_and_power( map_self.world() );
+            if( had_zone && map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+                map_self.world()->zones()->mark_vzones_dirty();
+            }
             if( veh->tracking_on ) {
                 overmapbuffer *const omb = ( veh->world() != nullptr && veh->world()->overmaps() != nullptr ) ?
                                            veh->world()->overmaps() :
@@ -714,69 +755,4 @@ bool ccb::domains::maps::displace_water( map &map_self,  const tripoint_bub_ms &
         }
     }
     return false;
-}
-
-namespace
-{
-
-void resolve_appliance_vehicle_grid( map &map_self, vehicle *veh,
-                                     std::unordered_set<vehicle *> &resolved )
-{
-    bool has_power_disabled = false;
-    for( const vpart_reference &vp : veh->get_all_parts() ) {
-        if( vp.part().power_disabled ) {
-            has_power_disabled = true;
-            break;
-        }
-    }
-    if( !has_power_disabled ) {
-        return;
-    }
-    std::map<vehicle *, float> grid =
-        ccb::domains::vehicles::power_grid::search_connected_vehicles( *veh, map_self );
-    int total_charge = 0;
-    for( const auto &[grid_veh, loss] : grid ) {
-        total_charge += ccb::domains::vehicles::power_grid::battery_power_level( *grid_veh ).first;
-    }
-    if( total_charge > 0 ) {
-        for( const auto &[grid_veh, loss] : grid ) {
-            if( !grid_veh->is_appliance() ) {
-                continue;
-            }
-            for( const vpart_reference &vp : grid_veh->get_all_parts() ) {
-                vehicle_part &pt = vp.part();
-                if( !pt.power_disabled ) {
-                    continue;
-                }
-                if( !pt.is_unavailable() && !pt.enabled ) {
-                    pt.enabled = true;
-                }
-                pt.power_disabled = false;
-            }
-        }
-    }
-    for( const auto &[grid_veh, loss] : grid ) {
-        resolved.insert( grid_veh );
-    }
-}
-
-} // namespace
-
-void ccb::domains::maps::resolve_appliance_grid_power( map &map_self,
-        std::unordered_set<vehicle *> &resolved )
-{
-    const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
-    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
-
-    for( int zlev = minz; zlev <= maxz; ++zlev ) {
-        const level_cache *cache = map_self.get_cache_lazy( zlev );
-        if( !cache ) {
-            continue;
-        }
-        for( vehicle *veh : cache->vehicle_list ) {
-            if( veh->is_appliance() && !resolved.count( veh ) ) {
-                resolve_appliance_vehicle_grid( map_self, veh, resolved );
-            }
-        }
-    }
 }

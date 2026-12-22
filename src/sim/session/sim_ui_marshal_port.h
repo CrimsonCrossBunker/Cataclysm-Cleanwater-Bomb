@@ -70,6 +70,9 @@ class ISimUiMarshaler
         virtual bool wait_for_gameplay_input_from_sim(
             QueuedGameplayInput &out, std::chrono::milliseconds timeout ) = 0;
         virtual bool gameplay_input_queue_empty() const noexcept = 0;
+        virtual bool has_queued_hot_gameplay_input() const noexcept {
+            return false;
+        }
 };
 
 ISimUiMarshaler *current_sim_ui_marshaler() noexcept;
@@ -95,6 +98,7 @@ bool try_pop_gameplay_input_from_sim( QueuedGameplayInput &out ) noexcept;
 bool wait_for_gameplay_input_from_sim(
     QueuedGameplayInput &out, std::chrono::milliseconds timeout );
 bool gameplay_input_queue_empty() noexcept;
+bool has_queued_hot_gameplay_input() noexcept;
 
 template<typename Fn>
 auto marshal_to_ui_if_on_sim( Fn &&fn ) -> decltype( fn() )

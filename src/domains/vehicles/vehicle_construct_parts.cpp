@@ -15,6 +15,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/vehicle_remove_part_handler.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_uid.h"
 #include <algorithm>
 #include <array>
@@ -338,7 +339,9 @@ int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &her
     const int vp_installed_index = veh_self.parts.size() - 1;
     veh_self.refresh( );
     veh_self.coeff_air_changed = true;
+    veh_self.enchantment_cache_dirty = true;
     veh_self.recalculate_enchantment_cache();
+    ccb::domains::vehicles::sleep::wake_vehicle( here, veh_self, true );
     return vp_installed_index;
 }
 
@@ -475,6 +478,8 @@ bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_
     drop_removed_part_items( veh_self, vp, part_loc, handler );
     veh_self.refresh( false );
     veh_self.coeff_air_changed = true;
+    veh_self.enchantment_cache_dirty = true;
+    ccb::domains::vehicles::sleep::wake_vehicle( handler.get_map_ref(), veh_self, true );
     return ccb::domains::vehicles::topology::shift_if_needed( veh_self, handler.get_map_ref() );
 }
 
@@ -516,7 +521,9 @@ void ccb::domains::vehicles::topology::part_removal_cleanup( vehicle &veh_self, 
             here.destroy_vehicle( (&veh_self) );
             return;
         } else {
+            veh_self.enchantment_cache_dirty = true;
             ccb::domains::maps::add_vehicle_to_cache( here,  (&veh_self) );
+            ccb::domains::vehicles::sleep::wake_vehicle( here, veh_self, true );
         }
     }
     ccb::domains::vehicles::topology::shift_if_needed( veh_self,  here );

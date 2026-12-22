@@ -370,7 +370,13 @@ void ccb::domains::vehicles::kinematics::gain_moves( vehicle &veh_self,  map &he
 {
     const safe_reference < vehicle > lifetime = veh_self.get_safe_reference();
     veh_self.fuel_used_last_turn.clear();
-    ccb::domains::vehicles::kinematics::check_falling_or_floating( veh_self );
+    if( veh_self.is_moving() || veh_self.is_falling || veh_self.is_flying ||
+        veh_self.in_water || veh_self.in_deep_water || veh_self.support_check_dirty ) {
+        ccb::domains::vehicles::kinematics::check_falling_or_floating( veh_self );
+        if( !veh_self.is_falling && !veh_self.is_moving() ) {
+            veh_self.support_check_dirty = false;
+        }
+    }
     const bool pl_control = vehicle_operator( veh_self, here ) || veh_self.tags.count( "IN_CONTROL_OVERRIDE" );
     if( veh_self.is_moving() || veh_self.is_falling ) {
         if( !veh_self.loose_parts.empty() ) {
@@ -391,7 +397,7 @@ void ccb::domains::vehicles::kinematics::gain_moves( vehicle &veh_self,  map &he
         }
         veh_self.is_on_ramp = false;
     } else {
-        veh_self.of_turn = .001;
+        veh_self.of_turn = veh_self.summon_time_limit.has_value() ? 0.001f : 0.0f;
     }
     veh_self.of_turn_carry = 0;
     // Cruise control follows the actual seated or remote operator.
@@ -402,16 +408,13 @@ void ccb::domains::vehicles::kinematics::gain_moves( vehicle &veh_self,  map &he
         // whether it's flying or not is checked inside thrust function
         ccb::domains::vehicles::kinematics::thrust( veh_self,  here, 0 );
     }
+    if( veh_self.of_turn <= 0.0f &&
+        ( veh_self.is_moving() || veh_self.is_falling || veh_self.is_flying ) ) {
+        veh_self.of_turn = 0.001f;
+    }
 
     if( !lifetime ) {
         return;
-    }
-
-    // Force off-map connected vehicles to load by visiting them every time we gain moves.
-    // This is expensive so we allow a slightly stale result
-    if( calendar::once_every( veh_self.world(), 5_turns ) ) {
-        std::unordered_set < vehicle * > vehs;
-        ccb::domains::vehicles::power_grid::get_connected_vehicles( veh_self,  here, vehs );
     }
 
     if( veh_self.check_environmental_effects ) {

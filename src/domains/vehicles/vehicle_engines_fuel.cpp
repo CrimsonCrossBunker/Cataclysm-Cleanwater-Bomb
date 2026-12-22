@@ -715,27 +715,6 @@ void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, 
     }
 }
 
-bool vehicle::start_engine( map &here, vehicle_part &vp, bool turn_on )
-{
-    if( vp.enabled == turn_on ) {
-        return false;
-    }
-    bool res = false;
-    if( turn_on ) {
-        vp.enabled = true;
-        // prevent starting of the faulty engines
-        if( !start_engine( here, vp ) ) {
-            vp.enabled = false;
-        } else {
-            res = true;
-        }
-    } else {
-        vp.enabled = false;
-        res = true;
-    }
-    return res;
-}
-
 bool ccb::domains::vehicles::power_grid::has_available_electric_engine( vehicle &veh_self )
 {
     for( const int p : veh_self.engines ) {

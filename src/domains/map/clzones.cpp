@@ -146,6 +146,8 @@ void zone_manager::clear()
     // Do not clear types since it is needed for the next games.
     area_cache.clear();
     vzone_cache.clear();
+    vzones_dirty_ = true;
+    cached_vzones_abs_sub_ = tripoint_abs_sm::invalid;
     filter_cache.clear();
 }
 

@@ -3,6 +3,7 @@
 #define CATA_SRC_VIEW_SNAPSHOT_H
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -522,6 +523,19 @@ struct view_snapshot {
 
     // Per-tile draw-point array: levels[z + OVERMAP_DEPTH][row] vector.
     draw_points_cache_t tiles;
+
+    // Summary of populated z-levels within the viewport for fast snapshot/render pruning.
+    bool has_populated_z_mask = false;
+    int populated_min_z = 0;
+    std::bitset<OVERMAP_LAYERS> populated_z_mask{};
+
+    bool is_z_populated( const int z ) const noexcept {
+        if( !has_populated_z_mask ) {
+            return true;
+        }
+        const int idx = z + OVERMAP_DEPTH;
+        return idx >= 0 && idx < OVERMAP_LAYERS && populated_z_mask.test( idx );
+    }
 
     // Monotonic generation counter. Incremented once per snapshot rebuild
     // (dirty gate), not per render frame. This is a view-local cache version,

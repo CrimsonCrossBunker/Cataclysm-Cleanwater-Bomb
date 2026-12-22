@@ -341,6 +341,7 @@ shared_ptr_fast<ui_adaptor> game::create_or_get_main_ui_adaptor()
 void game::invalidate_main_ui_adaptor() const
 {
     viewport_only_redraw_pending_ = false;
+    bump_render_state_revision();
     shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
     if( ui ) {
         ui->invalidate_ui();
@@ -349,6 +350,7 @@ void game::invalidate_main_ui_adaptor() const
 
 void game::invalidate_main_ui_viewport_only() const
 {
+    bump_render_state_revision();
     shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
     if( ui && !ui->is_invalidated() ) {
         viewport_only_redraw_pending_ = true;
@@ -358,6 +360,7 @@ void game::invalidate_main_ui_viewport_only() const
 
 void game::mark_main_ui_adaptor_resize() const
 {
+    bump_render_state_revision();
     shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
     if( ui ) {
         ui->mark_resize();

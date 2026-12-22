@@ -21,6 +21,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 
 static const itype_id itype_wall_wiring( "wall_wiring" );
@@ -119,5 +120,7 @@ bool place_appliance( map &here, const tripoint_bub_ms &p, const vpart_id &vpart
         }
     }
     veh->set_owner( owner );
+    here.cache_state().appliance_power_dirty = true;
+    ccb::domains::vehicles::sleep::wake_vehicle_grid( here, *veh, true );
     return true;
 }

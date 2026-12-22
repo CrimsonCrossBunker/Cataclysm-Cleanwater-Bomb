@@ -217,6 +217,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_price.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_remove_part_handler.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_selector.h" />
+    <ClInclude Include="..\src\domains\vehicles\vehicle_sleep.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_subtile.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_tool_use.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_toolstation.h" />
@@ -446,6 +447,7 @@
     <ClInclude Include="..\src\legacy_frontends\sdl\render_backend.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\render_command_order.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\render_world_snapshot.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\render_world_snapshot_tiles.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\screen_shake.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\sdl_allocator.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\sdl_font.h" />
@@ -756,6 +758,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_security_locks.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_selector.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_shell_armor.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_sleep.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_splitting.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_collision.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_geom.cpp" />
@@ -959,6 +962,7 @@
     <ClCompile Include="..\src\legacy_frontends\legacy_game_app.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_game_delegates.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_game_turn_ui.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\legacy_turn_render_step.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_world_globals.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_world_globals_calendar.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_world_globals_items.cpp" />
@@ -1196,6 +1200,7 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\pixel_minimap_geometry.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\pixel_minimap_projectors.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\render_world_snapshot.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\render_world_snapshot_tiles.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\screen_shake.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_font.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_font_prewarm.cpp" />

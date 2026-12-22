@@ -78,7 +78,8 @@ is_looking( world_runtime_ptr->sim_world()->is_looking ),
             zones_manager_open( world_runtime_ptr->sim_world()->zones_manager_open ),
             destination_preview( world_runtime_ptr->sim_world()->destination_preview ),
             last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
-frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
+            mid_step_render_state_( nullptr, &delete_game_mid_step_render_state ),
+            frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
 {
     ccb::sim::WorldRuntime *const rt = world_runtime_ptr.get();
     if( rt->options() != nullptr ) {

@@ -563,12 +563,17 @@ void ccb::domains::vehicles::kinematics::turn( vehicle &veh_self,  units::angle 
 
 void vehicle::stop( map &here )
 {
+    const bool was_moving = velocity != 0 || skidding || turning_arc.has_value() ||
+                            move.dir() != face.dir();
     turning_arc.reset();
     velocity = 0;
     skidding = false;
     move = face;
     last_turn = 0_degrees;
     of_turn_carry = 0;
+    if( !was_moving ) {
+        return;
+    }
     for( const tripoint_abs_ms &p : get_points() ) {
         if( here.inbounds( p ) ) {
             ccb::domains::maps::memory_cache_dec_set_dirty( here,  here.get_bub( p ), true );

@@ -69,6 +69,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_sleep.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -388,6 +389,48 @@ void ccb::domains::vehicles::power_grid::update_alternator_load( vehicle &veh_se
     veh_self.alternator_load = std::abs( 1000 * alternators_power / engine_vpower );
 }
 
+static void disable_parts_on_battery_deficit(
+    vehicle &veh_self, map &here, const units::power engine_epower,
+    const Character *const player_character, const ccb::sim::WorldRuntime *const wr )
+{
+    here.cache_state().appliance_power_dirty = true;
+    veh_self.enchantment_cache_dirty = true;
+    // Scoops need a special case since they consume power during actual use
+    for( const vpart_reference &vp : veh_self.get_enabled_parts( "SCOOP" ) ) {
+        vp.part().enabled = false;
+        vp.part().power_disabled = true;
+    }
+    // Rechargers need special case since they consume power on demand
+    for( const vpart_reference &vp : veh_self.get_enabled_parts( "RECHARGE" ) ) {
+        vp.part().enabled = false;
+        vp.part().power_disabled = true;
+    }
+
+    for( const vpart_reference &vp : veh_self.get_enabled_parts( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
+        vehicle_part &pt = vp.part();
+        if( ccb::domains::vehicles::power_grid::part_epower( veh_self, pt ) < 0_W ) {
+            pt.enabled = false;
+            pt.power_disabled = true;
+        }
+    }
+
+    veh_self.is_alarm_on = false;
+    veh_self.camera_on = false;
+    if( veh_self.player_is_driving_this_veh( &here ) ||
+        ( player_character != nullptr && player_character->sees( here, veh_self.pos_bub( here ) ) ) ) {
+        ccb::sim::messages::push( wr, _( "The %s's battery dies!" ), veh_self.name );
+    }
+    if( engine_epower < 0_W ) {
+        // Not enough epower to run gas engine ignition system
+        veh_self.engine_on = false;
+        if( veh_self.player_is_driving_this_veh( &here ) ||
+            ( player_character != nullptr && player_character->sees( here, veh_self.pos_bub( here ) ) ) ) {
+            ccb::sim::messages::push( wr, _( "The %s's engine dies!" ), veh_self.name );
+        }
+    }
+    ccb::domains::vehicles::fuel::noise_and_smoke( veh_self, here, 0, 1_turns );
+}
+
 void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &here )
 {
     const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
@@ -473,40 +516,7 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
     }
 
     if( battery_deficit != 0 ) {
-        // Scoops need a special case since they consume power during actual use
-        for( const vpart_reference &vp : veh_self.get_enabled_parts( "SCOOP" ) ) {
-            vp.part().enabled = false;
-            vp.part().power_disabled = true;
-        }
-        // Rechargers need special case since they consume power on demand
-        for( const vpart_reference &vp : veh_self.get_enabled_parts( "RECHARGE" ) ) {
-            vp.part().enabled = false;
-            vp.part().power_disabled = true;
-        }
-
-        for( const vpart_reference &vp : veh_self.get_enabled_parts( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
-            vehicle_part &pt = vp.part();
-            if( ccb::domains::vehicles::power_grid::part_epower( veh_self, pt ) < 0_W ) {
-                pt.enabled = false;
-                pt.power_disabled = true;
-            }
-        }
-
-        veh_self.is_alarm_on = false;
-        veh_self.camera_on = false;
-        if( veh_self.player_is_driving_this_veh( &here ) ||
-            ( player_character != nullptr && player_character->sees( here, veh_self.pos_bub( here ) ) ) ) {
-            ccb::sim::messages::push( wr, _( "The %s's battery dies!" ), veh_self.name );
-        }
-        if( engine_epower < 0_W ) {
-            // Not enough epower to run gas engine ignition system
-            veh_self.engine_on = false;
-            if( veh_self.player_is_driving_this_veh( &here ) ||
-                ( player_character != nullptr && player_character->sees( here, veh_self.pos_bub( here ) ) ) ) {
-                ccb::sim::messages::push( wr, _( "The %s's engine dies!" ), veh_self.name );
-            }
-        }
-        ccb::domains::vehicles::fuel::noise_and_smoke( veh_self,  here, 0, 1_turns ); // refreshes this->vehicle_noise
+        disable_parts_on_battery_deficit( veh_self, here, engine_epower, player_character, wr );
     }
 }
 
@@ -605,6 +615,10 @@ int ccb::domains::vehicles::power_grid::charge_battery( vehicle &veh_self,  map 
     amount -= charged + lost_amount;
 
     distribute_charge_evenly( batteries, total_charge, total_capacity );
+    if( charged > 0 ) {
+        here.cache_state().appliance_power_dirty = true;
+        ccb::domains::vehicles::sleep::wake_vehicle_grid( here, veh_self );
+    }
 
     add_msg_debug( debugmode::DF_VEHICLE,
                    "batteries: %d, loss: %.3f, tried charging: %d kJ, actual charged: %d kJ, usable: %d kJ, lost: %d kJ, excess: %d kJ",
@@ -648,6 +662,10 @@ int ccb::domains::vehicles::power_grid::discharge_battery( vehicle &veh_self,  m
     amount -= discharged;
 
     distribute_charge_evenly( batteries, total_charge, total_capacity );
+    if( discharged > 0 ) {
+        here.cache_state().appliance_power_dirty = true;
+        ccb::domains::vehicles::sleep::wake_vehicle_grid( here, veh_self );
+    }
 
     add_msg_debug( debugmode::DF_VEHICLE,
                    "batteries: %d, loss: %.3f, tried discharging: %d kJ, actual discharged: %d kJ, usable: %d kJ, lost: %d kJ, missing: %d kJ",

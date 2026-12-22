@@ -63,6 +63,7 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
             ccb::sim::session::QueuedGameplayInput &out,
             std::chrono::milliseconds timeout ) override;
         bool gameplay_input_queue_empty() const noexcept override;
+        bool has_queued_hot_gameplay_input() const noexcept override;
 
         // UI-thread non-blocking operations (zero mutex locks on render path)
         bool has_pending_sync_ui_request() const noexcept;
@@ -90,6 +91,7 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
     private:
         void notify_ui_waiter_if_sleeping() noexcept;
         void notify_sim_input_waiter_if_sleeping() noexcept;
+        bool pop_gameplay_input_internal( ccb::sim::session::QueuedGameplayInput &out ) noexcept;
 
         std::thread::id sim_thread_id_{};
         std::atomic<bool> sim_thread_bound_{ false };
@@ -123,6 +125,12 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         std::atomic<bool> top_level_input_ready_{ false };
         std::atomic<bool> top_level_driving_mode_{ false };
         SpscEventRing<ccb::sim::session::QueuedGameplayInput, 64> gameplay_input_ring_;
+        std::atomic<std::int64_t> queued_hot_inputs_{ 0 };
+        std::atomic<std::uint64_t> mouse_move_epoch_{ 0 };
+        std::uint64_t last_mouse_move_epoch_ = 0;
+        bool has_last_mouse_move_ = false;
+        int last_mouse_move_x_ = 0;
+        int last_mouse_move_y_ = 0;
         std::atomic<bool> sim_input_wake_flag_{ false };
         std::atomic<bool> sim_input_sleeping_{ false };
         std::mutex sim_input_mtx_;

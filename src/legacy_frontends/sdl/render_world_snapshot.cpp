@@ -62,6 +62,7 @@
 #include "legacy_frontends/sdl/dynamic_tile_capture.h"
 #include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
+#include "legacy_frontends/sdl/render_world_snapshot_tiles.h"
 #include "legacy_frontends/sdl/tile_layer_capture.h"
 
 namespace
@@ -245,6 +246,23 @@ void capture_vehicles( render_world_snapshot_producer &producer, map &here,
     producer.prev_vehicle_exact.swap( next_vehicle_exact );
 }
 
+bool has_adjacent_subtile_vehicle( const map &here, const tripoint_bub_ms &cpos )
+{
+    if( !here.inbounds_z( cpos.z() ) || here.access_cache( cpos.z() ).vehicle_list.empty() ) {
+        return false;
+    }
+    for( const tripoint_bub_ms &nb : here.points_in_radius( cpos, 1 ) ) {
+        if( nb == cpos ) {
+            continue;
+        }
+        const optional_vpart_position nvp = here.veh_at( nb );
+        if( nvp && nvp->vehicle().is_subtile() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void capture_creatures_index( render_world_snapshot_producer &producer, const map &here,
                               const avatar &you, render_world_snapshot &snap )
 {
@@ -298,16 +316,7 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
         }
         if( !entry.near_subtile_vehicle ) {
             entry.subtile_sort_y = static_cast<float>( cpos.y() );
-            for( const tripoint_bub_ms &nb : here.points_in_radius( cpos, 1 ) ) {
-                if( nb == cpos ) {
-                    continue;
-                }
-                const optional_vpart_position nvp = here.veh_at( nb );
-                if( nvp && nvp->vehicle().is_subtile() ) {
-                    entry.near_subtile_vehicle = true;
-                    break;
-                }
-            }
+            entry.near_subtile_vehicle = has_adjacent_subtile_vehicle( here, cpos );
         }
         snap.creatures.emplace( cpos, std::move( entry ) );
     }
@@ -315,7 +324,8 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
 }
 
 void capture_light_layers( render_world_snapshot_producer &producer, const map &here,
-                           const avatar &you, const render_snapshot_capture_request &req,
+                           const avatar &you, const view_snapshot &draw_cache,
+                           const render_snapshot_capture_request &req,
                            render_world_snapshot &snap )
 {
     const int clamped_min_z = std::max( req.draw_min_z, -OVERMAP_DEPTH );
@@ -330,6 +340,13 @@ void capture_light_layers( render_world_snapshot_producer &producer, const map &
         const int layer = z + OVERMAP_DEPTH;
         render_light_z_slice &slice = snap.light_layers[layer];
         slice.z = z;
+        if( !draw_cache.is_z_populated( z ) ) {
+            slice.has_colored_lights = false;
+            slice.encoded = false;
+            slice.texels.reset();
+            slice.colored_cells.reset();
+            continue;
+        }
         const level_cache &zlev_cache = here.access_cache( z );
         slice.inputs = build_layer_inputs( here, you, z );
         slice.has_colored_lights = zlev_cache.has_colored_lights;
@@ -386,111 +403,6 @@ void capture_light_layers( render_world_snapshot_producer &producer, const map &
             }
         }
     }
-}
-
-void capture_above_shadow_for_tile( map &here, avatar &you, const tripoint_bub_ms &p,
-                                    const int observer_z, const int observer_z_range,
-                                    const creature_tracker &creatures,
-                                    render_world_snapshot &snap )
-{
-    tripoint_bub_ms scan_p( p + tripoint::above );
-    const Creature *pcritter = nullptr;
-    while( pcritter == nullptr && scan_p.z() <= here.max_z() &&
-           !ccb::domains::maps::dont_draw_lower_floor( here, scan_p ) &&
-           scan_p.z() - observer_z <= observer_z_range ) {
-        pcritter = creatures.creature_at( scan_p, true );
-        scan_p.z()++;
-    }
-    if( pcritter == nullptr ) {
-        return;
-    }
-    render_above_shadow entry;
-    entry.has_shadow = true;
-    if( scan_p.z() - 1 > observer_z && you.sees( here, *pcritter ) ) {
-        entry.disposition = capture_creature_disposition( here, you, *pcritter );
-    }
-    snap.above_shadows.emplace( p, std::move( entry ) );
-}
-
-void capture_tile_override_layers( map &here, const avatar &you, const tile_render_info &tri,
-                                   const tile_render_info::sprite &var,
-                                   const render_snapshot_capture_request &req,
-                                   const bool legacy_no_fog, const bool nv_active,
-                                   const bool has_vehicles_on_z,
-                                   render_world_snapshot &snap )
-{
-    const tripoint_bub_ms &pos = tri.view.pos;
-    const bool has_ter_ov = req.terrain_override != nullptr && !req.terrain_override->empty();
-    const bool has_furn_ov = req.furniture_override != nullptr && !req.furniture_override->empty();
-    const bool has_trap_ov = req.trap_override != nullptr && !req.trap_override->empty();
-    const bool has_graf_ov = req.graffiti_override != nullptr && !req.graffiti_override->empty();
-    const bool need_furn_ladder_check = has_vehicles_on_z && !var.invisible[0];
-
-    if( !has_ter_ov && !has_furn_ov && !has_trap_ov && !has_graf_ov && !need_furn_ladder_check ) {
-        return;
-    }
-    const auto neighborhood_has = [&]( const auto & m ) {
-        if( m.find( pos ) != m.end() ) {
-            return true;
-        }
-        for( const point &d : neighborhood ) {
-            if( m.find( pos + d ) != m.end() ) {
-                return true;
-            }
-        }
-        return false;
-    };
-
-    const bool ter_hit = has_ter_ov && neighborhood_has( *req.terrain_override );
-    bool furn_hit = has_furn_ov && neighborhood_has( *req.furniture_override );
-    if( !furn_hit && need_furn_ladder_check ) {
-        furn_hit = ccb::domains::maps::vehicle_ladder_furniture_at( here, pos ).has_value();
-        if( !furn_hit ) {
-            for( std::size_t i = 0; i < neighborhood.size(); ++i ) {
-                if( !var.invisible[i + 1] &&
-                    ccb::domains::maps::vehicle_ladder_furniture_at( here, pos + neighborhood[i] ).has_value() ) {
-                    furn_hit = true;
-                    break;
-                }
-            }
-        }
-    }
-    const bool trap_hit = has_trap_ov && neighborhood_has( *req.trap_override );
-    const bool graf_hit = has_graf_ov &&
-                          req.graffiti_override->find( pos ) != req.graffiti_override->end();
-    if( !ter_hit && !furn_hit && !trap_hit && !graf_hit ) {
-        return;
-    }
-
-    render_tile_override_views views;
-    const tile_layer_capture_input input{ pos, var.ll, var.invisible, var, nv_active, legacy_no_fog };
-    if( ter_hit ) {
-        static const std::map<tripoint_bub_ms, ter_id> empty_ter_ov;
-        views.terrain = capture_terrain_layer(
-                            here, you, input,
-                            req.terrain_override != nullptr ? *req.terrain_override : empty_ter_ov );
-    }
-    if( furn_hit ) {
-        static const std::map<tripoint_bub_ms, furn_id> empty_furn_ov;
-        views.furniture = capture_furniture_layer(
-                              here, you, input,
-                              req.furniture_override != nullptr ? *req.furniture_override : empty_furn_ov );
-    }
-    if( trap_hit ) {
-        static const std::map<tripoint_bub_ms, trap_id> empty_trap_ov;
-        views.trap = capture_trap_layer(
-                         here, you, input,
-                         req.trap_override != nullptr ? *req.trap_override : empty_trap_ov );
-    }
-    if( graf_hit && req.graffiti_override != nullptr ) {
-        const auto git = req.graffiti_override->find( pos );
-        if( git != req.graffiti_override->end() && git->second ) {
-            views.has_graffiti_override = true;
-            views.graffiti_text = ccb::domains::maps::graffiti_at( here, pos );
-            views.graffiti_rotation = here.passable( pos ) ? 1 : 0;
-        }
-    }
-    snap.override_views.emplace( pos, std::move( views ) );
 }
 
 void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &weather,
@@ -681,12 +593,14 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
         }
     } else if( req.do_draw_shadow && !var->invisible[0] && var->dont_draw_lower_floor &&
                snap.creature_columns.find( pos.xy() ) != snap.creature_columns.end() ) {
-        capture_above_shadow_for_tile( here, you, pos, snap.header.observer_pos.z(),
-                                       snap.header.observer_z_range, creatures, snap );
+        ccb::legacy_frontends::sdl_snapshot::capture_above_shadow_for_tile(
+            here, you, pos, snap.header.observer_pos.z(),
+            snap.header.observer_z_range, creatures, snap );
     }
 
-    capture_tile_override_layers( here, you, tri, *var, req, legacy_no_fog, nv_active,
-                                  has_vehicles_on_z, snap );
+    ccb::legacy_frontends::sdl_snapshot::capture_tile_override_layers(
+        here, you, tri, *var, req, legacy_no_fog, nv_active,
+        has_vehicles_on_z, snap );
 }
 
 } // namespace
@@ -712,7 +626,7 @@ void capture_and_publish_render_world_snapshot(
     capture_frame_header( producer, here, you, req, snap );
     capture_vehicles( producer, here, you, snap );
     capture_creatures_index( producer, here, you, snap );
-    capture_light_layers( producer, here, you, req, snap );
+    capture_light_layers( producer, here, you, draw_cache, req, snap );
 
     if( snap.synced_draw_cache_generation != draw_cache.generation ) {
         snap.draw_points_cache.origin = draw_cache.origin;
@@ -720,6 +634,9 @@ void capture_and_publish_render_world_snapshot(
         snap.draw_points_cache.size = draw_cache.size;
         snap.draw_points_cache.observer = draw_cache.observer;
         snap.draw_points_cache.generation = draw_cache.generation;
+        snap.draw_points_cache.has_populated_z_mask = draw_cache.has_populated_z_mask;
+        snap.draw_points_cache.populated_min_z = draw_cache.populated_min_z;
+        snap.draw_points_cache.populated_z_mask = draw_cache.populated_z_mask;
         snap.draw_points_cache.tiles.copy_from( draw_cache.tiles );
         snap.synced_draw_cache_generation = draw_cache.generation;
     }
@@ -756,6 +673,9 @@ void capture_and_publish_render_world_snapshot(
     std::unordered_map<tripoint_abs_omt, snow_cover> snow_cache;
 
     for( int zlevel = req.center.z(); zlevel >= req.draw_min_z; --zlevel ) {
+        if( !snap.draw_points_cache.is_z_populated( zlevel ) ) {
+            continue;
+        }
         const bool has_vehicles_on_z = !here.access_cache( zlevel ).vehicle_list.empty();
         for( int row = req.min_row; row < req.max_row; ++row ) {
             draw_points_cache_t::row_vec *points = snap.draw_points_cache.tiles[zlevel].find( row );

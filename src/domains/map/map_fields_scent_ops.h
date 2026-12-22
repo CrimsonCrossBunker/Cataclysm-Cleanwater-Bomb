@@ -74,6 +74,8 @@ bool impassable_field_at( map &map_self, const tripoint_bub_ms &p );
 bool mopsafe_field_at( map &map_self, const tripoint_bub_ms &p );
 const field_type_str_id &get_applicable_electricity_field( const map &map_self, const tripoint_bub_ms &p );
 void on_field_modified( map &map_self, const tripoint_bub_ms &p, const field_type &fd_type );
+void on_field_intensity_changed( map &map_self, const tripoint_bub_ms &p, const field_type &fd_type,
+                                 int prev_intensity, int new_intensity );
 void add_splatter( map &map_self, const field_type_id &type, const tripoint_bub_ms &where, int intensity = 1 );
 void add_splatter_trail( map &map_self, const field_type_id &type, const tripoint_bub_ms &from, const tripoint_bub_ms &to );
 void add_splash( map &map_self, const field_type_id &type, const tripoint_bub_ms &center, int radius, int intensity );

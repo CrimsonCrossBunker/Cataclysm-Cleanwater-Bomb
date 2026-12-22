@@ -20,6 +20,7 @@
 #include "domains/items/itype.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/power_network.h"
 #include "domains/map/mapdata.h"
 #include "domains/creatures/mongroup.h"
 #include "domains/worldgen/omdata.h"
@@ -33,6 +34,7 @@
 #include "domains/map/submap.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -533,7 +535,12 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
 
         level_cache &ch = get_cache( placed_vehicle->sm_pos.z() );
         ch.vehicle_list.insert( placed_vehicle );
+        ccb::domains::vehicles::sleep::sync_level_cache_vehicle_lists( ch, *placed_vehicle );
         ccb::domains::maps::add_vehicle_to_cache( *this,  placed_vehicle );
+        cache_state_.appliance_power_dirty = true;
+        if( world() != nullptr && world()->power_networks() != nullptr ) {
+            world()->power_networks()->mark_topology_dirty();
+        }
 
         ccb::domains::maps::rebuild_vehicle_level_caches( *this );
         set_pathfinding_cache_dirty( p.z() );

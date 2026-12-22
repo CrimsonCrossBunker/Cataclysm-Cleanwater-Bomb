@@ -14,7 +14,18 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+
+namespace
+{
+
+bool should_recalculate_enchantments( const vehicle &veh )
+{
+    return veh.enchantment_cache_dirty || veh.has_dynamic_enchantments || !veh.effects.empty();
+}
+
+} // namespace
 
 void ccb::domains::maps::clean_vehicle_parts( map &map_self,
         const std::vector<safe_reference<vehicle>> &vehicles )
@@ -42,11 +53,21 @@ void ccb::domains::maps::idle_vehicles( map &map_self, std::unordered_set<int64_
     std::map<vehicle *, bool> vehs; // value true means on map
     std::unordered_set<vehicle *> connected_vehs;
     for( int zlev = minz; zlev <= maxz; ++zlev ) {
-        const level_cache *cache = map_self.get_cache_lazy( zlev );
+        level_cache *cache = map_self.get_cache_lazy( zlev );
         if( !cache ) {
             continue;
         }
+        std::vector<vehicle *> wake_candidates;
         for( vehicle *veh : cache->vehicle_list ) {
+            if( veh != nullptr && veh->sim_sleeping &&
+                ccb::domains::vehicles::sleep::should_wake_for_state( *veh ) ) {
+                wake_candidates.push_back( veh );
+            }
+        }
+        for( vehicle *veh : wake_candidates ) {
+            ccb::domains::vehicles::sleep::wake_vehicle( map_self, *veh );
+        }
+        for( vehicle *veh : cache->active_vehicle_list ) {
             if( regions && !regions->owns( map_self, veh->sm_pos ) ) {
                 continue;
             }
@@ -68,15 +89,24 @@ void ccb::domains::maps::idle_vehicles( map &map_self, std::unordered_set<int64_
         }
     }
     for( const std::pair<vehicle *const, bool> &veh_pair : vehs ) {
+        vehicle *const veh = veh_pair.first;
         if( advanced ) {
-            veh_pair.first->ensure_uid();
-            if( !advanced->insert( veh_pair.first->uid().get_value() ).second ) {
+            veh->ensure_uid();
+            if( !advanced->insert( veh->uid().get_value() ).second ) {
                 continue;
             }
         }
-        veh_pair.first->process_effects();
-        veh_pair.first->recalculate_enchantment_cache();
-        ccb::domains::vehicles::kinematics::idle( *( veh_pair.first ),
-                map_self, /* on_map = */ veh_pair.second );
+        veh->process_effects();
+        if( should_recalculate_enchantments( *veh ) ) {
+            veh->recalculate_enchantment_cache();
+        }
+        ccb::domains::vehicles::kinematics::idle( *( veh ), map_self, /* on_map = */ veh_pair.second );
+        if( veh_pair.second && ccb::domains::vehicles::sleep::can_sleep_simulation( *veh ) ) {
+            veh->sim_sleeping = true;
+            if( level_cache *const ch = map_self.get_cache_lazy( veh->sm_pos.z() ) ) {
+                ch->active_vehicle_list.erase( veh );
+            }
+        }
     }
+    ccb::domains::vehicles::sleep::update_sleeping_weather_gen( map_self, advanced, regions );
 }

@@ -19,6 +19,7 @@
 #include "domains/systems/type_id.h"
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -79,6 +80,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/character/character.h"
 #include "domains/vehicles/vehicle.h"
@@ -240,6 +242,10 @@ void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map
     //find_lines_of_parts() doesn't return the part_index we passed, so we set it on its own
     part_open_or_close( part_index, opening );
     veh_self.insides_dirty = true;
+    if( veh_self.map_cache_revision < UINT64_MAX ) {
+        ++veh_self.map_cache_revision;
+    }
+    ccb::domains::vehicles::sleep::wake_vehicle( here, veh_self );
     const tripoint_abs_ms part_location = veh_self.abs_part_pos( part_index );
     const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
     const int dist = wr != nullptr ? rl_dist( wr->player().pos_abs(), part_location ) : 20;

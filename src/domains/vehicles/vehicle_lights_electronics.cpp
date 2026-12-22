@@ -1,4 +1,5 @@
 #include "domains/vehicles/vehicle_control.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 
@@ -289,6 +290,7 @@ void invalidate_power_graphs( const ccb::sim::WorldRuntime *const world )
     if( world == nullptr ) {
         return;
     }
+    ccb::domains::vehicles::sleep::wake_world_appliances_and_power( world );
     const auto state = std::static_pointer_cast<PowerGraphState>(
                            world->domain_slot( ccb::sim::WorldDomainSlot::vehicle_power_graph ) );
     if( !state ) {

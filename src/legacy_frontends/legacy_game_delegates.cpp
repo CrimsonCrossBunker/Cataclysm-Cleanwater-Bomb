@@ -18,7 +18,14 @@ bool game::check_mod_data( const std::vector<mod_id> &opts ) { return dgame::che
 void game::load_world_modfiles() { dgame::load_world_modfiles( runtime() ); }
 void game::load_packs( const std::string &msg, const std::vector<mod_id> &packs ) { dgame::load_packs( runtime(), msg, packs ); }
 bool game::setup() { return dgame::setup( runtime() ); }
-void game::reset_game_state() { dgame::reset_game_state( runtime() ); }
+void game::reset_game_state()
+{
+    mid_step_render_state_.reset();
+    snapshot_throttled_pending_ = false;
+    last_mid_step_snapshot_pub_ = {};
+    bump_render_state_revision();
+    dgame::reset_game_state( runtime() );
+}
 bool game::reload_active_save( const save_t &save_file ) { return dgame::reload_active_save( runtime(), save_file ); }
 void game::serialize_json( std::ostream &fout ) { dgame::serialize_json( runtime(), fout ); }
 void game::unserialize( std::istream &fin, const cata_path &path ) { dgame::unserialize( runtime(), fin, path ); }

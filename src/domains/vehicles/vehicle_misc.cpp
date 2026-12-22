@@ -95,6 +95,7 @@ void vehicle::add_chat_topic( const std::string &topic )
 void vehicle::recalculate_enchantment_cache()
 {
     enchantment_cache.clear();
+    bool dynamic = !effects.empty();
 
     for( const auto &elem : effects ) {
         for( const enchantment_id &ench_id : elem.first->enchantments ) {
@@ -111,11 +112,18 @@ void vehicle::recalculate_enchantment_cache()
         }
         for( const enchantment_id &ench_id : part.info().enchantments ) {
             const enchantment &ench = ench_id.obj();
+            if( ench.is_vehicle_relevant() &&
+                ( ench.active_conditions.second == enchantment::condition::DIALOG_CONDITION ||
+                  !ench.platform_modifiers.empty() ) ) {
+                dynamic = true;
+            }
             if( ench.is_active( *this, part.enabled ) && ench.is_vehicle_relevant() ) {
                 enchantment_cache.force_add( ench, *this );
             }
         }
     }
+    has_dynamic_enchantments = dynamic;
+    enchantment_cache_dirty = false;
 }
 
 void vehicle::add_effect( const effect_source &source, const efftype_id &eff_id,
@@ -156,6 +164,8 @@ void vehicle::add_effect( const effect_source &source, const efftype_id &eff_id,
 
         effects[eff_id] = e;
     }
+    enchantment_cache_dirty = true;
+    sim_sleeping = false;
 }
 
 void vehicle::process_effects()
@@ -183,6 +193,9 @@ void vehicle::process_effects()
     for( efftype_id &id : rem_ids ) {
         remove_effect( id );
     }
+    if( !rem_ids.empty() ) {
+        enchantment_cache_dirty = true;
+    }
 }
 
 bool vehicle::has_visible_effect()
@@ -207,7 +220,10 @@ std::vector<std::reference_wrapper<const effect>> vehicle::get_effects() const
 
 void vehicle::remove_effect( const efftype_id &eff_id )
 {
-    effects.erase( eff_id );
+    if( effects.erase( eff_id ) > 0 ) {
+        enchantment_cache_dirty = true;
+        sim_sleeping = false;
+    }
 }
 
 bool vehicle::has_effect( const efftype_id &eff_id ) const

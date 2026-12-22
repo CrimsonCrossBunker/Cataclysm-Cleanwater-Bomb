@@ -8,6 +8,84 @@
 static const efftype_id effect_boomered( "boomered" );
 static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
 
+namespace
+{
+
+std::size_t map_nonant_index( const map &m, const int x, const int y, const int z )
+{
+    return m.get_nonant( tripoint_rel_sm( x, y, z ) );
+}
+
+void populate_clairvoyance_field_submaps(
+    const map &map_self, const int zlev, const int grid_mapsize,
+    const std::vector<submap *> &raw_grid,
+    cata::mdarray<const submap *, point_bub_sm> &field_submaps )
+{
+    for( int x = 0; x < std::min( grid_mapsize, MAPSIZE ); ++x ) {
+        for( int y = 0; y < std::min( grid_mapsize, MAPSIZE ); ++y ) {
+            if( map_self.inbounds( tripoint_bub_ms( x * SEEX, y * SEEY, zlev ) ) ) {
+                const std::size_t index = map_nonant_index( map_self, x, y, zlev );
+                // Leave invalid/unloaded cells to the usual field_at fallback.
+                if( index < raw_grid.size() ) {
+                    field_submaps[x][y] = raw_grid[index];
+                }
+            }
+        }
+    }
+}
+
+bool level_has_clairvoyance_field(
+    const map &map_self, const int zlev, const int grid_mapsize,
+    const std::vector<submap *> &raw_grid, const field_type_id &clairvoyance_field )
+{
+    const int limit = std::min( grid_mapsize, MAPSIZE );
+    for( int x = 0; x < limit; ++x ) {
+        for( int y = 0; y < limit; ++y ) {
+            if( !map_self.inbounds( tripoint_bub_ms( x * SEEX, y * SEEY, zlev ) ) ) {
+                continue;
+            }
+            const std::size_t index = map_nonant_index( map_self, x, y, zlev );
+            if( index >= raw_grid.size() ) {
+                continue;
+            }
+            const submap *const sm = raw_grid[index];
+            if( sm == nullptr || sm->field_count <= 0 || sm->is_uniform() ) {
+                continue;
+            }
+            for( int sx = 0; sx < SEEX; ++sx ) {
+                for( int sy = 0; sy < SEEY; ++sy ) {
+                    const field &f = sm->get_field( point_sm_ms( sx, sy ) );
+                    if( f.field_count() > 0 && f.find_field( clairvoyance_field ) != nullptr ) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+void mark_seen_overmap_tiles(
+    overmapbuffer *const omb, const tripoint_abs_sm &abs_sub, const int grid_mapsize,
+    const cata::mdarray<int, point_bub_sm> &sm_squares_seen )
+{
+    if( omb == nullptr ) {
+        return;
+    }
+    for( int gridx = 0; gridx < grid_mapsize; gridx++ ) {
+        for( int gridy = 0; gridy < grid_mapsize; gridy++ ) {
+            if( sm_squares_seen[gridx][gridy] > 36 ) { // 25% of the submap is visible
+                const tripoint sm( gridx, gridy, 0 );
+                const tripoint_abs_sm abs_sm = abs_sub + sm;
+                const tripoint_abs_omt abs_omt = project_to<coords::omt>( abs_sm );
+                omb->set_seen( abs_omt, om_vision_level::full );
+            }
+        }
+    }
+}
+
+} // namespace
+
 
 void map::update_visibility_cache( const int zlev )
 {
@@ -33,14 +111,15 @@ void map::update_visibility_cache( const int zlev )
                                     unimpaired_range != cache_state_.visibility_variables_cache.u_unimpaired_range ||
                                     ( zlev == cache_state_.visibility_variables_cache.last_zlev &&
                                       light_level != cache_state_.visibility_variables_cache.g_light_level );
+    const bool pos_changed = pos != cache_state_.visibility_variables_cache.last_pos;
     if( !cache_state_.visibility_variables_cache.visibility_cache_dirty && !perception_changed &&
-        pos == cache_state_.visibility_variables_cache.last_pos &&
+        !pos_changed &&
         zlev == cache_state_.visibility_variables_cache.last_zlev ) {
         return;
     }
 
     if( cache_state_.visibility_variables_cache.visibility_cache_dirty ||
-        pos != cache_state_.visibility_variables_cache.last_pos || perception_changed ) {
+        pos_changed || perception_changed ) {
         cache_state_.visibility_variables_cache.cached_levels.reset();
     }
     const bool rebuild_level = !cache_state_.visibility_variables_cache.cached_levels[layer_for_z( zlev )];
@@ -61,46 +140,53 @@ void map::update_visibility_cache( const int zlev )
         cache_state_.visibility_variables_cache.clairvoyance_field = field_fd_clairvoyant;
     }
 
+    bool vis_changed = perception_changed || pos_changed;
     if( rebuild_level ) {
-        get_cache( zlev ).visibility_generation = next_cache_generation();
-        cata::mdarray<int, point_bub_sm> sm_squares_seen = {};
-        // Resolve field storage once per submap while map owns the loaded grid.
-        // This read-only view ends with this synchronous rebuild; field contents
-        // and the evaluator's tile traversal order remain unchanged.
-        cata::mdarray<const submap *, point_bub_sm> field_submaps = {};
-        if( cache_state_.visibility_variables_cache.clairvoyance_field ) {
-            for( int x = 0; x < std::min( grid_view_.mapsize(), MAPSIZE ); ++x ) {
-                for( int y = 0; y < std::min( grid_view_.mapsize(), MAPSIZE ); ++y ) {
-                    if( inbounds( tripoint_bub_ms( x * SEEX, y * SEEY, zlev ) ) ) {
-                        const size_t index = get_nonant( tripoint_rel_sm( x, y, zlev ) );
-                        // Leave invalid/unloaded cells to the usual field_at fallback.
-                        if( index < grid_view_.raw_grid().size() ) {
-                            field_submaps[x][y] = grid_view_.raw_grid()[index];
-                        }
-                    }
-                }
+        level_cache &ch = get_cache( zlev );
+        const bool is_aiming = player_character.body_state().recoil < MAX_RECOIL;
+        const bool level_clairvoyance_field =
+            cache_state_.visibility_variables_cache.clairvoyance_field.has_value() &&
+            level_has_clairvoyance_field(
+                *this, zlev, grid_view_.mapsize(), grid_view_.raw_grid(),
+                *cache_state_.visibility_variables_cache.clairvoyance_field );
+        const bool blank_fast_path =
+            !is_aiming && clairvoyance <= 0 && !level_clairvoyance_field &&
+            ch.seen_cache_empty && ch.camera_cache_empty;
+        if( blank_fast_path ) {
+            if( !ch.visibility_cache_all_blank ) {
+                std::uninitialized_fill_n(
+                    &ch.visibility_cache[0][0], MAPSIZE_X * MAPSIZE_Y, lit_level::BLANK );
+                ch.visibility_cache_all_blank = true;
+                ch.visibility_generation = next_cache_generation();
+                vis_changed = true;
             }
-        }
-
-        rebuild_visibility_cache_grid( *this, get_cache( zlev ), zlev,
-                                       cache_state_.visibility_variables_cache, field_submaps, sm_squares_seen );
-
-        if( overmapbuffer *const omb = world()->overmaps() ) {
-            for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
-                for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
-                    if( sm_squares_seen[gridx][gridy] > 36 ) { // 25% of the submap is visible
-                        const tripoint sm( gridx, gridy, 0 );
-                        const tripoint_abs_sm abs_sm = map::abs_sub + sm;
-                        const tripoint_abs_omt abs_omt = project_to<coords::omt>( abs_sm );
-                        omb->set_seen( abs_omt, om_vision_level::full );
-                    }
-                }
+            cache_state_.visibility_variables_cache.cached_levels.set( layer_for_z( zlev ) );
+        } else {
+            ch.visibility_cache_all_blank = false;
+            ch.visibility_generation = next_cache_generation();
+            vis_changed = true;
+            cata::mdarray<int, point_bub_sm> sm_squares_seen = {};
+            // Resolve field storage once per submap while map owns the loaded grid.
+            // This read-only view ends with this synchronous rebuild; field contents
+            // and the evaluator's tile traversal order remain unchanged.
+            cata::mdarray<const submap *, point_bub_sm> field_submaps = {};
+            if( cache_state_.visibility_variables_cache.clairvoyance_field ) {
+                populate_clairvoyance_field_submaps(
+                    *this, zlev, grid_view_.mapsize(), grid_view_.raw_grid(), field_submaps );
             }
+
+            rebuild_visibility_cache_grid( *this, ch, zlev,
+                                           cache_state_.visibility_variables_cache, field_submaps, sm_squares_seen );
+
+            mark_seen_overmap_tiles(
+                world()->overmaps(), map::abs_sub, grid_view_.mapsize(), sm_squares_seen );
+            cache_state_.visibility_variables_cache.cached_levels.set( layer_for_z( zlev ) );
         }
-        cache_state_.visibility_variables_cache.cached_levels.set( layer_for_z( zlev ) );
     }
 
-    set_draw_points_cache_dirty();
+    if( vis_changed ) {
+        set_draw_points_cache_dirty();
+    }
 
     cache_state_.visibility_variables_cache.last_pos = pos;
     cache_state_.visibility_variables_cache.last_zlev = zlev;

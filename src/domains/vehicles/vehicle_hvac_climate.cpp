@@ -432,3 +432,27 @@ double cabin_temperature_delta( const map &here, const tripoint_bub_ms &position
     }
     return 0.0;
 }
+
+bool has_active_vehicle_climate( const vehicle &target )
+{
+    for( const vpart_reference &part : target.get_avail_parts( "SPLIT_HVAC_INDOOR" ) ) {
+        if( split_hvac_requested( part.part() ) ) {
+            return true;
+        }
+    }
+    for( const vpart_reference &part : target.get_avail_parts( "HYDRONIC_BOILER" ) ) {
+        const item &boiler = part.part().get_base();
+        if( boiler.typeId() == ccb::internal::vehicle_hvac::wood_boiler_id() ||
+            boiler.get_var( "hvac_water_l", 0.0 ) > 0.0 ) {
+            return true;
+        }
+    }
+    for( const vpart_reference &part : target.get_avail_parts( "CABIN_HVAC" ) ) {
+        const item &unit = part.part().get_base();
+        if( part.part().enabled || unit.get_var( "hvac_cabin_delta", 0.0 ) != 0.0 ||
+            unit.get_var( "hvac_mode", 0.0 ) != 0.0 ) {
+            return true;
+        }
+    }
+    return false;
+}

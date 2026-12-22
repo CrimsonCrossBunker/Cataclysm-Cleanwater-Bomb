@@ -275,6 +275,9 @@ tile_preparation::frame::lease cata_tiles::acquire_and_run_tile_preparation(
     if( preparation_->worker_count() != 0 ) {
         CATA_PROFILE_SCOPE_NAMED( "tiles.preparation_preflight" );
         for( int z = cur_zlevel; z <= center.z(); ++z ) {
+            if( !snap.draw_points_cache.is_z_populated( z ) ) {
+                continue;
+            }
             const auto &range = is_isometric() ? z_any_tile_range[center.z() - z] : top_any_tile_range;
             for( int row = range.p_min.y; row < range.p_max.y; ++row ) {
                 if( const auto *points = snap.draw_points_cache.tiles[z].find( row ) ) {
@@ -292,6 +295,9 @@ tile_preparation::frame::lease cata_tiles::acquire_and_run_tile_preparation(
     {
         CATA_PROFILE_SCOPE_NAMED( "tiles.capture_preparation" );
         for( int z = cur_zlevel; z <= center.z(); ++z ) {
+            if( !snap.draw_points_cache.is_z_populated( z ) ) {
+                continue;
+            }
             const auto &range = is_isometric() ? z_any_tile_range[center.z() - z] : top_any_tile_range;
             const render_light_z_slice &slice = snap.light_layer( z );
             const bool colored = slice.has_colored_lights && tint_overlay;
@@ -365,6 +371,10 @@ void cata_tiles::draw_z_levels_and_overlays( render_world_snapshot &snap,
     const bool iso = is_isometric();
 
     while( cur_zlevel <= center.z() && !draw_aborted ) {
+        if( !snap.draw_points_cache.is_z_populated( cur_zlevel ) ) {
+            cur_zlevel += 1;
+            continue;
+        }
         ++diag_zlevels;
         const half_open_rectangle<point> &cur_any_tile_range = iso
                 ? z_any_tile_range[center.z() - cur_zlevel] : top_any_tile_range;

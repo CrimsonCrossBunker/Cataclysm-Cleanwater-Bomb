@@ -166,6 +166,7 @@ bool acquire_top_level_input_on_sim_thread(
         // Always drain any already-queued input BEFORE re-enabling top-level forwarding
         // so a non-hot key that paused forwarding never lets follow-up menu keys be stolen.
         if( !ccb::sim::session::try_pop_gameplay_input_from_sim( out_item ) ) {
+            g_inst.flush_throttled_render_snapshot_if_pending();
             if( dev_bridge::is_active() && dev_bridge::has_ready_settle_waiters() &&
                 ccb::sim::session::gameplay_input_queue_empty() ) {
                 ccb::sim::session::set_top_level_input_state( false, false );
@@ -260,6 +261,7 @@ bool resolve_synced_queued_ui_event(
         const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
                     ctxt.get_subtile_coordinates( game_windows( g_inst ).w_terrain,
                             g_inst.ter_view_p.raw().xy(), true );
+        bool changed = false;
         if( mouse_sub ) {
             const tripoint_bub_ms pos = mouse_sub->first;
             const std::optional<point> sub =
@@ -267,14 +269,19 @@ bool resolve_synced_queued_ui_event(
                     here, pos, mouse_sub->second )
                 ? std::optional<point>( mouse_sub->second )
                 : std::nullopt;
-            game_windows( g_inst ).liveview->show( pos.raw(), sub );
+            changed = game_windows( g_inst ).liveview->show( pos.raw(), sub );
         } else {
-            game_windows( g_inst ).liveview->hide();
+            changed = game_windows( g_inst ).liveview->hide();
         }
-        ui_manager::redraw();
+        if( changed ) {
+            g_inst.bump_render_state_revision();
+            ui_manager::redraw();
+        }
         return false;
     }
-    game_windows( g_inst ).liveview->hide();
+    if( game_windows( g_inst ).liveview->hide() ) {
+        g_inst.bump_render_state_revision();
+    }
     if( action == "ERROR" ) {
         action = "ANY_INPUT";
     }
@@ -522,6 +529,7 @@ bool resolve_handle_action_id(
     if( act == ACTION_NULL ) {
         const action_id peeked = look_up_action( action );
         if( used_async_top_level_input && queued_input.requires_ui_sync ) {
+            g_inst.flush_throttled_render_snapshot_if_pending();
             if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
             return resolve_synced_queued_ui_event(
                        g_inst, here, player_character, queued_input, ctxt, act,
@@ -539,18 +547,24 @@ bool resolve_handle_action_id(
                 ccb::domains::character::clear_destination( player_character );
                 g_inst.destination_preview.clear();
             }
-        } else if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-        return resolve_menu_and_mouse_action( g_inst, here, player_character, ctxt, act,
-                                              mouse_target, action );
-        } ) ) {
-            return false;
+        } else {
+            g_inst.flush_throttled_render_snapshot_if_pending();
+            if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+            return resolve_menu_and_mouse_action( g_inst, here, player_character, ctxt, act,
+                                                  mouse_target, action );
+            } ) ) {
+                return false;
+            }
         }
     }
 
     if( act == ACTION_NULL ) {
-        ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-            log_unknown_command( ctxt );
-        } );
+        if( !get_option<bool>( "NO_UNKNOWN_COMMAND_MSG" ) ) {
+            g_inst.flush_throttled_render_snapshot_if_pending();
+            ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+                log_unknown_command( ctxt );
+            } );
+        }
         return false;
     }
     return true;
@@ -582,6 +596,7 @@ bool game::handle_action()
         }
     }
     if( !used_async_top_level_input ) {
+        flush_throttled_render_snapshot_if_pending();
         if( !ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
         return handle_pending_world_or_menu_turn( *this, player_character, act, ctxt, action );
         } ) ) {
@@ -644,7 +659,11 @@ bool game::handle_action()
 
     // actions allowed only while alive
     if( !player_character.is_dead_state() ) {
-        const bool ok = is_hot_sim_only_gameplay_action( act )
+        const bool is_hot_action = is_hot_sim_only_gameplay_action( act );
+        if( !is_hot_action ) {
+            flush_throttled_render_snapshot_if_pending();
+        }
+        const bool ok = is_hot_action
                         ? do_regular_action( act, player_character, mouse_target )
         : ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
             return do_regular_action( act, player_character, mouse_target );

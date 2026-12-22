@@ -110,6 +110,7 @@ void reset_caches_for_shift( map &map_self, const int zmin, const int zmax, cons
             shift_bitset_cache<MAPSIZE_X, SEEX>( cache->map_memory_cache_ter, sp );
         }
     }
+    map_self.cache_state().bump_memory_dirty_revision();
 }
 
 double slow_turn_threshold_ms()
@@ -269,7 +270,7 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     }
     prof.mark( prof.copy_ms );
 
-    ccb::domains::maps::rebuild_vehicle_level_caches( *this );
+    ccb::domains::maps::rebuild_vehicle_level_caches( *this, /*notify_moved=*/false );
     prof.mark( prof.veh_cache_ms );
 
     if( !support_cache_dirty.empty() ) {

@@ -53,7 +53,7 @@ void clear_vehicle_point_from_cache( map &map_self, vehicle *veh, const tripoint
 void clear_vehicle_level_caches( map &map_self );
 void remove_vehicle_from_cache( map &map_self, vehicle *veh, int zmin = -OVERMAP_DEPTH, int zmax = OVERMAP_HEIGHT );
 void reset_vehicles_sm_pos( map &map_self );
-void rebuild_vehicle_level_caches( map &map_self );
+void rebuild_vehicle_level_caches( map &map_self, bool notify_moved = true );
 void clear_vehicle_list( map &map_self, int zlev );
 void update_vehicle_list( map &map_self, const submap *to, int zlev );
 bool check_vehicle_zones( map &map_self, int zlev );

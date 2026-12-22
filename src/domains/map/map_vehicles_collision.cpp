@@ -1,7 +1,10 @@
 #include "map_internal.h"
+#include "domains/map/clzones.h"
+#include "domains/map/power_network.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 
@@ -296,6 +299,9 @@ void ccb::domains::maps::register_vehicle_zone( map &map_self,  vehicle *veh )
 {
     level_cache &ch = map_self.get_cache( veh->sm_pos.z() );
     ch.zone_vehicles.insert( veh );
+    if( map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+        map_self.world()->zones()->mark_vzones_dirty();
+    }
 }
 
 
@@ -309,6 +315,9 @@ bool ccb::domains::maps::deregister_vehicle_zone( const map &map_self,  zone_dat
         for( auto it = wrapped.v->loot_zones.begin(); it != wrapped.v->loot_zones.end(); ++it ) {
             if( &zone == &it->second ) {
                 wrapped.v->loot_zones.erase( it );
+                if( map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+                    map_self.world()->zones()->mark_vzones_dirty();
+                }
                 return true;
             }
         }
@@ -522,6 +531,8 @@ void finish_vehicle_zlevel_displacement( map &map_self, vehicle &veh, Character 
         for( const vehicle *elem : ch2.vehicle_list ) {
             if( elem == &veh ) {
                 ch2.vehicle_list.erase( &veh );
+                ch2.active_vehicle_list.erase( &veh );
+                ch2.weather_gen_vehicles.erase( &veh );
                 ch2.zone_vehicles.erase( &veh );
                 break;
             }
@@ -627,6 +638,16 @@ bool ccb::domains::maps::displace_vehicle( map &map_self, vehicle &veh, const tr
     }
 
     veh.zones_dirty = true; // invalidate zone positions
+    map_self.cache_state().appliance_power_dirty = true;
+    if( ccb::sim::WorldRuntime *const rt = map_self.world() ) {
+        if( rt->power_networks() != nullptr ) {
+            rt->power_networks()->mark_topology_dirty();
+        }
+        if( !veh.loot_zones.empty() && rt->zones() != nullptr ) {
+            rt->zones()->mark_vzones_dirty();
+        }
+    }
+    ccb::domains::vehicles::sleep::wake_vehicle( map_self, veh, true );
 
     for( int vsmz : smzs ) {
         ccb::domains::maps::on_vehicle_moved( map_self, dst.z() + vsmz );

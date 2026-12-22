@@ -158,6 +158,7 @@ void SimThreadBridge::clear_cancel_and_interrupt_from_ui() noexcept
 
 void SimThreadBridge::set_top_level_input_state( const bool ready, const bool driving ) noexcept
 {
+    mouse_move_epoch_.fetch_add( 1, std::memory_order_acq_rel );
     top_level_driving_mode_.store( driving, std::memory_order_release );
     top_level_input_ready_.store( ready, std::memory_order_release );
 }
@@ -174,13 +175,49 @@ bool SimThreadBridge::is_top_level_driving_mode() const noexcept
 
 void SimThreadBridge::pause_top_level_input_from_ui() noexcept
 {
+    mouse_move_epoch_.fetch_add( 1, std::memory_order_acq_rel );
     top_level_input_ready_.store( false, std::memory_order_release );
+}
+
+bool SimThreadBridge::pop_gameplay_input_internal(
+    ccb::sim::session::QueuedGameplayInput &out ) noexcept
+{
+    if( !gameplay_input_ring_.try_pop( out ) ) {
+        return false;
+    }
+    if( !out.requires_ui_sync ) {
+        queued_hot_inputs_.fetch_sub( 1, std::memory_order_acq_rel );
+    }
+    return true;
 }
 
 bool SimThreadBridge::push_gameplay_input_from_ui(
     ccb::sim::session::QueuedGameplayInput input ) noexcept
 {
+    const std::uint64_t epoch = mouse_move_epoch_.load( std::memory_order_acquire );
+    if( epoch != last_mouse_move_epoch_ ) {
+        has_last_mouse_move_ = false;
+        last_mouse_move_epoch_ = epoch;
+    }
+    if( input.action == "MOUSE_MOVE" ) {
+        if( has_last_mouse_move_ && input.mouse_x == last_mouse_move_x_ &&
+            input.mouse_y == last_mouse_move_y_ ) {
+            return true;
+        }
+        has_last_mouse_move_ = true;
+        last_mouse_move_x_ = input.mouse_x;
+        last_mouse_move_y_ = input.mouse_y;
+    } else {
+        has_last_mouse_move_ = false;
+    }
+    const bool is_hot = !input.requires_ui_sync;
+    if( is_hot ) {
+        queued_hot_inputs_.fetch_add( 1, std::memory_order_acq_rel );
+    }
     if( !gameplay_input_ring_.try_push( std::move( input ) ) ) {
+        if( is_hot ) {
+            queued_hot_inputs_.fetch_sub( 1, std::memory_order_acq_rel );
+        }
         return false;
     }
     top_level_inputs_queued_.fetch_add( 1, std::memory_order_relaxed );
@@ -191,13 +228,13 @@ bool SimThreadBridge::push_gameplay_input_from_ui(
 bool SimThreadBridge::try_pop_gameplay_input_from_sim(
     ccb::sim::session::QueuedGameplayInput &out ) noexcept
 {
-    return gameplay_input_ring_.try_pop( out );
+    return pop_gameplay_input_internal( out );
 }
 
 bool SimThreadBridge::wait_for_gameplay_input_from_sim(
     ccb::sim::session::QueuedGameplayInput &out, const std::chrono::milliseconds timeout )
 {
-    if( gameplay_input_ring_.try_pop( out ) ) {
+    if( pop_gameplay_input_internal( out ) ) {
         return true;
     }
     if( timeout.count() <= 0 ) {
@@ -207,7 +244,7 @@ bool SimThreadBridge::wait_for_gameplay_input_from_sim(
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     bool got_input = false;
     while( true ) {
-        if( gameplay_input_ring_.try_pop( out ) ) {
+        if( pop_gameplay_input_internal( out ) ) {
             got_input = true;
             break;
         }
@@ -240,6 +277,12 @@ bool SimThreadBridge::wait_for_gameplay_input_from_sim(
 bool SimThreadBridge::gameplay_input_queue_empty() const noexcept
 {
     return gameplay_input_ring_.empty();
+}
+
+bool SimThreadBridge::has_queued_hot_gameplay_input() const noexcept
+{
+    return queued_hot_inputs_.load( std::memory_order_acquire ) > 0 &&
+           !gameplay_input_ring_.empty();
 }
 
 bool SimThreadBridge::has_pending_sync_ui_request() const noexcept

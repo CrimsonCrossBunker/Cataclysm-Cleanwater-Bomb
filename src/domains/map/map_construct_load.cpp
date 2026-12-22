@@ -627,8 +627,10 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         set_transparency_cache_dirty( z );
         set_seen_cache_dirty( z );
         set_outside_cache_dirty( z );
-        set_floor_cache_dirty( z );
+        get_cache( z ).floor_cache_dirty = true;
+        ccb::domains::maps::set_lightmap_cache_dirty_below( *this, z );
         set_pathfinding_cache_dirty( z );
+        cache_state_.bump_memory_dirty_revision();
         if( ( z < -OVERMAP_DEPTH || z > OVERMAP_HEIGHT ) && !mb.submap_exists( pos ) ) {
             const tripoint_abs_omt omt( grid_abs_omt.xy(), z );
             const oter_id terrain = overmaps().ter_existing( omt );
@@ -663,6 +665,8 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
             level_cache &map_cache = get_cache( z );
             for( const auto &veh : tmpsub->vehicles ) {
                 if( veh->part_count() > 0 ) {
+                    veh->sim_sleeping = false;
+                    veh->support_check_dirty = true;
                     ccb::internal::map_split::add_vehicle_to_list( map_cache, veh.get() );
                 }
             }

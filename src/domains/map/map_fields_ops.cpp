@@ -83,10 +83,13 @@ int ccb::domains::maps::set_field_intensity( map &map_self,  const tripoint_bub_
 {
     field_entry *field_ptr = map_self.get_field( p, type );
     if( field_ptr != nullptr ) {
-        int adj = ( isoffset && field_ptr->is_field_alive() ?
-                    field_ptr->get_field_intensity() : 0 ) + new_intensity;
-        ccb::domains::maps::on_field_modified( map_self,  p, *type );
+        const int prev_intensity = field_ptr->is_field_alive() ? field_ptr->get_field_intensity() : 0;
+        const int adj = ( isoffset && field_ptr->is_field_alive() ?
+                          field_ptr->get_field_intensity() : 0 ) + new_intensity;
         field_ptr->set_field_intensity( adj );
+        const int after_intensity = field_ptr->is_field_alive() ? field_ptr->get_field_intensity() : 0;
+        ccb::domains::maps::on_field_intensity_changed(
+            map_self, p, *type, prev_intensity, after_intensity );
         return adj;
     } else if( new_intensity > 0 ) {
         return map_self.add_field( p, type, new_intensity ) ? new_intensity : 0;
@@ -263,6 +266,10 @@ bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int
     current_submap->ensure_nonuniform();
     ccb::domains::maps::invalidate_max_populated_zlev( *this,  p.z() );
 
+    const field_entry *const prev_entry = current_submap->get_field( l ).find_field( converted_type_id );
+    const int prev_intensity =
+        ( prev_entry != nullptr && prev_entry->is_field_alive() ) ? prev_entry->get_field_intensity() : 0;
+
     if( current_submap->get_field( l ).add_field( converted_type_id, intensity, age, source ) ) {
         ++current_submap->field_count;
     }
@@ -277,7 +284,11 @@ bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int
         }
     }
 
-    ccb::domains::maps::on_field_modified( *this,  p, fd_type );
+    const field_entry *const after_entry = current_submap->get_field( l ).find_field( converted_type_id );
+    const int after_intensity =
+        ( after_entry != nullptr && after_entry->is_field_alive() ) ? after_entry->get_field_intensity() : 0;
+    ccb::domains::maps::on_field_intensity_changed(
+        *this, p, fd_type, prev_intensity, after_intensity );
 
     return true;
 }
@@ -331,6 +342,80 @@ void map::clear_fields( const tripoint_bub_ms &p )
     current_submap->clear_fields( l );
 }
 
+
+namespace
+{
+struct FieldOpticalState {
+    bool transparent = true;
+    float translucency = 0.0f;
+    float light_emitted = 0.0f;
+    float local_light_override = -1.0f;
+    light_color_rgb light_color{};
+    bool dangerous = false;
+};
+
+FieldOpticalState field_optical_state( const field_type &fd_type, const int intensity )
+{
+    if( intensity <= 0 ) {
+        return {};
+    }
+    const field_intensity_level &lvl = fd_type.get_intensity_level( intensity - 1 );
+    return FieldOpticalState{
+        lvl.transparent && !fd_type.dirty_transparency_cache,
+        lvl.translucency,
+        lvl.light_emitted,
+        lvl.local_light_override,
+        lvl.light_color,
+        lvl.dangerous
+    };
+}
+} // namespace
+
+void ccb::domains::maps::on_field_intensity_changed(
+    map &map_self, const tripoint_bub_ms &p, const field_type &fd_type,
+    const int prev_intensity, const int new_intensity )
+{
+    const int max_int = fd_type.get_max_intensity();
+    const int prev_eff = std::max( 0, std::min( prev_intensity, max_int ) );
+    const int new_eff = std::max( 0, std::min( new_intensity, max_int ) );
+    if( prev_eff == new_eff ) {
+        return;
+    }
+    const FieldOpticalState before = field_optical_state( fd_type, prev_eff );
+    const FieldOpticalState after = field_optical_state( fd_type, new_eff );
+    const bool affects_populated = ( prev_eff == 0 ) != ( new_eff == 0 );
+    const bool affects_transparency =
+        before.transparent != after.transparent ||
+        ( ( !before.transparent || !after.transparent ) && before.translucency != after.translucency );
+    const bool affects_light =
+        affects_transparency ||
+        before.light_emitted != after.light_emitted ||
+        before.local_light_override != after.local_light_override ||
+        before.light_color != after.light_color;
+    const bool affects_danger = before.dangerous != after.dangerous;
+
+    if( affects_populated || affects_light || affects_transparency || affects_danger ) {
+        ccb::internal::map_split::visit_tile_views(
+            map_self, p, [&]( map & view, const tripoint_bub_ms & local ) {
+                if( affects_populated ) {
+                    ccb::domains::maps::invalidate_max_populated_zlev( view, local.z() );
+                }
+                if( affects_light ) {
+                    ccb::domains::maps::set_lightmap_cache_dirty( view, local.z() );
+                }
+                if( affects_transparency ) {
+                    view.set_transparency_cache_dirty( local, true );
+                    view.set_seen_cache_dirty( local );
+                }
+                if( affects_danger ) {
+                    view.set_pathfinding_cache_dirty( local );
+                }
+            } );
+    }
+    if( map_self.supports_zlevels() && fd_type.accelerated_decay && affects_populated ) {
+        ccb::domains::maps::support_dirty( map_self, p );
+    }
+}
 
 void ccb::domains::maps::on_field_modified( map &map_self,  const tripoint_bub_ms &p,
         const field_type &fd_type )

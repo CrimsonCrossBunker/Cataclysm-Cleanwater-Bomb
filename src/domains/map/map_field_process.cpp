@@ -130,8 +130,10 @@ void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const
                 const time_point now = calendar::now( map_self.world() );
                 if( cur.get_field_age() == 0_turns ) {
                     cur.do_decay( now, map_self.world() );
-                    if( !cur.is_field_alive() || cur.get_field_intensity() != prev_intensity ) {
-                        ccb::domains::maps::on_field_modified( map_self,  p, *pd.cur_fd_type );
+                    const int next_intensity = cur.is_field_alive() ? cur.get_field_intensity() : 0;
+                    if( next_intensity != prev_intensity ) {
+                        ccb::domains::maps::on_field_intensity_changed(
+                            map_self, p, *pd.cur_fd_type, prev_intensity, next_intensity );
                     }
                     ++it;
                     continue;
@@ -142,8 +144,10 @@ void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const
                 }
 
                 cur.do_decay( now, map_self.world() );
-                if( !cur.is_field_alive() || cur.get_field_intensity() != prev_intensity ) {
-                    ccb::domains::maps::on_field_modified( map_self,  p, *pd.cur_fd_type );
+                const int next_intensity = cur.is_field_alive() ? cur.get_field_intensity() : 0;
+                if( next_intensity != prev_intensity ) {
+                    ccb::domains::maps::on_field_intensity_changed(
+                        map_self, p, *pd.cur_fd_type, prev_intensity, next_intensity );
                 }
                 ++it;
             }

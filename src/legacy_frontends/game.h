@@ -40,6 +40,8 @@ class options_manager;
 class overmapbuffer;
 class worldfactory;
 class zone_manager;
+struct game_mid_step_render_state;
+void delete_game_mid_step_render_state( game_mid_step_render_state *state ) noexcept;
 
 input_context get_default_mode_input_context();
 const input_context &get_default_mode_input_context_for_mode( bool driving );
@@ -91,6 +93,14 @@ class game
         bool do_turn();
         bool step_headless_turn( bool process_avatar_activities = true );
         void render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorized_pos );
+        bool should_skip_mid_step_render( const Character &u, const map &m ) const;
+        void flush_throttled_render_snapshot_if_pending();
+        void bump_render_state_revision() const noexcept {
+            ++render_state_revision_;
+        }
+        std::uint64_t render_state_revision() const noexcept {
+            return render_state_revision_;
+        }
         void simulate_turn_prefix();
         bool do_avatar_action_loop();
         void simulate_turn_suffix();
@@ -610,6 +620,11 @@ class game
         tripoint_rel_omt last_mouse_edge_scroll_vector_overmap; // NOLINT(cata-serialize)
         weak_ptr_fast<ui_adaptor> main_ui_adaptor; // NOLINT(cata-serialize)
         mutable bool viewport_only_redraw_pending_ = false; // NOLINT(cata-serialize)
+        mutable std::uint64_t render_state_revision_ = 1; // NOLINT(cata-serialize)
+        bool snapshot_throttled_pending_ = false; // NOLINT(cata-serialize)
+        std::chrono::steady_clock::time_point last_mid_step_snapshot_pub_{}; // NOLINT(cata-serialize)
+        std::unique_ptr<game_mid_step_render_state, void ( * )( game_mid_step_render_state * )>
+        mid_step_render_state_; // NOLINT(cata-serialize)
         std::unique_ptr<render_backend> render_backend_ptr; // NOLINT(cata-serialize)
         std::unique_ptr<game_frontend_windows, void ( * )( game_frontend_windows * )>
         frontend_windows_; // NOLINT(cata-serialize)

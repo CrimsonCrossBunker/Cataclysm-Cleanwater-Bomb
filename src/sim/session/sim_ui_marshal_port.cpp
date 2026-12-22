@@ -159,6 +159,12 @@ bool gameplay_input_queue_empty() noexcept
     return m == nullptr || m->gameplay_input_queue_empty();
 }
 
+bool has_queued_hot_gameplay_input() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->has_queued_hot_gameplay_input();
+}
+
 ScopedSimUiMarshaler::ScopedSimUiMarshaler( ISimUiMarshaler *const marshaler ) noexcept
     : previous_( g_sim_ui_marshaler.exchange( marshaler, std::memory_order_acq_rel ) )
 {

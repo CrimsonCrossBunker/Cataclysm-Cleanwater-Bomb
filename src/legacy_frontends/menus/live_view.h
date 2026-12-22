@@ -17,9 +17,9 @@ class live_view
         ~live_view();
 
         void init();
-        void show( const tripoint &p, std::optional<point> subtile = std::nullopt );
+        bool show( const tripoint &p, std::optional<point> subtile = std::nullopt );
         bool is_enabled();
-        void hide();
+        bool hide();
 
     private:
         tripoint mouse_position;

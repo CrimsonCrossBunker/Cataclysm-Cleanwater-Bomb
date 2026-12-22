@@ -576,6 +576,7 @@
     <ClInclude Include="..\src\domains\map\map.h" />
     <ClInclude Include="..\src\domains\map\map_accessories.h" />
     <ClInclude Include="..\src\domains\map\map_altitude_window.h" />
+    <ClInclude Include="..\src\domains\map\map_cache_vehicle_overlay.h" />
     <ClInclude Include="..\src\domains\map\map_deps.h" />
     <ClInclude Include="..\src\domains\map\map_destruction_ops.h" />
     <ClInclude Include="..\src\domains\map\map_entity_stack.h" />
@@ -1921,6 +1922,8 @@
     <ClCompile Include="..\src\domains\map\map_accessories.cpp" />
     <ClCompile Include="..\src\domains\map\map_bash_execute.cpp" />
     <ClCompile Include="..\src\domains\map\map_bash_rating.cpp" />
+    <ClCompile Include="..\src\domains\map\map_cache_dirty.cpp" />
+    <ClCompile Include="..\src\domains\map\map_cache_vehicle_overlay.cpp" />
     <ClCompile Include="..\src\domains\map\map_cache_visibility.cpp" />
     <ClCompile Include="..\src\domains\map\map_construct_load.cpp" />
     <ClCompile Include="..\src\domains\map\map_coords_bounds.cpp" />
@@ -1965,6 +1968,7 @@
     <ClCompile Include="..\src\domains\map\map_vehicle_keys.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_cache.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_collision.cpp" />
+    <ClCompile Include="..\src\domains\map\map_vehicles_grid.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_idle.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_move.cpp" />
     <ClCompile Include="..\src\domains\map\map_viewpoint.cpp" />

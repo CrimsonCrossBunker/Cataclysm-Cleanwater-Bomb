@@ -360,6 +360,7 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
                                     veh_self.name );
         }
         veh_self.engine_on = false;
+        veh_self.vehicle_noise = 0;
     }
 
     if( !veh_self.planters.empty() && calendar::once_every( wr, 5_minutes ) &&
