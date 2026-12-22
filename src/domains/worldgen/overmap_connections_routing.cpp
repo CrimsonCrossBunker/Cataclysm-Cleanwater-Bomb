@@ -1,5 +1,3 @@
-#include "domains/worldgen/overmap_connections_internal.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -13,12 +11,13 @@
 #include "domains/map/point.h"
 #include "domains/map/simple_pathfinding.h"
 #include "domains/systems/coordinates.h"
-#include "domains/worldgen/north_america.h"
+#include "domains/systems/type_id.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/worldgen/overmap_connection.h"
+#include "domains/worldgen/overmap_connections_internal.h"
 
 namespace ccb::internal::overmap_connections
 {

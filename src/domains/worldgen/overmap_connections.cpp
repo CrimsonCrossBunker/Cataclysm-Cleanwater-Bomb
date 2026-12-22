@@ -1,8 +1,11 @@
+#include <array>
+#include <cstddef>
+#include <map>
+#include <string>
+#include <utility>
+
 #include "domains/worldgen/overmap_connections_internal.h"
 #include "domains/worldgen/overmap_internal.h"
-#include "domains/systems/rng.h"
-
-#include <cstdint>
 
 static const overmap_connection_id overmap_connection_local_road( "local_road" );
 
@@ -111,10 +114,10 @@ void overmap::place_railroads( const std::vector<const overmap *> &neighbor_over
             omap_num[i] = i + 10;
         }
 
-        std::array < size_t, 4 > dirs = {0, 1, 2, 3};
+        std::array < std::size_t, 4 > dirs = {0, 1, 2, 3};
         std::shuffle( dirs.begin(), dirs.end(), ccb::sim::random::engine( world() ) );
 
-        for( size_t dir : dirs ) {
+        for( std::size_t dir : dirs ) {
             // only potentially add a new random connection toward ungenerated overmaps
             if( neighbor_overmaps[dir] != nullptr ) {
                 continue;
@@ -244,7 +247,7 @@ bool apply_linear_connection_tile( overmap &om, const overmap_connection &connec
     const tripoint_om_omt pos( node.pos, z );
     const oter_id &ter_id = om.ter( pos );
     const om_direction::type new_dir = node.dir;
-    size_t new_line = connection.has( ter_id ) ? ter_id->get_line() : 0;
+    std::size_t new_line = connection.has( ter_id ) ? ter_id->get_line() : 0;
 
     if( new_dir != om_direction::type::invalid ) {
         new_line = om_lines::set_segment( new_line, new_dir );
@@ -274,9 +277,9 @@ bool apply_linear_connection_tile( overmap &om, const overmap_connection &connec
             const bool along_path = dir == new_dir || dir == om_direction::opposite( prev_dir );
             // Avoid stitching perpendicular ladder rungs into existing roads passed in parallel.
             if( is_endpoint || along_path ) {
-                const size_t near_line = near_id->get_line();
+                const std::size_t near_line = near_id->get_line();
                 if( om_lines::is_straight( near_line ) || om_lines::has_segment( near_line, new_dir ) ) {
-                    const size_t new_near_line = om_lines::set_segment( near_line, om_direction::opposite( dir ) );
+                    const std::size_t new_near_line = om_lines::set_segment( near_line, om_direction::opposite( dir ) );
                     om.ter_set( np, near_id->get_type_id()->get_linear( new_near_line ) );
                     new_line = om_lines::set_segment( new_line, dir );
                 }
@@ -412,8 +415,8 @@ void overmap::build_special_connection( const point_om_omt &target,
     if( subtype && subtype->terrain->is_linear() && initial_dir != cube_direction::last ) {
         const om_direction::type direction = om_direction::from_cube( initial_dir,
             "Up and down connections not yet supported" );
-        const size_t existing_line = connection.has( ter( entrance ) ) ? ter( entrance )->get_line() : 0;
-        const size_t line = om_lines::set_segment( existing_line, om_direction::opposite( direction ) );
+        const std::size_t existing_line = connection.has( ter( entrance ) ) ? ter( entrance )->get_line() : 0;
+        const std::size_t line = om_lines::set_segment( existing_line, om_direction::opposite( direction ) );
         ter_set( entrance, subtype->terrain->get_linear( line ) );
     }
 }
@@ -424,7 +427,7 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
                                       const overmap_connection &connection )
 {
     // { weight, {i, j} }
-    using edge = std::pair<float, std::pair<size_t, size_t>>;
+    using edge = std::pair<float, std::pair<std::size_t, std::size_t>>;
 
     if( points.size() < 2 ) {
         return;
@@ -440,8 +443,8 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
 
     // enumerate every possible connection between the points
     edges.reserve( points.size() * ( points.size() - 1 ) / 2 );
-    for( size_t i = 0; i < points.size() - 1; ++i ) {
-        for( size_t j = i + 1; j < points.size(); j++ ) {
+    for( std::size_t i = 0; i < points.size() - 1; ++i ) {
+        for( std::size_t j = i + 1; j < points.size(); j++ ) {
             const float distance = trig_dist( points[i], points[j] );
             edges.push_back( {distance, {i, j}} );
         }
@@ -454,8 +457,8 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
     std::vector<int> subgraphs( points.size(), -1 );
 
     for( const edge &candidate : edges ) {
-        const size_t i = candidate.second.first;
-        const size_t j = candidate.second.second;
+        const std::size_t i = candidate.second.first;
+        const std::size_t j = candidate.second.second;
         bool connect = false;
         if( subgraphs[i] < 0 && subgraphs[j] < 0 ) {
             // neither point of this connection has been connected yet
@@ -480,7 +483,7 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
             // i and j are both connected to different subgraphs
             // join the subgraphs
             int dead_subtree = subgraphs[j];
-            for( size_t k = 0; k < points.size(); k++ ) {
+            for( std::size_t k = 0; k < points.size(); k++ ) {
                 if( subgraphs[k] == dead_subtree ) {
                     subgraphs[k] = subgraphs[i];
                 }
