@@ -105,6 +105,8 @@ static const vpart_id vpart_test_enchant( "test_enchant" );
 
 static const vproto_id vehicle_prototype_bicycle( "bicycle" );
 static const vproto_id vehicle_prototype_car( "car" );
+static const vproto_id vehicle_prototype_scooter_test( "scooter_test" );
+static const vproto_id vehicle_prototype_test_beetle( "test_beetle" );
 static const vproto_id vehicle_prototype_unicycle_armored_wheel( "unicycle_armored_wheel" );
 static const vproto_id vehicle_prototype_unicycle_bike_wheel( "unicycle_bike_wheel" );
 static const vproto_id vehicle_prototype_unicycle_normal_wheel( "unicycle_normal_wheel" );
@@ -132,7 +134,7 @@ TEST_CASE( "assisted_turn_preserves_subtile_progress", "[vehicle][turning_assist
 {
     for( const int side : {
              -1, 1
-         } ) {
+             } ) {
         std::optional<vehicle_turning_arc> arc = vehicle_turning_arc::through( 40.0, side * 10.0 );
         REQUIRE( arc );
         tileray ray( 0_degrees );
@@ -513,7 +515,8 @@ static void check_folded_item_to_parts_damage_transfer( const folded_item_damage
 
     // don't actually need point_rel_ms::north but damage_all filters out direct damage
     // do some damage so it is transferred when folding
-    ccb::domains::vehicles::collision::damage_all( ovp->vehicle(),  m, 100, 100, damage_pure, ovp->mount_pos() + point_rel_ms::north );
+    ccb::domains::vehicles::collision::damage_all( ovp->vehicle(),  m, 100, 100, damage_pure,
+            ovp->mount_pos() + point_rel_ms::north );
 
     // fold vehicle into an item
     complete_activity( u, vehicle_folding_activity_actor( ovp->vehicle() ) );
@@ -777,7 +780,7 @@ static void rack_check( const rack_preset &preset )
     }
 
     for( const point_rel_ms &rack_pos : preset.install_racks ) {
-        ccb::domains::vehicles::topology::install_part( *(vehs[0]),  m, rack_pos, vpart_bike_rack );
+        ccb::domains::vehicles::topology::install_part( *( vehs[0] ),  m, rack_pos, vpart_bike_rack );
     }
 
     for( const rack_activation &rack_act : preset.rack_orders ) {
@@ -787,14 +790,15 @@ static void rack_check( const rack_preset &preset )
         vehicle &racked_veh = *vehs[rack_act.racked_vehicle_index];
 
         const std::vector<vehicle_part *> rack_parts = racking_veh.get_parts_at( &m, rack_act.rack_pos,
-            "BIKE_RACK_VEH",
-            part_status_flag::available );
+                "BIKE_RACK_VEH",
+                part_status_flag::available );
         REQUIRE( rack_parts.size() == 1 );
         const int rack_idx = racking_veh.index_of_part( rack_parts[0] );
         REQUIRE( rack_idx >= 0 );
         CAPTURE( rack_idx );
 
-        const auto rackables = ccb::domains::vehicles::topology::find_vehicles_to_rack( racking_veh,  &m, rack_idx );
+        const auto rackables = ccb::domains::vehicles::topology::find_vehicles_to_rack( racking_veh,  &m,
+                               rack_idx );
         REQUIRE( !rackables.empty() );
 
         const auto this_rackable = std::find_if( rackables.begin(), rackables.end(),
@@ -812,7 +816,7 @@ static void rack_check( const rack_preset &preset )
         } ) );
         std::string error = capture_debugmsg_during( [&u, &racking_veh, &this_rackable]() {
             bikerack_racking_activity_actor racking_actor( racking_veh,
-                *this_rackable->veh, this_rackable->racks );
+                    *this_rackable->veh, this_rackable->racks );
             // racked_veh, this_rackable->veh and vehs[] element are invalid past this point
             complete_activity( u, racking_actor );
         } );
@@ -825,7 +829,7 @@ static void rack_check( const rack_preset &preset )
         }
 
         const optional_vpart_position ovp_racked = m.veh_at(
-                preset.positions[rack_act.racked_vehicle_index] );
+                    preset.positions[rack_act.racked_vehicle_index] );
         REQUIRE( ovp_racked.has_value() );
         if( !rack_act.expect_failure ) {
             REQUIRE( &ovp_racked->vehicle() == &racking_veh );
@@ -839,13 +843,14 @@ static void rack_check( const rack_preset &preset )
         REQUIRE( ovp_racked.has_value() );
 
         const auto rack_parts = ovp_racked->vehicle().get_parts_at( &m, rack_act.rack_pos,
-            "BIKE_RACK_VEH", part_status_flag::available );
+                                "BIKE_RACK_VEH", part_status_flag::available );
         REQUIRE( rack_parts.size() == 1 );
         const int rack_idx = ovp_racked->vehicle().index_of_part( rack_parts[0] );
         REQUIRE( rack_idx >= 0 );
         CAPTURE( rack_idx );
 
-        const auto unrackables = ccb::domains::vehicles::topology::find_vehicles_to_unrack( ovp_racked->vehicle(),  rack_idx );
+        const auto unrackables = ccb::domains::vehicles::topology::find_vehicles_to_unrack(
+                                     ovp_racked->vehicle(),  rack_idx );
         if( rack_act.expect_failure ) {
             REQUIRE( unrackables.empty() );
         } else {
@@ -877,28 +882,28 @@ TEST_CASE( "Racking_and_unracking_tests", "[vehicle][bikerack]" )
 {
     // Very weird logic used. The data is set up using relative data and then setup code moves the whole lot into their proper locations.
     std::vector<rack_preset> racking_presets {
-        // basic test; rack bike on car, unrack it, everything should succeed
+        // basic test; rack 3-tile scooter on 1m test_beetle, unrack it, everything should succeed
         {
-            { vehicle_prototype_car, vehicle_prototype_bicycle },
-            { tripoint_bub_ms::zero,         tripoint_bub_ms( -4, 0, 0 ) },
-            { { -3, -1 }, { -3, 0}, { -3, 1}, { -3, 2}},
+            { vehicle_prototype_test_beetle, vehicle_prototype_scooter_test },
+            { tripoint_bub_ms::zero,         tripoint_bub_ms( -2, 0, 0 ) },
+            { { -1, -1 }, { -1, 0 }, { -1, 1 }, { -1, 2 } },
             { 0_degrees,             90_degrees },
 
-            { { 0, tripoint_bub_ms( -3, -1, 0 ), 1, false } }, // rack bicycle to car
-            { { 0, tripoint_bub_ms( -3, -1, 0 ), 1, false } }, // unrack bicycle from car
+            { { 0, tripoint_bub_ms( -1, -1, 0 ), 1, false } }, // rack scooter to test_beetle
+            { { 0, tripoint_bub_ms( -1, -1, 0 ), 1, false } }, // unrack scooter from test_beetle
         },
         // rack test probing for #60453 and #52079
         // racking vehicles with same name on ( potentially ) same rack should expect failures
         {
-            { vehicle_prototype_car, vehicle_prototype_wheelchair, vehicle_prototype_wheelchair },
-            { tripoint_bub_ms::zero,         tripoint_bub_ms( -4, 0, 0 ),         tripoint_bub_ms( -4, 1, 0 )         },
-            { { -3, -1 }, { -3, 0}, { -3, 1}, { -3, 2}},
-            { 0_degrees,             0_degrees,                    0_degrees                    },
+            { vehicle_prototype_test_beetle, vehicle_prototype_unicycle_normal_wheel, vehicle_prototype_unicycle_normal_wheel },
+            { tripoint_bub_ms::zero,         tripoint_bub_ms( -2, 0, 0 ),             tripoint_bub_ms( -2, 1, 0 )             },
+            { { -1, -1 }, { -1, 0 }, { -1, 1 }, { -1, 2 } },
+            { 0_degrees,                     0_degrees,                               0_degrees                               },
 
-            // rack both wheelchairs to car, second rack activation should fail with debugmsg
-            { { 0, tripoint_bub_ms( -3, 0, 0 ), 1, false }, { 0, tripoint_bub_ms( -3, -1, 0 ), 2, true } },
-            // unrack both wheelchairs from car, second rack activation should fail
-            { { 0, tripoint_bub_ms( -3, 0, 0 ), 1, false }, { 0, tripoint_bub_ms( -3, -1, 0 ), 2, true } },
+            // rack both unicycles to test_beetle, second rack activation should fail with debugmsg
+            { { 0, tripoint_bub_ms( -1, 0, 0 ), 1, false }, { 0, tripoint_bub_ms( -1, -1, 0 ), 2, true } },
+            // unrack both unicycles from test_beetle, second rack activation should fail
+            { { 0, tripoint_bub_ms( -1, 0, 0 ), 1, false }, { 0, tripoint_bub_ms( -1, -1, 0 ), 2, true } },
         },
     };
 
@@ -942,7 +947,8 @@ static int test_autopilot_moving( const vproto_id &veh_id, const vpart_id &extra
     vehicle &veh = *veh_ptr;
     if( !extra_part.is_null() ) {
         vehicle_part vp( extra_part, item( extra_part->base_item ) );
-        const int part_index = ccb::domains::vehicles::topology::install_part( veh,  here, point_rel_ms::zero, std::move( vp ) );
+        const int part_index = ccb::domains::vehicles::topology::install_part( veh,  here,
+                               point_rel_ms::zero, std::move( vp ) );
         REQUIRE( part_index >= 0 );
     }
 
@@ -990,7 +996,7 @@ TEST_CASE( "vehicle_damage_cancels_autodrive_without_braking", "[vehicle][autodr
     veh->cruise_velocity = cruising_speed;
     veh->is_autodriving = true;
 
-    ccb::domains::vehicles::collision::damage_direct( *(veh),  here, veh->part( 0 ), 1, damage_pure );
+    ccb::domains::vehicles::collision::damage_direct( *( veh ),  here, veh->part( 0 ), 1, damage_pure );
 
     CHECK_FALSE( veh->is_autodriving );
     CHECK( veh->cruise_velocity == cruising_speed );
@@ -1063,7 +1069,7 @@ TEST_CASE( "autodrive_replanning_a_two_step_path_maintains_speed",
     for( int x = 0; x < omt_size; ++x ) {
         for( int y = 0; y < omt_size; ++y ) {
             ccb::domains::character::memorize_terrain( driver, omt_origin + tripoint( x, y, 0 ),
-                                                       "t_pavement", 0, 0 );
+                    "t_pavement", 0, 0 );
         }
     }
     REQUIRE( driver.is_map_memory_valid() );
@@ -1085,7 +1091,8 @@ TEST_CASE( "autodrive_replanning_a_two_step_path_maintains_speed",
     driver.mind().omt_path = { current_omt + tripoint::east };
     driver.set_moves( 1000 );
 
-    REQUIRE( ccb::domains::vehicles::autopilot::do_autodrive( *(veh),  here, driver ) == autodrive_result::ok );
+    REQUIRE( ccb::domains::vehicles::autopilot::do_autodrive( *( veh ),  here,
+             driver ) == autodrive_result::ok );
     const int planned_speed = veh->cruise_velocity;
     REQUIRE( planned_speed > static_cast<int>( vehicles::vmiph_per_tile ) );
 
@@ -1094,7 +1101,8 @@ TEST_CASE( "autodrive_replanning_a_two_step_path_maintains_speed",
         REQUIRE( ccb::domains::maps::displace_vehicle( here,  *veh, tripoint_rel_ms( 3, 0, 0 ) ) );
         veh->skidding = false;
         driver.set_moves( 1000 );
-        REQUIRE( ccb::domains::vehicles::autopilot::do_autodrive( *(veh),  here, driver ) == autodrive_result::ok );
+        REQUIRE( ccb::domains::vehicles::autopilot::do_autodrive( *( veh ),  here,
+                 driver ) == autodrive_result::ok );
     }
 
     // Move less than the final cached step predicted.  This is normal while a
@@ -1103,7 +1111,8 @@ TEST_CASE( "autodrive_replanning_a_two_step_path_maintains_speed",
     REQUIRE( ccb::domains::maps::displace_vehicle( here,  *veh, tripoint_rel_ms::east ) );
     veh->skidding = false;
     driver.set_moves( 1000 );
-    REQUIRE( ccb::domains::vehicles::autopilot::do_autodrive( *(veh),  here, driver ) == autodrive_result::ok );
+    REQUIRE( ccb::domains::vehicles::autopilot::do_autodrive( *( veh ),  here,
+             driver ) == autodrive_result::ok );
     CHECK( veh->cruise_velocity == planned_speed );
 
     driver.mind().omt_path.clear();
@@ -1128,11 +1137,12 @@ TEST_CASE( "vehicle_enchantments", "[vehicle][enchantments]" )
     REQUIRE( veh_ptr != nullptr );
     int weight = veh_ptr->total_mass( here ).value();
     int fuel_usage = veh_ptr->fuel_usage().begin()->second.value();
-    int turning_dif = ccb::domains::vehicles::kinematics::handling_difficulty( *(veh_ptr),  here );
+    int turning_dif = ccb::domains::vehicles::kinematics::handling_difficulty( *( veh_ptr ),  here );
 
     vehicle &veh = *veh_ptr;
     vehicle_part vp( vpart_test_enchant, item( vpart_test_enchant->base_item ) );
-    const int part_index = ccb::domains::vehicles::topology::install_part( veh,  here, point_rel_ms::zero, std::move( vp ) );
+    const int part_index = ccb::domains::vehicles::topology::install_part( veh,  here,
+                           point_rel_ms::zero, std::move( vp ) );
     REQUIRE( part_index >= 0 );
 
     veh.refresh( );
@@ -1142,7 +1152,8 @@ TEST_CASE( "vehicle_enchantments", "[vehicle][enchantments]" )
     int ending_fuel_usage = veh_ptr->fuel_usage().begin()->second.value();
     CHECK( fuel_usage * 0.5 == ending_fuel_usage );
 
-    int ending_turning_dif = ccb::domains::vehicles::kinematics::handling_difficulty( *(veh_ptr),  here );
+    int ending_turning_dif = ccb::domains::vehicles::kinematics::handling_difficulty( *( veh_ptr ),
+                             here );
     CHECK( turning_dif + 1 == ending_turning_dif );
 }
 
@@ -1188,7 +1199,7 @@ static vehicle_part *setup_squish_test_return_wheel( map &here, const tripoint_b
 {
     REQUIRE( here.veh_at( test_point ).avail_part_with_feature( "WHEEL" ) );
     std::vector<vehicle_part *> wheels_vector = veh_ptr->get_parts_at( &here, test_point, "WHEEL",
-        part_status_flag::available );
+            part_status_flag::available );
     REQUIRE( !wheels_vector.empty() );
     vehicle_part *vp_wheel = wheels_vector.front();
     REQUIRE( !here.has_items( test_point ) );
@@ -1204,7 +1215,8 @@ static double wheel_damage_chance_vs_item_test( const vehicle *veh_ptr, const it
         return 0.0;
     }
 
-    return ccb::domains::vehicles::collision::wheel_damage_chance_vs_item( *(veh_ptr),  test_item, *vp_wheel );
+    return ccb::domains::vehicles::collision::wheel_damage_chance_vs_item( *( veh_ptr ),  test_item,
+            *vp_wheel );
 }
 
 static void run_squish_test( const std::map<itype_id, double> &to_squish,
@@ -1252,7 +1264,8 @@ TEST_CASE( "vehicle_wheels_gib_the_crushed_corpse", "[vehicle][map][smash_items]
     if( following_item ) {
         here.add_item_or_charges( test_point, *following_item );
     }
-    REQUIRE( ccb::domains::items::get_corpse_mon( *(here.i_at( test_point ).begin()) ) == ccb::domains::items::get_corpse_mon( corpse ) );
+    REQUIRE( ccb::domains::items::get_corpse_mon( *( here.i_at( test_point ).begin() ) ) ==
+             ccb::domains::items::get_corpse_mon( corpse ) );
 
     const float material_factor = ccb::domains::items::chip_resistance( corpse,  true );
     REQUIRE( material_factor > 0 );
@@ -1262,12 +1275,15 @@ TEST_CASE( "vehicle_wheels_gib_the_crushed_corpse", "[vehicle][map][smash_items]
     int gibbed_corpses = 0;
     int following_items = 0;
     for( const item &ground_item : here.i_at( test_point ) ) {
-        if( ground_item.is_corpse() && ccb::domains::items::get_corpse_mon( ground_item ) == ccb::domains::items::get_corpse_mon( corpse ) ) {
+        if( ground_item.is_corpse() &&
+            ccb::domains::items::get_corpse_mon( ground_item ) == ccb::domains::items::get_corpse_mon(
+                corpse ) ) {
             ++gibbed_corpses;
             CHECK( ground_item.has_flag( json_flag_GIBBED ) );
             CHECK_FALSE( ccb::domains::items::can_revive( ground_item ) );
         } else if( following_item && ground_item.typeId() == following_item->typeId() &&
-                   ccb::domains::items::get_corpse_mon( ground_item ) == ccb::domains::items::get_corpse_mon( *(following_item) ) ) {
+                   ccb::domains::items::get_corpse_mon( ground_item ) == ccb::domains::items::get_corpse_mon( *
+                           ( following_item ) ) ) {
             ++following_items;
             CHECK( ground_item.damage() == following_item->damage() );
         }
@@ -1366,24 +1382,25 @@ TEST_CASE( "buoyant_airship_stays_above_water_without_a_saved_flight_flag",
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), pos, 0_degrees, 0,
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+             vpart_id( "frame" ) ) >= 0 );
     const bool balloon = GENERATE( false, true );
     if( balloon ) {
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero,
-                                    vpart_id( "airship_balloon" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+                 vpart_id( "airship_balloon" ) ) >= 0 );
     }
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     REQUIRE( veh->is_airship( here ) == balloon );
     here.ter_set( pos, ter_id( "t_water_dp" ) );
-    ccb::domains::vehicles::kinematics::set_flying( *(veh),  false );
+    ccb::domains::vehicles::kinematics::set_flying( *( veh ),  false );
 
-    ccb::domains::vehicles::kinematics::check_falling_or_floating( *(veh) );
+    ccb::domains::vehicles::kinematics::check_falling_or_floating( *( veh ) );
 
     CHECK( veh->is_flying_in_air() == balloon );
     CHECK( veh->is_in_water( true ) == !balloon );
     if( balloon ) {
-        CHECK( ccb::domains::vehicles::kinematics::act_on_map( *(veh),  here ) == veh );
+        CHECK( ccb::domains::vehicles::kinematics::act_on_map( *( veh ),  here ) == veh );
     }
 }
 
@@ -1423,7 +1440,7 @@ TEST_CASE( "removing_vehicle_part_clears_its_fake_from_map_cache",
     REQUIRE( here.veh_at( fake_position ) );
     REQUIRE( here.veh_at( fake_position )->part_index() == static_cast<size_t>( fake_index ) );
 
-    ccb::domains::vehicles::topology::remove_part( *(veh),  veh->part( real_index ) );
+    ccb::domains::vehicles::topology::remove_part( *( veh ),  veh->part( real_index ) );
     REQUIRE( veh->part( fake_index ).removed );
     std::vector<std::string> remaining_parts;
     for( const int index : veh->parts_at_relative( fake_mount, false, true ) ) {
@@ -1443,7 +1460,7 @@ TEST_CASE( "removing_vehicle_part_clears_its_fake_from_map_cache",
     } );
     CHECK( diagnostics.empty() );
 
-    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *( veh ),  here );
     CHECK_FALSE( here.veh_at( fake_position ) );
 }
 
@@ -1499,7 +1516,7 @@ TEST_CASE( "export_vehicle_test" )
     map &here = get_map();
     // Spawn the vehicle with fuel.
     vehicle *veh_ptr = get_map().add_vehicle( vehicle_prototype_veh_export_test, tripoint_bub_ms::zero,
-        0_degrees, -1, veh_spawn_status::UNDAMAGED );
+                       0_degrees, -1, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh_ptr != nullptr );
 
     // To ensure the zones get placed.
@@ -1556,7 +1573,8 @@ TEST_CASE( "vehicle_handle_repair_removes_damage_faults_once", "[vehicle][repair
     vehicle *veh = here.add_vehicle( vehicle_prototype_none, you.pos_bub(),
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    const int index = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame_handle );
+    const int index = ccb::domains::vehicles::topology::install_part( *( veh ),  here,
+                      point_rel_ms::zero, vpart_frame_handle );
     REQUIRE( index >= 0 );
     vehicle_part &part = veh->part( index );
     SECTION( "broken_parts_can_still_be_replaced" ) {
@@ -1612,15 +1630,17 @@ TEST_CASE( "unboarding_repairs_stale_passenger_state", "[vehicle][character]" )
     const bool npc_movement = GENERATE( false, true );
     get_avatar().setpos( here, npc_movement ? location + tripoint::south : location );
     Character &you = npc_movement ? static_cast<Character &>( spawn_npc( location.xy(),
-        "test_talker" ) ) :
+                     "test_talker" ) ) :
                      get_avatar();
     const std::string state = GENERATE( "normal", "missing_flag", "missing_id", "missing_vehicle" );
     std::optional<vpart_reference> seat;
     if( state != "missing_vehicle" ) {
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, location, 0_degrees, 0 );
         REQUIRE( veh != nullptr );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_seat ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+                 vpart_frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+                 vpart_seat ) >= 0 );
         veh->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         ccb::domains::maps::board_vehicle( here,  location, &you );

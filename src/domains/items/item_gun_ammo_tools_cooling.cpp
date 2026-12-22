@@ -69,14 +69,79 @@ static const fault_id fault_overheat_safety( "fault_overheat_safety" );
 static const itype_id itype_battery( "battery" );
 static const skill_id skill_archery( "archery" );
 
-int ccb::domains::items::charge_linked_batteries( item &item_self,  map &here, vehicle &linked_veh, int turns_elapsed )
+static void transfer_linked_battery_in( item &item_self, map &here, vehicle &linked_veh,
+                                        item *charge_target, int battery_charges,
+                                        int battery_capacity, int turns_elapsed,
+                                        bool short_time_passed )
 {
-    if( !ccb::domains::items::has_link_data( item_self ) || ccb::domains::items::link( item_self ).charge_rate == 0 || ccb::domains::items::link( item_self ).charge_interval < 1 ) {
+    int available_charges = linked_veh.connected_battery_power_level( here ).first;
+    int wanted_charges = battery_capacity - battery_charges;
+    if( wanted_charges == 0 || available_charges == 0 ) {
+        return;
+    }
+    if( short_time_passed ) {
+        int deficit = ccb::domains::vehicles::power_grid::discharge_battery( linked_veh, here, 1, true );
+        if( deficit == 0 &&
+            rng_float( here.world(), 0.0, 1.0 ) <= ccb::domains::items::link( item_self ).efficiency ) {
+            charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() + 1 );
+        }
+        return;
+    }
+    const auto &lnk = ccb::domains::items::link( item_self );
+    int possible_transfer = static_cast<int>( turns_elapsed * 1.0f / lnk.charge_interval );
+    int required_charges = static_cast<int>( wanted_charges / lnk.efficiency );
+    int spent_charges = std::min( { possible_transfer, available_charges, required_charges } );
+    int deficit = ccb::domains::vehicles::power_grid::discharge_battery( linked_veh, here,
+                  spent_charges, true );
+    int actual_spent = spent_charges - deficit;
+    int received_charges = actual_spent >= required_charges
+                           ? wanted_charges
+                           : static_cast<int>( actual_spent * lnk.efficiency );
+    charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() + received_charges );
+}
+
+static void transfer_linked_battery_out( item &item_self, map &here, vehicle &linked_veh,
+        item *charge_target, int battery_charges,
+        int turns_elapsed, bool short_time_passed )
+{
+    const auto [bat_remaining, bat_capacity] = linked_veh.connected_battery_power_level( here );
+    int wanted_charges = bat_capacity - bat_remaining;
+    if( wanted_charges == 0 || battery_charges == 0 ) {
+        return;
+    }
+    const auto &lnk = ccb::domains::items::link( item_self );
+    if( short_time_passed ) {
+        charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() - 1 );
+        if( rng_float( here.world(), 0.0, 1.0 ) <= lnk.efficiency &&
+            ccb::domains::vehicles::power_grid::charge_battery( linked_veh, here, 1, true ) != 0 ) {
+            charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() + 1 );
+        }
+        return;
+    }
+    int possible_transfer = static_cast<int>( turns_elapsed * 1.0f / lnk.charge_interval );
+    int required_charges = static_cast<int>( wanted_charges / lnk.efficiency );
+    int spent_charges = std::min( { possible_transfer, battery_charges, required_charges } );
+    int received_charges = spent_charges == required_charges
+                           ? wanted_charges
+                           : static_cast<int>( spent_charges * lnk.efficiency );
+    int surplus = ccb::domains::vehicles::power_grid::charge_battery( linked_veh, here,
+                  received_charges, true );
+    int actual_received = received_charges - surplus;
+    int actual_spent = actual_received == wanted_charges
+                       ? required_charges
+                       : static_cast<int>( actual_received / lnk.efficiency );
+    actual_spent = std::min( actual_spent, spent_charges );
+    charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() - actual_spent );
+}
+
+int ccb::domains::items::charge_linked_batteries( item &item_self,  map &here, vehicle &linked_veh,
+        int turns_elapsed )
+{
+    if( !ccb::domains::items::has_link_data( item_self ) ||
+        ccb::domains::items::link( item_self ).charge_rate == 0 ||
+        ccb::domains::items::link( item_self ).charge_interval < 1 ) {
         return 0;
     }
-
-    // Find a battery-flavored magazine to charge; on multimag items only
-    // the battery well is meaningful here.
     item *parent_mag = nullptr;
     for( item *mag : ccb::domains::items::magazines_current( item_self ) ) {
         if( mag && ccb::domains::items::ammo_capacity( *( mag ), ammo_battery, true, here.world() ) > 0 ) {
@@ -84,12 +149,10 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  map &here, v
             break;
         }
     }
-    if( !ccb::domains::items::is_battery( item_self ) ) {
-        if( !parent_mag || !parent_mag->has_flag( flag_RECHARGE ) ) {
-            return 0;
-        }
+    if( !ccb::domains::items::is_battery( item_self ) && ( !parent_mag ||
+            !parent_mag->has_flag( flag_RECHARGE ) ) ) {
+        return 0;
     }
-
     const int battery_charges = parent_mag ? parent_mag->ammo_remaining() : item_self.ammo_remaining();
     const int battery_capacity = parent_mag
                                  ? ccb::domains::items::ammo_capacity( *( parent_mag ), ammo_battery, true, here.world() )
@@ -98,102 +161,50 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  map &here, v
     if( power_in ? battery_charges >= battery_capacity : battery_charges <= 0 ) {
         return 0;
     }
-    // Direct receiver for ammo_set so multimag items don't add charges to
-    // the wrong well.
-    item *charge_target = parent_mag ? parent_mag : ( &item_self );
-
-    // Normally efficiency is the chance to get a charge every charge_interval, but if we're catching up from
-    // time spent outside the reality bubble it should be applied as a percentage of the total instead.
+    item *charge_target = parent_mag ? parent_mag : &item_self;
     bool short_time_passed = turns_elapsed <= ccb::domains::items::link( item_self ).charge_interval;
-
     if( turns_elapsed < 1 || ( short_time_passed &&
                                !calendar::once_every( here.world(),
                                        time_duration::from_turns( ccb::domains::items::link( item_self ).charge_interval ) ) ) ) {
-        // Too early to get any charge
         return ccb::domains::items::link( item_self ).charge_rate;
     }
-
     if( power_in ) {
-        int available_charges = linked_veh.connected_battery_power_level( here ).first;
-        int wanted_charges = battery_capacity - battery_charges;
-
-        // Nothing to charge or nothing to charge with
-        if( wanted_charges == 0 || available_charges == 0 ) {
-            return ccb::domains::items::link( item_self ).charge_rate;
-        }
-
-        if( short_time_passed ) {
-            // Single charge - subtract one from source, roll against efficiency to add one to destination
-            int deficit = ccb::domains::vehicles::power_grid::discharge_battery( linked_veh,  here, 1, true );
-            if( deficit == 0 &&
-                rng_float( here.world(),  0.0, 1.0 ) <= ccb::domains::items::link( item_self ).efficiency ) {
-                charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() + 1 );
-            }
-        } else {
-            // Multiple charges - get minimum from available charges, possible transfer in given time and
-            // amount of charges destination needs to charge itself to full with given efficiency.
-            // Subtract that value from the source and after reduction by efficiency add it to the destination.
-            int possible_transfer =
-                static_cast<int>( turns_elapsed * 1.0f / ccb::domains::items::link( item_self ).charge_interval );
-            int required_charges = static_cast<int>( wanted_charges / ccb::domains::items::link( item_self ).efficiency );
-            int spent_charges = std::min( { possible_transfer, available_charges, required_charges } );
-            int deficit = ccb::domains::vehicles::power_grid::discharge_battery( linked_veh,  here, spent_charges, true );
-            int actual_spent = spent_charges - deficit;
-            // Avoid rounding error on full charge
-            int received_charges = actual_spent >= required_charges
-                                   ? wanted_charges
-                                   : static_cast<int>( actual_spent * ccb::domains::items::link( item_self ).efficiency );
-
-            charge_target->ammo_set( itype_battery,
-                                     charge_target->ammo_remaining() + received_charges );
-        }
+        transfer_linked_battery_in( item_self, here, linked_veh, charge_target, battery_charges,
+                                    battery_capacity, turns_elapsed, short_time_passed );
     } else {
-        const auto [bat_remaining, bat_capacity] = linked_veh.connected_battery_power_level( here );
-        int available_charges = battery_charges;
-        int wanted_charges = bat_capacity - bat_remaining;
-
-        // Nothing to charge or nothing to charge with
-        if( wanted_charges == 0 || available_charges == 0 ) {
-            return ccb::domains::items::link( item_self ).charge_rate;
-        }
-
-        if( short_time_passed ) {
-            // Single charge - subtract one from source, roll against efficiency to add one to destination
-            charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() - 1 );
-            if( rng_float( here.world(),  0.0, 1.0 ) <= ccb::domains::items::link( item_self ).efficiency ) {
-                int surplus = ccb::domains::vehicles::power_grid::charge_battery( linked_veh,  here, 1, true );
-                if( surplus != 0 ) {
-                    // Battery couldn't accept the charge, refund it
-                    charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() + 1 );
-                }
-            }
-        } else {
-            // Multiple charges - get minimum from available charges, possible transfer in given time and
-            // amount of charges destination needs to charge itself to full with given efficiency.
-            // Subtract that value from the source and after reduction by efficiency add it to the destination.
-            int possible_transfer =
-                static_cast<int>( turns_elapsed * 1.0f / ccb::domains::items::link( item_self ).charge_interval );
-            int required_charges = static_cast<int>( wanted_charges / ccb::domains::items::link( item_self ).efficiency );
-            int spent_charges = std::min( { possible_transfer, available_charges, required_charges } );
-            // Avoid rounding error on full charge
-            int received_charges = spent_charges == required_charges
-                                   ? wanted_charges
-                                   : static_cast<int>( spent_charges * ccb::domains::items::link( item_self ).efficiency );
-
-            int surplus = ccb::domains::vehicles::power_grid::charge_battery( linked_veh,  here, received_charges, true );
-            int actual_received = received_charges - surplus;
-            // Only deduct from source what was actually accepted (accounting for efficiency)
-            int actual_spent = actual_received == wanted_charges
-                               ? required_charges
-                               : static_cast<int>( actual_received / ccb::domains::items::link( item_self ).efficiency );
-            // Ensure we don't spend more than planned
-            actual_spent = std::min( actual_spent, spent_charges );
-
-            charge_target->ammo_set( itype_battery,
-                                     charge_target->ammo_remaining() - actual_spent );
-        }
+        transfer_linked_battery_out( item_self, here, linked_veh, charge_target, battery_charges,
+                                     turns_elapsed, short_time_passed );
     }
     return ccb::domains::items::link( item_self ).charge_rate;
+}
+
+static int find_linked_vpart_index( const item &item_self, vehicle &t_veh )
+{
+    const auto &lnk = ccb::domains::items::link( item_self );
+    const auto matches_port = [&]( int index ) {
+        const vehicle_part &part = t_veh.part( index );
+        return part.mount_pos3() == lnk.t_mount &&
+               ( lnk.t_part_uid <= 0 || part.get_base().uid().get_value() == lnk.t_part_uid );
+    };
+    const auto search = [&]( const auto & indices ) {
+        for( const int idx : indices ) {
+            if( matches_port( idx ) ) {
+                return idx;
+            }
+        }
+        return -1;
+    };
+    if( lnk.target == link_state::vehicle_port ) {
+        return search( t_veh.cable_ports );
+    }
+    if( lnk.target == link_state::vehicle_battery ) {
+        const int found = search( t_veh.batteries );
+        return found != -1 ? found : search( t_veh.cable_ports );
+    }
+    if( ccb::domains::items::link_has_state( item_self, link_state::vehicle_tow ) ) {
+        return search( t_veh.parts_at_relative( lnk.t_mount, true ) );
+    }
+    return -1;
 }
 
 bool ccb::domains::items::reset_link( item &item_self,  bool unspool_if_too_long, Character *p, int vpart_index,
@@ -208,46 +219,12 @@ bool ccb::domains::items::reset_link( item &item_self,  bool unspool_if_too_long
     }
 
     if( vpart_index != -2 && ccb::domains::items::link( item_self ).t_veh ) {
+        vehicle *t_veh = ccb::domains::items::link( item_self ).t_veh.get();
         if( vpart_index == -1 ) {
-            vehicle *t_veh = ccb::domains::items::link( item_self ).t_veh.get();
-            const auto matches_port = [&]( int index ) {
-                const vehicle_part &part = t_veh->part( index );
-                return part.mount_pos3() == ccb::domains::items::link( item_self ).t_mount &&
-                       ( ccb::domains::items::link( item_self ).t_part_uid <= 0 || part.get_base().uid().get_value() == ccb::domains::items::link( item_self ).t_part_uid );
-            };
-            if( ccb::domains::items::link( item_self ).target == link_state::vehicle_port ) {
-                for( int idx : t_veh->cable_ports ) {
-                    if( matches_port( idx ) ) {
-                        vpart_index = idx;
-                        break;
-                    }
-                }
-            } else if( ccb::domains::items::link( item_self ).target == link_state::vehicle_battery ) {
-                for( int idx : t_veh->batteries ) {
-                    if( matches_port( idx ) ) {
-                        vpart_index = idx;
-                        break;
-                    }
-                }
-                if( vpart_index == -1 ) {
-                    for( int idx : t_veh->cable_ports ) {
-                        if( matches_port( idx ) ) {
-                            vpart_index = idx;
-                            break;
-                        }
-                    }
-                }
-            } else if( ccb::domains::items::link_has_state( item_self,  link_state::vehicle_tow ) ) {
-                for( const int port : t_veh->parts_at_relative( ccb::domains::items::link( item_self ).t_mount, true ) ) {
-                    if( matches_port( port ) ) {
-                        vpart_index = port;
-                        break;
-                    }
-                }
-            }
+            vpart_index = find_linked_vpart_index( item_self, *t_veh );
         }
         if( vpart_index != -1 ) {
-            ccb::domains::items::link( item_self ).t_veh->part( vpart_index ).remove_flag( vp_flag::linked_flag );
+            t_veh->part( vpart_index ).remove_flag( vp_flag::linked_flag );
         }
     }
 
@@ -457,6 +434,10 @@ bool ccb::domains::items::is_reloadable( const item &item_self )
         // turrets ignore NO_RELOAD flag
         // don't show guns without default ammo defined in reload ui
         return false;
+    }
+
+    if( item_self.is_gun() && ccb::domains::items::chamber_reload_space( item_self ) > 0 ) {
+        return true;
     }
 
     for( const item_pocket *pocket : item_self.get_contents().get_all_reloadable_pockets() ) {

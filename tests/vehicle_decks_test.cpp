@@ -42,8 +42,10 @@ vehicle &make_deck_vehicle()
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), tripoint_bub_ms( 60, 60, 0 ),
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, tripoint_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, tripoint_rel_ms::above, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, tripoint_rel_ms::zero,
+             vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, tripoint_rel_ms::above,
+             vpart_id( "frame" ) ) >= 0 );
     return *veh;
 }
 } // namespace
@@ -52,8 +54,10 @@ TEST_CASE( "vehicle_decks_separate_stacked_components", "[vehicle][decks]" )
 {
     vehicle &veh = make_deck_vehicle();
     map &here = get_map();
-    const int lower = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, vpart_id( "trunk" ) );
-    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above, vpart_id( "trunk" ) );
+    const int lower = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero,
+                      vpart_id( "trunk" ) );
+    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here,
+                      tripoint_rel_ms::above, vpart_id( "trunk" ) );
     REQUIRE( lower >= 0 );
     REQUIRE( upper >= 0 );
     for( const bool cached : {
@@ -70,7 +74,8 @@ TEST_CASE( "vehicle_decks_separate_stacked_components", "[vehicle][decks]" )
     CHECK( veh.get_points().count( veh.abs_part_pos( upper ) ) == 1 );
     CHECK( veh.part_with_feature( lower, VPFLAG_CARGO, true ) == lower );
     CHECK( veh.part_with_feature( upper, VPFLAG_CARGO, true ) == upper );
-    CHECK_FALSE( ccb::domains::vehicles::topology::can_mount( veh,  tripoint_rel_ms::above, vpart_id( "trunk" ).obj() ).success() );
+    CHECK_FALSE( ccb::domains::vehicles::topology::can_mount( veh,  tripoint_rel_ms::above,
+                 vpart_id( "trunk" ).obj() ).success() );
     CHECK( ccb::domains::vehicles::topology::can_unmount( veh,  veh.part( upper ) ).success() );
     ccb::domains::vehicles::topology::remove_part( veh,  veh.part( upper ) );
     ccb::domains::vehicles::topology::part_removal_cleanup( veh,  here );
@@ -88,8 +93,10 @@ TEST_CASE( "vehicle_service_removal_checks_only_attachments_on_the_selected_deck
 {
     vehicle &veh = make_deck_vehicle();
     map &here = get_map();
-    const int lower = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, vpart_id( "dashboard" ) );
-    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above, vpart_id( "dashboard" ) );
+    const int lower = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero,
+                      vpart_id( "dashboard" ) );
+    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here,
+                      tripoint_rel_ms::above, vpart_id( "dashboard" ) );
     REQUIRE( lower >= 0 );
     REQUIRE( upper >= 0 );
     veh.part( lower ).set_flag( vp_flag::linked_flag );
@@ -103,8 +110,10 @@ TEST_CASE( "opening_a_deck_door_keeps_the_other_deck_closed", "[vehicle][decks]"
 {
     vehicle &veh = make_deck_vehicle();
     map &here = get_map();
-    const int lower = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, vpart_id( "door" ) );
-    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above, vpart_id( "door" ) );
+    const int lower = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero,
+                      vpart_id( "door" ) );
+    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here,
+                      tripoint_rel_ms::above, vpart_id( "door" ) );
     REQUIRE( lower >= 0 );
     REQUIRE( upper >= 0 );
     REQUIRE_FALSE( veh.part( lower ).open );
@@ -119,17 +128,23 @@ TEST_CASE( "vehicle_deck_stairs_connect_only_the_same_vehicle", "[vehicle][decks
 {
     vehicle &veh = make_deck_vehicle();
     map &here = get_map();
-    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, vpart_id( "aisle" ) ) >= 0 );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above, vpart_id( "aisle" ) ) >= 0 );
-    const int stairs = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, vpart_id( "deck_stairs" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero,
+             vpart_id( "aisle" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above,
+             vpart_id( "aisle" ) ) >= 0 );
+    const int stairs = ccb::domains::vehicles::topology::install_part( veh,  here,
+                       tripoint_rel_ms::zero, vpart_id( "deck_stairs" ) );
     REQUIRE( stairs >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
-    const tripoint_bub_ms lower = ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here, tripoint_rel_ms::zero );
-    const tripoint_bub_ms upper = ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here, tripoint_rel_ms::above );
+    const tripoint_bub_ms lower = ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here,
+                                  tripoint_rel_ms::zero );
+    const tripoint_bub_ms upper = ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here,
+                                  tripoint_rel_ms::above );
     REQUIRE( ccb::domains::vehicles::topology::deck_transition( veh,  here, lower, 1 ).has_value() );
     CHECK( *ccb::domains::vehicles::topology::deck_transition( veh,  here, lower, 1 ) == upper );
     CHECK( ccb::domains::vehicles::topology::deck_transition( veh,  here, upper, -1 ) == lower );
-    CHECK_FALSE( ccb::domains::vehicles::topology::deck_transition( veh,  here, lower, -1 ).has_value() );
+    CHECK_FALSE( ccb::domains::vehicles::topology::deck_transition( veh,  here, lower,
+                 -1 ).has_value() );
     CHECK( ccb::domains::maps::valid_move( here,  lower, upper, false, false ) );
     CHECK_FALSE( ccb::domains::maps::valid_move( here,  lower, upper, false, true ) );
     CHECK( can_interact_at( ACTION_MOVE_UP, here, lower ) );
@@ -156,7 +171,8 @@ TEST_CASE( "vehicle_deck_stairs_connect_only_the_same_vehicle", "[vehicle][decks
 
     ccb::domains::vehicles::topology::remove_part( veh,  veh.part( stairs ) );
     ccb::domains::vehicles::topology::part_removal_cleanup( veh,  here );
-    CHECK_FALSE( ccb::domains::vehicles::topology::deck_transition( veh,  here, lower, 1 ).has_value() );
+    CHECK_FALSE( ccb::domains::vehicles::topology::deck_transition( veh,  here, lower,
+                 1 ).has_value() );
     CHECK_FALSE( can_interact_at( ACTION_MOVE_UP, here, lower ) );
     CHECK_FALSE( can_interact_at( ACTION_MOVE_DOWN, here, upper ) );
 }
@@ -168,10 +184,12 @@ TEST_CASE( "double_decker_rv_has_usable_stairs", "[vehicle][decks]" )
     vehicle *veh = here.add_vehicle( vproto_id( "rv_double_decker" ), tripoint_bub_ms( 60, 60, 0 ),
                                      90_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh != nullptr );
-    const tripoint_bub_ms lower = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, tripoint_rel_ms( -2, 1, 0 ) );
-    const tripoint_bub_ms upper = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, tripoint_rel_ms( -2, 1, 1 ) );
-    CHECK( ccb::domains::vehicles::topology::deck_transition( *(veh),  here, lower, 1 ) == upper );
-    CHECK( ccb::domains::vehicles::topology::deck_transition( *(veh),  here, upper, -1 ) == lower );
+    const tripoint_bub_ms lower = ccb::domains::vehicles::topology::mount_to_tripoint( *( veh ),  &here,
+                                  tripoint_rel_ms( -12, 0, 0 ) );
+    const tripoint_bub_ms upper = ccb::domains::vehicles::topology::mount_to_tripoint( *( veh ),  &here,
+                                  tripoint_rel_ms( -12, 0, 1 ) );
+    CHECK( ccb::domains::vehicles::topology::deck_transition( *( veh ),  here, lower, 1 ) == upper );
+    CHECK( ccb::domains::vehicles::topology::deck_transition( *( veh ),  here, upper, -1 ) == lower );
 }
 
 TEST_CASE( "vehicle_decks_preserve_height_when_turning_moving_and_loading",
@@ -206,12 +224,14 @@ TEST_CASE( "vehicle_deck_zones_follow_their_cargo", "[vehicle][decks][zones][sav
     zone_manager &zones = get_zone_manager();
     zones.clear();
     veh.set_owner( get_avatar() );
-    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above, vpart_id( "trunk" ) );
+    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here,
+                      tripoint_rel_ms::above, vpart_id( "trunk" ) );
     REQUIRE( upper >= 0 );
     bool lower_cargo = false;
     SECTION( "cargo_only_upstairs" ) {}
     SECTION( "stacked_cargo" ) {
-        REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, vpart_id( "trunk" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero,
+                 vpart_id( "trunk" ) ) >= 0 );
         lower_cargo = true;
     }
     ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
@@ -260,24 +280,27 @@ TEST_CASE( "vehicle_deck_cables_reconnect_and_disconnect_at_the_selected_port",
     clear_avatar();
     vehicle &veh = make_deck_vehicle();
     map &here = get_map();
-    const int lower = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, vpart_id( "dashboard" ) );
-    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above, vpart_id( "dashboard" ) );
+    const int lower = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero,
+                      vpart_id( "dashboard" ) );
+    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here,
+                      tripoint_rel_ms::above, vpart_id( "dashboard" ) );
     REQUIRE( lower >= 0 );
     REQUIRE( upper >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
     item lower_cord( itype_id( "extension_cable" ) );
     item upper_cord( itype_id( "extension_cable" ) );
     REQUIRE( ccb::domains::items::link_to( lower_cord,  here.veh_at( veh.bub_part_pos( here, lower ) ),
-                                 link_state::vehicle_port ).success() );
+                                           link_state::vehicle_port ).success() );
     REQUIRE( ccb::domains::items::link_to( upper_cord,  here.veh_at( veh.bub_part_pos( here, upper ) ),
-                                 link_state::vehicle_port ).success() );
+                                           link_state::vehicle_port ).success() );
     CHECK( ccb::domains::items::link( upper_cord ).t_mount == tripoint_rel_ms::above );
 
     std::ostringstream buffer;
     JsonOut out( buffer );
     ccb::domains::items::link( upper_cord ).serialize( out );
     item loaded_cord( itype_id( "extension_cable" ) );
-    ccb::domains::items::link( loaded_cord ).deserialize( json_loader::from_string( buffer.str() ).get_object() );
+    ccb::domains::items::link( loaded_cord ).deserialize( json_loader::from_string(
+                buffer.str() ).get_object() );
     CHECK( ccb::domains::items::link( loaded_cord ).t_mount == tripoint_rel_ms::above );
     CHECK_FALSE( ccb::domains::items::link( loaded_cord ).t_veh );
     ccb::domains::items::process( lower_cord,  here, nullptr, veh.bub_part_pos( here, lower ) );
@@ -286,7 +309,8 @@ TEST_CASE( "vehicle_deck_cables_reconnect_and_disconnect_at_the_selected_port",
     CHECK( veh.part( upper ).has_flag( vp_flag::linked_flag ) );
     CHECK( veh.part( lower ).has_flag( vp_flag::linked_flag ) );
 
-    ccb::domains::vehicles::topology::unlink_cables( veh,  here, tripoint_rel_ms::above, get_avatar(), true, false, false );
+    ccb::domains::vehicles::topology::unlink_cables( veh,  here, tripoint_rel_ms::above, get_avatar(),
+            true, false, false );
     CHECK_FALSE( veh.part( upper ).has_flag( vp_flag::linked_flag ) );
     CHECK( veh.part( lower ).has_flag( vp_flag::linked_flag ) );
     ccb::domains::items::process( loaded_cord,  here, nullptr, veh.bub_part_pos( here, upper ) );
@@ -299,29 +323,35 @@ TEST_CASE( "vehicle_deck_power_connections_install_on_the_selected_deck",
 {
     vehicle &veh = make_deck_vehicle();
     map &here = get_map();
-    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, vpart_id( "dashboard" ) ) >= 0 );
-    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above, vpart_id( "dashboard" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero,
+             vpart_id( "dashboard" ) ) >= 0 );
+    const int upper = ccb::domains::vehicles::topology::install_part( veh,  here,
+                      tripoint_rel_ms::above, vpart_id( "dashboard" ) );
     REQUIRE( upper >= 0 );
     vehicle *other = here.add_vehicle( vproto_id( "none" ), tripoint_bub_ms( 62, 60, 0 ),
                                        0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( other != nullptr );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(other),  here, tripoint_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int port = ccb::domains::vehicles::topology::install_part( *(other),  here, tripoint_rel_ms::zero, vpart_id( "dashboard" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( other ),  here, tripoint_rel_ms::zero,
+             vpart_id( "frame" ) ) >= 0 );
+    const int port = ccb::domains::vehicles::topology::install_part( *( other ),  here,
+                     tripoint_rel_ms::zero, vpart_id( "dashboard" ) );
     REQUIRE( port >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
     ccb::domains::maps::add_vehicle_to_cache( here,  other );
     item cord( itype_id( "test_power_cord" ) );
     REQUIRE( ccb::domains::items::link_to( cord,  here.veh_at( veh.bub_part_pos( here, upper ) ),
-                           here.veh_at( other->bub_part_pos( here, port ) ),
-                           link_state::vehicle_port ).success() );
+                                           here.veh_at( other->bub_part_pos( here, port ) ),
+                                           link_state::vehicle_port ).success() );
     const int cable = veh.part_with_feature( tripoint_rel_ms::above, "POWER_TRANSFER", false );
     REQUIRE( cable >= 0 );
     CHECK( veh.part_with_feature( tripoint_rel_ms::zero, "POWER_TRANSFER", false ) == -1 );
-    const auto remote = ccb::domains::vehicles::topology::get_remote_part( veh,  here, veh.part( cable ) );
+    const auto remote = ccb::domains::vehicles::topology::get_remote_part( veh,  here,
+                        veh.part( cable ) );
     REQUIRE( remote.has_value() );
     CHECK( &remote->vehicle() == other );
     CHECK( remote->part().target.first == veh.abs_part_pos( upper ) );
-    const item detached = ccb::domains::vehicles::topology::part_to_item( *(other),  here, remote->part() );
+    const item detached = ccb::domains::vehicles::topology::part_to_item( *( other ),  here,
+                          remote->part() );
     CHECK( ccb::domains::items::link( detached ).t_mount == tripoint_rel_ms::above );
     CHECK( ccb::domains::items::link( detached ).t_veh.get() == &veh );
 }
@@ -383,7 +413,8 @@ TEST_CASE( "vehicle_deck_modification_activities_keep_the_selected_deck",
     you.set_mutation( trait_id( "DEBUG_HS" ) );
     you.setpos( here, veh.bub_part_pos( here, 0 ) );
     const vpart_id trunk( "trunk" );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, trunk ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero,
+             trunk ) >= 0 );
     ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
 
     vehicle_activity_actor install( VEHICLE_INSTALL, 1_seconds, &veh, veh.abs_part_pos( 1 ),
@@ -414,13 +445,16 @@ TEST_CASE( "vehicle_deck_turret_activity_requires_a_mount_on_the_same_deck",
     avatar &you = get_avatar();
     you.set_mutation( trait_id( "DEBUG_HS" ) );
     you.setpos( here, veh.bub_part_pos( here, 0 ) );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero, vpart_id( "turret_mount" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::zero,
+             vpart_id( "turret_mount" ) ) >= 0 );
     const vpart_id turret( "turret_mossberg_930" );
     REQUIRE( turret.is_valid() );
-    REQUIRE_FALSE( ccb::domains::vehicles::topology::can_mount( veh,  tripoint_rel_ms::above, turret.obj() ).success() );
+    REQUIRE_FALSE( ccb::domains::vehicles::topology::can_mount( veh,  tripoint_rel_ms::above,
+                   turret.obj() ).success() );
     const bool upper_mount = GENERATE( false, true );
     if( upper_mount ) {
-        REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above, vpart_id( "turret_mount" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above,
+                 vpart_id( "turret_mount" ) ) >= 0 );
     }
     ccb::domains::maps::add_vehicle_to_cache( here,  &veh );
     const int count_before = veh.part_count();
