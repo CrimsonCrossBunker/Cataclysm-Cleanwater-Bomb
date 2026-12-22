@@ -268,7 +268,7 @@ void print_aim_item_row( advanced_inventory_pane &pane,
         if( ccb::domains::items::is_food_container( it ) && !it.is_craft() &&
             ccb::domains::items::num_item_stacks( it ) == 1 ) {
             thiscolor = ccb::domains::items::color_in_inventory(
-                            *( it.all_items_top().front() ), &player_character );
+                            *it.all_items_top().front(), &player_character );
         } else {
             thiscolor = ccb::domains::items::color_in_inventory( it, &player_character );
         }
