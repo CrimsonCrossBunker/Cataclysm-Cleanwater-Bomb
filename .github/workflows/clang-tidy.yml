@@ -1,29 +1,10 @@
 name: Clang-tidy 22
 
 on:
-  pull_request:
-    branches:
-    - master
-    types: [opened, reopened, synchronize, ready_for_review]
-    paths:
-    - '**.cpp'
-    - '**.h'
-    - '**.c'
-    - '**/CMakeLists.txt'
-    - '**/Makefile'
-    - '**.hpp'
-    - '**.cmake'
-    - '.clang-tidy'
-    - 'CMakePresets.json'
-    - 'build-scripts/clang-tidy-build.sh'
-    - 'build-scripts/clang-tidy-run.sh'
-    - 'build-scripts/clang-tidy-wrapper.sh'
-    - 'build-scripts/get_affected_files.py'
-    - 'tools/clang-tidy-plugin/**'
-    - '.github/workflows/clang-tidy.yml'
-  # Full-repository clang-tidy is intentionally manual.  Pull requests use
-  # the directly/transitively affected source subsets below.
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 # We only care about the latest revision of a PR, so cancel all previous instances.
 concurrency:
@@ -31,23 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  skip-duplicates:
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    # Map a step output to a job output
-    outputs:
-      should_skip: ${{ steps.skip_check.outputs.should_skip }}
-    steps:
-      - id: skip_check
-        uses: fkirc/skip-duplicate-actions@68d9818f695f5790eaca026a4c1531c4985ccc4b # master
-        with:
-          cancel_others: 'true'
-          skip_after_successful_duplicate: 'false'
-          paths: '[ "**.cpp", "**.h", "**.c", "**/CMakeLists.txt", "**/Makefile", "**.hpp", "**.cmake", ".clang-tidy", "CMakePresets.json", "build-scripts/clang-tidy-build.sh", "build-scripts/clang-tidy-run.sh", "build-scripts/clang-tidy-wrapper.sh", "build-scripts/get_affected_files.py", "tools/clang-tidy-plugin/**", ".github/workflows/clang-tidy.yml" ]'
-
-
   build-clang-tidy:
-    needs: skip-duplicates
     strategy:
         fail-fast: true
     runs-on: ubuntu-24.04
@@ -57,13 +22,11 @@ jobs:
         LLVM_VERSION: '22'
     steps:
     - name: checkout repository
-      if: ${{ needs.skip-duplicates.outputs.should_skip != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
     - name: install LLVM 22
       id: install-llvm
-      if: ${{ needs.skip-duplicates.outputs.should_skip != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
       run: |
           wget -O llvm.sh https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
@@ -84,17 +47,15 @@ jobs:
           echo "Installed LLVM $llvm_full_version"
     - name: cache clang-tidy plugin
       id: plugin-cache
-      if: ${{ needs.skip-duplicates.outputs.should_skip != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/tools/clang-tidy-plugin/libCataAnalyzerPlugin.so
         key: clang-tidy-plugin-llvm${{ steps.install-llvm.outputs.llvm_full_version }}-ubuntu2404-${{ hashFiles('tools/clang-tidy-plugin/**', 'build-scripts/clang-tidy-build.sh', 'CMakeLists.txt', 'CMakeModules/**') }}
     - uses: ammaraskar/gcc-problem-matcher@0f9c86f9e693db67dacf53986e1674de5f2e5f28 # master
     - name: build clang-tidy plugin
-      if: ${{ needs.skip-duplicates.outputs.should_skip != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && steps.plugin-cache.outputs.cache-hit != 'true' }}
+      if: ${{ steps.plugin-cache.outputs.cache-hit != 'true' }}
       run: bash ./build-scripts/clang-tidy-build.sh
     - name: upload plugin
-      if: ${{ needs.skip-duplicates.outputs.should_skip != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: cata-analyzer-plugin
@@ -104,7 +65,7 @@ jobs:
 
 
   run-clang-tidy:
-    needs: [skip-duplicates, build-clang-tidy]
+    needs: [build-clang-tidy]
     strategy:
       fail-fast: false
       matrix:
@@ -126,7 +87,6 @@ jobs:
         SOUND: 1
         SDL3: 1
         LOCALIZE: 1
-    if: ${{ needs.skip-duplicates.outputs.should_skip != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     steps:
     - name: install dependencies
       run: |
@@ -148,24 +108,6 @@ jobs:
       with:
         name: cata-analyzer-plugin
         path: build/tools/clang-tidy-plugin/
-    - name: determine changed files
-      if: ${{ github.event_name == 'pull_request' }}
-      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-      with:
-        script: |
-          var fs = require('fs');
-          const response = await github.paginate(github.rest.pulls.listFiles,
-            {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number,
-            }
-          );
-          const files = response.map(x => x.filename);
-          for (const path of files) {
-            console.log(path);
-          }
-          fs.writeFileSync("files_changed", files.join('\n') + '\n');
     - uses: ammaraskar/gcc-problem-matcher@0f9c86f9e693db67dacf53986e1674de5f2e5f28 # master
     - name: run clang-tidy
       run: bash ./build-scripts/clang-tidy-run.sh

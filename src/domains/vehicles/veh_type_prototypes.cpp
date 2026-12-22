@@ -511,7 +511,8 @@ void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
         }
     }
 
-    if( ccb::domains::items::can_contain( item( &*base ), item( pt.fuel ) ).success() || base->magazine ) {
+    if( ccb::domains::items::can_contain( item( &*base ), item( pt.fuel ) ).success() ||
+        base->magazine ) {
         if( !item::type_is_defined( pt.fuel ) ) {
             debugmsg( "init_vehicles: tank %s specified invalid fuel in %s",
                       pt.part.c_str(), proto.id.str() );
@@ -567,6 +568,18 @@ void vehicles::finalize_prototypes()
         if( !proto.drive_layout.empty() ) {
             blueprint.configure_driveline( here, proto.drive_layout, proto.engine_orientation,
                                            proto.gear_selector );
+        } else if( blueprint.uses_road_transmission() && !blueprint.has_gear_selector() ) {
+            for( const vpart_reference &vp : blueprint.get_avail_parts( "CONTROLS" ) ) {
+                const tripoint_rel_ms selector_pos = vp.part().mount_pos3();
+                if( ccb::domains::vehicles::topology::install_part(
+                        blueprint, here, selector_pos,
+                        vpart_id( proto.gear_selector == "column" ? "gear_shifter_column" : "gear_shifter" ) ) < 0 ) {
+                    debugmsg( "Cannot install gear selector in prototype %s", blueprint.name );
+                } else {
+                    blueprint.refresh();
+                }
+                break;
+            }
         }
         blueprint.configure_exhaust( here );
         blueprint.init_chassis_ballast( proto.target_curb_mass );
