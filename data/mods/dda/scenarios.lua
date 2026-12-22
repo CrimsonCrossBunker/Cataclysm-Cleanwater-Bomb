@@ -75,6 +75,9 @@ local function bind_scenario(scenario_id, start_handler, hook_name, callback)
         kind = "action",
         params = { actor = "character" },
         run = function(p)
+            if p.actor.subtype ~= "avatar" then
+                return false
+            end
             callback(p.actor)
         end,
     }
@@ -83,10 +86,16 @@ local function bind_scenario(scenario_id, start_handler, hook_name, callback)
         kind = "action",
         params = { actor = "character" },
         run = function(p)
+            if p.actor.subtype ~= "avatar" then
+                return false
+            end
             hooks.schedule(1, due_hook, { actor = p.actor })
         end,
     }
     ccb.runtime.handler(start_handler, function(payload)
+        if not payload.character or payload.character.subtype ~= "avatar" then
+            return
+        end
         hooks.call(start_hook, { actor = payload.character })
     end)
     content.replace(content.Scenario {
