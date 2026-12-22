@@ -51,7 +51,7 @@ bool has_any_deferred_in_omt_column( mapbuffer &mb, const tripoint_abs_omt &omt_
     return false;
 }
 
-void attach_materialized_submap_on_map( map &target, const tripoint_abs_sm &sm_pos,
+bool attach_materialized_submap_on_map( map &target, const tripoint_abs_sm &sm_pos,
                                         submap *const fresh_sm, const bool main_inbounds,
                                         bool &main_requires_cleanup )
 {
@@ -61,12 +61,20 @@ void attach_materialized_submap_on_map( map &target, const tripoint_abs_sm &sm_p
     const int z = sm_pos.z();
     if( gx < 0 || gx >= target.getmapsize() || gy < 0 || gy >= target.getmapsize() ||
         !target.inbounds_z( z ) ) {
-        return;
+        return false;
+    }
+    const tripoint_rel_sm rel_grid{ gx, gy, z };
+    submap *const cur = target.get_submap_at_grid( rel_grid );
+    if( cur == nullptr ) {
+        return false;
     }
     const point_bub_sm grid( gx, gy );
-    const size_t idx = target.get_nonant( tripoint_rel_sm{ gx, gy, z } );
-    target.setsubmap( idx, fresh_sm );
+    if( cur != fresh_sm ) {
+        const size_t idx = target.get_nonant( rel_grid );
+        target.setsubmap( idx, fresh_sm );
+    }
     target.invalidate_map_cache( z );
+    target.cache_state().bump_memory_dirty_revision();
     if( target.inbounds_z( z - 1 ) ) {
         ccb::domains::maps::set_lightmap_cache_dirty_below( target, z );
     }
@@ -75,8 +83,16 @@ void attach_materialized_submap_on_map( map &target, const tripoint_abs_sm &sm_p
         target, grid, z, fresh_sm, /*update_vehicles=*/true, /*already_active=*/false,
         replica, main_inbounds, main_requires_cleanup );
     if( !replica ) {
-        target.actualize( tripoint_rel_sm{ gx, gy, z } );
+        target.actualize( rel_grid );
+        if( target.supports_zlevels() && z + 1 <= target.max_z() ) {
+            const tripoint_rel_sm above_grid{ gx, gy, z + 1 };
+            const submap *const above = target.get_submap_at_grid( above_grid );
+            if( above != nullptr && !above->is_deferred_mapgen() ) {
+                ccb::domains::maps::add_tree_tops( target, above_grid );
+            }
+        }
     }
+    return !fresh_sm->vehicles.empty();
 }
 
 void attach_omt_level_on_live_maps( map &here, const tripoint_abs_omt &omt_pos )
@@ -85,6 +101,8 @@ void attach_omt_level_on_live_maps( map &here, const tripoint_abs_omt &omt_pos )
     const tripoint_abs_sm sm_base = project_to<coords::sm>( omt_pos );
     ccb::sim::WorldRuntime *const wr = here.world();
     map *const primary = wr != nullptr ? wr->primary_map() : nullptr;
+    bool here_has_vehicles = false;
+    bool primary_has_vehicles = false;
 
     for( int gx = 0; gx <= 1; ++gx ) {
         for( int gy = 0; gy <= 1; ++gy ) {
@@ -94,12 +112,20 @@ void attach_omt_level_on_live_maps( map &here, const tripoint_abs_omt &omt_pos )
                 continue;
             }
             bool dummy_cleanup = false;
-            attach_materialized_submap_on_map( here, sm_pos, fresh_sm, false, dummy_cleanup );
+            here_has_vehicles |= attach_materialized_submap_on_map(
+                                     here, sm_pos, fresh_sm, false, dummy_cleanup );
             if( primary != nullptr && primary != &here ) {
                 bool main_cleanup = false;
-                attach_materialized_submap_on_map( *primary, sm_pos, fresh_sm, true, main_cleanup );
+                primary_has_vehicles |= attach_materialized_submap_on_map(
+                                            *primary, sm_pos, fresh_sm, true, main_cleanup );
             }
         }
+    }
+    if( here_has_vehicles ) {
+        ccb::domains::maps::rebuild_vehicle_level_caches( here, /*notify_moved=*/false );
+    }
+    if( primary != nullptr && primary != &here && primary_has_vehicles ) {
+        ccb::domains::maps::rebuild_vehicle_level_caches( *primary, /*notify_moved=*/false );
     }
 }
 
@@ -134,8 +160,6 @@ bool materialize_deferred_impl( map &here, const tripoint_abs_omt &omt_pos,
         }
     }
 
-    // Hold replaced proxy submaps alive until live bubble slots are updated.
-    std::vector<std::unique_ptr<submap>> displaced_proxies;
     std::vector<int> materialized_zs;
     for( int z = z_lo; z <= z_hi; ++z ) {
         if( has_any_deferred_in_omt_z( mb, tripoint_abs_omt( omt_pos.xy(), z ) ) ) {
@@ -149,7 +173,8 @@ bool materialize_deferred_impl( map &here, const tripoint_abs_omt &omt_pos,
         const std::optional<int> filter_z =
             all_deferred ? std::nullopt : std::optional<int>( omt_pos.z() );
         tmp_map.cast_to_map()->generate( omt_pos, gen_time, /*save_results=*/true,
-                                         /*run_post_process=*/true, filter_z, &displaced_proxies );
+                                         /*run_post_process=*/true, filter_z,
+                                         /*replace_deferred=*/true );
     }
 
     for( const int z : materialized_zs ) {
@@ -256,9 +281,9 @@ void mark_omt_level_deferred_proxy( map &m, const int gridz, const time_point &w
 
 bool save_or_replace_omt_submap(
     map &m, const tripoint_abs_omt &omt_p, const tripoint_bub_sm &grid,
-    const time_point &when, std::vector<std::unique_ptr<submap>> *const replaced_deferred_out )
+    const time_point &when, const bool replace_deferred )
 {
-    if( replaced_deferred_out == nullptr ) {
+    if( !replace_deferred ) {
         m.saven( grid );
         return true;
     }
@@ -272,12 +297,10 @@ bool save_or_replace_omt_submap(
     const tripoint_abs_sm sm_pos = project_to<coords::sm>( omt_p.xy() ) +
                                    tripoint_rel_sm{ grid.x(), grid.y(), grid.z() };
     std::unique_ptr<submap> fresh_uptr( fresh );
-    if( std::unique_ptr<submap> displaced =
-            m.submaps().replace_deferred_submap( sm_pos, std::move( fresh_uptr ) ) ) {
-        replaced_deferred_out->push_back( std::move( displaced ) );
+    if( m.submaps().materialize_deferred_submap_in_place( sm_pos, fresh_uptr ) ) {
         return true;
     }
-    // Fallback if not deferred (should not occur when replace_deferred is scoped to deferred slots).
+    // Fallback if not deferred (fresh_uptr remains intact when in-place replacement declines).
     return m.submaps().add_submap( sm_pos, fresh_uptr );
 }
 
@@ -322,7 +345,7 @@ void prepare_mapgen_canvas_submaps(
 
 void finalize_mapgen_generated_submaps(
     map &m, const tripoint_abs_omt &omt_p, const int mapsize, const std::vector<bool> &generated,
-    const time_point &when, std::vector<std::unique_ptr<submap>> *const replaced_deferred_out )
+    const time_point &when, const bool replace_deferred )
 {
     for( int gridx = 0; gridx < mapsize; ++gridx ) {
         for( int gridy = 0; gridy < mapsize; ++gridy ) {
@@ -332,7 +355,7 @@ void finalize_mapgen_generated_submaps(
                 if( !generated.at( grid_pos ) ) {
                     if( gridx <= 1 && gridy <= 1 ) {
                         save_or_replace_omt_submap(
-                            m, omt_p, { gridx, gridy, gridz }, when, replaced_deferred_out );
+                            m, omt_p, { gridx, gridy, gridz }, when, replace_deferred );
                     } else {
                         delete m.getsubmap( grid_pos );
                     }

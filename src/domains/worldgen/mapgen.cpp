@@ -187,10 +187,10 @@ void merge_mapgen_overlays( map &m, const int gridz, std::vector<submap *> &save
 void finalize_generated_submaps(
     map &m, const tripoint_abs_omt &omt_p, const int mapsize,
     const std::vector<bool> &generated, const time_point &when,
-    std::vector<std::unique_ptr<submap>> *const replaced_deferred_out )
+    const bool replace_deferred )
 {
     ccb::domains::maps::finalize_mapgen_generated_submaps(
-        m, omt_p, mapsize, generated, when, replaced_deferred_out );
+        m, omt_p, mapsize, generated, when, replace_deferred );
 }
 
 void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const int gridz,
@@ -404,8 +404,6 @@ void generate_omt_level(
     overmapbuffer &omb = *wr->overmaps();
     const oter_id &terrain_type = omb.ter( tripoint_abs_omt( p.xy(), gridz ) );
 
-    save_mapgen_overlays( m, gridz, save_results, terrain_type, generated, saved_overlay );
-
     if( ( any_missing || !save_results ) &&
         can_fast_skip_featureless_level( wr, omb, p, gridz, terrain_type ) ) {
         if( gridz < 0 && north_america::active( wr ) ) {
@@ -418,7 +416,7 @@ void generate_omt_level(
     }
     if( allow_defer && save_results && lazy_focus_z.has_value() &&
         ccb::domains::maps::can_defer_omt_z_level( gridz, *lazy_focus_z, terrain_type ) &&
-        ( gridz > *lazy_focus_z || ccb::domains::maps::all_omt_submaps_uniform( m, gridz ) ) ) {
+        ccb::domains::maps::all_omt_submaps_uniform( m, gridz ) ) {
         ccb::domains::maps::mark_omt_level_deferred_proxy(
             m, gridz, when, ( gridz < 0 ? ter_t_rock : ter_t_open_air ).id() );
         deferred_z_levels.push_back( gridz );
@@ -427,6 +425,8 @@ void generate_omt_level(
         }
         return;
     }
+
+    save_mapgen_overlays( m, gridz, save_results, terrain_type, generated, saved_overlay );
 
     const float density = compute_level_monster_density( omb, p, gridz, terrain_type );
     mapgendata dat( { p.xy(), gridz }, m, density, when, nullptr );
@@ -468,7 +468,7 @@ void generate_omt_level(
 // - The map supports Z levels.
 void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save_results,
                     bool run_post_process, std::optional<int> lazy_focus_z,
-                    std::vector<std::unique_ptr<submap>> *replaced_deferred_out )
+                    bool replace_deferred )
 {
     MapgenDetailProbe probe;
     ccb::sim::WorldRuntime *const wr = world();
@@ -485,14 +485,14 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
 
     const auto prep_t0 = probe.now_if( probe.enabled );
     prepare_mapgen_canvas( *this, p, p_sm_base, grid_view_.mapsize(), save_results,
-                           lazy_focus_z, replaced_deferred_out != nullptr, generated );
+                           lazy_focus_z, replace_deferred, generated );
     if( probe.enabled ) {
         probe.prep_ms = probe.ms_since( prep_t0 );
     }
 
     std::vector<submap *> saved_overlay( 4, nullptr );
     std::vector<int> deferred_z_levels;
-    const bool allow_defer = replaced_deferred_out == nullptr;
+    const bool allow_defer = !replace_deferred;
 
     for( int gridz = OVERMAP_HEIGHT; gridz >= -OVERMAP_DEPTH; gridz-- ) {
         generate_omt_level( *this, wr, p, { p_sm_base.xy(), gridz }, when, save_results,
@@ -531,7 +531,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
     if( save_results ) {
         const auto save_t0 = probe.now_if( probe.enabled );
         finalize_generated_submaps( *this, p, grid_view_.mapsize(), generated, when,
-                                    replaced_deferred_out );
+                                    replace_deferred );
         if( probe.enabled ) {
             probe.save_ms = probe.ms_since( save_t0 );
         }

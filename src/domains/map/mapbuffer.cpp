@@ -191,17 +191,17 @@ bool mapbuffer::add_submap( const tripoint_abs_sm &p, submap *sm )
     return result;
 }
 
-std::unique_ptr<submap> mapbuffer::replace_deferred_submap(
-    const tripoint_abs_sm &p, std::unique_ptr<submap> fresh )
+bool mapbuffer::materialize_deferred_submap_in_place(
+    const tripoint_abs_sm &p, std::unique_ptr<submap> &fresh )
 {
     if( !fresh ) {
-        return nullptr;
+        return false;
     }
     ccb::sim::OpaqueLock lk( submaps_mutex_ );
     storage();
     const auto it = submaps.find( p );
     if( it == submaps.end() || !it->second || !it->second->is_deferred_mapgen() ) {
-        return nullptr;
+        return false;
     }
     ccb::sim::WorldRuntime *const rt = world();
     for( const std::unique_ptr<vehicle> &veh : fresh->vehicles ) {
@@ -210,11 +210,13 @@ std::unique_ptr<submap> mapbuffer::replace_deferred_submap(
             veh->bind_world( rt );
         }
     }
-    std::unique_ptr<submap> displaced = std::move( it->second );
-    it->second = std::move( fresh );
+    fresh->clear_deferred_mapgen();
+    *it->second = std::move( *fresh );
+    it->second->invalidate_actualize_feature_mask();
+    fresh.reset();
     saved_quad_hashes_.erase( project_to<coords::omt>( p ) );
     ++content_revision_;
-    return displaced;
+    return true;
 }
 
 void mapbuffer::remove_submap( const tripoint_abs_sm &addr )

@@ -464,6 +464,10 @@ void ccb::domains::maps::add_tree_tops( map &map_self,  const tripoint_rel_sm &g
         return;
     }
 
+    if( sub_here->is_deferred_mapgen() || ( check_tree_tops && sub_below->is_deferred_mapgen() ) ) {
+        return;
+    }
+
     if( sub_here->is_uniform() ) {
         const ter_id &ter_here = sub_here->get_ter( point_sm_ms::zero );
         if( !ter_here.id()->has_flag( "EMPTY_SPACE" ) ) {

@@ -28,7 +28,7 @@ void mark_omt_level_deferred_proxy( map &m, int gridz, const time_point &when,
 
 bool save_or_replace_omt_submap(
     map &m, const tripoint_abs_omt &omt_p, const tripoint_bub_sm &grid,
-    const time_point &when, std::vector<std::unique_ptr<submap>> *replaced_deferred_out );
+    const time_point &when, bool replace_deferred );
 
 void prepare_mapgen_canvas_submaps(
     map &m, const tripoint_abs_omt &p, const tripoint_abs_sm &p_sm_base, int mapsize,
@@ -37,7 +37,7 @@ void prepare_mapgen_canvas_submaps(
 
 void finalize_mapgen_generated_submaps(
     map &m, const tripoint_abs_omt &omt_p, int mapsize, const std::vector<bool> &generated,
-    const time_point &when, std::vector<std::unique_ptr<submap>> *replaced_deferred_out );
+    const time_point &when, bool replace_deferred );
 
 bool materialize_deferred_omt_z( map &here, const tripoint_abs_omt &omt_pos );
 

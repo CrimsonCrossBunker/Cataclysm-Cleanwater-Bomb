@@ -8,10 +8,14 @@
 #include "domains/game/game_internal.h"
 #include "domains/game/gamemode.h"
 #include "domains/game/sim_world.h"
+#include "domains/map/field.h"
 #include "domains/map/map.h"
+#include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_helpers.h"
 #include "domains/map/map_lazy_z.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/map_vision_ops.h"
+#include "domains/map/map_world_ops.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/map/submap.h"
 #include "domains/map/tinymap.h"
@@ -49,14 +53,16 @@ void setup_clean_test_world()
     }
 }
 
-void prefill_field_ring( const tripoint_abs_omt &center_omt )
+void prefill_field_ring( const tripoint_abs_omt &center_omt,
+                         const point_abs_omt *const extra_skip_omt = nullptr )
 {
     const tripoint_abs_sm center_sm = project_to<coords::sm>( center_omt ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
     for( int gx = 0; gx < MAPSIZE; ++gx ) {
         for( int gy = 0; gy < MAPSIZE; ++gy ) {
             const tripoint_abs_sm sm_xy = center_sm + point( gx, gy );
             const tripoint_abs_omt omt_xy = project_to<coords::omt>( sm_xy );
-            if( omt_xy.xy() == center_omt.xy() ) {
+            if( omt_xy.xy() == center_omt.xy() ||
+                ( extra_skip_omt != nullptr && omt_xy.xy() == *extra_skip_omt ) ) {
                 continue;
             }
             for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
@@ -161,4 +167,84 @@ TEST_CASE( "town_phase_t2_lazy_z_mapgen_defers_and_materializes", "[town][t2][la
     for( int z = 0; z <= 7; ++z ) {
         CHECK( omt_z_has_non_deferred( { tower_omt.xy(), z } ) );
     }
+}
+
+TEST_CASE( "town_phase_t2_lazy_z_materializes_in_place_without_invalidating_maptiles",
+           "[town][t2][lazyz]" )
+{
+    const restore_on_out_of_scope restore_turn( calendar::turn );
+    const restore_on_out_of_scope restore_safe( g->sim_world().safe_mode );
+    const override_option no_autosave( "AUTOSAVE", "false" );
+    const on_out_of_scope cleanup( []() {
+        setup_clean_test_world();
+        MAPBUFFER.clear();
+        clear_overmaps();
+    } );
+
+    setup_clean_test_world();
+    MAPBUFFER.clear();
+    clear_overmaps();
+
+    map &here = get_map();
+    const tripoint_abs_omt tower_omt( 260, 260, 0 );
+    const point_abs_omt east_xy = tower_omt.xy() + point::east;
+    prefill_field_ring( tower_omt, &east_xy );
+    for( const point_abs_omt &xy : { tower_omt.xy(), east_xy } ) {
+        for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+            overmap_buffer.ter_set( { xy, z }, oter_id( z < 0 ? "solid_earth" : "open_air" ) );
+        }
+        overmap_buffer.ter_set( { xy, 0 }, oter_id( "apartments_con_tower_110_south" ) );
+        overmap_buffer.ter_set( { xy, 1 }, oter_id( "apartments_con_tower_111_south" ) );
+        overmap_buffer.ter_set( { xy, 2 }, oter_id( "apartments_con_tower_113_south" ) );
+        overmap_buffer.ter_set( { xy, 3 }, oter_id( "apartments_con_tower_112_south" ) );
+        overmap_buffer.ter_set( { xy, 4 }, oter_id( "apartments_con_tower_113_south" ) );
+        overmap_buffer.ter_set( { xy, 5 }, oter_id( "apartments_con_tower_112_south" ) );
+        overmap_buffer.ter_set( { xy, 6 }, oter_id( "apartments_con_tower_114_south" ) );
+        overmap_buffer.ter_set( { xy, 7 }, oter_id( "apartments_con_tower_115_south" ) );
+    }
+
+    const tripoint_abs_sm load_origin =
+        project_to<coords::sm>( tower_omt ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    here.load( load_origin, true, false );
+    REQUIRE( omt_z_is_deferred( { tower_omt.xy(), 2 } ) );
+    REQUIRE( omt_z_is_deferred( { east_xy, 2 } ) );
+    REQUIRE( omt_z_is_deferred( { east_xy, 7 } ) );
+
+    // Hold raw submap* and maptile across add_field and gas_spread_to materialization.
+    const tripoint_bub_ms src_pos( HALF_MAPSIZE_X + SEEX * 2 - 1, HALF_MAPSIZE_Y + 6, 2 );
+    const tripoint_bub_ms dst_pos = src_pos + tripoint_rel_ms::east;
+    const submap *const src_proxy = here.unsafe_get_submap_at( src_pos );
+    const submap *const dst_proxy = here.unsafe_get_submap_at( dst_pos );
+    REQUIRE( src_proxy != nullptr );
+    REQUIRE( dst_proxy != nullptr );
+    REQUIRE( src_proxy->is_deferred_mapgen() );
+    REQUIRE( dst_proxy->is_deferred_mapgen() );
+
+    maptile src_tile = here.maptile_at( src_pos );
+    maptile dst_tile = here.maptile_at( dst_pos );
+    const field_type_id smoke( "fd_smoke" );
+    REQUIRE( here.add_field( src_pos, smoke, 2, 0_turns, false ) );
+    CHECK( here.unsafe_get_submap_at( src_pos ) == src_proxy );
+    CHECK_FALSE( src_proxy->is_deferred_mapgen() );
+    field_entry *src_entry = src_tile.find_field( smoke );
+    REQUIRE( src_entry != nullptr );
+
+    ccb::domains::maps::gas_spread_to( here, *src_entry, dst_tile, dst_pos );
+    CHECK( here.unsafe_get_submap_at( dst_pos ) == dst_proxy );
+    CHECK_FALSE( dst_proxy->is_deferred_mapgen() );
+    CHECK( omt_z_has_non_deferred( { east_xy, 2 } ) );
+    CHECK( dst_tile.find_field( smoke ) != nullptr );
+    CHECK( here.get_field( dst_pos, smoke ) != nullptr );
+
+    ccb::domains::maps::build_outside_cache( here, 2 );
+    ccb::domains::maps::build_map_cache( here, 2, true );
+
+    // add_tree_tops must not mutate still-deferred Z=+7 proxy submaps.
+    const tripoint_rel_sm z7_grid( HALF_MAPSIZE + 2, HALF_MAPSIZE, 7 );
+    const submap *const z7_proxy = here.get_submap_at_grid( z7_grid );
+    REQUIRE( z7_proxy != nullptr );
+    REQUIRE( z7_proxy->is_deferred_mapgen() );
+    ccb::domains::maps::add_tree_tops( here, z7_grid );
+    CHECK( z7_proxy->is_deferred_mapgen() );
+    CHECK( z7_proxy->is_uniform() );
 }

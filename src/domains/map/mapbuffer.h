@@ -105,8 +105,8 @@ class mapbuffer
         bool add_submap( const tripoint_abs_sm &p, std::unique_ptr<submap> &sm );
         // Old overload that we should stop using, but it's complicated
         bool add_submap( const tripoint_abs_sm &p, submap *sm );
-        std::unique_ptr<submap> replace_deferred_submap(
-            const tripoint_abs_sm &p, std::unique_ptr<submap> fresh );
+        bool materialize_deferred_submap_in_place(
+            const tripoint_abs_sm &p, std::unique_ptr<submap> &fresh );
 
         /** Get a submap stored in this buffer.
          *
