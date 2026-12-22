@@ -648,6 +648,7 @@
     <ClInclude Include="..\src\domains\npc\npc_internal.h" />
     <ClInclude Include="..\src\domains\npc\npc_lifetime.h" />
     <ClInclude Include="..\src\domains\npc\npc_opinion.h" />
+    <ClInclude Include="..\src\domains\npc\npc_perception_cache.h" />
     <ClInclude Include="..\src\domains\npc\npc_radio.h" />
     <ClInclude Include="..\src\domains\npc\npc_state.h" />
     <ClInclude Include="..\src\domains\npc\npc_templates.h" />
@@ -2012,6 +2013,7 @@
     <ClCompile Include="..\src\domains\npc\npc.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_attack.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_attack_ranged_throw.cpp" />
+    <ClCompile Include="..\src\domains\npc\npc_attitude.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_autonomy.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_autonomy_gear.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_autonomy_inventory.cpp" />
@@ -2025,6 +2027,7 @@
     <ClCompile Include="..\src\domains\npc\npc_lifecycle.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_lifetime.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_opinion.cpp" />
+    <ClCompile Include="..\src\domains\npc\npc_perception_cache.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_radio.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_rules_messaging.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_template.cpp" />

@@ -177,9 +177,8 @@ npc::npc()
     *mind_.path_settings = pathfinding_settings( {}, 1000, 1000, 10, true, true, true, true, false,
                            true,
                            get_size() );
-    for( direction threat_dir : npc_threat_dir ) {
-        ai_cache.threat_map[ threat_dir ] = 0.0f;
-    }
+    ai_cache.threat_map.clear();
+    ai_cache.danger_cache.reset();
 }
 
 standard_npc::standard_npc( ccb::sim::WorldRuntime *const rt,
@@ -405,6 +404,7 @@ void npc::reboot()
     ai_cache.friends.clear();
     ai_cache.dangerous_explosives.clear();
     ai_cache.threat_map.clear();
+    ai_cache.danger_cache.reset();
     ai_cache.searched_tiles.clear();
     mind_.activity = player_activity();
     ccb::domains::character::clear_destination( *this );

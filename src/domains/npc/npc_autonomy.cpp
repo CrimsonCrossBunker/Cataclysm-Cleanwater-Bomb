@@ -11,6 +11,7 @@
 #include "domains/character/character_attire.h"
 #include "domains/crafting/craft_reservation.h"
 #include "domains/creatures/creature_tracker.h"
+#include "domains/npc/npc_perception_cache.h"
 #include "domains/character/stomach.h"
 #include "domains/items/itype.h"
 #include "domains/map/mapdata.h"
@@ -147,8 +148,8 @@ bool npc::autonomous_action_window( int move_cost, int approach_tiles ) const
         }
         if( const Character *person = enemy.as_character() ) {
             const item_location weapon = person->get_wielded_item();
-            if( weapon && weapon->is_gun() && ccb::domains::items::has_ammo( *(weapon) ) &&
-                here.sees( enemy.pos_bub(), pos_bub(), ccb::domains::items::gun_range( *(weapon),
+            if( weapon && weapon->is_gun() && ccb::domains::items::has_ammo( *( weapon ) ) &&
+                here.sees( enemy.pos_bub(), pos_bub(), ccb::domains::items::gun_range( *( weapon ),
                            person ) ) ) {
                 return false;
             }
@@ -182,11 +183,29 @@ bool npc::autonomous_patient_reserved( const Character &patient ) const
     if( wr->creatures() == nullptr ) {
         return false;
     }
+    const ccb::domains::npcs::NpcTurnPerceptionCache *const perception_cache =
+        ccb::domains::npcs::get_active_npc_perception_cache( wr );
+    if( perception_cache != nullptr && perception_cache->active_map == &here ) {
+        if( !perception_cache->any_rescue_active ) {
+            return false;
+        }
+        for( const ccb::domains::npcs::NpcSnapshotEntry &entry : perception_cache->live_npcs ) {
+            if( entry.rescue_patient && *entry.rescue_patient == patient.getID() &&
+                entry.guy != this && !entry.dead_state &&
+                is_autonomy_teammate( *entry.guy ) && sees( here, *entry.guy ) &&
+                ( calendar::now( wr ) < entry.guy->autonomy.rescue_until ||
+                  entry.guy->Character::has_activity( firstaid ) ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
     for( const npc &other : wr->creatures()->all_npcs() ) {
-        if( &other != this && !other.is_dead_state() && is_autonomy_teammate( other ) &&
-            other.autonomy.rescue_patient &&
-            *other.autonomy.rescue_patient == patient.getID() && sees( here, other ) &&
-            ( calendar::now( world() ) < other.autonomy.rescue_until ||
+        if( other.autonomy.rescue_patient &&
+            *other.autonomy.rescue_patient == patient.getID() &&
+            &other != this && !other.is_dead_state() && is_autonomy_teammate( other ) &&
+            sees( here, other ) &&
+            ( calendar::now( wr ) < other.autonomy.rescue_until ||
               other.Character::has_activity( firstaid ) ) ) {
             return true;
         }
@@ -403,7 +422,7 @@ bool npc::autonomous_follow_maintenance()
     refresh_autonomous_inventory();
     const item_location weapon = get_wielded_item();
     // Restore the ability to fight before optional housekeeping, even when separated.
-    if( weapon && weapon->is_gun() && !ccb::domains::items::ammo_sufficient( *(weapon),  this ) &&
+    if( weapon && weapon->is_gun() && !ccb::domains::items::ammo_sufficient( *( weapon ),  this ) &&
         autonomous_reload_step() ) {
         return true;
     }
@@ -418,7 +437,8 @@ bool npc::autonomous_follow_maintenance()
     const bool supplies_missing = autonomy.food_kcal < autonomy.food_target / 2 ||
                                   autonomy.water_quench < autonomy.water_target / 2 ||
                                   autonomy.healing_units == 0;
-    const bool loaded = weapon && weapon->is_gun() && ccb::domains::items::ammo_sufficient( *(weapon),  this );
+    const bool loaded = weapon && weapon->is_gun() &&
+                        ccb::domains::items::ammo_sufficient( *( weapon ),  this );
     const double priorities[] = { has_new_items ? 0.55 : 0.25, loaded ? 0.35 : 0.65,
                                   0.30, 0.15, supplies_missing ? 0.60 : 0.20
                                 };
@@ -497,7 +517,7 @@ tripoint_bub_ms npc::autonomous_follow_position()
     const tripoint_bub_ms leader = companion->pos_bub();
     const int distance = std::clamp( follow_distance(), 1, 3 );
     std::vector<std::pair<int, tripoint_bub_ms>> candidates;
-    const auto &leader_route = ccb::domains::character::get_auto_move_route( *(companion) );
+    const auto &leader_route = ccb::domains::character::get_auto_move_route( *( companion ) );
     std::vector<tripoint_bub_ms> reserved_positions;
     ccb::sim::WorldRuntime *const wr = world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );

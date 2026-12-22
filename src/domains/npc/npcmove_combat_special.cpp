@@ -10,6 +10,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/npc/npc_perception_cache.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
@@ -21,7 +22,8 @@ static const efftype_id effect_asthma( "asthma" );
 bool npc::find_corpse_to_pulp()
 {
     ccb::sim::WorldRuntime *const rt = world();
-    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->primary_character() != nullptr );
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr );
     map &here = rt->current_map();
 
     if( is_hallucination() ) {
@@ -42,7 +44,8 @@ bool npc::find_corpse_to_pulp()
 
     // Pathing with overdraw can get expensive, limit it
     int path_counter = 4;
-    const auto check_tile = [this, rt, &path_counter, &here]( const tripoint_bub_ms & p ) -> const item * {
+    const auto check_tile = [this, rt, &path_counter,
+          &here]( const tripoint_bub_ms & p ) -> const item * {
         if( !ccb::domains::maps::sees_some_items( here,  p, *this ) || !sees( here, p ) )
         {
             return nullptr;
@@ -86,11 +89,18 @@ bool npc::find_corpse_to_pulp()
     // Find the old target to avoid spamming
     const item *old_target = corpse;
 
-    if( corpse == nullptr ) {
+    const ccb::domains::npcs::NpcTurnPerceptionCache *const perception_cache =
+        ccb::domains::npcs::get_active_npc_perception_cache( rt );
+    const bool has_corpses = ( perception_cache != nullptr && perception_cache->active_map == &here )
+                             ? perception_cache->has_revivable_corpses
+                             : ccb::domains::npcs::map_has_active_special(
+                                 here, special_item_type::corpse );
+    if( corpse == nullptr && has_corpses ) {
         // If we're following the player, don't wander off to pulp corpses
         const tripoint_bub_ms around = is_walking_with() ? player_character.pos_bub( here ) : pos_bub(
                                            here );
-        for( const item_location &location : ccb::domains::maps::get_active_items_in_radius( here,  around, range,
+        for( const item_location &location : ccb::domains::maps::get_active_items_in_radius( here,  around,
+                range,
                 special_item_type::corpse ) ) {
             corpse = check_tile( location.pos_bub( here ) );
 
@@ -488,7 +498,8 @@ void npc::pretend_heal( Character &patient, item &used )
     // you can tell that it's not real by looking at your HP though
     add_msg_if_player_sees( *this, _( "%1$s heals %2$s." ), disp_name(),
                             patient.disp_name() );
-    ccb::domains::character::consume_charges( *this,  used, 1 ); // empty hallucination's inventory to avoid spammming
+    ccb::domains::character::consume_charges( *this,  used,
+            1 ); // empty hallucination's inventory to avoid spammming
     mod_moves( -get_speed() ); // consumes moves to avoid infinite loop
 }
 

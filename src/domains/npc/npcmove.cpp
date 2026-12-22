@@ -1,5 +1,6 @@
 #include "domains/npc/npc_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/npc/npc_perception_cache.h"
 #include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
 
@@ -588,10 +589,10 @@ static bool handle_npc_field_escape( npc &who, const map &here, const bool dange
     const tripoint_bub_ms escape_dir = who.good_escape_direction( dangerous_field_here );
     if( escape_dir != who.pos_bub() ) {
         const ccb::protocol::WorldCommand move_cmd = ccb::sim::creatures::make_ai_walk_command(
-                ccb::protocol::ActorRef::from_character( who.getID().get_value() ),
+                    ccb::protocol::ActorRef::from_character( who.getID().get_value() ),
         snap.self_pos, {
             here.get_abs( escape_dir ).x(), here.get_abs( escape_dir ).y(),
-                here.get_abs( escape_dir ).z()
+            here.get_abs( escape_dir ).z()
         } );
         static_cast<void>( move_cmd );
         who.move_to( escape_dir );
@@ -619,11 +620,24 @@ ccb::sim::creatures::NpcPerceptionSnapshot make_early_npc_snapshot(
     return snap;
 }
 
+void note_npc_turn_world_mutation(
+    const ccb::sim::WorldRuntime *const wr, npc *const invalidate_actor = nullptr )
+{
+    if( ccb::domains::npcs::NpcTurnPerceptionCache *const pc =
+            ccb::domains::npcs::get_active_npc_perception_cache( wr ) ) {
+        pc->mark_world_mutation_possible();
+        if( invalidate_actor != nullptr ) {
+            pc->invalidate_character( invalidate_actor );
+        }
+    }
+}
+
 bool try_handle_npc_early_move_plan( npc &who, item_location &held,
                                      ccb::sim::creatures::NpcPerceptionSnapshot &early_snap )
 {
     const auto early_plan = ccb::sim::creatures::plan_npc_early_turn( early_snap );
     if( early_plan.directive == ccb::sim::creatures::NpcPlanDirective::continue_activity ) {
+        note_npc_turn_world_mutation( who.world() );
         who.execute_action( npc_player_activity );
         return true;
     }
@@ -632,6 +646,7 @@ bool try_handle_npc_early_move_plan( npc &who, item_location &held,
         return true;
     }
     if( early_plan.directive == ccb::sim::creatures::NpcPlanDirective::dispose_armed_explosive ) {
+        note_npc_turn_world_mutation( who.world() );
         dispose_armed_explosive( who, held );
         return true;
     }
@@ -643,6 +658,7 @@ bool try_handle_npc_early_move_plan( npc &who, item_location &held,
     early_snap.holding_armed_explosive = false;
     const auto post_danger_plan = ccb::sim::creatures::plan_npc_early_turn( early_snap );
     if( post_danger_plan.directive == ccb::sim::creatures::NpcPlanDirective::continue_activity ) {
+        note_npc_turn_world_mutation( who.world() );
         who.execute_action( npc_player_activity );
         return true;
     }
@@ -686,7 +702,9 @@ void npc::move()
     cata_assert( wr->primary_character() != nullptr );
     Character &player_character = wr->player();
     const Character *leader = is_walking_with() ? follower_leader() : &player_character;
-    if( !is_enemy() && guaranteed_hostile() && sees( here, player_character ) ) {
+    if( !is_enemy() && guaranteed_hostile() &&
+        ccb::domains::npcs::cached_npc_sees_player( *this, here, player_character ) ) {
+        note_npc_turn_world_mutation( wr );
         if( is_player_ally() ) {
             mutiny();
         }
@@ -712,6 +730,7 @@ void npc::move()
         build_npc_threat_snapshot( *this, ai_cache, target, player_character, dangerous_field_here );
 
     if( handle_npc_field_escape( *this, here, dangerous_field_here, snap ) ) {
+        note_npc_turn_world_mutation( wr );
         return;
     }
 
@@ -733,9 +752,11 @@ void npc::move()
     }
     if( action == npc_undecided && attitude == NPCATT_ACTIVITY && !snap.cannot_move &&
         handle_npc_activity_resume( *this, here, action ) ) {
+        note_npc_turn_world_mutation( wr );
         return;
     }
     if( action == npc_undecided && select_npc_idle_or_loot_action( *this, player_character, action ) ) {
+        note_npc_turn_world_mutation( wr );
         return;
     }
     maybe_override_follower_combat( *this, here, leader, target, ai_cache.danger, action );
@@ -752,7 +773,11 @@ void npc::move()
     }
     if( ( action == npc_look_for_player || action == npc_pause ) &&
         autonomous_follow_maintenance() ) {
+        note_npc_turn_world_mutation( wr );
         return;
     }
     execute_action( action );
+    if( action != npc_pause ) {
+        note_npc_turn_world_mutation( wr, this );
+    }
 }
