@@ -36,6 +36,9 @@ jobs:
       - name: "Generate translation template"
         run: |
           lang/update_pot.sh
+      - name: "Validate translation template completeness"
+        run: |
+          python3 lang/validate_pot.py lang/po/cataclysm-dda.pot
       - name: "Push translation template to Transifex server"
         env: 
           TX_TOKEN: ${{ secrets.TX_TOKEN }}
