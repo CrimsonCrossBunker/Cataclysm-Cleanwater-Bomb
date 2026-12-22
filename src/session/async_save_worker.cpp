@@ -195,6 +195,7 @@ void async_save_writer_impl::record_succeeded_batch_locked(
     }
     if( failed_entries_.empty() && path_errors_.empty() ) {
         unacked_failure_ = false;
+        error_latched_ = false;
     }
 }
 

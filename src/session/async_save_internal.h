@@ -133,6 +133,7 @@ class async_save_writer_impl final : public ccb::domains::savegame::ISaveWriterP
         bool flush_for_terminate( std::chrono::milliseconds timeout ) noexcept override;
         void note_generation_committed( std::uint64_t generation ) noexcept override;
         std::uint64_t committed_generation() const noexcept override;
+        void reset_committed_generation() noexcept override;
         bool has_error() const override;
         bool has_failed_entries() const override;
         std::string take_last_error() override;

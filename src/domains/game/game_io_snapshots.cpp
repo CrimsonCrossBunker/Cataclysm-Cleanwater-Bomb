@@ -195,12 +195,29 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
     }
     const bool finishing_dimension_rollback = !automatic &&
             save_snapshot::dimension_transition_pending( cur->folder_path() );
-    //Don't autosave if the player hasn't done anything since the last autosave/quicksave,
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
+    ccb::domains::savegame::save_generation_state &gen_state =
+        ccb::domains::savegame::get_save_generation_state( &wr );
+    // Don't autosave if the player hasn't done anything since the last autosave/quicksave,
     if( !sw.moves_since_last_save && !sw.dimension_checkpoint_pending &&
         !cur->world_saves.empty() && !finishing_dimension_rollback ) {
         return;
     }
-    ccb::sim::messages::push( &wr,  m_info, _( "Saving game, this may take a while." ) );
+    // Avoid re-serializing identical state when an async save for the same turn is already queued.
+    if( gen_state.pending_async_gen != 0 &&
+        sw.moves_since_last_save <= gen_state.pending_moves_snapshot &&
+        !sw.dimension_checkpoint_pending &&
+        !finishing_dimension_rollback ) {
+        if( !automatic ) {
+            gen_state.pending_manual_quicksave = true;
+            if( save_snapshot::dimension_rollback_exists( cur->folder_path() ) ) {
+                gen_state.pending_discard_dimension_rollback = true;
+            }
+            ccb::sim::messages::push( &wr, m_info, _( "Saving game in background…" ) );
+        }
+        ccb::internal::game_io_split::poll_async_save_completion( wr );
+        return;
+    }
 
     time_t now = std::time( nullptr ); //timestamp for start of saving procedure
 
@@ -209,21 +226,23 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
     const bool use_async_pipeline =
         !sw.dimension_checkpoint_pending &&
         ccb::domains::savegame::get_async_save_writer_or_null( wr ) != nullptr;
-    if( automatic && !sw.dimension_checkpoint_pending ) {
+    if( use_async_pipeline ) {
+        ccb::sim::messages::push( &wr, m_info,
+                                  automatic ? _( "Saving game, this may take a while." )
+                                  : _( "Saving game in background…" ) );
         saved = save_async_background( wr );
-    } else if( use_async_pipeline ) {
-        ccb::sim::prompts::with_gameplay_static_popup(
-            _( "Saving game, this may take a while." ),
-        [&]() {
-            ccb::sim::session::redraw_viewport();
-            ccb::sim::session::refresh_display();
-            saved = save_async_background( wr );
-            if( saved ) {
-                saved = ccb::domains::savegame::flush_async_saves( &wr );
+        if( saved ) {
+            if( !automatic ) {
+                gen_state.pending_manual_quicksave = true;
+                if( save_snapshot::dimension_rollback_exists( cur->folder_path() ) ) {
+                    gen_state.pending_discard_dimension_rollback = true;
+                }
             }
+            // Poll immediately in case the worker already drained or fell back synchronously.
             ccb::internal::game_io_split::poll_async_save_completion( wr );
-        } );
+        }
     } else {
+        ccb::sim::messages::push( &wr, m_info, _( "Saving game, this may take a while." ) );
         ccb::sim::prompts::with_gameplay_static_popup(
             _( "Saving game, this may take a while." ),
         [&]() {
@@ -231,17 +250,13 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
             ccb::sim::session::refresh_display();
             saved = save( wr );
         } );
+        if( saved && !automatic ) {
+            discard_dimension_rollback_snapshot( wr );
+            sw.moves_since_last_save = 0;
+        }
     }
     if( !saved ) {
         return;
-    }
-    if( !automatic ) {
-        discard_dimension_rollback_snapshot( wr );
-        sw.moves_since_last_save = 0;
-    } else {
-        // Automatic async saves reset moves_since_last_save once master.gsav commits on disk;
-        // poll immediately in case the worker already drained or fell back synchronously.
-        ccb::internal::game_io_split::poll_async_save_completion( wr );
     }
     sw.last_save_timestamp = now;
 }

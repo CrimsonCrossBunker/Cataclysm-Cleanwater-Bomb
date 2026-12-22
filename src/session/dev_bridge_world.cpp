@@ -47,6 +47,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/game/worldfactory.h"
 #include "domains/game/world_ops.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/items/item_pockets_ops.h"
 
 #include "session/dev_bridge_internal.h"
@@ -119,7 +120,7 @@ static void write_snapshot_player( JsonOut &js, const Character &you )
 }
 
 static void write_snapshot_creatures( JsonOut &js, const Character &you, map &here, int radius,
-                               bool want_monsters, bool want_npcs )
+                                      bool want_monsters, bool want_npcs )
 {
     if( want_monsters ) {
         js.member( "monsters" );
@@ -290,7 +291,8 @@ std::string handle_reload_lua()
     return os.str();
 }
 
-static void handle_debug_give_item( const JsonObject &params, Character &you, map &here, JsonOut &js )
+static void handle_debug_give_item( const JsonObject &params, Character &you, map &here,
+                                    JsonOut &js )
 {
     const std::string item_id_str = params.get_string( "item_id", "" );
     const itype_id iid( item_id_str );
@@ -328,7 +330,7 @@ static void handle_debug_give_item( const JsonObject &params, Character &you, ma
 }
 
 static void handle_debug_spawn_npc( const JsonObject &params, ccb::sim::WorldRuntime &rt,
-                             Character &you, map &here, JsonOut &js )
+                                    Character &you, map &here, JsonOut &js )
 {
     const std::string npc_id_str = params.get_string( "npc_id", "bandit" );
     const npc_template_id tid( npc_id_str );
@@ -342,10 +344,10 @@ static void handle_debug_spawn_npc( const JsonObject &params, ccb::sim::WorldRun
     const tripoint_bub_ms target = you.pos_bub() + tripoint( dx, dy, dz );
     tripoint_bub_ms spawn_point;
     bool found = ccb::domains::game::find_nearby_spawn_point( rt, target, 0, radius, spawn_point,
-        false, false, false );
+                 false, false, false );
     if( !found ) {
         found = ccb::domains::game::find_nearby_spawn_point( rt, you.pos_bub(), 1, std::max( radius, 6 ),
-            spawn_point, false, false, false );
+                spawn_point, false, false, false );
     }
     if( !found ) {
         throw std::runtime_error( "Failed to find valid NPC spawn position" );
@@ -481,6 +483,7 @@ std::string handle_debug_action( const JsonObject &params )
     } else if( action == "quicksave" ) {
         ccb::domains::game::quicksave( *rt );
     } else if( action == "quit_game" ) {
+        ( void )ccb::domains::savegame::flush_async_saves( rt );
         rt->sim_world()->uquit = QUIT_NOSAVED;
     } else {
         throw std::runtime_error( "Unknown debug_action: " + action );
@@ -502,8 +505,8 @@ void write_world_coord( JsonOut &js, const std::string &name,
 }
 
 static void write_control_modes( JsonOut &js,
-                          const ccb::sim::player_control_modes &ctrl,
-                          const ccb::session::live_world_adapter &world )
+                                 const ccb::sim::player_control_modes &ctrl,
+                                 const ccb::session::live_world_adapter &world )
 {
     js.member( "ok", true );
     js.member( "mode",

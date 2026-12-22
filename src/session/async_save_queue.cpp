@@ -459,6 +459,11 @@ std::uint64_t async_save_writer_impl::committed_generation() const noexcept
     return committed_generation_.load( std::memory_order_acquire );
 }
 
+void async_save_writer_impl::reset_committed_generation() noexcept
+{
+    committed_generation_.store( 0, std::memory_order_release );
+}
+
 bool async_save_writer_impl::has_error() const
 {
     std::scoped_lock<std::mutex> lock( mutex_ );

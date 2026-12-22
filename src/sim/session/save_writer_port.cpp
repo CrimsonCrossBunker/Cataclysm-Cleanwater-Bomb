@@ -103,6 +103,10 @@ save_generation_state &get_save_generation_state( const ccb::sim::WorldRuntime *
 void reset_save_generation_state( const ccb::sim::WorldRuntime *const wr )
 {
     generation_state_map().erase( wr );
+    if( ISaveWriterPort *const writer = find_save_writer( const_cast<ccb::sim::WorldRuntime *>
+                                        ( wr ) ) ) {
+        writer->reset_committed_generation();
+    }
 }
 
 bool has_pending_async_save_path( const ccb::sim::WorldRuntime *const wr,

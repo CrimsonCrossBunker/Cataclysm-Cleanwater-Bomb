@@ -103,6 +103,7 @@ class ISaveWriterPort
 
         virtual void note_generation_committed( std::uint64_t generation ) noexcept = 0;
         virtual std::uint64_t committed_generation() const noexcept = 0;
+        virtual void reset_committed_generation() noexcept {}
 
         virtual bool has_error() const = 0;
         virtual bool has_failed_entries() const = 0;
@@ -174,6 +175,8 @@ struct save_generation_state {
     std::uint64_t pending_async_gen = 0;
     int pending_moves_snapshot = 0;
     bool pending_platform_ok = true;
+    bool pending_manual_quicksave = false;
+    bool pending_discard_dimension_rollback = false;
     std::string pending_platform_error;
 };
 
