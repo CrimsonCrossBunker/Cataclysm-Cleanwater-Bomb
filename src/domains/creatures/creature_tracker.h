@@ -135,6 +135,16 @@ class creature_tracker
         }
         void add_active_npc( const shared_ptr_fast<npc> &n ) {
             active_npc.push_back( n );
+            ++npc_revision_;
+        }
+        void bump_npc_revision() noexcept {
+            ++npc_revision_;
+        }
+        std::uint64_t npc_revision() const noexcept {
+            return npc_revision_;
+        }
+        std::uint64_t monster_revision() const noexcept {
+            return monster_revision_;
         }
         size_t num_creatures() const noexcept {
             return monsters_list.size() + active_npc.size() + 1;
@@ -241,6 +251,7 @@ class creature_tracker
         void clear();
         void clear_npcs() {
             active_npc.clear();
+            ++npc_revision_;
         }
         /** Swaps the positions of two monsters */
         void swap_positions( monster &first, monster &second );
@@ -350,6 +361,8 @@ class creature_tracker
         std::uint64_t friendliness_revision_ = 0; // NOLINT(cata-serialize)
         std::uint64_t faction_revision_ = 0; // NOLINT(cata-serialize)
         std::uint64_t reachability_faction_revision_ = 0; // NOLINT(cata-serialize)
+        std::uint64_t monster_revision_ = 0; // NOLINT(cata-serialize)
+        std::uint64_t npc_revision_ = 0; // NOLINT(cata-serialize)
         std::unordered_set<mfaction_id> reachability_character_factions_; // NOLINT(cata-serialize)
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
         shared_ptr_fast<Character> primary_character_shared_; // NOLINT(cata-serialize)

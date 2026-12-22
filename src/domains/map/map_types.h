@@ -336,6 +336,8 @@ struct MapCacheState {
     uint64_t draw_cache_revision_ = 0;
     // Invalidate saved route results whenever routing inputs become dirty.
     uint64_t pathfinding_cache_revision_ = 0;
+    // Incremented whenever a z-level lightmap is dirtied or rebuilt.
+    uint64_t lightmap_revision_ = 0;
     // Owner-thread capture/merge; workers never retain map/cache references.
     std::unique_ptr<vision_preparation::frame> vision_preparation_;
     double vision_horizontal_cost_ms_ = 0.0;
@@ -350,7 +352,7 @@ struct MapCacheState {
     // The observer belongs to this map's seen cache, not to the process.
     std::optional<std::pair<tripoint_abs_ms, int>> previous_visibility_observer;
     std::vector<std::pair<const vehicle *, std::uint64_t>>
-        vehicle_overlay_versions_; // NOLINT(cata-serialize)
+            vehicle_overlay_versions_; // NOLINT(cata-serialize)
     std::optional<map_viewpoint> viewpoint_;
 
     struct char_light_state {

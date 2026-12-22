@@ -94,6 +94,10 @@ class active_item_cache
          * Returns the currently tracked list of special active items.
          */
         std::vector<item_reference> get_special( special_item_type type );
+        bool has_special( special_item_type type ) const noexcept {
+            const auto found = special_items.find( type );
+            return found != special_items.end() && !found->second.empty();
+        }
         /** Subtract delta from every item_reference's location */
         void subtract_locations( const point_rel_ms &delta );
         void rotate_locations( int turns, const point_rel_ms &dim );

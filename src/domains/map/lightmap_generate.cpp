@@ -67,7 +67,7 @@ static LightColorCache &get_light_color_cache( const ccb::sim::WorldRuntime &wr 
     std::shared_ptr<LightColorCache> cache =
         std::static_pointer_cast<LightColorCache>(
             wr.get_or_init_cache_slot( ccb::sim::WorldDomainSlot::lightmap_cache,
-                                       []() -> std::shared_ptr<void> {
+    []() -> std::shared_ptr<void> {
         return std::make_shared<LightColorCache>();
     } ) );
     return *cache;
@@ -177,7 +177,7 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
     auto &lm = map_cache.lm;
     auto &outside_cache = map_cache.outside_cache;
     const level_cache &prev_map_cache = map_self.get_cache( clamp( zlev + 1, map_self.min_z(),
-        map_self.max_z() ) );
+                                        map_self.max_z() ) );
     const auto &prev_floor_cache = prev_map_cache.floor_cache;
     const auto &prev_vehicle_roof_cache = prev_map_cache.vehicle_roof_cache;
     const bool top_floor = zlev == map_self.max_z();
@@ -285,7 +285,7 @@ void apply_monster_and_mp_lights( map &map_self )
                 ccb::domains::maps::apply_light_source( map_self, mp, 8 );
             }
             float critter_luminance = critter.calculate_by_enchantment( critter.type->luminance,
-                enchant_vals::mod::LUMINATION, true );
+                                      enchant_vals::mod::LUMINATION, true );
             if( critter_luminance > 0 ) {
                 ccb::domains::maps::apply_light_source( map_self, mp, critter_luminance );
             }
@@ -419,7 +419,8 @@ double lightmap_slow_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -481,6 +482,7 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
     // Apparent visibility depends on the rebuilt lighting, even if sight is unchanged.
     map_self.invalidate_visibility_cache();
     map_cache.lightmap_generation = next_cache_generation();
+    ++map_self.cache_state().lightmap_revision_;
 
     auto &lm = map_cache.lm;
     auto &sm = map_cache.sm;

@@ -583,6 +583,7 @@ void cleanup_dead( ccb::sim::WorldRuntime &wr )
                 remove_npc_follower( wr, ( *it )->getID() );
                 wr.overmaps()->remove_npc( ( *it )->getID() );
                 it = sw.critter_tracker->active_npc.erase( it );
+                sw.critter_tracker->bump_npc_revision();
             } else {
                 ++it;
             }

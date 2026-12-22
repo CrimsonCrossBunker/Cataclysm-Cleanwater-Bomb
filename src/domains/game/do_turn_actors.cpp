@@ -26,6 +26,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/character/character_turn.h"
 #include "domains/map/current_map.h"
+#include "domains/npc/npc_perception_cache.h"
 #include "domains/character/player_control.h"
 #include "sim/scripting/domain_script_port.h"
 #include "domains/crafting/craft_reservation.h"
@@ -306,7 +307,7 @@ void process_single_monster_turn( ccb::sim::WorldRuntime &wr, Character &u, map 
                                   monster &critter, bool has_creature_do_turn, bool has_monster_do_turn,
                                   std::string &mon_slow_log, monster_motion_metrics &metrics )
 {
-    const auto measure = []( double &total, auto &&operation ) {
+    const auto measure = []( double & total, auto &&operation ) {
         const auto start = std::chrono::steady_clock::now();
         operation();
         total += elapsed_ms_since( start );
@@ -480,7 +481,13 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
     ccb::domains::game::despawn_nonlocal_monsters( wr );
 
     // Now, do active NPCs.
+    ccb::domains::npcs::NpcTurnPerceptionScope perception_scope( wr, primary );
+    ccb::domains::npcs::NpcTurnPerceptionCache *const perception_cache =
+        ccb::domains::npcs::get_active_npc_perception_cache( &wr );
     for( npc &guy : ccb::domains::game::all_npcs( wr ) ) {
+        if( perception_cache != nullptr ) {
+            perception_cache->refresh_if_needed( wr, primary );
+        }
         const tripoint_abs_sm guy_sm = guy.pos_abs_sm();
         map *const owner = regional
                            ? hooks->loaded_map_at_sm(
@@ -495,7 +502,14 @@ void monmove( ccb::sim::WorldRuntime &wr, Character &u )
         if( &m != &primary ) {
             context.emplace( m );
         }
+        const std::uint64_t val_rev_before = guy.values_revision();
+        const std::uint64_t script_rev_before = guy.identity().lua_character_state.revision();
         process_single_npc_turn( wr, m, guy, regional, has_creature_do_turn, has_npc_do_turn );
+        const bool world_mut_possible =
+            has_creature_do_turn || has_npc_do_turn ||
+            guy.values_revision() != val_rev_before ||
+            guy.identity().lua_character_state.revision() != script_rev_before;
+        perception_scope.sync_after_npc_turn( wr, m, guy, world_mut_possible );
     }
     ccb::domains::game::cleanup_dead( wr );
 }

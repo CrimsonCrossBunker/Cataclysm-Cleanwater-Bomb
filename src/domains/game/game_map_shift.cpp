@@ -162,6 +162,7 @@ bool prepare_source_dimension_for_shift( ccb::sim::WorldRuntime &wr,
             if( !skip ) {
                 ( *it )->on_unload();
                 it = sw.critter_tracker->active_npc.erase( it );
+                sw.critter_tracker->bump_npc_revision();
             } else {
                 if( const npc_ptr ptr = old_om.erase_npc( ( *it++ )->getID() ) ) {
                     out.moving_npcs.push_back( ptr );
@@ -658,6 +659,7 @@ point_rel_sm update_map( ccb::sim::WorldRuntime &wr, int &x, int &y, bool z_leve
             //Remove the npc from the active list. It remains in the overmap list.
             actor.on_unload();
             it = sw.critter_tracker->active_npc.erase( it );
+            sw.critter_tracker->bump_npc_revision();
         } else {
             ++it;
         }

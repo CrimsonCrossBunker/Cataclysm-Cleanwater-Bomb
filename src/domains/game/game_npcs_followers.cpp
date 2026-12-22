@@ -148,18 +148,20 @@ void unload_creatures_outside_resident_maps( ccb::sim::WorldRuntime &wr )
     if( hooks == nullptr ) {
         return;
     }
-    const auto is_loaded = [&]( const tripoint_abs_sm &sm_pos ) {
+    const auto is_loaded = [&]( const tripoint_abs_sm & sm_pos ) {
         return hooks->loaded_map_at_sm(
                    wr, primary,
                    ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) != nullptr;
     };
-    for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end(); ) {
+    for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end();
+       ) {
         npc &actor = **it;
         if( actor.has_native_player_control() || is_loaded( actor.pos_abs_sm() ) ) {
             ++it;
         } else {
             actor.on_unload();
             it = sw.critter_tracker->active_npc.erase( it );
+            sw.critter_tracker->bump_npc_revision();
         }
     }
     for( monster &actor : all_monsters( wr ) ) {
@@ -204,6 +206,7 @@ void activate_npcs( ccb::sim::WorldRuntime &wr, map &here,
             temp->die( &here, nullptr );
         } else {
             sw.critter_tracker->active_npc.push_back( temp );
+            sw.critter_tracker->bump_npc_revision();
             just_added.push_back( temp );
         }
     }
@@ -264,6 +267,7 @@ void remove_npc( ccb::sim::WorldRuntime &wr, character_id const &id )
         ccb::domains::character::get_mon_visible( sw.u ).remove_npc( it->get() );
         retire_npc_lifetime( **it );
         active_npc.erase( it );
+        sw.critter_tracker->bump_npc_revision();
     }
 }
 
@@ -308,7 +312,7 @@ void create_starting_npcs( ccb::sim::WorldRuntime &wr )
     tmp->set_fac( faction_no_faction );
     //One random starting NPC mission
     tmp->add_new_mission( wr.missions()->reserve_random( ORIGIN_OPENER_NPC, tmp->pos_abs_omt(),
-            tmp->getID() ) );
+                          tmp->getID() ) );
     ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_npc_spawn( *tmp, "starting" );
 }
 npc *find_npc( ccb::sim::WorldRuntime &wr, character_id id )
@@ -445,8 +449,8 @@ void reset_npc_dispositions( ccb::sim::WorldRuntime &wr )
         npc_to_add->op_of_u = npc_opinion();
         npc_to_add->set_fac( faction_no_faction );
         npc_to_add->add_new_mission( wr.missions()->reserve_random( ORIGIN_ANY_NPC,
-                npc_to_add->pos_abs_omt(),
-                npc_to_add->getID() ) );
+                                     npc_to_add->pos_abs_omt(),
+                                     npc_to_add->getID() ) );
 
     }
 
@@ -567,10 +571,10 @@ bool warn_character_maybe_anger_local_faction( const ccb::sim::WorldRuntime &wr,
         confirmed = *consent;
     } else if( wr.primary_character() == &who ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                who.world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "game::warn_local_faction",
-                    local_faction_action_warning( wr, who, public_goods ), false ) );
+                    who.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "game::warn_local_faction",
+                        local_faction_action_warning( wr, who, public_goods ), false ) );
         confirmed = ans != nullptr && !ans->cancelled && ans->confirmed;
     }
     if( !confirmed ) {
@@ -664,8 +668,9 @@ void perhaps_add_random_npc( ccb::sim::WorldRuntime &wr, bool ignore_spawn_timer
     new_fac_id += tmp->identity().name;
     new_fac_id += std::to_string( tmp->getID().get_value() );
     // create a new "lone wolf" faction for this one NPC
-    faction *new_solo_fac = sw.faction_manager_ptr->add_new_faction( tmp->identity().name, faction_id( new_fac_id ),
-        faction_no_faction );
+    faction *new_solo_fac = sw.faction_manager_ptr->add_new_faction( tmp->identity().name,
+                            faction_id( new_fac_id ),
+                            faction_no_faction );
     tmp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     // adds the npc to the correct overmap.
     tmp->spawn_at_omt( spawn_point );
@@ -674,7 +679,7 @@ void perhaps_add_random_npc( ccb::sim::WorldRuntime &wr, bool ignore_spawn_timer
     tmp->mission = NPC_MISSION_NULL;
     tmp->long_term_goal_action();
     tmp->add_new_mission( wr.missions()->reserve_random( ORIGIN_ANY_NPC, tmp->pos_abs_omt(),
-            tmp->getID() ) );
+                          tmp->getID() ) );
     // This will make the new NPC active- if its nearby to the player
     load_npcs( wr );
     ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_npc_spawn( *tmp, "random" );

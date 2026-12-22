@@ -14,6 +14,7 @@ void map::set_transparency_cache_dirty( const int zlev )
         if( level_cache *const cache = get_cache_lazy( zlev ) ) {
             cache->transparency_cache_dirty.set();
         }
+        ++cache_state_.lightmap_revision_;
         ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  zlev );
     }
 }
@@ -26,6 +27,7 @@ void map::set_transparency_cache_dirty( const tripoint_bub_ms &p, bool field )
         if( level_cache *const cache = get_cache_lazy( smp.z() ) ) {
             cache->transparency_cache_dirty.set( smp.x() * MAPSIZE + smp.y() );
         }
+        ++cache_state_.lightmap_revision_;
         ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  smp.z() );
         if( !field && world() != nullptr && world()->creatures() != nullptr ) {
             world()->creatures()->invalidate_reachability_cache();
@@ -93,6 +95,7 @@ void ccb::domains::maps::set_lightmap_cache_dirty( map &map_self,  const int zle
     if( map_self.inbounds_z( zlev ) ) {
         if( level_cache *const cache = map_self.get_cache_lazy( zlev ) ) {
             cache->lightmap_dirty = true;
+            ++map_self.cache_state().lightmap_revision_;
         }
     }
 }
@@ -104,6 +107,7 @@ void ccb::domains::maps::set_lightmap_cache_dirty_below( map &map_self,  const i
         if( map_self.inbounds_z( z ) ) {
             if( level_cache *const cache = map_self.get_cache_lazy( z ) ) {
                 cache->lightmap_dirty = true;
+                ++map_self.cache_state().lightmap_revision_;
             }
         }
     }
@@ -185,6 +189,7 @@ void map::invalidate_map_cache( const int zlev )
         ch.seen_cache_dirty = true;
         ch.outside_cache_dirty = true;
         ch.lightmap_dirty = true;
+        ++cache_state_.lightmap_revision_;
         set_transparency_cache_dirty( zlev );
     }
 }
@@ -647,13 +652,14 @@ void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool sk
     const int minz = map_self.supports_zlevels() ? map_self.min_z() : zlev;
     const int maxz = map_self.supports_zlevels() ? map_self.max_z() : zlev;
     bool seen_cache_dirty = false;
+    bool transparency_cache_was_dirty = false;
     bool camera_cache_dirty = false;
     std::size_t vehicle_index = 0;
     bool vehicle_overlay_dirty = collect_vehicle_overlay_dirty(
                                      map_self, minz, maxz, vehicle_index );
     for( int z = minz; z <= maxz; z++ ) {
         ccb::domains::maps::build_outside_cache( map_self, z );
-        ccb::domains::maps::build_transparency_cache( map_self, z );
+        transparency_cache_was_dirty |= ccb::domains::maps::build_transparency_cache( map_self, z );
         bool floor_cache_was_dirty = ccb::domains::maps::build_floor_cache( map_self, z );
         vehicle_overlay_dirty |= map_self.get_cache( z ).vehicle_overlay_dirty;
         seen_cache_dirty |= floor_cache_was_dirty;
@@ -678,7 +684,7 @@ void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool sk
         seen_cache_dirty |= ccb::domains::maps::build_vision_transparency_cache( map_self,  z );
     }
 
-    if( seen_cache_dirty ) {
+    if( seen_cache_dirty || transparency_cache_was_dirty ) {
         map_self.cache_state().skew_vision_cache.clear();
         map_self.cache_state().skew_vision_wo_fields_cache.clear();
     }
@@ -698,7 +704,7 @@ void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool sk
     camera_cache_dirty |= !diff.empty();
     const Character &player_character = map_self.world()->player();
     const tripoint_abs_ms p = map_self.get_abs( ccb::domains::maps::observer_position( map_self,
-        player_character ) );
+                              player_character ) );
     int const sr = u.unimpaired_range();
     const auto observer = std::make_pair( p, sr );
     seen_cache_dirty |= !map_self.cache_state().previous_visibility_observer ||

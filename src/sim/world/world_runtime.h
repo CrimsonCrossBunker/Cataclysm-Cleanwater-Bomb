@@ -64,6 +64,7 @@ enum class WorldDomainSlot : std::size_t {
     monster_path_batch,
     monster_scent_batch,
     async_save_writer,
+    npc_perception_cache,
     count
 };
 
