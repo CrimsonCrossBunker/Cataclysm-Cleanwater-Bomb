@@ -241,6 +241,7 @@ class Creature : public creature_hooks
         bool has_effect( const efftype_id &eff_id ) const;
         bool has_effect_with_flag( const flag_id &flag, const bodypart_id &bp ) const;
         bool has_effect_with_flag( const flag_id &flag ) const;
+        bool has_any_effects() const noexcept;
         std::vector<std::reference_wrapper<const effect>> get_effects_with_flag(
                     const flag_id &flag ) const;
         std::vector<std::reference_wrapper<const effect>> get_effects_from_bp(
@@ -355,6 +356,7 @@ class Creature : public creature_hooks
         int get_num_broken_body_parts_of_type( bp_type part_type ) const;
 
         const std::map<bodypart_str_id, bodypart> &get_body() const;
+        std::map<bodypart_str_id, bodypart> &get_body_mutable();
         void set_body();
         /// Does not fire debugmsg if part does not exist; get_part fires debugmsg unless checked first.
         bool has_part( const bodypart_id &id, body_part_filter filter = body_part_filter::strict ) const;
@@ -463,6 +465,12 @@ class Creature : public creature_hooks
         virtual bool is_symbol_highlighted() const;
 
         global_variables::impl_t &get_values();
+        std::uint64_t values_revision() const noexcept {
+            return values_revision_;
+        }
+        void bump_values_revision() noexcept {
+            ++values_revision_;
+        }
         void clear_killer();
         void set_summon_time( const time_duration &length );
         time_point get_summon_time();
@@ -489,6 +497,7 @@ class Creature : public creature_hooks
         effect *find_effect_record( const efftype_id &id, effect_record_key record );
         std::vector<damage_over_time_data> damage_over_time_map;
         global_variables::impl_t values;
+        std::uint64_t values_revision_ = 0; // NOLINT(cata-serialize)
 
         int num_blocks = 0;
         int num_dodges = 0;
