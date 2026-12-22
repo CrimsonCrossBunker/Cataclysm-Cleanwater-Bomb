@@ -406,30 +406,59 @@ void tab_trace_view::save_state( JsonOut &jo ) const
 namespace
 {
 
+const char *trace_source_name( const int source )
+{
+    static const char *const names[] = { "Log", "Event", "Hook" };
+    return names[source];
+}
+
+std::string trace_turn_str( const trace_row &r )
+{
+    return std::to_string( r.turn );
+}
+
+std::string trace_source_str( const trace_row &r )
+{
+    return trace_source_name( r.source );
+}
+
+std::string trace_source_json( const trace_row &r )
+{
+    return "\"" + std::string( trace_source_name( r.source ) ) + "\"";
+}
+
+std::string trace_label_str( const trace_row &r )
+{
+    return r.label;
+}
+
+std::string trace_label_json( const trace_row &r )
+{
+    return "\"" + capture_json_escape( r.label ) + "\"";
+}
+
+std::string trace_body_str( const trace_row &r )
+{
+    return r.body;
+}
+
+std::string trace_body_json( const trace_row &r )
+{
+    return "\"" + capture_json_escape( r.body ) + "\"";
+}
+
+bool trace_row_turn_less( const trace_row &a, const trace_row &b )
+{
+    return a.turn < b.turn;
+}
+
 const std::vector<export_column<trace_row>> &trace_export_columns()
 {
-    static const char *const source_names[] = { "Log", "Event", "Hook" };
     static const std::vector<export_column<trace_row>> cols = {
-        { "Turn", "turn", []( const trace_row & r ) { return std::to_string( r.turn ); }, []( const trace_row & r )
-            {
-                return std::to_string( r.turn );
-            }
-        },
-        { "Source", "src", []( const trace_row & r ) { return std::string( source_names[r.source] ); }, []( const trace_row & r )
-            {
-                return "\"" + std::string( source_names[r.source] ) + "\"";
-            }
-        },
-        { "Label", "label", []( const trace_row & r ) { return r.label; }, []( const trace_row & r )
-            {
-                return "\"" + capture_json_escape( r.label ) + "\"";
-            }
-        },
-        { "Detail", "body", []( const trace_row & r ) { return r.body; }, []( const trace_row & r )
-            {
-                return "\"" + capture_json_escape( r.body ) + "\"";
-            }
-        },
+        { "Turn", "turn", trace_turn_str, trace_turn_str },
+        { "Source", "src", trace_source_str, trace_source_json },
+        { "Label", "label", trace_label_str, trace_label_json },
+        { "Detail", "body", trace_body_str, trace_body_json },
     };
     return cols;
 }
@@ -486,10 +515,7 @@ void tab_trace_view::draw_body( debug_console &host )
         [&]( int turn, int source, std::string lbl, std::string body, int log_cat ) {
             cached_rows.push_back( { turn, source, std::move( lbl ), std::move( body ), log_cat } );
         } );
-        std::stable_sort( cached_rows.begin(), cached_rows.end(),
-        []( const trace_row & a, const trace_row & b ) {
-            return a.turn < b.turn;
-        } );
+        std::stable_sort( cached_rows.begin(), cached_rows.end(), trace_row_turn_less );
         cached_feed_gen = now_gen;
         cached_toggle_mask = now_mask;
         cached_hook_visible = hook_visible;
@@ -520,17 +546,9 @@ void tab_trace_view::draw_body( debug_console &host )
     key = lk_mix( key, log_category_mask.to_ullong() );
     key = lk_str( key, trace_filter );
     const std::vector<colspec<trace_row>> specs = {
-        { "Turn", colw::fit, []( const trace_row & r )
-            {
-                return std::to_string( r.turn );
-            }
-        },
-        { "Src", colw::fit, []( const trace_row & r )
-            {
-                return std::string( source_names[r.source] );
-            }
-        },
-        { "Label", colw::fit, []( const trace_row & r ) { return r.label; }, 0.0f, 1.0f, 0.25f },
+        { "Turn", colw::fit, trace_turn_str },
+        { "Src", colw::fit, trace_source_str },
+        { "Label", colw::fit, trace_label_str, 0.0f, 1.0f, 0.25f },
         { "Detail", colw::stretch },
     };
     setup_columns<trace_row>( "trace_feed", key, specs, rows );
