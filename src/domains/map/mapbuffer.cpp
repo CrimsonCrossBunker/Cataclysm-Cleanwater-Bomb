@@ -5,6 +5,7 @@
 #include <exception>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -115,9 +116,16 @@ void mapbuffer::clear()
     // Drop any pending/completed background reads first: their captured paths
     // belong to the world being torn down and must not be consumed afterward.
     prefetcher_.clear();
-    ccb::sim::OpaqueLock lk( submaps_mutex_ );
-    submaps.clear();
-    ++content_revision_;
+    std::vector<std::unique_ptr<submap>> doomed_retired;
+    {
+        ccb::sim::OpaqueLock lk( submaps_mutex_ );
+        submaps.clear();
+        saved_quad_hashes_.clear();
+        doomed_retired = std::move( retired_submaps_ );
+        retired_submaps_.clear();
+        ++content_revision_;
+    }
+    doomed_retired.clear();
     // The listing cache is keyed by archive path and belongs to the old world.
     zzip_listing_cache.clear();
     if( active_world_adapter_ ) {
@@ -136,6 +144,7 @@ void mapbuffer::clear_outside_reality_bubble()
         if( ccb::domains::maps::inbounds( here, it->first ) ) {
             ++it;
         } else {
+            saved_quad_hashes_.erase( project_to<coords::omt>( it->first ) );
             it = submaps.erase( it );
             ++content_revision_;
         }
@@ -161,6 +170,7 @@ bool mapbuffer::add_submap( const tripoint_abs_sm &p, std::unique_ptr<submap> &s
         }
     }
     submaps[p] = std::move( sm );
+    saved_quad_hashes_.erase( project_to<coords::omt>( p ) );
     ++content_revision_;
 
     return true;
@@ -189,7 +199,76 @@ void mapbuffer::remove_submap( const tripoint_abs_sm &addr )
         return;
     }
     submaps.erase( m_target );
+    saved_quad_hashes_.erase( project_to<coords::omt>( addr ) );
     ++content_revision_;
+}
+
+void mapbuffer::remove_submaps_batch( const std::vector<tripoint_abs_sm> &addrs,
+                                      const bool defer_destroy )
+{
+    if( addrs.empty() ) {
+        return;
+    }
+    std::vector<std::unique_ptr<submap>> to_destroy_now;
+    std::vector<std::unique_ptr<submap>> to_defer;
+    if( defer_destroy ) {
+        to_defer.reserve( addrs.size() );
+    } else {
+        to_destroy_now.reserve( addrs.size() );
+    }
+    {
+        ccb::sim::OpaqueLock lk( submaps_mutex_ );
+        std::optional<tripoint_abs_omt> last_om_addr;
+        for( const tripoint_abs_sm &addr : addrs ) {
+            auto m_target = submaps.find( addr );
+            if( m_target == submaps.end() ) {
+                debugmsg( "Tried to remove non-existing submap %s", addr.to_string() );
+                continue;
+            }
+            std::unique_ptr<submap> sm = std::move( m_target->second );
+            submaps.erase( m_target );
+            const tripoint_abs_omt om_addr = project_to<coords::omt>( addr );
+            if( !last_om_addr || om_addr != *last_om_addr ) {
+                saved_quad_hashes_.erase( om_addr );
+                last_om_addr = om_addr;
+            }
+            ++content_revision_;
+            if( !sm ) {
+                continue;
+            }
+            // Vehicles must tear down synchronously on the main thread so power grids invalidate now.
+            if( !defer_destroy || !sm->vehicles.empty() || sm->camp != nullptr ) {
+                to_destroy_now.push_back( std::move( sm ) );
+            } else {
+                to_defer.push_back( std::move( sm ) );
+            }
+        }
+    }
+    to_destroy_now.clear();
+    if( !to_defer.empty() ) {
+        constexpr std::size_t kMaxRetiredSubmaps = 16384U;
+        retired_submaps_.insert(
+            retired_submaps_.end(),
+            std::make_move_iterator( to_defer.begin() ),
+            std::make_move_iterator( to_defer.end() ) );
+        if( retired_submaps_.size() > kMaxRetiredSubmaps ) {
+            retired_submaps_.resize( kMaxRetiredSubmaps );
+        }
+    }
+}
+
+std::size_t mapbuffer::drain_retired_submaps( const std::size_t max_count )
+{
+    if( retired_submaps_.empty() ) {
+        return 0U;
+    }
+    if( max_count == 0U || max_count >= retired_submaps_.size() ) {
+        std::vector<std::unique_ptr<submap>> doomed = std::move( retired_submaps_ );
+        retired_submaps_.clear();
+        return doomed.size();
+    }
+    retired_submaps_.resize( retired_submaps_.size() - max_count );
+    return max_count;
 }
 
 uint64_t mapbuffer::content_revision() const

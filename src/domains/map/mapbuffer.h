@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <list>
 #include <map>
@@ -82,6 +83,7 @@ class mapbuffer
 
         /** Delete all buffered submaps. **/
         void clear();
+        std::size_t drain_retired_submaps( std::size_t max_count = 0 );
 
         /** Delete all buffered submaps except those inside the reality bubble.
          *
@@ -157,6 +159,9 @@ class mapbuffer
         using submap_map_t = std::map<tripoint_abs_sm, std::unique_ptr<submap>>;
 
     public:
+        // Internal serialization and telemetry buffers defined in mapbuffer_internal.h.
+        struct prepared_quad_write;
+        struct quad_batch_stats;
         inline submap_map_t::iterator begin() {
             return submaps.begin();
         }
@@ -168,6 +173,8 @@ class mapbuffer
         // There's a very good reason this is private,
         // if not handled carefully, this can erase in-use submaps and crash the game.
         void remove_submap( const tripoint_abs_sm &addr );
+        void remove_submaps_batch( const std::vector<tripoint_abs_sm> &addrs,
+                                   bool defer_destroy = false );
         enum class pending_submap_check { not_pending, exists, missing };
         pending_submap_check check_pending_async_submap_exists(
             const cata_path &dirname, const std::string &file_name,
@@ -190,7 +197,13 @@ class mapbuffer
             const cata_path &dirname, const cata_path &filename,
             const tripoint_abs_omt &om_addr, std::list<tripoint_abs_sm> &submaps_to_delete,
             bool delete_after_save );
-        struct prepared_quad_write;
+        struct saved_quad_signature {
+            std::filesystem::path target_path;
+            bool compressed = false;
+            std::uint64_t hash = 0;
+            std::size_t size = 0;
+            std::size_t failed_ops = 0;
+        };
         ccb::domains::savegame::async_save_writer *find_async_writer() const;
         ccb::domains::savegame::async_save_writer *ensure_async_writer() const;
         void flush_async_writes_before_teardown() noexcept;
@@ -198,9 +211,16 @@ class mapbuffer
             const cata_path &dirname, const cata_path &filename,
             const tripoint_abs_omt &om_addr, std::list<tripoint_abs_sm> &submaps_to_delete,
             bool delete_after_save );
+        void prepare_quad_writes_batch(
+            bool delete_after_save,
+            const std::vector<std::reference_wrapper<const map>> &resident_maps,
+            std::vector<tripoint_abs_sm> &submaps_to_delete,
+            std::vector<prepared_quad_write> &prepared,
+            quad_batch_stats *stats = nullptr );
         bool dispatch_prepared_quads_async(
             ccb::domains::savegame::async_save_writer &writer,
-            std::vector<prepared_quad_write> &prepared );
+            std::vector<prepared_quad_write> &prepared,
+            quad_batch_stats *stats = nullptr );
         void save_internal( bool delete_after_save,
                             const std::vector<std::reference_wrapper<const map>> &resident_maps,
                             bool flush_and_throw, bool show_progress_popup );
@@ -220,6 +240,9 @@ class mapbuffer
         // caching it. An absent archive has an empty listing; nullptr means it failed to open.
         const std::unordered_set<std::string> *zzip_listing( const cata_path &zzip_path );
         submap_map_t submaps; // NOLINT(cata-serialize)
+        std::vector<std::unique_ptr<submap>> retired_submaps_; // NOLINT(cata-serialize)
+        std::unordered_map<tripoint_abs_omt, saved_quad_signature>
+        saved_quad_hashes_; // NOLINT(cata-serialize)
         uint64_t content_revision_ = 0; // NOLINT(cata-serialize)
         const bool active_world_adapter_; // NOLINT(cata-serialize)
         std::unique_ptr<const map_storage_context> storage_;

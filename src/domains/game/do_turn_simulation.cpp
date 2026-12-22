@@ -476,6 +476,9 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     sw.debug_hour_timer.print_time( &wr );
     sw.local_player_control_ptr->update_body();
     ccb::internal::game_io_split::poll_async_save_completion( wr );
+    if( mapbuffer *const mb = wr.submaps() ) {
+        mb->drain_retired_submaps( 256U );
+    }
     const double autosave_ms = ( !is_client &&
                                  options_manager::get_option<bool>( wr.options(), "AUTOSAVE" ) &&
                                  !sw.u.is_dead_state() )

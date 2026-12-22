@@ -48,170 +48,6 @@ static const ter_str_id ter_t_wreckage( "t_wreckage" );
 namespace
 {
 
-void _write_rle_terrain( JsonOut &jsout, std::string_view ter, int num )
-{
-    jsout.start_array();
-    jsout.write( ter );
-    jsout.write( num );
-    jsout.end_array();
-}
-
-void store_submap_terrain_and_rad(
-    JsonOut &jsout, const submap &sm, const maptile_soa &m,
-    const std::map<point_sm_ms, terrain_growth_state> &terrain_growth,
-    const std::map<point_sm_ms, int> &finite_liquids )
-{
-    std::string last_id;
-    int num_same = 1;
-    for( int j = 0; j < SEEY; j++ ) {
-        // NOLINTNEXTLINE(modernize-loop-convert)
-        for( int i = 0; i < SEEX; i++ ) {
-            const std::string this_id = m.ter[i][j].obj().id.str();
-            if( !last_id.empty() ) {
-                if( this_id == last_id ) {
-                    num_same++;
-                } else {
-                    if( num_same == 1 ) {
-                        // if there's only one element don't write as an array
-                        jsout.write( last_id );
-                    } else {
-                        _write_rle_terrain( jsout, last_id, num_same );
-                        num_same = 1;
-                    }
-                    last_id = this_id;
-                }
-            } else {
-                last_id = this_id;
-            }
-        }
-    }
-    // Because of the RLE scheme we have to do one last pass
-    if( num_same == 1 ) {
-        jsout.write( last_id );
-    } else {
-        _write_rle_terrain( jsout, last_id, num_same );
-    }
-    jsout.end_array();
-
-    jsout.member( "terrain_growth" );
-    jsout.start_array();
-    for( const auto &entry : terrain_growth ) {
-        jsout.start_array();
-        jsout.write( entry.first.x() );
-        jsout.write( entry.first.y() );
-        jsout.write( entry.second.fertilized_at );
-        jsout.end_array();
-    }
-    jsout.end_array();
-
-    jsout.member( "finite_liquids" );
-    jsout.start_array();
-    for( const auto &entry : finite_liquids ) {
-        jsout.start_array();
-        jsout.write( entry.first.x() );
-        jsout.write( entry.first.y() );
-        jsout.write( entry.second );
-        jsout.end_array();
-    }
-    jsout.end_array();
-
-    // Write out the radiation array in a simple RLE scheme (intensity, count pairs)
-    jsout.member( "radiation" );
-    jsout.start_array();
-    int lastrad = -1;
-    int count = 0;
-    for( int j = 0; j < SEEY; j++ ) {
-        for( int i = 0; i < SEEX; i++ ) {
-            const point_sm_ms p( i, j );
-            int r = sm.get_radiation( p );
-            if( r == lastrad ) {
-                count++;
-            } else {
-                if( count ) {
-                    jsout.write( count );
-                }
-                jsout.write( r );
-                lastrad = r;
-                count = 1;
-            }
-        }
-    }
-    jsout.write( count );
-    jsout.end_array();
-}
-
-void store_submap_tile_contents( JsonOut &jsout, const submap &sm, const maptile_soa &m )
-{
-    jsout.member( "furniture" );
-    jsout.start_array();
-    for( int j = 0; j < SEEY; j++ ) {
-        for( int i = 0; i < SEEX; i++ ) {
-            const point_sm_ms p( i, j );
-            if( sm.get_furn( p ) ) {
-                jsout.start_array();
-                jsout.write( p.x() );
-                jsout.write( p.y() );
-                jsout.write( sm.get_furn( p ).obj().id );
-                jsout.end_array();
-            }
-        }
-    }
-    jsout.end_array();
-
-    jsout.member( "items" );
-    jsout.start_array();
-    for( int j = 0; j < SEEY; j++ ) {
-        for( int i = 0; i < SEEX; i++ ) {
-            if( m.itm[i][j].empty() ) {
-                continue;
-            }
-            jsout.write( i );
-            jsout.write( j );
-            jsout.write( m.itm[i][j] );
-        }
-    }
-    jsout.end_array();
-
-    jsout.member( "traps" );
-    jsout.start_array();
-    for( int j = 0; j < SEEY; j++ ) {
-        for( int i = 0; i < SEEX; i++ ) {
-            const point_sm_ms p( i, j );
-            if( sm.get_trap( p ) ) {
-                jsout.start_array();
-                jsout.write( p.x() );
-                jsout.write( p.y() );
-                const trap_id &trap_at = sm.get_trap( p );
-                jsout.write( trap_at.id().str() );
-                jsout.write( trap_at->trap_item_type );
-                jsout.end_array();
-            }
-        }
-    }
-    jsout.end_array();
-
-    jsout.member( "fields" );
-    jsout.start_array();
-    for( int j = 0; j < SEEY; j++ ) {
-        for( int i = 0; i < SEEX; i++ ) {
-            if( m.fld[i][j].field_count() > 0 ) {
-                jsout.write( i );
-                jsout.write( j );
-                jsout.start_array();
-                for( const auto &elem : m.fld[i][j] ) {
-                    const field_entry &cur = elem.second;
-                    jsout.write( cur.get_field_type().id() );
-                    jsout.write( cur.get_field_intensity() );
-                    jsout.write( cur.get_field_age() );
-                    cur.get_effect_source().serialize( jsout );
-                }
-                jsout.end_array();
-            }
-        }
-    }
-    jsout.end_array();
-}
-
 void store_submap_metadata(
     JsonOut &jsout, const submap &sm,
     const std::map<point_sm_ms, ter_id> &original_terrain,
@@ -700,7 +536,7 @@ void load_submap_structures(
                 point_sm_ms loc;
                 computers_json.next_value().read( loc );
                 auto new_comp_it = computers.emplace( loc, computer( "BUGGED_COMPUTER", -100,
-                    tripoint_abs_ms::invalid ) ).first;
+                                                      tripoint_abs_ms::invalid ) ).first;
                 computers_json.next_value().read( new_comp_it->second );
             }
         }
@@ -723,13 +559,14 @@ void submap::store( JsonOut &jsout ) const
     jsout.member( "terrain" );
     jsout.start_array();
     if( is_uniform() ) {
-        _write_rle_terrain( jsout, uniform_ter.id().str(), SEEX * SEEY );
+        ccb::internal::savegame_split::store_submap_uniform_terrain( jsout, uniform_ter );
         jsout.end_array();
         return;
     }
-    store_submap_terrain_and_rad( jsout, *this, *m, terrain_growth, finite_liquids );
+    ccb::internal::savegame_split::store_submap_terrain_and_rad(
+        jsout, *m, terrain_growth, finite_liquids );
     store_surface_grades( jsout );
-    store_submap_tile_contents( jsout, *this, *m );
+    ccb::internal::savegame_split::store_submap_tile_contents( jsout, *this, *m );
     store_submap_metadata( jsout, *this, original_terrain, computers );
 }
 

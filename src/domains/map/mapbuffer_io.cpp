@@ -1,8 +1,12 @@
-#include "domains/map/mapbuffer.h"
+#include "domains/map/mapbuffer_internal.h"
 
 #include <array>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <list>
 #include <map>
 #include <memory>
@@ -20,6 +24,7 @@
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
 #include "domains/systems/filesystem.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/map/map.h"
@@ -35,184 +40,9 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 
-namespace
+namespace ccb_mapbuffer_io_unused
 {
-void inspect_quad_uniform_state( const tripoint_abs_omt &om_addr,
-                                 const std::map<tripoint_abs_sm, std::unique_ptr<submap>> &submaps,
-                                 std::vector<tripoint_abs_sm> &submap_addrs,
-                                 bool &all_uniform, bool &reverted_to_uniform )
-{
-    static const std::array<point_rel_sm, 4> offsets = {{
-            point_rel_sm::zero, point_rel_sm::south,
-            point_rel_sm::east, point_rel_sm::south_east
-        }
-    };
-    submap_addrs.reserve( 4 );
-    for( const point_rel_sm &offset : offsets ) {
-        const tripoint_abs_sm submap_addr = project_to<coords::sm>( om_addr ) + offset.raw();
-        submap_addrs.push_back( submap_addr );
-        const auto existing = submaps.find( submap_addr );
-        submap *sm = existing == submaps.end() ? nullptr : existing->second.get();
-        if( sm != nullptr ) {
-            if( !sm->is_uniform() ) {
-                all_uniform = false;
-            } else if( sm->reverted ) {
-                reverted_to_uniform = true;
-            }
-        }
-    }
-}
-
-void collect_quad_deletions( const std::vector<tripoint_abs_sm> &submap_addrs,
-                             const std::map<tripoint_abs_sm, std::unique_ptr<submap>> &submaps,
-                             std::list<tripoint_abs_sm> &submaps_to_delete,
-                             bool delete_after_save )
-{
-    if( !delete_after_save ) {
-        return;
-    }
-    for( const tripoint_abs_sm &addr : submap_addrs ) {
-        const auto existing = submaps.find( addr );
-        if( existing != submaps.end() && existing->second ) {
-            submaps_to_delete.push_back( addr );
-        }
-    }
-}
-
-bool open_quad_archive_for_write( const cata_path &dirname, const cata_path &filename,
-                                  const map_storage_context &storage,
-                                  cata_path &zzip_name, std::optional<zzip> &z )
-{
-    zzip_name = dirname;
-    zzip_name += zzip_suffix;
-    if( !storage.compressed() ) {
-        return std::filesystem::exists( filename.get_unrelative_path() );
-    }
-    assure_dir_exist( zzip_name.parent_path() );
-    z = zzip::load( zzip_name.get_unrelative_path(), storage.dictionary().get_unrelative_path() );
-    if( !z ) {
-        throw std::runtime_error( "Failed opening compressed save file " +
-                                  zzip_name.get_unrelative_path().generic_u8string() );
-    }
-    return z->has_file( filename.get_relative_path().filename() );
-}
-
-std::string serialize_quad_submaps(
-    const std::vector<tripoint_abs_sm> &submap_addrs,
-    const std::map<tripoint_abs_sm, std::unique_ptr<submap>> &submaps,
-    std::list<tripoint_abs_sm> &submaps_to_delete,
-    bool delete_after_save )
-{
-    std::string out;
-    out.reserve( 8192U );
-    JsonOut jsout( out );
-    jsout.start_array();
-    for( const tripoint_abs_sm &submap_addr : submap_addrs ) {
-        const auto existing = submaps.find( submap_addr );
-        if( existing == submaps.end() || existing->second == nullptr ) {
-            continue;
-        }
-        jsout.start_object();
-        jsout.member( "version", savegame_version );
-        jsout.member( "coordinates" );
-        jsout.start_array();
-        jsout.write( submap_addr.x() );
-        jsout.write( submap_addr.y() );
-        jsout.write( submap_addr.z() );
-        jsout.end_array();
-        existing->second->store( jsout );
-        jsout.end_object();
-        if( delete_after_save ) {
-            submaps_to_delete.push_back( submap_addr );
-        }
-    }
-    jsout.end_array();
-    return out;
-}
-
-void write_or_prune_quad_file( const cata_path &dirname, const cata_path &filename,
-                               const cata_path &zzip_name, std::optional<zzip> &z,
-                               const std::string &payload,
-                               const bool remove_uniform_quad )
-{
-    if( z ) {
-        if( !z->add_file( filename.get_relative_path().filename(), payload ) ) {
-            throw std::runtime_error( "Failed writing map archive " + zzip_name.generic_u8string() );
-        }
-    } else {
-        if( !assure_dir_exist( dirname ) ) {
-            throw std::runtime_error( "Failed writing map quad " + filename.generic_u8string() );
-        }
-        write_to_file( filename, [&]( std::ostream & fout ) {
-            fout << payload;
-        } );
-    }
-
-    if( remove_uniform_quad ) {
-        if( z ) {
-            if( !z->delete_files( { filename.get_relative_path().filename() } ) ) {
-                throw std::runtime_error( "Failed removing uniform quad from map archive" );
-            }
-        } else {
-            std::filesystem::remove( filename.get_unrelative_path() );
-        }
-    }
-    if( z ) {
-        cata_path tmp_path = zzip_name + ".tmp";
-        if( z->compact_to( tmp_path.get_unrelative_path(), 2.0 ) ) {
-            z.reset();
-            if( !rename_file( tmp_path, zzip_name ) ) {
-                throw std::runtime_error( "Failed replacing compacted map archive" );
-            }
-        }
-    }
-}
-} // namespace
-
-void mapbuffer::save_quad(
-    const cata_path &dirname, const cata_path &filename, const tripoint_abs_omt &om_addr,
-    std::list<tripoint_abs_sm> &submaps_to_delete, bool delete_after_save )
-{
-    std::vector<tripoint_abs_sm> submap_addrs;
-    bool all_uniform = true;
-    bool reverted_to_uniform = false;
-    inspect_quad_uniform_state( om_addr, submaps, submap_addrs, all_uniform, reverted_to_uniform );
-
-    // An explicit storage owner may have no overmap terrain resolver. In that
-    // case even uniform submaps must be persisted, because they cannot be
-    // reconstructed after eviction or reload.
-    const bool regenerable_uniform = all_uniform && static_cast<bool>( uniform_terrain_ );
-    if( regenerable_uniform && !reverted_to_uniform ) {
-        collect_quad_deletions( submap_addrs, submaps, submaps_to_delete, delete_after_save );
-        return;
-    }
-
-    std::optional<zzip> z;
-    cata_path zzip_name;
-    const bool file_exists = open_quad_archive_for_write(
-                                 dirname, filename, storage(), zzip_name, z );
-
-    reverted_to_uniform = reverted_to_uniform && file_exists;
-    if( regenerable_uniform ) {
-        collect_quad_deletions( submap_addrs, submaps, submaps_to_delete, delete_after_save );
-        if( !reverted_to_uniform ) {
-            return;
-        }
-    }
-
-    const std::string payload = serialize_quad_submaps(
-                                    submap_addrs, submaps, submaps_to_delete, delete_after_save );
-    write_or_prune_quad_file( dirname, filename, zzip_name, z, payload,
-                              regenerable_uniform && reverted_to_uniform );
-}
-
-struct mapbuffer::prepared_quad_write {
-    cata_path dirname;
-    cata_path filename;
-    std::string entry_name;
-    std::string payload;
-    bool remove = false;
-};
+} // namespace ccb_mapbuffer_io_unused
 
 ccb::domains::savegame::async_save_writer *mapbuffer::find_async_writer() const
 {
@@ -245,101 +75,138 @@ void mapbuffer::flush_async_writes_before_teardown() noexcept
     }
 }
 
-std::optional<mapbuffer::prepared_quad_write> mapbuffer::prepare_quad_write(
-    const cata_path &dirname, const cata_path &filename,
-    const tripoint_abs_omt &om_addr, std::list<tripoint_abs_sm> &submaps_to_delete,
-    bool delete_after_save )
+namespace
 {
-    std::vector<tripoint_abs_sm> submap_addrs;
-    bool all_uniform = true;
-    bool reverted_to_uniform = false;
-    inspect_quad_uniform_state( om_addr, submaps, submap_addrs, all_uniform, reverted_to_uniform );
+constexpr std::chrono::milliseconds kTrimBudget( 8 );
 
-    const bool regenerable_uniform = all_uniform && static_cast<bool>( uniform_terrain_ );
-    if( regenerable_uniform && !reverted_to_uniform ) {
-        collect_quad_deletions( submap_addrs, submaps, submaps_to_delete, delete_after_save );
-        return std::nullopt;
+double slow_turn_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
     }
-
-    prepared_quad_write prepared;
-    prepared.dirname = dirname;
-    prepared.filename = filename;
-    prepared.entry_name = filename.get_relative_path().filename().generic_u8string();
-    if( regenerable_uniform && reverted_to_uniform ) {
-        collect_quad_deletions( submap_addrs, submaps, submaps_to_delete, delete_after_save );
-        prepared.remove = true;
-        return prepared;
-    }
-
-    prepared.payload = serialize_quad_submaps(
-                           submap_addrs, submaps, submaps_to_delete, delete_after_save );
-    return prepared;
+    ();
+    return threshold;
 }
 
-bool mapbuffer::dispatch_prepared_quads_async(
-    ccb::domains::savegame::async_save_writer &writer,
-    std::vector<prepared_quad_write> &prepared )
+struct queued_quad_meta {
+    tripoint_abs_omt om_addr;
+    std::uint64_t hash = 0;
+    std::size_t size = 0;
+    bool remove = false;
+};
+
+bool check_target_exists_cached(
+    const std::filesystem::path &target_path,
+    std::unordered_map<std::string, bool> &exists_cache )
 {
-    if( prepared.empty() ) {
-        return true;
+    const std::string key = target_path.generic_u8string();
+    const auto it = exists_cache.find( key );
+    if( it != exists_cache.end() ) {
+        return it->second;
     }
+    std::error_code ec;
+    const bool present = std::filesystem::exists( target_path, ec ) && !ec;
+    exists_cache.emplace( key, present );
+    return present;
+}
+
+template<typename SavedHashMap, typename PreparedQuad>
+bool can_skip_unchanged_quad(
+    const SavedHashMap &saved_quad_hashes,
+    const ccb::domains::savegame::async_save_writer &writer,
+    const PreparedQuad &quad,
+    const std::filesystem::path &target_path,
+    const bool compressed,
+    const bool has_failed_entries,
+    const std::size_t failed_ops,
+    std::unordered_map<std::string, bool> &exists_cache )
+{
+    if( has_failed_entries || quad.remove ) {
+        return false;
+    }
+    const auto it = saved_quad_hashes.find( quad.om_addr );
+    if( it == saved_quad_hashes.end() ) {
+        return false;
+    }
+    const auto &sig = it->second;
+    if( sig.compressed != compressed || sig.target_path != target_path ||
+        sig.failed_ops != failed_ops || sig.hash != quad.payload_hash ||
+        sig.size != quad.payload.size() ) {
+        return false;
+    }
+    return writer.has_pending_path( target_path ) ||
+           check_target_exists_cached( target_path, exists_cache );
+}
+
+template<typename SavedHashMap>
+void record_dispatched_quad_hashes(
+    SavedHashMap &saved_quad_hashes,
+    const std::vector<queued_quad_meta> &metas,
+    const std::filesystem::path &target_path,
+    const bool compressed,
+    const std::size_t failed_ops,
+    const bool queued )
+{
+    for( const queued_quad_meta &meta : metas ) {
+        if( !queued || meta.remove ) {
+            saved_quad_hashes.erase( meta.om_addr );
+            continue;
+        }
+        auto &entry = saved_quad_hashes[meta.om_addr];
+        entry.target_path = target_path;
+        entry.compressed = compressed;
+        entry.hash = meta.hash;
+        entry.size = meta.size;
+        entry.failed_ops = failed_ops;
+    }
+}
+
+template<typename SavedHashMap>
+bool dispatch_uncompressed_quads_async(
+    ccb::domains::savegame::async_save_writer &writer,
+    std::vector<mapbuffer::prepared_quad_write> &prepared,
+    SavedHashMap &saved_quad_hashes,
+    submap_prefetcher &prefetcher,
+    const bool has_failed_entries,
+    const std::size_t failed_ops,
+    mapbuffer::quad_batch_stats *const stats )
+{
+    std::unordered_map<std::string, bool> exists_cache;
     bool all_queued = true;
-    if( !storage().compressed() ) {
-        for( prepared_quad_write &quad : prepared ) {
-            const std::filesystem::path target = quad.filename.get_unrelative_path();
-            std::function<void()> on_drained = prefetcher_.block_archive_path( target );
-            bool queued = false;
-            if( quad.remove ) {
-                queued = writer.enqueue_file_delete( target, on_drained );
-            } else {
-                queued = writer.enqueue_file_write(
-                             target, std::make_shared<std::string>( std::move( quad.payload ) ), true,
-                             on_drained );
+    for( mapbuffer::prepared_quad_write &quad : prepared ) {
+        const std::filesystem::path target = quad.filename.get_unrelative_path();
+        if( can_skip_unchanged_quad( saved_quad_hashes, writer, quad, target, false,
+                                     has_failed_entries, failed_ops, exists_cache ) ) {
+            if( stats != nullptr ) {
+                ++stats->skipped_unchanged;
             }
-            if( !queued ) {
-                all_queued = false;
-                if( on_drained ) {
-                    on_drained();
-                }
+            continue;
+        }
+        const std::uint64_t payload_hash = quad.payload_hash;
+        const std::size_t payload_size = quad.payload.size();
+        if( stats != nullptr ) {
+            ++stats->dispatched;
+            if( !quad.remove ) {
+                stats->payload_bytes += payload_size;
             }
         }
-        return all_queued;
-    }
-
-    struct archive_group {
-        std::filesystem::path zzip_path;
-        std::string cache_key;
-        std::vector<ccb::domains::savegame::zzip_entry_op> ops;
-    };
-    std::vector<archive_group> groups;
-    std::unordered_map<std::string, std::size_t> group_idx;
-
-    for( prepared_quad_write &quad : prepared ) {
-        cata_path zzip_name = quad.dirname;
-        zzip_name += zzip_suffix;
-        const std::filesystem::path zzip_fs_path = zzip_name.get_unrelative_path();
-        const std::string key = zzip_fs_path.generic_u8string();
-        auto [it, inserted] = group_idx.emplace( key, groups.size() );
-        if( inserted ) {
-            groups.push_back( archive_group{ zzip_fs_path, key, {} } );
-        }
-        ccb::domains::savegame::zzip_entry_op op;
-        op.entry_name = std::filesystem::u8path( quad.entry_name );
+        std::function<void()> on_drained = prefetcher.block_archive_path( target );
+        bool queued = false;
         if( quad.remove ) {
-            op.remove = true;
-            op.remove_only_if_exists = true;
+            saved_quad_hashes.erase( quad.om_addr );
+            queued = writer.enqueue_file_delete( target, on_drained );
         } else {
-            op.payload = std::make_shared<std::string>( std::move( quad.payload ) );
+            queued = writer.enqueue_file_write(
+                         target, std::make_shared<std::string>( std::move( quad.payload ) ), true,
+                         on_drained );
         }
-        groups[it->second].ops.push_back( std::move( op ) );
-    }
-
-    const std::filesystem::path dict_path = storage().dictionary().get_unrelative_path();
-    for( archive_group &grp : groups ) {
-        zzip_listing_cache.erase( grp.cache_key );
-        std::function<void()> on_drained = prefetcher_.block_archive_path( grp.zzip_path );
-        if( !writer.enqueue_zzip_batch(
-                grp.zzip_path, dict_path, std::move( grp.ops ), 2.0, on_drained ) ) {
+        record_dispatched_quad_hashes(
+        saved_quad_hashes, { { quad.om_addr, payload_hash, payload_size, quad.remove } },
+        target, false, failed_ops, queued );
+        if( !queued ) {
             all_queued = false;
             if( on_drained ) {
                 on_drained();
@@ -348,10 +215,6 @@ bool mapbuffer::dispatch_prepared_quads_async(
     }
     return all_queued;
 }
-
-namespace
-{
-constexpr std::chrono::milliseconds kTrimBudget( 8 );
 
 std::string quad_entry_name( const tripoint_abs_omt &om_addr )
 {
@@ -462,16 +325,76 @@ void mapbuffer::save_internal( bool delete_after_save,
         prefetch_pause.emplace( prefetcher_ );
     }
 
+    std::set<tripoint_abs_omt> saved_submaps;
+    std::list<tripoint_abs_sm> submaps_to_delete;
+    if( writer != nullptr ) {
+        const double slow_ms = slow_turn_threshold_ms();
+        const bool collect_stats = slow_ms > 0.0;
+        const auto t0 = collect_stats ? std::chrono::steady_clock::now()
+                        : std::chrono::steady_clock::time_point{};
+        quad_batch_stats stats;
+        std::vector<prepared_quad_write> prepared;
+        std::vector<tripoint_abs_sm> async_submaps_to_delete;
+        prepare_quad_writes_batch(
+            delete_after_save, resident_maps, async_submaps_to_delete, prepared,
+            collect_stats ? &stats : nullptr );
+        const auto t_dispatch0 = collect_stats ? std::chrono::steady_clock::now()
+                                 : std::chrono::steady_clock::time_point{};
+        const bool all_queued = dispatch_prepared_quads_async(
+                                    *writer, prepared, collect_stats ? &stats : nullptr );
+        const auto t_flush0 = collect_stats ? std::chrono::steady_clock::now()
+                              : std::chrono::steady_clock::time_point{};
+        if( flush_and_throw ) {
+            if( !all_queued || !writer->flush() ) {
+                const std::string err = writer->take_last_error();
+                throw std::runtime_error( err.empty() ? "Failed saving map data" : err );
+            }
+        } else if( !all_queued ) {
+            // Do not evict submaps whose save payload failed to enqueue.
+            return;
+        }
+        const auto t_evict0 = collect_stats ? std::chrono::steady_clock::now()
+                              : std::chrono::steady_clock::time_point{};
+        remove_submaps_batch( async_submaps_to_delete, !flush_and_throw );
+        if( flush_and_throw ) {
+            drain_retired_submaps( 0 );
+        }
+        if( collect_stats ) {
+            const auto t_end = std::chrono::steady_clock::now();
+            const double total_ms = std::chrono::duration<double, std::milli>( t_end - t0 ).count();
+            if( total_ms >= slow_ms ) {
+                const double dispatch_ms =
+                    std::chrono::duration<double, std::milli>( t_flush0 - t_dispatch0 ).count();
+                const double evict_ms =
+                    std::chrono::duration<double, std::milli>( t_end - t_evict0 ).count();
+                DebugLog( D_WARNING, DC_ALL )
+                        << "slow mapbuffer_save_detail: total_ms=" << total_ms
+                        << " scan_ms=" << stats.scan_ms
+                        << " sort_ms=" << stats.sort_ms
+                        << " par_ms=" << stats.par_ms
+                        << " ser_ms=" << stats.ser_ms
+                        << " dispatch_ms=" << dispatch_ms
+                        << " evict_ms=" << evict_ms
+                        << " submaps=" << submaps.size()
+                        << " quads=" << stats.total_quads
+                        << " uniform_skipped=" << stats.uniform_skipped
+                        << " non_uniform=" << stats.non_uniform_quads
+                        << " par_jobs=" << stats.par_jobs
+                        << " ser_jobs=" << stats.ser_jobs
+                        << " dispatched=" << stats.dispatched
+                        << " skipped=" << stats.skipped_unchanged
+                        << " payload_bytes=" << stats.payload_bytes;
+            }
+        }
+        return;
+    }
+
     int num_saved_submaps = 0;
     const int num_total_submaps = submaps.size();
     std::optional<ccb::sim::prompts::ScopedGameplayStatusPopup> status_popup;
     if( show_progress_popup && flush_and_throw ) {
         status_popup.emplace();
     }
-
-    std::set<tripoint_abs_omt> saved_submaps;
-    std::list<tripoint_abs_sm> submaps_to_delete;
-    std::vector<prepared_quad_write> prepared;
     static constexpr std::chrono::milliseconds update_interval( 500 );
     std::chrono::steady_clock::time_point last_update = std::chrono::steady_clock::now();
 
@@ -487,11 +410,9 @@ void mapbuffer::save_internal( bool delete_after_save,
             }
         }
         const tripoint_abs_omt om_addr = project_to<coords::omt>( elem.first );
-        if( saved_submaps.count( om_addr ) != 0 ) {
+        if( !saved_submaps.insert( om_addr ).second ) {
             continue;
         }
-        saved_submaps.insert( om_addr );
-
         const cata_path dirname = find_dirname( om_addr );
         const cata_path quad_path = dirname / quad_entry_name( om_addr );
         const bool outside_resident_maps = !resident_maps.empty() &&
@@ -499,30 +420,12 @@ void mapbuffer::save_internal( bool delete_after_save,
         [&]( const map & resident ) {
             return ccb::domains::maps::inbounds( resident, om_addr );
         } );
-        const bool evict = delete_after_save || outside_resident_maps;
-        if( writer != nullptr ) {
-            if( auto item = prepare_quad_write( dirname, quad_path, om_addr, submaps_to_delete, evict ) ) {
-                prepared.push_back( std::move( *item ) );
-            }
-        } else {
-            save_quad( dirname, quad_path, om_addr, submaps_to_delete, evict );
-        }
+        save_quad( dirname, quad_path, om_addr, submaps_to_delete,
+                   delete_after_save || outside_resident_maps );
         num_saved_submaps += 4;
     }
 
-    if( writer != nullptr ) {
-        const bool all_queued = dispatch_prepared_quads_async( *writer, prepared );
-        if( flush_and_throw ) {
-            if( !all_queued || !writer->flush() ) {
-                const std::string err = writer->take_last_error();
-                throw std::runtime_error( err.empty() ? "Failed saving map data" : err );
-            }
-        } else if( !all_queued ) {
-            // Do not evict submaps whose save payload failed to enqueue.
-            return;
-        }
-    }
-    for( auto &elem : submaps_to_delete ) {
+    for( const tripoint_abs_sm &elem : submaps_to_delete ) {
         remove_submap( elem );
     }
 }
@@ -604,4 +507,86 @@ std::size_t mapbuffer::trim(
         }
     }
     return removed;
+}
+
+bool mapbuffer::dispatch_prepared_quads_async(
+    ccb::domains::savegame::async_save_writer &writer,
+    std::vector<prepared_quad_write> &prepared,
+    quad_batch_stats *const stats )
+{
+    if( prepared.empty() ) {
+        return true;
+    }
+    const bool has_failed_entries = writer.has_failed_entries();
+    const std::size_t failed_ops = writer.inspect().failed_ops;
+    if( !storage().compressed() ) {
+        return dispatch_uncompressed_quads_async(
+                   writer, prepared, saved_quad_hashes_, prefetcher_,
+                   has_failed_entries, failed_ops, stats );
+    }
+
+    struct archive_group {
+        std::filesystem::path zzip_path;
+        std::string cache_key;
+        std::vector<ccb::domains::savegame::zzip_entry_op> ops;
+        std::vector<queued_quad_meta> metas;
+    };
+    std::vector<archive_group> groups;
+    std::unordered_map<std::string, std::size_t> group_idx;
+    std::unordered_map<std::string, bool> exists_cache;
+
+    for( prepared_quad_write &quad : prepared ) {
+        cata_path zzip_name = quad.dirname;
+        zzip_name += zzip_suffix;
+        const std::filesystem::path zzip_fs_path = zzip_name.get_unrelative_path();
+        if( can_skip_unchanged_quad( saved_quad_hashes_, writer, quad, zzip_fs_path, true,
+                                     has_failed_entries, failed_ops, exists_cache ) ) {
+            if( stats != nullptr ) {
+                ++stats->skipped_unchanged;
+            }
+            continue;
+        }
+        if( stats != nullptr ) {
+            ++stats->dispatched;
+            if( !quad.remove ) {
+                stats->payload_bytes += quad.payload.size();
+            }
+        }
+        const std::string key = zzip_fs_path.generic_u8string();
+        auto [it, inserted] = group_idx.emplace( key, groups.size() );
+        if( inserted ) {
+            groups.push_back( archive_group{ zzip_fs_path, key, {}, {} } );
+        }
+        archive_group &grp = groups[it->second];
+        grp.metas.push_back( queued_quad_meta{
+            quad.om_addr, quad.payload_hash, quad.payload.size(), quad.remove
+        } );
+        ccb::domains::savegame::zzip_entry_op op;
+        op.entry_name = std::filesystem::u8path( quad.entry_name );
+        if( quad.remove ) {
+            op.remove = true;
+            op.remove_only_if_exists = true;
+        } else {
+            op.payload = std::make_shared<std::string>( std::move( quad.payload ) );
+        }
+        grp.ops.push_back( std::move( op ) );
+    }
+
+    bool all_queued = true;
+    const std::filesystem::path dict_path = storage().dictionary().get_unrelative_path();
+    for( archive_group &grp : groups ) {
+        zzip_listing_cache.erase( grp.cache_key );
+        std::function<void()> on_drained = prefetcher_.block_archive_path( grp.zzip_path );
+        const bool queued = writer.enqueue_zzip_batch(
+                                grp.zzip_path, dict_path, std::move( grp.ops ), 2.0, on_drained );
+        record_dispatched_quad_hashes(
+            saved_quad_hashes_, grp.metas, grp.zzip_path, true, failed_ops, queued );
+        if( !queued ) {
+            all_queued = false;
+            if( on_drained ) {
+                on_drained();
+            }
+        }
+    }
+    return all_queued;
 }

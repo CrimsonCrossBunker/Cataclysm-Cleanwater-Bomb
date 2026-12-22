@@ -39,6 +39,8 @@
 #include "domains/map/field.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/game_io_internal.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "domains/game/gamemode.h"
@@ -185,6 +187,13 @@ void handle_world_end_after_death( ccb::sim::WorldRuntime &wr, const Character &
 
 bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves during session cleanup." );
+    }
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
+    if( mapbuffer *const mb = wr.submaps() ) {
+        mb->drain_retired_submaps( 0 );
+    }
     // The game instance survives returning to the main menu.
     ccb::domains::game::wait_popup_reset( wr );
     ccb::domains::game::set_first_redraw_since_waiting_started( wr, true );
