@@ -27,6 +27,7 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/creatures/monster.h"
 #include "domains/character/player_control.h"
+#include "player_helpers.h"
 #include "domains/map/point.h"
 #include "domains/map/tileray.h"
 #include "domains/systems/type_id.h"
@@ -49,6 +50,7 @@ static void clear_game_and_set_ramp( const int transit_x, bool use_ramp, bool up
     calendar::turn = calendar::turn_zero;
     clear_map_without_vision();
     clear_vehicles();
+    clear_avatar();
 
     Character &player_character = get_player_character();
     // Move player somewhere safe
@@ -222,7 +224,7 @@ static void ramp_transition_angled( const vproto_id &veh_id, const units::angle 
             CAPTURE( pmount );
             const tripoint_bub_ms &ppos = vp.pos_bub( here );
             CAPTURE( ppos );
-            if( cycles > ( transition_cycle - pmount.x() ) ) {
+            if( cycles > ( transition_cycle + vp.part().precalc[0].x() ) ) {
                 CHECK( ppos.z() == target_z );
             } else {
                 CHECK( ppos.z() == 0 );
@@ -242,7 +244,8 @@ static void ramp_transition_angled( const vproto_id &veh_id, const units::angle 
         const int z_change = map_starting_point.z() - player_character.posz();
         ccb::domains::maps::unboard_vehicle( here,  *vp, &player_character, false );
         here.ter_set( map_starting_point, ter_id( "t_pavement" ) );
-        player_character.setpos( here, map_starting_point );
+        player_character.setpos( here, tripoint_bub_ms( map_starting_point.xy(),
+                                 player_character.posz() ) );
         if( z_change ) {
             g->vertical_move( z_change, true );
         }
@@ -323,11 +326,6 @@ static void level_out( const vproto_id &veh_id, const bool drop_pos )
     veh.tags.insert( "IN_CONTROL_OVERRIDE" );
     veh.engine_on = true;
 
-    const int target_velocity = 800;
-    veh.cruise_velocity = target_velocity;
-    veh.velocity = target_velocity;
-    CHECK( veh.safe_velocity( here ) > 0 );
-
     std::vector<vehicle_part *> all_parts;
     for( const tripoint_abs_ms &pos : veh.get_points() ) {
         for( vehicle_part *prt : veh.get_parts_at( pos, "", part_status_flag::any ) ) {
@@ -341,6 +339,7 @@ static void level_out( const vproto_id &veh_id, const bool drop_pos )
             }
         }
     }
+    ccb::domains::maps::rebuild_vehicle_level_caches( here );
     std::set<int> z_span;
     for( vehicle_part *prt : all_parts ) {
         z_span.insert( veh.abs_part_pos( *prt ).z() );
@@ -357,9 +356,16 @@ static void level_out( const vproto_id &veh_id, const bool drop_pos )
         CAPTURE( existing_creature->is_monster() );
         REQUIRE( !existing_creature );
     }
+    // Keep vehicle stationary while spawning the passenger monster so enclosure checks allow entry.
     monster *dmon_p = g->place_critter_at( pseudo_debug_mon, map_starting_point );
     REQUIRE( dmon_p );
     monster &dmon = *dmon_p;
+    dmon.friendly = -1;
+
+    const int target_velocity = 800;
+    veh.cruise_velocity = target_velocity;
+    veh.velocity = target_velocity;
+    CHECK( veh.safe_velocity( here ) > 0 );
 
     for( int y = 0; y < SEEY * MAPSIZE; y++ ) {
         for( int x = 0; x < SEEX * MAPSIZE; x++ ) {
