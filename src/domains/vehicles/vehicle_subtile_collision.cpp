@@ -10,12 +10,18 @@
 #include <unordered_set>
 #include <utility>
 
+#include "domains/creatures/creature_tracker.h"
 #include "domains/map/map.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/mapdata.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_types.h"
+#include "domains/vehicles/vpart_position.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -255,66 +261,92 @@ int choose_other_vehicle_part( const vehicle &other, const int world_z,
            choose_nearest_part( other, fallback, 0, tripoint_rel_ms::zero, target_x, target_y );
 }
 
+bool obb_overlaps_circle( const ccb::domains::vehicles::subtile::obb_2d &box,
+                          const double cx, const double cy, const double radius )
+{
+    const double dx = cx - box.cx;
+    const double dy = cy - box.cy;
+    const double du = dx * box.ux + dy * box.uy;
+    const double dv = dx * box.vx + dy * box.vy;
+    const double ex = du - std::clamp( du, -box.hx, box.hx );
+    const double ey = dv - std::clamp( dv, -box.hy, box.hy );
+    return ex * ex + ey * ey <= radius * radius;
+}
+
+std::optional<double> layer_circle_radius( const map_data_common_t &data )
+{
+    if( data.coverage <= 0 || data.coverage >= 85 ||
+        data.connect_groups.any() || data.connect_to_groups.any() ||
+        data.has_flag( ter_furn_flag::TFLAG_WALL ) ||
+        data.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL ) ||
+        data.has_flag( ter_furn_flag::TFLAG_DOOR ) ||
+        data.has_flag( ter_furn_flag::TFLAG_WINDOW ) ) {
+        return std::nullopt;
+    }
+    return std::clamp( 0.5 * static_cast<double>( data.coverage ) / 100.0, 0.15, 0.45 );
+}
+
+bool obb_overlaps_map_tile( const vehicle &self, map *here, const int dp_z,
+                            const ccb::domains::vehicles::subtile::obb_2d &box,
+                            const tripoint_abs_ms &tile )
+{
+    if( !ccb::domains::vehicles::subtile::obb_overlaps_tile( box, tile ) ) {
+        return false;
+    }
+    if( here == nullptr || dp_z != 0 ) {
+        return true;
+    }
+    const tripoint_bub_ms pos = here->get_bub( tile );
+    if( !here->inbounds( pos ) ) {
+        return true;
+    }
+    const creature_tracker *creatures = here->world() != nullptr ? here->world()->creatures() : nullptr;
+    if( ( creatures != nullptr && creatures->creature_at( tile, true ) != nullptr ) ||
+        ccb::domains::maps::get_impassable_field_at( *here, pos ).has_value() ) {
+        return true;
+    }
+    if( const optional_vpart_position ovp = here->veh_at( pos ); ovp && &ovp->vehicle() != &self ) {
+        return true;
+    }
+    const ter_t &ter = here->ter( pos ).obj();
+    const bool ter_blocks =
+        ter.movecost == 0 ||
+        ( ter.movecost != 2 && ccb::domains::maps::is_bashable_ter( *here, pos, false ) &&
+          !ter.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) &&
+          !ter.has_flag( ter_furn_flag::TFLAG_TINY ) );
+    const furn_t *furn = here->has_furn( pos ) ? &here->furn( pos ).obj() : nullptr;
+    const bool furn_blocks =
+        furn != nullptr &&
+        ( furn->movecost < 0 ||
+          ( ccb::domains::maps::is_bashable_furn( *here, pos ) &&
+            !furn->has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) &&
+            !furn->has_flag( ter_furn_flag::TFLAG_TINY ) ) );
+    if( !ter_blocks && !furn_blocks ) {
+        return true;
+    }
+    double radius = 0.0;
+    if( ter_blocks ) {
+        const auto r = layer_circle_radius( ter );
+        if( !r ) {
+            return true;
+        }
+        radius = std::max( radius, *r );
+    }
+    if( furn_blocks ) {
+        const auto r = layer_circle_radius( *furn );
+        if( !r ) {
+            return true;
+        }
+        radius = std::max( radius, *r );
+    }
+    return obb_overlaps_circle( box, static_cast<double>( tile.x() ),
+                                static_cast<double>( tile.y() ), radius );
+}
+
 } // namespace
 
 namespace ccb::domains::vehicles::subtile
 {
-
-part_subtile_box local_part_box( const vehicle &veh, const vehicle_part &vp )
-{
-    const double inv_scale = 1.0 / std::max( 1, veh.grid_scale );
-    const point sz = veh.effective_sub_size( vp );
-    const double cx = static_cast<double>( vp.mount.x() ) * inv_scale;
-    const double cy = static_cast<double>( vp.mount.y() ) * inv_scale;
-    const double hx = veh.is_subtile() ? std::max( 0.0625, sz.x / 16.0 ) : 0.5;
-    const double hy = veh.is_subtile() ? std::max( 0.0625, sz.y / 16.0 ) : 0.5;
-    return part_subtile_box{ cx - hx, cx + hx, cy - hy, cy + hy };
-}
-
-obb_2d part_world_obb( const vehicle &veh, const map &/*here*/, const vehicle_part &vp,
-                       const tripoint_rel_ms &dp_veh )
-{
-    const double cos_a = units::cos( veh.pivot_rotation[1] );
-    const double sin_a = units::sin( veh.pivot_rotation[1] );
-    const point eff_sz = veh.effective_sub_size( vp );
-    return obb_2d{
-        static_cast<double>( veh.pos_abs().x() + dp_veh.x() ) + vp.world_offset[1].x,
-        static_cast<double>( veh.pos_abs().y() + dp_veh.y() ) + vp.world_offset[1].y,
-        cos_a, sin_a, -sin_a, cos_a,
-        std::max( 0.0625, static_cast<double>( eff_sz.x ) / 16.0 ),
-        std::max( 0.0625, static_cast<double>( eff_sz.y ) / 16.0 )
-    };
-}
-
-bool obbs_overlap( const obb_2d &a, const obb_2d &b )
-{
-    const double dx = b.cx - a.cx;
-    const double dy = b.cy - a.cy;
-    const std::array<std::pair<double, double>, 4> axes = { {
-            { a.ux, a.uy }, { a.vx, a.vy }, { b.ux, b.uy }, { b.vx, b.vy }
-        }
-    };
-    for( const auto &[ax, ay] : axes ) {
-        const double dist = std::abs( dx * ax + dy * ay );
-        const double ra = a.hx * std::abs( a.ux * ax + a.uy * ay ) +
-                          a.hy * std::abs( a.vx * ax + a.vy * ay );
-        const double rb = b.hx * std::abs( b.ux * ax + b.uy * ay ) +
-                          b.hy * std::abs( b.vx * ax + b.vy * ay );
-        if( dist > ra + rb ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool obb_overlaps_tile( const obb_2d &box, const tripoint_abs_ms &tile )
-{
-    const obb_2d tile_box {
-        static_cast<double>( tile.x() ), static_cast<double>( tile.y() ),
-        1.0, 0.0, 0.0, 1.0, 0.48, 0.48
-    };
-    return obbs_overlap( box, tile_box );
-}
 
 bool subtile_overlaps_vehicle( const vehicle &self, const vehicle &other,
                                const tripoint_rel_ms &dp_this, const map &here )
@@ -355,6 +387,8 @@ void collect_collision_probes( const vehicle &self, const tripoint_rel_ms &dp,
     for( const int p : rotor_parts ) {
         probes.push_back( { p, self.parts.at( p ).next_pos } );
     }
+    map *const here = ( self.world() != nullptr && self.world()->active_map_context() != nullptr )
+                      ? &self.world()->current_map() : nullptr;
     for( const deck_collision_data &deck : decks ) {
         const auto box = compute_deck_hull_obb( self, 1, dp, deck.mount_level );
         if( !box ) {
@@ -371,7 +405,7 @@ void collect_collision_probes( const vehicle &self, const tripoint_rel_ms &dp,
         for( int ty = ty_min; ty <= ty_max; ++ty ) {
             for( int tx = tx_min; tx <= tx_max; ++tx ) {
                 const tripoint_abs_ms tile( tx, ty, world_z );
-                if( !obb_overlaps_tile( *box, tile ) ) {
+                if( !obb_overlaps_map_tile( self, here, dp.z(), *box, tile ) ) {
                     continue;
                 }
                 const int rep = choose_nearest_part( self, cands, 1, dp, tx, ty );
