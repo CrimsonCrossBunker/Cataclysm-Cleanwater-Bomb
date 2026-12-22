@@ -112,7 +112,7 @@ jobs:
         name: translations
 
     - name: Setup msys2
-      uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+      uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
       with:
         msystem: mingw64
         install: >-
@@ -135,7 +135,7 @@ jobs:
         cmakeVersion: 3.31.6
 
     - name: Install vcpkg
-      uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11.6
+      uses: lukka/run-vcpkg@c44e6faf1a63061f4191a7cca2814d3873963165 # v11.7
       id: runvcpkg
       with:
         vcpkgDirectory: '${{ github.workspace }}/../b/vcpkg'
