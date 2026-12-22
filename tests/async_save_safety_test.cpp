@@ -15,7 +15,15 @@
 #include <thread>
 #include <vector>
 
-#if !defined(_WIN32)
+#if defined(__SANITIZE_THREAD__)
+    #define CATA_TEST_HAS_TSAN 1
+#elif defined(__has_feature)
+    #if __has_feature( thread_sanitizer )
+        #define CATA_TEST_HAS_TSAN 1
+    #endif
+#endif
+// Multi-threaded fork() followed by spawning an async writer thread is unsupported under TSan.
+#if !defined(CATA_TEST_HAS_TSAN) && !defined(_WIN32)
     #include <sys/wait.h>
     #include <unistd.h>
 #endif
@@ -341,7 +349,8 @@ TEST_CASE( "mapbuffer_trim_refuses_eviction_while_writer_has_error",
     CHECK( mb.submap_count() == 8 );
 }
 
-#if !defined(_WIN32)
+// Multi-threaded fork() followed by spawning an async writer thread is unsupported under TSan.
+#if !defined(CATA_TEST_HAS_TSAN) && !defined(_WIN32)
 TEST_CASE( "async_save_deterministic_sigkill_before_rename_preserves_zzip",
            "[save][async_save][save_integrity]" )
 {
@@ -725,19 +734,37 @@ TEST_CASE( "async_save_zzip_stack_concurrent_worker_and_reader_isolation",
 
     // Simultaneously exercise zzip_stack::load on another thread without explicit rw_ctx
     // to verify thread_local ZSTD context cache isolation under TSan.
+    bool reader_ok = true;
+    std::string reader_error;
     std::thread reader_thread( [&]() {
         std::shared_ptr<zzip_stack> st = zzip_stack::load( reader_dir );
-        REQUIRE( st != nullptr );
+        if( st == nullptr ) {
+            reader_ok = false;
+            reader_error = "zzip_stack::load returned nullptr";
+            return;
+        }
         for( int i = 0; i < 8; ++i ) {
-            const std::filesystem::path key = std::filesystem::u8path( "r" + std::to_string( i ) + ".mmr" );
-            REQUIRE( st->add_file( key, "R" + std::to_string( i ) ) );
+            const std::filesystem::path key =
+                std::filesystem::u8path( "r" + std::to_string( i ) + ".mmr" );
+            const std::string expected = "R" + std::to_string( i );
+            if( !st->add_file( key, expected ) ) {
+                reader_ok = false;
+                reader_error = "add_file failed for " + key.generic_u8string();
+                return;
+            }
             const std::vector<std::byte> got = st->get_file( key );
-            REQUIRE( std::string( reinterpret_cast<const char *>( got.data() ), got.size() ) ==
-                     "R" + std::to_string( i ) );
+            if( std::string( reinterpret_cast<const char *>( got.data() ),
+                             got.size() ) != expected ) {
+                reader_ok = false;
+                reader_error = "payload mismatch for " + key.generic_u8string();
+                return;
+            }
         }
     } );
     REQUIRE( writer->flush() );
     reader_thread.join();
+    INFO( reader_error );
+    REQUIRE( reader_ok );
 
     std::shared_ptr<zzip_stack> check_st = zzip_stack::load( stack_dir );
     REQUIRE( check_st != nullptr );

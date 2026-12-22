@@ -691,7 +691,8 @@ TEST_CASE( "valid_critical_loads_allow_saving", "[save_integrity][save]" )
     const cata_path path( cata_path::root_path::unknown,
                           directory / std::filesystem::u8path( "save.json" ) );
     const auto original = read_whole_file( ( master ? PATH_INFO::world_base_save_path() / SAVE_MASTER :
-                                           PATH_INFO::current_dimension_save_path( &g->runtime() ) / SAVE_DIMENSION_DATA ).get_unrelative_path() );
+                                           PATH_INFO::current_dimension_save_path( &g->runtime() ) /
+                                           SAVE_DIMENSION_DATA ).get_unrelative_path() );
     REQUIRE( original.has_value() );
     std::string contents = *original;
     if( legacy ) {
@@ -766,7 +767,8 @@ TEST_CASE( "critical_save_schema_rejects_missing_and_invalid_members", "[save_in
     const cata_path path( cata_path::root_path::unknown,
                           directory / std::filesystem::u8path( "save.json" ) );
     const cata_path source_path = kind == "master" ? PATH_INFO::world_base_save_path() / SAVE_MASTER :
-                                  kind == "dimension" ? PATH_INFO::current_dimension_save_path( &g->runtime() ) / SAVE_DIMENSION_DATA :
+                                  kind == "dimension" ? PATH_INFO::current_dimension_save_path( &g->runtime() ) /
+                                  SAVE_DIMENSION_DATA :
                                   PATH_INFO::player_base_save_path() + SAVE_EXTENSION;
     const auto original = read_whole_file( source_path.get_unrelative_path() );
     REQUIRE( original.has_value() );
@@ -850,7 +852,8 @@ TEST_CASE( "critical_saves_round_trip_and_reject_incomplete_reloads", "[save_int
     std::filesystem::create_directories(
         PATH_INFO::current_dimension_save_path( &g->runtime() ).get_unrelative_path() );
     const cata_path master = PATH_INFO::world_base_save_path() / SAVE_MASTER;
-    const cata_path dimension = PATH_INFO::current_dimension_save_path( &g->runtime() ) / SAVE_DIMENSION_DATA;
+    const cata_path dimension = PATH_INFO::current_dimension_save_path( &g->runtime() ) /
+                                SAVE_DIMENSION_DATA;
     const cata_path character = PATH_INFO::world_base_save_path() /
                                 ( save.base_path() + SAVE_EXTENSION );
     ccb::domains::character::set_save_id( get_avatar(), save.decoded_name() );
@@ -925,7 +928,8 @@ TEST_CASE( "critical_saves_round_trip_and_reject_incomplete_reloads", "[save_int
         const dimension_id &unrelated_dimension = dimension_world_abyss;
         REQUIRE( unrelated_dimension.is_valid() );
         select_dimension_for_load( unrelated_dimension );
-        const cata_path unrelated = PATH_INFO::current_dimension_save_path( &g->runtime() ) / SAVE_DIMENSION_DATA;
+        const cata_path unrelated = PATH_INFO::current_dimension_save_path( &g->runtime() ) /
+                                    SAVE_DIMENSION_DATA;
         std::filesystem::create_directories( unrelated.get_unrelative_path().parent_path() );
         write_to_file( unrelated, []( std::ostream & output ) {
             output << "{";
@@ -1003,7 +1007,10 @@ TEST_CASE( "critical_saves_round_trip_and_reject_incomplete_reloads", "[save_int
         CHECK( get_weather().weather_id == original_weather );
         CHECK( units::to_fahrenheit( get_weather().temperature ) == Approx( original_temperature ) );
         REQUIRE( g->save() );
-        CHECK( read_whole_file( master.get_unrelative_path() ) == original_master );
+        const auto resaved_master = read_whole_file( master.get_unrelative_path() );
+        REQUIRE( resaved_master.has_value() );
+        CHECK( replace_save_member( *resaved_master, "save_generation", std::nullopt ) ==
+               replace_save_member( *original_master, "save_generation", std::nullopt ) );
         std::ifstream input( dimension.get_unrelative_path(), std::ios::binary );
         CHECK_NOTHROW( g->unserialize_dimension_data( dimension, input ) );
         return;
