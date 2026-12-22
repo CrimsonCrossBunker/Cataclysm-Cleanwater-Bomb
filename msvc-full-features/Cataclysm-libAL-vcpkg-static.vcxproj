@@ -586,6 +586,7 @@
     <ClInclude Include="..\src\domains\map\map_items_ops.h" />
     <ClInclude Include="..\src\domains\map\map_iterator.h" />
     <ClInclude Include="..\src\domains\map\map_memory.h" />
+    <ClInclude Include="..\src\domains\map\map_memory_internal.h" />
     <ClInclude Include="..\src\domains\map\map_movement_query.h" />
     <ClInclude Include="..\src\domains\map\map_pathfinding_ops.h" />
     <ClInclude Include="..\src\domains\map\map_query_ops.h" />
@@ -600,6 +601,7 @@
     <ClInclude Include="..\src\domains\map\map_vision_ops.h" />
     <ClInclude Include="..\src\domains\map\map_world_ops.h" />
     <ClInclude Include="..\src\domains\map\mapbuffer.h" />
+    <ClInclude Include="..\src\domains\map\mapbuffer_internal.h" />
     <ClInclude Include="..\src\domains\map\mapdata.h" />
     <ClInclude Include="..\src\domains\map\mapdata_flags.h" />
     <ClInclude Include="..\src\domains\map\mapdata_info.h" />
@@ -662,6 +664,7 @@
     <ClInclude Include="..\src\domains\savegame\save_snapshot.h" />
     <ClInclude Include="..\src\domains\savegame\savegame.h" />
     <ClInclude Include="..\src\domains\savegame\savegame_internal.h" />
+    <ClInclude Include="..\src\domains\savegame\savegame_overmap_internal.h" />
     <ClInclude Include="..\src\domains\savegame\savegame_stream_internal.h" />
     <ClInclude Include="..\src\domains\systems\achievement.h" />
     <ClInclude Include="..\src\domains\systems\achievement_internal.h" />
@@ -1940,6 +1943,7 @@
     <ClCompile Include="..\src\domains\map\map_items_process.cpp" />
     <ClCompile Include="..\src\domains\map\map_items_query.cpp" />
     <ClCompile Include="..\src\domains\map\map_memory.cpp" />
+    <ClCompile Include="..\src\domains\map\map_memory_save.cpp" />
     <ClCompile Include="..\src\domains\map\map_misc.cpp" />
     <ClCompile Include="..\src\domains\map\map_movement_pass.cpp" />
     <ClCompile Include="..\src\domains\map\map_pathfinding_reach.cpp" />
@@ -1963,6 +1967,7 @@
     <ClCompile Include="..\src\domains\map\map_vision_los.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer_io.cpp" />
+    <ClCompile Include="..\src\domains\map\mapbuffer_quad_save.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata_common.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata_props.cpp" />
@@ -2073,12 +2078,15 @@
     <ClCompile Include="..\src\domains\savegame\savegame_migrations.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_mission_faction.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_npc.cpp" />
+    <ClCompile Include="..\src\domains\savegame\savegame_overmap_dynamic_sig.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_overmap_load.cpp" />
+    <ClCompile Include="..\src\domains\savegame\savegame_overmap_metadata_cache.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_overmap_omap.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_overmap_save.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_player_session.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_submap.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_submap_elevation.cpp" />
+    <ClCompile Include="..\src\domains\savegame\savegame_submap_tiles.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_vehicle.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_weather_room_heat.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_world.cpp" />
