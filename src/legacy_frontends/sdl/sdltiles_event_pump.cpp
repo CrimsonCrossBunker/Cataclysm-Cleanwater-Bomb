@@ -346,11 +346,12 @@ void dispatch_other_sdl_event( const SDL_Event &ev, const SDL_Event &ev_display,
 #if !defined(_WIN32)
     std::signal( SIGINT, SIG_DFL );
 #endif
-    Json::globally_report_unvisited_members( false );
-    input_replay::finish();
     if( g ) {
         ( void )ccb::domains::savegame::flush_async_saves( &g->runtime() );
     }
+    dev_bridge::stop();
+    Json::globally_report_unvisited_members( false );
+    input_replay::finish();
     g.reset();
     catacurses::endwin();
     exit( 0 );

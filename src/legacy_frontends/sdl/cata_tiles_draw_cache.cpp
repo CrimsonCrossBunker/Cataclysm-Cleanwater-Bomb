@@ -45,7 +45,7 @@ void cata_tiles::publish_viewport_geometry( const point &dest, const int width, 
     const cata_shader::variant_pass *const vp_chk = get_shared_variant_pass();
     vp.smooth_lighting_available = vp_chk != nullptr && vp_chk->available();
     vp.has_shadow_tile = tileset_ptr != nullptr &&
-                         find_tile_looks_like( "shadow", TILE_CATEGORY::NONE, "" ).has_value();
+                         tileset_ptr->find_tile_type( "shadow" ) != nullptr;
     vp.valid = width > 0 && height > 0 && tile_width > 0 && tile_height > 0;
     viewport_geom_.publish( vp );
 }
