@@ -207,7 +207,7 @@ struct CharacterBody {
     units::energy max_power_level_modifier;
     bionic_uid weapon_bionic_uid = 0;
     mutable bionic_uid next_bionic_uid = 0; // NOLINT(cata-serialize)
-    mutable std::map<const json_character_flag, bool> bio_flag_cache;
+    mutable std::unordered_map<json_character_flag, bool> bio_flag_cache;
     int arms_power_use = 0;
     int legs_power_use = 0;
     float arms_stam_mult = 1.0f;
@@ -221,7 +221,7 @@ struct CharacterBody {
     std::set<trait_id> mutations_to_remove;
     std::set<trait_id> mutations_to_add;
     std::map<mutation_category_id, int> mutation_category_level;
-    mutable std::map<const json_character_flag, bool> trait_flag_cache;
+    mutable std::unordered_map<json_character_flag, bool> trait_flag_cache;
     pimpl<enchant_cache> old_mutation_cache;
     pimpl<enchant_cache> new_mutation_cache;
 

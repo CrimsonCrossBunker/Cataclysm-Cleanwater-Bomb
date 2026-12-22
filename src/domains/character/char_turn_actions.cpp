@@ -268,8 +268,17 @@ bool Character::process_turn()
         }
     }
 
-    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
-        ccb::domains::character::mutation_reflex_trigger( *this, mut );
+    bool has_reflex_triggers = false;
+    for( const std::pair<const trait_id, trait_data> &entry : body_state_.cached_mutations ) {
+        if( entry.second.corrupted == 0 && !entry.first.obj().trigger_list.empty() ) {
+            has_reflex_triggers = true;
+            break;
+        }
+    }
+    if( has_reflex_triggers ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
+            ccb::domains::character::mutation_reflex_trigger( *this, mut );
+        }
     }
 
     //Creature::process_turn() cannot be used directly here because Character::speed has not yet been calculated
@@ -321,8 +330,7 @@ bool Character::process_turn()
     // SkillLevel::readBook (has no connection to the skill or the player),
     // player::read, player::practice, ...
     // Check for spontaneous discovery of martial art styles
-    for( auto &style : autolearn_martialart_types() ) {
-        const matype_id &ma( style );
+    for( const matype_id &ma : autolearn_martialart_types() ) {
 
         if( !progression_.martial_arts_data->has_martialart( ma ) &&
             ccb::domains::character::can_autolearn( *this, ma ) ) {

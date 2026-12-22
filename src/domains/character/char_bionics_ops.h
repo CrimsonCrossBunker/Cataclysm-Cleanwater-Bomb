@@ -33,6 +33,7 @@ void recalc_limb_energy_usage( Character &char_self );
 float bionic_armor_bonus( const Character &char_self, const bodypart_id &bp,
                           const damage_type_id &dt );
 bool has_bionic_with_flag( const Character &char_self, const json_character_flag &flag );
+bool any_body_part_type_has_flag( const json_character_flag &flag );
 bool has_bodypart_with_flag( const Character &char_self, const json_character_flag &flag );
 int count_bionic_with_flag( const Character &char_self, const json_character_flag &flag );
 int count_bodypart_with_flag( const Character &char_self, const json_character_flag &flag );

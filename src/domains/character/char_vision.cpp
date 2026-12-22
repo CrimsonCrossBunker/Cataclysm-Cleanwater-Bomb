@@ -16,6 +16,7 @@
 #include "domains/items/item_activation.h"
 #include "domains/items/item_consumption.h"
 #include "domains/character/player_control.h"
+#include "domains/npc/npc_perception_cache.h"
 
 #include <algorithm>
 #include <cmath>
@@ -175,7 +176,8 @@ int Character::unimpaired_range() const
     return std::min( body_state_.sight_max, MAX_VIEW_DISTANCE );
 }
 
-bool ccb::domains::character::overmap_los( const Character &char_self,  const tripoint_abs_omt &omt, int sight_points )
+bool ccb::domains::character::overmap_los( const Character &char_self,  const tripoint_abs_omt &omt,
+        int sight_points )
 {
     const tripoint_abs_omt ompos = char_self.pos_abs_omt();
     const point_rel_omt offset = omt.xy() - ompos.xy();
@@ -220,7 +222,8 @@ int ccb::domains::character::overmap_sight_range( const Character &char_self,  f
 
     // enchantment modifiers
     sight += char_self.enchantment_cache->get_value_add( enchant_vals::mod::OVERMAP_SIGHT );
-    float multiplier = 1 + char_self.enchantment_cache->get_value_multiply( enchant_vals::mod::OVERMAP_SIGHT );
+    float multiplier = 1 + char_self.enchantment_cache->get_value_multiply(
+                           enchant_vals::mod::OVERMAP_SIGHT );
 
     // If sight got changed due OVERMAP_SIGHT, process the rest of the modifiers, otherwise skip them
     if( sight > 0 ) {
@@ -235,7 +238,8 @@ int ccb::domains::character::overmap_sight_range( const Character &char_self,  f
     return std::max<int>( std::round( sight * multiplier ), 3 );
 }
 
-int ccb::domains::character::overmap_modified_sight_range( const Character &char_self,  float light_level )
+int ccb::domains::character::overmap_modified_sight_range( const Character &char_self,
+        float light_level )
 {
     int sight = ccb::domains::character::overmap_sight_range( char_self,  light_level );
 
@@ -246,14 +250,17 @@ int ccb::domains::character::overmap_modified_sight_range( const Character &char
     // When adding checks here, also call ccb::domains::game::update_overmap_seen at the place they first become true
     bool has_optic = char_self.cache_has_item_with( flag_ZOOM ) ||
                      char_self.has_flag( json_flag_ENHANCED_VISION ) ||
-                     ( char_self.is_mounted() && char_self.body_state().mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) );
+                     ( char_self.is_mounted() &&
+                       char_self.body_state().mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) );
     if( !has_optic && char_self.world() != nullptr &&
         char_self.world()->active_map_context() != nullptr ) {
         const map &here = char_self.active_map();
-        has_optic = here.veh_at( char_self.pos_bub() ).avail_part_with_feature( "ENHANCED_VISION" ).has_value();
+        has_optic = here.veh_at(
+                        char_self.pos_bub() ).avail_part_with_feature( "ENHANCED_VISION" ).has_value();
     }
 
-    const bool has_scoped_gun = char_self.cache_has_item_with( "is_gun", &item::is_gun, [&]( const item & gun ) {
+    const bool has_scoped_gun = char_self.cache_has_item_with( "is_gun",
+    &item::is_gun, [&]( const item & gun ) {
         for( const item *mod : ccb::domains::items::gunmods( gun ) ) {
             if( mod->has_flag( flag_ZOOM ) ) {
                 return true;
@@ -300,7 +307,8 @@ bool ccb::domains::character::sight_impaired( const Character &char_self )
              ( !char_self.has_trait( trait_PER_SLIME_OK ) ) ) ||
            ( char_self.underwater && !char_self.has_flag( json_flag_EYE_MEMBRANE ) &&
              !char_self.worn_with_flag( flag_SWIM_GOGGLES ) ) ||
-           ( ( char_self.has_flag( json_flag_MYOPIC ) || ( in_light && char_self.has_flag( json_flag_MYOPIC_IN_LIGHT ) ) ) &&
+           ( ( char_self.has_flag( json_flag_MYOPIC ) || ( in_light &&
+                   char_self.has_flag( json_flag_MYOPIC_IN_LIGHT ) ) ) &&
              !char_self.worn_with_flag( flag_FIX_NEARSIGHT ) &&
              !char_self.has_effect( effect_contacts ) &&
              !char_self.has_effect( effect_transition_contacts ) &&
@@ -326,62 +334,71 @@ void ccb::domains::character::recalc_sight_limits( Character &char_self )
 {
     char_self.body_state().sight_max = 9999;
     char_self.body_state().vision_mode_cache.reset();
+    const bool has_any_effects = char_self.has_any_effects();
+    const bool has_any_mutations = !char_self.body_state().cached_mutations.empty();
     const bool in_light = char_self.world() != nullptr &&
                           char_self.world()->active_map_context() != nullptr &&
                           char_self.active_map().ambient_light_at( char_self.pos_bub() ) > LIGHT_AMBIENT_LIT;
-    bool in_shell = char_self.has_active_mutation( trait_SHELL2 ) ||
-                    char_self.has_active_mutation( trait_SHELL3 );
+    bool in_shell = has_any_mutations &&
+                    ( char_self.has_active_mutation( trait_SHELL2 ) ||
+                      char_self.has_active_mutation( trait_SHELL3 ) );
 
     // Set sight_max.
     const bool controlled = char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
                             char_self.world()->controls()->controlled( char_self ) :
                             char_self.has_native_player_control();
-    if( char_self.is_blind() || ( char_self.in_sleep_state() &&
-                                  !char_self.has_flag( json_flag_SEESLEEP ) && controlled ) ||
-        char_self.has_effect( effect_narcosis ) ) {
+    if( char_self.is_blind() ||
+        ( controlled && char_self.in_sleep_state() && !char_self.has_flag( json_flag_SEESLEEP ) ) ||
+        ( has_any_effects && char_self.has_effect( effect_narcosis ) ) ) {
         char_self.body_state().sight_max = 0;
-    } else if( char_self.has_effect( effect_boomered ) && ( !char_self.has_trait( trait_PER_SLIME_OK ) ) ) {
+    } else if( has_any_effects && char_self.has_effect( effect_boomered ) &&
+               ( !has_any_mutations || !char_self.has_trait( trait_PER_SLIME_OK ) ) ) {
         char_self.body_state().sight_max = 1;
         char_self.body_state().vision_mode_cache.set( BOOMERED );
-    } else if( char_self.has_effect( effect_in_pit ) || char_self.has_effect( effect_no_sight ) ||
-               ( char_self.underwater && !char_self.has_flag( json_flag_EYE_MEMBRANE ) && !char_self.worn_with_flag( flag_SWIM_GOGGLES ) ) ) {
+    } else if( ( has_any_effects &&
+                 ( char_self.has_effect( effect_in_pit ) || char_self.has_effect( effect_no_sight ) ) ) ||
+               ( char_self.underwater && !char_self.has_flag( json_flag_EYE_MEMBRANE ) &&
+                 !char_self.worn_with_flag( flag_SWIM_GOGGLES ) ) ) {
         char_self.body_state().sight_max = 1;
     } else if( in_shell ) { // NOLINT(bugprone-branch-clone)
         // You can kinda see out a bit.
         char_self.body_state().sight_max = 2;
-    } else if( char_self.has_trait( trait_PER_SLIME ) ) {
+    } else if( has_any_mutations && char_self.has_trait( trait_PER_SLIME ) ) {
         char_self.body_state().sight_max = 8;
     } else if( ( ( char_self.has_flag( json_flag_MYOPIC ) || ( in_light &&
-            char_self.has_flag( json_flag_MYOPIC_IN_LIGHT ) ) ) &&
-                 !char_self.worn_with_flag( flag_FIX_NEARSIGHT ) && !char_self.has_effect( effect_contacts ) &&
-                 !char_self.has_effect( effect_transition_contacts ) ) ||
+                   char_self.has_flag( json_flag_MYOPIC_IN_LIGHT ) ) ) &&
+                 !char_self.worn_with_flag( flag_FIX_NEARSIGHT ) &&
+                 ( !has_any_effects ||
+                   ( !char_self.has_effect( effect_contacts ) &&
+                     !char_self.has_effect( effect_transition_contacts ) ) ) ) ||
                ( in_light && char_self.has_flag( json_flag_MYOPIC_IN_LIGHT_SUPERNATURAL ) ) ||
                char_self.has_flag( json_flag_MYOPIC_SUPERNATURAL )
              ) {
         char_self.body_state().sight_max = 12;
-    } else if( char_self.has_effect( effect_darkness ) ) {
+    } else if( has_any_effects && char_self.has_effect( effect_darkness ) ) {
         char_self.body_state().vision_mode_cache.set( DARKNESS );
         char_self.body_state().sight_max = 10;
     }
 
     // Debug-only NV, by vache's request
-    if( char_self.has_trait( trait_DEBUG_NIGHTVISION ) ) {
+    if( has_any_mutations && char_self.has_trait( trait_DEBUG_NIGHTVISION ) ) {
         char_self.body_state().vision_mode_cache.set( DEBUG_NIGHTVISION );
     }
     if( ccb::domains::character::has_nv_goggles( char_self ) ) {
         char_self.body_state().vision_mode_cache.set( NV_GOGGLES );
     }
-    if( char_self.has_active_mutation( trait_NIGHTVISION3 ) ||
-        ( char_self.is_mounted() && char_self.body_state().mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) ) ) {
+    if( ( has_any_mutations && char_self.has_active_mutation( trait_NIGHTVISION3 ) ) ||
+        ( char_self.is_mounted() &&
+          char_self.body_state().mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) ) ) {
         char_self.body_state().vision_mode_cache.set( NIGHTVISION_3 );
     }
-    if( char_self.has_active_mutation( trait_NIGHTVISION2 ) ) {
+    if( has_any_mutations && char_self.has_active_mutation( trait_NIGHTVISION2 ) ) {
         char_self.body_state().vision_mode_cache.set( NIGHTVISION_2 );
     }
-    if( char_self.has_active_mutation( trait_NIGHTVISION ) ) {
+    if( has_any_mutations && char_self.has_active_mutation( trait_NIGHTVISION ) ) {
         char_self.body_state().vision_mode_cache.set( NIGHTVISION_1 );
     }
-    if( char_self.has_trait( trait_BIRD_EYE ) ) {
+    if( has_any_mutations && char_self.has_trait( trait_BIRD_EYE ) ) {
         char_self.body_state().vision_mode_cache.set( BIRD_EYE );
     }
 
@@ -392,6 +409,10 @@ void ccb::domains::character::recalc_sight_limits( Character &char_self )
     } else if( char_self.has_flag( json_flag_CLAIRVOYANCE ) ) {
         char_self.body_state().vision_mode_cache.set( VISION_CLAIRVOYANCE );
     }
+    if( ccb::domains::npcs::NpcTurnPerceptionCache *const pc =
+            ccb::domains::npcs::get_active_npc_perception_cache( char_self.world() ) ) {
+        pc->invalidate_character( &char_self );
+    }
 }
 
 static float threshold_for_range( float range )
@@ -400,7 +421,8 @@ static float threshold_for_range( float range )
     return LIGHT_AMBIENT_MINIMAL / std::exp( range * LIGHT_TRANSPARENCY_OPEN_AIR ) - epsilon;
 }
 
-float ccb::domains::character::get_vision_threshold( const Character &char_self,  float light_level )
+float ccb::domains::character::get_vision_threshold( const Character &char_self,
+        float light_level )
 {
     if( char_self.body_state().vision_mode_cache[DEBUG_NIGHTVISION] ) {
         // Debug vision always works with absurdly little light.
@@ -410,7 +432,22 @@ float ccb::domains::character::get_vision_threshold( const Character &char_self,
     // As light_level goes from LIGHT_AMBIENT_MINIMAL to LIGHT_AMBIENT_LIT,
     // dimming goes from 1.0 to 2.0.
     const float dimming_from_light = 1.0f + ( ( light_level - LIGHT_AMBIENT_MINIMAL ) /
-        ( LIGHT_AMBIENT_LIT - LIGHT_AMBIENT_MINIMAL ) );
+                                     ( LIGHT_AMBIENT_LIT - LIGHT_AMBIENT_MINIMAL ) );
+
+    ccb::domains::npcs::NpcTurnPerceptionCache *const pc =
+        ccb::domains::npcs::get_active_npc_perception_cache( char_self.world() );
+    std::optional<float> *memo_slot = nullptr;
+    if( pc != nullptr ) {
+        if( &char_self == pc->player_ptr ) {
+            memo_slot = &pc->player_base_vision_threshold;
+        } else if( ccb::domains::npcs::NpcSnapshotEntry *const entry =
+                       pc->find_npc( char_self.as_npc() ) ) {
+            memo_slot = &entry->base_vision_threshold;
+        }
+        if( memo_slot != nullptr && memo_slot->has_value() ) {
+            return std::min( LIGHT_AMBIENT_LOW, **memo_slot * dimming_from_light );
+        }
+    }
 
     float range = char_self.get_per() / 3.0f;
     if( char_self.body_state().vision_mode_cache[NIGHTVISION_3] ) {
@@ -435,8 +472,11 @@ float ccb::domains::character::get_vision_threshold( const Character &char_self,
     // Clamp range to 1+, so that we can always see where we are
     range = std::max( 1.0f, range * char_self.get_limb_score( limb_score_night_vis ) );
 
-    return std::min( LIGHT_AMBIENT_LOW,
-                     threshold_for_range( range ) * dimming_from_light );
+    const float base_threshold = threshold_for_range( range );
+    if( memo_slot != nullptr ) {
+        *memo_slot = base_threshold;
+    }
+    return std::min( LIGHT_AMBIENT_LOW, base_threshold * dimming_from_light );
 }
 
 
@@ -463,7 +503,8 @@ float Character::fine_detail_vision_mod( const tripoint_bub_ms &p, bool ignore_l
     // Scale linearly as light level approaches LIGHT_AMBIENT_LIT.
     // If we're actually a source of light, assume we can direct it where we need it.
     // Therefore give a hefty bonus relative to ambient light.
-    float own_light = std::max( 1.0f, LIGHT_AMBIENT_LIT - ccb::domains::character::active_light( *this ) - 2.0f );
+    float own_light = std::max( 1.0f,
+                                LIGHT_AMBIENT_LIT - ccb::domains::character::active_light( *this ) - 2.0f );
 
     // Same calculation as above, but with a result 3 lower.
     float ambient_light = 1.0f;
@@ -513,7 +554,8 @@ int ccb::domains::character::visibility( const Character &char_self,  bool, int 
     // TODO:
     // if ( dark_clothing() && light check ...
     // or add STEALTH_MODIFIER enchantment to dark clothes
-    int stealth_modifier = char_self.enchantment_cache->modify_value( enchant_vals::mod::STEALTH_MODIFIER, 1 );
+    int stealth_modifier = char_self.enchantment_cache->modify_value(
+                               enchant_vals::mod::STEALTH_MODIFIER, 1 );
     return clamp( 100 - stealth_modifier, 40, 160 );
 }
 
@@ -528,7 +570,8 @@ float ccb::domains::character::active_light( const Character &char_self )
     float lumination = 0.0f;
 
     int maxlum = 0;
-    const map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+    const map *const here = ( char_self.world() != nullptr &&
+                              char_self.world()->active_map_context() != nullptr )
                             ? &char_self.world()->current_map()
                             : nullptr;
     ccb::domains::character::cache_visit_items_with( char_self,  "is_emissive", &item::is_emissive,
@@ -547,7 +590,8 @@ float ccb::domains::character::active_light( const Character &char_self )
     for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
         float curr_lum = 0.0f;
         for( const std::pair<const bodypart_str_id, float> &elem : mut->lumination ) {
-            const float lum_coverage = char_self.inventory_state().worn.coverage_with_flags_exclude( elem.first.id(),
+            const float lum_coverage = char_self.inventory_state().worn.coverage_with_flags_exclude(
+                                           elem.first.id(),
             { flag_ALLOWS_NATURAL_ATTACKS, flag_SEMITANGIBLE, flag_PERSONAL } ) / 100.0f;
             curr_lum += elem.second * ( 1 - lum_coverage );
         }
@@ -557,15 +601,18 @@ float ccb::domains::character::active_light( const Character &char_self )
     lumination = std::max( lumination, mut_lum );
 
     lumination = std::max( lumination,
-                           static_cast<float>( char_self.enchantment_cache->modify_value( enchant_vals::mod::LUMINATION, 0 ) ) );
+                           static_cast<float>( char_self.enchantment_cache->modify_value( enchant_vals::mod::LUMINATION,
+                                   0 ) ) );
 
-    if( lumination < 5 && ( char_self.has_effect( effect_glowing ) || char_self.has_effect( effect_glowy_led ) ) ) {
+    if( lumination < 5 && ( char_self.has_effect( effect_glowing ) ||
+                            char_self.has_effect( effect_glowy_led ) ) ) {
         lumination = 5;
     }
     return lumination;
 }
 
-bool ccb::domains::character::sees_with_specials( const Character &char_self,  const Creature &critter )
+bool ccb::domains::character::sees_with_specials( const Character &char_self,
+        const Creature &critter )
 {
     const const_dialogue d( get_const_talker_for( char_self ), get_const_talker_for( critter ) );
     const enchant_cache::special_vision foo = char_self.enchantment_cache->get_vision( d );
@@ -585,7 +632,8 @@ bool Character::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
                    here.pl_sees( t, std::min( body_state_.sight_max, wanted_range ) ) :
                    Creature::sees( here, t, is_avatar, range_mod );
     // Clairvoyance is now pretty cheap, so we can check it early
-    if( wanted_range < MAX_CLAIRVOYANCE && wanted_range < ccb::domains::character::clairvoyance( *this ) ) {
+    if( wanted_range < MAX_CLAIRVOYANCE &&
+        wanted_range < ccb::domains::character::clairvoyance( *this ) ) {
         return true;
     }
 
@@ -595,9 +643,11 @@ bool Character::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
 bool Character::sees( const map &here, const Creature &critter ) const
 {
     // This handles only the player/npc specific stuff (monsters don't have traits or bionics).
-    const int dist = rl_dist( ccb::domains::maps::observer_position( here,  *this ), critter.pos_bub( here ) );
-    if( std::abs( ccb::domains::maps::observer_position( here,  *this ).z() - critter.posz() ) > ccb::domains::maps::observer_z_range( here, 
-            *this ) ) {
+    const int dist = rl_dist( ccb::domains::maps::observer_position( here,  *this ),
+                              critter.pos_bub( here ) );
+    if( std::abs( ccb::domains::maps::observer_position( here,
+                  *this ).z() - critter.posz() ) > ccb::domains::maps::observer_z_range( here,
+                          *this ) ) {
         return false;
     }
     if( dist < MAX_CLAIRVOYANCE && dist < ccb::domains::character::clairvoyance( *this ) ) {

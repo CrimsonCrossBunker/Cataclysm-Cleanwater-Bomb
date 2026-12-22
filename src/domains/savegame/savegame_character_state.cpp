@@ -728,6 +728,7 @@ void Character::load_player_state( const JsonObject &snapshot )
             }
         }
         values = std::move( restored_values );
+        bump_values_revision();
         load_player_queues_and_inventory( *this, data );
 
         ccb::domains::character::invalidate_pseudo_items( *this );

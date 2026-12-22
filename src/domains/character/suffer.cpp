@@ -513,13 +513,49 @@ void suffer::from_artifact_resonance( Character &you, int amt )
     }
 }
 
+static void process_suffer_mutations( Character &char_self )
+{
+    const auto &mutations = char_self.body_state().cached_mutations;
+    if( mutations.empty() ) {
+        return;
+    }
+    const bool water_weak =
+        calendar::once_every( char_self.world(), 1_seconds ) &&
+        char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER, 0 ) != 0;
+    bool needs_loop = water_weak;
+    if( !needs_loop ) {
+        for( const std::pair<const trait_id, Character::trait_data> &entry : mutations ) {
+            if( entry.second.corrupted != 0 ) {
+                continue;
+            }
+            const mutation_branch &mut_obj = entry.first.obj();
+            if( entry.second.powered || ( !mut_obj.activated && mut_obj.platform_on_process ) ) {
+                needs_loop = true;
+                break;
+            }
+        }
+    }
+    if( !needs_loop ) {
+        return;
+    }
+    for( const trait_id &mut_id : ccb::domains::character::get_functioning_mutations( char_self ) ) {
+        if( water_weak ) {
+            suffer::water_damage( char_self );
+        }
+        if( char_self.has_active_mutation( mut_id ) ||
+            ( !mut_id->activated && mut_id->platform_on_process ) ) {
+            suffer::mutation_power( char_self, mut_id );
+        }
+    }
+}
+
 bool ccb::domains::character::suffer( Character &char_self )
 {
     const int current_stim = char_self.get_stim();
 
-    for( const bodypart_id &bp : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
-        if( char_self.is_limb_broken( bp ) ) {
-            char_self.add_effect( effect_disabled, 1_turns, bp, true );
+    for( const auto &[bp_id, part] : char_self.get_body() ) {
+        if( bp_id.obj().main_part == bp_id && part.get_hp_cur() == 0 ) {
+            char_self.add_effect( effect_disabled, 1_turns, bodypart_id( bp_id ), true );
         }
     }
 
@@ -551,17 +587,7 @@ bool ccb::domains::character::suffer( Character &char_self )
         }
     }
 
-    for( const trait_id &mut_id : ccb::domains::character::get_functioning_mutations( char_self ) ) {
-        if( calendar::once_every( char_self.world(), 1_seconds ) &&
-            char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER,
-                    0 ) != 0 ) {
-            suffer::water_damage( char_self );
-        }
-        if( char_self.has_active_mutation( mut_id ) ||
-            ( !mut_id->activated && mut_id->platform_on_process ) ) {
-            suffer::mutation_power( char_self, mut_id );
-        }
-    }
+    process_suffer_mutations( char_self );
 
     if( char_self.has_flag( json_flag_GRAB ) ) {
         suffer::while_grabbed( char_self );

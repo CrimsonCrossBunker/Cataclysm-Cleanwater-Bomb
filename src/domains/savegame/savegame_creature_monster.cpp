@@ -574,6 +574,7 @@ void Creature::load( const JsonObject &jsin )
     }
 
     ccb::domains::game::legacy_migrate_npctalk_var_prefix( values );
+    bump_values_revision();
 
     jsin.read( "damage_over_time_map", damage_over_time_map );
 

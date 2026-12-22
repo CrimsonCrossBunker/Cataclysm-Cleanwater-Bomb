@@ -14,6 +14,7 @@
 #include "domains/items/visitable.h"
 
 #include "domains/character/character_action_guard.h"
+#include "domains/npc/npc_perception_cache.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_activation.h"
 #include "domains/items/item_consumption.h"
@@ -135,6 +136,10 @@ void Character::on_effect_int_change( const efftype_id &eid, int intensity,
         on_stat_change( "perceived_pain", get_perceived_pain() );
     }
     ccb::domains::character::notify_conditions_changed( *this );
+    if( ccb::domains::npcs::NpcTurnPerceptionCache *const pc =
+            ccb::domains::npcs::get_active_npc_perception_cache( world() ) ) {
+        pc->invalidate_character( this );
+    }
 }
 
 
@@ -403,9 +408,9 @@ void clear_immune_character_effects( Character &who, map *here )
         who.remove_effect( effect_paincysts );
         who.add_msg_if_player( m_good, _( "Something writhes inside of you as it dies." ) );
     }
-    if( who.has_flag( json_flag_ACIDBLOOD ) &&
-        ( who.has_effect( effect_dermatik ) || who.has_effect( effect_bloodworms ) ||
-          who.has_effect( effect_blood_spiders ) || who.has_effect( effect_brainworms ) ) ) {
+    if( ( who.has_effect( effect_dermatik ) || who.has_effect( effect_bloodworms ) ||
+          who.has_effect( effect_blood_spiders ) || who.has_effect( effect_brainworms ) ) &&
+        who.has_flag( json_flag_ACIDBLOOD ) ) {
         who.remove_effect( effect_dermatik );
         who.remove_effect( effect_bloodworms );
         who.remove_effect( effect_blood_spiders );
@@ -415,9 +420,9 @@ void clear_immune_character_effects( Character &who, map *here )
         who.remove_effect( effect_tapeworm );
         who.add_msg_if_player( m_good, _( "Your bowels gurgle as something inside them dies." ) );
     }
-    if( who.has_flag( json_flag_INFECTION_IMMUNE ) &&
-        ( who.has_effect( effect_bite ) || who.has_effect( effect_infected ) ||
-          who.has_effect( effect_recover ) ) ) {
+    if( ( who.has_effect( effect_bite ) || who.has_effect( effect_infected ) ||
+          who.has_effect( effect_recover ) ) &&
+        who.has_flag( json_flag_INFECTION_IMMUNE ) ) {
         who.remove_effect( effect_bite );
         who.remove_effect( effect_infected );
         who.remove_effect( effect_recover );
@@ -523,7 +528,9 @@ bool Character::process_effects()
     map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                       &active_map() : nullptr;
 
-    clear_immune_character_effects( *this, here );
+    if( !effects->empty() ) {
+        clear_immune_character_effects( *this, here );
+    }
 
     // Clear hardcoded bonuses from last turn; recalculated in process_one_effect
     ccb::domains::character::clear_hardcoded_effect_stat_modifiers( *this );
@@ -612,7 +619,7 @@ bool Character::process_effects()
         if( !has_effect( effect_narcosis ) ) {
             complain_if_autonomous( "cramped_vehicle", 30_minutes, "<cramped_vehicle>", false );
         }
-    } else {
+    } else if( !effects->empty() ) {
         remove_effect( effect_cramped_space );
     }
 

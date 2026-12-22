@@ -105,7 +105,8 @@ std::string ccb::domains::character::weapname( const Character &char_self,  bool
     return name;
 }
 
-std::string ccb::domains::character::weapname_simple( const Character &char_self,  bool color_faults )
+std::string ccb::domains::character::weapname_simple( const Character &char_self,
+        bool color_faults )
 {
     //To make wield state consistent, gun_nam; when calling tname, is disabling 'with_collapsed' flag
     if( char_self.inventory_state().weapon.is_gun() ) {
@@ -113,7 +114,8 @@ std::string ccb::domains::character::weapname_simple( const Character &char_self
         const bool no_mode = !current_mode.target;
         tname::segment_bitset segs( tname::default_tname );
         segs.reset( tname::segments::TAGS );
-        std::string gun_name = no_mode ? char_self.inventory_state().weapon.display_name( 1, color_faults ) :
+        std::string gun_name = no_mode ? char_self.inventory_state().weapon.display_name( 1,
+                               color_faults ) :
                                current_mode->tname( 1, segs, color_faults );
         return gun_name;
 
@@ -130,7 +132,7 @@ std::string ccb::domains::character::weapname_mode( const Character &char_self )
         gun_mode current_mode = ccb::domains::items::gun_current_mode( char_self.inventory_state().weapon );
         const bool no_mode = !current_mode.target;
         std::string gunmode;
-        if( !no_mode && ccb::domains::items::gun_all_modes( *(current_mode) ).size() > 1 ) {
+        if( !no_mode && ccb::domains::items::gun_all_modes( *( current_mode ) ).size() > 1 ) {
             gunmode = current_mode.tname();
         }
         return gunmode;
@@ -286,7 +288,8 @@ void ccb::domains::character::toggle_hauling( Character &char_self )
     if( char_self.inventory_state().hauling ) {
         ccb::domains::character::stop_hauling( char_self );
     } else {
-        std::vector<item_location> items = ccb::domains::maps::get_haulable_items( here,  char_self.pos_bub() );
+        std::vector<item_location> items = ccb::domains::maps::get_haulable_items( here,
+                                           char_self.pos_bub() );
         if( items.empty() ) {
             char_self.add_msg_if_player( m_info, _( "There are no items to haul here." ) );
             return;
@@ -296,7 +299,8 @@ void ccb::domains::character::toggle_hauling( Character &char_self )
     }
 }
 
-void ccb::domains::character::start_hauling( Character &char_self,  const std::vector<item_location> &items_to_haul = {} )
+void ccb::domains::character::start_hauling( Character &char_self,
+        const std::vector<item_location> &items_to_haul = {} )
 {
     map &here = char_self.active_map();
 
@@ -306,14 +310,16 @@ void ccb::domains::character::start_hauling( Character &char_self,  const std::v
     } else if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ) {
         char_self.add_msg_if_player( m_info, _( "You cannot haul while in deep water." ) );
         return;
-    } else if( !here.can_put_items( char_self.pos_bub() ) || ccb::domains::maps::impassable_field_at( here,  char_self.pos_bub() ) ) {
+    } else if( !here.can_put_items( char_self.pos_bub() ) ||
+               ccb::domains::maps::impassable_field_at( here,  char_self.pos_bub() ) ) {
         char_self.add_msg_if_player( m_info, _( "You cannot haul items here." ) );
         return;
     }
 
     char_self.add_msg_if_player( _( "You start hauling items along the ground." ) );
     if( char_self.is_armed() ) {
-        char_self.add_msg_if_player( m_warning, _( "Your hands are not free, which makes hauling slower." ) );
+        char_self.add_msg_if_player( m_warning,
+                                     _( "Your hands are not free, which makes hauling slower." ) );
     }
 
     char_self.inventory_state().hauling = true;
@@ -359,10 +365,12 @@ bool ccb::domains::character::is_autohauling( const Character &char_self )
     return char_self.inventory_state().autohaul;
 }
 
-bool ccb::domains::character::trim_haul_list( Character &char_self,  const std::vector<item_location> &valid_items )
+bool ccb::domains::character::trim_haul_list( Character &char_self,
+        const std::vector<item_location> &valid_items )
 {
     size_t qty_before = char_self.inventory_state().haul_list.size();
-    char_self.inventory_state().haul_list.erase( std::remove_if( char_self.inventory_state().haul_list.begin(),
+    char_self.inventory_state().haul_list.erase( std::remove_if(
+                char_self.inventory_state().haul_list.begin(),
     char_self.inventory_state().haul_list.end(), [&valid_items]( const item_location & it ) {
         return std::count( valid_items.begin(), valid_items.end(), it ) == 0;
     } ), char_self.inventory_state().haul_list.end() );
@@ -371,7 +379,8 @@ bool ccb::domains::character::trim_haul_list( Character &char_self,  const std::
     // Several charge stacks can merge when dropped on the same tile.  Their
     // returned locations then all refer to one item, which must only be moved once.
     std::unordered_set<const item *> seen;
-    char_self.inventory_state().haul_list.erase( std::remove_if( char_self.inventory_state().haul_list.begin(),
+    char_self.inventory_state().haul_list.erase( std::remove_if(
+                char_self.inventory_state().haul_list.begin(),
     char_self.inventory_state().haul_list.end(), [&seen]( const item_location & it ) {
         return !seen.insert( it.get_item() ).second;
     } ), char_self.inventory_state().haul_list.end() );
@@ -381,6 +390,9 @@ bool ccb::domains::character::trim_haul_list( Character &char_self,  const std::
 
 void ccb::domains::character::migrate_items_to_storage( Character &char_self,  bool disintegrate )
 {
+    if( char_self.inventory_state().inv->size() == 0 ) {
+        return;
+    }
     char_self.inventory_state().inv->visit_items( [&]( const item * it, item * ) {
         if( disintegrate ) {
             if( char_self.try_add( *it, /*avoid=*/nullptr, it ) == item_location::nowhere ) {
@@ -392,7 +404,7 @@ void ccb::domains::character::migrate_items_to_storage( Character &char_self,  b
             }
         } else {
             item_location added = char_self.i_add( *it, true, /*avoid=*/nullptr,
-                                         it, /*allow_drop=*/false, /*allow_wield=*/!char_self.has_wield_conflicts( *it ) );
+                                                   it, /*allow_drop=*/false, /*allow_wield=*/!char_self.has_wield_conflicts( *it ) );
             if( added == item_location::nowhere ) {
                 put_into_vehicle_or_drop( char_self, item_drop_reason::tumbling, { *it } );
             }
@@ -427,9 +439,10 @@ std::string ccb::domains::character::is_snuggling( const Character &char_self )
     for( auto candidate = begin; candidate != end; ++candidate ) {
         if( !candidate->is_armor() ) {
             continue;
-        } else if( candidate->volume() > 250_ml && ccb::domains::items::get_warmth( *(candidate) ) > 0 &&
-                   ( ccb::domains::items::covers( *(candidate),  body_part_torso ) || ccb::domains::items::covers( *(candidate),  body_part_leg_l ) ||
-                     ccb::domains::items::covers( *(candidate),  body_part_leg_r ) ) ) {
+        } else if( candidate->volume() > 250_ml && ccb::domains::items::get_warmth( *( candidate ) ) > 0 &&
+                   ( ccb::domains::items::covers( *( candidate ),  body_part_torso ) ||
+                     ccb::domains::items::covers( *( candidate ),  body_part_leg_l ) ||
+                     ccb::domains::items::covers( *( candidate ),  body_part_leg_r ) ) ) {
             floor_armor = &*candidate;
             ticker++;
         }
@@ -465,8 +478,9 @@ bool ccb::domains::character::can_use_collar( const Character &char_self )
     return ccb::domains::character::encumb( char_self,  body_part_mouth ) < 10;
 }
 
-bool ccb::domains::character::add_or_drop_with_msg( Character &char_self,  item &it, const bool /*unloading*/, const item *avoid,
-                                      const item *original_inventory_item )
+bool ccb::domains::character::add_or_drop_with_msg( Character &char_self,  item &it,
+        const bool /*unloading*/, const item *avoid,
+        const item *original_inventory_item )
 {
     if( it.made_of( phase_id::LIQUID ) ) {
         liquid_handler::consume_liquid( char_self, it, 1, avoid );
@@ -486,13 +500,14 @@ bool ccb::domains::character::add_or_drop_with_msg( Character &char_self,  item 
                 break;
             }
         }
-        const std::vector<item *> wielded_mags = ccb::domains::items::magazines_current( char_self.inventory_state().weapon );
+        const std::vector<item *> wielded_mags = ccb::domains::items::magazines_current(
+                    char_self.inventory_state().weapon );
         const bool wielded_mag_collision = std::find( wielded_mags.begin(), wielded_mags.end(),
-            &it ) != wielded_mags.end();
+                                           &it ) != wielded_mags.end();
         const bool allow_wield = !wielded_has_it && !wielded_mag_collision;
         const int prev_charges = it.charges;
         item_location ni = char_self.i_add( it, true, avoid,
-                                  original_inventory_item, /*allow_drop=*/false, /*allow_wield=*/allow_wield );
+                                            original_inventory_item, /*allow_drop=*/false, /*allow_wield=*/allow_wield );
         if( ni == item_location::nowhere ) {
             // failed to add
             put_into_vehicle_or_drop( char_self, item_drop_reason::tumbling, { it } );
@@ -511,8 +526,9 @@ bool ccb::domains::character::add_or_drop_with_msg( Character &char_self,  item 
     return true;
 }
 
-bool ccb::domains::character::unload( Character &char_self,  item_location &loc, bool bypass_activity,
-                        const item_location &new_container )
+bool ccb::domains::character::unload( Character &char_self,  item_location &loc,
+                                      bool bypass_activity,
+                                      const item_location &new_container )
 {
     const auto selection = query_unload_selection( loc, bypass_activity );
     return selection && start_item_unload( char_self, loc, *selection, bypass_activity, new_container );
@@ -523,7 +539,8 @@ void ccb::domains::character::invalidate_pseudo_items( Character &char_self )
     char_self.inventory_state().pseudo_items_valid = false;
 }
 
-void ccb::domains::character::on_worn_item_transform( Character &char_self,  const item &old_it, const item &new_it )
+void ccb::domains::character::on_worn_item_transform( Character &char_self,  const item &old_it,
+        const item &new_it )
 {
     char_self.mind().morale->on_worn_item_transform( char_self, old_it, new_it );
 }
@@ -534,14 +551,18 @@ void ccb::domains::character::leak_items( Character &char_self )
 
     std::vector<item_location> removed_items;
     if( char_self.inventory_state().weapon.is_container() ) {
-        if( ccb::domains::items::leak( char_self.inventory_state().weapon,  here, (&char_self), char_self.pos_bub() ) ) {
-            ccb::domains::items::spill_contents( char_self.inventory_state().weapon, &here, char_self.pos_bub( here ) );
+        if( ccb::domains::items::leak( char_self.inventory_state().weapon,  here, ( &char_self ),
+                                       char_self.pos_bub() ) ) {
+            ccb::domains::items::spill_contents( char_self.inventory_state().weapon, &here,
+                                                 char_self.pos_bub( here ) );
         }
     } else if( char_self.inventory_state().weapon.made_of( phase_id::LIQUID ) ) {
-        if( ccb::domains::items::leak( char_self.inventory_state().weapon,  here, (&char_self), char_self.pos_bub() ) ) {
+        if( ccb::domains::items::leak( char_self.inventory_state().weapon,  here, ( &char_self ),
+                                       char_self.pos_bub() ) ) {
             here.add_item_or_charges( char_self.pos_bub(), char_self.inventory_state().weapon );
             removed_items.emplace_back( char_self, &char_self.inventory_state().weapon );
-            char_self.add_msg_if_player( m_warning, _( "%s spilled from your hand." ), char_self.inventory_state().weapon.tname() );
+            char_self.add_msg_if_player( m_warning, _( "%s spilled from your hand." ),
+                                         char_self.inventory_state().weapon.tname() );
         }
     }
 
@@ -549,8 +570,8 @@ void ccb::domains::character::leak_items( Character &char_self )
         if( !it || ( !it->is_container() && !it->made_of( phase_id::LIQUID ) ) ) {
             continue;
         }
-        if( ccb::domains::items::leak( *(it),  here, (&char_self), char_self.pos_bub() ) ) {
-            ccb::domains::items::spill_contents( *(it), &here, char_self.pos_bub( here ) );
+        if( ccb::domains::items::leak( *( it ),  here, ( &char_self ), char_self.pos_bub() ) ) {
+            ccb::domains::items::spill_contents( *( it ), &here, char_self.pos_bub( here ) );
             removed_items.push_back( it );
         }
     }
@@ -561,8 +582,10 @@ void ccb::domains::character::leak_items( Character &char_self )
 
 void ccb::domains::character::process_items( Character &char_self,  map *here )
 {
-    if( ccb::domains::items::process( char_self.inventory_state().weapon,  *here, (&char_self), char_self.pos_bub( *here ) ) ) {
-        ccb::domains::items::spill_contents( char_self.inventory_state().weapon,  here,  char_self.pos_bub( *here ) );
+    if( ccb::domains::items::process( char_self.inventory_state().weapon,  *here, ( &char_self ),
+                                      char_self.pos_bub( *here ) ) ) {
+        ccb::domains::items::spill_contents( char_self.inventory_state().weapon,  here,
+                                             char_self.pos_bub( *here ) );
         char_self.remove_weapon();
     }
 
@@ -571,8 +594,8 @@ void ccb::domains::character::process_items( Character &char_self,  map *here )
         if( !it ) {
             continue;
         }
-        if( ccb::domains::items::process( *(it),  *here, (&char_self), char_self.pos_bub( *here ) ) ) {
-            ccb::domains::items::spill_contents( *(it),  here, char_self.pos_bub( *here ) );
+        if( ccb::domains::items::process( *( it ),  *here, ( &char_self ), char_self.pos_bub( *here ) ) ) {
+            ccb::domains::items::spill_contents( *( it ),  here, char_self.pos_bub( *here ) );
             removed_items.push_back( it );
         }
     }
@@ -581,7 +604,8 @@ void ccb::domains::character::process_items( Character &char_self,  map *here )
     }
 
     // Active item processing done, now we're recharging.
-    if( char_self.inventory_state().worn.check_item_encumbrance_flag( ccb::domains::character::get_check_encumbrance( char_self ) ) ) {
+    if( char_self.inventory_state().worn.check_item_encumbrance_flag(
+            ccb::domains::character::get_check_encumbrance( char_self ) ) ) {
         char_self.calc_encumbrance();
         ccb::domains::character::set_check_encumbrance( char_self,  false );
     }
@@ -590,21 +614,25 @@ void ccb::domains::character::process_items( Character &char_self,  map *here )
     // The tool is not really useful if its charges are below charges_to_use
     const ccb::sim::WorldRuntime *const wr =
         here != nullptr ? here->world() : char_self.world();
-    std::vector<item_location> inv_use_ups = ccb::domains::character::cache_get_items_with( char_self,  flag_USE_UPS, [&here, wr](
+    std::vector<item_location> inv_use_ups = ccb::domains::character::cache_get_items_with( char_self,
+            flag_USE_UPS, [&here, wr](
     item_location & it ) {
         return ( ccb::domains::items::ammo_capacity( *it, ammo_battery, false, wr ) >
                  ccb::domains::items::ammo_remaining_linked( *it, *here, nullptr ) ||
-                 ( it->type->battery && it->type->battery->max_capacity > ccb::domains::items::energy_remaining( *(it),  nullptr ) ) );
+                 ( it->type->battery &&
+                   it->type->battery->max_capacity > ccb::domains::items::energy_remaining( *( it ),  nullptr ) ) );
     } );
     if( !inv_use_ups.empty() ) {
         const units::energy available_charges = ccb::domains::character::available_ups( char_self );
         units::energy ups_used = 0_kJ;
         for( item_location &it : inv_use_ups ) {
             // For powered armor, an armor-powering bionic should always be preferred over UPS usage.
-            if( ccb::domains::items::is_power_armor( *(it) ) && ccb::domains::character::can_interface_armor( char_self ) && ccb::domains::character::has_power( char_self ) ) {
+            if( ccb::domains::items::is_power_armor( *( it ) ) &&
+                ccb::domains::character::can_interface_armor( char_self ) &&
+                ccb::domains::character::has_power( char_self ) ) {
                 // Bionic power costs are handled elsewhere
                 continue;
-            } else if( it->active && !ccb::domains::items::ammo_sufficient( *(it),  (&char_self) ) ) {
+            } else if( it->active && !ccb::domains::items::ammo_sufficient( *( it ), ( &char_self ) ) ) {
                 it->deactivate();
                 char_self.add_msg_if_player( _( "Your %s shut down due to lack of power." ), it->tname() );
             } else if( available_charges - ups_used >= 1_kJ &&
@@ -612,7 +640,8 @@ void ccb::domains::character::process_items( Character &char_self,  map *here )
                        ccb::domains::items::ammo_capacity( *it, ammo_battery, false, wr ) ) {
                 // Charge the battery in the UPS modded tool
                 ups_used += 1_kJ;
-                it->ammo_set( itype_battery, ccb::domains::items::ammo_remaining_linked( *(it),  *here, nullptr ) + 1 );
+                it->ammo_set( itype_battery, ccb::domains::items::ammo_remaining_linked( *( it ),  *here,
+                              nullptr ) + 1 );
             }
         }
         if( ups_used > 0_kJ ) {
@@ -640,10 +669,11 @@ void ccb::domains::character::search_surroundings( Character &char_self )
             continue;
         }
         // Note that echolocation and SONAR also do this separately in echo_pulse()
-        if( ccb::domains::character::has_active_bionic( char_self,  bio_ground_sonar ) && !ccb::domains::character::knows_trap( char_self,  tp ) && tr.detected_by_ground_sonar() ) {
+        if( ccb::domains::character::has_active_bionic( char_self,  bio_ground_sonar ) &&
+            !ccb::domains::character::knows_trap( char_self,  tp ) && tr.detected_by_ground_sonar() ) {
             const std::string direction = direction_name( direction_from( char_self.pos_bub(), tp ) );
             char_self.add_msg_if_player( m_warning, _( "Your ground sonar detected a %1$s to the %2$s!" ),
-                               tr.name(), direction );
+                                         tr.name(), direction );
             ccb::domains::character::add_known_trap( char_self,  tp, tr );
         }
         if( !char_self.sees( here, tp ) ) {
@@ -664,7 +694,7 @@ void ccb::domains::character::search_surroundings( Character &char_self )
                 char_self.practice_proficiency( proficiency_prof_traps, 10_seconds );
                 char_self.practice_proficiency( proficiency_prof_trapsetting, 10_seconds );
                 char_self.add_msg_if_player( _( "You've spotted a %1$s to the %2$s!" ),
-                                   tr.name(), direction );
+                                             tr.name(), direction );
             }
             ccb::domains::character::add_known_trap( char_self,  tp, tr );
         }

@@ -496,20 +496,29 @@ void Character::reset_stats()
     progression_.martial_arts_data->ma_static_effects( *this );
 
     // Effects
-    for( const auto &maps : *effects ) {
-        for( const auto &i : maps.second ) {
-            const effect &it = i.second;
-            const bool reduced = resists_effect( it );
-            const std::string source_id = "reset_stats:effect:" + maps.first.str() + ":" + i.first.id().str();
-            const std::string label = it.disp_name();
-            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::str, source_id, label,
-                    it.get_mod( "STR", reduced ) );
-            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::dex, source_id, label,
-                    it.get_mod( "DEX", reduced ) );
-            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::per, source_id, label,
-                    it.get_mod( "PER", reduced ) );
-            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::intel, source_id, label,
-                    it.get_mod( "INT", reduced ) );
+    if( has_any_effects() ) {
+        for( const auto &maps : *effects ) {
+            for( const auto &i : maps.second ) {
+                const effect &it = i.second;
+                const bool reduced = resists_effect( it );
+                const int mod_str = it.get_mod( "STR", reduced );
+                const int mod_dex = it.get_mod( "DEX", reduced );
+                const int mod_per = it.get_mod( "PER", reduced );
+                const int mod_int = it.get_mod( "INT", reduced );
+                if( ( mod_str | mod_dex | mod_per | mod_int ) == 0 ) {
+                    continue;
+                }
+                const std::string source_id = "reset_stats:effect:" + maps.first.str() + ":" + i.first.id().str();
+                const std::string label = it.disp_name();
+                ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::str, source_id, label,
+                        mod_str );
+                ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::dex, source_id, label,
+                        mod_dex );
+                ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::per, source_id, label,
+                        mod_per );
+                ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::intel, source_id, label,
+                        mod_int );
+            }
         }
     }
 

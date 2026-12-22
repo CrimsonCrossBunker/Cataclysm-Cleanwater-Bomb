@@ -57,6 +57,19 @@ generic_factory<weapon_category> weapon_category_factory( "weapon category" );
 generic_factory<martialart> martialarts( "martial art style" );
 generic_factory<ma_buff> ma_buffs( "martial art buff" );
 generic_factory<attack_vector> attack_vector_factory( "attack vector" );
+std::vector<matype_id> cached_autolearn_martialarts;
+bool cached_autolearn_ready = false;
+
+std::vector<matype_id> build_autolearn_martialarts()
+{
+    std::vector<matype_id> result;
+    for( const martialart &ma : martialarts.get_all() ) {
+        if( !ma.autolearn_skills.empty() ) {
+            result.push_back( ma.id );
+        }
+    }
+    return result;
+}
 } // namespace
 
 generic_factory<weapon_category> &ccb::domains::registries::weapon_category_registry()
@@ -355,16 +368,13 @@ std::vector<matype_id> all_martialart_types()
     return result;
 }
 
-std::vector<matype_id> autolearn_martialart_types()
+const std::vector<matype_id> &autolearn_martialart_types()
 {
-    std::vector<matype_id> result;
-    for( const martialart &ma : martialarts.get_all() ) {
-        if( ma.autolearn_skills.empty() ) {
-            continue;
-        }
-        result.push_back( ma.id );
+    if( !cached_autolearn_ready ) {
+        cached_autolearn_martialarts = build_autolearn_martialarts();
+        cached_autolearn_ready = true;
     }
-    return result;
+    return cached_autolearn_martialarts;
 }
 
 static void check( const ma_requirements &req, const std::string &display_text )
@@ -494,6 +504,8 @@ void finalize_martial_arts()
     }
     ccb::domains::registries::refresh_attack_vector_registry();
     ma_buffs.finalize();
+    cached_autolearn_martialarts = build_autolearn_martialarts();
+    cached_autolearn_ready = true;
 }
 
 std::string martialart_difficulty( const matype_id &mstyle )
@@ -518,6 +530,8 @@ void clear_techniques_and_martial_arts()
     attack_vector::reset();
     martialarts.reset();
     ma_buffs.reset();
+    cached_autolearn_martialarts.clear();
+    cached_autolearn_ready = false;
     ccb::internal::martialarts_split::reset_techniques();
 }
 
