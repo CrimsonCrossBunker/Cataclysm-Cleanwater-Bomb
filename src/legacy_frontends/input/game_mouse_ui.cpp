@@ -229,7 +229,7 @@ void register_default_inv_combat_craft_actions( input_context &ctxt, bool drivin
              "read", "wield", "pick_style", "active_technique", "reload_item",
              "reload_weapon", "reload_wielded", "insert", "unload", "throw",
              "throw_wielded", "fire", "fire_sweep", "cast_spell", "recast_spell",
-             "fire_burst", "select_fire_mode", "select_default_ammo", "drop",
+             "fire_burst", "select_fire_mode", "release_bolt", "select_default_ammo", "drop",
              "unload_container", "drop_adj", "bionics", "mutations", "medical",
              "bodystatus", "sort_armor", "wait", "craft"
          } ) {

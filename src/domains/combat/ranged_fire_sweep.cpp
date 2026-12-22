@@ -393,6 +393,7 @@ int cap_fire_gun_shots( Character &char_self, map &here, item &gun, const item_l
 {
     if( !ammo && ( ccb::domains::items::has_spent_chamber_casing( gun ) ||
                    ( ccb::domains::items::supports_chamber( gun ) &&
+                     !ccb::domains::items::is_open_bolt_in_current_mode( gun ) &&
                      !ccb::domains::items::has_chamber_round( gun ) &&
                      gun.ammo_remaining() > 0 ) ) ) {
         return 1;
@@ -487,6 +488,8 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
         return false;
     }
     if( curshot == 0 && !ammo &&
+        ( ccb::domains::items::has_spent_chamber_casing( gun ) ||
+          !ccb::domains::items::is_open_bolt_in_current_mode( gun ) ) &&
         ccb::internal::combat_split::handle_manual_bolt_or_chamber( char_self, here, gun ) ) {
         cycled_bolt = true;
         return false;

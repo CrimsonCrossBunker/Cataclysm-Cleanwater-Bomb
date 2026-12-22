@@ -88,6 +88,7 @@ ccb.content.define_item {
         { fault = "fault_double_feed" },
     },
     gun = {
+        bolt_hold_open = true,
         skill = "pistol",
         sight_dispersion = 60,
         durability = 8,

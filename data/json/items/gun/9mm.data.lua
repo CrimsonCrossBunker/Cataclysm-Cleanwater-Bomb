@@ -397,6 +397,8 @@ ccb.content.define_item {
         },
     },
     gun = {
+        chamber_capacity = 1,
+        bolt_hold_open = false,
         barrel_length = "140 mm",
         dispersion = 450,
         mod_locations = {
@@ -465,6 +467,7 @@ ccb.content.define_item {
     pockets = { { magazine_well = "40 ml", kind = "MAGAZINE_WELL", allowed_items = { "mp40mag_32rd" } } },
     melee_damage = { bash = 10 },
     gun = {
+        bolt_hold_open = false,
         open_bolt = false,
         barrel_length = "274 mm",
         range = 4,
@@ -1184,6 +1187,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "267 mm",
         ammunition = { "9mm" },
         skill = "smg",
@@ -1229,6 +1233,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "175 mm",
         range = 1,
         skill = "smg",
@@ -1282,6 +1287,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "409 mm",
         range = 6,
         dispersion = 180,

@@ -362,6 +362,8 @@ enum action_id : int {
     ACTION_MANAGE_ANDROID_EXTRA_BUTTONS,
     /** Select and use an explicitly activatable melee technique */
     ACTION_ACTIVE_TECHNIQUE,
+    /** Release a locked-open bolt/slide or manually cycle the bolt */
+    ACTION_RELEASE_BOLT,
     /** Not an action, serves as count of enumerated actions */
     NUM_ACTIONS
     /**@}*/

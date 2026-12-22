@@ -344,6 +344,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["357mag"] = 10, ["38"] = 10 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "508 mm",
         range = 7,
         ammunition = { "357mag", "38" },
@@ -385,6 +386,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["357mag"] = 10, ["38"] = 10 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "508 mm",
         range = 7,
         ammunition = { "357mag", "38" },
@@ -426,6 +428,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["357mag"] = 8, ["38"] = 8 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "406 mm",
         range = 5,
         ammunition = { "357mag", "38" },

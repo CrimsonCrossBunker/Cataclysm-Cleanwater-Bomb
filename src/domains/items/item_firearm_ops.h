@@ -196,6 +196,7 @@ bool process_tool( item &item_self, map &here, Character *carrier, const tripoin
 
 // Firearm chamber and manual bolt-action state helpers.
 bool is_open_bolt( const item &gun );
+bool is_open_bolt_in_current_mode( const item &gun );
 int chamber_capacity( const item &gun );
 bool supports_chamber( const item &gun );
 bool is_manual_bolt_action( const item &gun );
@@ -211,6 +212,11 @@ bool ejects_clip_on_last_shot( const item &gun );
 bool eject_empty_magazine_if_needed( item &gun, map *here, const tripoint_bub_ms &pos,
                                      Character *carrier, bool on_last_shot );
 bool can_auto_feed_chamber( const item &gun );
+bool has_bolt_hold_open( const item &gun );
+bool is_bolt_locked_open( const item &gun );
+void set_bolt_locked_open( item &gun, bool locked );
+bool release_bolt_lock( item &gun, map *here, const tripoint_bub_ms &pos, Character *carrier );
+void release_bolt_on_reload( item &gun, Character *who );
 int chamber_topoff_allowance( const item &gun, int mag_remaining_cap );
 bool can_reload_integral_with_chamber( const item &gun, const item_pocket &pocket,
                                        const item &ammo, bool now );
