@@ -434,6 +434,7 @@ return function(M)
         end
         local r = services.characters.count_nearby(
             s.creature.position,
+            actor,
             { radius = math.floor(rad or 1000), attitude = attitude or "any" }
         )
         return (r.ok and r.value) or 0
