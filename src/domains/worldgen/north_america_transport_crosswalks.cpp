@@ -454,6 +454,61 @@ void stamp_side_street_controls( point center, om_direction::type branch, point 
     }
 }
 
+struct arterial_corner {
+    om_direction::type wide_dir;
+    om_direction::type branch;
+};
+
+std::optional<arterial_corner> arterial_corner_junction( std::size_t links, std::size_t wide )
+{
+    if( std::bitset<4>( links ).count() != 2 || std::bitset<4>( wide ).count() != 1 ) {
+        return std::nullopt;
+    }
+    for( const om_direction::type wide_dir : om_direction::all ) {
+        if( !om_lines::has_segment( wide, wide_dir ) ) {
+            continue;
+        }
+        const std::size_t rem = links & ~wide;
+        for( const om_direction::type branch : {
+                 om_direction::turn_left( wide_dir ),
+                 om_direction::turn_right( wide_dir )
+             } ) {
+            if( om_lines::has_segment( rem, branch ) ) {
+                return arterial_corner{ wide_dir, branch };
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+void stamp_arterial_corner_controls( point center, arterial_corner corner, point origin,
+                                     junction_markings &marks )
+{
+    stamp_side_street_controls( center, corner.branch, origin, marks );
+    const point outward = om_direction::displace( corner.wide_dir ).raw();
+    const point right = om_direction::displace( om_direction::turn_right( corner.wide_dir ) ).raw();
+    const point cell_corner( std::min( 0, outward.x + right.x ), std::min( 0, outward.y + right.y ) );
+    const point mouth = center + outward * local_street_half_width + cell_corner - origin;
+    const int wide_half = highway_half_width( 4 );
+    for( int depth = -2 * local_street_half_width; depth <= side_street_stop_depth; ++depth ) {
+        for( int across = -wide_half; across < wide_half; ++across ) {
+            const point pos = mouth + outward * depth + right * across;
+            if( pos.x < 0 || pos.x >= road_span || pos.y < 0 || pos.y >= road_span ) {
+                continue;
+            }
+            crosswalk_tile mark = crosswalk_tile::junction;
+            if( depth >= 0 && depth < side_street_zebra_depth ) {
+                const bool stripe = modulo( across + wide_half, 2 ) != 0;
+                mark = stripe ? crosswalk_tile::zebra : crosswalk_tile::asphalt;
+            } else if( depth == side_street_stop_depth ) {
+                mark = across < -1 ? crosswalk_tile::stop_line : crosswalk_tile::asphalt;
+            }
+            crosswalk_tile &dst = marks[pos.y * road_span + pos.x];
+            dst = std::max( dst, mark );
+        }
+    }
+}
+
 void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
                                 std::map<point, std::vector<point>> &paths, point_abs_omt junction,
                                 std::size_t links, std::size_t wide,
@@ -467,6 +522,10 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
                    point( wide_ns ? 2 * SEEX : SEEX, wide_ew ? 2 * SEEY : SEEY );
     if( const auto branch = arterial_side_street( links, wide ) ) {
         stamp_side_street_controls( center, *branch, local_origin, marks );
+        return;
+    }
+    if( const auto corner = arterial_corner_junction( links, wide ) ) {
+        stamp_arterial_corner_controls( center, *corner, local_origin, marks );
         return;
     }
     const std::vector<point> adjacent = wide ? junction_path_neighbors( paths, center ) :
@@ -516,12 +575,16 @@ junction_markings junction_markings_at( const ccb::sim::WorldRuntime *world,
                 continue;
             }
             const std::size_t links = without_service_lane_links( omb, junction, road_links_at( terrain ) );
-            if( std::bitset<4>( links ).count() < 3 ) {
+            const std::size_t link_count = std::bitset<4>( links ).count();
+            if( link_count < 2 ) {
                 continue;
             }
             const road_cell &cell = network[y * side + x];
             const std::size_t wide = arterials ? links & cell.arterial_connections &
                                      ~cell.mapped_wide_connections : 0;
+            if( link_count < 3 && !arterial_corner_junction( links, wide ) ) {
+                continue;
+            }
             if( ( wide == 0 && square_dist( junction.xy(), omt.xy() ) > 1 ) ||
                 !is_urban_junction( omb, junction ) ) {
                 continue;
