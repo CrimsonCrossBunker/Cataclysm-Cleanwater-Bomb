@@ -12,6 +12,7 @@
 #include "domains/game/init.h"
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
+#include "domains/systems/string_id_utils.h"
 
 namespace
 {
@@ -84,6 +85,7 @@ void parallel_for_indices( const int count, const std::function<void( int )> &fn
     if( count <= 0 || !fn ) {
         return;
     }
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
     parallel_for( 0, count, fn );
 }
 
@@ -92,7 +94,17 @@ void parallel_for_compute_indices( const int count, const std::function<void( in
     if( count <= 0 || !fn ) {
         return;
     }
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
     parallel_for_compute( 0, count, fn );
+}
+
+void parallel_for_compute_dynamic( const int count, const std::function<void( int )> &fn )
+{
+    if( count <= 0 || !fn ) {
+        return;
+    }
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
+    ::parallel_for_compute_dynamic( 0, count, fn );
 }
 
 bool submit_background_compute_task( std::function<void()> task )
@@ -104,7 +116,18 @@ bool submit_background_compute_task( std::function<void()> task )
     if( !pool || pool->num_workers() == 0 ) {
         return false;
     }
-    pool->submit( std::move( task ) );
+    auto parallel_lookup_guard =
+        std::make_shared<ccb::systems::scoped_parallel_string_id_lookup>();
+    pool->submit( [inner = std::move( task ),
+          guard = std::move( parallel_lookup_guard )]() mutable {
+        struct scope_reset {
+            std::shared_ptr<ccb::systems::scoped_parallel_string_id_lookup> &g;
+            ~scope_reset() noexcept {
+                g.reset();
+            }
+        } reset_on_exit{ guard };
+        inner();
+    } );
     return true;
 }
 

@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <exception>
@@ -308,6 +309,80 @@ void parallel_for_compute( int begin, int end, F &&f )
         }
     }
 
+    latch.wait();
+    if( first_ex ) {
+        std::rethrow_exception( first_ex );
+    }
+}
+
+/**
+ * Execute an integer range in parallel across the shared compute pool and
+ * calling thread using atomic dynamic work-stealing for skewed workloads.
+ * Falls back to direct serial execution on single-core devices or nested calls.
+ */
+template<typename F>
+void parallel_for_compute_dynamic( int begin, int end, F &&f )
+{
+    const int n = end - begin;
+    if( n <= 0 ) {
+        return;
+    }
+    if( n == 1 || is_pool_worker_thread() ) {
+        for( int i = begin; i < end; ++i ) {
+            f( i );
+        }
+        return;
+    }
+
+    const std::shared_ptr<cata_thread_pool> pool = get_compute_pool();
+    const int nw = pool ? static_cast<int>( pool->num_workers() ) : 0;
+    if( nw <= 0 ) {
+        for( int i = begin; i < end; ++i ) {
+            f( i );
+        }
+        return;
+    }
+
+    const int participants = std::min( n, nw + 1 );
+    std::atomic<int> next_idx{ begin };
+    simple_latch latch( participants - 1 );
+    std::exception_ptr first_ex;
+    std::mutex ex_mutex;
+
+    auto run_worker = [&]() {
+        while( true ) {
+            const int i = next_idx.fetch_add( 1, std::memory_order_relaxed );
+            if( i >= end ) {
+                break;
+            }
+            try {
+                f( i );
+            } catch( ... ) {
+                std::scoped_lock lock( ex_mutex );
+                if( !first_ex ) {
+                    first_ex = std::current_exception();
+                }
+            }
+        }
+    };
+
+    int submitted = 1;
+    try {
+        for( ; submitted < participants; ++submitted ) {
+            pool->submit( [&latch, &run_worker]() {
+                run_worker();
+                latch.count_down();
+            } );
+        }
+    } catch( ... ) {
+        for( int c = submitted; c < participants; ++c ) {
+            latch.count_down();
+        }
+        latch.wait();
+        throw;
+    }
+
+    run_worker();
     latch.wait();
     if( first_ex ) {
         std::rethrow_exception( first_ex );
