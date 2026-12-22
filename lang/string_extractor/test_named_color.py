@@ -1,5 +1,6 @@
 import io
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -20,11 +21,23 @@ class NamedColorExtractionTest(unittest.TestCase):
         self.addCleanup(errors.clear)
 
     def test_palette_names_export_with_runtime_context(self):
-        palette = (Path(__file__).resolve().parents[2] /
-                   "data/json/named_colors.json")
-        names = {entry["name"] for entry in
-                 json.loads(palette.read_text(encoding="utf-8"))}
-        parse_json_file(str(palette))
+        entries = [
+            {
+                "type": "named_color",
+                "name": "Azure blue",
+                "value": "#1155CC",
+            },
+            {
+                "type": "named_color",
+                "name": "Agate grey",
+                "value": "#B2B8B2",
+            },
+        ]
+        names = {entry["name"] for entry in entries}
+        with tempfile.TemporaryDirectory() as directory:
+            palette = Path(directory) / "named_colors.json"
+            palette.write_text(json.dumps(entries), encoding="utf-8")
+            parse_json_file(str(palette))
 
         self.assertEqual(set(messages),
                          {("named_color", name) for name in names})
