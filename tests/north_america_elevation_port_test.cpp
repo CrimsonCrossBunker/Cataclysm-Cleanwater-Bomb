@@ -308,7 +308,9 @@ TEST_CASE( "atlas_highways_reserve_multiple_overmap_columns", "[north_america][w
                 return t == target_flank || t->is_road() || t->get_type_id() == oter_type_bridge;
             };
             if( is_corridor_ter( tripoint_om_omt( x, y, 0 ) ) ) {
-                for( const int dir : { -1, 1 } ) {
+                for( const int dir : {
+                         -1, 1
+                         } ) {
                     for( int step = 1; step <= north_america::max_road_flanks * 2; ++step ) {
                         const point q = point( x, y ) + across * ( dir * step );
                         if( q.x < 0 || q.y < 0 || q.x >= OMAPX || q.y >= OMAPY ||
@@ -359,7 +361,7 @@ TEST_CASE( "atlas_overmap_overlay_queries_handle_layers_without_stored_metadata"
     REQUIRE( om->is_marked_dangerous( marked ) );
     for( const int z : {
              -OVERMAP_DEPTH - 1, OVERMAP_HEIGHT + 1
-         } ) {
+             } ) {
         const tripoint_om_omt outside( marked.xy(), z );
         CAPTURE( z );
         CHECK_FALSE( om->is_marked_dangerous( outside ) );

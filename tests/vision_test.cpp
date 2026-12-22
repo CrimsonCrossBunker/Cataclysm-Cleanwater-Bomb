@@ -538,7 +538,8 @@ TEST_CASE( "visibility_cache_refreshes_each_requested_level", "[vision][map][cac
         here.update_visibility_cache( 0 );
         here.update_visibility_cache( 1 );
         const lit_level visible = here.get_cache_ref( 1 ).visibility_cache[target.x()][target.y()];
-        CHECK( visible == ccb::domains::maps::apparent_light_at( here,  target, here.get_visibility_variables_cache() ) );
+        CHECK( visible == ccb::domains::maps::apparent_light_at( here,  target,
+                here.get_visibility_variables_cache() ) );
         if( state == ter_str_id( "t_door_o" ) ) {
             CHECK( visible != closed_visibility );
         } else {
@@ -721,7 +722,8 @@ TEST_CASE( "visibility_grid_preserves_ordered_point_queries_for_unseen_cells",
     const auto rng_before = rng_get_engine(); // NOLINT(cata-determinism)
     for( int x = 0; x < MAPSIZE_X; ++x ) {
         for( int y = 0; y < MAPSIZE_Y; ++y ) {
-            const lit_level light = ccb::domains::maps::apparent_light_at( here,  tripoint_bub_ms( x, y, 0 ), variables );
+            const lit_level light = ccb::domains::maps::apparent_light_at( here,  tripoint_bub_ms( x, y, 0 ),
+                                    variables );
             expected[x][y] = light;
             expected_seen[x / SEEX][y / SEEY] += light == lit_level::BRIGHT || light == lit_level::LIT;
         }
@@ -900,7 +902,8 @@ TEST_CASE( "visibility_cache_reuse_preserves_invalidation", "[vision][map][cache
     here.update_visibility_cache( 1 );
     here.update_visibility_cache( 0 );
     const lit_level updated = here.get_cache_ref( 0 ).visibility_cache[target.x()][target.y()];
-    CHECK( updated == ccb::domains::maps::apparent_light_at( here,  target, here.get_visibility_variables_cache() ) );
+    CHECK( updated == ccb::domains::maps::apparent_light_at( here,  target,
+            here.get_visibility_variables_cache() ) );
     CHECK( updated == lit_level::BLANK );
     CHECK( updated != initial );
 }
@@ -1087,7 +1090,8 @@ struct vision_test_case {
         ccb::domains::character::clear_worn( player_character ); // Remove any light-emitting clothing
         player_character.clear_effects();
         ccb::domains::character::clear_bionics( player_character );
-        ccb::domains::character::clear_mutations( player_character ); // remove mutations that potentially affect vision
+        ccb::domains::character::clear_mutations(
+            player_character ); // remove mutations that potentially affect vision
         ccb::domains::character::clear_moncams( player_character );
         clear_map_without_vision( -2,
                                   OVERMAP_HEIGHT ); // without_vision just skips updating map memory which we don't test here.
@@ -1744,7 +1748,7 @@ TEST_CASE( "vision_vehicle_mirrors", "[shadowcasting][vision][vehicle]" )
             "66666666",
             "66666666",
             "66666666",
-        } :
+} :
         std::vector<std::string> {
             "44444444",
             "66644444",
@@ -1772,7 +1776,7 @@ TEST_CASE( "vision_vehicle_mirrors", "[shadowcasting][vision][vehicle]" )
         vehicle *v = here.add_vehicle( vehicle_prototype_meth_lab, tile.p, dir, 0,
                                        veh_spawn_status::UNDAMAGED );
         for( const vpart_reference &vp : v->get_avail_parts( "OPENABLE" ) ) {
-            ccb::domains::vehicles::interaction::close( *(v),  here, vp.part_index() );
+            ccb::domains::vehicles::interaction::close( *( v ),  here, vp.part_index() );
         }
         return true;
     };
@@ -1881,10 +1885,11 @@ TEST_CASE( "vision_vehicle_camera_skew", "[shadowcasting][vision][vehicle][vehic
     auto const fiddle_parts = [&]() {
         if( fiddle > 0 ) {
             std::vector<vehicle_part *> const horns = v->get_parts_at( v->pos_abs(), "HORN", {} );
-            ccb::domains::vehicles::topology::remove_part( *(v),  *horns.front() );
+            ccb::domains::vehicles::topology::remove_part( *( v ),  *horns.front() );
         }
         if( fiddle > 1 ) {
-            REQUIRE( ccb::domains::vehicles::topology::install_part( *(v),  here, point_rel_ms::zero, vpart_inboard_mirror ) != -1 );
+            REQUIRE( ccb::domains::vehicles::topology::install_part( *( v ),  here, point_rel_ms::zero,
+                     vpart_inboard_mirror ) != -1 );
         }
         if( fiddle > 0 ) {
             ccb::domains::maps::add_vehicle_to_cache( here,  v );
@@ -2073,7 +2078,7 @@ TEST_CASE( "vision_inside_meth_lab", "[shadowcasting][vision][moncam]" )
         }
         // open door at `door` location
         for( const vehicle_part *vp : v->get_parts_at( &here, *door, "OPENABLE", part_status_flag::any ) ) {
-            ccb::domains::vehicles::interaction::open( *(v ),  here, v->index_of_part( vp ) );
+            ccb::domains::vehicles::interaction::open( *( v ),  here, v->index_of_part( vp ) );
         }
     };
 
@@ -2097,7 +2102,7 @@ TEST_CASE( "vision_inside_meth_lab", "[shadowcasting][vision][moncam]" )
         if( dir ) {
             v = here.add_vehicle( vehicle_prototype_meth_lab, tile.p, *dir, 0, veh_spawn_status::UNDAMAGED );
             for( const vpart_reference &vp : v->get_avail_parts( "OPENABLE" ) ) {
-                ccb::domains::vehicles::interaction::close( *(v ),  here, vp.part_index() );
+                ccb::domains::vehicles::interaction::close( *( v ),  here, vp.part_index() );
             }
             open_door();
         }

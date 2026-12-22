@@ -511,7 +511,8 @@ void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
         }
     }
 
-    if( ccb::domains::items::can_contain( item( &*base ), item( pt.fuel ) ).success() || base->magazine ) {
+    if( ccb::domains::items::can_contain( item( &*base ), item( pt.fuel ) ).success() ||
+        base->magazine ) {
         if( !item::type_is_defined( pt.fuel ) ) {
             debugmsg( "init_vehicles: tank %s specified invalid fuel in %s",
                       pt.part.c_str(), proto.id.str() );

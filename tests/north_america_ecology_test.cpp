@@ -181,7 +181,7 @@ TEST_CASE( "winnipeg_city_blocks_fill_across_a_whole_overmap", "[north_america][
                     if( terrain == flank_ns || terrain == flank_ew ) {
                         CHECK( contiguous );
                     } else {
-                        const auto continues_corridor = [&]( const oter_id &next_ter ) {
+                        const auto continues_corridor = [&]( const oter_id & next_ter ) {
                             return next_ter == terrain || next_ter->is_road() ||
                                    next_ter->has_flag( oter_flags::bridge ) ||
                                    next_ter->get_type_id().str().rfind( "bridgehead", 0 ) == 0;

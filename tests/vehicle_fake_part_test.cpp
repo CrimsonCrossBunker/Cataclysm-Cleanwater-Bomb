@@ -134,7 +134,7 @@ TEST_CASE( "ensure_fake_parts_enable_on_turn", "[vehicle] [vehicle_fake]" )
          */
         for( const vpart_reference &vp : veh->get_avail_parts( "OPENABLE" ) ) {
             REQUIRE( !vp.part().is_fake );
-            ccb::domains::vehicles::interaction::open( *(veh),  here, vp.part_index() );
+            ccb::domains::vehicles::interaction::open( *( veh ),  here, vp.part_index() );
         }
         // include inactive fakes since the vehicle isn't rotated
         bool tested_a_fake = false;
@@ -146,7 +146,7 @@ TEST_CASE( "ensure_fake_parts_enable_on_turn", "[vehicle] [vehicle_fake]" )
         }
         REQUIRE( tested_a_fake );
         for( const vpart_reference &vp : veh->get_avail_parts( "OPENABLE" ) ) {
-            ccb::domains::vehicles::interaction::close( *(veh),  here, vp.part_index() );
+            ccb::domains::vehicles::interaction::close( *( veh ),  here, vp.part_index() );
         }
         for( const vpart_reference &vp : veh->get_all_parts_with_fakes( true ) ) {
             if( vp.info().has_flag( "OPENABLE" ) ) {
@@ -167,12 +167,12 @@ TEST_CASE( "ensure_fake_parts_enable_on_turn", "[vehicle] [vehicle_fake]" )
                 ccb::domains::maps::vehmove( here );
                 validate_part_count( *veh, target_velocity, angle, original_parts, fake_parts,
                                      active_fakes_by_angle.at( sub_angle ) );
-                ccb::domains::vehicles::kinematics::turn( *(veh),  vehicles::steer_increment );
+                ccb::domains::vehicles::kinematics::turn( *( veh ),  vehicles::steer_increment );
                 veh->velocity = veh->cruise_velocity;
             }
         }
         ccb::domains::maps::vehmove( here );
-        ccb::domains::vehicles::kinematics::idle( *(veh),  here, true );
+        ccb::domains::vehicles::kinematics::idle( *( veh ),  here, true );
         validate_part_count( *veh, target_velocity, 0_degrees, original_parts, fake_parts,
                              active_fakes_by_angle.at( 0 ) );
     }
@@ -197,7 +197,7 @@ TEST_CASE( "ensure_vehicle_weight_is_constant", "[vehicle] [vehicle_fake]" )
     GIVEN( "A vehicle with a known weight" ) {
         units::mass initial_weight = veh->total_mass( here );
         WHEN( "The vehicle turns such that it is not perpendicular to a cardinal axis" ) {
-            ccb::domains::vehicles::kinematics::turn( *(veh),  45_degrees );
+            ccb::domains::vehicles::kinematics::turn( *( veh ),  45_degrees );
             ccb::domains::maps::vehmove( here );
             THEN( "The vehicle weight is constant" ) {
                 units::mass turned_weight = veh->total_mass( here );
@@ -223,14 +223,15 @@ TEST_CASE( "vehicle_collision_applies_damage_to_fake_parent", "[vehicle] [vehicl
         const int target_velocity = 50 * 100;
         veh->cruise_velocity = target_velocity;
         veh->velocity = veh->cruise_velocity;
-        ccb::domains::vehicles::kinematics::turn( *(veh),  45_degrees );
+        ccb::domains::vehicles::kinematics::turn( *( veh ),  45_degrees );
         ccb::domains::maps::vehmove( here );
 
         WHEN( "A bashable object is placed in the vehicle's path such that it will hit a fake part" ) {
             // Front-right corner mount (2, 3) places its fake part at (2, 4), leading at 45 degrees.
             const point_rel_ms real_r_hl( 2, 3 );
             const point_rel_ms fake_r_hl( 2, 4 );
-            tripoint_bub_ms fake_front_right = ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, fake_r_hl );
+            tripoint_bub_ms fake_front_right = ccb::domains::vehicles::topology::mount_to_tripoint( *( veh ),
+                                               &here, fake_r_hl );
             tripoint_bub_ms obstacle_point = fake_front_right + tripoint::south_east;
             here.furn_set( obstacle_point.xy(), furn_id( "f_boulder_large" ) );
 
@@ -363,9 +364,9 @@ TEST_CASE( "vehicle_with_fake_obstacle_parts_block_movement", "[vehicle][vehicle
     validate_part_count( *veh, 0, 315_degrees, 11, 6, 5 );
     const tripoint_bub_ms src  = { test_origin - point( 2, 0 ) };
     const tripoint_bub_ms dest = { test_origin + point( 2, 0 ) };
-    std::vector<tripoint_bub_ms> route = ccb::domains::maps::route( here, 
-            src, pathfinding_target::point( dest ),
-            you.get_pathfinding_settings() );
+    std::vector<tripoint_bub_ms> route = ccb::domains::maps::route( here,
+                                         src, pathfinding_target::point( dest ),
+                                         you.get_pathfinding_settings() );
     REQUIRE( !route.empty() );
     CAPTURE( route );
     REQUIRE( route.size() == 7 );
@@ -404,7 +405,7 @@ TEST_CASE( "open_and_close_fake_doors", "[vehicle][vehicle_fake]" )
     // First get the doors to a known good state.
     for( const vpart_reference &vp : veh->get_avail_parts( "OPENABLE" ) ) {
         REQUIRE( !vp.part().is_fake );
-        ccb::domains::vehicles::interaction::close( *(veh),  here, vp.part_index() );
+        ccb::domains::vehicles::interaction::close( *( veh ),  here, vp.part_index() );
     }
 
     // Then scan through all the openables including fakes and assert that we can open them.
@@ -414,11 +415,12 @@ TEST_CASE( "open_and_close_fake_doors", "[vehicle][vehicle_fake]" )
             fakes_tested++;
             REQUIRE( !vp.part().open );
             CHECK( can_interact_at( ACTION_OPEN, here, vp.pos_bub( here ) ) );
-            int part_to_open = ccb::domains::vehicles::interaction::next_part_to_open( *(veh),  vp.part_index() );
+            int part_to_open = ccb::domains::vehicles::interaction::next_part_to_open( *( veh ),
+                               vp.part_index() );
             // This should be the same part for this use case since there are no curtains etc.
             REQUIRE( part_to_open == static_cast<int>( vp.part_index() ) );
             // Using open_all_at because it will usually be from outside the vehicle.
-            ccb::domains::vehicles::interaction::open_all_at( *(veh),  here, part_to_open );
+            ccb::domains::vehicles::interaction::open_all_at( *( veh ),  here, part_to_open );
             CHECK( vp.part().open );
             CHECK( veh->part( vp.part().fake_part_to ).open );
         }
@@ -429,7 +431,7 @@ TEST_CASE( "open_and_close_fake_doors", "[vehicle][vehicle_fake]" )
     // Then open them all back up.
     for( const vpart_reference &vp : veh->get_avail_parts( "OPENABLE" ) ) {
         REQUIRE( !vp.part().is_fake );
-        ccb::domains::vehicles::interaction::open( *(veh),  here, vp.part_index() );
+        ccb::domains::vehicles::interaction::open( *( veh ),  here, vp.part_index() );
         REQUIRE( vp.part().open );
         if( !vp.part().has_fake ) {
             continue;
@@ -440,16 +442,16 @@ TEST_CASE( "open_and_close_fake_doors", "[vehicle][vehicle_fake]" )
         }
         CAPTURE( prev_player_pos );
         CAPTURE( you.pos_bub( here ) );
-        REQUIRE( ccb::domains::vehicles::interaction::can_close( *(veh),  vp.part_index(), you ) );
-        REQUIRE( ccb::domains::vehicles::interaction::can_close( *(veh),  fake_door.part_index(), you ) );
+        REQUIRE( ccb::domains::vehicles::interaction::can_close( *( veh ),  vp.part_index(), you ) );
+        REQUIRE( ccb::domains::vehicles::interaction::can_close( *( veh ),  fake_door.part_index(), you ) );
         you.setpos( vp.pos_abs() );
-        CHECK( !ccb::domains::vehicles::interaction::can_close( *(veh),  vp.part_index(), you ) );
-        CHECK( !ccb::domains::vehicles::interaction::can_close( *(veh),  fake_door.part_index(), you ) );
+        CHECK( !ccb::domains::vehicles::interaction::can_close( *( veh ),  vp.part_index(), you ) );
+        CHECK( !ccb::domains::vehicles::interaction::can_close( *( veh ),  fake_door.part_index(), you ) );
         // Move to the location of the fake part and repeat the assetion
         you.setpos( fake_door.pos_abs() );
         you.setpos( fake_door.pos_abs() );
-        CHECK( !ccb::domains::vehicles::interaction::can_close( *(veh),  vp.part_index(), you ) );
-        CHECK( !ccb::domains::vehicles::interaction::can_close( *(veh),  fake_door.part_index(), you ) );
+        CHECK( !ccb::domains::vehicles::interaction::can_close( *( veh ),  vp.part_index(), you ) );
+        CHECK( !ccb::domains::vehicles::interaction::can_close( *( veh ),  fake_door.part_index(), you ) );
         you.setpos( here, prev_player_pos );
     }
 
@@ -460,11 +462,12 @@ TEST_CASE( "open_and_close_fake_doors", "[vehicle][vehicle_fake]" )
             fakes_tested++;
             CHECK( vp.part().open );
             CHECK( can_interact_at( ACTION_CLOSE, here, vp.pos_bub( here ) ) );
-            int part_to_close = ccb::domains::vehicles::interaction::next_part_to_close( *(veh),  vp.part_index() );
+            int part_to_close = ccb::domains::vehicles::interaction::next_part_to_close( *( veh ),
+                                vp.part_index() );
             // This should be the same part for this use case since there are no curtains etc.
             REQUIRE( part_to_close == static_cast<int>( vp.part_index() ) );
             // Using open_all_at because it will usually be from outside the vehicle.
-            ccb::domains::vehicles::interaction::close( *(veh),  here, part_to_close );
+            ccb::domains::vehicles::interaction::close( *( veh ),  here, part_to_close );
             CHECK( !vp.part().open );
             CHECK( !veh->part( vp.part().fake_part_to ).open );
         }

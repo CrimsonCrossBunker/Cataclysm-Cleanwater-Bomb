@@ -173,7 +173,7 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
     }
     const item_location weapon = who.get_wielded_item();
     if( !climb_flying && !here.has_flag( ter_furn_flag::TFLAG_LADDER, pos ) && weapon &&
-        ccb::domains::items::is_two_handed( *(weapon),  who ) ) {
+        ccb::domains::items::is_two_handed( *( weapon ),  who ) ) {
         if( choices ) {
             if( !choices->unwield || weapon->uid().get_value() != choices->wielded_uid ||
                 !execute_item_disposition( who, weapon, *choices->unwield ) || !at_origin() ||
@@ -182,12 +182,12 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
             }
         } else if( local_input ) {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    who.world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "move::vertical_unwield",
-                    string_format(
-                        _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
-                        weapon->tname() ) ) );
+                        who.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "move::vertical_unwield",
+                            string_format(
+                                _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
+                                weapon->tname() ) ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ||
                 !ccb::domains::character::unwield( who ) ) {
                 return false;
@@ -215,9 +215,9 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
     }
 
     const std::optional<tripoint_bub_ms> pnt = choices
-        ? ( choices->landing && here.inbounds( *choices->landing )
-            ? std::make_optional( here.get_bub( *choices->landing ) ) : std::nullopt )
-        : ( local_input ? prompt_climb_up_landing( who, here, pos, pts ) : std::nullopt );
+            ? ( choices->landing && here.inbounds( *choices->landing )
+                ? std::make_optional( here.get_bub( *choices->landing ) ) : std::nullopt )
+            : ( local_input ? prompt_climb_up_landing( who, here, pos, pts ) : std::nullopt );
     if( !at_origin() || !pnt || std::find( pts.begin(), pts.end(), *pnt ) == pts.end() ) {
         return false;
     }
@@ -225,10 +225,10 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
         bool danger_ok = choices ? choices->allow_danger : false;
         if( !choices && local_input ) {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    who.world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "move::vertical_danger_climb",
-                    _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
+                        who.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "move::vertical_danger_climb",
+                            _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
             danger_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
         }
         if( !danger_ok ) {
@@ -274,7 +274,8 @@ bool handle_vertical_water_step( Character &who, const map &here, const tripoint
             who.add_msg_if_player( _( "You dive underwater!" ) );
             submerging = true;
         } else if( movez == 1 && who.is_underwater() ) {
-            if( ccb::domains::character::swim_speed( who ) < 500 || ccb::domains::character::shoe_type_count( who,  itype_swim_fins ) ) {
+            if( ccb::domains::character::swim_speed( who ) < 500 ||
+                ccb::domains::character::shoe_type_count( who,  itype_swim_fins ) ) {
                 ccb::domains::character::set_underwater( who,  false );
                 who.add_msg_if_player( _( "You surface." ) );
                 surfacing = true;
@@ -519,10 +520,10 @@ bool resolve_and_validate_vertical_target( Character &who, map &here, creature_t
         bool danger_ok = choices ? choices->allow_danger : false;
         if( !choices && local_input ) {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    who.world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "move::vertical_danger",
-                    _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
+                        who.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "move::vertical_danger",
+                            _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
             danger_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
         }
         if( !danger_ok ) {
@@ -560,7 +561,7 @@ bool resolve_and_validate_vertical_target( Character &who, map &here, creature_t
 }
 
 bool check_vertical_move_allowed( Character &who, map &here, const int movez,
-                                const int64_t requested_z, const bool force )
+                                  const int64_t requested_z, const bool force )
 {
     if( ( requested_z < here.min_z() || requested_z > here.max_z() ) &&
         ( ( who.world() == nullptr || who.is_npc() || who.world()->primary_character() != &who ) ||
@@ -643,8 +644,8 @@ void spend_vertical_move_cost( Character &who, const int move_cost )
 } // namespace
 
 void MovementSystem::execute_vertical( Character &who, const int movez, const bool force,
-        const bool peeking, const vertical_move_choices *const choices,
-        ccb::sim::WorldMutationLog *const log ) const
+                                       const bool peeking, const vertical_move_choices *const choices,
+                                       ccb::sim::WorldMutationLog *const log ) const
 {
     const character_action_guard lifetime( who );
     if( !lifetime || who.world() == nullptr || who.world()->creatures() == nullptr ) {
@@ -653,7 +654,9 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     const bool local_input = !choices && who.world()->primary_character() == &who;
     const tripoint_abs_ms origin = who.pos_abs();
     const auto mount = who.body_state().mounted_creature;
-    const auto at_origin = [&]() { return lifetime && who.pos_abs() == origin && who.body_state().mounted_creature == mount; };
+    const auto at_origin = [&]() {
+        return lifetime && who.pos_abs() == origin && who.body_state().mounted_creature == mount;
+    };
     map &here = who.active_map();
     const int64_t requested_z = static_cast<int64_t>( who.posz() ) + movez;
     if( !check_vertical_move_allowed( who, here, movez, requested_z, force ) ) {
@@ -707,7 +710,8 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         }
         return;
     }
-    if( !at_origin() || ( climbing && ccb::internal::game_split::slip_down( who, movez > 0, climbing_aid ) ) ) {
+    if( !at_origin() || ( climbing &&
+                          ccb::internal::game_split::slip_down( who, movez > 0, climbing_aid ) ) ) {
         return;
     }
 
@@ -726,7 +730,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     }
 
     const std::vector<shared_ptr_fast<monster>> monsters_following =
-        collect_vertical_followers( who, here, creatures, pos, movez );
+                collect_vertical_followers( who, here, creatures, pos, movez );
 
     std::optional<tripoint_rel_ms> push_dir;
     if( !preflight_vertical_push_choice( who, force, local_input, choices, push_dir ) ) {

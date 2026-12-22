@@ -234,7 +234,8 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
     veh.engine_on = true;
 
     const int sign = in_reverse ? -1 : 1;
-    const int target_velocity = sign * std::min( 50 * 100, ccb::domains::vehicles::kinematics::safe_ground_velocity( veh,  here, false ) );
+    const int target_velocity = sign * std::min( 50 * 100,
+                                ccb::domains::vehicles::kinematics::safe_ground_velocity( veh,  here, false ) );
     veh.cruise_velocity = target_velocity;
     // If we aren't testing repeated cold starts, start the vehicle at cruising velocity.
     // Otherwise changing the amount of fuel in the tank perturbs the test results.
