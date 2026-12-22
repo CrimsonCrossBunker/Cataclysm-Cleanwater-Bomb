@@ -406,7 +406,8 @@ void tab_trace_view::save_state( JsonOut &jo ) const
 namespace
 {
 
-std::vector<export_column<trace_row>> make_trace_export_cols( const char *const ( &source_names )[3] )
+std::vector<export_column<trace_row>> make_trace_export_cols( const char *const(
+            &source_names )[3] )
 {
     return {
         {
@@ -481,11 +482,11 @@ void tab_trace_view::draw_body( debug_console &host )
         collect_trace_rows( cap, trace_show_log, trace_show_event,
                             trace_show_monitor, hook_visible,
                             log_category_mask, trace_filter,
-        [&]( int turn, int source, std::string lbl, std::string body, int log_cat ) {
+                            [&]( int turn, int source, std::string lbl, std::string body, int log_cat ) {
             cached_rows.push_back( { turn, source, std::move( lbl ), std::move( body ), log_cat } );
         } );
         std::stable_sort( cached_rows.begin(), cached_rows.end(),
-        []( const trace_row & a, const trace_row & b ) {
+                          []( const trace_row & a, const trace_row & b ) {
             return a.turn < b.turn;
         } );
         cached_feed_gen = now_gen;
@@ -519,12 +520,14 @@ void tab_trace_view::draw_body( debug_console &host )
     key = lk_mix( key, log_category_mask.to_ullong() );
     key = lk_str( key, trace_filter );
     const std::vector<colspec<trace_row>> specs = {
-        { "Turn", colw::fit, []( const trace_row & r )
+        {
+            "Turn", colw::fit, []( const trace_row & r )
             {
                 return std::to_string( r.turn );
             }
         },
-        { "Src", colw::fit, []( const trace_row & r )
+        {
+            "Src", colw::fit, []( const trace_row & r )
             {
                 return std::string( source_names[r.source] );
             }
