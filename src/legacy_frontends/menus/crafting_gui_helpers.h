@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -205,5 +206,19 @@ nc_color activity_level_color( float exertion );
 // Returns display name for a tool group if it matches a named requirement,
 // or empty string if no match.  Lazily builds a cache on first call.
 const std::string &find_tool_group_name( const std::vector<tool_comp> &alts );
+
+// Tracks per-recipe detail panel expansion and keyboard-navigation state.
+// State persists across batch-mode toggles and batch-size changes for the same
+// recipe, and resets only when switching to a different recipe.
+struct crafting_info_panel_state {
+    const recipe *displayed_recipe = nullptr;
+    std::set<int> expanded_tool_groups;
+    std::set<int> expanded_comp_groups;
+    bool info_nav_active = false;
+    int info_nav_cursor = 0;
+
+    bool sync_displayed_recipe( const recipe *next_recipe );
+    bool release_info_nav_for_action( std::string_view action );
+};
 
 #endif // CATA_SRC_CRAFTING_GUI_HELPERS_H

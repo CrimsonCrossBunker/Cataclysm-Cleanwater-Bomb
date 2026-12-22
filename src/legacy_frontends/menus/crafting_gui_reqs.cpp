@@ -382,7 +382,7 @@ void crafting_ui_impl::draw_tool_requirement_group( const std::vector<tool_comp>
         return;
     }
     const std::string &group_name = find_tool_group_name( alts );
-    const bool is_expanded = expanded_tool_groups.count( global_gi ) > 0;
+    const bool is_expanded = info_panel.expanded_tool_groups.count( global_gi ) > 0;
     bool any_available = false;
     std::set<itype_id> seen;
     std::vector<std::pair<const tool_comp *, bool>> unique_alts;
@@ -410,7 +410,7 @@ void crafting_ui_impl::draw_tool_requirement_group( const std::vector<tool_comp>
                                 entry.first->to_string( batch_size ).c_str() );
         }
         if( nav_clickable( _( "show less" ), c_dark_gray ) ) {
-            expanded_tool_groups.erase( global_gi );
+            info_panel.expanded_tool_groups.erase( global_gi );
         }
         ImGui::Unindent( indent );
         ImGui::Dummy( ImVec2( 0, 0 ) );
@@ -452,7 +452,7 @@ void crafting_ui_impl::draw_tool_requirement_group( const std::vector<tool_comp>
         ImGui::SameLine( 0, 0 );
         const std::string more_text = string_format( _( " or %d more" ), remaining );
         if( nav_clickable( more_text.c_str(), c_cyan ) ) {
-            expanded_tool_groups.insert( global_gi );
+            info_panel.expanded_tool_groups.insert( global_gi );
         }
     }
     ImGui::Dummy( ImVec2( 0, 0 ) );
@@ -512,7 +512,7 @@ void crafting_ui_impl::draw_components( const recipe &rec,
             continue;
         }
 
-        const bool is_expanded = expanded_comp_groups.count( gi ) > 0;
+        const bool is_expanded = info_panel.expanded_comp_groups.count( gi ) > 0;
         const std::string bullet = "  \u2022 ";
 
         if( is_expanded ) {
@@ -531,7 +531,7 @@ void crafting_ui_impl::draw_components( const recipe &rec,
                                     component_text( *entry.component, entry.count ).c_str() );
             }
             if( nav_clickable( _( "show less" ), c_dark_gray ) ) {
-                expanded_comp_groups.erase( gi );
+                info_panel.expanded_comp_groups.erase( gi );
             }
             ImGui::Unindent( indent );
         } else {
@@ -577,7 +577,7 @@ void crafting_ui_impl::draw_components( const recipe &rec,
                 ImGui::SameLine( 0, 0 );
                 std::string more_text = string_format( _( " or %d more" ), remaining );
                 if( nav_clickable( more_text.c_str(), c_cyan ) ) {
-                    expanded_comp_groups.insert( gi );
+                    info_panel.expanded_comp_groups.insert( gi );
                 }
             }
         }

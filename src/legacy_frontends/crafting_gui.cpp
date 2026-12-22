@@ -114,7 +114,7 @@ crafting_ui_impl::crafting_ui_impl( Character *crafter, const recipe_id &goto_re
         cata::lua_platform::detail::crafting_category_registry();
     crafting_cats.reserve( craft_cats.size() );
     for( const crafting_category &cat : craft_cats.get_all() ) {
-        if( !cat.is_hidden && !available_recipes->in_category( cat.id ).empty() ) {
+        if( !cat.is_hidden && available_recipes->has_category( cat.id ) ) {
             crafting_cats.emplace_back( cat.id.str() );
         }
     }
@@ -256,8 +256,8 @@ void crafting_ui_impl::draw_controls()
 
             ImGui::TableNextColumn();
             draw_recipe_info_panel();
-            if( info_nav_active && info_nav_cursor >= info_nav_count ) {
-                info_nav_cursor = std::max( 0, info_nav_count - 1 );
+            if( info_panel.info_nav_active && info_panel.info_nav_cursor >= info_nav_count ) {
+                info_panel.info_nav_cursor = std::max( 0, info_nav_count - 1 );
             }
 
             if( is_wide ) {
@@ -482,15 +482,15 @@ void crafting_ui_impl::draw_recipe_list()
 // Returns true when activated (mouse or keyboard).
 bool crafting_ui_impl::nav_clickable( const char *label, nc_color col )
 {
-    int idx = info_nav_active ? info_nav_count : -1;
+    int idx = info_panel.info_nav_active ? info_nav_count : -1;
     info_nav_count++;
-    if( need_scroll_to_selected_recipe_details && info_nav_cursor == idx ) {
+    if( need_scroll_to_selected_recipe_details && info_panel.info_nav_cursor == idx ) {
         ImGui::SetScrollHereY();
         need_scroll_to_selected_recipe_details = false;
     }
     return clickable_text( label, col, idx,
-                           info_nav_active ? info_nav_cursor : -1,
-                           info_nav_active ? info_nav_activated : -1 );
+                           info_panel.info_nav_active ? info_panel.info_nav_cursor : -1,
+                           info_panel.info_nav_active ? info_nav_activated : -1 );
 }
 
 
@@ -588,7 +588,7 @@ void crafting_ui_impl::rebuild_keybinding_tips()
         act_descs.emplace_back(
             ctxt_ptr->get_desc( act, txt, input_context::allow_all_keys ) );
     };
-    if( info_nav_active ) {
+    if( info_panel.info_nav_active ) {
         add_action_desc( "CONFIRM", pgettext( "crafting gui", "Activate" ) );
         add_action_desc( "TOGGLE_INFO_NAV", pgettext( "crafting gui", "Exit nav" ) );
         add_action_desc( "QUIT", pgettext( "crafting gui", "Back" ) );
