@@ -756,8 +756,8 @@ function M.find_location(actor, opts)
         or (opts.wopts.max_radius or 0) > 0 or opts.wopts.outdoor_only or opts.wopts.passable_only))
     if need_world then
         local wr = services.world.find_location(base_pos, opts.wsel, opts.wopts or {})
-        if not (wr.ok and wr.value and wr.value.position) then return nil end
-        base_pos = wr.value.position
+        if not (wr and wr.found and wr.position) then return nil end
+        base_pos = wr.position
     end
     if opts.adj then
         local x = (base_pos.x or 0) + (opts.adj.dx or 0)

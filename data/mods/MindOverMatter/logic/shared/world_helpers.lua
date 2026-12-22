@@ -184,16 +184,16 @@ function M.attach(H)
         end
         if opts.wsel ~= nil then
             local wr = services.world.find_location(base_pos, opts.wsel, opts.wopts or {})
-            if wr.ok and wr.value and wr.value.position then
-                return wr.value.position
+            if wr and wr.found and wr.position then
+                return wr.position
             end
             return nil
         elseif opts.wopts and ((opts.wopts.min_radius and opts.wopts.min_radius > 0)
             or (opts.wopts.max_radius and opts.wopts.max_radius > 0)
             or opts.wopts.outdoor_only or opts.wopts.passable_only) then
             local wr = services.world.find_location(base_pos, nil, opts.wopts)
-            if wr.ok and wr.value and wr.value.position then
-                return wr.value.position
+            if wr and wr.found and wr.position then
+                return wr.position
             end
             return nil
         end
