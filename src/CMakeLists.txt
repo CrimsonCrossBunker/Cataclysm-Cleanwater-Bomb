@@ -537,6 +537,9 @@ if (LIBBACKTRACE)
     target_link_libraries(ccb_headless PRIVATE backtrace)
 endif()
 
+add_executable(zzip EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tools/save/zzip_main.cpp)
+target_link_libraries(zzip PRIVATE zstd Threads::Threads)
+
 if (MINGW AND NOT RELEASE)
     # Try to Install shared libraries for dev builds
     # Note: It is specific to MSYS2 and uses hardcoded versions so

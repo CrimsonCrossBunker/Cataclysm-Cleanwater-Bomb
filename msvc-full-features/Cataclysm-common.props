@@ -21,6 +21,9 @@
     <CDDA_LLD_LINK_PATH Condition="'$(CDDA_LLD_LINK_PATH)'==''">$(_CDDA_LLVM_BIN_PATH)</CDDA_LLD_LINK_PATH>
     <_CDDA_ENABLE_THIN_ARCHIVES>false</_CDDA_ENABLE_THIN_ARCHIVES>
     <_CDDA_ENABLE_THIN_ARCHIVES Condition="'$(CDDA_ENABLE_THIN_ARCHIVES)'!=''">true</_CDDA_ENABLE_THIN_ARCHIVES>
+    <CDDA_LTO Condition="'$(CDDA_LTO)'==''">false</CDDA_LTO>
+    <CDDA_PGO Condition="'$(CDDA_PGO)'==''">Off</CDDA_PGO>
+    <CDDA_PGD_FILE Condition="'$(CDDA_PGD_FILE)'==''">$(OutDir)$(TargetName).pgd</CDDA_PGD_FILE>
     <_CDDA_ENABLE_TRACY>false</_CDDA_ENABLE_TRACY>
     <_CDDA_ENABLE_TRACY Condition="'$(CDDA_TRACY)'=='1' Or '$(CDDA_TRACY)'=='true'">true</_CDDA_ENABLE_TRACY>
     <_CDDA_USE_LLD_LINK>false</_CDDA_USE_LLD_LINK>
@@ -75,6 +78,7 @@
     <ClCompile Condition="$(Configuration.StartsWith(Release))">
       <PreprocessorDefinitions>RELEASE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
+      <WholeProgramOptimization Condition="'$(CDDA_LTO)'=='true' Or '$(CDDA_PGO)'!='Off'">true</WholeProgramOptimization>
       <AdditionalOptions>/Gw %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <ClCompile Condition="!$(Configuration.Contains(NoTiles))">
@@ -105,6 +109,10 @@
       <LinkIncremental>true</LinkIncremental>
       <LinkStatus />
       <LinkTimeCodeGeneration />
+      <LinkTimeCodeGeneration Condition="$(Configuration.StartsWith(Release)) And '$(CDDA_PGO)'=='Generate'">PGInstrument</LinkTimeCodeGeneration>
+      <LinkTimeCodeGeneration Condition="$(Configuration.StartsWith(Release)) And '$(CDDA_PGO)'=='Use'">PGOptimize</LinkTimeCodeGeneration>
+      <LinkTimeCodeGeneration Condition="$(Configuration.StartsWith(Release)) And '$(CDDA_PGO)'=='Off' And '$(CDDA_LTO)'=='true'">UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+      <AdditionalOptions Condition="$(Configuration.StartsWith(Release)) And '$(CDDA_PGO)'!='Off'">/PGD:$(CDDA_PGD_FILE) %(AdditionalOptions)</AdditionalOptions>
       <AdditionalDependencies>dbghelp.lib;winmm.lib;imm32.lib;version.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;odbc32.lib;odbccp32.lib;setupapi.lib;shlwapi.lib;dwrite.lib;Synchronization.lib;WindowsApp.lib;mincore.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Link Condition="$(_CDDA_ENABLE_TRACY)">

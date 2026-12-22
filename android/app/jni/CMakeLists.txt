@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.22)
 
 option(CATA_ANDROID_CCACHE
        "Use ccache for Android native builds when available" ON)
+option(CATA_ANDROID_THINLTO
+       "Enable ThinLTO for Android Release builds" OFF)
 if(CATA_ANDROID_CCACHE)
   find_program(CCACHE_FOUND ccache)
   if(CCACHE_FOUND)
@@ -170,7 +172,8 @@ target_compile_definitions(
 target_compile_options(
   ccb_lua_platform
   PRIVATE -fsigned-char -Wall -Wextra
-          $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Os>)
+          $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Os>
+          $<$<AND:$<BOOL:${CATA_ANDROID_THINLTO}>,$<CONFIG:Release>>:-flto=thin>)
 target_link_libraries(ccb_lua_platform PRIVATE third-party libsol)
 
 add_library(main SHARED ${CATA_SOURCES})
@@ -233,8 +236,15 @@ target_compile_definitions(
           ZSTD_STATIC_LINKING_ONLY
           ZSTD_DISABLE_ASM)
 
-target_compile_options(main PRIVATE -fsigned-char -Wall -Wextra)
-target_link_options(main PRIVATE "LINKER:--gc-sections" "LINKER:--icf=safe")
+target_compile_options(
+  main
+  PRIVATE -fsigned-char -Wall -Wextra
+          $<$<AND:$<BOOL:${CATA_ANDROID_THINLTO}>,$<CONFIG:Release>>:-flto=thin>)
+target_link_options(
+  main
+  PRIVATE "LINKER:--gc-sections" "LINKER:--icf=safe"
+          $<$<AND:$<BOOL:${CATA_ANDROID_THINLTO}>,$<CONFIG:Release>>:-flto=thin>
+          $<$<AND:$<BOOL:${CATA_ANDROID_THINLTO}>,$<CONFIG:Release>>:LINKER:--thinlto-jobs=all>)
 
 target_link_libraries(
   main
