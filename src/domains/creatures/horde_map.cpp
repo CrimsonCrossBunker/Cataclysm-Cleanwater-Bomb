@@ -29,6 +29,21 @@ bool horde_map::has_entity_at( const tripoint_om_ms &p ) const
            check_map( dormant_monster_map ) || check_map( immobile_monster_map );
 }
 
+void horde_map::collect_nonempty_buckets( std::vector<const entity_map *> &out ) const
+{
+    const auto append_flavor = [&out]( const map_type & flavor_map ) {
+        for( const auto &entry : flavor_map ) {
+            if( !entry.second.empty() ) {
+                out.push_back( &entry.second );
+            }
+        }
+    };
+    append_flavor( active_monster_map );
+    append_flavor( idle_monster_map );
+    append_flavor( dormant_monster_map );
+    append_flavor( immobile_monster_map );
+}
+
 // Is just entity enough or do we need to wrap it in a tuple with a coordinate?
 // Or worse an iterator?
 horde_entity *horde_map::entity_at( const tripoint_om_ms &p )

@@ -69,6 +69,7 @@ class horde_map
         point_abs_om get_location() {
             return location;
         }
+        void collect_nonempty_buckets( std::vector<const entity_map *> &out ) const;
         horde_entity *entity_at( const tripoint_om_ms &p );
         std::vector<std::unordered_map<tripoint_abs_ms, horde_entity>*> entity_group_at(
             const tripoint_om_omt &p, int filter = horde_map_flavors::active | horde_map_flavors::idle |

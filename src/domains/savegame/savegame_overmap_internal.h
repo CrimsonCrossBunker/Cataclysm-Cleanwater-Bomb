@@ -1,0 +1,106 @@
+#pragma once
+#ifndef CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_OVERMAP_INTERNAL_H
+#define CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_OVERMAP_INTERNAL_H
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "domains/map/coords_fwd.h"
+#include "domains/systems/colony.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap_structures.h"
+#include "domains/worldgen/overmap_types.h"
+
+class JsonObject;
+class JsonOut;
+class basecamp;
+class city;
+class horde_map;
+class mapgen_arguments;
+class npc;
+struct mongroup;
+struct pp_resolved_generator;
+struct scent_trace;
+
+namespace ccb::internal::overmap_save_split
+{
+
+inline constexpr std::uint64_t kOvermapContentHashSeed = 0x4343424F4D484153ULL;
+
+class dynamic_digest_accumulator
+{
+    public:
+        dynamic_digest_accumulator();
+        ~dynamic_digest_accumulator();
+        dynamic_digest_accumulator( const dynamic_digest_accumulator & ) = delete;
+        dynamic_digest_accumulator &operator=( const dynamic_digest_accumulator & ) = delete;
+
+        void feed_slice( const std::string &buf, std::size_t start ) noexcept;
+        std::uint64_t digest() const noexcept;
+        std::size_t bytes() const noexcept {
+            return bytes_;
+        }
+
+    private:
+        struct impl;
+        std::unique_ptr<impl> impl_;
+        std::size_t bytes_ = 0;
+};
+
+void write_overmap_cities_value( JsonOut &json, const std::vector<city> &cities );
+void write_overmap_rivers_value( JsonOut &json, const std::vector<overmap_river_node> &rivers );
+void write_overmap_radios_value( JsonOut &json, const std::vector<radio_tower> &radios );
+void write_overmap_tracked_vehicles_value(
+    JsonOut &json, const std::map<int, om_vehicle> &vehicles );
+void write_overmap_scent_traces_value(
+    JsonOut &json, const std::unordered_map<tripoint_abs_omt, scent_trace> &scents );
+void write_overmap_npcs_value( JsonOut &json, const std::vector<shared_ptr_fast<npc>> &npcs );
+void write_overmap_camps_value( JsonOut &json, const std::map<point_abs_omt, basecamp> &camps );
+
+void build_specials_and_joins_cache(
+    const std::unordered_map<tripoint_om_omt, overmap_special_id> &overmap_special_placements,
+    const std::unordered_map<om_pos_dir, std::string> &joins_used,
+    overmap_save_cache &cache );
+void unserialize_overmap_arg_tables(
+    const JsonObject &jsobj,
+    cata::colony<std::optional<mapgen_arguments>> &mapgen_arg_storage,
+    std::unordered_map<tripoint_om_omt, std::optional<mapgen_arguments> *> &mapgen_args_index,
+    std::unordered_map<point_abs_omt, mapgen_arguments> &omt_stack_arguments_map,
+    cata::colony<std::vector<pp_resolved_generator>> &pp_decision_storage,
+    std::unordered_map<tripoint_om_omt, std::vector<pp_resolved_generator> *> &pp_decisions_index );
+void build_mapgen_args_cache(
+    const cata::colony<std::optional<mapgen_arguments>> &mapgen_arg_storage,
+    const std::unordered_map<tripoint_om_omt, std::optional<mapgen_arguments> *> &mapgen_args_index,
+    const std::unordered_map<point_abs_omt, mapgen_arguments> &omt_stack_arguments_map,
+    overmap_save_cache &cache );
+void build_pp_decisions_cache(
+    const cata::colony<std::vector<pp_resolved_generator>> &pp_decision_storage,
+    const std::unordered_map<tripoint_om_omt, std::vector<pp_resolved_generator> *> &pp_decisions_index,
+    overmap_save_cache &cache );
+void build_predecessors_cache(
+    const std::unordered_map<tripoint_om_omt, std::vector<oter_id>> &predecessors_,
+    overmap_save_cache &cache );
+void build_horde_map_cache( const horde_map &hordes, overmap_save_cache &cache );
+void build_mongroups_cache(
+    const std::multimap<tripoint_om_sm, mongroup> &zg,
+    overmap_save_cache &cache );
+void serialize_overmap_mapgen_metadata(
+    JsonOut &json,
+    const cata::colony<std::optional<mapgen_arguments>> &mapgen_arg_storage,
+    const std::unordered_map<tripoint_om_omt, std::optional<mapgen_arguments> *> &mapgen_args_index,
+    const std::unordered_map<point_abs_omt, mapgen_arguments> &omt_stack_arguments_map,
+    const cata::colony<std::vector<pp_resolved_generator>> &pp_decision_storage,
+    const std::unordered_map<tripoint_om_omt, std::vector<pp_resolved_generator> *> &pp_decisions_index,
+    const std::unordered_map<tripoint_om_omt, std::vector<oter_id>> &predecessors_,
+    overmap_save_cache &cache );
+
+} // namespace ccb::internal::overmap_save_split
+
+#endif // CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_OVERMAP_INTERNAL_H

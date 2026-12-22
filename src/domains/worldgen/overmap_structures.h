@@ -441,15 +441,25 @@ struct overmap_save_cache {
     bool has_saved_ter_hash = false;
     bool has_saved_view_hash = false;
     bool has_saved_dynamic_hash = false;
+    bool clean_loaded_ter_on_disk = false;
+    bool clean_loaded_view_on_disk = false;
+    bool has_serialized_dynamic_hash = false;
+    bool loaded_had_migrations = false;
+    bool loaded_view_had_migrations = false;
+    int last_loaded_save_version = 0;
+    int last_loaded_view_version = 0;
     std::uint64_t cached_horde_version = 0;
+    std::uint64_t clean_loaded_horde_version = 0;
     std::uint64_t static_sections_version = 0;
     std::uint64_t last_saved_static_version = 0;
     std::uint64_t last_saved_ter_hash = 0;
     std::uint64_t last_saved_view_hash = 0;
     std::uint64_t last_saved_dynamic_hash = 0;
+    std::uint64_t last_serialized_dynamic_hash = 0;
     std::size_t last_saved_ter_size = 0;
     std::size_t last_saved_view_size = 0;
     std::size_t last_saved_dynamic_size = 0;
+    std::size_t last_serialized_dynamic_size = 0;
     std::size_t last_saved_ter_failed_ops = 0;
     std::size_t last_saved_view_failed_ops = 0;
     std::filesystem::path last_saved_ter_path;
@@ -491,6 +501,12 @@ struct overmap_save_cache {
             layer_terrain_dirty.fill( true );
         }
         layers_dirty = true;
+        clean_loaded_ter_on_disk = false;
+    }
+
+    void mark_ter_flag_dirty( bool &flag ) noexcept {
+        flag = true;
+        clean_loaded_ter_on_disk = false;
     }
 
     void mark_static_meta_dirty() noexcept {
@@ -499,6 +515,12 @@ struct overmap_save_cache {
         pp_decisions_dirty = true;
         predecessors_dirty = true;
         riot_damage_dirty = true;
+        clean_loaded_ter_on_disk = false;
+    }
+
+    void mark_view_dirty() noexcept {
+        view_dirty = true;
+        clean_loaded_view_on_disk = false;
     }
 
     void invalidate_all() {
@@ -507,23 +529,27 @@ struct overmap_save_cache {
         map_data_dirty = true;
         mongroups_dirty = true;
         city_tiles_dirty = true;
-        specials_dirty = true;
-        mapgen_args_dirty = true;
-        pp_decisions_dirty = true;
-        predecessors_dirty = true;
-        riot_damage_dirty = true;
-        view_dirty = true;
+        mark_static_meta_dirty();
+        mark_view_dirty();
         has_saved_ter_hash = false;
         has_saved_view_hash = false;
         has_saved_dynamic_hash = false;
+        has_serialized_dynamic_hash = false;
+        loaded_had_migrations = false;
+        loaded_view_had_migrations = false;
+        last_loaded_save_version = 0;
+        last_loaded_view_version = 0;
         cached_horde_version = 0;
+        clean_loaded_horde_version = 0;
         last_saved_static_version = 0;
         last_saved_ter_hash = 0;
         last_saved_view_hash = 0;
         last_saved_dynamic_hash = 0;
+        last_serialized_dynamic_hash = 0;
         last_saved_ter_size = 0;
         last_saved_view_size = 0;
         last_saved_dynamic_size = 0;
+        last_serialized_dynamic_size = 0;
         last_saved_ter_failed_ops = 0;
         last_saved_view_failed_ops = 0;
         last_saved_ter_path.clear();

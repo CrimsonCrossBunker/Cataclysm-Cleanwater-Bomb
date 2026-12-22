@@ -1,7 +1,10 @@
 #include "domains/worldgen/overmap_internal.h"
 
+#include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <exception>
 #include <memory>
 #include <optional>
@@ -11,26 +14,21 @@
 #include <utility>
 #include <vector>
 
-#include <zstd/common/xxhash.h>
-
-#include "domains/camp/basecamp.h"
-#include "domains/npc/npc.h"
 #include "domains/savegame/async_save_writer.h"
+#include "domains/savegame/savegame.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/json.h"
-#include "domains/worldgen/regional_settings.h"
 #include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
 
 namespace
 {
 
-constexpr std::uint64_t kOvermapContentHashSeed = 0x4343424F4D484153ULL;
-
-std::uint64_t hash_overmap_payload( const std::string &payload ) noexcept
-{
-    return XXH64( payload.data(), payload.size(), kOvermapContentHashSeed );
-}
+using ccb::internal::overmap_split::hash_overmap_payload;
+using ccb::internal::overmap_split::is_static_ter_cache_clean;
+using ccb::internal::overmap_split::record_saved_dynamic_signature;
+using ccb::internal::overmap_split::save_overmap_terrain_sync;
+using ccb::internal::overmap_split::save_overmap_view_sync;
 
 bool overmap_compression_enabled( const overmap &om )
 {
@@ -46,8 +44,9 @@ bool can_skip_clean_view_async( const overmap &om,
                                 const std::size_t failed_ops )
 {
     const overmap_save_cache &cache = om.save_cache();
-    if( cache.view_dirty || !cache.has_saved_view_hash || has_failed_entries ||
-        cache.last_saved_view_failed_ops != failed_ops ) {
+    const bool view_clean = cache.clean_loaded_view_on_disk ||
+                            ( !cache.view_dirty && cache.has_saved_view_hash );
+    if( !view_clean || has_failed_entries || cache.last_saved_view_failed_ops != failed_ops ) {
         return false;
     }
     const std::filesystem::path plr_fs_path = plr_path.get_unrelative_path();
@@ -74,9 +73,9 @@ bool can_skip_clean_ter_async( const overmap &om,
                                const std::size_t failed_ops )
 {
     const overmap_save_cache &cache = om.save_cache();
-    if( has_failed_entries || !cache.has_saved_ter_hash || !cache.has_saved_dynamic_hash ||
+    if( has_failed_entries || !cache.has_saved_dynamic_hash ||
         cache.last_saved_ter_failed_ops != failed_ops ||
-        !cache.all_cached_sections_clean( om.hordes.mutation_version() ) ||
+        !is_static_ter_cache_clean( om, cache ) ||
         cache.last_saved_static_version != cache.static_sections_version ) {
         return false;
     }
@@ -85,21 +84,46 @@ bool can_skip_clean_ter_async( const overmap &om,
         !( writer.has_pending_path( target_fs_path ) || file_exist( target_ter_path ) ) ) {
         return false;
     }
-    std::string dyn_sig;
-    om.serialize_dynamic_signature_to_string( dyn_sig );
-    const std::uint64_t dyn_hash = hash_overmap_payload( dyn_sig );
+    std::uint64_t dyn_hash = 0;
+    std::size_t dyn_size = 0;
+    om.compute_dynamic_digest( dyn_hash, dyn_size );
     return dyn_hash == cache.last_saved_dynamic_hash &&
-           dyn_sig.size() == cache.last_saved_dynamic_size;
+           dyn_size == cache.last_saved_dynamic_size;
 }
 
-void record_saved_dynamic_signature( const overmap &om )
+void mark_loaded_view_clean_state(
+    const overmap &om,
+    const ccb::domains::savegame::async_save_writer *const writer,
+    const cata_path &plr_path )
 {
     overmap_save_cache &cache = om.save_cache();
-    std::string dyn_sig;
-    om.serialize_dynamic_signature_to_string( dyn_sig );
+    if( cache.loaded_view_had_migrations || cache.last_loaded_view_version != savegame_version ) {
+        return;
+    }
+    cache.clean_loaded_view_on_disk = true;
+    cache.last_saved_view_path = plr_path.get_unrelative_path();
+    cache.last_saved_view_failed_ops = writer != nullptr ? writer->inspect().failed_ops : 0U;
+}
+
+void mark_loaded_overmap_clean_state(
+    const overmap &om,
+    const ccb::domains::savegame::async_save_writer *const writer,
+    const cata_path &loaded_ter_path )
+{
+    overmap_save_cache &cache = om.save_cache();
+    if( cache.loaded_had_migrations || cache.last_loaded_save_version != savegame_version ) {
+        return;
+    }
+    cache.clean_loaded_ter_on_disk = true;
+    cache.clean_loaded_horde_version = om.hordes.mutation_version();
+    cache.last_saved_ter_path = loaded_ter_path.get_unrelative_path();
+    cache.last_saved_ter_failed_ops = writer != nullptr ? writer->inspect().failed_ops : 0U;
+    std::uint64_t dyn_hash = 0;
+    std::size_t dyn_size = 0;
+    om.compute_dynamic_digest( dyn_hash, dyn_size );
     cache.has_saved_dynamic_hash = true;
-    cache.last_saved_dynamic_hash = hash_overmap_payload( dyn_sig );
-    cache.last_saved_dynamic_size = dyn_sig.size();
+    cache.last_saved_dynamic_hash = dyn_hash;
+    cache.last_saved_dynamic_size = dyn_size;
     cache.last_saved_static_version = cache.static_sections_version;
 }
 
@@ -265,227 +289,185 @@ bool try_save_overmap_async(
                                            std::move( ter_payload ), std::nullopt );
 }
 
-void save_overmap_view_sync( const overmap &om, const cata_path &plr_path )
+double om_slow_turn_threshold_ms()
 {
-    overmap_save_cache &cache = om.save_cache();
-    const std::filesystem::path plr_fs_path = plr_path.get_unrelative_path();
-    const bool sync_skip_view =
-        !cache.view_dirty &&
-        cache.has_saved_view_hash &&
-        cache.last_saved_view_path == plr_fs_path &&
-        file_exist( plr_path );
-    if( sync_skip_view ) {
-        return;
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
     }
-    std::string view_str;
-    om.serialize_view_to_string( view_str );
-    const std::uint64_t view_hash = hash_overmap_payload( view_str );
-    const bool view_unchanged =
-        cache.has_saved_view_hash &&
-        cache.last_saved_view_hash == view_hash &&
-        cache.last_saved_view_size == view_str.size() &&
-        cache.last_saved_view_path == plr_fs_path &&
-        file_exist( plr_path );
-    if( view_unchanged ) {
-        return;
+    ();
+    return threshold;
+}
+
+struct prepared_om_save {
+    const overmap *om = nullptr;
+    std::shared_ptr<std::string> view;
+    std::shared_ptr<std::string> ter;
+    std::optional<std::uint64_t> view_hash;
+    std::optional<std::uint64_t> ter_hash;
+    bool skip_view = false;
+    bool skip_ter = false;
+    bool has_npcs = false;
+    std::string worker_error;
+};
+
+struct om_static_task {
+    const overmap *om = nullptr;
+    int task = 0;
+};
+
+template<typename OvermapMap, typename HasNpcPred>
+std::size_t collect_prepared_overmap_saves(
+    const OvermapMap &overmaps,
+    ccb::sim::WorldRuntime *const wr,
+    const ccb::domains::savegame::async_save_writer *const writer,
+    HasNpcPred &&has_npcs_pred,
+    std::vector<prepared_om_save> &prepared,
+    std::vector<std::size_t> &serial_indices,
+    std::vector<std::size_t> &parallel_indices,
+    std::vector<om_static_task> &static_tasks )
+{
+    const bool has_failed_entries = writer != nullptr && writer->has_failed_entries();
+    const std::size_t failed_ops = writer != nullptr ? writer->inspect().failed_ops : 0U;
+    std::size_t skipped = 0;
+    prepared.reserve( overmaps.size() );
+    for( const auto &omp : overmaps ) {
+        const overmap &om = *omp.second;
+        const bool skip_view =
+            writer != nullptr &&
+            can_skip_clean_view_async( om, *writer,
+                                       overmapbuffer::player_filename( wr, om.pos() ),
+                                       has_failed_entries, failed_ops );
+        const bool skip_ter =
+            writer != nullptr &&
+            can_skip_clean_ter_async( om, *writer, resolve_overmap_ter_path( om ),
+                                      has_failed_entries, failed_ops );
+        if( skip_view && skip_ter ) {
+            ++skipped;
+            continue;
+        }
+        const std::size_t slot_idx = prepared.size();
+        const bool has_npcs = has_npcs_pred( om );
+        if( !skip_ter ) {
+            std::array<int, 8> om_tasks{};
+            const int count = om.collect_dirty_static_cache_tasks( om_tasks );
+            if( count > 0 ) {
+                ++om.save_cache().static_sections_version;
+                for( int i = 0; i < count; ++i ) {
+                    static_tasks.push_back( om_static_task{ &om, om_tasks[static_cast<std::size_t>( i )] } );
+                }
+            }
+        }
+        if( has_npcs && !skip_ter ) {
+            serial_indices.push_back( slot_idx );
+        } else {
+            parallel_indices.push_back( slot_idx );
+        }
+        prepared.push_back( prepared_om_save{
+            &om, nullptr, nullptr, std::nullopt, std::nullopt,
+            skip_view, skip_ter, has_npcs, {}
+        } );
     }
-    write_to_file( plr_path, [&]( std::ostream & stream ) {
-        stream.write( view_str.data(), static_cast<std::streamsize>( view_str.size() ) );
-    } );
-    cache.has_saved_view_hash = true;
-    cache.last_saved_view_hash = view_hash;
-    cache.last_saved_view_size = view_str.size();
-    cache.last_saved_view_path = plr_fs_path;
-    if( ccb::domains::savegame::async_save_writer *const existing =
-            ccb::domains::savegame::find_async_save_writer( om.world() ) ) {
-        cache.last_saved_view_failed_ops = existing->inspect().failed_ops;
+    return skipped;
+}
+
+void serialize_prepared_overmap_slot( prepared_om_save &slot )
+{
+    try {
+        if( !slot.skip_view ) {
+            slot.view = std::make_shared<std::string>();
+            slot.om->serialize_view_to_string( *slot.view );
+            slot.view_hash = hash_overmap_payload( *slot.view );
+        }
+        if( !slot.skip_ter ) {
+            slot.ter = std::make_shared<std::string>();
+            slot.om->serialize_to_string( *slot.ter );
+            slot.ter_hash = hash_overmap_payload( *slot.ter );
+        }
+    } catch( const std::exception &err ) {
+        slot.view.reset();
+        slot.ter.reset();
+        slot.worker_error = err.what();
+    } catch( ... ) {
+        slot.view.reset();
+        slot.ter.reset();
+        slot.worker_error = "unknown serialization error";
     }
 }
 
-void write_overmap_terrain_sync_payload(
-    const overmap &om,
-    const cata_path &overmaps_folder,
-    const cata_path &zzip_path,
-    const std::filesystem::path &terfilename_path,
-    const cata_path &uncompressed_ter,
-    const bool compressed,
-    const std::string &payload )
+void execute_overmap_cache_phase(
+    std::vector<prepared_om_save> &prepared,
+    const std::vector<om_static_task> &static_tasks )
 {
-    if( !compressed ) {
-        write_to_file( uncompressed_ter, [&]( std::ostream & stream ) {
-            stream.write( payload.data(), static_cast<std::streamsize>( payload.size() ) );
+    if( static_tasks.size() == 1U ) {
+        static_tasks[0].om->run_dirty_static_cache_task( static_tasks[0].task );
+    } else if( static_tasks.size() > 1U ) {
+        ccb::sim::parallel_for_compute_dynamic(
+            static_cast<int>( static_tasks.size() ),
+        [&]( const int idx ) {
+            const om_static_task &t = static_tasks[static_cast<std::size_t>( idx )];
+            t.om->run_dirty_static_cache_task( t.task );
+        } );
+    }
+    for( prepared_om_save &slot : prepared ) {
+        if( !slot.skip_ter ) {
+            slot.om->prebuild_dynamic_section_caches();
+        }
+    }
+}
+
+void execute_overmap_assemble_phase(
+    std::vector<prepared_om_save> &prepared,
+    const std::vector<std::size_t> &serial_indices,
+    const std::vector<std::size_t> &parallel_indices )
+{
+    if( !serial_indices.empty() && !parallel_indices.empty() ) {
+        const std::size_t workers_plus_self =
+            std::max<std::size_t>( 1U, std::min<std::size_t>( 8U, parallel_indices.size() + 1U ) );
+        if( 1U + parallel_indices.size() <= workers_plus_self ) {
+            // Count <= participants means task 0 is guaranteed to execute on the calling thread.
+            ccb::sim::parallel_for_compute_indices(
+                static_cast<int>( 1U + parallel_indices.size() ),
+            [&]( const int task ) {
+                if( task == 0 ) {
+                    for( const std::size_t i : serial_indices ) {
+                        serialize_prepared_overmap_slot( prepared[i] );
+                    }
+                } else {
+                    serialize_prepared_overmap_slot(
+                        prepared[parallel_indices[static_cast<std::size_t>( task - 1 )]] );
+                }
+            } );
+        } else {
+            ccb::sim::parallel_for_compute_dynamic(
+                static_cast<int>( parallel_indices.size() ),
+            [&]( const int idx ) {
+                serialize_prepared_overmap_slot(
+                    prepared[parallel_indices[static_cast<std::size_t>( idx )]] );
+            } );
+            for( const std::size_t i : serial_indices ) {
+                serialize_prepared_overmap_slot( prepared[i] );
+            }
+        }
+        return;
+    }
+    if( parallel_indices.size() > 1U ) {
+        ccb::sim::parallel_for_compute_dynamic(
+            static_cast<int>( parallel_indices.size() ),
+        [&]( const int idx ) {
+            serialize_prepared_overmap_slot(
+                prepared[parallel_indices[static_cast<std::size_t>( idx )]] );
         } );
         return;
     }
-    assure_dir_exist( overmaps_folder );
-    std::optional<zzip> z = zzip::load(
-                                zzip_path.get_unrelative_path(),
-                                ( PATH_INFO::world_base_save_path( om.world() ) / "overmaps.dict" ).get_unrelative_path() );
-    if( !z ) {
-        throw std::runtime_error( string_format(
-                                      "Failed to open %s",
-                                      zzip_path.get_unrelative_path().generic_u8string().c_str() ) );
+    for( prepared_om_save &slot : prepared ) {
+        serialize_prepared_overmap_slot( slot );
     }
-    if( !z->add_file( terfilename_path, payload ) ) {
-        throw std::runtime_error( string_format(
-                                      "Failed to save omap %d.%d to %s", om.pos().x(), om.pos().y(),
-                                      zzip_path.get_unrelative_path().generic_u8string().c_str() ) );
-    }
-    const cata_path tmp_path = zzip_path + ".tmp";
-    if( z->compact_to( tmp_path.get_unrelative_path(), 2.0 ) ) {
-        z.reset();
-        if( !rename_file( tmp_path, zzip_path ) ) {
-            throw std::runtime_error( string_format(
-                                          "Failed to replace compacted omap %s",
-                                          zzip_path.get_unrelative_path().generic_u8string().c_str() ) );
-        }
-    }
-}
-
-void save_overmap_terrain_sync(
-    const overmap &om,
-    const cata_path &overmaps_folder,
-    const cata_path &zzip_path,
-    const std::filesystem::path &terfilename_path,
-    const cata_path &uncompressed_ter,
-    const bool compressed )
-{
-    overmap_save_cache &cache = om.save_cache();
-    const cata_path &target_ter_path = compressed ? zzip_path : uncompressed_ter;
-    const std::filesystem::path target_ter_fs_path = target_ter_path.get_unrelative_path();
-    const bool sync_skip_ter =
-        cache.has_saved_ter_hash &&
-        cache.has_saved_dynamic_hash &&
-        cache.all_cached_sections_clean( om.hordes.mutation_version() ) &&
-        cache.last_saved_static_version == cache.static_sections_version &&
-        cache.last_saved_ter_path == target_ter_fs_path &&
-    file_exist( target_ter_path ) && [&]() {
-        std::string dyn_sig;
-        om.serialize_dynamic_signature_to_string( dyn_sig );
-        return hash_overmap_payload( dyn_sig ) == cache.last_saved_dynamic_hash &&
-               dyn_sig.size() == cache.last_saved_dynamic_size;
-    }
-    ();
-    if( sync_skip_ter ) {
-        return;
-    }
-    std::string s;
-    om.serialize_to_string( s );
-    const std::uint64_t ter_hash = hash_overmap_payload( s );
-    const bool ter_unchanged =
-        cache.has_saved_ter_hash &&
-        cache.last_saved_ter_hash == ter_hash &&
-        cache.last_saved_ter_size == s.size() &&
-        cache.last_saved_ter_path == target_ter_fs_path &&
-        file_exist( target_ter_path );
-    if( ter_unchanged ) {
-        record_saved_dynamic_signature( om );
-        return;
-    }
-    write_overmap_terrain_sync_payload(
-        om, overmaps_folder, zzip_path, terfilename_path, uncompressed_ter, compressed, s );
-    cache.has_saved_ter_hash = true;
-    cache.last_saved_ter_hash = ter_hash;
-    cache.last_saved_ter_size = s.size();
-    cache.last_saved_ter_path = target_ter_fs_path;
-    if( ccb::domains::savegame::async_save_writer *const existing =
-            ccb::domains::savegame::find_async_save_writer( om.world() ) ) {
-        cache.last_saved_ter_failed_ops = existing->inspect().failed_ops;
-    }
-    record_saved_dynamic_signature( om );
 }
 
 } // namespace
-
-void overmap::serialize_dynamic_signature_to_string( std::string &out ) const
-{
-    out.clear();
-    out.reserve( 4096U );
-    JsonOut json( out, false );
-    json.start_object();
-    json.member( "region_id", settings->id );
-    json.member( "cities" );
-    json.start_array();
-    for( const city &i : cities ) {
-        json.start_object();
-        json.member( "name", i.name );
-        json.member( "id", i.id );
-        json.member( "database_id", i.database_id );
-        json.member( "pos_om", i.pos_om );
-        json.member( "pos", i.pos );
-        json.member( "population", i.population );
-        json.member( "size", i.size );
-        json.end_object();
-    }
-    json.end_array();
-    json.member( "rivers" );
-    json.start_array();
-    for( const overmap_river_node &i : rivers ) {
-        json.start_object();
-        json.member( "entry", i.river_start );
-        json.member( "exit", i.river_end );
-        json.member( "size", i.size );
-        if( !i.control_p1.is_invalid() ) {
-            json.member( "control1", i.control_p1 );
-        }
-        if( !i.control_p2.is_invalid() ) {
-            json.member( "control2", i.control_p2 );
-        }
-        json.end_object();
-    }
-    json.end_array();
-    json.member( "highway_connections", highway_connections );
-    json.member( "connections_out", connections_out );
-    json.member( "radios" );
-    json.start_array();
-    for( const radio_tower &i : radios ) {
-        json.start_object();
-        json.member( "x", i.pos.x() );
-        json.member( "y", i.pos.y() );
-        json.member( "strength", i.strength );
-        json.member( "type", radio_type_names[i.type] );
-        json.member( "message", i.message );
-        json.member( "frequency", i.frequency );
-        json.end_object();
-    }
-    json.end_array();
-    json.member( "tracked_vehicles" );
-    json.start_array();
-    for( const auto &i : vehicles ) {
-        json.start_object();
-        json.member( "id", i.first );
-        json.member( "name", i.second.name );
-        json.member( "x", i.second.p.x() );
-        json.member( "y", i.second.p.y() );
-        json.end_object();
-    }
-    json.end_array();
-    json.member( "scent_traces" );
-    json.start_array();
-    for( const auto &scent : scents ) {
-        json.start_object();
-        json.member( "pos", scent.first );
-        json.member( "time", scent.second.creation_time );
-        json.member( "strength", scent.second.initial_strength );
-        json.end_object();
-    }
-    json.end_array();
-    json.member( "npcs" );
-    json.start_array();
-    for( const auto &i : npcs ) {
-        if( !i->is_mp_player_proxy() ) {
-            json.write( *i );
-        }
-    }
-    json.end_array();
-    json.member( "camps" );
-    json.start_array();
-    for( const auto &i : camps ) {
-        json.write( i.second );
-    }
-    json.end_array();
-    json.end_object();
-}
 
 void overmap::open( overmap_special_batch &enabled_specials )
 {
@@ -493,9 +475,11 @@ void overmap::open( overmap_special_batch &enabled_specials )
         ccb::domains::savegame::find_async_save_writer( world() );
     const cata_path plrfilename = overmapbuffer::player_filename( world(), loc );
     auto load_view = [this, writer, &plrfilename]() {
-        load_pending_or_read_file( writer, plrfilename, [this, &plrfilename]( std::istream & is ) {
-            unserialize_view( plrfilename, is );
-        } );
+        if( load_pending_or_read_file( writer, plrfilename, [this, &plrfilename]( std::istream & is ) {
+        unserialize_view( plrfilename, is );
+        } ) ) {
+            mark_loaded_view_clean_state( *this, writer, plrfilename );
+        }
     };
 
     if( overmap_compression_enabled( *this ) ) {
@@ -523,6 +507,7 @@ void overmap::open( overmap_special_batch &enabled_specials )
             }
         }
         if( loaded_terrain ) {
+            mark_loaded_overmap_clean_state( *this, writer, zzip_path );
             load_view();
             return;
         }
@@ -535,6 +520,7 @@ void overmap::open( overmap_special_batch &enabled_specials )
             std::istringstream is{ std::string( sv ) };
             unserialize( is );
             } ) ) {
+                mark_loaded_overmap_clean_state( *this, writer, zzip_path );
                 load_view();
                 return;
             }
@@ -546,6 +532,7 @@ void overmap::open( overmap_special_batch &enabled_specials )
         if( load_pending_or_read_file( writer, terfilename, [this, &terfilename]( std::istream & is ) {
         unserialize( terfilename, is );
         } ) ) {
+            mark_loaded_overmap_clean_state( *this, writer, terfilename );
             load_view();
             return;
         }
@@ -598,7 +585,7 @@ void overmapbuffer::save( const bool async_io )
 {
     const bool has_async_writer = async_io && world() != nullptr &&
                                   ccb::domains::savegame::get_async_save_writer_or_null( *world() ) != nullptr;
-    if( !has_async_writer || overmaps.size() <= 1 ) {
+    if( !has_async_writer || overmaps.empty() ) {
         for( auto &omp : overmaps ) {
             // Note: this may throw io errors from std::ofstream
             omp.second->save( has_async_writer );
@@ -606,98 +593,34 @@ void overmapbuffer::save( const bool async_io )
         return;
     }
 
-    const auto is_parallel_safe = []( const overmap & om ) -> bool {
-        if( !om.npcs.empty() )
-        {
-            return false;
-        }
-        for( const auto &pos_group : om.zg )
-        {
-            if( !pos_group.second.monsters.empty() ) {
-                return false;
-            }
-        }
-        for( const auto &monster_entry : om.hordes )
-        {
-            if( monster_entry.second.monster_data != nullptr ) {
-                return false;
-            }
-        }
-        return true;
-    };
+    const double slow_ms = om_slow_turn_threshold_ms();
+    const bool collect_stats = slow_ms > 0.0;
+    const auto t0 = collect_stats ? std::chrono::steady_clock::now()
+                    : std::chrono::steady_clock::time_point{};
 
-    struct prepared_om_save {
-        const overmap *om = nullptr;
-        std::shared_ptr<std::string> view;
-        std::shared_ptr<std::string> ter;
-        std::optional<std::uint64_t> view_hash;
-        std::optional<std::uint64_t> ter_hash;
-        bool skip_view = false;
-        bool skip_ter = false;
-        bool parallel_safe = false;
-        std::string worker_error;
-    };
     ccb::domains::savegame::async_save_writer *const writer =
         ccb::domains::savegame::get_async_save_writer_or_null( *world() );
-    const bool has_failed_entries = writer != nullptr && writer->has_failed_entries();
-    const std::size_t failed_ops = writer != nullptr ? writer->inspect().failed_ops : 0U;
-
     std::vector<prepared_om_save> prepared;
-    prepared.reserve( overmaps.size() );
+    std::vector<std::size_t> serial_indices;
     std::vector<std::size_t> parallel_indices;
-    parallel_indices.reserve( overmaps.size() );
-    for( const auto &omp : overmaps ) {
-        const bool skip_view =
-            writer != nullptr &&
-            can_skip_clean_view_async( *omp.second, *writer,
-                                       overmapbuffer::player_filename( world(), omp.second->pos() ),
-                                       has_failed_entries, failed_ops );
-        const bool skip_ter =
-            writer != nullptr &&
-            can_skip_clean_ter_async( *omp.second, *writer,
-                                      resolve_overmap_ter_path( *omp.second ),
-                                      has_failed_entries, failed_ops );
-        if( skip_view && skip_ter ) {
-            continue;
-        }
-        const bool safe = is_parallel_safe( *omp.second );
-        if( safe && !skip_ter ) {
-            parallel_indices.push_back( prepared.size() );
-        }
-        prepared.push_back( prepared_om_save{
-            omp.second.get(), nullptr, nullptr, std::nullopt, std::nullopt,
-            skip_view, skip_ter, safe, {}
-        } );
-    }
+    std::vector<om_static_task> static_tasks;
+    const std::size_t skipped = collect_prepared_overmap_saves(
+                                    overmaps, world(), writer,
+    []( const overmap & om ) {
+        return !om.npcs.empty();
+    },
+    prepared, serial_indices, parallel_indices, static_tasks );
 
-    if( parallel_indices.size() > 1 ) {
-        ccb::sim::parallel_for_compute_indices(
-            static_cast<int>( parallel_indices.size() ),
-        [&]( const int idx ) {
-            prepared_om_save &slot = prepared[parallel_indices[static_cast<std::size_t>( idx )]];
-            try {
-                if( !slot.skip_view ) {
-                    slot.view = std::make_shared<std::string>();
-                    slot.om->serialize_view_to_string( *slot.view );
-                    slot.view_hash = hash_overmap_payload( *slot.view );
-                }
-                if( !slot.skip_ter ) {
-                    slot.ter = std::make_shared<std::string>();
-                    slot.om->serialize_to_string( *slot.ter );
-                    slot.ter_hash = hash_overmap_payload( *slot.ter );
-                }
-            } catch( const std::exception &err ) {
-                slot.view.reset();
-                slot.ter.reset();
-                slot.worker_error = err.what();
-            } catch( ... ) {
-                slot.view.reset();
-                slot.ter.reset();
-                slot.worker_error = "unknown serialization error";
-            }
-        } );
-    }
+    const auto t_cache0 = collect_stats ? std::chrono::steady_clock::now()
+                          : std::chrono::steady_clock::time_point{};
+    execute_overmap_cache_phase( prepared, static_tasks );
+    const auto t_asm0 = collect_stats ? std::chrono::steady_clock::now()
+                        : std::chrono::steady_clock::time_point{};
+    execute_overmap_assemble_phase( prepared, serial_indices, parallel_indices );
+    const auto t_enq0 = collect_stats ? std::chrono::steady_clock::now()
+                        : std::chrono::steady_clock::time_point{};
 
+    std::size_t ter_bytes = 0;
     for( prepared_om_save &slot : prepared ) {
         if( !slot.worker_error.empty() ) {
             throw std::runtime_error( string_format(
@@ -705,12 +628,36 @@ void overmapbuffer::save( const bool async_io )
                                           slot.om->pos().x(), slot.om->pos().y(), slot.worker_error ) );
         }
         if( slot.ter ) {
-            if( !enqueue_overmap_async_payloads( *slot.om, std::move( slot.view ), slot.view_hash,
-                                                 std::move( slot.ter ), slot.ter_hash ) ) {
-                slot.om->save( false );
-            }
-        } else {
-            slot.om->save( true );
+            ter_bytes += slot.ter->size();
+        }
+        if( !enqueue_overmap_async_payloads( *slot.om, std::move( slot.view ), slot.view_hash,
+                                             std::move( slot.ter ), slot.ter_hash ) ) {
+            slot.om->save( false );
+        }
+    }
+    if( collect_stats ) {
+        const auto t_end = std::chrono::steady_clock::now();
+        const double total_ms = std::chrono::duration<double, std::milli>( t_end - t0 ).count();
+        if( total_ms >= slow_ms ) {
+            const double scan_ms =
+                std::chrono::duration<double, std::milli>( t_cache0 - t0 ).count();
+            const double cache_ms =
+                std::chrono::duration<double, std::milli>( t_asm0 - t_cache0 ).count();
+            const double assemble_ms =
+                std::chrono::duration<double, std::milli>( t_enq0 - t_asm0 ).count();
+            const double enqueue_ms =
+                std::chrono::duration<double, std::milli>( t_end - t_enq0 ).count();
+            DebugLog( D_WARNING, DC_ALL )
+                    << "slow overmap_save_detail: total_ms=" << total_ms
+                    << " oms=" << overmaps.size()
+                    << " dirty=" << prepared.size()
+                    << " skipped=" << skipped
+                    << " scan_ms=" << scan_ms
+                    << " cache_ms=" << cache_ms
+                    << " assemble_ms=" << assemble_ms
+                    << " enqueue_ms=" << enqueue_ms
+                    << " static_tasks=" << static_tasks.size()
+                    << " ter_bytes=" << ter_bytes;
         }
     }
 }

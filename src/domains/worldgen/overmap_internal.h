@@ -118,6 +118,14 @@ bool can_place_on_atlas_wilderness_lot( const overmap &om,
 bool rural_special_site_suitable( const overmap &om, const overmap_special &special,
                                   point_abs_omt base, const tripoint_om_omt &p,
                                   om_direction::type dir );
+std::uint64_t hash_overmap_payload( const std::string &payload ) noexcept;
+bool is_static_ter_cache_clean( const overmap &om, const overmap_save_cache &cache ) noexcept;
+void record_saved_dynamic_signature( const overmap &om );
+void save_overmap_view_sync( const overmap &om, const cata_path &plr_path );
+void save_overmap_terrain_sync( const overmap &om, const cata_path &overmaps_folder,
+                                const cata_path &zzip_path,
+                                const std::filesystem::path &terfilename_path,
+                                const cata_path &uncompressed_ter, bool compressed );
 } // namespace ccb::internal::overmap_split
 
 #endif // CATA_SRC_DOMAINS_WORLDGEN_OVERMAP_INTERNAL_H

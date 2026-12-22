@@ -222,8 +222,43 @@ void overmap::unserialize_view( const cata_path &file_name, std::istream &fin )
     unserialize_view( jsin.get_object() );
 }
 
+namespace
+{
+
+void unserialize_view_extras(
+    JsonArray extras_json,
+    std::array<map_layer, OVERMAP_LAYERS> &layer,
+    bool &view_had_migrations )
+{
+    for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+        JsonArray extras_by_z = extras_json.next_array();
+        for( JsonArray extra_json : extras_by_z ) {
+            om_map_extra tmp;
+            extra_json.read_next( tmp.p.x() );
+            extra_json.read_next( tmp.p.y() );
+            extra_json.read_next( tmp.id );
+            if( extra_json.has_more() ) {
+                extra_json.throw_error( "Too many values for extra" );
+            }
+
+            // obsoleted extras can still appear here, so skip them
+            if( tmp.id.is_valid() ) {
+                layer[z].extras.push_back( tmp );
+            } else {
+                view_had_migrations = true;
+            }
+        }
+    }
+    if( extras_json.has_more() ) {
+        extras_json.throw_error( "Too many extras by z count" );
+    }
+}
+
+} // namespace
+
 void overmap::unserialize_view( const JsonObject &jsobj )
 {
+    bool view_had_migrations = ( savegame_loading_version != savegame_version );
     for( JsonMember view_member : jsobj ) {
         const std::string name = view_member.name();
         if( name == "visible" ) {
@@ -285,31 +320,15 @@ void overmap::unserialize_view( const JsonObject &jsobj )
             }
         } else if( name == "extras" ) {
             JsonArray extras_json = view_member;
-            for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
-                JsonArray extras_by_z = extras_json.next_array();
-                for( JsonArray extra_json : extras_by_z ) {
-                    om_map_extra tmp;
-                    extra_json.read_next( tmp.p.x() );
-                    extra_json.read_next( tmp.p.y() );
-                    extra_json.read_next( tmp.id );
-                    if( extra_json.has_more() ) {
-                        extra_json.throw_error( "Too many values for extra" );
-                    }
-
-                    // obsoleted extras can still appear here, so skip them
-                    if( tmp.id.is_valid() ) {
-                        layer[z].extras.push_back( tmp );
-                    }
-                }
-            }
-            if( extras_json.has_more() ) {
-                extras_json.throw_error( "Too many extras by z count" );
-            }
+            unserialize_view_extras( extras_json, layer, view_had_migrations );
         }
     }
     save_cache_.view_dirty = true;
     save_cache_.has_saved_view_hash = false;
     save_cache_.cached_view_payload.clear();
+    save_cache_.last_loaded_view_version = savegame_loading_version;
+    save_cache_.loaded_view_had_migrations = view_had_migrations;
+    save_cache_.clean_loaded_view_on_disk = false;
 }
 template<typename MdArray>
 static void serialize_enum_array_to_compacted_sequence( JsonOut &json, const MdArray &array )

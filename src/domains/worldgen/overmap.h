@@ -305,7 +305,10 @@ class overmap
         // no live monster_data in hordes/mongroups).
         void serialize( std::ostream &fout ) const;
         void serialize_to_string( std::string &out ) const;
-        void serialize_dynamic_signature_to_string( std::string &out ) const;
+        int collect_dirty_static_cache_tasks( std::array<int, 8> &out_tasks ) const noexcept;
+        void run_dirty_static_cache_task( int task ) const;
+        void prebuild_dynamic_section_caches() const;
+        void compute_dynamic_digest( std::uint64_t &hash_out, std::size_t &size_out ) const;
         // Save per-player overmap view data.
         void serialize_view( std::ostream &fout ) const;
         void serialize_view_to_string( std::string &out ) const;
@@ -520,34 +523,34 @@ class overmap
             save_cache_.mark_layer_terrain_dirty( z_idx );
         }
         void mark_map_data_dirty() noexcept {
-            save_cache_.map_data_dirty = true;
+            save_cache_.mark_ter_flag_dirty( save_cache_.map_data_dirty );
         }
         void mark_mongroups_dirty() noexcept {
-            save_cache_.mongroups_dirty = true;
+            save_cache_.mark_ter_flag_dirty( save_cache_.mongroups_dirty );
         }
         void mark_city_tiles_dirty() noexcept {
-            save_cache_.city_tiles_dirty = true;
+            save_cache_.mark_ter_flag_dirty( save_cache_.city_tiles_dirty );
         }
         void mark_specials_dirty() noexcept {
-            save_cache_.specials_dirty = true;
+            save_cache_.mark_ter_flag_dirty( save_cache_.specials_dirty );
         }
         void mark_mapgen_args_dirty() noexcept {
-            save_cache_.mapgen_args_dirty = true;
+            save_cache_.mark_ter_flag_dirty( save_cache_.mapgen_args_dirty );
         }
         void mark_pp_decisions_dirty() noexcept {
-            save_cache_.pp_decisions_dirty = true;
+            save_cache_.mark_ter_flag_dirty( save_cache_.pp_decisions_dirty );
         }
         void mark_predecessors_dirty() noexcept {
-            save_cache_.predecessors_dirty = true;
+            save_cache_.mark_ter_flag_dirty( save_cache_.predecessors_dirty );
         }
         void mark_riot_damage_dirty() noexcept {
-            save_cache_.riot_damage_dirty = true;
+            save_cache_.mark_ter_flag_dirty( save_cache_.riot_damage_dirty );
         }
         void mark_static_meta_dirty() noexcept {
             save_cache_.mark_static_meta_dirty();
         }
         void mark_view_dirty() noexcept {
-            save_cache_.view_dirty = true;
+            save_cache_.mark_view_dirty();
         }
         void invalidate_save_caches() {
             save_cache_.invalidate_all();
