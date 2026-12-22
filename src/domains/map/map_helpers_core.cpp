@@ -192,6 +192,8 @@ void clear_overmaps_impl( ccb::sim::WorldRuntime &wr )
     wr.submaps()->clear();
     // Just make a new map.
     wr.current_map() = map();
+    wr.player().set_pos_abs_only(
+        wr.current_map().get_abs( tripoint_bub_ms( HALF_MAPSIZE_X, HALF_MAPSIZE_Y, 0 ) ) );
     ccb::domains::game::place_player_overmap( wr, tripoint_abs_omt() );
 }
 
