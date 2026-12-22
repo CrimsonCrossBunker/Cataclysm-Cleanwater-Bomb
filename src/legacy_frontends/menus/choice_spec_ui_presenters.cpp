@@ -369,8 +369,10 @@ protocol::ChoiceAnswer present_craft_recipe_spec( const protocol::ChoiceSpec &sp
     protocol::ChoiceAnswer ans;
     ans.choice_id = spec.choice_id;
     int batch_size = 1;
+    const recipe_id goto_recipe = spec.default_text.empty()
+                                  ? recipe_id::NULL_ID() : recipe_id( spec.default_text );
     const auto [crafter, rec] = select_crafter_and_crafting_recipe(
-                                    batch_size, recipe_id::NULL_ID(), &g->sim_world().u,
+                                    batch_size, goto_recipe, &g->sim_world().u,
                                     spec.prompt_key );
     ( void )crafter;
     if( rec == nullptr || rec->is_null() ) {

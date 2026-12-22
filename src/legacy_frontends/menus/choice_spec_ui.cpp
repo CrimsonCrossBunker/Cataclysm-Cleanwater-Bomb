@@ -12,6 +12,7 @@
 
 #include "activities/activity_actor_definitions.h"
 #include "avatar.h"
+#include "domains/systems/cached_options.h"
 #include "domains/systems/coordinates.h"
 #include "domains/game/sim_world.h"
 #include "domains/items/item_firearm_ops.h"
@@ -25,6 +26,7 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "domains/map/map.h"
 #include "activities/player_activity.h"
@@ -263,10 +265,16 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
     return ans;
 }
 
+bool use_rich_interactive_choices( const sim::WorldRuntime *const rt ) noexcept
+{
+    return rt != nullptr && !test_mode && !ccb::core::has_active_ui_prompt_hook();
+}
+
 void bind_local_interactive_choices() noexcept
 {
     if( g != nullptr && !cata_mp::is_server_mode() ) {
-        g->runtime().set_interactive_choice_handler( present_choice_spec );
+        g->runtime().set_interactive_choice_handler(
+            present_choice_spec, use_rich_interactive_choices( &g->runtime() ) );
     }
 }
 
