@@ -446,6 +446,62 @@ std::vector<vehicle_part_sprite> build_subtile_sprites( const vehicle &veh,
     return result;
 }
 
+part_subtile_box local_part_box( const vehicle &veh, const vehicle_part &vp )
+{
+    const double inv_scale = 1.0 / std::max( 1, veh.grid_scale );
+    const point sz = veh.effective_sub_size( vp );
+    const double cx = static_cast<double>( vp.mount.x() ) * inv_scale;
+    const double cy = static_cast<double>( vp.mount.y() ) * inv_scale;
+    const double hx = veh.is_subtile() ? std::max( 0.0625, sz.x / 16.0 ) : 0.5;
+    const double hy = veh.is_subtile() ? std::max( 0.0625, sz.y / 16.0 ) : 0.5;
+    return part_subtile_box{ cx - hx, cx + hx, cy - hy, cy + hy };
+}
+
+obb_2d part_world_obb( const vehicle &veh, const map &/*here*/, const vehicle_part &vp,
+                       const tripoint_rel_ms &dp_veh )
+{
+    const double cos_a = units::cos( veh.pivot_rotation[1] );
+    const double sin_a = units::sin( veh.pivot_rotation[1] );
+    const point eff_sz = veh.effective_sub_size( vp );
+    return obb_2d{
+        static_cast<double>( veh.pos_abs().x() + dp_veh.x() ) + vp.world_offset[1].x,
+        static_cast<double>( veh.pos_abs().y() + dp_veh.y() ) + vp.world_offset[1].y,
+        cos_a, sin_a, -sin_a, cos_a,
+        std::max( 0.0625, static_cast<double>( eff_sz.x ) / 16.0 ),
+        std::max( 0.0625, static_cast<double>( eff_sz.y ) / 16.0 )
+    };
+}
+
+bool obbs_overlap( const obb_2d &a, const obb_2d &b )
+{
+    const double dx = b.cx - a.cx;
+    const double dy = b.cy - a.cy;
+    const std::array<std::pair<double, double>, 4> axes = { {
+            { a.ux, a.uy }, { a.vx, a.vy }, { b.ux, b.uy }, { b.vx, b.vy }
+        }
+    };
+    for( const auto &[ax, ay] : axes ) {
+        const double dist = std::abs( dx * ax + dy * ay );
+        const double ra = a.hx * std::abs( a.ux * ax + a.uy * ay ) +
+                          a.hy * std::abs( a.vx * ax + a.vy * ay );
+        const double rb = b.hx * std::abs( b.ux * ax + b.uy * ay ) +
+                          b.hy * std::abs( b.vx * ax + b.vy * ay );
+        if( dist > ra + rb ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool obb_overlaps_tile( const obb_2d &box, const tripoint_abs_ms &tile )
+{
+    const obb_2d tile_box {
+        static_cast<double>( tile.x() ), static_cast<double>( tile.y() ),
+        1.0, 0.0, 0.0, 1.0, 0.48, 0.48
+    };
+    return obbs_overlap( box, tile_box );
+}
+
 } // namespace ccb::domains::vehicles::subtile
 
 point_rel_ms vehicle::rotate_mount_to_tile( const int grid_scale, const units::angle &dir,

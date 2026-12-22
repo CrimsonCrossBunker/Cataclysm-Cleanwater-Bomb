@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "domains/map/map_iterator.h"
 #include "domains/systems/rng.h"
 
 static const overmap_connection_id overmap_connection_local_road( "local_road" );
@@ -542,4 +543,108 @@ void overmap::reconcile_road_links( const std::vector<north_america::road_cell> 
             }
         }
     }
+}
+
+namespace
+{
+
+bool entrance_already_on_road_network(
+    const overmap &om, const overmap_connection &connection, const tripoint_om_omt &entrance )
+{
+    const oter_id start_id = om.ter( entrance );
+    if( !connection.has( start_id ) || !start_id->is_linear() ) {
+        return false;
+    }
+    constexpr int min_component_tiles = 6;
+    std::vector<point_om_omt> queue{ entrance.xy() };
+    std::vector<unsigned char> visited( OMAPX * OMAPY, 0 );
+    visited[entrance.y() * OMAPX + entrance.x()] = 1;
+    for( std::size_t head = 0; head < queue.size(); ++head ) {
+        if( queue.size() >= min_component_tiles ) {
+            return true;
+        }
+        const point_om_omt p = queue[head];
+        const oter_id id = om.ter( tripoint_om_omt( p, 0 ) );
+        if( !id->is_linear() ) {
+            continue;
+        }
+        for( const om_direction::type dir : om_direction::all ) {
+            if( !om_lines::has_segment( id->get_line(), dir ) ) {
+                continue;
+            }
+            const point_om_omt next = p + om_direction::displace( dir ).raw();
+            if( !overmap::inbounds( next ) ) {
+                continue;
+            }
+            const int idx = next.y() * OMAPX + next.x();
+            if( visited[idx] ) {
+                continue;
+            }
+            const oter_id nid = om.ter( tripoint_om_omt( next, 0 ) );
+            if( connection.has( nid ) && nid->is_linear() &&
+                om_lines::has_segment( nid->get_line(), om_direction::opposite( dir ) ) ) {
+                visited[idx] = 1;
+                queue.push_back( next );
+            }
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+bool ccb::internal::overmap_connections::connect_atlas_urban_special(
+    overmap &om, const tripoint_om_omt &entrance, const overmap_connection &connection,
+    bool must_be_unexplored, cube_direction initial_dir )
+{
+    if( !north_america::active( om.world() ) || entrance.z() != 0 ||
+        connection.id != overmap_connection_local_road || !overmap::inbounds( entrance ) ) {
+        return false;
+    }
+    const point_abs_omt origin = project_to<coords::omt>( om.pos() );
+    if( !north_america::in_urban_footprint( origin + entrance.xy().raw() ) ) {
+        return false;
+    }
+    if( entrance_already_on_road_network( om, connection, entrance ) ) {
+        return true;
+    }
+    const region_settings &settings = om.get_settings();
+    const bool protect_highway = settings.place_roads || settings.overmap_highway.has_value();
+    const bool city_streets = settings.city_spec && settings.get_settings_city().city_size > 0;
+    std::vector<point_om_omt> failed_roads;
+    std::size_t tries = 0;
+    for( const point_om_omt &cand : closest_points_first( entrance.xy(), 24 ) ) {
+        if( cand == entrance.xy() || !overmap::inbounds( cand ) ) {
+            continue;
+        }
+        const oter_id id = om.ter( tripoint_om_omt( cand, 0 ) );
+        if( !connection.has( id ) || !id->is_linear() || id->has_flag( oter_flags::bridge ) ) {
+            continue;
+        }
+        if( protect_highway &&
+            north_america::controlled_highway_at( om.world(), origin + cand.raw(), city_streets ) ) {
+            continue;
+        }
+        if( north_america::road_network( om.world(), origin + cand.raw(), 1, 1, false )
+            .front().mapped_wide_connections != 0 ) {
+            continue;
+        }
+        if( std::any_of( failed_roads.begin(), failed_roads.end(), [&]( const point_om_omt & prev ) {
+        return manhattan_dist( prev, cand ) < 4;
+        } ) ) {
+            continue;
+        }
+        ++tries;
+        const pf::directed_path<point_om_omt> access =
+            om.lay_out_connection( connection, cand, entrance.xy(), 0, must_be_unexplored );
+        if( !access.nodes.empty() ) {
+            om.build_connection( connection, access, 0, initial_dir );
+            return true;
+        }
+        failed_roads.push_back( cand );
+        if( tries >= 6 ) {
+            break;
+        }
+    }
+    return false;
 }

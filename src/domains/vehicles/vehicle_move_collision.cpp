@@ -61,28 +61,6 @@ static const flag_id json_flag_CANNOT_TAKE_DAMAGE( "CANNOT_TAKE_DAMAGE" );
 
 static const vpart_location_id vpart_location_structure( "structure" );
 
-static void collect_collision_part_candidates( const vehicle &veh_self,
-        std::vector<int> &coll_candidates, bool &empty )
-{
-    if( veh_self.is_subtile() ) {
-        ccb::domains::vehicles::subtile::collect_collision_candidates( veh_self, coll_candidates, empty );
-        return;
-    }
-    for( int p = 0; p < veh_self.part_count(); p++ ) {
-        const vehicle_part &vp = veh_self.parts.at( p );
-        if( vp.removed || !vp.is_real_or_active_fake() ) {
-            continue;
-        }
-        const vpart_info &info = vp.info();
-        if( !vp.is_fake && info.location != vpart_location_structure &&
-            !info.has_flag( VPFLAG_ROTOR ) ) {
-            continue;
-        }
-        empty = false;
-        coll_candidates.push_back( p );
-    }
-}
-
 static void probe_rotor_collision( vehicle &veh_self, map &here, int p, const vpart_info &info,
                                    const tripoint_abs_ms &dsp, bool just_detect,
                                    std::vector<veh_collision> &colls, veh_collision &coll )
@@ -148,15 +126,21 @@ bool ccb::domains::vehicles::collision::collision( vehicle &veh_self,  map &here
     const int sign_before = sgn( velocity_before );
     bool empty = true;
     ccb::domains::vehicles::topology::part_project_points( veh_self,  dp );
-    std::vector<int> coll_candidates;
-    collect_collision_part_candidates( veh_self, coll_candidates, empty );
-    for( const int p : coll_candidates ) {
+    std::vector<ccb::domains::vehicles::subtile::collision_probe> probes;
+    ccb::domains::vehicles::subtile::collect_collision_probes( veh_self, dp, probes, empty );
+    for( const ccb::domains::vehicles::subtile::collision_probe &probe : probes ) {
+        const int p = probe.part_idx;
         const vehicle_part &vp = veh_self.parts.at( p );
         const vpart_info &info = vp.info();
-        // Coordinates of where part will go due to movement (dx/dy/dz)
-        //  and turning (precalc[1])
-        const tripoint_abs_ms dsp = vp.next_pos;
+        const tripoint_abs_ms dsp = probe.target_tile;
         veh_collision coll = veh_self.part_collision( here, p, dsp, just_detect, bash_floor );
+        if( coll.type == veh_coll_veh && coll.target != nullptr ) {
+            const vehicle *const other = static_cast<const vehicle *>( coll.target );
+            if( ( veh_self.is_subtile() || other->is_subtile() ) &&
+                !veh_self.subtile_overlaps_vehicle( *other, dp, here ) ) {
+                coll.type = veh_coll_nothing;
+            }
+        }
         probe_rotor_collision( veh_self, here, p, info, dsp, just_detect, colls, coll );
         if( coll.type == veh_coll_nothing ) {
             continue;
@@ -183,6 +167,11 @@ bool ccb::domains::vehicles::collision::collision( vehicle &veh_self,  map &here
             // Sign of velocity inverted, collisions would be in wrong direction
             break;
         }
+    }
+
+    if( veh_self.is_subtile() && !bash_floor && !( just_detect && !colls.empty() ) ) {
+        ccb::domains::vehicles::subtile::collect_subtile_vehicle_collisions(
+            veh_self, here, dp, colls, just_detect );
     }
 
     if( vertical ) {
