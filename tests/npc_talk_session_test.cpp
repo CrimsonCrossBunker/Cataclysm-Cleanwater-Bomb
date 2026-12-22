@@ -1,4 +1,60 @@
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "activities/player_activity.h"
+#include "cata_catch.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
+#include "domains/character/character_components.h"
+#include "domains/character/character_id.h"
+#include "domains/character/player_control.h"
+#include "domains/character/player_identity.h"
+#include "domains/character/player_session_state.h"
+#include "domains/creatures/creature_inline.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_chatbin.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/dialogue/talker.h"
+#include "domains/dialogue/talker_npc.h"
+#include "domains/dialogue/talker_topic.h"
+#include "domains/items/item_location.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/point.h"
+#include "domains/missions/mission.h"
+#include "domains/missions/mission_dialogue.h"
+#include "domains/npc/npc_entity.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/npc/npctalk.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/json_out.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "game.h"
+#include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "npc_talk_test_helpers.h"
+#include "player_helpers.h"
+#include "protocol/command.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "sim/scripting/domain_content_registries.h"
+#include "sim/world/choice_session.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 
@@ -331,9 +387,9 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         dialogue host_d( get_talker_for( host ), get_talker_for( provider ) );
 
         remote_d.actor( true )->store_chosen_training(
-                    skill_driving, matype_id(), spell_id(), proficiency_id() );
+            skill_driving, matype_id(), spell_id(), proficiency_id() );
         host_d.actor( true )->store_chosen_training(
-                  skill_speech, matype_id(), spell_id(), proficiency_id() );
+            skill_speech, matype_id(), spell_id(), proficiency_id() );
 
         CHECK( remote_d.const_actor( true )->chosen_training_skill() == skill_driving );
         CHECK( host_d.const_actor( true )->chosen_training_skill() == skill_speech );
@@ -365,7 +421,7 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
 
         const int remote_owed_after_paid = provider.opinion_of( remote.getID() ).owed;
         remote_d.actor( true )->store_chosen_training(
-                    skill_speech, matype_id(), spell_id(), proficiency_id() );
+            skill_speech, matype_id(), spell_id(), proficiency_id() );
         train_effect.apply( remote_d );
 
         CHECK( provider.opinion_of( remote.getID() ).owed == remote_owed_after_paid );
@@ -476,4 +532,61 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         CHECK_FALSE( remote.is_armed() );
         CHECK( host.is_armed() );
     }
+}
+
+TEST_CASE( "npc_dialogue_special_talk_actions_via_choice_spec", "[npc_talk][dialogue]" )
+{
+    clear_avatar();
+    clear_map();
+    npc &partner = create_test_talker();
+    const on_out_of_scope cleanup( []() {
+        clear_npcs();
+    } );
+    avatar &you = get_avatar();
+    const auto run_sequence = [&]( const bool is_computer, const std::string & remote_name,
+    const std::vector<std::string> &inputs ) {
+        std::vector<std::string> visited;
+        const ccb::sim::ScopedInteractiveChoiceHandler handler(
+        g->runtime(), [&]( const ccb::protocol::ChoiceSpec & spec ) {
+            const std::size_t step = visited.size();
+            visited.push_back( spec.choice_id );
+            ccb::protocol::ChoiceAnswer ans;
+            ans.choice_id = spec.choice_id;
+            if( step < inputs.size() ) {
+                ans.confirmed = true;
+                ans.selected_id = inputs[step];
+            } else {
+                ans.cancelled = true;
+            }
+            return ans;
+        } );
+        const avatar_talk_to_result res =
+        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+            return ccb::domains::character::talk_to(
+                       you, get_talker_for( partner ), !remote_name.empty(), is_computer,
+                       false, "TALK_DONE", remote_name, true );
+        } );
+        CHECK( res == avatar_talk_to_result::completed );
+        return visited;
+    };
+    const std::vector<std::string> all_inputs = {
+        "special::LOOK_AT", "special::SIZE_UP_STATS", "special::ASSESS_PERSONALITY",
+        "special::CHECK_OPINION", "special::YELL"
+    };
+    const std::vector<std::string> all_expected = {
+        "dialogue::topic::TALK_DONE::0", "dialogue::topic::TALK_LOOK_AT::1",
+        "dialogue::topic::TALK_SIZE_UP::2", "dialogue::topic::TALK_ASSESS_PERSON::3",
+        "dialogue::topic::TALK_OPINION::4", "dialogue::topic::TALK_SHOUT::5"
+    };
+    CHECK( run_sequence( false, "", all_inputs ) == all_expected );
+    const std::vector<std::string> comp_expected = {
+        "dialogue::topic::TALK_DONE::0", "dialogue::topic::TALK_DONE::1"
+    };
+    CHECK( run_sequence( true, "", { "special::LOOK_AT" } ) == comp_expected );
+    const std::vector<std::string> remote_inputs = { "special::LOOK_AT", "special::CHECK_OPINION" };
+    const std::vector<std::string> remote_expected = {
+        "dialogue::topic::TALK_DONE::0", "dialogue::topic::TALK_DONE::1",
+        "dialogue::topic::TALK_OPINION::2"
+    };
+    CHECK( run_sequence( false, "intercom", remote_inputs ) == remote_expected );
 }
