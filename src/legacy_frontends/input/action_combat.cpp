@@ -194,7 +194,7 @@ std::optional<bool> handle_action_item_equip_and_mp(
 #endif
                 ccb::protocol::WorldCommand cmd;
                 cmd.actor = ccb::protocol::ActorRef::from_character(
-                    player_character.getID().get_value() );
+                                player_character.getID().get_value() );
                 cmd.authority = ccb::protocol::command_authority::player;
                 cmd.payload = ccb::protocol::WieldItemCmd{
                     loc->typeId().str(),
@@ -411,9 +411,9 @@ std::optional<bool> handle_action_ranged_and_spell(
             if( weapon && weapon->is_gun() && !weapon->is_gunmod() &&
                 ( weapon->has_flag( flag_RELOAD_ONE ) || weapon->has_flag( flag_RELOAD_AND_SHOOT ) ) ) {
                 item::reload_option opt =
-                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                        return player_character.select_ammo( weapon, false );
-                    } );
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    return player_character.select_ammo( weapon, false );
+                } );
                 if( !opt ) {
                     break;
                 }

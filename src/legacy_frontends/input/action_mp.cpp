@@ -173,8 +173,8 @@ void do_deathcam_action( const action_id &act, avatar &player_character )
             };
             int soffset = get_option<int>( "MOVE_VIEW_OFFSET" );
             player_character.mind().view_offset += ccb::sim::session::is_tileset_isometric()
-                                            ? shift_delta.at( act ).second * soffset
-                                            : shift_delta.at( act ).first * soffset;
+                                                   ? shift_delta.at( act ).second * soffset
+                                                   : shift_delta.at( act ).first * soffset;
         }
         break;
 
@@ -552,7 +552,8 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
                                                        player_character.get_path_avoid() );
             } else {
                 destination_preview =
-                    ccb::domains::maps::route( here,  player_character, pathfinding_target::point( auto_travel_destination ) );
+                    ccb::domains::maps::route( here,  player_character,
+                                               pathfinding_target::point( auto_travel_destination ) );
             }
             if( !destination_preview.empty() ) {
                 destination_preview.erase(
@@ -572,7 +573,7 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
         dest_delta = dest_next;
     }
     const auto pending_move = capture_automove_step( player_character, here,
-        player_character.pos_abs() + tripoint_rel_ms( dest_delta, 0 ) );
+                              player_character.pos_abs() + tripoint_rel_ms( dest_delta, 0 ) );
     const character_action_guard mover( player_character );
     const auto move_context = here.get_context_reference();
     const bool moved = ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {

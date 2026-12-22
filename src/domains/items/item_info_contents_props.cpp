@@ -11,13 +11,13 @@
 using namespace ccb::internal::item_sub_split;
 
 std::vector<std::pair<const item *, int>> get_item_duplicate_counts(
-    const std::list<const item *> &items )
+        const std::list<const item *> &items )
 {
     std::vector<std::pair<item const *, int>> counted_items;
     for( const item *contents_item : items ) {
         bool found = false;
         for( std::pair<const item *, int> &content : counted_items ) {
-            if( ccb::domains::items::display_stacked_with( *(content.first),  *contents_item ) ) {
+            if( ccb::domains::items::display_stacked_with( *( content.first ),  *contents_item ) ) {
                 content.second += 1;
                 found = true;
             }
@@ -31,7 +31,7 @@ std::vector<std::pair<const item *, int>> get_item_duplicate_counts(
 }
 
 std::vector<std::pair<const item *, int>> ccb::internal::item_sub_split::
-    get_item_adjacent_duplicate_counts( const std::list<const item *> &items )
+                                       get_item_adjacent_duplicate_counts( const std::list<const item *> &items )
 {
     std::vector<std::pair<const item *, int>> counted_items;
     for( const item *contents_item : items ) {
@@ -47,10 +47,12 @@ std::vector<std::pair<const item *, int>> ccb::internal::item_sub_split::
 }
 
 
-void ccb::domains::items::contents_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                          bool /*debug*/, const ccb::sim::WorldRuntime *world )
+void ccb::domains::items::contents_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query *parts, int batch,
+        bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
-    if( ( ccb::domains::items::toolmods( item_self ).empty() && ccb::domains::items::gunmods( item_self ).empty() && item_self.get_contents().empty() ) ||
+    if( ( ccb::domains::items::toolmods( item_self ).empty() &&
+          ccb::domains::items::gunmods( item_self ).empty() && item_self.get_contents().empty() ) ||
         !parts->test( iteminfo_parts::DESCRIPTION_CONTENTS ) ) {
         return;
     }
@@ -58,10 +60,11 @@ void ccb::domains::items::contents_info( const item &item_self,  std::vector<ite
                                     ? &world->player() : nullptr;
     const std::string space = "  ";
 
-    for( const item *mod : item_self.is_gun() ? ccb::domains::items::gunmods( item_self ) : ccb::domains::items::toolmods( item_self ) ) {
+    for( const item *mod : item_self.is_gun() ? ccb::domains::items::gunmods(
+             item_self ) : ccb::domains::items::toolmods( item_self ) ) {
         // mod_str = "(Integrated) Mod: %mod_name% (%mod_location%) "
         std::string mod_str;
-        if( ccb::domains::items::is_irremovable( *(mod) ) ) {
+        if( ccb::domains::items::is_irremovable( *( mod ) ) ) {
             mod_str = _( "Integrated mod: " );
         } else {
             mod_str = _( "Mod: " );
@@ -78,8 +81,8 @@ void ccb::domains::items::contents_info( const item &item_self,  std::vector<ite
     const std::list<const item *> all_contents = item_self.get_contents().all_items_top();
     const bool preserve_order = item_self.is_magazine();
     const std::vector<std::pair<item const *, int>> counted_contents =
-        preserve_order ? get_item_adjacent_duplicate_counts( all_contents )
-        : get_item_duplicate_counts( all_contents );
+                preserve_order ? get_item_adjacent_duplicate_counts( all_contents )
+                : get_item_duplicate_counts( all_contents );
     bool contents_header = false;
     for( const std::pair<const item *, int> &content_w_count : counted_contents ) {
         const item *contents_item = content_w_count.first;
@@ -102,7 +105,7 @@ void ccb::domains::items::contents_info( const item &item_self,  std::vector<ite
             units::volume contents_volume = contents_item->volume() * batch;
             info.emplace_back( "DESCRIPTION",
                                colorize( contents_item->display_name(),
-                                         ccb::domains::items::color_in_inventory( *(contents_item), viewer ) ) );
+                                         ccb::domains::items::color_in_inventory( *( contents_item ), viewer ) ) );
             info.emplace_back( vol_to_info( "CONTAINER", description + space, contents_volume ) );
         } else {
             std::string name;
@@ -110,7 +113,7 @@ void ccb::domains::items::contents_info( const item &item_self,  std::vector<ite
                 name += std::to_string( count ) + " ";
             }
             name += colorize( contents_item->display_name( count ),
-                              ccb::domains::items::color_in_inventory( *(contents_item), viewer ) );
+                              ccb::domains::items::color_in_inventory( *( contents_item ), viewer ) );
             info.emplace_back( "DESCRIPTION", name );
             info.emplace_back( "DESCRIPTION", description.translated() );
         }
@@ -258,8 +261,9 @@ void append_craft_reservation_info( const item &item_self, std::vector<iteminfo>
 
 } // namespace
 
-void ccb::domains::items::throwing_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                          bool /*debug*/ )
+void ccb::domains::items::throwing_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query *parts, int /*batch*/,
+        bool /*debug*/ )
 {
     if( item_self.is_null() ) {
         return;
@@ -271,7 +275,7 @@ void ccb::domains::items::throwing_info( const item &item_self,  std::vector<ite
 
     const itype *t = item_self.type;
     const throw_correction_data *base_correction = t->throw_correction ?
-        &*t->throw_correction : nullptr;
+            &*t->throw_correction : nullptr;
     const bool has_bonus = base_correction &&
                            ( base_correction->damage_multiplier != 1.0f ||
                              base_correction->range_multiplier != 1.0f ||
@@ -280,7 +284,7 @@ void ccb::domains::items::throwing_info( const item &item_self,  std::vector<ite
                              base_correction->speed_multiplier != 1.0f ||
                              base_correction->weight_multiplier != 1.0f );
     const throw_correction_data *mod_correction = t->gunmod && t->gunmod->throw_correction ?
-        &*t->gunmod->throw_correction : nullptr;
+            &*t->gunmod->throw_correction : nullptr;
     const bool has_mod_bonus = mod_correction &&
                                ( mod_correction->damage_multiplier != 1.0f ||
                                  mod_correction->range_multiplier != 1.0f ||
@@ -310,8 +314,9 @@ void ccb::domains::items::throwing_info( const item &item_self,  std::vector<ite
     }
 }
 
-void ccb::domains::items::properties_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                            bool debug, const ccb::sim::WorldRuntime *world )
+void ccb::domains::items::properties_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query *parts, int batch,
+        bool debug, const ccb::sim::WorldRuntime *world )
 {
     if( item_self.is_null() ) {
         return;
@@ -343,7 +348,7 @@ void ccb::domains::items::properties_info( const item &item_self,  std::vector<i
     if( parts->test( iteminfo_parts::DESCRIPTION_CONDUCTIVITY ) ) {
         if( !ccb::domains::items::conductive( item_self ) ) {
             info.emplace_back( "BASE", _( "* This item <good>does not "
-                               "conduct</good> electricity." ) );
+                                          "conduct</good> electricity." ) );
         } else if( item_self.has_flag( flag_CONDUCTIVE ) ) {
             info.emplace_back( "BASE",
                                _( "* This item effectively <bad>conducts</bad> "
@@ -360,7 +365,7 @@ void ccb::domains::items::properties_info( const item &item_self,  std::vector<i
                 return e->name().translated();
             }, enumeration_conjunction::and_ );
             info.emplace_back( "BASE", string_format( _( "* This item can be used as <good>%s</good>." ),
-                    weapon_category_list ) );
+                               weapon_category_list ) );
         }
     }
 
@@ -369,7 +374,8 @@ void ccb::domains::items::properties_info( const item &item_self,  std::vector<i
         cata::flat_set<flag_id> flags;
         flags.insert( item_self.get_flags().begin(), item_self.get_flags().end() );
         flags.insert( item_self.type->get_flags().begin(), item_self.type->get_flags().end() );
-        flags.insert( item_self.tags_state().inherited_tags_cache.begin(), item_self.tags_state().inherited_tags_cache.end() );
+        flags.insert( item_self.tags_state().inherited_tags_cache.begin(),
+                      item_self.tags_state().inherited_tags_cache.end() );
 
         // ...and display those which have an info description
         for( const flag_id &e : sorted_lex( flags ) ) {
@@ -389,7 +395,8 @@ void ccb::domains::items::properties_info( const item &item_self,  std::vector<i
 
     append_radio_activation_info( item_self, info, parts );
 
-    if( parts->test( iteminfo_parts::DESCRIPTION_DIE ) && item_self.get_var( "die_num_sides", 0 ) != 0 ) {
+    if( parts->test( iteminfo_parts::DESCRIPTION_DIE ) &&
+        item_self.get_var( "die_num_sides", 0 ) != 0 ) {
         info.emplace_back( "DESCRIPTION",
                            string_format( _( "* This item can be used as a <info>die</info>, "
                                              "and has <info>%d</info> sides." ),

@@ -161,7 +161,7 @@ void write_item_contamination( native_flex_writer &json, const sol::table &entri
     json.member( "contamination" );
     json.start_array();
     const std::size_t count = checked_dense_array_size( entries, "contamination",
-        std::numeric_limits<std::size_t>::max() );
+                              std::numeric_limits<std::size_t>::max() );
     for( std::size_t i = 1; i <= count; ++i ) {
         const sol::table entry = entries.raw_get<sol::table>( i );
         json.start_object();
@@ -374,7 +374,7 @@ void write_item_counted_ids( native_flex_writer &json, const sol::table &options
         json.member( native );
         json.start_array();
         const std::size_t count = checked_dense_array_size( *entries, field,
-            std::numeric_limits<std::size_t>::max() );
+                                  std::numeric_limits<std::size_t>::max() );
         for( std::size_t i = 1; i <= count; ++i ) {
             const sol::table entry = entries->raw_get<sol::table>( i );
             json.start_array();
@@ -524,7 +524,7 @@ void write_item_mod( native_flex_writer &json, const sol::table &mod )
         json.member( "magazine_adaptor" );
         json.start_array();
         const std::size_t count = checked_dense_array_size( *adapters, "magazine_adapters",
-            std::numeric_limits<std::size_t>::max() );
+                                  std::numeric_limits<std::size_t>::max() );
         for( std::size_t i = 1; i <= count; ++i ) {
             const sol::table adapter = adapters->raw_get<sol::table>( i );
             json.start_array();

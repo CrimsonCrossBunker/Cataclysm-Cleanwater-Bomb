@@ -141,7 +141,7 @@ std::vector<item_category> sorted_pocket_categories(
     const cata::flat_set<item_category_id> &listed_cat );
 void whitelist_pocket_contents( item_pocket *selected_pocket );
 std::vector<std::pair<const item *, int>> get_item_adjacent_duplicate_counts(
-    const std::list<const item *> &items );
+        const std::list<const item *> &items );
 
 } // namespace ccb::internal::item_sub_split
 

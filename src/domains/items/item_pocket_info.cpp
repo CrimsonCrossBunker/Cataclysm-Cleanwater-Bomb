@@ -172,7 +172,7 @@ void pocket_restrictions_info( const pocket_data &data, const std::set<sub_bodyp
         } );
         if( !no_rigid_vec.empty() ) {
             std::set<translation, localized_comparator> to_print = body_part_type::consolidate(
-                    no_rigid_vec );
+                        no_rigid_vec );
             std::string bps = enumerate_as_string( to_print.begin(),
             to_print.end(), []( const translation & t ) {
                 return t.translated();
@@ -225,14 +225,15 @@ void pocket_ablative_contents_info( const item &ablative_armor, const std::strin
 
     size_t idx = 0;
     const std::vector<damage_info_order> &all_ablate = damage_info_order::get_all(
-            damage_info_order::info_type::ABLATE );
+                damage_info_order::info_type::ABLATE );
     for( const damage_info_order &dio : all_ablate ) {
         std::string label = string_format( idx == 0 ? _( "<bold>Protection</bold>: %s: " ) :
                                            pgettext( "protection info", " %s: " ),
                                            uppercase_first_letter( dio.dmg_type->name.translated() ) );
         iteminfo::flags flgs = idx == all_ablate.size() - 1 ?
                                iteminfo::is_decimal : iteminfo::no_newline | iteminfo::is_decimal;
-        info.emplace_back( arm_type_str, label, "", flgs, ccb::domains::items::resist( ablative_armor,  dio.dmg_type ) );
+        info.emplace_back( arm_type_str, label, "", flgs, ccb::domains::items::resist( ablative_armor,
+                           dio.dmg_type ) );
         idx++;
     }
 }
@@ -279,14 +280,14 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
     if( disp_pocket_number ) {
         if( sealable() ) {
             info.emplace_back( "DESCRIPTION", string_format( _( "<bold>%s pocket %d</bold>" ),
-                    translated_sealed_prefix(),
-                    pocket_number ) );
+                               translated_sealed_prefix(),
+                               pocket_number ) );
         } else if( is_ablative() && !contents.empty() ) {
             info.emplace_back( "DESCRIPTION", string_format( _( "<bold>Pocket %d</bold>: %s" ),
-                    pocket_number, contents.front().display_name() ) );
+                               pocket_number, contents.front().display_name() ) );
         } else {
             info.emplace_back( "DESCRIPTION", string_format( _( "<bold>Pocket %d</bold>" ),
-                    pocket_number ) );
+                               pocket_number ) );
         }
     }
     if( contents.empty() ) {
@@ -337,8 +338,8 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
     if( !is_ablative() ) {
         const bool preserve_order = is_type( pocket_type::MAGAZINE );
         const std::vector<std::pair<const item *, int>> counted_contents =
-            preserve_order ? get_item_adjacent_duplicate_counts( all_items_top() )
-            : get_item_duplicate_counts( all_items_top() );
+                    preserve_order ? get_item_adjacent_duplicate_counts( all_items_top() )
+                    : get_item_duplicate_counts( all_items_top() );
         bool contents_header = false;
 
         for( std::pair<item const *, int> content : counted_contents ) {
@@ -375,7 +376,8 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
     }
 }
 
-void item_pocket::favorite_info( std::vector<iteminfo> &info, const ccb::sim::WorldRuntime *world ) const
+void item_pocket::favorite_info( std::vector<iteminfo> &info,
+                                 const ccb::sim::WorldRuntime *world ) const
 {
     settings.info( info, world );
 }

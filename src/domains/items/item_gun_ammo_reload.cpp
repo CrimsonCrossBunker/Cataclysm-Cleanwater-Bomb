@@ -60,13 +60,16 @@ static const ammotype ammo_plutonium( "plutonium" );
 
 ccb::domains::items::ItemReloadOption::ItemReloadOption( const ItemReloadOption & ) = default;
 
-ccb::domains::items::ItemReloadOption &ccb::domains::items::ItemReloadOption::operator=( const ItemReloadOption & ) = default;
+ccb::domains::items::ItemReloadOption &ccb::domains::items::ItemReloadOption::operator=
+( const ItemReloadOption & ) = default;
 
-ccb::domains::items::ItemReloadOption::ItemReloadOption( const Character *who, const item_location &target,
-                                    const item_location &ammo, int pocket_index ) :
+ccb::domains::items::ItemReloadOption::ItemReloadOption( const Character *who,
+        const item_location &target,
+        const item_location &ammo, int pocket_index ) :
     who( who ), target( target ), ammo( ammo ), pocket_index( pocket_index )
 {
-    if( ccb::domains::items::is_ammo_belt( *(this->target) ) && this->target->type->magazine->linkage ) {
+    if( ccb::domains::items::is_ammo_belt( *( this->target ) ) &&
+        this->target->type->magazine->linkage ) {
         max_qty = this->who->charges_of( * this->target->type->magazine->linkage );
     }
     qty( max_qty );
@@ -74,11 +77,12 @@ ccb::domains::items::ItemReloadOption::ItemReloadOption( const Character *who, c
 
 int ccb::domains::items::ItemReloadOption::moves() const
 {
-    int mv = ammo.obtain_cost( *who, qty() ) + ccb::domains::character::item_reload_cost( *(who),  *target, *ammo, qty() );
+    int mv = ammo.obtain_cost( *who, qty() ) + ccb::domains::character::item_reload_cost( *( who ),
+             *target, *ammo, qty() );
     if( target.has_parent() ) {
         item_location parent = target.parent_item();
         if( parent->is_gun() && !target->is_gunmod() ) {
-            mv += ccb::domains::items::get_reload_time( *(parent) ) * 1.5;
+            mv += ccb::domains::items::get_reload_time( *( parent ) ) * 1.5;
         } else if( parent->is_tool() ) {
             mv += 100;
         }
@@ -94,7 +98,7 @@ void ccb::domains::items::ItemReloadOption::qty( int val )
         // MAGAZINE targeted reload loads loose ammo and follows the
         // general capacity math below, scoped to that pocket so sibling
         // wells do not poison the count on multimag hosts.
-        const std::vector<item_pocket *> pockets = ccb::domains::items::get_pockets( *(target), 
+        const std::vector<item_pocket *> pockets = ccb::domains::items::get_pockets( *( target ),
         []( const item_pocket & ) {
             return true;
         } );
@@ -107,8 +111,8 @@ void ccb::domains::items::ItemReloadOption::qty( int val )
         }
     }
 
-    bool ammo_in_container = ccb::domains::items::is_ammo_container( *(ammo) );
-    bool ammo_in_liquid_container = ccb::domains::items::is_watertight_container( *(ammo) );
+    bool ammo_in_container = ccb::domains::items::is_ammo_container( *( ammo ) );
+    bool ammo_in_liquid_container = ccb::domains::items::is_watertight_container( *( ammo ) );
     item &ammo_obj = ( ammo_in_container || ammo_in_liquid_container ) ?
                      // this is probably not the right way to do this. there is no guarantee whatsoever that ammo_obj will be an ammo
                      *ammo->get_contents().all_items_top( pocket_type::CONTAINER ).front() : *ammo;
@@ -177,7 +181,7 @@ int ccb::domains::items::casings_count( const item &item_self )
 {
     int res = 0;
 
-    ccb::domains::items::casings_handle( *(const_cast<item *>( (&item_self) )),  [&res]( item & ) {
+    ccb::domains::items::casings_handle( *( const_cast<item *>( ( &item_self ) ) ),  [&res]( item & ) {
         ++res;
         return false;
     } );
@@ -185,7 +189,8 @@ int ccb::domains::items::casings_count( const item &item_self )
     return res;
 }
 
-void ccb::domains::items::casings_handle( item &item_self,  const std::function<bool( item & )> &func )
+void ccb::domains::items::casings_handle( item &item_self,
+        const std::function<bool( item & )> &func )
 {
     if( !item_self.is_gun() && !item_self.is_tool() ) {
         return;
@@ -285,7 +290,7 @@ bool reload_targeted_pocket( item &target, Character *who, item_location &ammo, 
                              int pocket_index, item *&preview_ammo, int64_t *removed_preview )
 {
     const auto source = [&]() -> item & {
-        return preview_ammo ? *preview_ammo : *ammo;
+        return preview_ammo ? *preview_ammo :*ammo;
     };
     std::vector<item_pocket *> all_pockets = ccb::domains::items::get_pockets( target,
     []( const item_pocket & ) {
@@ -395,7 +400,7 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
     }
 
     const auto source = [&]() -> item & {
-        return preview_ammo ? *preview_ammo : *ammo;
+        return preview_ammo ? *preview_ammo :*ammo;
     };
 
     if( !ccb::domains::items::can_reload_with( target, source(), true ) ) {
@@ -564,7 +569,8 @@ std::optional<bool> reload_copy_capacity( const item &root, int64_t target )
     if( root.uid().get_value() == target ) {
         return true;
     }
-    for( const item_pocket *pocket : ccb::domains::items::get_pockets( root,  []( const item_pocket & ) {
+    for( const item_pocket *pocket : ccb::domains::items::get_pockets( root,  [](
+    const item_pocket & ) {
     return true;
 } ) ) {
         for( const item *child : pocket->all_items_top() ) {
@@ -579,7 +585,8 @@ std::optional<bool> reload_copy_capacity( const item &root, int64_t target )
 
 } // namespace
 
-bool ccb::domains::items::reload( item &item_self,  Character &u, item_location ammo, int qty, int pocket_index )
+bool ccb::domains::items::reload( item &item_self,  Character &u, item_location ammo, int qty,
+                                  int pocket_index )
 {
     return reload_contents( item_self, &u, std::move( ammo ), qty, pocket_index, nullptr );
 }
@@ -658,7 +665,8 @@ item_location reload_item_at( item_location root, const std::vector<size_t> &pat
     return root;
 }
 
-bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p, std::vector<item> &drops )
+bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p,
+                                    std::vector<item> &drops )
 {
     return ccb::domains::items::detonate( item_self, p, drops,
                                           item_self.runtime_state().world );
@@ -679,7 +687,8 @@ bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p,
     if( item_self.type->explosion.power >= 0 ) {
         explosion_handler::explosion( source, here, p, item_self.type->explosion );
         return true;
-    } else if( item_self.type->ammo && ( item_self.type->ammo->special_cookoff || item_self.type->ammo->cookoff ) ) {
+    } else if( item_self.type->ammo && ( item_self.type->ammo->special_cookoff ||
+                                         item_self.type->ammo->cookoff ) ) {
         int charges_remaining = item_self.charges;
         const int rounds_exploded = ccb::sim::random::range( world, 1,
                                     charges_remaining / 2 );

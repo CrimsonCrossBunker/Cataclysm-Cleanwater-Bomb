@@ -204,7 +204,8 @@ static std::vector<std::pair<action_id, int>> build_action_menu_weightings( map 
     std::map<action_id, int> action_weightings;
 
     Character &player_character = get_player_character();
-    if( !ccb::domains::character::get_hostile_creatures( player_character,  MAX_VIEW_DISTANCE ).empty() ) {
+    if( !ccb::domains::character::get_hostile_creatures( player_character,
+            MAX_VIEW_DISTANCE ).empty() ) {
         if( !player_character.body_state().controlling_vehicle ) {
             action_weightings[ACTION_CYCLE_MOVE] = 400;
             action_weightings[ACTION_CYCLE_MOVE_REVERSE] = 400;

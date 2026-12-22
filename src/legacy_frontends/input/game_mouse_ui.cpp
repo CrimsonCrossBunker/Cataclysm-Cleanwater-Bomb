@@ -49,8 +49,8 @@ bool game::handle_mouseview( input_context &ctxt, std::string &action )
         action = ctxt.handle_input();
         if( action == "MOUSE_MOVE" ) {
             const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
-                ctxt.get_subtile_coordinates( game_windows( *this ).w_terrain,
-                                              ter_view_p.raw().xy(), true );
+                        ctxt.get_subtile_coordinates( game_windows( *this ).w_terrain,
+                                ter_view_p.raw().xy(), true );
             if( mouse_sub ) {
                 const tripoint_bub_ms pos = mouse_sub->first;
                 const std::optional<point> sub =
@@ -150,7 +150,7 @@ std::pair<tripoint_rel_omt, tripoint_rel_omt> game::mouse_edge_scrolling( input_
 {
     // It's the same operation technically, just using different coordinate systems.
     const std::pair<tripoint_rel_ms, tripoint_rel_ms> temp = game::mouse_edge_scrolling( ctxt, speed,
-        tripoint_rel_ms( last.raw() ), iso );
+            tripoint_rel_ms( last.raw() ), iso );
 
     return {tripoint_rel_omt( temp.first.raw() ), tripoint_rel_omt( temp.second.raw() )};
 }
@@ -158,8 +158,8 @@ std::pair<tripoint_rel_omt, tripoint_rel_omt> game::mouse_edge_scrolling( input_
 tripoint_rel_ms game::mouse_edge_scrolling_terrain( input_context &ctxt )
 {
     std::pair<tripoint_rel_ms, tripoint_rel_ms> ret = mouse_edge_scrolling( ctxt,
-        std::max( DEFAULT_TILESET_ZOOM / uistate.tileset_zoom, 1 ),
-        last_mouse_edge_scroll_vector_terrain, g->is_tileset_isometric() );
+            std::max( DEFAULT_TILESET_ZOOM / uistate.tileset_zoom, 1 ),
+            last_mouse_edge_scroll_vector_terrain, g->is_tileset_isometric() );
     last_mouse_edge_scroll_vector_terrain = ret.second;
     last_mouse_edge_scroll_vector_overmap = tripoint_rel_omt::zero;
     return ret.first;
@@ -220,7 +220,9 @@ void register_default_move_and_interact_actions( input_context &ctxt )
 
 void register_default_inv_combat_craft_actions( input_context &ctxt, bool driving )
 {
-    for( const char *act : { "inventory", "compare" } ) {
+    for( const char *act : {
+             "inventory", "compare"
+         } ) {
         ctxt.register_action( act );
     }
     ctxt.register_action( driving ? "vehicle_shift_up" : "organize" );
@@ -247,7 +249,9 @@ void register_default_inv_combat_craft_actions( input_context &ctxt, bool drivin
 
 void register_default_ui_debug_and_mouse_actions( input_context &ctxt )
 {
-    for( const char *act : { "save", "quicksave" } ) {
+    for( const char *act : {
+             "save", "quicksave"
+         } ) {
         ctxt.register_action( act );
     }
 #if !defined(RELEASE)
