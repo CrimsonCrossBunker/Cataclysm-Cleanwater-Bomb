@@ -268,5 +268,16 @@ inline float lunge_out_and_back( float t )
 
 std::map<tripoint_bub_ms, int> display_npc_attack_potential();
 
+namespace cata_tiles_frame_diag
+{
+inline bool enabled()
+{
+    static const bool on = std::getenv( "CCB_FRAME_PROFILE" ) != nullptr;
+    return on;
+}
+inline thread_local uint64_t relief_quads = 0;
+inline thread_local uint64_t snow_quads = 0;
+} // namespace cata_tiles_frame_diag
+
 #endif // TILES
 #endif // CATA_SRC_LEGACY_FRONTENDS_SDL_CATA_TILES_INTERNAL_H

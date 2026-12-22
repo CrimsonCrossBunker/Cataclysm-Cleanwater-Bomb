@@ -3,6 +3,8 @@
 #if defined(TILES)
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
 #include <functional>
 #include <map>
 #include <optional>
@@ -14,6 +16,7 @@
 #include "domains/systems/cached_options.h"
 #include "domains/systems/catacharset.h"
 #include "domains/systems/color.h"
+#include "domains/systems/debug.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
 #include "domains/systems/wcwidth.h"
@@ -131,23 +134,20 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
                                     const bool draw_text, const bool draw_minimap )
 {
     ccb::frame_profiler::scoped_phase prof_ui( ccb::frame_profiler::frame_phase::draw_sidebar_ui );
+    static const bool frame_profile = std::getenv( "CCB_FRAME_PROFILE" ) != nullptr;
+    using clock = std::chrono::steady_clock;
+    const clock::time_point t0 = frame_profile ? clock::now() : clock::time_point{};
     if( !unbind_sprite_shader() ) {
         return;
     }
+    const clock::time_point t_after_unbind = frame_profile ? clock::now() : clock::time_point{};
     const point buffer_dims = compute_display_buffer_dims();
     if( scaling_factor > 1 ) {
         RenderSetLogicalSize( renderer, buffer_dims.x, buffer_dims.y );
     }
-    const bool can_diff = prev_sidebar != nullptr &&
-                          prev_sidebar->windows.size() == sidebar.windows.size();
-    const bool option_use_ascii = get_option<bool>( "USE_DRAW_ASCII_LINES_ROUTINE" );
-    for( std::size_t wi = 0; wi < sidebar.windows.size(); ++wi ) {
-        const ccb::session::RenderSidebarWindowSnapshot &win = sidebar.windows[wi];
-        if( win.width <= 0 || win.height <= 0 ) {
-            continue;
-        }
-        if( win.is_pixel_minimap && pixel_minimap_option ) {
-            if( !draw_minimap || !draw_scope.should_draw() || !tilecontext ) {
+    if( draw_minimap && draw_scope.should_draw() && tilecontext ) {
+        for( const ccb::session::RenderSidebarWindowSnapshot &win : sidebar.windows ) {
+            if( win.width <= 0 || win.height <= 0 || !win.is_pixel_minimap || !pixel_minimap_option ) {
                 continue;
             }
             const SDL_Rect bg_rect{
@@ -158,40 +158,71 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
             tilecontext->draw_minimap_from_latest_snapshot(
                 point( win.pos_x * fontwidth, win.pos_y * fontheight ),
                 win.width * font->width, win.height * font->height );
-            continue;
         }
-        if( !draw_text ) {
-            continue;
-        }
-        const ccb::session::RenderSidebarWindowSnapshot *prev_win = nullptr;
-        if( can_diff ) {
-            const ccb::session::RenderSidebarWindowSnapshot &cand = prev_sidebar->windows[wi];
-            if( !cand.is_pixel_minimap && cand.pos_x == win.pos_x && cand.pos_y == win.pos_y &&
-                cand.width == win.width && cand.height == win.height ) {
-                prev_win = &cand;
-            }
-        }
-        const point offset( win.pos_x * fontwidth, win.pos_y * fontheight );
-        const bool rows_aligned = win.pos_y * font->height == offset.y;
+    }
+    const clock::time_point t_after_minimap = frame_profile ? clock::now() : clock::time_point{};
+    int dirty_rows = 0;
+    if( draw_text ) {
+        const bool can_diff = prev_sidebar != nullptr &&
+                              prev_sidebar->windows.size() == sidebar.windows.size();
+        const bool option_use_ascii = get_option<bool>( "USE_DRAW_ASCII_LINES_ROUTINE" );
+        const bool immediate_text = !text_atlas_enabled( renderer );
         bool pass_begun = false;
-        for( int j = 0; j < win.height; ++j ) {
-            if( prev_win != nullptr &&
-                j < static_cast<int>( win.lines.size() ) &&
-                j < static_cast<int>( prev_win->lines.size() ) &&
-                win.lines[j] == prev_win->lines[j] ) {
+        for( std::size_t wi = 0; wi < sidebar.windows.size(); ++wi ) {
+            const ccb::session::RenderSidebarWindowSnapshot &win = sidebar.windows[wi];
+            if( win.width <= 0 || win.height <= 0 || ( win.is_pixel_minimap && pixel_minimap_option ) ) {
                 continue;
             }
-            if( !pass_begun ) {
-                curses_text_batch.begin_pass( renderer, !text_atlas_enabled( renderer ) );
-                pass_begun = true;
+            const ccb::session::RenderSidebarWindowSnapshot *prev_win = nullptr;
+            if( can_diff ) {
+                const ccb::session::RenderSidebarWindowSnapshot &cand = prev_sidebar->windows[wi];
+                if( !cand.is_pixel_minimap && cand.pos_x == win.pos_x && cand.pos_y == win.pos_y &&
+                    cand.width == win.width && cand.height == win.height ) {
+                    prev_win = &cand;
+                }
             }
-            draw_sidebar_snapshot_window_row( font, win, offset, buffer_dims, option_use_ascii, j );
-            if( !rows_aligned ) {
+            const point offset( win.pos_x * fontwidth, win.pos_y * fontheight );
+            const bool rows_aligned = win.pos_y * font->height == offset.y;
+            if( !rows_aligned && !curses_text_batch.empty() ) {
                 curses_text_batch.flush( renderer );
             }
+            for( int j = 0; j < win.height; ++j ) {
+                if( prev_win != nullptr &&
+                    j < static_cast<int>( win.lines.size() ) &&
+                    j < static_cast<int>( prev_win->lines.size() ) &&
+                    win.lines[j] == prev_win->lines[j] ) {
+                    continue;
+                }
+                if( !pass_begun ) {
+                    curses_text_batch.begin_pass( renderer, immediate_text );
+                    pass_begun = true;
+                }
+                ++dirty_rows;
+                draw_sidebar_snapshot_window_row( font, win, offset, buffer_dims, option_use_ascii, j );
+                if( !rows_aligned ) {
+                    curses_text_batch.flush( renderer );
+                }
+            }
         }
-        if( pass_begun ) {
+        if( pass_begun && !curses_text_batch.empty() ) {
             curses_text_batch.flush( renderer );
+        }
+    }
+    if( frame_profile ) {
+        const clock::time_point t_end = clock::now();
+        const auto ms_between = []( const clock::time_point & a, const clock::time_point & b ) {
+            return std::chrono::duration<double, std::milli>( b - a ).count();
+        };
+        const double total_ms = ms_between( t0, t_end );
+        if( total_ms > 4.0 ) {
+            DebugLog( D_INFO, DC_ALL )
+                    << "slow sidebar_ui: total_ms=" << total_ms
+                    << " unbind_ms=" << ms_between( t0, t_after_unbind )
+                    << " minimap_ms=" << ms_between( t_after_unbind, t_after_minimap )
+                    << " text_ms=" << ms_between( t_after_minimap, t_end )
+                    << " dirty_rows=" << dirty_rows
+                    << " draw_text=" << draw_text
+                    << " draw_minimap=" << draw_minimap;
         }
     }
 }

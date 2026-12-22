@@ -138,7 +138,7 @@ void retire_invalid_tasks( runtime &owner )
     if( !retired_task_keys.empty() ) {
         owner.tasks.erase( std::remove_if(
                                owner.tasks.begin(), owner.tasks.end(),
-                               [&retired_task_keys]( const persistent_task & task ) {
+        [&retired_task_keys]( const persistent_task & task ) {
             return retired_task_keys.count( { task.owner, task.id } ) != 0;
         } ), owner.tasks.end() );
         ccb::sim::messages::push(
@@ -390,7 +390,7 @@ sol::table build_task_dispatch_payload(
 void dispatch_due_task( runtime &owner, const persistent_task &task, const std::int64_t now )
 {
     const auto pending = std::find_if( owner.tasks.begin(), owner.tasks.end(),
-                                       [&task]( const persistent_task & candidate ) {
+    [&task]( const persistent_task & candidate ) {
         return candidate.id == task.id && candidate.owner == task.owner;
     } );
     if( pending == owner.tasks.end() ) {
@@ -476,7 +476,7 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
                result.get_type() == sol::type::boolean && !result.get<bool>() ) {
         owner.tasks.erase( std::remove_if(
                                owner.tasks.begin(), owner.tasks.end(),
-                               [&task]( const persistent_task & candidate ) {
+        [&task]( const persistent_task & candidate ) {
             return candidate.id == task.id && candidate.owner == task.owner;
         } ), owner.tasks.end() );
     }
@@ -504,12 +504,23 @@ void runtime_process_tasks()
             }
         }
         std::sort( due.begin(), due.end(), []( const persistent_task & lhs,
-                                               const persistent_task & rhs ) {
+        const persistent_task & rhs ) {
             return std::tie( lhs.due_turn, lhs.id ) < std::tie( rhs.due_turn, rhs.id );
         } );
         for( const persistent_task &task : due ) {
             dispatch_due_task( *owner, task, now );
         }
+    }
+}
+
+void runtime_step_incremental_gc()
+{
+    constexpr int step_kb = 8;
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( !owner || !owner->world_is_ready || !owner->lua || owner->callback_depth != 0 ) {
+            continue;
+        }
+        lua_gc( owner->lua->lua_state(), LUA_GCSTEP, step_kb );
     }
 }
 

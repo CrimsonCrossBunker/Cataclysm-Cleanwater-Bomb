@@ -255,6 +255,7 @@ bool runtime_save( ccb::sim::WorldRuntime *world, std::string &error );
 bool runtime_save( std::string &error );
 void runtime_after_save( bool success, std::string_view error );
 void runtime_process_tasks();
+void runtime_step_incremental_gc();
 void runtime_process_character_recurring( Character &character );
 bool has_platform_mapgen_postprocess_for( std::string_view terrain_id, int zlevel );
 bool dispatch_platform_mapgen_generate( mapgendata &data );
@@ -406,12 +407,21 @@ std::optional<bool> invoke_technique_condition_handler(
     std::string_view phase, const Creature *target = nullptr );
 #else
 inline bool invoke_technique_combat_predicate(
-    std::string_view, std::string_view, const Character &, const Creature & ) { return false; }
+    std::string_view, std::string_view, const Character &, const Creature & )
+{
+    return false;
+}
 inline std::optional<double> invoke_technique_cooldown_handler(
-    std::string_view, std::string_view, std::string_view, const Character &, double ) { return std::nullopt; }
+    std::string_view, std::string_view, std::string_view, const Character &, double )
+{
+    return std::nullopt;
+}
 inline std::optional<bool> invoke_technique_condition_handler(
     std::string_view, std::string_view, std::string_view,
-    const Character &, std::string_view, const Creature * = nullptr ) { return std::nullopt; }
+    const Character &, std::string_view, const Creature * = nullptr )
+{
+    return std::nullopt;
+}
 #endif
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -422,7 +432,10 @@ std::optional<double> invoke_mounted_charge_damage_handler(
 #else
 inline std::optional<double> invoke_mounted_charge_damage_handler(
     std::string_view, std::string_view, std::string_view, const Character &,
-    const mounted_charge_profile &, int, double ) { return std::nullopt; }
+    const mounted_charge_profile &, int, double )
+{
+    return std::nullopt;
+}
 #endif
 struct grapple_plan {
     bool allowed = false;
@@ -452,10 +465,16 @@ std::optional<grapple_plan> invoke_technique_grapple_handler(
 #else
 inline std::optional<technique_position_plan> invoke_technique_position_handler(
     std::string_view, std::string_view, std::string_view,
-    const Character &, const tripoint_bub_ms &, std::string_view ) { return std::nullopt; }
+    const Character &, const tripoint_bub_ms &, std::string_view )
+{
+    return std::nullopt;
+}
 inline std::optional<grapple_plan> invoke_technique_grapple_handler(
     std::string_view, std::string_view, std::string_view,
-    const Character &, const Creature &, int, int ) { return std::nullopt; }
+    const Character &, const Creature &, int, int )
+{
+    return std::nullopt;
+}
 #endif
 
 /** Dispatch a Lua-first post-consumption item handler. */

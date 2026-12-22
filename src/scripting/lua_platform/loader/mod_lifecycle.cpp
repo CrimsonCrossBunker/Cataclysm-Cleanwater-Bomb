@@ -124,14 +124,14 @@ void bind_ordered_mutation_lifecycle( mutation_branch &definition, const JsonObj
     }
     const JsonObject handlers = lifecycle->get_object();
     const auto bind = [&]( const char *field, const char *phase,
-                           mutation_branch::lifecycle_callback & callback ) {
+    mutation_branch::lifecycle_callback & callback ) {
         if( handlers.has_member( field ) ) {
             const std::string name = handlers.get_string( field );
             if( name.empty() || name.find( '\0' ) != std::string::npos ) {
                 handlers.throw_error_at( field, "mutation lifecycle requires a registered handler name" );
             }
             callback = [owner = std::string( source ), name, phase]( Character & actor,
-                const trait_id & id ) {
+            const trait_id & id ) {
                 detail::invoke_mutation_lifecycle_handler( owner, id.str(), phase, name, actor );
             };
         }
@@ -150,7 +150,7 @@ void load_core_content( const fs::path &root )
 
     const auto no_world_mods = std::make_shared<const std::set<std::string>>();
     const loader_detail::runtime_state core = loader_detail::load_source( { "core", root, entry, mod_source_type::core_content },
-        no_world_mods );
+            no_world_mods );
     const bool core_already_loaded =
         bodypart_str_id( "bp_null" ).is_valid() && sub_bodypart_str_id( "sub_bp_null" ).is_valid();
     std::string error;
@@ -193,7 +193,7 @@ bool read_mod_definition( const fs::path &root, mod_definition &result, std::str
         sol::state lua;
         initialize_state( lua, canonical_root, nullptr, nullptr, mod_source_type::mod, true );
         const loader_detail::file_execution_result execution = loader_detail::execute_file( lua, path,
-            "Lua-first Mod metadata" );
+                "Lua-first Mod metadata" );
         if( execution.return_count != 1 ) {
             error = "Lua-first Mod metadata [" + path.generic_u8string() +
                     "]: expected exactly one ccb.ModDefinition return value; "
@@ -508,7 +508,7 @@ void restore_baseline_session_for_tests()
         stash.stashed = false;
     }
     const std::vector<std::shared_ptr<runtime>> &baseline =
-        detail::protected_test_baseline_runtimes();
+                detail::protected_test_baseline_runtimes();
     detail::stop_runtime_event_bridge();
     for( const std::shared_ptr<runtime> &owner : baseline ) {
         if( owner ) {
@@ -552,9 +552,9 @@ bool has_primary_mapgen_for( const std::string_view terrain_id )
 {
     const loader_detail::loader_session_state &s = loader_detail::session_state();
     const std::vector<loader_detail::runtime_state> &states = s.candidate_is_prepared ?
-        s.prepared_states : s.active_states;
+            s.prepared_states : s.active_states;
     return std::any_of( states.begin(), states.end(),
-                        [terrain_id]( const loader_detail::runtime_state & state ) {
+    [terrain_id]( const loader_detail::runtime_state & state ) {
         return runtime_has_primary_mapgen_for( state.platform, terrain_id );
     } );
 }
@@ -692,7 +692,9 @@ std::string console_value( lua_State *lua, const int index, const bool expand_ta
             return "<table: insufficient stack space>";
         }
         const int top = lua_gettop( lua );
-        const on_out_of_scope restore_stack( [lua, top]() { lua_settop( lua, top ); } );
+        const on_out_of_scope restore_stack( [lua, top]() {
+            lua_settop( lua, top );
+        } );
         const int table = lua_absindex( lua, index );
         int count = 0;
         std::string result = "{";
@@ -724,7 +726,7 @@ bool execute_console( const std::string &mod_id, const std::string &source,
         return false;
     }
     const auto found = std::find_if( s.active_states.begin(), s.active_states.end(),
-                                     [&mod_id]( const loader_detail::runtime_state & state ) {
+    [&mod_id]( const loader_detail::runtime_state & state ) {
         return state.type == mod_source_type::mod && state.id == mod_id;
     } );
     if( found == s.active_states.end() ) {
@@ -742,7 +744,7 @@ bool execute_console( const std::string &mod_id, const std::string &source,
         // existing world-ready, owner, handle and domain mutation checks.
         const detail::callback_scope callback( *found->platform );
         const sol::protected_function_result result = found->lua->safe_script(
-                source, sol::script_pass_on_error, "=CCB console: " + mod_id, sol::load_mode::text );
+                    source, sol::script_pass_on_error, "=CCB console: " + mod_id, sol::load_mode::text );
         if( !result.valid() ) {
             const sol::error script_error = result;
             error = "Lua console [" + mod_id + "]: " + script_error.what();
@@ -792,6 +794,7 @@ void after_save( bool success, std::string_view error )
 void on_turn()
 {
     runtime_process_tasks();
+    runtime_step_incremental_gc();
 }
 } // namespace cata::lua_platform
 #endif // CATA_ENABLE_LUA_PLATFORM

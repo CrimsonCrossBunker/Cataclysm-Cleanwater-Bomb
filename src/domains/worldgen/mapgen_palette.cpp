@@ -1,9 +1,11 @@
 #include "domains/worldgen/mapgen_internal.h"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -88,7 +90,7 @@ const mapgen_palette &mapgen_palette::get( const palette_id &id )
     }
 
     debugmsg( "Requested palette with unknown id %s", id.c_str() );
-    static mapgen_palette dummy;
+    static const mapgen_palette dummy;
     return dummy;
 }
 
@@ -167,19 +169,27 @@ void mapgen_palette::add( const mapgen_palette &rh, const add_palette_context &c
     for( const mapgen_value<std::string> &recursive_palette : rh.palettes_used ) {
         add( recursive_palette, new_context );
     }
+    if( format_placings.empty() && !rh.format_placings.empty() ) {
+        format_placings.reserve( rh.format_placings.size() );
+    }
+    const std::vector<mapgen_constraint<palette_id>> &constraints = context.constraints;
     for( const auto &placing : rh.format_placings ) {
-        const std::vector<mapgen_constraint<palette_id>> &constraints = context.constraints;
-        std::vector<shared_ptr_fast<const jmapgen_piece>> constrained_placings = placing.second;
-        if( !constraints.empty() ) {
-            for( shared_ptr_fast<const jmapgen_piece> &piece : constrained_placings ) {
-                piece = make_shared_fast<ccb::internal::mapgen_split::jmapgen_constrained<palette_id>>(
-                            std::move( piece ), constraints );
+        std::vector<shared_ptr_fast<const jmapgen_piece>> &these_placings =
+                    format_placings[placing.first];
+        if( constraints.empty() ) {
+            these_placings.insert( these_placings.end(),
+                                   placing.second.begin(), placing.second.end() );
+        } else {
+            these_placings.reserve( these_placings.size() + placing.second.size() );
+            for( const shared_ptr_fast<const jmapgen_piece> &piece : placing.second ) {
+                these_placings.push_back(
+                    make_shared_fast<ccb::internal::mapgen_split::jmapgen_constrained<palette_id>>(
+                        piece, constraints ) );
             }
         }
-        std::vector<shared_ptr_fast<const jmapgen_piece>> &these_placings =
-            format_placings[placing.first];
-        these_placings.insert( these_placings.end(),
-                               constrained_placings.begin(), constrained_placings.end() );
+    }
+    if( keys_with_terrain.empty() && !rh.keys_with_terrain.empty() ) {
+        keys_with_terrain.reserve( rh.keys_with_terrain.size() );
     }
     for( const map_key &placing : rh.keys_with_terrain ) {
         keys_with_terrain.insert( placing );
@@ -228,31 +238,53 @@ mapgen_palette mapgen_palette::load_internal( const JsonObject &jo, std::string_
 
     std::string c = "palette " + new_pal.id.str();
     using namespace ccb::internal::mapgen_split;
-    load_terrain_palette( new_pal, jo, "terrain", c );
-    load_terrain_palette( new_pal, jo, "furniture", c );
-    load_prop_palette( new_pal, jo, "fields", c );
-    load_spawn_palette( new_pal, jo, "npcs", c );
-    load_prop_palette( new_pal, jo, "signs", c );
-    load_item_palette( new_pal, jo, "vendingmachines", c );
-    load_item_palette( new_pal, jo, "toilets", c );
-    load_item_palette( new_pal, jo, "gaspumps", c );
-    load_item_palette( new_pal, jo, "items", c );
-    load_spawn_palette( new_pal, jo, "monsters", c );
-    load_spawn_palette( new_pal, jo, "vehicles", c );
-    load_item_palette( new_pal, jo, "item", c );
-    load_spawn_palette( new_pal, jo, "remove_vehicles", c );
-    load_spawn_palette( new_pal, jo, "remove_all", c );
-    load_terrain_palette( new_pal, jo, "traps", c );
-    load_spawn_palette( new_pal, jo, "monster", c );
-    load_terrain_palette( new_pal, jo, "rubble", c );
-    load_prop_palette( new_pal, jo, "computers", c );
-    load_item_palette( new_pal, jo, "sealed_item", c );
-    load_nested_palette( new_pal, jo, "nested", c );
-    load_item_palette( new_pal, jo, "liquids", c );
-    load_item_palette( new_pal, jo, "corpses", c );
-    load_prop_palette( new_pal, jo, "graffiti", c );
-    load_prop_palette( new_pal, jo, "zones", c );
-    load_terrain_palette( new_pal, jo, "ter_furn_transforms", c );
+    const bool has_mapping = jo.has_object( "mapping" );
+    std::unordered_set<std::string> mapping_members;
+    if( has_mapping ) {
+        for( const JsonMember member : jo.get_object( "mapping" ) ) {
+            JsonObject sub = member.get_object();
+            sub.allow_omitted_members();
+            for( const JsonMember sub_member : sub ) {
+                mapping_members.emplace( sub_member.name() );
+            }
+        }
+    }
+    using palette_loader_fn = void ( * )( mapgen_palette &, const JsonObject &,
+                                          const std::string &, const std::string & );
+    static const std::array<std::pair<const char *, palette_loader_fn>, 25> section_loaders = { {
+            { "terrain", &load_terrain_palette },
+            { "furniture", &load_terrain_palette },
+            { "fields", &load_prop_palette },
+            { "npcs", &load_spawn_palette },
+            { "signs", &load_prop_palette },
+            { "vendingmachines", &load_item_palette },
+            { "toilets", &load_item_palette },
+            { "gaspumps", &load_item_palette },
+            { "items", &load_item_palette },
+            { "monsters", &load_spawn_palette },
+            { "vehicles", &load_spawn_palette },
+            { "item", &load_item_palette },
+            { "remove_vehicles", &load_spawn_palette },
+            { "remove_all", &load_spawn_palette },
+            { "traps", &load_terrain_palette },
+            { "monster", &load_spawn_palette },
+            { "rubble", &load_terrain_palette },
+            { "computers", &load_prop_palette },
+            { "sealed_item", &load_item_palette },
+            { "nested", &load_nested_palette },
+            { "liquids", &load_item_palette },
+            { "corpses", &load_item_palette },
+            { "graffiti", &load_prop_palette },
+            { "zones", &load_prop_palette },
+            { "ter_furn_transforms", &load_terrain_palette },
+        }
+    };
+    for( const auto &[section_name, loader] : section_loaders ) {
+        if( ( has_mapping && mapping_members.count( section_name ) != 0 ) ||
+            jo.has_object( section_name ) ) {
+            loader( new_pal, jo, section_name, c );
+        }
+    }
 
     for( mapgen_palette::placing_map::value_type &p : format_placings ) {
         p.second.erase(

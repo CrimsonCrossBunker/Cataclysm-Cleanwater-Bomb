@@ -31,6 +31,14 @@
 #include "scripting/lua_platform/lua_platform_sol.h"
 #include "sim/world/world_runtime.h"
 
+#if defined(__SANITIZE_THREAD__)
+    #define CATA_TEST_HAS_TSAN 1
+#elif defined(__has_feature)
+    #if __has_feature( thread_sanitizer )
+        #define CATA_TEST_HAS_TSAN 1
+    #endif
+#endif
+
 namespace
 {
 
@@ -298,6 +306,125 @@ hooks.override("bench_base:cross.add", {
         return cross_fn( 1000 ).get<std::int64_t>();
     };
 #endif
+}
+
+TEST_CASE( "lua_platform_incremental_gc_turn_pause_and_determinism",
+           "[lua_platform][gc]" )
+{
+    const auto run_stress = []( int &kb_at_100_out, int &final_kb_out,
+                                double &max_gc_step_ms_out ) -> std::int64_t {
+        hook_bench_session session;
+        const platform_lua_test_directory mod_dir;
+        mod_dir.write( std::filesystem::u8path( "mod.lua" ), R"lua(
+local ccb = require("ccb")
+return ccb.ModDefinition {
+    id = "gc_stress",
+    name = "Incremental GC Stress",
+    version = "0.1.0",
+    dependencies = {},
+}
+)lua" );
+        mod_dir.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local ring = {}
+local checksum = 0
+
+function gc_stress_turn(turn)
+    local acc = 0
+    for i = 1, 1500 do
+        local entry = {
+            t = turn,
+            idx = i,
+            tag = "gc_" .. tostring(turn) .. "_" .. tostring(i % 97),
+        }
+        acc = (acc + entry.idx + #entry.tag) % 1000003
+    end
+    local slot = ((turn - 1) % 64) + 1
+    ring[slot] = { turn = turn, acc = acc }
+    checksum = (checksum * 131 + acc + #ring) % 2147483647
+    return checksum
+end
+)lua" );
+
+        std::string error;
+        REQUIRE( platform::prepare_mods( {
+            {
+                "gc_stress", mod_dir.root, mod_dir.root / "main.lua",
+                platform::mod_source_type::mod
+            },
+        }, error ) );
+        INFO( error );
+        REQUIRE( platform::apply_prepared_content( error ) );
+        REQUIRE( platform::validate_finalized_prepared_content( error ) );
+        platform::commit_prepared_mods();
+
+        const restore_on_out_of_scope<bool> restore_test_mode( test_mode );
+        const restore_on_out_of_scope<bool> restore_debug_mode( debug_mode );
+        test_mode = false;
+        debug_mode = false;
+        platform::runtime_world_ready( true, &g->runtime() );
+
+        const std::shared_ptr<platform::runtime> rt =
+            platform::detail::find_active_runtime( "gc_stress" );
+        REQUIRE( rt );
+        REQUIRE( rt->lua );
+        lua_State *const lua = rt->lua->lua_state();
+        REQUIRE( lua_gc( lua, LUA_GCISRUNNING ) == 1 );
+        REQUIRE( lua_gc( lua, LUA_GCINC, 0, 0, 0 ) == LUA_GCINC );
+
+        const sol::protected_function turn_fn = ( *rt->lua )["gc_stress_turn"];
+        REQUIRE( turn_fn.valid() );
+
+        std::int64_t final_checksum = 0;
+        double max_step_ms = 0.0;
+        int kb_at_100 = 0;
+        int final_kb = 0;
+        for( int turn = 1; turn <= 500; ++turn ) {
+            const sol::protected_function_result res = turn_fn( turn );
+            REQUIRE( res.valid() );
+            final_checksum = res.get<std::int64_t>();
+            calendar::turn += 1_turns;
+            const auto t0 = std::chrono::steady_clock::now();
+            platform::on_turn();
+            const double step_ms = std::chrono::duration<double, std::milli>(
+                                       std::chrono::steady_clock::now() - t0 ).count();
+            max_step_ms = std::max( max_step_ms, step_ms );
+            if( turn == 100 ) {
+                kb_at_100 = lua_gc( lua, LUA_GCCOUNT );
+            }
+            if( turn == 500 ) {
+                final_kb = lua_gc( lua, LUA_GCCOUNT );
+            }
+        }
+        kb_at_100_out = kb_at_100;
+        final_kb_out = final_kb;
+        max_gc_step_ms_out = max_step_ms;
+        return final_checksum;
+    };
+
+    int kb_100_a = 0;
+    int kb_500_a = 0;
+    double max_step_ms_a = 0.0;
+    const std::int64_t checksum_a = run_stress( kb_100_a, kb_500_a, max_step_ms_a );
+
+    int kb_100_b = 0;
+    int kb_500_b = 0;
+    double max_step_ms_b = 0.0;
+    const std::int64_t checksum_b = run_stress( kb_100_b, kb_500_b, max_step_ms_b );
+
+    INFO( "kb_100_a=" << kb_100_a << " kb_500_a=" << kb_500_a
+          << " max_step_ms_a=" << max_step_ms_a
+          << " kb_100_b=" << kb_100_b << " kb_500_b=" << kb_500_b
+          << " max_step_ms_b=" << max_step_ms_b );
+#if defined(CATA_TEST_HAS_TSAN)
+    constexpr double max_step_budget_ms = 50.0;
+#else
+    constexpr double max_step_budget_ms = 10.0;
+#endif
+    CHECK( max_step_ms_a < max_step_budget_ms );
+    CHECK( max_step_ms_b < max_step_budget_ms );
+    CHECK( kb_500_a < 4 * kb_100_a + 2048 );
+    CHECK( kb_500_b < 4 * kb_100_b + 2048 );
+    CHECK( checksum_a == checksum_b );
 }
 
 #endif // CATA_ENABLE_LUA_PLATFORM

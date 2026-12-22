@@ -52,7 +52,8 @@
 
 static cata::value_ptr<parameterized_build_reqs> calculate_all_blueprint_reqs(
     const update_mapgen_id &id,
-    const std::map<std::string, std::map<std::string, translation>> &bp_params )
+    const std::map<std::string, std::map<std::string, translation>> &bp_params,
+    build_reqs_lookup_cache *const bp_cache )
 {
     cata::value_ptr<parameterized_build_reqs> result = cata::make_value<parameterized_build_reqs>();
     const std::vector<std::unique_ptr<update_mapgen_function_json>> &funcs = id->funcs();
@@ -151,7 +152,8 @@ static cata::value_ptr<parameterized_build_reqs> calculate_all_blueprint_reqs(
         result->reqs_by_parameters.emplace(
             chosen_params,
             get_build_reqs_for_furn_ter_ids(
-                get_changed_ids_from_update( nullptr, id, mapgen_arguments{ chosen_params } ) ) );
+                get_changed_ids_from_update( nullptr, id, mapgen_arguments{ chosen_params } ),
+                bp_cache ) );
     }
 
     return result;
@@ -272,10 +274,10 @@ void merge_aggregate_proficiency( std::vector<recipe_proficiency> &aggregate_pro
 
 } // namespace
 
-void recipe::finalize()
+void recipe::finalize( build_reqs_lookup_cache *const bp_cache )
 {
     if( bp_autocalc ) {
-        bp_build_reqs = calculate_all_blueprint_reqs( blueprint, bp_parameter_names );
+        bp_build_reqs = calculate_all_blueprint_reqs( blueprint, bp_parameter_names, bp_cache );
     } else if( test_mode && check_blueprint_needs ) {
         check_blueprint_requirements();
     }
@@ -367,7 +369,7 @@ void recipe::finalize()
     // ensure result name is always in front of the name for searching in crafting menu
     if( !name_.empty() && !is_practice() && !is_nested() && result_ ) {
         name_ = translation::to_translation( string_format( name_.translated(),
-            result_->nname( makes_amount() ) ) );
+                                             result_->nname( makes_amount() ) ) );
     }
 
     if( is_nested() ) {

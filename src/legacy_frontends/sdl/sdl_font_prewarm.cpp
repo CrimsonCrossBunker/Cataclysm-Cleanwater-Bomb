@@ -19,17 +19,33 @@
 
 void Font::prewarm_ascii( const SDL_Renderer_Ptr &renderer )
 {
-    std::vector<std::string> chars;
-    chars.reserve( 94 + 11 );
-    for( int c = 0x21; c <= 0x7E; ++c ) {
-        chars.emplace_back( 1, static_cast<char>( c ) );
-    }
     static constexpr std::array<uint32_t, 11> box_chars = {
         LINE_XOXO_UNICODE, LINE_OXOX_UNICODE, LINE_XXOO_UNICODE, LINE_OXXO_UNICODE,
         LINE_OOXX_UNICODE, LINE_XOOX_UNICODE, LINE_XXXO_UNICODE, LINE_XXOX_UNICODE,
         LINE_XOXX_UNICODE, LINE_OXXX_UNICODE, LINE_XXXX_UNICODE
     };
+    static constexpr std::array<uint32_t, 65> hud_symbols = {
+        0x2500, 0x2501, 0x2502, 0x2503, 0x250C, 0x2510, 0x2514, 0x2518,
+        0x251C, 0x2524, 0x252C, 0x2534, 0x253C,
+        0x2550, 0x2551, 0x2554, 0x2557, 0x255A, 0x255D, 0x2560, 0x2563,
+        0x2566, 0x2569, 0x256C,
+        0x2580, 0x2584, 0x2588, 0x2591, 0x2592, 0x2593, 0x25A0, 0x25A1,
+        0x25B2, 0x25B6, 0x25BA, 0x25BC, 0x25C0, 0x25C4, 0x25C6, 0x25C7,
+        0x25CB, 0x25CF,
+        0x2190, 0x2191, 0x2192, 0x2193, 0x2194, 0x2195, 0x2196, 0x2197,
+        0x2198, 0x2199,
+        0x00B0, 0x00B1, 0x00B7, 0x00D7, 0x00F7, 0x2013, 0x2014,
+        0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026
+    };
+    std::vector<std::string> chars;
+    chars.reserve( 94 + box_chars.size() + hud_symbols.size() );
+    for( int c = 0x21; c <= 0x7E; ++c ) {
+        chars.emplace_back( 1, static_cast<char>( c ) );
+    }
     for( const uint32_t cp : box_chars ) {
+        chars.push_back( utf32_to_utf8( cp ) );
+    }
+    for( const uint32_t cp : hud_symbols ) {
         chars.push_back( utf32_to_utf8( cp ) );
     }
     prewarm_glyphs( renderer, chars );

@@ -550,7 +550,7 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
                             : 16;
             }
             if( ccb::sim::session::on_sim_thread() ) {
-                g->publish_gameplay_render_snapshot();
+                g->publish_gameplay_render_snapshot( false, step_index == 0 );
                 ccb::sim::session::request_viewport_invalidation_from_sim();
                 const auto pace_until = now + std::chrono::milliseconds( target_ms );
                 while( std::chrono::steady_clock::now() < pace_until &&

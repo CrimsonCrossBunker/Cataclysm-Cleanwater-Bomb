@@ -88,6 +88,37 @@ tile_preparation::input capture_tile_prep_input(
     return values;
 }
 
+template<typename RowSprites, typename DrawFn>
+void draw_visibility_grouped_entries( RowSprites &row_sprites, const unsigned required_layer,
+                                      DrawFn &&draw_fn )
+{
+    bool has_invisible = false;
+    for( auto &entry : row_sprites ) {
+        if( required_layer && !( entry.sparse_layers & required_layer ) ) {
+            continue;
+        }
+        const auto &var = std::get<tile_render_info::sprite>( entry.tile->var );
+        if( var.invisible[0] ) {
+            has_invisible = true;
+            continue;
+        }
+        draw_fn( entry, var );
+    }
+    if( !has_invisible ) {
+        return;
+    }
+    for( auto &entry : row_sprites ) {
+        if( required_layer && !( entry.sparse_layers & required_layer ) ) {
+            continue;
+        }
+        const auto &var = std::get<tile_render_info::sprite>( entry.tile->var );
+        if( !var.invisible[0] ) {
+            continue;
+        }
+        draw_fn( entry, var );
+    }
+}
+
 } // namespace
 
 unsigned cata_tiles::sparse_layer_for( decltype( &cata_tiles::draw_furniture ) f )
@@ -307,6 +338,15 @@ void cata_tiles::draw_z_levels_and_overlays( render_world_snapshot &snap,
     m_deferring_subtile_pass = true;
     int cur_zlevel = std::max( center.z() - snap.header.observer_z_range, snap.header.min_z );
     const cata_shader::variant_pass *const tint_vp = get_shared_variant_pass();
+    const bool diag_on = cata_tiles_frame_diag::enabled();
+    const std::chrono::steady_clock::time_point diag_t0 =
+        diag_on ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    const uint64_t diag_sw_start = ( diag_on && tint_vp ) ? tint_vp->state_switch_count() : 0;
+    if( diag_on ) {
+        cata_tiles_frame_diag::relief_quads = 0;
+        cata_tiles_frame_diag::snow_quads = 0;
+    }
+    int diag_zlevels = 0;
     const bool shader_tint = tint_vp && tint_vp->tint_available();
     const bool tint_overlay = !tint_overlay_disabled() && !smooth_lighting_active &&
                               ( shader_tint || !is_isometric() );
@@ -325,6 +365,7 @@ void cata_tiles::draw_z_levels_and_overlays( render_world_snapshot &snap,
     const bool iso = is_isometric();
 
     while( cur_zlevel <= center.z() && !draw_aborted ) {
+        ++diag_zlevels;
         const half_open_rectangle<point> &cur_any_tile_range = iso
                 ? z_any_tile_range[center.z() - cur_zlevel] : top_any_tile_range;
         const bool zlev_has_color = snap.light_layer( cur_zlevel ).has_colored_lights && tint_overlay;
@@ -345,6 +386,19 @@ void cata_tiles::draw_z_levels_and_overlays( render_world_snapshot &snap,
     }
     draw_upper_wall_points_pass( snap, cur_zlevel, center, width, height, top_any_tile_range,
                                  command_frame, draw_aborted );
+    if( diag_on ) {
+        const double terrain_ms = std::chrono::duration<double, std::milli>(
+                                      std::chrono::steady_clock::now() - diag_t0 ).count();
+        if( terrain_ms > 12.0 ) {
+            const uint64_t diag_sw_end = tint_vp ? tint_vp->state_switch_count() : diag_sw_start;
+            DebugLog( D_INFO, DC_ALL )
+                    << "slow draw_terrain_detail: total_ms=" << terrain_ms
+                    << " zlevels=" << diag_zlevels
+                    << " shader_switches=" << ( diag_sw_end - diag_sw_start )
+                    << " relief_quads=" << cata_tiles_frame_diag::relief_quads
+                    << " snow_quads=" << cata_tiles_frame_diag::snow_quads;
+        }
+    }
     m_collecting_glide_critters = false;
     m_deferred_glide_critters.clear();
     m_deferred_glide_vparts_no_roof.clear();
@@ -441,6 +495,22 @@ void cata_tiles::draw_single_row_layers( const render_world_snapshot &snap,
         }
         const bool track_bounds = !iso && f != &cata_tiles::draw_zone_mark &&
                                   f != &cata_tiles::draw_zombie_revival_indicators;
+        if( f == &cata_tiles::draw_terrain && !iso ) {
+            draw_visibility_grouped_entries( row_sprites, required_layer,
+            [&]( row_sprite_entry & entry, const tile_render_info::sprite & var ) {
+                draw_one_sprite( entry, var, f, track_bounds );
+            } );
+            m_cur_bounds = nullptr;
+            m_cur_tint_sprites = nullptr;
+            m_cur_tint = nullptr;
+            for( tile_render_info &p : points ) {
+                if( const auto *ve = std::get_if<tile_render_info::vision_effect>( &p.var ) ) {
+                    p.scratch.height_3d = ( cur_zlevel - center.z() ) * zlevel_height;
+                    apply_vision_effects( p.view.pos, ve->vis, p.scratch.height_3d );
+                }
+            }
+            continue;
+        }
         if( f == &cata_tiles::draw_terrain ) {
             std::size_t sprite_idx = 0;
             for( tile_render_info &p : points ) {
@@ -460,6 +530,17 @@ void cata_tiles::draw_single_row_layers( const render_world_snapshot &snap,
         if( f == &cata_tiles::draw_vpart_no_roof || f == &cata_tiles::draw_vpart_roof ||
             f == &cata_tiles::draw_critter_at ) {
             prof_ent.emplace( ccb::frame_profiler::frame_phase::draw_entities );
+        }
+        const bool coalesce_layer = !iso && ( f == &cata_tiles::draw_furniture ||
+                                              f == &cata_tiles::draw_trap ||
+                                              f == &cata_tiles::draw_vpart_no_roof ||
+                                              f == &cata_tiles::draw_vpart_roof );
+        if( coalesce_layer ) {
+            draw_visibility_grouped_entries( row_sprites, required_layer,
+            [&]( row_sprite_entry & entry, const tile_render_info::sprite & var ) {
+                draw_one_sprite( entry, var, f, track_bounds );
+            } );
+            continue;
         }
         for( row_sprite_entry &entry : row_sprites ) {
             if( required_layer && !( entry.sparse_layers & required_layer ) ) {

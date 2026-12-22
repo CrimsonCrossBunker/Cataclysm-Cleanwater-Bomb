@@ -289,6 +289,14 @@ void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
                                   "Lua-first world state was not loaded: " + world_error );
     }
     runtime_process_tasks();
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( !owner || !owner->lua || owner->callback_depth != 0 ) {
+            continue;
+        }
+        lua_State *const lua = owner->lua->lua_state();
+        lua_gc( lua, LUA_GCCOLLECT );
+        lua_gc( lua, LUA_GCINC, 150, 200, 11 );
+    }
 }
 
 void resume_world_ready_for_tests( ccb::sim::WorldRuntime *const world )

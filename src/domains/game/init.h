@@ -51,6 +51,7 @@ struct overmap_migration_catalog_state;
 struct recipe_deferred_json_state;
 struct requirement_catalog_state;
 struct tname_segment_cache_state;
+struct mod_migrations_state;
 } // namespace ccb::domains::registries
 
 namespace ccb::internal::dev_bridge_split
@@ -65,6 +66,7 @@ struct adapter_state;
 
 namespace cata::lua_platform::loader_detail
 {
+struct bytecode_cache_store;
 struct loader_session_state;
 struct static_fb_cache_store;
 } // namespace cata::lua_platform::loader_detail
@@ -332,6 +334,7 @@ class DynamicDataLoader
         std::shared_ptr<ccb::domains::registries::staged_mission_actions_buffer> staged_mission_actions_;
         std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> lua_loader_session_;
         // Persistent across DynamicDataLoader::unload_data() reloads.
+        std::shared_ptr<cata::lua_platform::loader_detail::bytecode_cache_store> bytecode_cache_store_;
         std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> static_fb_cache_store_;
         std::shared_ptr<ccb::internal::dev_bridge_split::bridge_state> dev_bridge_state_;
         std::uint64_t zone_type_revision_ = 1;
@@ -353,7 +356,8 @@ class DynamicDataLoader
             std::shared_ptr<ccb::domains::registries::overmap_migration_catalog_state>,
             std::shared_ptr<ccb::domains::registries::recipe_deferred_json_state>,
             std::shared_ptr<ccb::domains::registries::requirement_catalog_state>,
-            std::shared_ptr<ccb::domains::registries::tname_segment_cache_state>
+            std::shared_ptr<ccb::domains::registries::tname_segment_cache_state>,
+            std::shared_ptr<ccb::domains::registries::mod_migrations_state>
             > domain_catalog_states_;
         // Persistent across DynamicDataLoader::unload_data() reloads.
         std::tuple <
@@ -403,6 +407,14 @@ class DynamicDataLoader
         void set_lua_loader_session_ptr(
             std::shared_ptr<cata::lua_platform::loader_detail::loader_session_state> state ) noexcept {
             lua_loader_session_ = std::move( state );
+        }
+        const std::shared_ptr<cata::lua_platform::loader_detail::bytecode_cache_store> &
+        bytecode_cache_store_ptr() const noexcept {
+            return bytecode_cache_store_;
+        }
+        void set_bytecode_cache_store_ptr(
+            std::shared_ptr<cata::lua_platform::loader_detail::bytecode_cache_store> store ) noexcept {
+            bytecode_cache_store_ = std::move( store );
         }
         const std::shared_ptr<cata::lua_platform::loader_detail::static_fb_cache_store> &
         static_fb_cache_store_ptr() const noexcept {

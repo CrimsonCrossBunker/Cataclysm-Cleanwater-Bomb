@@ -107,7 +107,7 @@ void tinymap::place_spawns( const mongroup_id &group, int chance,
                             int mission_id )
 {
     backing_map_.place_spawns( group, chance, rebase_bub( p1 ), rebase_bub( p2 ), z_level, density,
-                                individual, friendly, name, mission_id );
+                               individual, friendly, name, mission_id );
 }
 
 void tinymap::translate( const ter_id &from, const ter_id &to )
@@ -133,13 +133,15 @@ bool tinymap::has_flag_ter( ter_furn_flag flag, const tripoint_omt_ms &p ) const
 void tinymap::draw_line_ter( const ter_id &type, const point_omt_ms &p1, const point_omt_ms &p2,
                              bool avoid_creature )
 {
-    ccb::domains::maps::draw_line_ter( backing_map_,  type, rebase_bub( p1 ), rebase_bub( p2 ), avoid_creature );
+    ccb::domains::maps::draw_line_ter( backing_map_,  type, rebase_bub( p1 ), rebase_bub( p2 ),
+                                       avoid_creature );
 }
 
 bool tinymap::is_last_ter_wall( bool no_furn, const point_omt_ms &p,
                                 const point_omt_ms &max, direction dir ) const
 {
-    return ccb::domains::maps::is_last_ter_wall( backing_map_,  no_furn, rebase_bub( p ), rebase_bub( max ), dir );
+    return ccb::domains::maps::is_last_ter_wall( backing_map_,  no_furn, rebase_bub( p ),
+            rebase_bub( max ), dir );
 }
 
 furn_id tinymap::furn( const point_omt_ms &p ) const
@@ -162,7 +164,8 @@ bool tinymap::has_furn( const point_omt_ms &p ) const
     return backing_map_.has_furn( rebase_bub( p ) );
 }
 
-void tinymap::set( const tripoint_omt_ms &p, const ter_id &new_terrain, const furn_id &new_furniture )
+void tinymap::set( const tripoint_omt_ms &p, const ter_id &new_terrain,
+                   const furn_id &new_furniture )
 {
     backing_map_.set( rebase_bub( p ), new_terrain, new_furniture );
 }
@@ -176,13 +179,15 @@ bool tinymap::furn_set( const tripoint_omt_ms &p, const furn_id &new_furniture, 
 void tinymap::draw_line_furn( const furn_id &type, const point_omt_ms &p1, const point_omt_ms &p2,
                               bool avoid_creatures )
 {
-    ccb::domains::maps::draw_line_furn( backing_map_,  type, rebase_bub( p1 ), rebase_bub( p2 ), avoid_creatures );
+    ccb::domains::maps::draw_line_furn( backing_map_,  type, rebase_bub( p1 ), rebase_bub( p2 ),
+                                        avoid_creatures );
 }
 
 void tinymap::draw_square_furn( const furn_id &type, const point_omt_ms &p1, const point_omt_ms &p2,
                                 bool avoid_creatures )
 {
-    ccb::domains::maps::draw_square_furn( backing_map_,  type, rebase_bub( p1 ), rebase_bub( p2 ), avoid_creatures );
+    ccb::domains::maps::draw_square_furn( backing_map_,  type, rebase_bub( p1 ), rebase_bub( p2 ),
+                                          avoid_creatures );
 }
 
 bool tinymap::has_flag_furn( ter_furn_flag flag, const tripoint_omt_ms &p ) const
@@ -252,7 +257,7 @@ void tinymap::spawn_item( const tripoint_omt_ms &p, const itype_id &type_id,
                           const std::string &faction )
 {
     backing_map_.spawn_item( rebase_bub( p ), type_id, quantity, charges, birthday, damlevel, flags,
-                              variant, faction );
+                             variant, faction );
 }
 
 std::vector<item *> tinymap::spawn_items( const tripoint_omt_ms &p,
@@ -288,7 +293,7 @@ std::vector<item *> tinymap::place_items(
     bool ongrass, const time_point &turn, int magazine, int ammo, const std::string &faction )
 {
     return backing_map_.place_items( group_id, chance, rebase_bub( p1 ), rebase_bub( p2 ), ongrass,
-                                      turn, magazine, ammo, faction );
+                                     turn, magazine, ammo, faction );
 }
 
 void tinymap::add_corpse( const tripoint_omt_ms &p )
@@ -363,7 +368,7 @@ vehicle *tinymap::add_vehicle( const vproto_id &type, const tripoint_omt_ms &p,
                                bool force_status )
 {
     return backing_map_.add_vehicle( type, rebase_bub( p ), dir, init_veh_fuel, init_veh_status,
-                                      merge_wrecks, force_status );
+                                     merge_wrecks, force_status );
 }
 
 void tinymap::add_splatter_trail( const field_type_id &type, const tripoint_omt_ms &from,
@@ -375,7 +380,8 @@ void tinymap::add_splatter_trail( const field_type_id &type, const tripoint_omt_
 void tinymap::collapse_at( const tripoint_omt_ms &p, bool silent,
                            bool was_supporting, bool destroy_pos )
 {
-    ccb::domains::maps::collapse_at( backing_map_,  rebase_bub( p ), silent, was_supporting, destroy_pos );
+    ccb::domains::maps::collapse_at( backing_map_,  rebase_bub( p ), silent, was_supporting,
+                                     destroy_pos );
 }
 
 tripoint_abs_sm tinymap::get_abs_sub() const
@@ -522,6 +528,9 @@ small_fake_map::small_fake_map( const ter_id &ter_type )
 {
     set_abs_sub( tripoint_abs_sm::zero );
 
+    temp_submaps_.reserve(
+        static_cast<std::size_t>( get_my_MAPSIZE() ) *
+        static_cast<std::size_t>( get_my_MAPSIZE() ) * OVERMAP_LAYERS );
     for( int gridx = 0; gridx < get_my_MAPSIZE(); gridx++ ) {
         for( int gridy = 0; gridy < get_my_MAPSIZE(); gridy++ ) {
             for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
