@@ -748,6 +748,117 @@ def run_scene_e_autosave_stress(
     }
 
 
+def run_scene_f_dense_npc_wait(
+    worktree: Path,
+    binary: Path,
+    base_ud: Path,
+    out_dir: Path,
+    world_name: str,
+) -> dict[str, Any]:
+    """Benchmark 45 NPCs around player waiting inside a walled enclosure."""
+    common.setup_sys_path(worktree)
+    import analyze_frame_profile  # type: ignore
+
+    name = "scene_f_dense_npc_wait"
+    csv_path = out_dir / f"{name}.csv"
+    ud = common.clone_fixture(
+        base_ud, out_dir, f"ud_{name}", common.DEFAULT_DESKTOP_OPTIONS
+    )
+    bc = common.BenchClient(worktree, binary, profile_csv=csv_path)
+    turns_start = 0
+    turns_end = 0
+    spawned_count = 0
+    try:
+        bc.launch_and_connect(
+            ud, world=world_name, extra_args=["--world", world_name]
+        )
+        bc.enter_loaded_world()
+        bc.client.call_tool(
+            "ccb_debug_action",
+            {"action": "teleport_rel", "dx": 24, "dy": 0, "dz": 0},
+        )
+        bc.client.call_tool(
+            "ccb_debug_action", {"action": "clear_monsters", "radius": 60}
+        )
+        bc.client.call_tool("ccb_debug_action", {"action": "heal_all"})
+        pos = bc.client.call_tool(
+            "ccb_snapshot", {"radius": 1}
+        )["player"]["pos_abs"]
+        spawn_lua = f"""
+local ccb = require("ccb")
+local s = ccb.services
+local m = s.map
+local flr = s.types.id("terrain", "t_floor")
+local wall = s.types.id("terrain", "t_concrete_wall")
+local cx, cy, cz = {pos['x']}, {pos['y']}, {pos['z']}
+for dx = -12, 12 do
+    for dy = -12, 12 do
+        local p = s.coords.tripoint_abs_ms(cx + dx, cy + dy, cz)
+        local tk = m.tile(p)
+        if tk.ok and tk.value then
+            local sn = m.snapshot(tk.value)
+            if sn.ok and sn.value then
+                local on_edge = (dx == -12 or dx == 12 or dy == -12 or dy == 12 or (dx == 2 and dy >= -3 and dy <= 3))
+                local ter = on_edge and wall or flr
+                m.edit(tk.value, sn.value.revision, {{ terrain = ter, furniture_clear = true }})
+            end
+        end
+    end
+end
+local spawned = 0
+local tpl = s.types.id("npc_template", "guard")
+for dy = -5, 5 do
+    for dx = -6, 6 do
+        if spawned >= 45 then break end
+        if not (dx == 0 and dy == 0) and not (dx == 2 and dy >= -3 and dy <= 3) then
+            local p = s.coords.tripoint_abs_ms(cx + dx, cy + dy, cz)
+            local r = s.spawns.npc(tpl, p, {{ min_radius = 0, max_radius = 0 }})
+            if r.ok then spawned = spawned + 1 end
+        end
+    end
+    if spawned >= 45 then break end
+end
+return tostring(spawned)
+"""
+        sp_res = bc.client.call_tool("ccb_eval_lua", {"code": spawn_lua})
+        out_str = sp_res.get("output", "").strip().strip('"')
+        spawned_count = int(out_str) if out_str.isdigit() else 0
+        turns_start = bc.client.call_tool("ccb_status", {})["turn"]
+        for _ in range(10):
+            bc.client.call_tool(
+                "ccb_send_keys", {"keys": ["."] * 20, "wait_ms": 20000}
+            )
+            st = bc.client.call_tool("ccb_status", {})
+            if st.get("ui_stack_depth", 1) > 1:
+                bc.client.call_tool(
+                    "ccb_send_keys",
+                    {"keys": ["ESCAPE", "n", "ESCAPE"], "wait_ms": 5000},
+                )
+        turns_end = bc.client.call_tool("ccb_status", {})["turn"]
+    finally:
+        bc.close()
+    rows = analyze_frame_profile.read_frame_csv(csv_path)
+    dbg_log = ud / "config/debug.log"
+    log_data = (
+        analyze_frame_profile.parse_slow_turn_log(dbg_log)
+        if dbg_log.is_file()
+        else None
+    )
+    split = common.summarize_in_world_split(worktree, rows, top_n=10)
+    return {
+        "scene": name,
+        "csv": str(csv_path),
+        "spawned_npcs": spawned_count,
+        "turns_elapsed": turns_end - turns_start,
+        "sim_thread_summary": _parse_sim_thread_summary(dbg_log),
+        "summary": analyze_frame_profile.summarize_frames(rows, top_n=10),
+        "in_world_summary": split["in_world_summary"],
+        "cold_first_frame": split["cold_first_frame"],
+        "steady_state_summary": split["steady_state_summary"],
+        "log": log_data,
+    }
+
+
 def run_determinism(
     worktree: Path,
     binary: Path,
@@ -991,6 +1102,11 @@ def main(argv: list[str] | None = None) -> int:
     if "E_autosave_stress" in wanted:
         print("[bench] E_autosave_stress...", flush=True)
         scenes["E_autosave_stress"] = run_scene_e_autosave_stress(
+            worktree, binary, base_ud, out_dir, world_name
+        )
+    if "F_dense_npc_wait" in wanted:
+        print("[bench] F_dense_npc_wait...", flush=True)
+        scenes["F_dense_npc_wait"] = run_scene_f_dense_npc_wait(
             worktree, binary, base_ud, out_dir, world_name
         )
     if "determinism" in wanted and dense_ud is not None:
