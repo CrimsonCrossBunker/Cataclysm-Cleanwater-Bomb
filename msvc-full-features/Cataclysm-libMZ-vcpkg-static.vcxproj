@@ -830,6 +830,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_city_streets.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_connection.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_connections.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_connections_routing.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_debug.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_directions.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_display.cpp" />
