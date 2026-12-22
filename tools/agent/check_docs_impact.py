@@ -87,9 +87,26 @@ def load_rules(path: Path = MAP_PATH) -> list[dict]:
     return rules
 
 
+def resolve_diff_base(base: str, head: str) -> str:
+    """Resolve merge-base between base and head, falling back to base."""
+    proc = subprocess.run(
+        ["git", "merge-base", base, head],
+        cwd=ROOT,
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    merged = proc.stdout.strip()
+    if proc.returncode == 0 and merged:
+        return merged
+    return base
+
+
 def changed_files(base: str, head: str) -> list[str]:
+    diff_base = resolve_diff_base(base, head)
     output = subprocess.run(
-        ["git", "diff", "--name-only", base, head, "--"],
+        ["git", "diff", "--name-only", diff_base, head, "--"],
         cwd=ROOT,
         check=True,
         stdout=subprocess.PIPE,
@@ -345,10 +362,11 @@ def main() -> int:
 
     metadata_only = []
     if args.base and args.head:
+        diff_base = resolve_diff_base(args.base, args.head)
         metadata_only = [
             path
             for path in files
-            if inventory_metadata_only_change(path, args.base, args.head)
+            if inventory_metadata_only_change(path, diff_base, args.head)
         ]
     result = impacts(
         [path for path in files if path not in metadata_only], load_rules()

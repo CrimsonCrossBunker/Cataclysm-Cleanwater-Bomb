@@ -68,14 +68,18 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          git cat-file -e "${BASE_SHA}^{commit}"
-          git cat-file -e "${HEAD_SHA}^{commit}"
+          if git rev-parse --verify -q HEAD^2 >/dev/null; then
+            DIFF_BASE="$(git rev-parse HEAD^1)"
+          else
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            DIFF_BASE="$BASE_SHA"
+          fi
+          git cat-file -e "${DIFF_BASE}^{commit}"
+          git cat-file -e "HEAD^{commit}"
           python3 tools/agent/check_docs_impact.py \
-            --base "$BASE_SHA" \
-            --head "$HEAD_SHA" \
+            --base "$DIFF_BASE" \
+            --head HEAD \
             --check-pr-body
 
       - name: Validate staged impact configuration outside pull requests
