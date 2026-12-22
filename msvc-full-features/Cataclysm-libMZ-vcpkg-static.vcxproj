@@ -809,6 +809,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_crosswalks.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_driveways.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_footprints.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_transport_local_links.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_markings.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpass_exits.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpass_paths.cpp" />
