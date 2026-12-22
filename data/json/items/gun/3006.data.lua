@@ -63,9 +63,13 @@ ccb.content.define_item {
     materials = { "steel", "wood" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "garandclip" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "610 mm",
         dispersion = 200,
         clip_eject = "on_last_shot",
+        clip_eject_noise = ccb.content.text("ping!"),
+        clip_eject_noise_volume = 12,
+        clip_eject_sound = "clip_eject_ping",
         mod_locations = {
             { id = "barrel", count = 1 },
             { id = "bayonet lug", count = 1 },
@@ -193,6 +197,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["3006"] = 4 } } },
     inheritance = { add = { flags = { "BOLT_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "635 mm",
         ammunition = { "3006" },
         dispersion = 90,
@@ -234,6 +239,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["3006"] = 4 } } },
     inheritance = { add = { flags = { "BOLT_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "508 mm",
         ammunition = { "3006" },
         dispersion = 75,

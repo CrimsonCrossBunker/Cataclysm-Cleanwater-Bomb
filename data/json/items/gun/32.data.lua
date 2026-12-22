@@ -14,6 +14,7 @@ ccb.content.define_item {
     materials = { "steel", "wood" },
     pockets = { { magazine_well = "250 ml", kind = "MAGAZINE_WELL", allowed_items = { "ppkmag" } } },
     gun = {
+        bolt_hold_open = false,
         barrel_length = "89 mm",
         dispersion = 480,
         mod_locations = {
@@ -48,6 +49,7 @@ ccb.content.define_item {
     melee_damage = { bash = 3 },
     pockets = { { magazine_well = "41 ml", kind = "MAGAZINE_WELL", allowed_items = { "lws32mag" } } },
     gun = {
+        bolt_hold_open = false,
         barrel_length = "51 mm",
         dispersion = 480,
         sight_dispersion = 1200,

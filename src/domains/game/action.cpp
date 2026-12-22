@@ -245,6 +245,8 @@ const char *action_ident_items_and_combat( action_id act )
             return "recast_spell";
         case ACTION_SELECT_FIRE_MODE:
             return "select_fire_mode";
+        case ACTION_RELEASE_BOLT:
+            return "release_bolt";
         case ACTION_SELECT_DEFAULT_AMMO:
             return "select_default_ammo";
         case ACTION_UNLOAD_CONTAINER:

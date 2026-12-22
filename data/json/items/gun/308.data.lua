@@ -22,6 +22,7 @@ ccb.content.define_item {
     materials = { "steel", "wood" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "falmag", "falbigmag", "fal_makeshiftmag" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "533 mm",
         dispersion = 200,
         sight_dispersion = 250,
@@ -175,6 +176,7 @@ ccb.content.define_item {
     materials = { "steel", "wood" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "m14mag", "m14smallmag", "m14_makeshiftmag" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "559 mm",
         dispersion = 200,
         barrel_volume = "500 ml",
@@ -377,6 +379,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["308"] = 5 } } },
     inheritance = { add = { flags = { "BOLT_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "610 mm",
         ammunition = { "308" },
         dispersion = 85,
@@ -422,6 +425,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "330 mm",
         dispersion = 180,
         mod_locations = {
@@ -524,6 +528,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "528 mm",
         dispersion = 150,
         mod_locations = {
@@ -561,6 +566,7 @@ ccb.content.define_item {
     materials = { "steel", "aluminum", "plastic" },
     pockets = { { kind = "MAGAZINE_WELL", allowed_items = { "falmag", "falbigmag", "fal_makeshiftmag" } } },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "470 mm",
         dispersion = 150,
         sight_dispersion = 500,
@@ -648,6 +654,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["308"] = 4 } } },
     inheritance = { add = { flags = { "BOLT_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "610 mm",
         ammunition = { "308" },
         dispersion = 120,
