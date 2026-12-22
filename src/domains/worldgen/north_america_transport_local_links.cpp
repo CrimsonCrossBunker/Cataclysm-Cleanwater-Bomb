@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
 #include "domains/systems/cata_utility.h"
