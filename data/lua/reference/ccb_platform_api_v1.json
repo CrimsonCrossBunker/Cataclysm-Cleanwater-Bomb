@@ -21321,7 +21321,7 @@
           {
             "line": 503,
             "name": "locator",
-            "type": "table<string,"
+            "type": "fun(self:"
           },
           {
             "line": 506,
@@ -48054,7 +48054,7 @@
           {
             "line": 326,
             "name": "value",
-            "type": "integer"
+            "type": "fun(self:"
           }
         ],
         "name": "TimeDuration"
@@ -48544,7 +48544,7 @@
           {
             "line": 416,
             "name": "is_integral",
-            "type": "boolean"
+            "type": "fun(self:"
           },
           {
             "line": 413,
@@ -48564,7 +48564,7 @@
           {
             "line": 414,
             "name": "value",
-            "type": "number"
+            "type": "fun(self:"
           }
         ],
         "name": "UnitValue"
