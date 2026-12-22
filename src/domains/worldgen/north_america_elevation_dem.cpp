@@ -186,7 +186,7 @@ struct depression_result {
     std::optional<int> min_nonneg;
 };
 
-void scan_depression_neighbors( const elevation_grid &data, const point &cur,
+void scan_depression_neighbors( const elevation_grid &data, const point cur,
                                 depression_result &res, std::size_t max_small_component )
 {
     for( int dy = -1; dy <= 1 && !res.exceeded; ++dy ) {
@@ -238,6 +238,7 @@ int land_elevation_at( const ccb::sim::WorldRuntime *world, const elevation_grid
     }
     constexpr std::size_t max_small_component = 12;
     depression_result res{ { position }, false, false, std::nullopt };
+    res.comp.reserve( max_small_component + 1 );
     for( std::size_t head = 0; head < res.comp.size() && !res.exceeded; ++head ) {
         scan_depression_neighbors( data, res.comp[head], res, max_small_component );
     }
