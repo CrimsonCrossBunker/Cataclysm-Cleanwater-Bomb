@@ -1,0 +1,60 @@
+name: Prune old caches
+
+# Keep Actions cache usage well below the 10 GB repository limit by removing
+# closed-PR caches and stale SHA-keyed copies on active branches/PRs.
+on:
+  workflow_run:
+    workflows:
+      - General build matrix
+      - Cataclysm Windows build
+      - Experimental Release
+      - Clang-tidy 22
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: prune-caches
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  prune:
+    runs-on: ubuntu-slim
+    steps:
+      - name: Delete closed-PR caches and stale SHA-keyed duplicates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          open_prs="$(gh api --paginate "repos/${GH_REPO}/pulls?state=open&per_page=100" --jq '[.[].number]')"
+          caches="$(gh cache list --limit 1000 --json id,key,ref,createdAt)"
+          ids="$(printf '%s\n' "$caches" | jq -r --argjson open "$open_prs" '
+            def pr_num:
+              if (.ref | test("^refs/pull/[0-9]+/merge$"))
+              then (.ref | sub("^refs/pull/"; "") | sub("/merge$"; "") | tonumber)
+              else null
+              end;
+            def is_closed_pr:
+              pr_num as $n
+              | ($n != null) and (($open | index($n)) == null);
+
+            (map(select(is_closed_pr) | .id)) +
+            (
+              map(select(is_closed_pr | not))
+              | group_by([.ref, (.key | sub("--?[0-9a-fA-F]{40}$"; ""))])
+              | map(sort_by(.createdAt) | .[:-1][] | .id)
+            )
+            | unique[]
+          ')"
+          if [ -z "$ids" ]; then
+            echo "No stale caches to delete."
+            exit 0
+          fi
+          printf '%s\n' "$ids" | while IFS= read -r id; do
+            gh cache delete "$id" || true
+          done
