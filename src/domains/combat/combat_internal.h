@@ -65,6 +65,7 @@ bool pl_sees( const Creature &cr );
 bool pl_sees( const optional_vpart_position &ovp );
 aim_type get_default_aim_type();
 int action_time( const Character &p, const itype &firing );
+int action_time( const Character &p, const item &gun );
 int get_action_penalty( const map &here, const Character &guy, const item &gun );
 int roll_firearm_burst_rounds( const Character &shooter, const item &gun, int estimate );
 void do_aim( Character &you, const item &relevant, const Target_attributes &target,
@@ -74,6 +75,7 @@ int time_to_attack( const Character &p, const itype &firing );
 void make_gun_sound_effect( const Character &p, bool burst, item *weapon );
 projectile make_gun_projectile( const item &gun, Character &guy );
 void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_bub_ms &pos );
+bool handle_manual_bolt_or_chamber( Character &char_self, map &here, item &gun );
 void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, item &gun );
 
 // ---------------------------------------------------------------------------

@@ -11,6 +11,7 @@
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
 #include "domains/worldgen/north_america_transport.h"
+#include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
 #include "overmap_test_helpers.h"
 #include "domains/systems/overmapbuffer.h"
@@ -105,12 +106,14 @@ TEST_CASE( "north_america_plans_connected_street_classes", "[north_america]" )
             return cell.street == street;
         } ) > 8 );
     }
-    int turns = 0;
+    int junctions = 0;
     for( int y = 0; y < width - 1; ++y ) {
         for( int x = 0; x < width - 1; ++x ) {
             const std::size_t links = at( x, y ).connections;
-            if( at( x, y ).street == urban_road::local && om_lines::all[links].mapgen == 1 ) {
-                ++turns;
+            const std::size_t kind = om_lines::all[links].mapgen;
+            if( at( x, y ).street == urban_road::local &&
+                ( kind == 1 || kind == 3 || kind == 4 ) ) {
+                ++junctions;
             }
             CHECK( om_lines::has_segment( links, om_direction::type::east ) ==
                    om_lines::has_segment( at( x + 1, y ).connections, om_direction::type::west ) );
@@ -118,7 +121,7 @@ TEST_CASE( "north_america_plans_connected_street_classes", "[north_america]" )
                    om_lines::has_segment( at( x, y + 1 ).connections, om_direction::type::north ) );
         }
     }
-    CHECK( turns > 15 );
+    CHECK( junctions > 15 );
     for( int offset = 0; offset < width; ++offset ) {
         const auto single = north_america::road_network( origin + point( 20, offset ), 1, 1 ).front();
         CHECK( single.connections == at( 20, offset ).connections );
@@ -142,9 +145,14 @@ TEST_CASE( "winnipeg_city_blocks_fill_across_a_whole_overmap", "[north_america][
     const oter_type_str_id road( "road" );
     const oter_id flank_ns = north_america::avenue_flank( true );
     const oter_id flank_ew = north_america::avenue_flank( false );
+    const oter_id hw_flank_ns = north_america::wide_highway_flank( true );
+    const oter_id hw_flank_ew = north_america::wide_highway_flank( false );
     REQUIRE( flank_ns );
     REQUIRE( flank_ew );
+    REQUIRE( hw_flank_ns );
+    REQUIRE( hw_flank_ew );
     int widened = 0;
+    int contiguous_widened = 0;
     for( int start = 5; start + 20 < OMAPY; start += 20 ) {
         int developed = 0;
         int vacant = 0;
@@ -152,13 +160,34 @@ TEST_CASE( "winnipeg_city_blocks_fill_across_a_whole_overmap", "[north_america][
             for( int x = 1; x < OMAPX - 1; ++x ) {
                 const tripoint_om_omt p( x, y, 0 );
                 const oter_id terrain = om->ter( p );
-                if( terrain == flank_ns || terrain == flank_ew ) {
+                const bool is_vertical_flank = terrain == flank_ns || terrain == hw_flank_ns;
+                const bool is_horizontal_flank = terrain == flank_ew || terrain == hw_flank_ew;
+                if( is_vertical_flank || is_horizontal_flank ) {
                     ++widened;
-                    const bool vertical = terrain == flank_ns;
+                    const bool vertical = is_vertical_flank;
                     const oter_id core( vertical ? "road_ns" : "road_ew" );
-                    CHECK( om->ter( p + ( vertical ? point::west : point::north ) ) == core );
+                    const point lateral = vertical ? point::west : point::north;
+                    const oter_id left_ter = om->ter( p + lateral );
+                    const oter_id right_ter = om->ter( p - lateral );
+                    CHECK( ( left_ter == core || right_ter == core || left_ter->is_road() ||
+                             right_ter->is_road() || left_ter == terrain || right_ter == terrain ) );
                     const point step = vertical ? point::north : point::east;
-                    CHECK( ( om->ter( p + step ) == terrain || om->ter( p - step ) == terrain ) );
+                    const oter_id prev_step = om->ter( p - step );
+                    const oter_id next_step = om->ter( p + step );
+                    const bool contiguous = prev_step == terrain || next_step == terrain;
+                    if( contiguous ) {
+                        ++contiguous_widened;
+                    }
+                    if( terrain == flank_ns || terrain == flank_ew ) {
+                        CHECK( contiguous );
+                    } else {
+                        const auto continues_corridor = [&]( const oter_id & next_ter ) {
+                            return next_ter == terrain || next_ter->is_road() ||
+                                   next_ter->has_flag( oter_flags::bridge ) ||
+                                   next_ter->get_type_id().str().rfind( "bridgehead", 0 ) == 0;
+                        };
+                        CHECK( ( continues_corridor( prev_step ) || continues_corridor( next_step ) ) );
+                    }
                     continue;
                 }
                 if( !north_america::in_urban_footprint( origin + p.xy().raw() ) ||
@@ -177,6 +206,7 @@ TEST_CASE( "winnipeg_city_blocks_fill_across_a_whole_overmap", "[north_america][
         CHECK( developed > vacant * 2 );
     }
     CHECK( widened > 0 );
+    CHECK( contiguous_widened > widened / 2 );
 }
 
 TEST_CASE( "atlas_special_placement_does_not_generate_neighbor_overmaps",

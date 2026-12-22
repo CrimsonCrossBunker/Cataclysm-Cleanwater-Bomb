@@ -65,6 +65,7 @@ ccb.content.define_item {
     gun = {
         barrel_length = "610 mm",
         dispersion = 200,
+        clip_eject = "on_last_shot",
         mod_locations = {
             { id = "barrel", count = 1 },
             { id = "bayonet lug", count = 1 },
@@ -114,6 +115,11 @@ ccb.content.define_item {
         ammunition = { "3006" },
         dispersion = 120,
         clip_size = 5,
+        chamber_capacity = 1,
+        bolt_cycle_time = 150,
+        bolt_cycle_noise = ccb.content.text("chk-clack."),
+        bolt_cycle_noise_volume = 8,
+        bolt_cycle_sound = "bolt_cycle",
         barrel_volume = "250 ml",
         mod_locations = {
             { id = "barrel", count = 1 },
@@ -152,6 +158,7 @@ ccb.content.define_item {
     gun = {
         barrel_length = "610 mm",
         dispersion = 180,
+        open_bolt = true,
         modes = {
             { id = "DEFAULT", label = ccb.content.text("semi-auto"), quantity = 1 },
             { id = "AUTO", label = ccb.content.text("auto-rpm"), rpm = 600 },

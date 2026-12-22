@@ -80,10 +80,13 @@ std::vector<item_location> unload_targets( const item_location &root )
     std::vector<item_location> result{ root };
     if( !root->is_container() ) {
         item_location mutable_root = root;
-        for( item *mod : ccb::domains::items::gunmods( *(mutable_root) ) ) {
+        for( item *mod : ccb::domains::items::gunmods( *( mutable_root ) ) ) {
             if( ( mod->is_gun() && !mod->has_flag( flag_NO_UNLOAD ) &&
-                  ( ccb::domains::items::magazine_current( *(mod) ) || mod->ammo_remaining() > 0 || ccb::domains::items::casings_count( *(mod) ) > 0 ) ) ||
-                ( mod->has_flag( flag_BRASS_CATCHER ) && !ccb::domains::items::is_container_empty( *(mod) ) ) ) {
+                  ( ccb::domains::items::magazine_current( *( mod ) ) || mod->ammo_remaining() > 0 ||
+                    ccb::domains::items::casings_count( *( mod ) ) > 0 ||
+                    ccb::domains::items::has_chamber_round( *( mod ) ) ||
+                    ccb::domains::items::has_spent_chamber_casing( *( mod ) ) ) ) ||
+                ( mod->has_flag( flag_BRASS_CATCHER ) && !ccb::domains::items::is_container_empty( *( mod ) ) ) ) {
                 result.emplace_back( root, mod );
             }
         }
@@ -510,7 +513,9 @@ bool validate_unloadable_target( const ccb::sim::WorldRuntime *const world, cons
     }
 
     if( !ccb::domains::items::magazine_current( target ) && target.ammo_remaining() <= 0 &&
-        ccb::domains::items::casings_count( target ) <= 0 ) {
+        ccb::domains::items::casings_count( target ) <= 0 &&
+        !ccb::domains::items::has_chamber_round( target ) &&
+        !ccb::domains::items::has_spent_chamber_casing( target ) ) {
         if( target.is_tool() ) {
             ccb::sim::messages::push( world, m_info, _( "Your %s isn't charged." ), target.tname() );
         } else {
@@ -553,6 +558,70 @@ bool unload_selected_pocket_sources( Character &who, item &target,
     return true;
 }
 
+enum class chamber_unload_result {
+    none,
+    unloaded_done,
+    aborted,
+};
+
+bool should_unload_chamber_for_selection( const item &target, const unload_selection &selection )
+{
+    if( selection.sources.empty() ) {
+        return true;
+    }
+    const auto all_sources = unload_sources( const_cast<item &>( target ) );
+    return all_sources.empty() || selection.sources.size() >= all_sources.size();
+}
+
+chamber_unload_result unload_chamber_before_item_unload( Character &who, item &target,
+        const unload_selection &selection, const unload_liquid_choices &choices,
+        bool &unloaded_chamber )
+{
+    unloaded_chamber = false;
+    if( !target.is_gun() || !should_unload_chamber_for_selection( target, selection ) ) {
+        return chamber_unload_result::none;
+    }
+    bool ejected_spent = false;
+    if( ccb::domains::items::has_spent_chamber_casing( target ) ) {
+        const itype_id spent = ccb::domains::items::spent_chamber_ammo_id( target );
+        ccb::domains::items::set_spent_chamber_casing( target, itype_id::NULL_ID() );
+        if( !spent.is_null() && spent->ammo && spent->ammo->casing ) {
+            item casing( *spent->ammo->casing );
+            who.i_add_or_drop( casing );
+        }
+        ejected_spent = true;
+    }
+    if( !ccb::domains::items::has_chamber_round( target ) ) {
+        if( ejected_spent && target.ammo_remaining() == 0 &&
+            !ccb::domains::items::magazine_current( target ) ) {
+            who.invalidate_weight_carried_cache();
+            ccb::sim::messages::push( who.world(), _( "You eject the spent casing from your %s." ),
+                                      target.tname() );
+            who.body_state().recoil = MAX_RECOIL;
+            return chamber_unload_result::unloaded_done;
+        }
+        return chamber_unload_result::none;
+    }
+    const itype_id chambered = ccb::domains::items::chambered_ammo_id( target );
+    item round( chambered, calendar::now( who.world() ), 1 );
+    if( target.is_filthy() ) {
+        round.set_flag( flag_FILTHY );
+    }
+    if( !receive_unloaded_item( who, round, target, nullptr, choices ) ) {
+        return chamber_unload_result::aborted;
+    }
+    ccb::domains::items::set_chambered_ammo( target, itype_id::NULL_ID() );
+    who.mod_moves( -ccb::domains::character::item_reload_cost( who, target, round, 1 ) / 2 );
+    unloaded_chamber = true;
+    if( target.ammo_remaining() == 0 && !ccb::domains::items::magazine_current( target ) ) {
+        who.invalidate_weight_carried_cache();
+        ccb::sim::messages::push( who.world(), _( "You unload your %s." ), target.tname() );
+        who.body_state().recoil = MAX_RECOIL;
+        return chamber_unload_result::unloaded_done;
+    }
+    return chamber_unload_result::none;
+}
+
 } // namespace
 
 bool start_item_unload( Character &who, item_location loc, const unload_selection &selection,
@@ -583,6 +652,16 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
     ccb::domains::items::casings_handle( *( target ), [&]( item & e ) {
         return who.i_add_or_drop( e );
     } );
+    bool unloaded_chamber = false;
+    const chamber_unload_result ch_res = unload_chamber_before_item_unload(
+            who, *target, selection, choices, unloaded_chamber );
+    if( ch_res == chamber_unload_result::aborted ) {
+        return false;
+    }
+    if( ch_res == chamber_unload_result::unloaded_done ) {
+        return true;
+    }
+    ( void )unloaded_chamber;
 
     who.invalidate_weight_carried_cache();
 

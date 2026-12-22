@@ -36,6 +36,6 @@ ccb.content.define_mapgen {
     id = "scenario_spawn_liam",
     layout = {
         faction_areas = { { id = "your_followers", x = { 1, 23 }, y = { 1, 23 } } },
-        npc_placements = { { id = "starting_follower_liam", x = 17, y = 13 } },
+        npc_placements = { { id = "starting_follower_liam", x = 17, y = 13, unique_id = "starting_follower_liam" } },
     },
 }

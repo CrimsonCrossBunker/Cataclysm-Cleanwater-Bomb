@@ -54,11 +54,15 @@ namespace
 {
 // Contour routing, route index, and transport_atlas live in north_america_transport_atlas.cpp.
 
-std::size_t filter_placed_arterial_links( overmapbuffer *const omb, point_abs_omt tile,
+std::size_t filter_placed_arterial_links( const ccb::sim::WorldRuntime *const world,
+        overmapbuffer *const omb, point_abs_omt tile,
         std::size_t links, const oter_id &terrain, bool &underpass )
 {
     if( !terrain ) {
         return links;
+    }
+    if( underpass && grounded_controlled_highway_at( world, tile ) ) {
+        underpass = false;
     }
     const oter_type_str_id type = terrain->get_type_id();
     if( type == oter_type_road ) {
@@ -80,6 +84,10 @@ std::size_t filter_placed_arterial_links( overmapbuffer *const omb, point_abs_om
         }
         return connected;
     }
+    if( ( terrain == oter_atlas_highway_north_south || terrain == oter_atlas_highway_east_west ) &&
+        !underpass ) {
+        return 0;
+    }
     if( terrain != oter_atlas_highway_north_south && terrain != oter_atlas_highway_east_west &&
         terrain != oter_atlas_avenue_flank_ns && terrain != oter_atlas_avenue_flank_ew &&
         type != oter_type_atlas_road_bridge && type != oter_type_bridge ) {
@@ -100,7 +108,7 @@ void emit_placed_arterial_tile( const ccb::sim::WorldRuntime *const world,
     if( use_placed_streets && omb != nullptr ) {
         terrain = omb->ter_existing( tripoint_abs_omt( tile, 0 ) );
         underpass = terrain && is_viaduct_underpass( world, tile, terrain );
-        links = filter_placed_arterial_links( omb, tile, links, terrain, underpass );
+        links = filter_placed_arterial_links( world, omb, tile, links, terrain, underpass );
     }
     const point center = tile.raw() * road_span + point( SEEX, SEEY ) * 2;
     std::array<point, 4> edges;
@@ -173,7 +181,9 @@ std::size_t resolve_placed_local_links( const ccb::sim::WorldRuntime *const worl
         if( !is_viaduct_underpass( world, tile, terrain ) ) {
             links &= ~cell.mapped_wide_connections;
         }
-    } else if( type == oter_type_bridge ) {
+    } else if( type == oter_type_bridge || is_highway_omt( terrain ) ||
+               ( mapped && !is_viaduct_underpass( world, tile, terrain ) &&
+                 grounded_controlled_highway_at( world, tile ) ) ) {
         links = 0;
     } else {
         std::size_t connected = 0;
@@ -330,6 +340,16 @@ bool corridor_preferred( bool paved, const wide_route &cand, double cand_dist, d
 {
     if( !has_chosen ) {
         return true;
+    }
+    const bool cand_freeway = cand.controlled_access && !cand.ramp && !cand.auxiliary;
+    const bool chosen_freeway = chosen.controlled_access && !chosen.ramp && !chosen.auxiliary;
+    const bool cand_street = !cand.controlled_access && !cand.ramp && !cand.auxiliary;
+    const bool chosen_street = !chosen.controlled_access && !chosen.ramp && !chosen.auxiliary;
+    if( cand_freeway && chosen_street ) {
+        return true;
+    }
+    if( chosen_freeway && cand_street ) {
+        return false;
     }
     if( paved != chosen_paved ) {
         return paved;

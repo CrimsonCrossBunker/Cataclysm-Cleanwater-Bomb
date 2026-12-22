@@ -110,8 +110,7 @@ bool embankment_sample::accumulate( const ccb::sim::WorldRuntime *const world, p
                             std::lround( along * stroke.south ) );
     const double proj_ground = surface_elevation( world, point_abs_ms( projected ) );
     const centerline_bridge_sample bridge = query.centerline_sample( route, projected, proj_ground );
-    if( bridge.covered && bridge.ramp >= 2.0 &&
-        ( distance < corridor || bridge.ramp >= 2.0 + embankment_skirt_width / 1.35 ) ) {
+    if( bridge.covered && bridge.ramp >= 2.0 + embankment_skirt_width / 1.35 ) {
         return false;
     }
     const double h = bridge.height;
@@ -126,7 +125,7 @@ bool embankment_sample::accumulate( const ccb::sim::WorldRuntime *const world, p
     const double t = 1.0 - edge_dist / embankment_skirt_width;
     const double inf = t * t * ( 3.0 - 2.0 * t );
     const double bw = inf / ( edge_dist + 0.25 );
-    if( distance < corridor && std::abs( lift ) > 0.01 ) {
+    if( distance < corridor && ramp_excess <= 0.0 && std::abs( lift ) > 0.01 ) {
         max_lift_inf = std::max( max_lift_inf, 1.0 );
         lift_sum += bw * lift;
         lift_weight += bw;

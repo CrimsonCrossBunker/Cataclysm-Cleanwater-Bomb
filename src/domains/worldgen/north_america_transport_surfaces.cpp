@@ -413,7 +413,8 @@ void paint_surface_grid( mapgendata &dat, point origin, bool mapped, bool arteri
                          bool near_shore,
                          const std::array<terrain, road_span *road_span> &shore_kinds,
                          bool grade_surface, const std::optional<wide_bridge_query> &bridge_grades,
-                         const surface_grid &grid )
+                         const surface_grid &grid,
+                         std::array<bool, road_span *road_span> &protected_freeway )
 {
     const auto inside = [&]( point p ) {
         return std::any_of( grid.corridors.begin(), grid.corridors.end(),
@@ -432,9 +433,14 @@ void paint_surface_grid( mapgendata &dat, point origin, bool mapped, bool arteri
     };
     for( int row = 0; row < road_span; ++row ) {
         for( int column = 0; column < road_span; ++column ) {
+            const std::size_t idx = row * road_span + column;
+            const lane_sample &sample = grid.surface[idx];
+            if( sample.lanes > 0 && sample.controlled_access && !sample.ramp && !sample.auxiliary ) {
+                protected_freeway[idx] = true;
+            }
             paint_surface_cell(
                 dat, origin, point_bub_ms( column, row ),
-                row * road_span + column, mapped, arterials, urban, ordinary_road,
+                idx, mapped, arterials, urban, ordinary_road,
                 mapped_narrow_road, had_mapped_narrow, natural_corridor, clean_vanilla_road,
                 near_shore, shore_kinds, grade_surface, bridge_grades, grid, inside );
         }
@@ -565,7 +571,8 @@ void sample_local_surface_sources( mapgendata &dat, bool mapped, bool arterials,
     }
 }
 
-void paint_highway_surface( mapgendata &dat, std::size_t lane_links )
+void paint_highway_surface( mapgendata &dat, std::size_t lane_links,
+                            std::array<bool, transport_detail::road_span *transport_detail::road_span> &protected_freeway )
 {
     const oter_id terrain = dat.terrain_type();
     overmapbuffer *const omb = dat.m.world() != nullptr ? dat.m.world()->overmaps() : nullptr;
@@ -659,7 +666,7 @@ void paint_highway_surface( mapgendata &dat, std::size_t lane_links )
     transport_detail::paint_surface_grid(
         dat, origin, mapped, arterials, urban, ordinary_road, mapped_narrow_road,
         had_mapped_narrow, natural_corridor, clean_vanilla_road, near_shore, shore_kinds,
-        grade_surface, bridge_grades, grid );
+        grade_surface, bridge_grades, grid, protected_freeway );
 }
 } // namespace
 
@@ -670,12 +677,13 @@ void place_wide_highway_surface( mapgendata &dat )
     }
     const std::size_t lane_links = transport_detail::service_lane_links( dat );
     transport_detail::filter_local_road_controls( dat, lane_links );
-    paint_highway_surface( dat, lane_links );
+    std::array<bool, transport_detail::road_span *transport_detail::road_span> protected_freeway{};
+    paint_highway_surface( dat, lane_links, protected_freeway );
     if( lane_links != 0 ) {
         transport_detail::paint_service_lane_mouths( dat, lane_links );
     }
     transport_detail::paint_service_lane_edges( dat );
-    transport_detail::paint_junction_controls( dat );
+    transport_detail::paint_junction_controls( dat, &protected_freeway );
 }
 
 } // namespace north_america
