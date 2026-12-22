@@ -25,6 +25,7 @@
 #include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
 #include "domains/map/map_memory.h"
+#include "domains/map/map_memory_internal.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/systems/mdarray.h"
 #include "domains/systems/memory_fast.h"
@@ -40,60 +41,15 @@
 
 const memorized_tile mm_submap::default_tile = {};
 
-static constexpr int MM_SIZE = MAPSIZE * 2;
+static constexpr int MM_SIZE = ccb::internal::map_memory_split::kMmSize;
 
 #define dbg(x) DebugLog((x),D_MMAP) << __FILE__ << ":" << __LINE__ << ": "
 
-// Moved from coordinate_conversions.h to the only file using it.
-static tripoint_abs_sm mmr_to_sm_copy( const tripoint &p )
-{
-    return tripoint_abs_sm( p.x * MM_REG_SIZE, p.y * MM_REG_SIZE, p.z );
-}
-
-static cata_path find_mm_dir( const ccb::sim::WorldRuntime *world )
-{
-    return PATH_INFO::current_dimension_player_save_path( world ) + ".mm1";
-}
-
-static std::string find_region_filename( const tripoint &p )
-{
-    return string_format( "%d.%d.%d.mmr", p.x, p.y, p.z );
-}
-
-static bool region_is_dirty( const mm_region &reg )
-{
-    for( size_t y = 0; y < MM_REG_SIZE; y++ ) {
-        for( size_t x = 0; x < MM_REG_SIZE; x++ ) {
-            if( reg.submaps[x][y] && reg.submaps[x][y]->is_dirty() ) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-static bool world_compression_enabled( const ccb::sim::WorldRuntime *world )
-{
-    const WORLD *cur = world != nullptr ? world->current_world() : nullptr;
-    return cur != nullptr && cur->has_compression_enabled();
-}
-
-
-namespace
-{
-/**
- * Helper class for converting global sm coord into
- * global mm_region coord + sm coord within the region.
- */
-struct reg_coord_pair {
-    tripoint reg;
-    point_abs_sm sm_loc;
-
-    explicit reg_coord_pair( const tripoint_abs_sm &p ) : sm_loc( p.xy() ) {
-        reg = tripoint( sm_to_mmr_remain( sm_loc.x(), sm_loc.y() ), p.z() );
-    }
-};
-} // namespace
+using ccb::internal::map_memory_split::find_mm_dir;
+using ccb::internal::map_memory_split::find_region_filename;
+using ccb::internal::map_memory_split::mmr_to_sm_copy;
+using ccb::internal::map_memory_split::reg_coord_pair;
+using ccb::internal::map_memory_split::world_compression_enabled;
 
 mm_submap::mm_submap( bool make_valid ) : valid( make_valid ) {}
 
@@ -613,157 +569,6 @@ void map_memory::load( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime 
     dbg( D_INFO ) << "[LOAD] Done.";
 }
 
-namespace
-{
-
-void retain_or_drop_mm_region(
-    std::map<tripoint_abs_sm, shared_ptr_fast<mm_submap>> &submaps,
-    const tripoint &regp,
-    mm_region &reg,
-    const rectangle<point_abs_sm> &rect_keep,
-    const bool written )
-{
-    const tripoint_abs_sm regp_sm( mmr_to_sm_copy( regp ) );
-    const half_open_rectangle<point_abs_sm> rect_reg(
-        regp_sm.xy(),
-        regp_sm.xy() + point( MM_REG_SIZE, MM_REG_SIZE ) );
-    // Preserve distant regions too if the write failed, so save can retry.
-    if( written && !rect_reg.overlaps( rect_keep ) ) {
-        dbg( D_INFO ) << "Dropping mm_region " << regp << " [" << regp_sm << "]";
-        return;
-    }
-    dbg( D_INFO ) << "Keeping mm_region " << regp << " [" << regp_sm << "]";
-    for( size_t y = 0; y < MM_REG_SIZE; y++ ) {
-        for( size_t x = 0; x < MM_REG_SIZE; x++ ) {
-            const tripoint_abs_sm p = regp_sm + tripoint( x, y, 0 );
-            shared_ptr_fast<mm_submap> &sm = reg.submaps[x][y];
-            if( written ) {
-                sm->mark_clean();
-            }
-            submaps.insert( std::make_pair( p, sm ) );
-        }
-    }
-}
-
-bool save_mm_region_payload(
-    const tripoint &regp, const mm_region &reg, const cata_path &dirname,
-    const bool compressed, ccb::domains::savegame::ISaveWriterPort *const async_sink,
-    const std::shared_ptr<zzip_stack> &z,
-    std::vector<ccb::domains::savegame::zzip_entry_op> &async_stack_ops )
-{
-    const std::filesystem::path mm_filename =
-        std::filesystem::u8path( find_region_filename( regp ) );
-    auto mm_payload = std::make_shared<std::string>();
-    mm_payload->reserve( 8192U );
-    {
-        JsonOut jsout( *mm_payload, false );
-        reg.serialize( jsout );
-    }
-    if( compressed ) {
-        if( async_sink != nullptr ) {
-            async_stack_ops.push_back( { mm_filename, std::move( mm_payload ), false, false } );
-            return true;
-        }
-        return z && z->add_file( mm_filename, *mm_payload );
-    }
-    if( async_sink != nullptr ) {
-        return async_sink->enqueue_file_write(
-                   ( dirname / mm_filename ).get_unrelative_path(),
-                   std::move( mm_payload ), true );
-    }
-    const cata_path path = dirname / mm_filename;
-    const std::string descr = string_format(
-                                  _( "memory map region for (%d,%d,%d)" ),
-                                  regp.x, regp.y, regp.z );
-    return write_to_file( path, [&]( std::ostream & fout ) -> void {
-        fout.write( mm_payload->data(), static_cast<std::streamsize>( mm_payload->size() ) );
-    }, descr.c_str() );
-}
-
-} // namespace
-
-bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world )
-{
-    const tripoint_abs_sm sm_center = coord_pair( pos ).sm;
-    const cata_path dirname = private_store ? *private_store : find_mm_dir( world );
-    if( !assure_dir_exist( dirname ) ) {
-        return false;
-    }
-    const bool compressed = !private_store && world_compression_enabled( world );
-
-    clear_cache();
-
-    dbg( D_INFO ) << "N submaps before save: " << submaps.size();
-
-    // Since mm_submaps are always allocated in regions,
-    // we are certain that each region will be filled.
-    std::map<tripoint, mm_region> regions;
-    for( auto &it : submaps ) {
-        const reg_coord_pair p( it.first );
-        regions[p.reg].submaps[p.sm_loc.x()][p.sm_loc.y()] = it.second;
-    }
-    submaps.clear();
-
-    constexpr point MM_HSIZE_P = point( MM_SIZE / 2, MM_SIZE / 2 );
-    rectangle<point_abs_sm> rect_keep( sm_center.xy() - MM_HSIZE_P, sm_center.xy() + MM_HSIZE_P );
-
-    dbg( D_INFO ) << "[SAVE] Saving memory map around " << sm_center << ". Keeping submaps within " <<
-                  rect_keep.p_min << "->" << rect_keep.p_max;
-
-    bool result = true;
-    ccb::domains::savegame::ISaveWriterPort *const async_sink =
-        ccb::domains::savegame::active_async_file_sink();
-    const std::filesystem::path mmr_dict =
-        ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path();
-
-    std::shared_ptr<zzip_stack> z;
-    std::vector<ccb::domains::savegame::zzip_entry_op> async_stack_ops;
-    if( compressed && async_sink == nullptr ) {
-        if( ccb::domains::savegame::async_save_writer *const existing =
-                ccb::domains::savegame::find_async_save_writer(
-                    const_cast<ccb::sim::WorldRuntime *>( world ) ) ) {
-            if( !existing->flush_path( dirname.get_unrelative_path() ) ) {
-                result = false;
-            }
-        }
-        z = zzip_stack::load( dirname.get_unrelative_path(), mmr_dict );
-    }
-    for( auto &it : regions ) {
-        bool written = true;
-        if( !it.second.is_empty() && region_is_dirty( it.second ) ) {
-            written = save_mm_region_payload( it.first, it.second, dirname, compressed,
-                                              async_sink, z, async_stack_ops );
-            result = written && result;
-        }
-        if( compressed && async_sink != nullptr ) {
-            // Defer keep/drop & mark_clean until the single zzip_stack batch enqueue result is known.
-            continue;
-        }
-        retain_or_drop_mm_region( submaps, it.first, it.second, rect_keep, written );
-    }
-    if( compressed && async_sink != nullptr ) {
-        bool batch_queued = true;
-        if( !async_stack_ops.empty() ) {
-            batch_queued = async_sink->enqueue_zzip_stack_batch(
-                               dirname.get_unrelative_path(), mmr_dict,
-                               std::move( async_stack_ops ), 3.0 );
-            result = batch_queued && result;
-        }
-        for( auto &it : regions ) {
-            const bool dirty_region = !it.second.is_empty() && region_is_dirty( it.second );
-            retain_or_drop_mm_region( submaps, it.first, it.second, rect_keep,
-                                      !dirty_region || batch_queued );
-        }
-    }
-    if( z ) {
-        z->compact( 3.0 );
-    }
-
-    dbg( D_INFO ) << "[SAVE] Done.";
-    dbg( D_INFO ) << "N submaps after save: " << submaps.size();
-
-    return result;
-}
 void map_memory::prune_clean_regions()
 {
     // Keep whole regions: allocate/load/save rely on all their submaps existing.
