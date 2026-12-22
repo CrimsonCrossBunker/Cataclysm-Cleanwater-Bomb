@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:20e1611a4e0ab65d8a4d71d91b720a9a95814720e384148e38e5bf5c862b5bf5",
+    "source_fingerprint": "sha256:d375d3a5546ccbfafa0ad141d01354ca29760eabd470d13bd9452516ecb22b68",
     "contract_roots": [
       "data/core",
       "data/json",

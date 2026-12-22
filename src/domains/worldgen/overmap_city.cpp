@@ -360,7 +360,7 @@ std::optional<urban_zone> mapped_neighborhood( const north_america::place &place
 
 urban_zone neighborhood_zone( const north_america::place &place, point_abs_omt location,
                               const std::array<north_america::city_zone_center, 4> &centers,
-                              bool near_arterial, bool dense )
+                              bool near_arterial, bool dense, bool near_highway_edge )
 {
     const point local = location.raw() - place.position.raw();
     if( const std::optional<urban_zone> mapped = mapped_neighborhood( place, local ) ) {
@@ -369,6 +369,29 @@ urban_zone neighborhood_zone( const north_america::place &place, point_abs_omt l
     for( const north_america::city_zone_center &center : centers ) {
         if( square_dist( location, center.center ) < center.radius ) {
             return center.zone;
+        }
+    }
+    // Larger metros host a secondary logistics/industrial cluster on the opposite outer flank
+    // and selective industrial pockets along outer highway corridors (matching real metro layouts).
+    if( place.population >= 80000 ) {
+        const north_america::city_zone_center &downtown = centers[0];
+        const north_america::city_zone_center &primary_ind = centers[3];
+        const point mirror = place.position.raw() * 2 - primary_ind.center.raw();
+        const int sec_radius = std::clamp( primary_ind.radius, 7, 22 );
+        if( square_dist( location, point_abs_omt( mirror ) ) < sec_radius &&
+            square_dist( location, downtown.center ) >= downtown.radius + 4 ) {
+            return urban_zone::industrial;
+        }
+        if( near_highway_edge && !dense &&
+            square_dist( location, downtown.center ) >= downtown.radius + 8 ) {
+            const int qx = ( location.x() >= 0 ? location.x() / 12 : ( location.x() - 11 ) / 12 );
+            const int qy = ( location.y() >= 0 ? location.y() / 12 : ( location.y() - 11 ) / 12 );
+            const unsigned h = static_cast<std::uint32_t>( qx ) * 73856093U ^
+                               static_cast<std::uint32_t>( qy ) * 19349663U ^
+                               static_cast<std::uint32_t>( place.position.x() ) * 83492791U;
+            if( ( h % 3U ) == 0U ) {
+                return urban_zone::industrial;
+            }
         }
     }
     // High streets extend the commercial district along major roads. Other
@@ -483,7 +506,17 @@ void collect_atlas_district_lots(
                                      north_america::is_avenue_flank( om.ter( next ) );
                 }
             }
-            lot.zone = neighborhood_zone( owner, absolute, zoning, near_arterial, lot.dense );
+            bool near_highway_edge = false;
+            if( mapped_highways ) {
+                for( int hy = -2; hy <= 2 && !near_highway_edge; ++hy ) {
+                    for( int hx = -2; hx <= 2 && !near_highway_edge; ++hx ) {
+                        near_highway_edge = north_america::controlled_highway_at(
+                                                om.world(), absolute + point( hx, hy ), true );
+                    }
+                }
+            }
+            lot.zone = neighborhood_zone( owner, absolute, zoning, near_arterial, lot.dense,
+                                          near_highway_edge );
             if( lot.zone == urban_zone::housing ) {
                 lane_housing.push_back( lot );
             }

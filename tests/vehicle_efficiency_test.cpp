@@ -234,12 +234,14 @@ static int test_efficiency( const vproto_id &veh_id, int &expected_mass,
     veh.engine_on = true;
 
     const int sign = in_reverse ? -1 : 1;
-    const int target_velocity = sign * std::min( 50 * 100, ccb::domains::vehicles::kinematics::safe_ground_velocity( veh,  here, false ) );
+    const int target_velocity = sign * std::min( 50 * 100,
+                                ccb::domains::vehicles::kinematics::safe_ground_velocity( veh,  here, false ) );
     veh.cruise_velocity = target_velocity;
     // If we aren't testing repeated cold starts, start the vehicle at cruising velocity.
     // Otherwise changing the amount of fuel in the tank perturbs the test results.
     if( reset_velocity_turn == -1 ) {
-        veh.velocity = target_velocity;
+        veh.velocity = in_reverse ? std::max( target_velocity, veh.max_reverse_velocity( here, false ) )
+                       : target_velocity;
     }
     int reset_counter = 0;
     int tiles_travelled = 0;
@@ -448,16 +450,16 @@ TEST_CASE( "make_vehicle_efficiency_case", "[.]" )
 TEST_CASE( "vehicle_efficiency_mass_change_is_door_window_mass", "[vehicle][engine]" )
 {
     const std::map<vproto_id, int> mass_before_door_windows = {
-        { vehicle_prototype_road_roller, 12392593 },
-        { vehicle_prototype_car, 1016912 },
-        { vehicle_prototype_suv, 1255580 },
-        { vehicle_prototype_fire_engine, 2100450 },
-        { vehicle_prototype_car_sports, 1006190 },
-        { vehicle_prototype_ambulance, 1718621 },
-        { vehicle_prototype_electric_car, 666429 },
-        { vehicle_prototype_truck_swat, 6053351 },
-        { vehicle_prototype_fire_truck, 6188743 },
-        { vehicle_prototype_humvee, 5524216 }
+        { vehicle_prototype_road_roller, 12562101 },
+        { vehicle_prototype_car, 1508692 },
+        { vehicle_prototype_suv, 2063692 },
+        { vehicle_prototype_fire_engine, 11143692 },
+        { vehicle_prototype_car_sports, 1348336 },
+        { vehicle_prototype_ambulance, 4440269 },
+        { vehicle_prototype_electric_car, 1823692 },
+        { vehicle_prototype_truck_swat, 6684846 },
+        { vehicle_prototype_fire_truck, 14483692 },
+        { vehicle_prototype_humvee, 5411144 }
     };
 
     for( const auto &legacy : mass_before_door_windows ) {

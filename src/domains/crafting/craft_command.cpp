@@ -572,7 +572,10 @@ bool craft_command::continue_prompt_liquids( const std::function<bool( const ite
 bool craft_command::safe_to_unload_comp( const item &it )
 {
     // Candle wax from candles should be consumed with the candle
-    if( ccb::domains::items::is_container_empty( it ) || it.typeId() == itype_candle ) {
+    if( ( ccb::domains::items::is_container_empty( it ) &&
+          !ccb::domains::items::has_chamber_round( it ) &&
+          !ccb::domains::items::has_spent_chamber_casing( it ) ) ||
+        it.typeId() == itype_candle ) {
         return false;
     }
 
@@ -588,9 +591,14 @@ bool craft_command::safe_to_unload_comp( const item &it )
     }
 
     // Don't try to unload items that shouldn't be outside their container
-    itype_id ammo = ccb::domains::items::loaded_ammo( it ).typeId();
+    const itype *adata = ccb::domains::items::ammo_data( it );
+    itype_id ammo = adata ? adata->get_id() : ccb::domains::items::loaded_ammo( it ).typeId();
+    if( ammo.is_null() && it.is_gun() ) {
+        ammo = ccb::domains::items::chambered_ammo_id( it );
+    }
     if( ammo.is_null() ) {
-        return !ccb::domains::items::empty_container( it );
+        return !ccb::domains::items::empty_container( it ) ||
+               ccb::domains::items::has_spent_chamber_casing( it );
     } else if( ammo->has_flag( flag_ZERO_WEIGHT ) ||
                ammo->has_flag( flag_NO_DROP ) ) {
         return false;
