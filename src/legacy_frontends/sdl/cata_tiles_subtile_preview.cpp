@@ -42,6 +42,61 @@ struct preview_subtile_item {
     vehicle_part_sprite entry;
 };
 
+struct preview_part_pick {
+    int part_idx = -1;
+    int z_order = INT_MIN;
+    int dist_sq = INT_MAX;
+    bool roof = false;
+};
+
+struct preview_selection_state {
+    int visible_center_part = -1;
+    int fallback_center_part = -1;
+    int fallback_center_z = INT_MIN;
+    preview_part_pick visible_fp;
+    preview_part_pick fallback_fp;
+};
+
+bool subtile_footprint_contains( const vehicle &veh, const vehicle_part &vp,
+                                 const point_rel_ms &mount )
+{
+    const point esz = veh.effective_sub_size( vp );
+    const int hx = std::max( 1, esz.x );
+    const int hy = std::max( 1, esz.y );
+    const int dx = mount.x() - vp.mount.x();
+    const int dy = mount.y() - vp.mount.y();
+    return std::abs( 2 * dx ) <= hx && std::abs( 2 * dy ) <= hy;
+}
+
+void update_footprint_pick( preview_part_pick &best, const int part_idx, const int z_order,
+                            const bool roof, const int dist_sq )
+{
+    const bool better = ( roof && !best.roof ) ||
+                        ( roof == best.roof &&
+                          ( z_order > best.z_order ||
+                            ( z_order == best.z_order && dist_sq < best.dist_sq ) ) );
+    if( better ) {
+        best = { part_idx, z_order, dist_sq, roof };
+    }
+}
+
+int choose_preview_part( const preview_selection_state &pick, const bool coarse )
+{
+    if( pick.visible_center_part >= 0 ) {
+        return pick.visible_center_part;
+    }
+    if( pick.fallback_center_part >= 0 ) {
+        return pick.fallback_center_part;
+    }
+    if( !coarse && pick.visible_fp.part_idx >= 0 ) {
+        return pick.visible_fp.part_idx;
+    }
+    if( !coarse && pick.fallback_fp.part_idx >= 0 ) {
+        return pick.fallback_fp.part_idx;
+    }
+    return -1;
+}
+
 void draw_subtile_preview_overlays(
     const SDL_Renderer_Ptr &renderer, const GeometryRenderer_Ptr &geometry,
     const vehicle &veh, const point_rel_ms &cursor_vp_mount, const int cpart,
@@ -87,10 +142,17 @@ void draw_subtile_preview_overlays(
     } );
     SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
     if( !coarse && cpart >= 0 && cpart < veh.part_count() ) {
-        const point esz = veh.effective_sub_size( veh.part( cpart ) );
-        const int fp_w = std::max( cell_w, esz.y * cell_w );
-        const int fp_h = std::max( cell_h, esz.x * cell_h );
-        const SDL_Rect fp_rect{ ctr.x - fp_w / 2, ctr.y - fp_h / 2, fp_w, fp_h };
+        const vehicle_part &vp = veh.part( cpart );
+        const point esz = veh.effective_sub_size( vp );
+        const point_rel_ms q_sub = ( vp.mount + cursor_vp_mount ).rotate( 3 );
+        const double step_w = static_cast<double>( tile_width ) / mounts_per_tile;
+        const double step_h = static_cast<double>( tile_height ) / mounts_per_tile;
+        const point part_ctr(
+            ctr.x + static_cast<int>( std::lround( q_sub.x() * step_w ) ),
+            ctr.y + static_cast<int>( std::lround( q_sub.y() * step_h ) ) );
+        const int fp_w = std::max( cell_w, static_cast<int>( std::lround( std::max( 1, esz.y ) * step_w ) ) );
+        const int fp_h = std::max( cell_h, static_cast<int>( std::lround( std::max( 1, esz.x ) * step_h ) ) );
+        const SDL_Rect fp_rect{ part_ctr.x - fp_w / 2, part_ctr.y - fp_h / 2, fp_w, fp_h };
         SetRenderDrawColor( renderer, 80, 210, 255, 210 );
         RenderDrawRect( renderer, &fp_rect );
     }
@@ -216,10 +278,10 @@ bool cata_tiles::draw_subtile_vehicle_preview(
     op = center_px;
 
     const bool use_tint = get_option<bool>( "VEHICLE_PART_COLOR" );
+    const point_rel_ms cursor_mount = -cursor_vp_mount;
     std::vector<preview_subtile_item> non_roof_items;
     std::vector<preview_subtile_item> roof_items;
-    int fallback_center_part = -1;
-    int fallback_center_z = INT_MIN;
+    preview_selection_state pick;
 
     for( int part_idx = 0; part_idx < veh.part_count(); ++part_idx ) {
         const vehicle_part &vp = veh.part( part_idx );
@@ -228,9 +290,14 @@ bool cata_tiles::draw_subtile_vehicle_preview(
         }
         const vpart_info &vpi = vp.info();
         const point_rel_ms q_sub = ( vp.mount + cursor_vp_mount ).rotate( 3 );
-        if( q_sub == point_rel_ms::zero && vpi.location->z_order >= fallback_center_z ) {
-            fallback_center_z = vpi.location->z_order;
-            fallback_center_part = part_idx;
+        if( q_sub == point_rel_ms::zero && vpi.location->z_order >= pick.fallback_center_z ) {
+            pick.fallback_center_z = vpi.location->z_order;
+            pick.fallback_center_part = part_idx;
+        } else if( !coarse && subtile_footprint_contains( veh, vp, cursor_mount ) ) {
+            const int dist_sq = q_sub.x() * q_sub.x() + q_sub.y() * q_sub.y();
+            const bool is_roof = vpi.location->z_order >= vpart_location_on_roof->z_order;
+            update_footprint_pick( pick.fallback_fp, part_idx, vpi.location->z_order,
+                                   is_roof, dist_sq );
         }
         if( vpi.location->z_order < 0 || veh.part_hidden_by_hood( part_idx ) ||
             ( ( vpi.location == vpart_location_engine_block || vpi.has_flag( "ALTERNATOR" ) ) &&
@@ -246,9 +313,8 @@ bool cata_tiles::draw_subtile_vehicle_preview(
     sort_preview_items( non_roof_items );
     sort_preview_items( roof_items );
 
-    int visible_center_part = -1;
     std::map<tripoint_bub_ms, int> preview_heights;
-    const auto draw_layers = [this, &preview_heights, &visible_center_part](
+    const auto draw_layers = [this, &veh, &cursor_mount, coarse, &preview_heights, &pick](
     const std::vector<preview_subtile_item> &items, const bool roof ) {
         for( size_t first = 0; first < items.size(); ) {
             size_t last = first + 1;
@@ -268,7 +334,14 @@ bool cata_tiles::draw_subtile_vehicle_preview(
                     if( draw_subtile_vpart_entry( item.entry, item.screen_tile, lit_level::LIT,
                                                   h3d, pass ) ) {
                         if( item.at_cursor ) {
-                            visible_center_part = item.part_idx;
+                            pick.visible_center_part = item.part_idx;
+                        } else if( !coarse ) {
+                            const vehicle_part &vp = veh.part( item.part_idx );
+                            if( subtile_footprint_contains( veh, vp, cursor_mount ) ) {
+                                const point d = cursor_mount.raw() - vp.mount.raw();
+                                update_footprint_pick( pick.visible_fp, item.part_idx, item.z_order,
+                                                       roof, d.x * d.x + d.y * d.y );
+                            }
                         }
                         if( !roof && pass == subtile_vpart_pass::foreground ) {
                             auto [iter, inserted] = preview_heights.emplace( item.screen_tile, h3d );
@@ -285,7 +358,7 @@ bool cata_tiles::draw_subtile_vehicle_preview(
 
     draw_layers( non_roof_items, false );
     draw_layers( roof_items, true );
-    cpart = visible_center_part >= 0 ? visible_center_part : fallback_center_part;
+    cpart = choose_preview_part( pick, coarse );
 
     flush_sprite_shader_for_untextured_draw();
     draw_subtile_preview_overlays( renderer, geometry, veh, cursor_vp_mount, cpart, selection,
