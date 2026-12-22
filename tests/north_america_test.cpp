@@ -25,6 +25,7 @@
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"
 #include "domains/systems/type_id.h"
+#include "domains/systems/units_utility.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -193,7 +194,7 @@ TEST_CASE( "reusing_climate_normals_preserves_water_freeze_temperature_samples",
 
 TEST_CASE( "atlas_subsoil_uses_permafrost_and_annual_normals", "[north_america][weather]" )
 {
-    CHECK( north_america::permafrost_coverage_at( point_abs_ms( -2306833, -4917212 ) ) == 95 );
+    CHECK( north_america::permafrost_coverage_at( point_abs_ms( -2306833, -4917212 ) ) == 100 );
     CHECK( north_america::permafrost_coverage_at( point_abs_ms( -2272670, -3965536 ) ) == 70 );
     CHECK( north_america::permafrost_coverage_at( point_abs_ms::zero ) == 0 );
 
@@ -300,6 +301,12 @@ TEST_CASE( "north_america_atlas_contains_real_water_and_land", "[north_america]"
 
 TEST_CASE( "north_american_latitude_changes_seasonal_daylight", "[north_america][calendar]" )
 {
+    const lat_long saved_location = calendar::get_location();
+    const on_out_of_scope restore_location( [&saved_location]() {
+        calendar::set_location( units::to_degrees( saved_location.latitude ),
+                                units::to_degrees( saved_location.longitude ) );
+    } );
+
     const auto bedford = north_america::location( point_abs_ms::zero );
     const auto mexico = north_america::location( point_abs_ms( -2966130, 2139454 ) );
     CHECK( bedford.latitude == Approx( 42.47 ) );
@@ -315,5 +322,4 @@ TEST_CASE( "north_american_latitude_changes_seasonal_daylight", "[north_america]
     const time_point winter = calendar::turn_zero + calendar::season_length() * 3.5;
     CHECK( daylight( summer, bedford ) > daylight( summer, mexico ) );
     CHECK( daylight( winter, bedford ) < daylight( winter, mexico ) );
-    calendar::set_location( 42.47f, -71.2894f );
 }

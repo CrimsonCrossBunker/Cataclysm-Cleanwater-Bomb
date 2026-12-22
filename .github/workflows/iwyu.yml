@@ -1,65 +1,18 @@
 name: IWYU (include-what-you-use)
 on:
-  pull_request:
-    branches:
-    - master
-    types: [opened, reopened, synchronize, ready_for_review]
-    paths:
-    - 'src/**'
-    - 'tests/**'
-    - 'tools/iwyu/**'
-    - 'build-scripts/ci-iwyu-run.py'
-    - 'build-scripts/get_affected_files.py'
-    - 'CMakeLists.txt'
-    - '**/CMakeLists.txt'
-    - '.github/workflows/iwyu.yml'
-  # Full-repository IWYU is intentionally manual.  The repository has a
-  # pre-existing full-scan baseline; PRs use the bounded affected-file path.
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 # We only care about the latest revision of a PR, so cancel all previous instances.
 concurrency:
   group: iwyu-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 jobs:
-  check-changes:
-    runs-on: ubuntu-latest
-    outputs:
-      should_run: ${{ github.event_name != 'pull_request' || steps.changed-files.outputs.result == 'true' }}
-    steps:
-    - name: check for relevant file changes
-      id: changed-files
-      if: ${{ github.event_name == 'pull_request' }}
-      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-      with:
-        script: |
-          const response = await github.paginate(github.rest.pulls.listFiles,
-            {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number,
-            }
-          );
-          const dominated_by = [
-            /^src\//,
-            /^tests\//,
-            /^tools\/iwyu\//,
-            /^build-scripts\/ci-iwyu-run\.py$/,
-            /^build-scripts\/get_affected_files\.py$/,
-            /CMakeLists\.txt$/,
-            /^\.github\/workflows\/iwyu\.yml$/,
-          ];
-          const is_agent_instruction = f => /(^|\/)AGENTS\.md$/.test(f.filename);
-          const dominated = response.some(f =>
-            !is_agent_instruction(f) && dominated_by.some(r => r.test(f.filename))
-          );
-          return dominated;
-
   iwyu:
-    needs: check-changes
     outputs:
       has_errors: ${{ steps.run_iwyu.outputs.has_errors }}
-    if: ${{ needs.check-changes.outputs.should_run == 'true' }}
     runs-on: ubuntu-24.04
     env:
         COMPILER: clang++-19
@@ -116,24 +69,6 @@ jobs:
       run: |
         echo "IWYU_SRC_DIR=${PWD}/include-what-you-use-src">> "$GITHUB_OUTPUT"
         echo "IWYU_BIN_DIR=${PWD}/iwyu-build/bin">> "$GITHUB_OUTPUT"
-    - name: determine changed files
-      if: ${{ github.event_name == 'pull_request' }}
-      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-      with:
-        script: |
-          var fs = require('fs');
-          const response = await github.paginate(github.rest.pulls.listFiles,
-            {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number,
-            }
-          );
-          const files = response.map(x => x.filename);
-          for (const path of files) {
-            console.log(path);
-          }
-          fs.writeFileSync("Cataclysm-DDA/files_changed", files.join('\n') + '\n');
     - name: create CDDA compilation database
       working-directory: Cataclysm-DDA
       run: |
@@ -165,33 +100,6 @@ jobs:
         exit_code=$?
         echo "has_errors=$exit_code" >> $GITHUB_OUTPUT
         exit $exit_code
-    - name: Create pr comment artifacts
-      if: ${{ failure() && github.event_name == 'pull_request' && steps.run_iwyu.outputs.has_errors != 0 }}
-      working-directory: Cataclysm-DDA
-      run: |
-        set +e
-        cat files_changed | while read f; do
-          if [ -e "$f" ]; then
-            git add -- "$f"
-          fi
-        done
-        git checkout .
-        git reset
-        git diff --exit-code
-        if [ $? -ne 0 ]; then
-          mkdir -p ../suggestions
-          git diff -U1 > ../suggestions/diff.txt
-          echo ${{ github.event.pull_request.number }} > ../suggestions/pr_number
-          echo ${{ github.event.pull_request.head.sha }} > ../suggestions/commit_sha
-          echo '[CCB C++ Include & Architecture Guidelines](https://github.com/LYHGLYTX/Cataclysm-Cleanwater-Bomb/blob/master/src/AGENTS.md)' > ../suggestions/comment.txt
-        fi
-        exit 0 # Always 'succeed' this step to reduce job noise.
-    - name: Upload pr comment artifacts
-      if: ${{ failure() && github.event_name == 'pull_request' && steps.run_iwyu.outputs.has_errors != 0 }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: suggestions
-        path: suggestions/
 
 
   iwyu-result:

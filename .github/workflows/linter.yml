@@ -13,6 +13,9 @@ on:
       - '**.c'
       - '!src/third-party/**'
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -103,27 +106,3 @@ jobs:
           fi
         done < files_changed
         exit "$status"
-
-    - name: Create pr comment artifacts
-      if: ${{ failure() }}
-      shell: bash
-      run: |
-        : > formatter_suggestions.diff
-        while IFS= read -r -d '' path; do
-          if [[ -e "$path" ]]; then
-            git diff -U1 -- "$path" >> formatter_suggestions.diff
-          fi
-        done < files_changed
-        if [[ -s formatter_suggestions.diff ]]; then
-          mkdir -p suggestions
-          mv formatter_suggestions.diff suggestions/diff.txt
-          echo ${{ github.event.pull_request.number }} > suggestions/pr_number
-          echo ${{ github.event.pull_request.head.sha }} > suggestions/commit_sha
-          echo '[JSON & C++ formatters](https://crimsoncrossbunker.github.io/CCB-Docs/validation/quickstart/)' > suggestions/comment.txt
-        fi
-    - name: Upload pr comment artifacts
-      if: ${{ failure() }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: suggestions
-        path: suggestions/

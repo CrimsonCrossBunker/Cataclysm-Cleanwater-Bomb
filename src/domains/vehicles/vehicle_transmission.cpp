@@ -74,7 +74,8 @@ int select_auto_gear( const vehicle &veh, map &here, const vpslot_transmission &
 {
     int selected = std::max( 1, veh.transmission_gear );
     const double speed = std::abs( vmiph_to_mps( veh.velocity ) );
-    const double resistance = ccb::domains::vehicles::kinematics::coeff_air_drag( veh ) * speed * speed +
+    const double resistance = ccb::domains::vehicles::kinematics::coeff_air_drag(
+                                  veh ) * speed * speed +
                               ccb::domains::vehicles::kinematics::coeff_rolling_drag( veh, here ) *
                               ( speed + vehicles::rolling_constant_to_variable );
     const double current_force = veh.wheel_drive_force( here, speed, true, selected );
@@ -214,6 +215,9 @@ bool vehicle::uses_road_transmission() const
         has_part( "PROPELLER" ) ) {
         return false;
     }
+    if( transmission_part() < 0 && !tags.count( "TRANSMISSION_REQUIRED" ) ) {
+        return false;
+    }
     for( const int p : engines ) {
         const vehicle_part &vp = parts[p];
         if( ccb::domains::vehicles::fuel::is_engine_type_combustion( *this, vp ) &&
@@ -313,7 +317,8 @@ double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled, int
         force += single_engine_wheel_force( *this, here, vp, speed_mps, radius, reverse,
                                             explicit_gear, gear, safe, box );
     }
-    const double condition = rated_power > 0 ? std::clamp( available_power / rated_power, 0.0, 1.0 ) : 0;
+    const double condition = rated_power > 0 ? std::clamp( available_power / rated_power, 0.0,
+                             1.0 ) : 0;
     return force * condition * box.efficiency * driveline_efficiency() *
            ( explicit_gear ? 1.0 : 1.0 - transmission_shift_loss );
 }
