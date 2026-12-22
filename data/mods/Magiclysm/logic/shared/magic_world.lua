@@ -347,8 +347,7 @@ function MW.attach(core)
         if not (pos and gid) then
             return 0
         end
-        local r = services.world.field_strength(pos, gid)
-        return (r and r.ok and r.value) or 0
+        return services.world.field_strength(pos, gid) or 0
     end
 
     function W.chars_nearby(actor, rad, attitude)
