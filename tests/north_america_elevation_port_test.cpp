@@ -110,11 +110,13 @@ TEST_CASE( "atlas_extended_map_window_loads_original_rock_and_air", "[north_amer
 
     window.load( tripoint_abs_sm( site, 30 ), false, false );
     REQUIRE( window.inbounds_z( 30 ) );
+    CHECK( window.ter( tripoint_bub_ms( middle, window.min_z() ) ) == ter_t_open_air.id() );
     CHECK( window.ter( tripoint_bub_ms( middle, 30 ) ) == ter_t_open_air.id() );
     CHECK( !window.inbounds_z( -30 ) );
     REQUIRE( window.ensure_z_in_window( tripoint_bub_ms( middle, 41 ) ) );
     CHECK( window.get_abs_sub().z() == 30 );
     CHECK( window.ter( tripoint_bub_ms( middle, 41 ) ) == ter_t_open_air.id() );
+    CHECK( window.ter( tripoint_bub_ms( middle, window.min_z() ) ) == ter_t_open_air.id() );
 }
 
 TEST_CASE( "atlas_diagonal_slopes_have_visible_relief", "[north_america]" )
