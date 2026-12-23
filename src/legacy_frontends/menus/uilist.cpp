@@ -28,8 +28,8 @@
 #include "imgui/imgui_internal.h"
 
 #if defined(__ANDROID__)
-    #include <jni.h>
     #include "domains/systems/options.h"
+    #include "legacy_frontends/menus/android_native_ui.h"
 #endif
 
 #if defined(TILES) && !defined(__ANDROID__)
@@ -832,54 +832,17 @@ bool uilist::query_setup()
             calc_data();
             started = true;
         }
-        JNIEnv *env = ( JNIEnv * )GetAndroidJNIEnv();
-        jobject activity = ( jobject )GetAndroidActivity();
-        jclass clazz( env->GetObjectClass( activity ) );
-        jmethodID get_nativeui_method_id = env->GetMethodID( clazz, "getNativeUI",
-                                           "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
-        jobject native_ui_obj = env->CallObjectMethod( activity, get_nativeui_method_id );
-        jclass native_ui_cls( env->GetObjectClass( native_ui_obj ) );
-        jmethodID list_menu_method_id = env->GetMethodID( native_ui_cls, "singleChoiceList",
-                                        "(Ljava/lang/String;[Ljava/lang/String;[Z)I" );
-        jstring jstr_message = env->NewStringUTF( text.c_str() );
-        jobjectArray j_options = env->NewObjectArray( entries.size(), env->FindClass( "java/lang/String" ),
-                                 env->NewStringUTF( "" ) );
-        jbooleanArray j_enabled = env->NewBooleanArray( entries.size() );
-        jboolean *n_enabled = new jboolean[entries.size()];
-        for( std::size_t i = 0; i < entries.size(); i++ ) {
-            std::string entry = remove_color_tags( entries[i].txt );
-            if( !entries[i].ctxt.empty() ) {
-                std::string ctxt = remove_color_tags( entries[i].ctxt );
-                while( !ctxt.empty() && ctxt.back() == '\n' ) {
-                    ctxt.pop_back();
-                }
-                if( !ctxt.empty() ) {
-                    str_append( entry, "\n", ctxt );
-                }
-            }
-            if( desc_enabled ) {
-                std::string desc = remove_color_tags( entries[i].desc );
-                while( !desc.empty() && desc.back() == '\n' ) {
-                    desc.pop_back();
-                }
-                if( !desc.empty() ) {
-                    str_append( entry, "\n", desc );
-                }
-            }
-            env->SetObjectArrayElement( j_options, i, env->NewStringUTF( entry.c_str() ) );
-            n_enabled[i] = entries[i].enabled;
+        const std::string header = android_native_ui::format_list_header( title, text );
+        std::vector<std::string> options;
+        std::vector<bool> enabled;
+        options.reserve( entries.size() );
+        enabled.reserve( entries.size() );
+        for( const uilist_entry &entry : entries ) {
+            options.push_back( android_native_ui::format_list_entry(
+                                   entry.txt, entry.ctxt, entry.desc, desc_enabled ) );
+            enabled.push_back( entry.enabled );
         }
-        env->SetBooleanArrayRegion( j_enabled, 0, entries.size(), n_enabled );
-        int j_ret = env->CallIntMethod( native_ui_obj, list_menu_method_id, jstr_message, j_options,
-                                        j_enabled );
-        env->DeleteLocalRef( j_enabled );
-        env->DeleteLocalRef( j_options );
-        env->DeleteLocalRef( jstr_message );
-        env->DeleteLocalRef( native_ui_cls );
-        env->DeleteLocalRef( native_ui_obj );
-        env->DeleteLocalRef( clazz );
-        env->DeleteLocalRef( activity );
-        delete[] n_enabled;
+        const int j_ret = android_native_ui::single_choice_list( header, options, enabled );
         if( j_ret == -1 ) {
             ret = UILIST_CANCEL;
         } else if( 0 <= j_ret && j_ret < static_cast<int>( entries.size() ) ) {
