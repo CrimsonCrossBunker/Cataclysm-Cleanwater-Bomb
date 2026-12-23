@@ -12,6 +12,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character.h"
 #include "domains/character/character_id.h"
 #include "domains/creatures/creature.h"
@@ -36,8 +37,10 @@
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
+#include "domains/systems/global_vars.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/sounds.h"
+#include "domains/systems/timed_event.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/worldgen/weather.h"
@@ -357,24 +360,63 @@ std::pair<WaitStats, std::uint64_t> run_wait_scenario(
     return { st, digest };
 }
 
-void reset_determinism_state( const character_id saved_next_npc_id,
-                              const int saved_next_mission_id )
+struct DeterminismSnapshot {
+    character_id next_npc_id;
+    int next_mission_id = 1;
+    std::int64_t next_item_uid = 1;
+    std::int64_t next_monster_uid = 1;
+    std::int64_t next_vehicle_uid = 1;
+    std::int64_t next_construction_uid = 1;
+    global_variables::impl_t global_values;
+};
+
+DeterminismSnapshot capture_determinism_snapshot()
+{
+    DeterminismSnapshot snap;
+    snap.next_npc_id = g->sim_world().next_npc_id;
+    snap.next_mission_id = g->sim_world().next_mission_id;
+    snap.next_item_uid = g->runtime().next_item_uid();
+    snap.next_monster_uid = g->runtime().next_monster_uid();
+    snap.next_vehicle_uid = g->runtime().next_vehicle_uid();
+    snap.next_construction_uid = g->runtime().next_construction_uid();
+    snap.global_values = g->runtime().global_vars()->get_global_values();
+    return snap;
+}
+
+void reset_determinism_state( const DeterminismSnapshot &snap )
 {
     clear_npcs();
-    g->sim_world().next_npc_id = saved_next_npc_id;
-    g->sim_world().next_mission_id = saved_next_mission_id;
+    g->sim_world().next_npc_id = snap.next_npc_id;
+    g->sim_world().next_mission_id = snap.next_mission_id;
+    g->runtime().set_next_item_uid( snap.next_item_uid );
+    g->runtime().set_next_monster_uid( snap.next_monster_uid );
+    g->runtime().set_next_vehicle_uid( snap.next_vehicle_uid );
+    g->runtime().set_next_construction_uid( snap.next_construction_uid );
+    g->runtime().global_vars()->get_global_values() = snap.global_values;
+    g->sim_world().timed_events = timed_event_manager();
+    g->sim_world().unique_npcs.clear();
+    ccb::domains::character::clear_turn_tasks( get_avatar() );
     g->sim_world().turnssincelastmon = 0_turns;
     g->sim_world().mostseen = 0;
     get_avatar().setpos( get_map(), tripoint_bub_ms( 56, 52, 0 ) );
+    // Seed RNG before weather reset so weather_id / winddirection / sight_penalty start identically.
+    rng_set_engine_seed( 1169u );
+    weather_manager &wm = get_weather();
+    wm.weather_id = WEATHER_CLEAR;
+    wm.weather_override = WEATHER_NULL;
+    wm.climate_origin.reset();
+    wm.climate_precipitation_mm_per_hour.reset();
+    wm.reset_room_heat();
+    wm.forced_temperature = 20_C;
+    wm.windspeed = 0;
     // Force calendar::now < last_weather_turn on BOTH runs so update_weather() resets all
     // internal weather caches (snow_depth_map, heated_rooms, temp_cache, nextweather) identically.
     set_time( calendar::turn_zero + 13_hours );
-    get_weather().update_weather();
+    wm.update_weather();
     set_time( calendar::turn_zero + 12_hours );
     rng_set_engine_seed( 1169u );
-    get_weather().forced_temperature = 20_C;
-    get_weather().windspeed = 0;
-    get_weather().set_nextweather( calendar::turn_zero + 12_hours );
+    wm.set_nextweather( calendar::turn_zero + 12_hours );
+    g->reset_light_level();
     get_scent().reset();
 }
 
@@ -612,11 +654,13 @@ TEST_CASE( "dense_npc_perception_invalidation_and_determinism", "[npc][ai][regre
 
     SECTION( "same-seed 30-turn 45-NPC run is strictly deterministic" ) {
         clear_npcs();
-        const character_id saved_next_npc_id = g->sim_world().next_npc_id;
-        const int saved_next_mission_id = g->sim_world().next_mission_id;
-        reset_determinism_state( saved_next_npc_id, saved_next_mission_id );
+        const DeterminismSnapshot snap = capture_determinism_snapshot();
+        const on_out_of_scope restore_snap( [&snap]() {
+            reset_determinism_state( snap );
+        } );
+        reset_determinism_state( snap );
         const auto [stats_a, digest_a] = run_wait_scenario( true, true, false, 30 );
-        reset_determinism_state( saved_next_npc_id, saved_next_mission_id );
+        reset_determinism_state( snap );
         const auto [stats_b, digest_b] = run_wait_scenario( true, true, false, 30 );
         ( void )stats_a;
         ( void )stats_b;

@@ -255,6 +255,7 @@ void clear_avatar()
     avatar.grab( object_type::NONE );
     ccb::domains::character::clear_destination( avatar );
     ccb::domains::character::clear_identified( avatar );
+    ccb::domains::character::clear_turn_tasks( avatar );
     avatar.clear_nutrition();
     ccb::domains::character::reset_all_missions( avatar );
     if( ccb::domains::character::zone_sort_viewport_t *vp = avatar.zone_sort_viewport_ptr() ) {

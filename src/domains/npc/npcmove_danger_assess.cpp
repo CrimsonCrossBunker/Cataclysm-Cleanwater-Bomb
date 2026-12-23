@@ -125,7 +125,7 @@ static void scan_npc_fire_and_characters( npc &who, danger_assess_state &st )
             if( who.has_faction_relationship( *guy, npc_factions::relationship::watch_your_back ) ) {
                 st.ai_cache.friends.emplace_back( entry.shared );
             } else if( who.attitude_to( *guy ) != Creature::Attitude::NEUTRAL &&
-                       who.sees( st.here, entry.pos_bub ) ) {
+                       who.sees( st.here, *guy ) ) {
                 st.ai_cache.hostile_guys.emplace_back( entry.shared );
             }
         }
@@ -141,7 +141,7 @@ static void scan_npc_fire_and_characters( npc &who, danger_assess_state &st )
             if( who.has_faction_relationship( guy, npc_factions::relationship::watch_your_back ) ) {
                 st.ai_cache.friends.emplace_back( creatures.shared_from( guy ) );
             } else if( who.attitude_to( guy ) != Creature::Attitude::NEUTRAL &&
-                       who.sees( st.here, guy.pos_bub( st.here ) ) ) {
+                       who.sees( st.here, guy ) ) {
                 st.ai_cache.hostile_guys.emplace_back( creatures.shared_from( guy ) );
             }
         }

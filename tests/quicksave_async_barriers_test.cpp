@@ -38,6 +38,7 @@
 #include "legacy_frontends/avatar.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
+#include "overmap_test_helpers.h"
 #include "player_helpers.h"
 #include "session/async_save_writer_test_hooks.h"
 #include "session/multiplayer/mp_gamestate.h"
@@ -203,6 +204,8 @@ TEST_CASE( "manual_quicksave_persists_zero_move_changes",
     // Mutate away in memory and restore from disk via quickload.
     overmap_buffer.delete_note( note_pos );
     you.set_str_base( 8 );
+    // quickload() intentionally skips reloading when moves_since_last_save == 0.
+    g->sim_world().moves_since_last_save = 1;
     REQUIRE( capture_debugmsg_during( [&]() {
         ccb::domains::game::quickload( g->runtime() );
     } ).empty() );
@@ -291,6 +294,7 @@ TEST_CASE( "overlapping_async_quicksaves_preserve_master_commit_barrier",
 
     // Corrupt in-memory state and confirm quickload restores Gen 2.
     you.set_str_base( 7 );
+    g->sim_world().moves_since_last_save = 1;
     REQUIRE( capture_debugmsg_during( [&]() {
         ccb::domains::game::quickload( g->runtime() );
     } ).empty() );
@@ -373,17 +377,18 @@ TEST_CASE( "pending_overmap_reload_reads_memory_payload_not_stale_disk",
     live.set_seen( road_pt, om_vision_level::full );
     overmap_buffer.save( true );
 
-    // Reload while write is STILL paused in memory queue.
-    overmap_buffer.clear();
-    overmap_buffer.init_region_layout();
-    overmap &reloaded = overmap_buffer.get( om_pos );
-    CHECK( reloaded.ter( road_pt ) == oter_id( "road_ns" ) );
-    REQUIRE( reloaded.radios.size() == 2 );
-    CHECK( reloaded.radios[0].message == "Disk Tower" );
-    CHECK( reloaded.radios[1].message == "Pending Beacon" );
-    CHECK( reloaded.seen( road_pt ) == om_vision_level::full );
-    CHECK_FALSE( reloaded.save_cache().clean_loaded_ter_on_disk );
-    CHECK_FALSE( reloaded.save_cache().clean_loaded_view_on_disk );
+    // Open a fresh overmap instance directly while write is STILL paused in memory queue
+    // (overmap_buffer.clear() flushes pending async saves and would block on the paused writer).
+    auto reloaded = std::make_unique<overmap>( overmap_buffer, om_pos );
+    overmap_special_batch reload_batch( om_pos );
+    overmap_test_helper::open( *reloaded, reload_batch );
+    CHECK( reloaded->ter( road_pt ) == oter_id( "road_ns" ) );
+    REQUIRE( reloaded->radios.size() == 2 );
+    CHECK( reloaded->radios[0].message == "Disk Tower" );
+    CHECK( reloaded->radios[1].message == "Pending Beacon" );
+    CHECK( reloaded->seen( road_pt ) == om_vision_level::full );
+    CHECK_FALSE( reloaded->save_cache().clean_loaded_ter_on_disk );
+    CHECK_FALSE( reloaded->save_cache().clean_loaded_view_on_disk );
 
     ccb::session::resume_async_save_writer_for_test( *writer );
     REQUIRE( ds::flush_async_saves( &g->runtime() ) );
