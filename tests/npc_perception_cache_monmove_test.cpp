@@ -178,7 +178,8 @@ TEST_CASE( "npc_perception_cache_real_monmove_invalidation", "[npc][ai][regressi
     SECTION( "stationary monster turning hostile invalidates danger cache in monmove" ) {
         npc &observer = spawn_npc_at( tripoint_bub_ms( 60, 60, 0 ), fac_your_followers );
         observer.set_moves( 100 );
-        monster &zed = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 63, 60, 0 ) );
+        monster &zed = spawn_test_monster( "mon_wolf", tripoint_bub_ms( 63, 60, 0 ) );
+        zed.anger = 100;
         zed.friendly = -1;
         zed.set_moves( 0 );
 

@@ -246,6 +246,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
         veh.vertical_velocity = 0;
     }
 
+    ccb::domains::vehicles::sleep::wake_vehicle( map_self, veh, true );
+    ccb::domains::vehicles::sleep::wake_vehicle( map_self, veh2, true );
     return apply_vehicle_collision_damage( map_self, veh, veh2, collisions, dmg * 0.5f, dmg * 0.5f );
 }
 

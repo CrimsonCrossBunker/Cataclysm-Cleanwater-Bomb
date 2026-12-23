@@ -86,13 +86,21 @@ TEST_CASE( "town_vehicle_real_gameplay_sleep_invariants", "[town][vehicle][perf]
         REQUIRE( car != nullptr );
         settle_vehicles_turns( here, 2 );
         REQUIRE( car->sim_sleeping );
-        const int part_count_before = car->part_count();
-        REQUIRE( part_count_before > 1 );
-        const int rm_idx = part_count_before - 1;
+        const int part_count_real_before = car->part_count_real();
+        REQUIRE( part_count_real_before > 1 );
+        int rm_idx = -1;
+        for( int i = car->part_count() - 1; i >= 0; --i ) {
+            const vehicle_part &vp = car->part( i );
+            if( !vp.is_fake && !vp.removed && !vp.has_fake ) {
+                rm_idx = i;
+                break;
+            }
+        }
+        REQUIRE( rm_idx >= 0 );
         ccb::domains::vehicles::topology::remove_part( *car, car->part( rm_idx ) );
         REQUIRE( car->part( rm_idx ).removed );
         settle_vehicles_turns( here, 1 );
-        CHECK( car->part_count() < part_count_before );
+        CHECK( car->part_count_real() < part_count_real_before );
     }
 
     SECTION( "collision with a sleeping vehicle wakes it" ) {
@@ -112,9 +120,9 @@ TEST_CASE( "town_vehicle_real_gameplay_sleep_invariants", "[town][vehicle][perf]
         settle_vehicles_turns( here, 2 );
         REQUIRE( parked->sim_sleeping );
 
-        ram->velocity = 1500;
+        ram->velocity = 4000;
         ccb::domains::vehicles::sleep::wake_vehicle( here, *ram );
-        settle_vehicles_turns( here, 2 );
+        settle_vehicles_turns( here, 1 );
         CHECK_FALSE( parked->sim_sleeping );
     }
 
@@ -155,12 +163,19 @@ TEST_CASE( "town_vehicle_real_gameplay_sleep_invariants", "[town][vehicle][perf]
         clear_map_without_vision();
         clear_avatar();
         clear_vehicles();
-        build_test_map( ter_id( "t_water_dp" ) );
+        build_test_map( ter_id( "t_pavement" ) );
         map &here = get_map();
         vehicle *const car = here.add_vehicle(
                                  proto_car, tripoint_bub_ms( 60, 60, 0 ),
                                  0_degrees, -1, veh_spawn_status::UNDAMAGED );
         REQUIRE( car != nullptr );
+        settle_vehicles_turns( here, 2 );
+        REQUIRE( car->sim_sleeping );
+        for( const tripoint_abs_ms &pt : car->get_points() ) {
+            here.ter_set( here.get_bub( pt ), ter_id( "t_water_dp" ) );
+        }
+        here.ter_set( tripoint_bub_ms( 60, 60, 0 ), ter_id( "t_water_dp" ) );
+        CHECK_FALSE( car->sim_sleeping );
         REQUIRE_FALSE( car->can_float( here ) );
         for( int i = 0; i < 4; ++i ) {
             calendar::turn += 1_turns;

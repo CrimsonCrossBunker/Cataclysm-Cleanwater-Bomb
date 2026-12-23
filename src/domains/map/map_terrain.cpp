@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/map/map_lazy_z.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/character/player_session_state.h"
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
@@ -429,6 +430,16 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
     if( new_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) !=
         old_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
         ccb::domains::maps::support_dirty( *this,  p );
+    }
+    if( new_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) !=
+        old_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
+        new_t.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) !=
+        old_t.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ||
+        new_t.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) !=
+        old_t.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ) {
+        if( const optional_vpart_position vp = veh_at( p ) ) {
+            ccb::domains::vehicles::sleep::wake_vehicle( *this, vp->vehicle(), true );
+        }
     }
 
     update_finite_liquid_on_ter_set(
