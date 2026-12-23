@@ -294,11 +294,11 @@ function M.has_any_trait(actor, trait_ids)
 end
 
 function M.grant_trait(actor, trait_id, variant)
-    actor_typed_call(actor, "mutation", trait_id, services.mutations.grant, variant)
+    actor_typed_call(actor, "mutation", trait_id, services.mutations.replace, variant)
 end
 
 function M.lose_trait(actor, trait_id)
-    actor_typed_call(actor, "mutation", trait_id, services.mutations.remove)
+    actor_typed_call(actor, "mutation", trait_id, services.mutations.erase)
 end
 
 function M.mutate(actor, true_random_chance, use_vitamins)

@@ -168,14 +168,14 @@ function M.has_any_trait(actor, trait_ids)
     return false
 end
 
---- Grant a mutation directly by ID string.
+--- Grant a trait directly by ID string using native replace semantics (no gains_mutation event).
 function M.grant_trait(actor, trait_id)
     if not actor then
         return
     end
     local gid = M.safe_id("mutation", trait_id)
     if gid then
-        services.mutations.grant(actor, gid)
+        services.mutations.replace(actor, gid)
     end
 end
 
