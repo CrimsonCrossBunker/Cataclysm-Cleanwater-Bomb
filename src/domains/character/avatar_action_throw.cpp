@@ -384,4 +384,3 @@ void avatar_action::plthrow_wielded( Character &you,
     }
     avatar_action::plthrow( you, weapon, blind_throw_from_pos );
 }
-

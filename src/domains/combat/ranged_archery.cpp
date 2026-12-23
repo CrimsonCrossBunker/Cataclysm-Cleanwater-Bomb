@@ -203,4 +203,3 @@ void aim_gun_for_moves( Character &you, const item &weapon,
         do_aim( you, weapon, target, minimum );
     }
 }
-

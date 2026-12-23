@@ -11,6 +11,7 @@
 #include "domains/combat/ranged.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/mapdata.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/game_constants.h"
@@ -125,6 +126,7 @@ bool execute_throw( Character &who, map &here, const grab_selection &choice )
         !here.inbounds( *choice.throw_target ) ||
         choice.throw_target->z() != choice.position.z() ||
         rl_dist( who.pos_abs(), choice.position ) != 1 || who.get_working_arm_count() < 1 ||
+        !ccb::domains::maps::valid_move( here, who.pos_bub(), victim->pos_bub(), false, false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) ||
         victim->has_effect( efftype_id( "incorporeal" ) ) ) {
         return false;

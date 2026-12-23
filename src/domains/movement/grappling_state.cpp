@@ -81,6 +81,8 @@ void maintain( Character &who )
     Creature *victim = held_creature( who );
     if( !victim || victim->is_dead_state() || who.is_dead_state() ||
         rl_dist( who.pos_abs(), victim->pos_abs() ) != 1 ||
+        !ccb::domains::maps::valid_move( who.active_map(), who.pos_bub(), victim->pos_bub(),
+                                         false, false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) ||
         victim->has_effect( efftype_id( "incorporeal" ) ) || who.is_armed() ||
         who.is_mounted() ||

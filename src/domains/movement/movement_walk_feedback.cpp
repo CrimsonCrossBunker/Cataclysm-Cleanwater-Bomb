@@ -60,6 +60,9 @@
 
 namespace ccb::domains::movement
 {
+static const proficiency_id proficiency_prof_parkour( "prof_parkour" );
+static const trait_id trait_M_IMMUNE( "M_IMMUNE" );
+
 void report_slow_walk( Character &who, map &here, const tripoint_bub_ms &pos,
                        const tripoint_bub_ms &dest_loc, const int mcost_from )
 {

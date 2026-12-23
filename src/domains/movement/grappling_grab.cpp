@@ -12,6 +12,7 @@
 #include "domains/creatures/mtype.h"
 #include "domains/items/flag.h"
 #include "domains/map/map.h"
+#include "domains/map/map_pathfinding_ops.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/game_constants.h"
 #include "domains/systems/rng.h"
@@ -62,6 +63,12 @@ Creature *selected_target( Character &who, const grab_selection &choice )
 
 bool can_grab( Character &who, Creature &victim )
 {
+    if( !who.world() || who.is_dead_state() || victim.is_dead_state() ||
+        who.pos_abs().z() != victim.pos_abs().z() || rl_dist( who.pos_abs(), victim.pos_abs() ) != 1 ||
+        !ccb::domains::maps::valid_move( who.active_map(), who.pos_bub(), victim.pos_bub(),
+                                         false, false ) ) {
+        return false;
+    }
     const monster *mon = victim.as_monster();
     if( who.is_armed() || who.get_working_arm_count() < 1 ||
         who.has_effect_with_flag( flag_id( "NO_GRAB" ) ) || who.get_stamina() < 400 ||
@@ -84,6 +91,7 @@ bool execute_creature_grab( Character &who, map &here, const grab_selection &cho
     if( !victim || who.get_moves() <= 0 || !can_grab( who, *victim ) || who.mind().activity ||
         rl_dist( who.pos_abs(), choice.position ) != 1 ||
         who.pos_abs().z() != choice.position.z() ||
+        !ccb::domains::maps::valid_move( here, who.pos_bub(), victim->pos_bub(), false, false ) ||
         ( hostile_grab( *victim ) && !choice.attack ) ) {
         return false;
     }
@@ -112,6 +120,12 @@ bool execute_creature_grab( Character &who, map &here, const grab_selection &cho
     if( !lifetime || !( victim = selected_target( who, choice ) ) || !can_grab( who, *victim ) ) {
         return true;
     }
+    if( !cooperative ) {
+        victim->on_attacked( who );
+    }
+    if( !lifetime || !( victim = selected_target( who, choice ) ) || !can_grab( who, *victim ) ) {
+        return true;
+    }
     const int strength = 1 + ccb::domains::character::get_arm_str( who ) +
                          who.get_skill_level( skill_id( "unarmed" ) );
     victim->add_effect( effect_source( &who ), efftype_id( "grappled" ), 1_days,
@@ -119,9 +133,6 @@ bool execute_creature_grab( Character &who, map &here, const grab_selection &cho
     who.add_effect( effect_source( &who ), efftype_id( "grappling" ), 1_days,
                     bodypart_id(), true );
     who.add_msg_if_player( _( "You grab %s." ), name );
-    if( !cooperative ) {
-        victim->on_attacked( who );
-    }
     return true;
 }
 } // namespace ccb::domains::grappling
@@ -142,6 +153,7 @@ std::optional<grab_selection> query_grab( Character &who, map &here,
         return query_object_grab( who, here, target );
     }
     if( rl_dist( who.pos_bub(), target ) != 1 || who.pos_bub().z() != target.z() ||
+        !ccb::domains::maps::valid_move( here, who.pos_bub(), target, false, false ) ||
         !grapple::can_grab( who, *victim ) ) {
         who.add_msg_if_player( _( "You can't grapple that target in your current condition." ) );
         return std::nullopt;

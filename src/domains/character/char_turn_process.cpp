@@ -335,4 +335,3 @@ bool Character::process_turn()
 #endif
     return true;
 }
-

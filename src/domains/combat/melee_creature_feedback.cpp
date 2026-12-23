@@ -120,4 +120,3 @@ void Character::on_after_character_melee( map &here, Character &attacker )
     dealt_projectile_attack dp = dealt_projectile_attack();
     on_hit( &here, &attacker, bodypart_str_id::NULL_ID().id(), 0.0f, &dp );
 }
-
