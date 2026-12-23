@@ -38,12 +38,24 @@ local function teleport(character, destination)
     return checked(services.relocation.teleport_character(character, destination)).handle
 end
 
+local function handle_stable_id(handle)
+    if not handle then
+        return nil
+    end
+    local loc = handle.locator
+    if type(loc) == "function" then
+        loc = handle:locator()
+    end
+    return type(loc) == "table" and loc.stable_id or nil
+end
+
 local function remove_duelist_reach(character, reach)
     local weapon = checked(inventory.wielded(character))
-    local weapon_uid = weapon and weapon.locator.stable_id
+    local weapon_uid = handle_stable_id(weapon)
     for _, item in ipairs(checked(inventory.carried_items(character))) do
         -- The original removal selected the wielded item and any marked carried item.
-        if item.locator.stable_id == weapon_uid or number(item, reach_marker) == 1 then
+        local item_uid = handle_stable_id(item)
+        if (weapon_uid ~= nil and item_uid == weapon_uid) or number(item, reach_marker) == 1 then
             checked(services.items.set_flag(item, reach, false))
             set_number(item, reach_marker, 0)
         end
