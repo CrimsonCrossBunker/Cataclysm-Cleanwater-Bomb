@@ -1417,6 +1417,7 @@
     <ClCompile Include="..\src\domains\character\player_control.cpp" />
     <ClCompile Include="..\src\domains\character\player_difficulty.cpp" />
     <ClCompile Include="..\src\domains\character\player_identity.cpp" />
+    <ClCompile Include="..\src\domains\character\player_session_item_use.cpp" />
     <ClCompile Include="..\src\domains\character\player_session_ops_core.cpp" />
     <ClCompile Include="..\src\domains\character\player_session_ops_memory.cpp" />
     <ClCompile Include="..\src\domains\character\player_session_ops_profile.cpp" />
