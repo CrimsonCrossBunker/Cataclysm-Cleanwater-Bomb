@@ -190,7 +190,7 @@ TEST_CASE( "town_phase_t2_horde_tiering_and_wake_invariants", "[town][t2][horde]
     drag_zed.wandf = 0;
     CHECK( classify_monster_ai_tier( ctx, g->runtime(), here, drag_zed ) ==
            MonsterAiTier::deep_occluded );
-    drag_zed.dragged_foe_id = dest_zed.uid();
+    drag_zed.dragged_foe_id = you.getID();
     CHECK( classify_monster_ai_tier( ctx, g->runtime(), here, drag_zed ) == MonsterAiTier::full );
 
     monster &fire_zed = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 21, 23, 0 ) );

@@ -349,8 +349,10 @@ void content_transaction::impl::apply_overmap_metadata()
     }
     if( !overmap_locations.empty() ) {
         detail::overmap_location_registry().finalize();
-        overmap_connections::finalize();
-        overmap_specials::finalize_placement_caches();
+        if( DynamicDataLoader::get_instance().is_data_finalized() ) {
+            overmap_connections::finalize();
+            overmap_specials::finalize_placement_caches();
+        }
     }
 }
 

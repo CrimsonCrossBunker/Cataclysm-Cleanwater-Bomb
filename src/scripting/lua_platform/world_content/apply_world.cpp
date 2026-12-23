@@ -355,8 +355,7 @@ void world_content_transaction::impl::apply_overmap_terrain()
         }
         detail::overmap_terrain_type_registry().restore( native );
     }
-    if( !overmap_terrains.empty() ) {
-        detail::overmap_terrain_type_registry().finalize();
+    if( !overmap_terrains.empty() && DynamicDataLoader::get_instance().is_data_finalized() ) {
         overmap_connections::finalize();
         overmap_specials::finalize_placement_caches();
     }
