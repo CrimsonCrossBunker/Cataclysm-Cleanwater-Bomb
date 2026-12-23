@@ -40,9 +40,33 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 
-namespace ccb_mapbuffer_io_unused
+namespace
 {
-} // namespace ccb_mapbuffer_io_unused
+
+void log_slow_mapbuffer_save_detail( const double total_ms, const double dispatch_ms,
+                                     const double evict_ms, const std::size_t submap_count,
+                                     const mapbuffer::quad_batch_stats &stats )
+{
+    DebugLog( D_WARNING, DC_ALL )
+            << "slow mapbuffer_save_detail: total_ms=" << total_ms
+            << " scan_ms=" << stats.scan_ms
+            << " sort_ms=" << stats.sort_ms
+            << " par_ms=" << stats.par_ms
+            << " ser_ms=" << stats.ser_ms
+            << " dispatch_ms=" << dispatch_ms
+            << " evict_ms=" << evict_ms
+            << " submaps=" << submap_count
+            << " quads=" << stats.total_quads
+            << " uniform_skipped=" << stats.uniform_skipped
+            << " non_uniform=" << stats.non_uniform_quads
+            << " par_jobs=" << stats.par_jobs
+            << " ser_jobs=" << stats.ser_jobs
+            << " dispatched=" << stats.dispatched
+            << " skipped=" << stats.skipped_unchanged
+            << " payload_bytes=" << stats.payload_bytes;
+}
+
+} // namespace
 
 ccb::domains::savegame::async_save_writer *mapbuffer::find_async_writer() const
 {
@@ -374,23 +398,8 @@ void mapbuffer::save_internal( bool delete_after_save,
                     std::chrono::duration<double, std::milli>( t_flush0 - t_dispatch0 ).count();
                 const double evict_ms =
                     std::chrono::duration<double, std::milli>( t_end - t_evict0 ).count();
-                DebugLog( D_WARNING, DC_ALL )
-                        << "slow mapbuffer_save_detail: total_ms=" << total_ms
-                        << " scan_ms=" << stats.scan_ms
-                        << " sort_ms=" << stats.sort_ms
-                        << " par_ms=" << stats.par_ms
-                        << " ser_ms=" << stats.ser_ms
-                        << " dispatch_ms=" << dispatch_ms
-                        << " evict_ms=" << evict_ms
-                        << " submaps=" << submaps.size()
-                        << " quads=" << stats.total_quads
-                        << " uniform_skipped=" << stats.uniform_skipped
-                        << " non_uniform=" << stats.non_uniform_quads
-                        << " par_jobs=" << stats.par_jobs
-                        << " ser_jobs=" << stats.ser_jobs
-                        << " dispatched=" << stats.dispatched
-                        << " skipped=" << stats.skipped_unchanged
-                        << " payload_bytes=" << stats.payload_bytes;
+                log_slow_mapbuffer_save_detail( total_ms, dispatch_ms, evict_ms, submaps.size(),
+                                                stats );
             }
         }
         return;

@@ -414,6 +414,29 @@ bool target_exists_for_clean_skip(
     return present;
 }
 
+bool try_skip_clean_quad(
+    const tripoint_abs_omt &om_addr,
+    const cata_path &dirname,
+    const std::string &entry_name,
+    const std::array<mapbuffer::saved_submap_stamp, 4> &clean_slots,
+    const std::unordered_map<tripoint_abs_omt, mapbuffer::saved_quad_signature> &saved_hashes,
+    const ccb::domains::savegame::async_save_writer &writer,
+    const bool compressed,
+    const std::size_t failed_ops,
+    std::unordered_map<std::string, bool> &exists_cache )
+{
+    const auto prev = saved_hashes.find( om_addr );
+    if( prev == saved_hashes.end() || !prev->second.clean_eligible ||
+        prev->second.compressed != compressed || prev->second.failed_ops != failed_ops ||
+        !clean_stamps_match( prev->second.clean_slots, clean_slots ) ) {
+        return false;
+    }
+    cata_path target_cata = compressed ? ( dirname + zzip_suffix ) : ( dirname / entry_name );
+    const std::filesystem::path target_path = target_cata.get_unrelative_path();
+    return prev->second.target_path == target_path &&
+           target_exists_for_clean_skip( target_path, writer, exists_cache );
+}
+
 void classify_quad_bundles(
     const std::vector<quad_submap_bundle> &bundles,
     const std::function<oter_id( const tripoint_abs_omt & )> &uniform_terrain,
@@ -462,26 +485,15 @@ void classify_quad_bundles(
         bool clean_eligible = false;
         if( !bundle.evict && !( regenerable_uniform && bundle.reverted_to_uniform ) ) {
             capture_bundle_clean_stamps( bundle, clean_slots, clean_eligible );
-            if( allow_clean_skip && clean_eligible ) {
-                const auto prev = saved_hashes.find( bundle.om_addr );
-                if( prev != saved_hashes.end() && prev->second.clean_eligible &&
-                    prev->second.compressed == compressed &&
-                    prev->second.failed_ops == failed_ops &&
-                    clean_stamps_match( prev->second.clean_slots, clean_slots ) ) {
-                    cata_path target_cata = compressed ? ( dirname + zzip_suffix )
-                                            : ( dirname / entry_name );
-                    const std::filesystem::path target_path = target_cata.get_unrelative_path();
-                    if( prev->second.target_path == target_path &&
-                        target_exists_for_clean_skip( target_path, *writer_for_clean_skip,
-                                                      exists_cache ) ) {
-                        if( stats != nullptr ) {
-                            ++stats->skipped_clean_revision;
-                            ++stats->skipped_unchanged;
-                        }
-                        continue;
-                    }
-                }
+        }
+        if( allow_clean_skip && clean_eligible &&
+            try_skip_clean_quad( bundle.om_addr, dirname, entry_name, clean_slots, saved_hashes,
+                                 *writer_for_clean_skip, compressed, failed_ops, exists_cache ) ) {
+            if( stats != nullptr ) {
+                ++stats->skipped_clean_revision;
+                ++stats->skipped_unchanged;
             }
+            continue;
         }
         mapbuffer::prepared_quad_write slot;
         slot.om_addr = bundle.om_addr;

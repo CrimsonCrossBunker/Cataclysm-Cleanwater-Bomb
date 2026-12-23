@@ -195,13 +195,18 @@ class PgoReleaseScriptTest(unittest.TestCase):
         presets_built: list[str] = []
 
         def fake_cfg_build(
-            root, *, preset, targets, cmake_args, jobs, env, dry_run
+            root, *, preset, targets, cmake_args, expected_cxx, jobs, env, dry_run
         ):
             presets_built.append(preset)
             return root / "out" / "build" / preset
 
         with tempfile.TemporaryDirectory() as tmp:
             with (
+                mock.patch.object(
+                    pgo_release.shutil,
+                    "which",
+                    return_value="/usr/bin/llvm-profdata-18",
+                ),
                 mock.patch.object(
                     pgo_release, "_configure_and_build", side_effect=fake_cfg_build
                 ),

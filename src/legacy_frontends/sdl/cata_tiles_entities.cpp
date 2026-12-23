@@ -241,8 +241,8 @@ bool cata_tiles::draw_critter_above( const tripoint_bub_ms &p, lit_level ll, int
     if( invisible[0] || active_snapshot_ == nullptr ) {
         return false;
     }
-    const auto shadow_it = active_snapshot_->above_shadows.find( p );
-    if( shadow_it == active_snapshot_->above_shadows.end() || !shadow_it->second.has_shadow ) {
+    const render_above_shadow *const shadow = active_snapshot_->find_above_shadow( p );
+    if( shadow == nullptr || !shadow->has_shadow ) {
         return false;
     }
 
@@ -258,8 +258,8 @@ bool cata_tiles::draw_critter_above( const tripoint_bub_ms &p, lit_level ll, int
     bool drew = false;
     if( draw_from_id_string( "shadow", TILE_CATEGORY::NONE, empty_string, p,
                              0, 0, ll, false, height_3d ) &&
-        !shadow_it->second.disposition.empty() ) {
-        const std::string &disposition = shadow_it->second.disposition;
+        !shadow->disposition.empty() ) {
+        const std::string &disposition = shadow->disposition;
         if( tileset_ptr->find_tile_type( disposition ) ) {
             draw_from_id_string( disposition, TILE_CATEGORY::NONE, empty_string, p, 0, 0,
                                  lit_level::LIT, false, height_3d );
