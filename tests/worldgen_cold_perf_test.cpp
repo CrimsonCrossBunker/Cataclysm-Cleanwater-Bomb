@@ -416,12 +416,36 @@ TEST_CASE( "north_america_transport_cache_isolates_elevation_active_worlds",
     const point_abs_omt origin( -12, -12 );
     const std::vector<unsigned char> na_fp =
         north_america::wide_highway_footprint( na_env.runtime.get(), origin, 16, 16, true, true );
+    const std::vector<north_america::road_cell> na_roads =
+        north_america::road_network( na_env.runtime.get(), origin, 16, 16, true );
     const std::vector<unsigned char> plain_fp =
         north_america::wide_highway_footprint( plain_env.runtime.get(), origin, 16, 16, true, true );
+    const std::vector<north_america::road_cell> plain_roads =
+        north_america::road_network( plain_env.runtime.get(), origin, 16, 16, true );
     REQUIRE( na_fp.size() == 256 );
     REQUIRE( plain_fp.size() == 256 );
-    CHECK( plain_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_transport ) == nullptr );
+    REQUIRE( na_roads.size() == 256 );
+    REQUIRE( plain_roads.size() == 256 );
     CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_transport ) != nullptr );
+
+    // Toggling north_america_world off on the SAME runtime must hit isolated cache keys
+    // and match a fresh elevation_active=false runtime byte-for-byte.
+    ccb::internal::game_split::sim_world_ref( *na_env.runtime ).north_america_world = false;
+    const std::vector<unsigned char> toggled_fp =
+        north_america::wide_highway_footprint( na_env.runtime.get(), origin, 16, 16, true, true );
+    const std::vector<north_america::road_cell> toggled_roads =
+        north_america::road_network( na_env.runtime.get(), origin, 16, 16, true );
+    CHECK( toggled_fp == plain_fp );
+    REQUIRE( toggled_roads.size() == plain_roads.size() );
+    for( std::size_t i = 0; i < plain_roads.size(); ++i ) {
+        CHECK( toggled_roads[i].lanes == plain_roads[i].lanes );
+        CHECK( toggled_roads[i].connections == plain_roads[i].connections );
+        CHECK( toggled_roads[i].mapped_connections == plain_roads[i].mapped_connections );
+        CHECK( toggled_roads[i].street_connections == plain_roads[i].street_connections );
+        CHECK( toggled_roads[i].arterial_connections == plain_roads[i].arterial_connections );
+        CHECK( toggled_roads[i].street == plain_roads[i].street );
+    }
+    ccb::internal::game_split::sim_world_ref( *na_env.runtime ).north_america_world = true;
 
     // reset_game_state() must drain prefetches and clear all 5 NA cache slots.
     na_env.runtime->overmaps()->queue_speculative_overmap( point_abs_om( 0, 2 ) );

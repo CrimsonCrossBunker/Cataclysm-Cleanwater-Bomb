@@ -10,6 +10,7 @@
 #include "cata_catch.h"
 #include "domains/character/character.h"
 #include "domains/game/sim_world.h"
+#include "domains/items/pocket_type.h"
 #include "domains/map/clzones.h"
 #include "domains/map/field_type.h"
 #include "domains/map/level_cache.h"
@@ -329,7 +330,9 @@ TEST_CASE( "town_phase_t3_vehicle_light_parts_and_cargo_cache_invalidation",
 
     // Adding an active flashlight into uncovered cargo must invalidate and light the map.
     item lamp( itype_id( "flashlight_on" ) );
-    lamp.ammo_set( itype_id( "battery" ), 50 );
+    item battery( itype_id( "medium_battery_cell" ) );
+    battery.ammo_set( battery.ammo_default(), 50 );
+    REQUIRE( lamp.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
     const auto added = cart->add_item( here, cargo_vp, lamp );
     REQUIRE( added.has_value() );
     CHECK( cart->cargo_light_cache_dirty );
@@ -362,8 +365,7 @@ TEST_CASE( "town_door_curtain_roof_toggle_and_mid_step_render_key",
     const tripoint_bub_ms win_pt( 62, 60, 0 );
     const tripoint_bub_ms roof_pt( 60, 62, 1 );
     here.ter_set( door_pt, ter_id( "t_door_c" ) );
-    here.ter_set( win_pt, ter_id( "t_window_domestic" ) );
-    here.furn_set( win_pt, furn_id( "f_curtains" ) );
+    here.ter_set( win_pt, ter_id( "t_curtains" ) );
     here.ter_set( roof_pt, ter_id( "t_flat_roof" ) );
     here.set_floor_cache_dirty( 1 );
     ccb::domains::maps::build_map_cache( here, 0, false );
@@ -371,10 +373,12 @@ TEST_CASE( "town_door_curtain_roof_toggle_and_mid_step_render_key",
     here.update_visibility_cache( 0 );
     CHECK( here.access_cache( 0 ).transparency_cache[door_pt.x()][door_pt.y()] ==
            LIGHT_TRANSPARENCY_SOLID );
+    CHECK( here.access_cache( 0 ).transparency_cache[win_pt.x()][win_pt.y()] ==
+           LIGHT_TRANSPARENCY_SOLID );
 
     // Opening door and curtain must dirty transparency and flip tile to transparent.
     here.ter_set( door_pt, ter_id( "t_door_o" ) );
-    here.furn_set( win_pt, furn_id( "f_null" ) );
+    here.ter_set( win_pt, ter_id( "t_window_domestic" ) );
     CHECK( here.get_cache( 0 ).transparency_cache_dirty.any() );
     ccb::domains::maps::build_map_cache( here, 0, false );
     CHECK( here.access_cache( 0 ).transparency_cache[door_pt.x()][door_pt.y()] !=

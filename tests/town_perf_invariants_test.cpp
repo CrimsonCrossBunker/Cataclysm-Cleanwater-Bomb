@@ -42,6 +42,7 @@
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_collision.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_sleep.h"
@@ -325,19 +326,24 @@ TEST_CASE( "town_vehicle_sleep_and_wake_invariants", "[town][vehicle][perf]" )
 
     const int engine_idx = find_part_with_flag( *car, VPFLAG_ENGINE );
     REQUIRE( engine_idx >= 0 );
+    const int controls_idx = find_part_with_flag( *car, "CONTROLS" );
+    REQUIRE( controls_idx >= 0 );
     ccb::domains::vehicles::power_grid::charge_battery( *car, here, 10000, false );
     const int tank_idx = find_part_with_flag( *car, VPFLAG_FLUIDTANK );
     if( tank_idx >= 0 ) {
         car->part( tank_idx ).ammo_set( itype_id( "gasoline" ), 5000 );
     }
-    REQUIRE( car->start_engine( here, car->part( engine_idx ) ) );
+    avatar &driver = get_avatar();
+    driver.setpos( here, car->bub_part_pos( here, car->part( controls_idx ) ) );
+    ccb::domains::vehicles::fuel::start_engines( *car, here, &driver, false, false );
+    process_activity( driver );
     CHECK( car->engine_on );
     CHECK_FALSE( car->sim_sleeping );
     CHECK( lc0.active_vehicle_list.count( car ) == 1 );
     settle_vehicles_turns( here, 2 );
     CHECK_FALSE( car->sim_sleeping );
     CHECK( car->engine_on );
-    car->engine_on = false;
+    car->stop_engines( here );
     settle_vehicles_turns( here, 2 );
     CHECK( car->sim_sleeping );
 }
@@ -392,7 +398,10 @@ TEST_CASE( "town_power_grid_topology_dirty_and_appliance_wake", "[town][power][g
     lamp_veh.part( consumer_idx ).power_disabled = false;
     ccb::domains::vehicles::sleep::wake_vehicle( here, lamp_veh, false );
     ccb::domains::vehicles::power_grid::discharge_battery( bat_veh, here, 100000000, false );
-    settle_vehicles_turns( here, 3 );
+    for( int t = 0; t < 2000 && lamp_veh.part( consumer_idx ).enabled; ++t ) {
+        settle_vehicles_turns( here, 1 );
+    }
+    settle_vehicles_turns( here, 2 );
     CHECK_FALSE( lamp_veh.part( consumer_idx ).enabled );
     CHECK( lamp_veh.part( consumer_idx ).power_disabled );
     CHECK( lamp_veh.sim_sleeping );

@@ -192,8 +192,10 @@ void populate_speculative_snapshot( overmapbuffer &omb, const point_abs_om &targ
             }
         }
     }
-    ctx.placed_unique_specials = omb.global_state.placed_unique_specials;
-    ctx.unique_special_decks = omb.global_state.unique_special_decks;
+    ctx.snapshot_placed_unique_specials = omb.global_state.placed_unique_specials;
+    ctx.placed_unique_specials = ctx.snapshot_placed_unique_specials;
+    ctx.snapshot_unique_special_decks = omb.global_state.unique_special_decks;
+    ctx.unique_special_decks = ctx.snapshot_unique_special_decks;
 }
 
 bool snapshot_still_valid( overmapbuffer &omb, const point_abs_om &target_om,
@@ -243,8 +245,8 @@ bool snapshot_still_valid( overmapbuffer &omb, const point_abs_om &target_om,
     if( current_safe_tiles != entry.ctx.neighbor_safe_worldgen_tiles ) {
         return false;
     }
-    if( entry.ctx.placed_unique_specials != omb.global_state.placed_unique_specials ||
-        entry.ctx.unique_special_decks != omb.global_state.unique_special_decks ) {
+    if( entry.ctx.snapshot_placed_unique_specials != omb.global_state.placed_unique_specials ||
+        entry.ctx.snapshot_unique_special_decks != omb.global_state.unique_special_decks ) {
         return false;
     }
     return true;

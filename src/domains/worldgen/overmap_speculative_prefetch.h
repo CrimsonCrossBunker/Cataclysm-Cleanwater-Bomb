@@ -39,8 +39,10 @@ struct overmap_speculative_ctx {
     std::array<std::size_t, 8> surrounding_special_counts{};
     std::array<bool, 8> surrounding_exists{};
     std::unordered_set<tripoint_abs_omt> neighbor_safe_worldgen_tiles;
+    std::unordered_set<overmap_special_id> snapshot_placed_unique_specials;
     std::unordered_set<overmap_special_id> placed_unique_specials;
     std::vector<overmap_special_id> added_unique_specials;
+    std::unordered_map<overmap_special_id, unique_special_deck_state> snapshot_unique_special_decks;
     std::unordered_map<overmap_special_id, unique_special_deck_state> unique_special_decks;
     std::vector<overmap_special_id> logged_unique_specials;
     std::vector<deferred_camp_placement> deferred_camps;

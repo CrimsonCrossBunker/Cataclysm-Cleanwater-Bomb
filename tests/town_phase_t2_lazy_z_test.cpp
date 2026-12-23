@@ -115,9 +115,10 @@ TEST_CASE( "town_phase_t2_lazy_z_mapgen_defers_and_materializes", "[town][t2][la
     const restore_on_out_of_scope restore_safe( g->sim_world().safe_mode );
     const override_option no_autosave( "AUTOSAVE", "false" );
     const on_out_of_scope cleanup( []() {
-        setup_clean_test_world();
         MAPBUFFER.clear();
         clear_overmaps();
+        get_map().load( tripoint_abs_sm::zero, false, false );
+        setup_clean_test_world();
     } );
 
     setup_clean_test_world();
@@ -178,9 +179,10 @@ TEST_CASE( "town_phase_t2_lazy_z_materializes_in_place_without_invalidating_mapt
     const restore_on_out_of_scope restore_safe( g->sim_world().safe_mode );
     const override_option no_autosave( "AUTOSAVE", "false" );
     const on_out_of_scope cleanup( []() {
-        setup_clean_test_world();
         MAPBUFFER.clear();
         clear_overmaps();
+        get_map().load( tripoint_abs_sm::zero, false, false );
+        setup_clean_test_world();
     } );
 
     setup_clean_test_world();
@@ -257,9 +259,10 @@ TEST_CASE( "town_phase_t3_saved_omt_restores_missing_uniform_levels_without_mapg
     const restore_on_out_of_scope restore_turn( calendar::turn );
     const override_option no_autosave( "AUTOSAVE", "false" );
     const on_out_of_scope cleanup( []() {
-        setup_clean_test_world();
         MAPBUFFER.clear();
         clear_overmaps();
+        get_map().load( tripoint_abs_sm::zero, false, false );
+        setup_clean_test_world();
     } );
 
     setup_clean_test_world();
@@ -316,9 +319,10 @@ TEST_CASE( "town_phase_t2_lazy_z_materializes_on_bash_explosion_falling_and_save
     const restore_on_out_of_scope restore_turn( calendar::turn );
     const override_option no_autosave( "AUTOSAVE", "false" );
     const on_out_of_scope cleanup( []() {
-        setup_clean_test_world();
         MAPBUFFER.clear();
         clear_overmaps();
+        get_map().load( tripoint_abs_sm::zero, false, false );
+        setup_clean_test_world();
     } );
 
     setup_clean_test_world();
@@ -374,8 +378,10 @@ TEST_CASE( "town_phase_t2_lazy_z_materializes_on_bash_explosion_falling_and_save
     const tripoint_abs_sm edit_sm = project_to<coords::sm>( edit_abs );
     MAPBUFFER.save( false );
     MAPBUFFER.clear();
+    here.load( load_origin, false, false );
     const submap *const reloaded = MAPBUFFER.lookup_submap( edit_sm );
     REQUIRE( reloaded != nullptr );
+    CHECK( here.ter( edit_pt ) == ter_id( "t_concrete_wall" ) );
     CHECK( reloaded->get_ter( project_to<coords::sm>( edit_abs ) == edit_sm ?
                               point_sm_ms( edit_abs.x() - edit_sm.x() * SEEX,
                                            edit_abs.y() - edit_sm.y() * SEEY ) :

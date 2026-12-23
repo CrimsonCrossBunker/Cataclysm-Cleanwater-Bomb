@@ -4,6 +4,7 @@
 #include "cata_catch.h"
 #include "domains/game/gamemode.h"
 #include "domains/game/sim_world.h"
+#include "domains/items/pocket_type.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
 #include "domains/map/map_items_ops.h"
@@ -156,7 +157,9 @@ TEST_CASE( "town_phase_t3_vehicle_item_processor_index_and_skip", "[town][t3][ac
     REQUIRE_FALSE( cart->uncovered_cargo_parts.empty() );
     vehicle_part &cargo_vp = cart->part( cart->uncovered_cargo_parts.front() );
     item lamp( itype_id( "flashlight_on" ) );
-    lamp.ammo_set( itype_id( "battery" ), 50 );
+    item battery( itype_id( "medium_battery_cell" ) );
+    battery.ammo_set( battery.ammo_default(), 50 );
+    REQUIRE( lamp.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
     REQUIRE( cart->add_item( here, cargo_vp, lamp ).has_value() );
     cart->cargo_light_cache_dirty = false;
     ccb::domains::maps::process_items_in_vehicle( here, *cart, *sm, true );

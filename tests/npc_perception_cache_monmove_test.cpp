@@ -122,8 +122,8 @@ TEST_CASE( "npc_perception_cache_real_monmove_invalidation", "[npc][ai][regressi
 
     SECTION( "same-turn death excludes dead monster and dead npc inside perception scope" ) {
         npc &observer = spawn_npc_at( tripoint_bub_ms( 60, 60, 0 ), fac_free_merchants );
-        npc &ally = spawn_npc_at( tripoint_bub_ms( 62, 60, 0 ), fac_old_guard );
-        monster &zed = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 68, 60, 0 ) );
+        npc &ally = spawn_npc_at( tripoint_bub_ms( 58, 60, 0 ), fac_old_guard );
+        monster &zed = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 63, 60, 0 ) );
         ally.set_moves( 0 );
         zed.set_moves( 0 );
 
@@ -178,7 +178,7 @@ TEST_CASE( "npc_perception_cache_real_monmove_invalidation", "[npc][ai][regressi
     SECTION( "stationary monster turning hostile invalidates danger cache in monmove" ) {
         npc &observer = spawn_npc_at( tripoint_bub_ms( 60, 60, 0 ), fac_your_followers );
         observer.set_moves( 100 );
-        monster &zed = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 68, 60, 0 ) );
+        monster &zed = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 63, 60, 0 ) );
         zed.friendly = -1;
         zed.set_moves( 0 );
 
@@ -200,7 +200,7 @@ TEST_CASE( "npc_perception_cache_real_monmove_invalidation", "[npc][ai][regressi
 
     SECTION( "invisibility wearing off invalidates sees_player and danger cache in monmove" ) {
         npc &observer = spawn_npc_at( tripoint_bub_ms( 60, 60, 0 ), fac_free_merchants );
-        npc &stalker = spawn_npc_at( tripoint_bub_ms( 66, 60, 0 ), fac_hells_raiders );
+        npc &stalker = spawn_npc_at( tripoint_bub_ms( 63, 60, 0 ), fac_hells_raiders );
         observer.set_moves( 100 );
         stalker.set_moves( 0 );
         stalker.add_effect( eff_invisibility, 10_minutes );
