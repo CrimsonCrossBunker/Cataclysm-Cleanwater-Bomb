@@ -280,6 +280,7 @@ struct render_world_snapshot_producer {
         vfx_ring.clear_consumer();
         prev_creature_abs.clear();
         prev_vehicle_abs.clear();
+        prev_vehicle_exact.clear();
         cached_light_settings = {};
         cached_light_texels = {};
         cached_color_light_gen = {};

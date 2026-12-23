@@ -80,6 +80,7 @@ void mm_submap::set_tile( const point_sm_ms &p, const memorized_tile &value )
     }
     tiles[p.y() * SEEX + p.x()] = value;
     dirty = true;
+    ++dirty_rev;
 }
 
 mm_region::mm_region() : submaps( nullptr ) {}

@@ -444,6 +444,10 @@ void CheckMessages()
         try_sdl_update();
     }
     if( quit ) {
+        if( ccb::sim::session::has_active_sim_thread() ) {
+            ccb::sim::session::request_process_quit();
+            throw ccb::sim::session::ProcessQuitRequested{};
+        }
         handle_quit_cleanup();
     }
 }
@@ -574,6 +578,7 @@ bool dispatch_top_level_sdl_event(
         return true;
     }
     if( ev.type == CATA_QUIT ) {
+        ccb::sim::session::request_process_quit();
         push_ui_sentinel_to_sim( "__QUIT__" );
         return false;
     }

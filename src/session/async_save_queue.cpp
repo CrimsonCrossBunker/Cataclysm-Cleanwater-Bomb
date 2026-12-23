@@ -158,12 +158,27 @@ void async_save_writer_impl::requeue_all_failed_locked()
     }
 }
 
-queued_task *async_save_writer_impl::find_queued_task_locked( const std::string &pkey )
+queued_task *async_save_writer_impl::move_queued_task_to_back_locked(
+    const std::string &pkey, const bool archive_match, const queued_task::kind_t archive_kind )
 {
     for( auto it = queue_.rbegin(); it != queue_.rend(); ++it ) {
-        if( it->path_key == pkey ) {
-            return &( *it );
+        if( it->path_key != pkey ) {
+            continue;
         }
+        const bool kind_ok = archive_match
+                             ? ( it->kind == archive_kind )
+                             : ( it->kind == queued_task::kind_t::file_write ||
+                                 it->kind == queued_task::kind_t::file_delete );
+        if( !kind_ok ) {
+            return nullptr;
+        }
+        auto fwd = std::prev( it.base() );
+        if( std::next( fwd ) != queue_.end() ) {
+            queued_task moved = std::move( *fwd );
+            queue_.erase( fwd );
+            queue_.push_back( std::move( moved ) );
+        }
+        return &queue_.back();
     }
     return nullptr;
 }
@@ -207,24 +222,22 @@ bool async_save_writer_impl::enqueue_plain( const std::filesystem::path &path,
 
     record_pending_entry_locked( pkey, std::string(), payload, is_delete );
     supersede_failed_entry_locked( pkey, std::string() );
-    if( on_path_drained ) {
-        path_states_[pkey].on_drained.push_back( std::move( on_path_drained ) );
-    }
 
-    if( queued_task *const existing = find_queued_task_locked( pkey ) ) {
-        if( existing->kind == queued_task::kind_t::file_write ||
-            existing->kind == queued_task::kind_t::file_delete ) {
-            pending_bytes_ -= std::min( pending_bytes_, existing->file_bytes );
-            existing->kind = is_delete ? queued_task::kind_t::file_delete
-                             : queued_task::kind_t::file_write;
-            existing->file_payload = std::move( payload );
-            existing->file_bytes = incoming_bytes;
-            existing->atomic = atomic;
-            pending_bytes_ += incoming_bytes;
-            ++coalesced_ops_;
-            cv_.notify_one();
-            return true;
+    if( queued_task *const existing =
+            move_queued_task_to_back_locked( pkey, false, queued_task::kind_t::file_write ) ) {
+        pending_bytes_ -= std::min( pending_bytes_, existing->file_bytes );
+        existing->kind = is_delete ? queued_task::kind_t::file_delete
+                         : queued_task::kind_t::file_write;
+        existing->file_payload = std::move( payload );
+        existing->file_bytes = incoming_bytes;
+        existing->atomic = atomic;
+        if( on_path_drained ) {
+            existing->on_drained.push_back( std::move( on_path_drained ) );
         }
+        pending_bytes_ += incoming_bytes;
+        ++coalesced_ops_;
+        cv_.notify_one();
+        return true;
     }
 
     queued_task task;
@@ -234,6 +247,9 @@ bool async_save_writer_impl::enqueue_plain( const std::filesystem::path &path,
     task.file_payload = std::move( payload );
     task.file_bytes = incoming_bytes;
     task.atomic = atomic;
+    if( on_path_drained ) {
+        task.on_drained.push_back( std::move( on_path_drained ) );
+    }
     queue_.push_back( std::move( task ) );
     pending_bytes_ += incoming_bytes;
     ++path_states_[pkey].queued;
@@ -296,14 +312,13 @@ bool async_save_writer_impl::enqueue_archive_batch( const queued_task::kind_t ki
     }
     ensure_worker_started_locked();
 
-    if( on_path_drained ) {
-        path_states_[pkey].on_drained.push_back( std::move( on_path_drained ) );
-    }
-
-    queued_task *existing = find_queued_task_locked( pkey );
-    const bool can_coalesce = existing != nullptr && existing->kind == kind;
+    queued_task *existing = move_queued_task_to_back_locked( pkey, true, kind );
+    const bool can_coalesce = existing != nullptr;
     queued_task local_task;
     queued_task &target = can_coalesce ? *existing : local_task;
+    if( on_path_drained ) {
+        target.on_drained.push_back( std::move( on_path_drained ) );
+    }
     if( !can_coalesce ) {
         target.kind = kind;
         target.target_path = zzip_path;

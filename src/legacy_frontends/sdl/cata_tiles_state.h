@@ -77,7 +77,8 @@ struct render_viewport_seqlock {
 
     void publish( const payload &next ) noexcept {
         const std::uint64_t s = seq.load( std::memory_order_relaxed );
-        seq.store( s + 1, std::memory_order_release );
+        seq.store( s + 1, std::memory_order_relaxed );
+        std::atomic_thread_fence( std::memory_order_release );
         dest_x.store( next.geom.dest_x, std::memory_order_relaxed );
         dest_y.store( next.geom.dest_y, std::memory_order_relaxed );
         width.store( next.geom.width, std::memory_order_relaxed );
@@ -131,7 +132,8 @@ struct render_viewport_seqlock {
                                                  std::memory_order_relaxed );
             copy.has_shadow_tile = has_shadow_tile.load( std::memory_order_relaxed );
             copy.valid = valid.load( std::memory_order_relaxed );
-            const std::uint64_t s2 = seq.load( std::memory_order_acquire );
+            std::atomic_thread_fence( std::memory_order_acquire );
+            const std::uint64_t s2 = seq.load( std::memory_order_relaxed );
             if( s1 == s2 ) {
                 return copy;
             }

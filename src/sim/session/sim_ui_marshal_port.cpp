@@ -10,6 +10,7 @@ namespace
 {
 
 std::atomic<ISimUiMarshaler *> g_sim_ui_marshaler{ nullptr };
+std::atomic<bool> g_process_quit_requested{ false };
 std::atomic<bool> g_fallback_loading_active{ false };
 int g_fallback_loading_completed = 0;
 int g_fallback_loading_total = 0;
@@ -149,6 +150,29 @@ void request_viewport_invalidation_from_sim() noexcept
     if( m != nullptr && m->on_sim_thread() ) {
         m->request_viewport_invalidation();
     }
+}
+
+bool has_active_sim_thread() noexcept
+{
+    return current_sim_ui_marshaler() != nullptr;
+}
+
+void request_process_quit() noexcept
+{
+    g_process_quit_requested.store( true, std::memory_order_release );
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->request_quit_from_ui();
+    }
+}
+
+bool is_process_quit_requested() noexcept
+{
+    return g_process_quit_requested.load( std::memory_order_acquire );
+}
+
+void clear_process_quit_requested() noexcept
+{
+    g_process_quit_requested.store( false, std::memory_order_release );
 }
 
 void signal_cancel_from_ui() noexcept

@@ -74,6 +74,56 @@ struct FrameJitterTracker {
         return jitter_samples > 0 ? jitter_abs_sum_ms / static_cast<double>( jitter_samples ) : 0.0;
     }
 };
+void run_ui_pump_loop(
+    SimThreadBridge &bridge,
+    const std::function<void( bool &rendered )> &ui_render_tick,
+    const std::chrono::microseconds clamped_period,
+    const std::function<void()> &ui_input_pump,
+    FrameJitterTracker &jitter )
+{
+    const std::chrono::microseconds input_poll_slice =
+        std::min( clamped_period, std::chrono::microseconds( 4000 ) );
+    auto next_frame_due = std::chrono::steady_clock::now();
+    while( !bridge.is_sim_finished() ) {
+        bridge.drain_async_ui_tasks();
+        if( bridge.try_service_sync_ui_request() ) {
+            const auto after_sync = std::chrono::steady_clock::now();
+            if( after_sync >= next_frame_due + clamped_period ) {
+                next_frame_due = after_sync + clamped_period;
+                jitter.reset();
+            }
+            continue;
+        }
+        if( ui_input_pump ) {
+            ui_input_pump();
+        }
+        const auto now = std::chrono::steady_clock::now();
+        if( now >= next_frame_due ) {
+            bool rendered = false;
+            if( ui_render_tick ) {
+                ui_render_tick( rendered );
+            }
+            const auto after_render = std::chrono::steady_clock::now();
+            if( rendered ) {
+                bridge.record_ui_frame_rendered();
+                jitter.record_render( after_render );
+            }
+            next_frame_due += clamped_period;
+            if( after_render > next_frame_due + clamped_period ) {
+                next_frame_due = after_render + clamped_period;
+            }
+            continue;
+        }
+        auto wait_until = next_frame_due;
+        if( ui_input_pump && bridge.is_top_level_input_ready() ) {
+            const auto poll_deadline = now + input_poll_slice;
+            if( poll_deadline < wait_until ) {
+                wait_until = poll_deadline;
+            }
+        }
+        bridge.wait_for_ui_work_until( wait_until );
+    }
+}
 } // namespace
 
 SimThreadStats run_with_sim_thread(
@@ -86,6 +136,8 @@ SimThreadStats run_with_sim_thread(
     ccb::sim::session::ScopedSimUiMarshaler marshal_guard( &bridge );
 
     std::exception_ptr sim_exception;
+    std::exception_ptr ui_exception;
+    std::atomic<bool> sim_quit_requested{ false };
     std::atomic<bool> sim_ready{ false };
     std::thread sim_thread( [&]() {
         bridge.bind_sim_thread_current();
@@ -95,11 +147,25 @@ SimThreadStats run_with_sim_thread(
             if( sim_entry ) {
                 sim_entry();
             }
+        } catch( const ccb::sim::session::ProcessQuitRequested & ) {
+            sim_quit_requested.store( true, std::memory_order_release );
         } catch( ... ) {
             sim_exception = std::current_exception();
         }
         bridge.mark_sim_finished();
     } );
+    struct SimThreadJoinGuard {
+        SimThreadBridge &bridge;
+        std::thread &thread;
+        ~SimThreadJoinGuard() noexcept {
+            if( !bridge.is_sim_finished() ) {
+                bridge.abort_ui_loop_from_ui();
+            }
+            if( thread.joinable() ) {
+                thread.join();
+            }
+        }
+    } join_guard{ bridge, sim_thread };
 
     while( !sim_ready.load( std::memory_order_acquire ) ) {
         std::this_thread::yield();
@@ -107,57 +173,12 @@ SimThreadStats run_with_sim_thread(
 
     const std::chrono::microseconds clamped_period =
         target_frame_period.count() > 0 ? target_frame_period : std::chrono::microseconds( 16667 );
-    const std::chrono::microseconds input_poll_slice =
-        std::min( clamped_period, std::chrono::microseconds( 4000 ) );
-    auto next_frame_due = std::chrono::steady_clock::now();
     FrameJitterTracker jitter;
-
-    while( !bridge.is_sim_finished() ) {
-        bridge.drain_async_ui_tasks();
-        if( bridge.try_service_sync_ui_request() ) {
-            // Re-anchor next_frame_due only if the sync modal/callback ran longer than one
-            // frame period so short RPCs do not inject cadence beats while long menus do not burst.
-            const auto after_sync = std::chrono::steady_clock::now();
-            if( after_sync >= next_frame_due + clamped_period ) {
-                next_frame_due = after_sync + clamped_period;
-                jitter.reset();
-            }
-            continue;
-        }
-
-        if( ui_input_pump ) {
-            ui_input_pump();
-        }
-
-        const auto now = std::chrono::steady_clock::now();
-        if( now >= next_frame_due ) {
-            bool rendered = false;
-            if( ui_render_tick ) {
-                ui_render_tick( rendered );
-            }
-            const auto after_render = std::chrono::steady_clock::now();
-            if( rendered ) {
-                bridge.record_ui_frame_rendered();
-                jitter.record_render( after_render );
-            }
-            // Drift-free fixed cadence: advance next_frame_due by clamped_period instead of
-            // resetting to (after_render + clamped_period) which adds render duration onto
-            // the period and introduces cadence jitter.
-            next_frame_due += clamped_period;
-            if( after_render > next_frame_due + clamped_period ) {
-                next_frame_due = after_render + clamped_period;
-            }
-            continue;
-        }
-
-        auto wait_until = next_frame_due;
-        if( ui_input_pump && bridge.is_top_level_input_ready() ) {
-            const auto poll_deadline = now + input_poll_slice;
-            if( poll_deadline < wait_until ) {
-                wait_until = poll_deadline;
-            }
-        }
-        bridge.wait_for_ui_work_until( wait_until );
+    try {
+        run_ui_pump_loop( bridge, ui_render_tick, clamped_period, ui_input_pump, jitter );
+    } catch( ... ) {
+        ui_exception = std::current_exception();
+        bridge.abort_ui_loop_from_ui();
     }
 
     if( sim_thread.joinable() ) {
@@ -176,8 +197,14 @@ SimThreadStats run_with_sim_thread(
         jitter.mean_jitter_ms()
     };
 
+    if( ui_exception ) {
+        std::rethrow_exception( ui_exception );
+    }
     if( sim_exception ) {
         std::rethrow_exception( sim_exception );
+    }
+    if( sim_quit_requested.load( std::memory_order_acquire ) ) {
+        throw ccb::sim::session::ProcessQuitRequested{};
     }
     return stats;
 }

@@ -281,10 +281,23 @@ bool save_aux_metadata_and_finalize( ccb::sim::WorldRuntime &wr,
 
     ccb::domains::savegame::save_generation_state &gen_state =
         ccb::domains::savegame::get_save_generation_state( &wr );
+    int queued_moves_sum = 0;
+    for( const auto &rec : gen_state.pending_async_saves ) {
+        queued_moves_sum += rec.moves_snapshot;
+    }
+    const int delta_moves = std::max( 0, sw.moves_since_last_save - queued_moves_sum );
+    gen_state.pending_async_saves.push_back( ccb::domains::savegame::pending_async_save_record{
+        save_gen,
+        delta_moves,
+        platform_state_saved,
+        false,
+        false,
+        std::move( platform_state_error )
+    } );
     gen_state.pending_async_gen = save_gen;
     gen_state.pending_moves_snapshot = sw.moves_since_last_save;
     gen_state.pending_platform_ok = platform_state_saved;
-    gen_state.pending_platform_error = std::move( platform_state_error );
+    gen_state.pending_platform_error = gen_state.pending_async_saves.back().platform_error;
     return true;
 }
 
@@ -336,19 +349,20 @@ bool save_async_background( ccb::sim::WorldRuntime &wr )
             std::chrono::steady_clock::now() - sw.time_of_last_load );
     const std::chrono::seconds total_time_played = sw.time_played_at_last_load + time_since_load;
 
+    ccb::domains::savegame::async_save_writer *const writer_ptr =
+        ccb::domains::savegame::get_async_save_writer_or_null( wr );
+    if( writer_ptr == nullptr ) {
+        // Headless or test run without an L2 save backend: fall back synchronously
+        // BEFORE sending before_save/game_save hooks so they run exactly once.
+        sw.save_in_progress = false;
+        return save( wr );
+    }
+
     auto &script_port = ccb::sim::scripting::domain_script_port( &wr );
     if( script_port.is_enabled() ) {
         script_port.before_save();
     }
     wr.events()->send<event_type::game_save>( time_since_load, total_time_played );
-
-    ccb::domains::savegame::async_save_writer *const writer_ptr =
-        ccb::domains::savegame::get_async_save_writer_or_null( wr );
-    if( writer_ptr == nullptr ) {
-        // Headless or test run without an L2 save backend: fall back synchronously.
-        sw.save_in_progress = false;
-        return save( wr );
-    }
     ccb::domains::savegame::async_save_writer &writer = *writer_ptr;
     ccb::internal::game_io_split::poll_async_save_completion( wr );
     if( writer.has_error() ) {
@@ -397,30 +411,27 @@ void poll_async_save_completion( ccb::sim::WorldRuntime &wr )
 {
     ccb::domains::savegame::save_generation_state &gen_state =
         ccb::domains::savegame::get_save_generation_state( &wr );
-    if( gen_state.pending_async_gen == 0 ) {
+    if( gen_state.pending_async_saves.empty() ) {
+        gen_state.pending_async_gen = 0;
         return;
     }
     ccb::domains::savegame::async_save_writer *const writer =
         ccb::domains::savegame::find_async_save_writer( &wr );
     if( writer == nullptr ) {
+        gen_state.pending_async_saves.clear();
         gen_state.pending_async_gen = 0;
+        gen_state.pending_moves_snapshot = 0;
         return;
     }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     auto &script_port = ccb::sim::scripting::domain_script_port( &wr );
-    if( writer->committed_generation() >= gen_state.pending_async_gen ) {
+    const std::uint64_t committed_gen = writer->committed_generation();
+    while( !gen_state.pending_async_saves.empty() &&
+           committed_gen >= gen_state.pending_async_saves.front().generation ) {
+        ccb::domains::savegame::pending_async_save_record rec =
+            std::move( gen_state.pending_async_saves.front() );
+        gen_state.pending_async_saves.pop_front();
         const bool had_err = writer->has_error() || writer->has_failed_entries();
-        const bool plat_ok = gen_state.pending_platform_ok;
-        const bool was_manual = gen_state.pending_manual_quicksave;
-        const bool discard_rollback = gen_state.pending_discard_dimension_rollback;
-        const std::string plat_err = std::move( gen_state.pending_platform_error );
-        const int moves_snapshot = gen_state.pending_moves_snapshot;
-        gen_state.pending_async_gen = 0;
-        gen_state.pending_moves_snapshot = 0;
-        gen_state.pending_platform_ok = true;
-        gen_state.pending_manual_quicksave = false;
-        gen_state.pending_discard_dimension_rollback = false;
-        gen_state.pending_platform_error.clear();
         if( had_err ) {
             const std::string err = writer->take_last_error();
             if( !err.empty() ) {
@@ -431,27 +442,44 @@ void poll_async_save_completion( ccb::sim::WorldRuntime &wr )
             if( script_port.is_enabled() ) {
                 script_port.after_save( false, err.empty() ? "background save error" : err );
             }
-            return;
+            continue;
         }
-        if( sw.moves_since_last_save >= moves_snapshot ) {
-            sw.moves_since_last_save -= moves_snapshot;
+        if( sw.moves_since_last_save >= rec.moves_snapshot ) {
+            sw.moves_since_last_save -= rec.moves_snapshot;
         } else {
             sw.moves_since_last_save = 0;
         }
-        if( discard_rollback ) {
+        if( rec.discard_dimension_rollback ) {
             ccb::domains::game::discard_dimension_rollback_snapshot( wr );
         }
-        if( was_manual ) {
+        if( rec.manual_quicksave ) {
             ccb::sim::messages::push( &wr, m_good, _( "Quick save complete." ) );
         }
         if( script_port.is_enabled() ) {
-            script_port.after_save( plat_ok, plat_err );
+            script_port.after_save( rec.platform_ok, rec.platform_error );
         }
+    }
+    if( gen_state.pending_async_saves.empty() ) {
+        gen_state.pending_async_gen = 0;
+        gen_state.pending_moves_snapshot = 0;
+        gen_state.pending_platform_ok = true;
+        gen_state.pending_manual_quicksave = false;
+        gen_state.pending_discard_dimension_rollback = false;
+        gen_state.pending_platform_error.clear();
         return;
     }
+    gen_state.pending_async_gen = gen_state.pending_async_saves.back().generation;
+    int remaining_moves_sum = 0;
+    for( const auto &rec : gen_state.pending_async_saves ) {
+        remaining_moves_sum += rec.moves_snapshot;
+    }
+    gen_state.pending_moves_snapshot = remaining_moves_sum;
     if( writer->has_error() && writer->inspect().queued_ops == 0 &&
         writer->inspect().in_flight_ops == 0 ) {
         const std::string err = writer->take_last_error();
+        std::deque<ccb::domains::savegame::pending_async_save_record> failed_recs =
+            std::move( gen_state.pending_async_saves );
+        gen_state.pending_async_saves.clear();
         gen_state.pending_async_gen = 0;
         gen_state.pending_moves_snapshot = 0;
         gen_state.pending_platform_ok = true;
@@ -464,7 +492,9 @@ void poll_async_save_completion( ccb::sim::WorldRuntime &wr )
                 string_format( _( "Background save failed: %s" ), err ) );
         }
         if( script_port.is_enabled() ) {
-            script_port.after_save( false, err.empty() ? "background save error" : err );
+            for( std::size_t i = 0; i < failed_recs.size(); ++i ) {
+                script_port.after_save( false, err.empty() ? "background save error" : err );
+            }
         }
     }
 }

@@ -51,6 +51,8 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         void post_async_to_ui_thread( std::function<void()> fn ) override;
         void request_viewport_invalidation() noexcept override;
         void signal_cancel_from_ui() noexcept override;
+        void request_quit_from_ui() noexcept override;
+        void abort_ui_loop_from_ui() noexcept;
         bool consume_cancel_from_sim() noexcept override;
         void signal_key_interrupt_from_ui() noexcept override;
         bool consume_key_interrupt_from_sim() noexcept override;
@@ -128,9 +130,11 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         std::mutex ui_wake_mtx_;
         std::condition_variable ui_wake_cv_;
 
-        // Lock-free UI -> sim cancel / key-interrupt flags
+        // Lock-free UI -> sim cancel / key-interrupt / quit flags
         std::atomic<bool> cancel_requested_{ false };
         std::atomic<bool> key_interrupt_requested_{ false };
+        std::atomic<bool> quit_requested_{ false };
+        std::atomic<bool> ui_aborted_{ false };
 
         // Wait-free UI -> sim top-level gameplay input ring + Dekker-safe idle CV wakeup
         std::atomic<bool> top_level_input_ready_{ false };

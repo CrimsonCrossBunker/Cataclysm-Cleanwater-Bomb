@@ -1,5 +1,9 @@
 #include "session/async_save_internal.h"
 
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -8,6 +12,7 @@
 #include <string_view>
 #include <system_error>
 #include <unordered_set>
+#include <vector>
 
 #if defined(_WIN32)
     #include <io.h>
@@ -299,27 +304,116 @@ bool execute_zzip_batch_atomic( const queued_task &work,
     return true;
 }
 
+static constexpr std::array<std::string_view, 3> kStackTierSuffixes = {
+    ".cold.zzip", ".warm.zzip", ".hot.zzip"
+};
+
+void cleanup_stack_stage( const std::filesystem::path &stage_dir ) noexcept
+{
+    std::error_code rm_ec;
+    std::filesystem::remove_all( stage_dir, rm_ec );
+}
+
+bool stage_zzip_stack_files( const std::filesystem::path &target_dir,
+                             const std::filesystem::path &stage_dir,
+                             std::string &error_out )
+{
+    cleanup_stack_stage( stage_dir );
+    if( !assure_dir_exist( stage_dir ) ) {
+        error_out = "Failed creating zzip_stack staging directory \"" +
+                    stage_dir.generic_u8string() + "\"";
+        return false;
+    }
+    const std::string stem_str = target_dir.filename().generic_u8string();
+    const std::string stage_stem_str = stage_dir.filename().generic_u8string();
+    std::error_code ec;
+    for( const std::string_view suffix : kStackTierSuffixes ) {
+        const std::filesystem::path src =
+            target_dir / std::filesystem::u8path( stem_str + std::string( suffix ) );
+        const std::filesystem::path dst =
+            stage_dir / std::filesystem::u8path( stage_stem_str + std::string( suffix ) );
+        if( std::filesystem::exists( src, ec ) && !ec ) {
+            std::filesystem::copy_file(
+                src, dst, std::filesystem::copy_options::overwrite_existing, ec );
+            if( ec ) {
+                cleanup_stack_stage( stage_dir );
+                error_out = "Failed staging zzip_stack file \"" + src.generic_u8string() + "\": " +
+                            ec.message();
+                return false;
+            }
+        }
+        ec.clear();
+    }
+    return true;
+}
+
+bool commit_staged_zzip_stack( const std::filesystem::path &stage_dir,
+                               const std::filesystem::path &target_dir,
+                               const io_test_hooks &hooks,
+                               std::string &error_out )
+{
+    const std::string stem_str = target_dir.filename().generic_u8string();
+    const std::string stage_stem_str = stage_dir.filename().generic_u8string();
+    std::error_code ec;
+    for( const std::string_view suffix : kStackTierSuffixes ) {
+        const std::filesystem::path staged =
+            stage_dir / std::filesystem::u8path( stage_stem_str + std::string( suffix ) );
+        if( std::filesystem::exists( staged, ec ) && !ec &&
+            !fsync_file_path( staged, error_out ) ) {
+            cleanup_stack_stage( stage_dir );
+            return false;
+        }
+        ec.clear();
+    }
+    for( const std::string_view suffix : kStackTierSuffixes ) {
+        const std::filesystem::path staged =
+            stage_dir / std::filesystem::u8path( stage_stem_str + std::string( suffix ) );
+        const std::filesystem::path target =
+            target_dir / std::filesystem::u8path( stem_str + std::string( suffix ) );
+        if( std::filesystem::exists( staged, ec ) && !ec ) {
+            if( hooks.before_rename ) {
+                hooks.before_rename( staged, target );
+            }
+            if( !rename_file( staged, target ) ) {
+                cleanup_stack_stage( stage_dir );
+                error_out = "Failed atomically replacing zzip_stack tier \"" +
+                            target.generic_u8string() + "\"";
+                return false;
+            }
+        }
+        ec.clear();
+    }
+    cleanup_stack_stage( stage_dir );
+    return true;
+}
+
 bool execute_zzip_stack_batch( const queued_task &work,
                                zzip_rw_context &rw_ctx,
                                const io_test_hooks &hooks,
                                std::string &error_out )
 {
-    if( hooks.inject_failure ) {
-        const std::string injected = hooks.inject_failure( work.target_path );
-        if( !injected.empty() ) {
-            error_out = injected;
-            return false;
-        }
+    if( check_injected_failure( hooks, work.target_path, error_out ) ) {
+        return false;
     }
     if( !assure_dir_exist( work.target_path ) ) {
         error_out = "Failed creating zzip_stack directory \"" +
                     work.target_path.generic_u8string() + "\"";
         return false;
     }
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const std::filesystem::path stage_dir =
+        work.target_path.parent_path() /
+        std::filesystem::u8path( work.target_path.filename().generic_u8string() + ".tmp." +
+                                 std::to_string( stamp ) + "." +
+                                 std::to_string( reinterpret_cast<std::uintptr_t>( &work ) ) );
+    if( !stage_zzip_stack_files( work.target_path, stage_dir, error_out ) ) {
+        return false;
+    }
     std::shared_ptr<zzip_stack> stack =
-        zzip_stack::load_with_context( work.target_path, work.dict_path, rw_ctx );
+        zzip_stack::load_with_context( stage_dir, work.dict_path, rw_ctx );
     if( !stack ) {
-        error_out = "Failed opening zzip_stack \"" + work.target_path.generic_u8string() + "\"";
+        cleanup_stack_stage( stage_dir );
+        error_out = "Failed opening staged zzip_stack \"" + stage_dir.generic_u8string() + "\"";
         return false;
     }
     std::unordered_set<std::filesystem::path, std_fs_path_hash> to_delete;
@@ -333,24 +427,30 @@ bool execute_zzip_stack_batch( const queued_task &work,
         const std::string_view content =
             op.payload ? std::string_view( *op.payload ) : std::string_view();
         if( !stack->add_file( op.entry_name, content ) ) {
+            stack.reset();
+            cleanup_stack_stage( stage_dir );
             error_out = "Failed writing entry \"" + op.entry_name.generic_u8string() +
                         "\" to zzip_stack \"" + work.target_path.generic_u8string() + "\"";
             return false;
         }
     }
     if( !to_delete.empty() && !stack->delete_files( to_delete ) ) {
+        stack.reset();
+        cleanup_stack_stage( stage_dir );
         error_out = "Failed deleting entries from zzip_stack \"" +
                     work.target_path.generic_u8string() + "\"";
         return false;
     }
-    if( work.compact_bloat_factor >= 0.0 ) {
-        if( !stack->compact( work.compact_bloat_factor ) ) {
-            error_out = "Failed compacting zzip_stack \"" +
-                        work.target_path.generic_u8string() + "\"";
-            return false;
-        }
+    if( work.compact_bloat_factor >= 0.0 && !stack->compact( work.compact_bloat_factor ) ) {
+        stack.reset();
+        cleanup_stack_stage( stage_dir );
+        error_out = "Failed compacting zzip_stack \"" +
+                    work.target_path.generic_u8string() + "\"";
+        return false;
     }
-    return true;
+    // Close all staged mmap handles before fsync + atomic rename.
+    stack.reset();
+    return commit_staged_zzip_stack( stage_dir, work.target_path, hooks, error_out );
 }
 
 } // namespace ccb::session::async_save_detail

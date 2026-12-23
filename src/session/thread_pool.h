@@ -41,6 +41,8 @@ class simple_latch
 #include <utility>
 #include <vector>
 
+#include "domains/systems/string_id_utils.h"
+
 /**
  * Persistent thread pool for parallelizing game work.
  *
@@ -205,6 +207,7 @@ void parallel_for( int begin, int end, F &&f )
     }
 
     const int chunks = std::min( n, nw );
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
     simple_latch latch( chunks );
     std::exception_ptr first_ex;
     std::mutex         ex_mutex;
@@ -273,6 +276,7 @@ void parallel_for_compute( int begin, int end, F &&f )
     }
 
     const int chunks = std::min( n, nw + 1 );
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
     simple_latch latch( chunks - 1 );
     std::exception_ptr first_ex;
     std::mutex ex_mutex;
@@ -352,6 +356,7 @@ void parallel_for_compute_dynamic( int begin, int end, F &&f )
     }
 
     const int participants = std::min( n, nw + 1 );
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
     std::atomic<int> next_idx{ begin };
     simple_latch latch( participants - 1 );
     std::exception_ptr first_ex;
@@ -434,6 +439,7 @@ void parallel_for_chunked( int begin, int end, int chunk_size, F &&f )
     }
 
     simple_latch latch( num_chunks );
+    ccb::systems::scoped_parallel_string_id_lookup parallel_lookup_guard;
     std::exception_ptr first_ex;
     std::mutex         ex_mutex;
 

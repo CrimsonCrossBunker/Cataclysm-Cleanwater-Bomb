@@ -275,29 +275,50 @@ void mapbuffer::remove_submaps_batch( const std::vector<tripoint_abs_sm> &addrs,
     }
     to_destroy_now.clear();
     if( !to_defer.empty() ) {
-        constexpr std::size_t kMaxRetiredSubmaps = 16384U;
-        retired_submaps_.insert(
-            retired_submaps_.end(),
-            std::make_move_iterator( to_defer.begin() ),
-            std::make_move_iterator( to_defer.end() ) );
-        if( retired_submaps_.size() > kMaxRetiredSubmaps ) {
-            retired_submaps_.resize( kMaxRetiredSubmaps );
+        std::vector<std::unique_ptr<submap>> overflow;
+        {
+            constexpr std::size_t kMaxRetiredSubmaps = 16384U;
+            ccb::sim::OpaqueLock lk( submaps_mutex_ );
+            retired_submaps_.insert(
+                retired_submaps_.end(),
+                std::make_move_iterator( to_defer.begin() ),
+                std::make_move_iterator( to_defer.end() ) );
+            if( retired_submaps_.size() > kMaxRetiredSubmaps ) {
+                overflow.reserve( retired_submaps_.size() - kMaxRetiredSubmaps );
+                for( auto it = retired_submaps_.begin() + kMaxRetiredSubmaps;
+                     it != retired_submaps_.end(); ++it ) {
+                    overflow.push_back( std::move( *it ) );
+                }
+                retired_submaps_.resize( kMaxRetiredSubmaps );
+            }
         }
+        overflow.clear();
     }
 }
 
 std::size_t mapbuffer::drain_retired_submaps( const std::size_t max_count )
 {
-    if( retired_submaps_.empty() ) {
-        return 0U;
+    std::vector<std::unique_ptr<submap>> doomed;
+    {
+        ccb::sim::OpaqueLock lk( submaps_mutex_ );
+        if( retired_submaps_.empty() ) {
+            return 0U;
+        }
+        if( max_count == 0U || max_count >= retired_submaps_.size() ) {
+            doomed = std::move( retired_submaps_ );
+            retired_submaps_.clear();
+        } else {
+            const std::size_t keep = retired_submaps_.size() - max_count;
+            doomed.reserve( max_count );
+            for( auto it = retired_submaps_.begin() + keep; it != retired_submaps_.end(); ++it ) {
+                doomed.push_back( std::move( *it ) );
+            }
+            retired_submaps_.resize( keep );
+        }
     }
-    if( max_count == 0U || max_count >= retired_submaps_.size() ) {
-        std::vector<std::unique_ptr<submap>> doomed = std::move( retired_submaps_ );
-        retired_submaps_.clear();
-        return doomed.size();
-    }
-    retired_submaps_.resize( retired_submaps_.size() - max_count );
-    return max_count;
+    const std::size_t count = doomed.size();
+    doomed.clear();
+    return count;
 }
 
 uint64_t mapbuffer::content_revision() const
@@ -441,8 +462,14 @@ bool mapbuffer::submap_exists_approx( const tripoint_abs_sm &p )
             if( !file_exist( zzip_name ) ) {
                 return false;
             }
-            std::optional<zzip> z = zzip::load( zzip_name.get_unrelative_path(),
-                                                storage().dictionary().get_unrelative_path() );
+            std::optional<zzip> z = zzip::load_readonly_unshared( zzip_name.get_unrelative_path() );
+            if( !z ) {
+                if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() ) {
+                    ( void )writer->flush_path( zzip_name.get_unrelative_path() );
+                }
+                z = zzip::load( zzip_name.get_unrelative_path(),
+                                storage().dictionary().get_unrelative_path() );
+            }
             return z && z->has_file( std::filesystem::u8path( file_name ) );
         }
         // Route through the cached entry listing instead of a fresh zzip::load + has_file
@@ -517,8 +544,14 @@ const std::unordered_set<std::string> *mapbuffer::zzip_listing( const cata_path 
         // nonexistent archive for each layer and each tile in the quad.
         return &zzip_listing_cache.try_emplace( key ).first->second;
     }
-    std::optional<zzip> z = zzip::load( zzip_path.get_unrelative_path(),
-                                        storage().dictionary().get_unrelative_path() );
+    std::optional<zzip> z = zzip::load_readonly_unshared( zzip_path.get_unrelative_path() );
+    if( !z ) {
+        if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() ) {
+            ( void )writer->flush_path( zzip_path.get_unrelative_path() );
+        }
+        z = zzip::load( zzip_path.get_unrelative_path(),
+                        storage().dictionary().get_unrelative_path() );
+    }
     if( !z ) {
         return nullptr;
     }
@@ -612,8 +645,15 @@ bool mapbuffer::try_read_submap_quad( const tripoint_abs_omt &om_addr )
         }
     }
 
-    std::optional<zzip> z = zzip::load( zzip_name.get_unrelative_path(),
-                                        storage().dictionary().get_unrelative_path() );
+    std::optional<zzip> z = zzip::load_readonly( zzip_name.get_unrelative_path(),
+                            storage().dictionary().get_unrelative_path() );
+    if( !z ) {
+        if( ccb::domains::savegame::async_save_writer *const writer = find_async_writer() ) {
+            ( void )writer->flush_path( zzip_name.get_unrelative_path() );
+        }
+        z = zzip::load( zzip_name.get_unrelative_path(),
+                        storage().dictionary().get_unrelative_path() );
+    }
     if( !z ) {
         debugmsg( _fmt( "Failed to load submaps from {0}, could not open zzip.", zzip_name ) );
         return false;

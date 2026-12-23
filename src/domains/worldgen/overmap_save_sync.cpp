@@ -97,15 +97,22 @@ void save_overmap_view_sync( const overmap &om, const cata_path &plr_path )
 {
     overmap_save_cache &cache = om.save_cache();
     const std::filesystem::path plr_fs_path = plr_path.get_unrelative_path();
+    ccb::domains::savegame::async_save_writer *const existing =
+        ccb::domains::savegame::find_async_save_writer( om.world() );
+    const bool allow_clean_skip = existing == nullptr ||
+                                  ( !existing->has_failed_entries() &&
+                                    existing->inspect().failed_ops == cache.last_saved_view_failed_ops );
     const bool view_clean = cache.clean_loaded_view_on_disk ||
                             ( !cache.view_dirty && cache.has_saved_view_hash );
-    if( view_clean && cache.last_saved_view_path == plr_fs_path && file_exist( plr_path ) ) {
+    if( allow_clean_skip && view_clean &&
+        cache.last_saved_view_path == plr_fs_path && file_exist( plr_path ) ) {
         return;
     }
     std::string view_str;
     om.serialize_view_to_string( view_str );
     const std::uint64_t view_hash = hash_overmap_payload( view_str );
     const bool view_unchanged =
+        allow_clean_skip &&
         cache.has_saved_view_hash &&
         cache.last_saved_view_hash == view_hash &&
         cache.last_saved_view_size == view_str.size() &&
@@ -121,8 +128,7 @@ void save_overmap_view_sync( const overmap &om, const cata_path &plr_path )
     cache.last_saved_view_hash = view_hash;
     cache.last_saved_view_size = view_str.size();
     cache.last_saved_view_path = plr_fs_path;
-    if( ccb::domains::savegame::async_save_writer *const existing =
-            ccb::domains::savegame::find_async_save_writer( om.world() ) ) {
+    if( existing != nullptr ) {
         cache.last_saved_view_failed_ops = existing->inspect().failed_ops;
     }
 }
@@ -138,8 +144,13 @@ void save_overmap_terrain_sync(
     overmap_save_cache &cache = om.save_cache();
     const cata_path &target_ter_path = compressed ? zzip_path : uncompressed_ter;
     const std::filesystem::path target_ter_fs_path = target_ter_path.get_unrelative_path();
+    ccb::domains::savegame::async_save_writer *const existing =
+        ccb::domains::savegame::find_async_save_writer( om.world() );
+    const bool allow_clean_skip = existing == nullptr ||
+                                  ( !existing->has_failed_entries() &&
+                                    existing->inspect().failed_ops == cache.last_saved_ter_failed_ops );
     bool sync_skip_ter = false;
-    if( is_static_ter_cache_clean( om, cache ) &&
+    if( allow_clean_skip && is_static_ter_cache_clean( om, cache ) &&
         cache.has_saved_dynamic_hash &&
         cache.last_saved_static_version == cache.static_sections_version &&
         cache.last_saved_ter_path == target_ter_fs_path &&
@@ -157,6 +168,7 @@ void save_overmap_terrain_sync(
     om.serialize_to_string( s );
     const std::uint64_t ter_hash = hash_overmap_payload( s );
     const bool ter_unchanged =
+        allow_clean_skip &&
         cache.has_saved_ter_hash &&
         cache.last_saved_ter_hash == ter_hash &&
         cache.last_saved_ter_size == s.size() &&
@@ -172,8 +184,7 @@ void save_overmap_terrain_sync(
     cache.last_saved_ter_hash = ter_hash;
     cache.last_saved_ter_size = s.size();
     cache.last_saved_ter_path = target_ter_fs_path;
-    if( ccb::domains::savegame::async_save_writer *const existing =
-            ccb::domains::savegame::find_async_save_writer( om.world() ) ) {
+    if( existing != nullptr ) {
         cache.last_saved_ter_failed_ops = existing->inspect().failed_ops;
     }
     record_saved_dynamic_signature( om );

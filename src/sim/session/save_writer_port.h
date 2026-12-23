@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -167,6 +168,15 @@ class scoped_async_file_sink
 };
 
 /** Per-world generational consistency & deferred async save completion tracking (sim-thread owned). */
+struct pending_async_save_record {
+    std::uint64_t generation = 0;
+    int moves_snapshot = 0;
+    bool platform_ok = true;
+    bool manual_quicksave = false;
+    bool discard_dimension_rollback = false;
+    std::string platform_error;
+};
+
 struct save_generation_state {
     std::uint64_t current_generation = 0;
     std::uint64_t loaded_master_generation = 0;
@@ -174,10 +184,12 @@ struct save_generation_state {
     std::uint64_t loaded_dimension_generation = 0;
     std::uint64_t pending_async_gen = 0;
     int pending_moves_snapshot = 0;
+    int last_committed_moves_snapshot = 0;
     bool pending_platform_ok = true;
     bool pending_manual_quicksave = false;
     bool pending_discard_dimension_rollback = false;
     std::string pending_platform_error;
+    std::deque<pending_async_save_record> pending_async_saves;
 };
 
 save_generation_state &get_save_generation_state( const ccb::sim::WorldRuntime *wr );

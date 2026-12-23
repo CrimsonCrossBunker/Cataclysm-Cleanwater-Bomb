@@ -174,6 +174,25 @@ void init_autosave( ccb::sim::WorldRuntime &wr )
     sw.last_save_timestamp = std::time( nullptr );
 }
 
+namespace
+{
+void mark_pending_manual_quicksave(
+    ccb::domains::savegame::save_generation_state &gen_state,
+    const cata_path &world_folder )
+{
+    gen_state.pending_manual_quicksave = true;
+    if( !gen_state.pending_async_saves.empty() ) {
+        gen_state.pending_async_saves.back().manual_quicksave = true;
+    }
+    if( save_snapshot::dimension_rollback_exists( world_folder ) ) {
+        gen_state.pending_discard_dimension_rollback = true;
+        if( !gen_state.pending_async_saves.empty() ) {
+            gen_state.pending_async_saves.back().discard_dimension_rollback = true;
+        }
+    }
+}
+} // namespace
+
 void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
@@ -200,23 +219,17 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
     ccb::internal::game_io_split::poll_async_save_completion( wr );
     ccb::domains::savegame::save_generation_state &gen_state =
         ccb::domains::savegame::get_save_generation_state( &wr );
-    // Don't autosave if the player hasn't done anything since the last autosave/quicksave,
-    if( !sw.moves_since_last_save && !sw.dimension_checkpoint_pending &&
+    // Don't autosave if the player hasn't done anything since the last autosave/quicksave;
+    // manual quicksaves always persist 0-move changes (notes, zones, autopickup, diary, Lua state).
+    if( automatic && !sw.moves_since_last_save && !sw.dimension_checkpoint_pending &&
         !cur->world_saves.empty() && !finishing_dimension_rollback ) {
         return;
     }
-    // Avoid re-serializing identical state when an async save for the same turn is already queued.
-    if( gen_state.pending_async_gen != 0 &&
+    // Avoid re-serializing identical state when an autosave for the same turn is already queued.
+    if( automatic && gen_state.pending_async_gen != 0 &&
         sw.moves_since_last_save <= gen_state.pending_moves_snapshot &&
         !sw.dimension_checkpoint_pending &&
         !finishing_dimension_rollback ) {
-        if( !automatic ) {
-            gen_state.pending_manual_quicksave = true;
-            if( save_snapshot::dimension_rollback_exists( cur->folder_path() ) ) {
-                gen_state.pending_discard_dimension_rollback = true;
-            }
-            ccb::sim::messages::push( &wr, m_info, _( "Saving game in background…" ) );
-        }
         ccb::internal::game_io_split::poll_async_save_completion( wr );
         return;
     }
@@ -235,10 +248,7 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
         saved = save_async_background( wr );
         if( saved ) {
             if( !automatic ) {
-                gen_state.pending_manual_quicksave = true;
-                if( save_snapshot::dimension_rollback_exists( cur->folder_path() ) ) {
-                    gen_state.pending_discard_dimension_rollback = true;
-                }
+                mark_pending_manual_quicksave( gen_state, cur->folder_path() );
             }
             // Poll immediately in case the worker already drained or fell back synchronously.
             ccb::internal::game_io_split::poll_async_save_completion( wr );

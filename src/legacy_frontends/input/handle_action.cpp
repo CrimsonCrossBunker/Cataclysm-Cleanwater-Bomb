@@ -166,6 +166,13 @@ bool acquire_top_level_input_on_sim_thread(
     here.update_visibility_cache( player_character.pos_bub( here ).z() );
 
     while( true ) {
+        if( ccb::sim::session::is_process_quit_requested() ) {
+            ccb::sim::session::set_top_level_input_state( false, false );
+            ( void )ccb::domains::savegame::flush_async_saves( &g_inst.runtime() );
+            g_inst.sim_world().uquit = QUIT_NOSAVED;
+            quit_requested = true;
+            return false;
+        }
         // Always drain any already-queued input BEFORE re-enabling top-level forwarding
         // so a non-hot key that paused forwarding never lets follow-up menu keys be stolen.
         if( !ccb::sim::session::try_pop_gameplay_input_from_sim( out_item ) ) {
@@ -228,6 +235,7 @@ bool acquire_top_level_input_on_sim_thread(
             return false;
         }
         if( out_item.action == "__QUIT__" ) {
+            ccb::sim::session::request_process_quit();
             ccb::sim::session::set_top_level_input_state( false, false );
             ( void )ccb::domains::savegame::flush_async_saves( &g_inst.runtime() );
             g_inst.sim_world().uquit = QUIT_NOSAVED;

@@ -1196,8 +1196,39 @@ bool write_replay_report( const std::string &path, const replay_run_result &resu
     }
 }
 
+#if defined(TILES)
+ccb::session::SimThreadStats run_sim_thread_session(
+    replay_run_result &replay_result,
+    const std::chrono::microseconds frame_period,
+    const cata_default_random_engine &fallback_rng_snapshot )
+{
+    try {
+        return ccb::session::run_with_sim_thread(
+        [ &, fallback_rng_snapshot]() {
+            ccb::sim::random::engine( nullptr ) = fallback_rng_snapshot;
+            if( input_replay::is_replaying() ) {
+                run_replay_turns( replay_result );
+            } else {
+                while( !g->do_turn() ) {}
+            }
+        },
+        []( bool & rendered ) {
+            rendered = present_published_gameplay_frame_from_ui_loop();
+        },
+        frame_period,
+        []() {
+            pump_top_level_gameplay_input_from_ui_loop();
+        } );
+    } catch( const ccb::sim::session::ProcessQuitRequested & ) {
+        ccb::sim::session::request_process_quit();
+        return ccb::session::SimThreadStats{};
+    }
+}
+#endif
+
 void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
 {
+    ccb::sim::session::clear_process_quit_requested();
     main_menu::queued_world_to_load = std::move( cli.world );
 
     while( true ) {
@@ -1231,22 +1262,8 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
                 period_ms > 0 ? period_ms * 1000 : 16667 );
             const cata_default_random_engine fallback_rng_snapshot =
                 ccb::sim::random::engine( nullptr );
-            const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
-            [ &, fallback_rng_snapshot]() {
-                ccb::sim::random::engine( nullptr ) = fallback_rng_snapshot;
-                if( input_replay::is_replaying() ) {
-                    run_replay_turns( replay_result );
-                } else {
-                    while( !g->do_turn() ) {}
-                }
-            },
-            []( bool & rendered ) {
-                rendered = present_published_gameplay_frame_from_ui_loop();
-            },
-            frame_period,
-            []() {
-                pump_top_level_gameplay_input_from_ui_loop();
-            } );
+            const ccb::session::SimThreadStats stats =
+                run_sim_thread_session( replay_result, frame_period, fallback_rng_snapshot );
             DebugLog( D_INFO, D_MAIN )
                     << "sim_thread_summary: ui_frames_total=" << stats.ui_frames_total
                     << " ui_frames_while_sim_busy=" << stats.ui_frames_while_sim_busy
@@ -1274,6 +1291,13 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         }
 #endif
         cata::lua_platform::shutdown();
+        if( ccb::sim::session::is_process_quit_requested() ) {
+            if( g ) {
+                ( void )ccb::domains::savegame::flush_async_saves( &g->runtime() );
+            }
+            dev_bridge::stop();
+            return;
+        }
         // do_turn returned true: the game ended (e.g. the recording's own
         // save/quit ran). Under replay there is no interactive user to drive the
         // main menu, so exit instead of looping back into opening_screen() and

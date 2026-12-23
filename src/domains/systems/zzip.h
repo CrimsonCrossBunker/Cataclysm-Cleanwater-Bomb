@@ -53,6 +53,7 @@ struct std_fs_path_hash;
 class zzip
 {
         zzip( std::shared_ptr<mmap_file> file, JsonObject footer );
+        zzip( std::shared_ptr<const mmap_file> ro_file, JsonObject footer );
 
     public:
         ~zzip() noexcept;
@@ -103,6 +104,8 @@ class zzip
          * own synchronous load path).
          */
         static std::optional<zzip> load_readonly_unshared( std::filesystem::path const &path );
+        static std::optional<zzip> load_readonly( std::filesystem::path const &path,
+                std::filesystem::path const &dictionary = {} );
 
         /**
          * Create / destroy a private ZSTD_DCtx with `dictionary` loaded, for use with
@@ -303,9 +306,12 @@ class zzip
         bool rewrite_footer( bool shrink_to_fit = false );
 
         std::shared_ptr<mmap_file> file_;
+        std::shared_ptr<const mmap_file> ro_file_;
         JsonObject footer_;
 
+        const mmap_file *active_file() const noexcept;
         void *file_base_plus( size_t offset ) const;
+        const void *ro_file_base_plus( size_t offset ) const;
         size_t file_capacity_at( size_t offset ) const;
 
         struct context;

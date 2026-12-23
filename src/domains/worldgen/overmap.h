@@ -298,6 +298,7 @@ class overmap
         void unserialize_omap( const JsonValue &jsin, const cata_path &json_path );
         // Parse per-player overmap view data.
         void unserialize_view( const cata_path &file_name, std::istream &fin );
+        void unserialize_view( std::istream &fin );
         void unserialize_view( const JsonObject &jsobj );
         // Save data in an opened overmap file.
         // Read-only contract: serialize_to_string() and serialize_view_to_string() must not

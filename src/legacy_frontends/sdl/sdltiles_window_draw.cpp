@@ -402,11 +402,11 @@ void draw_terrain_tiled_window( const cata_cursesport::WINDOW *const win )
         };
         if( !sdltiles_3d::draw_terrain_window( renderer.get(), dest3d, view_p,
                                                tilecontext.get() ) ) {
-            tilecontext->draw( dest, g->ter_view_p, width, height, overlay_strings, color_blocks );
+            tilecontext->draw( dest, view_p, width, height, overlay_strings, color_blocks );
         }
     } else {
         sdltiles_3d::disable_mouse_capture( renderer.get() );
-        tilecontext->draw( dest, g->ter_view_p, width, height, overlay_strings, color_blocks );
+        tilecontext->draw( dest, view_p, width, height, overlay_strings, color_blocks );
     }
 
     draw_terrain_color_blocks( color_blocks );

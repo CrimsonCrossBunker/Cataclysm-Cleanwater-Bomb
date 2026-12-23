@@ -37,11 +37,12 @@ size_t zzip::get_file_size( std::filesystem::path const &zzip_relative_path ) co
 {
     zzip_footer footer{ footer_ };
     std::optional<zzip_file_entry> fparams = footer.get_entry( zzip_relative_path );
-    if( !fparams.has_value() || fparams->offset >= file_->len() ||
+    const mmap_file *const mf = active_file();
+    if( !mf || !fparams.has_value() || fparams->offset >= mf->len() ||
         fparams->len > file_capacity_at( fparams->offset ) ) {
         return 0;
     }
-    void *base = file_base_plus( fparams->offset );
+    const void *base = ro_file_base_plus( fparams->offset );
     size_t len = fparams->len;
     std::tie( base, len ) = read_and_skip_entry_metadata( base, len );
     if( !base || len == 0 ) {
@@ -81,11 +82,12 @@ size_t zzip::get_file_to_with_dctx( std::filesystem::path const &zzip_relative_p
     ZSTD_DCtx *dctx = static_cast<ZSTD_DCtx *>( dctx_void );
     zzip_footer footer{ footer_ };
     std::optional<zzip_file_entry> fparams = footer.get_entry( zzip_relative_path );
-    if( !dctx || !fparams.has_value() || fparams->offset >= file_->len() ) {
+    const mmap_file *const mf = active_file();
+    if( !dctx || !mf || !fparams.has_value() || fparams->offset >= mf->len() ) {
         return 0;
     }
     size_t file_len = fparams->len;
-    void *file_base = file_base_plus( fparams->offset );
+    const void *file_base = ro_file_base_plus( fparams->offset );
     if( file_len > file_capacity_at( fparams->offset ) ) {
         return 0;
     }
@@ -139,7 +141,8 @@ size_t zzip::get_content_size() const
 
 size_t zzip::get_zzip_size() const
 {
-    return file_->len();
+    const mmap_file *const mf = active_file();
+    return mf ? mf->len() : 0;
 }
 
 std::vector<std::filesystem::path> zzip::get_entries() const
@@ -169,7 +172,8 @@ std::vector<zzip::entry_layout> zzip::get_layout() const
 // Returns a copy of the footer json as a fresh independent object, not backed by the zzip.
 JsonObject zzip::copy_footer() const
 {
-    if( !file_ ) {
+    const mmap_file *const mf = active_file();
+    if( !mf ) {
         return footer_;
     } else {
         zzip_footer footer{ footer_ };
@@ -178,14 +182,14 @@ JsonObject zzip::copy_footer() const
         if( meta_opt.has_value() ) {
             old_content_end = meta_opt->content_end;
         }
-        if( file_->len() <= old_content_end ) {
+        if( mf->len() <= old_content_end ) {
             // This should really be impossible.
             return JsonObject{};
         }
-        size_t footer_size = file_->len() - old_content_end;
+        size_t footer_size = mf->len() - old_content_end;
         std::vector<std::byte> footer_buf;
         footer_buf.resize( footer_size );
-        memcpy( footer_buf.data(), file_base_plus( old_content_end ), footer_size );
+        memcpy( footer_buf.data(), ro_file_base_plus( old_content_end ), footer_size );
         std::shared_ptr<flexbuffer_storage> footer_storage = std::make_shared<zzip_vector_storage>(
                     std::move( footer_buf )
                 );
@@ -448,7 +452,15 @@ bool zzip::compact_to_with_context( std::shared_ptr<mmap_file> const &dest,
 
 bool zzip::clear()
 {
+    if( !file_ ) {
+        return false;
+    }
     return file_->resize_file( 0 ) && rewrite_footer( /* shrink_to_fit = */ true );
+}
+
+const mmap_file *zzip::active_file() const noexcept
+{
+    return file_ ? file_.get() : ro_file_.get();
 }
 
 // Can't directly increment void*, have to cast to char* first.
@@ -457,11 +469,18 @@ void *zzip::file_base_plus( size_t offset ) const
     return static_cast<char *>( file_->base() ) + offset;
 }
 
+const void *zzip::ro_file_base_plus( size_t offset ) const
+{
+    const mmap_file *const mf = active_file();
+    return static_cast<const char *>( mf->base() ) + offset;
+}
+
 // A helper to handle underflow. I wouldn't write it if I didn't hit it.
 size_t zzip::file_capacity_at( size_t offset ) const
 {
-    if( file_->len() < offset ) {
+    const mmap_file *const mf = active_file();
+    if( !mf || mf->len() < offset ) {
         return 0;
     }
-    return file_->len() - offset;
+    return mf->len() - offset;
 }

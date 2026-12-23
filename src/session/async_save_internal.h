@@ -57,6 +57,7 @@ struct queued_task {
     int retry_count = 0;
     std::vector<zzip_queued_entry> zzip_ops;
     std::unordered_map<std::string, std::size_t> zzip_entry_index;
+    std::vector<std::function<void()>> on_drained;
 };
 
 struct io_test_hooks {
@@ -172,7 +173,8 @@ class async_save_writer_impl final : public ccb::domains::savegame::ISaveWriterP
         void park_failed_task_locked( queued_task work );
         void requeue_failed_for_path_locked( const std::string &pkey );
         void requeue_all_failed_locked();
-        queued_task *find_queued_task_locked( const std::string &pkey );
+        queued_task *move_queued_task_to_back_locked( const std::string &pkey, bool archive_match,
+                queued_task::kind_t archive_kind );
         bool enqueue_plain( const std::filesystem::path &path,
                             std::shared_ptr<const std::string> payload,
                             bool is_delete,

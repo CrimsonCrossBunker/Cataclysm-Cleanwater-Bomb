@@ -15,6 +15,9 @@
 namespace ccb::sim::session
 {
 
+/** Non-std::exception unwind tag thrown on UI thread to join sim thread cleanly before quitting. */
+struct ProcessQuitRequested {};
+
 /**
  * Pure value payload for lock-free UI -> Sim top-level gameplay input forwarding.
  * Keeps L1 independent of frontend input/SDL headers while preserving full event fidelity.
@@ -71,6 +74,9 @@ class ISimUiMarshaler
         virtual void post_async_to_ui_thread( std::function<void()> fn ) = 0;
         virtual void request_viewport_invalidation() noexcept = 0;
         virtual void signal_cancel_from_ui() noexcept = 0;
+        virtual void request_quit_from_ui() noexcept {
+            signal_cancel_from_ui();
+        }
         virtual bool consume_cancel_from_sim() noexcept = 0;
         virtual void signal_key_interrupt_from_ui() noexcept = 0;
         virtual bool consume_key_interrupt_from_sim() noexcept = 0;
@@ -119,6 +125,10 @@ class ScopedLoadingProgress
 void invoke_sync_on_ui_thread( std::function<void()> fn );
 void post_async_to_ui_thread( std::function<void()> fn );
 void request_viewport_invalidation_from_sim() noexcept;
+bool has_active_sim_thread() noexcept;
+void request_process_quit() noexcept;
+bool is_process_quit_requested() noexcept;
+void clear_process_quit_requested() noexcept;
 void signal_cancel_from_ui() noexcept;
 bool consume_cancel_from_sim() noexcept;
 void signal_key_interrupt_from_ui() noexcept;

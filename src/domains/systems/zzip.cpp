@@ -196,7 +196,7 @@ zzip_rw_context &zzip_rw_context::operator=( zzip_rw_context && ) noexcept = def
 
 namespace zzip_detail
 {
-std::pair<uint64_t, uint64_t> read_footer_len_and_checksum( void *base, size_t len )
+std::pair<uint64_t, uint64_t> read_footer_len_and_checksum( const void *base, size_t len )
 {
     std::array<uint64_t, 2> buf;
 
@@ -243,13 +243,13 @@ bool write_footer_len_and_checksum( void *base, uint64_t frame_len, uint64_t foo
 // Given a pointer and length of an encoded entry, reads or skips the metadata
 // and returns a pointer to the beginning of any content after the metadata frames.
 // Returns { nullptr, 0 } on any detected errors.
-std::pair<void *, size_t> read_and_skip_entry_metadata(
-    void *entry_base,
+std::pair<const void *, size_t> read_and_skip_entry_metadata(
+    const void *entry_base,
     size_t entry_len,
     std::optional<std::string> *filename_out,
     std::optional<uint64_t> *checksum_out )
 {
-    char *base = static_cast<char *>( entry_base );
+    const char *base = static_cast<const char *>( entry_base );
     while( entry_len > 0 && ZSTD_isSkippableFrame( base, entry_len ) ) {
         ZSTD_FrameHeader header;
         if( ZSTD_getFrameHeader( &header, base, entry_len ) == 0 ) {
@@ -289,6 +289,11 @@ using namespace zzip_detail;
 
 zzip::zzip( std::shared_ptr<mmap_file> file, JsonObject footer )
     : file_{ std::move( file ) },
+      footer_{ std::move( footer ) }
+{}
+
+zzip::zzip( std::shared_ptr<const mmap_file> ro_file, JsonObject footer )
+    : ro_file_{ std::move( ro_file ) },
       footer_{ std::move( footer ) }
 {}
 
@@ -419,10 +424,9 @@ std::optional<zzip> zzip::load_with_context( std::shared_ptr<mmap_file> file,
 
 std::optional<zzip> zzip::load_readonly_unshared( std::filesystem::path const &path )
 {
-    // Background-thread read path. Unlike load(), this NEVER touches the global
-    // cached_contexts map (unsynchronized) and leaves ctx_ null, so the caller must
-    // decompress only via get_file_to_with_dctx with its own private DCtx.
-    std::shared_ptr<mmap_file> file = mmap_file::map_writeable_file( path );
+    // Background-thread read path. Opens truly read-only (O_RDONLY) so concurrent
+    // async writers never race on O_RDWR / footer recovery, and leaves ctx_ null.
+    std::shared_ptr<const mmap_file> file = mmap_file::map_file( path );
     if( !file ) {
         return {};
     }
@@ -431,11 +435,9 @@ std::optional<zzip> zzip::load_readonly_unshared( std::filesystem::path const &p
     uint64_t footer_checksum = 0;
     std::tie( footer_len, footer_checksum ) = read_footer_len_and_checksum( file->base(), file->len() );
     if( footer_len == 0 || footer_len > file->len() ) {
-        // Footer needs recovery; that requires a compression context. Bail and let
-        // the main thread's synchronous load handle it.
         return {};
     }
-    char *base = reinterpret_cast<char *>( file->base() );
+    const char *base = reinterpret_cast<const char *>( file->base() );
     uint64_t hash = XXH64( base + file->len() - footer_len, footer_len, kCheckumSeed );
     if( hash != footer_checksum ) {
         return {};
@@ -453,6 +455,22 @@ std::optional<zzip> zzip::load_readonly_unshared( std::filesystem::path const &p
 
     // ctx_ deliberately left null: this archive must only be read via *_with_dctx.
     return std::optional<zzip> { std::in_place, zzip{ std::move( file ), std::move( footer ) } };
+}
+
+std::optional<zzip> zzip::load_readonly( std::filesystem::path const &path,
+        std::filesystem::path const &dictionary_path )
+{
+    std::optional<zzip> ret = load_readonly_unshared( path );
+    if( !ret ) {
+        return {};
+    }
+    bool dict_failed = false;
+    auto [cctx, dctx, lease] = checkout_pooled_zstd_context( dictionary_path, dict_failed );
+    if( dict_failed || cctx == nullptr || dctx == nullptr ) {
+        return {};
+    }
+    ret->ctx_ = std::make_unique<zzip::context>( cctx, dctx, std::move( lease ) );
+    return ret;
 }
 
 namespace

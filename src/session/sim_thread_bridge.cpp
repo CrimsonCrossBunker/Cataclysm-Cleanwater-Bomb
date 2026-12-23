@@ -1,8 +1,11 @@
 #include "session/sim_thread_bridge.h"
 
 #include <cstring>
+#include <exception>
 #include <type_traits>
 #include <utility>
+
+#include "domains/systems/debug.h"
 
 namespace ccb::session
 {
@@ -118,6 +121,9 @@ void SimThreadBridge::invoke_sync_on_ui_thread( std::function<void()> fn )
         fn();
         return;
     }
+    if( ui_aborted_.load( std::memory_order_acquire ) ) {
+        throw ccb::sim::session::ProcessQuitRequested{};
+    }
     top_level_input_ready_.store( false, std::memory_order_release );
     const bool was_busy = sim_busy_.exchange( false, std::memory_order_relaxed );
     sync_fn_ = &fn;
@@ -129,7 +135,8 @@ void SimThreadBridge::invoke_sync_on_ui_thread( std::function<void()> fn )
     {
         std::unique_lock<std::mutex> lock( sync_wait_mtx_ );
         sync_wait_cv_.wait( lock, [this]() {
-            return sync_done_.load( std::memory_order_acquire );
+            return sync_done_.load( std::memory_order_acquire ) ||
+                   ui_aborted_.load( std::memory_order_acquire );
         } );
     }
 
@@ -137,6 +144,9 @@ void SimThreadBridge::invoke_sync_on_ui_thread( std::function<void()> fn )
     std::exception_ptr captured = std::move( sync_exception_ );
     sync_exception_ = nullptr;
     sim_busy_.store( was_busy, std::memory_order_relaxed );
+    if( ui_aborted_.load( std::memory_order_acquire ) ) {
+        throw ccb::sim::session::ProcessQuitRequested{};
+    }
     if( captured ) {
         std::rethrow_exception( captured );
     }
@@ -174,6 +184,27 @@ void SimThreadBridge::request_viewport_invalidation() noexcept
 void SimThreadBridge::signal_cancel_from_ui() noexcept
 {
     cancel_requested_.store( true, std::memory_order_release );
+}
+
+void SimThreadBridge::request_quit_from_ui() noexcept
+{
+    quit_requested_.store( true, std::memory_order_release );
+    cancel_requested_.store( true, std::memory_order_release );
+    notify_sim_input_waiter_if_sleeping();
+}
+
+void SimThreadBridge::abort_ui_loop_from_ui() noexcept
+{
+    ui_aborted_.store( true, std::memory_order_release );
+    quit_requested_.store( true, std::memory_order_release );
+    cancel_requested_.store( true, std::memory_order_release );
+    sync_pending_.store( false, std::memory_order_release );
+    {
+        std::lock_guard<std::mutex> lock( sync_wait_mtx_ );
+        sync_done_.store( true, std::memory_order_release );
+    }
+    sync_wait_cv_.notify_all();
+    notify_sim_input_waiter_if_sleeping();
 }
 
 bool SimThreadBridge::consume_cancel_from_sim() noexcept
@@ -250,21 +281,26 @@ bool SimThreadBridge::push_gameplay_input_from_ui(
             input.mouse_y == last_mouse_move_y_ ) {
             return true;
         }
-        has_last_mouse_move_ = true;
-        last_mouse_move_x_ = input.mouse_x;
-        last_mouse_move_y_ = input.mouse_y;
-    } else {
-        has_last_mouse_move_ = false;
     }
     const bool is_hot = !input.requires_ui_sync;
     if( is_hot ) {
         queued_hot_inputs_.fetch_add( 1, std::memory_order_acq_rel );
     }
+    const bool is_mouse_move = ( input.action == "MOUSE_MOVE" );
+    const int move_x = input.mouse_x;
+    const int move_y = input.mouse_y;
     if( !gameplay_input_ring_.try_push( std::move( input ) ) ) {
         if( is_hot ) {
             queued_hot_inputs_.fetch_sub( 1, std::memory_order_acq_rel );
         }
         return false;
+    }
+    if( is_mouse_move ) {
+        has_last_mouse_move_ = true;
+        last_mouse_move_x_ = move_x;
+        last_mouse_move_y_ = move_y;
+    } else {
+        has_last_mouse_move_ = false;
     }
     top_level_inputs_queued_.fetch_add( 1, std::memory_order_relaxed );
     notify_sim_input_waiter_if_sleeping();
@@ -295,13 +331,15 @@ bool SimThreadBridge::wait_for_gameplay_input_from_sim(
             break;
         }
         if( std::chrono::steady_clock::now() >= deadline ||
-            sim_finished_.load( std::memory_order_acquire ) ) {
+            sim_finished_.load( std::memory_order_acquire ) ||
+            quit_requested_.load( std::memory_order_acquire ) ) {
             break;
         }
         sim_input_sleeping_.store( true, std::memory_order_seq_cst );
         if( sim_input_wake_flag_.exchange( false, std::memory_order_seq_cst ) ||
             !gameplay_input_ring_.empty() ||
-            sim_finished_.load( std::memory_order_seq_cst ) ) {
+            sim_finished_.load( std::memory_order_seq_cst ) ||
+            quit_requested_.load( std::memory_order_seq_cst ) ) {
             sim_input_sleeping_.store( false, std::memory_order_release );
             continue;
         }
@@ -310,7 +348,8 @@ bool SimThreadBridge::wait_for_gameplay_input_from_sim(
             sim_input_cv_.wait_until( lock, deadline, [this]() {
                 return sim_input_wake_flag_.load( std::memory_order_acquire ) ||
                        !gameplay_input_ring_.empty() ||
-                       sim_finished_.load( std::memory_order_acquire );
+                       sim_finished_.load( std::memory_order_acquire ) ||
+                       quit_requested_.load( std::memory_order_acquire );
             } );
         }
         sim_input_sleeping_.store( false, std::memory_order_release );
@@ -379,8 +418,17 @@ bool SimThreadBridge::try_service_sync_ui_request()
 std::size_t SimThreadBridge::drain_async_ui_tasks()
 {
     const std::size_t drained = async_ring_.drain( []( std::function<void()> &&task ) {
-        if( task ) {
+        if( !task ) {
+            return;
+        }
+        try {
             task();
+        } catch( const ccb::sim::session::ProcessQuitRequested & ) {
+            throw;
+        } catch( const std::exception &err ) {
+            debugmsg( "Async UI task failed: %s", err.what() );
+        } catch( ... ) {
+            debugmsg( "Async UI task failed with unknown exception" );
         }
     } );
     if( drained > 0 ) {

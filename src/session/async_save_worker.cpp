@@ -84,11 +84,6 @@ void async_save_writer_impl::shutdown() noexcept
     }
     {
         std::scoped_lock<std::mutex> lock( mutex_ );
-        for( auto &[pkey, state] : path_states_ ) {
-            for( std::function<void()> &cb : state.on_drained ) {
-                leftover_callbacks.push_back( std::move( cb ) );
-            }
-        }
         path_states_.clear();
         pending_entries_.clear();
         failed_tasks_.clear();
@@ -260,6 +255,10 @@ void async_save_writer_impl::complete_task_and_notify(
             pending_bytes_ -= std::min( pending_bytes_, work_bytes );
             if( ok ) {
                 record_succeeded_batch_locked( pkey, batch_gens );
+                if( !work.on_drained.empty() ) {
+                    drained_callbacks = std::move( work.on_drained );
+                    work.on_drained.clear();
+                }
             } else if( !stopping_ && work.retry_count < kMaxAutoRetries ) {
                 will_retry = true;
                 retry_attempt = ++work.retry_count;
@@ -267,13 +266,10 @@ void async_save_writer_impl::complete_task_and_notify(
                 queue_.push_front( std::move( work ) );
                 ++path_states_[pkey].queued;
             } else {
+                // Never fire on_drained callbacks when retries are exhausted so
+                // committed_generation_ cannot advance past a failed save.
+                work.on_drained.clear();
                 record_failed_batch_locked( work, pkey, batch_gens, error_msg );
-            }
-
-            const auto pstate_it = path_states_.find( pkey );
-            if( !will_retry && pstate_it != path_states_.end() &&
-                pstate_it->second.queued == 0 && pstate_it->second.in_flight == 1 ) {
-                drained_callbacks = std::move( pstate_it->second.on_drained );
             }
         }
         if( will_retry ) {

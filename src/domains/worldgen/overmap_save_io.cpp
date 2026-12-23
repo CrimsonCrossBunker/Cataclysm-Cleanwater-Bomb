@@ -127,9 +127,16 @@ void mark_loaded_overmap_clean_state(
     cache.last_saved_static_version = cache.static_sections_version;
 }
 
+enum class overmap_load_source {
+    missing,
+    from_disk,
+    from_pending,
+};
+
 template<typename Callback>
-bool load_pending_or_read_file( ccb::domains::savegame::async_save_writer *const writer,
-                                const cata_path &file_path, Callback &&cb )
+overmap_load_source load_pending_or_read_file(
+    ccb::domains::savegame::async_save_writer *const writer,
+    const cata_path &file_path, Callback &&cb )
 {
     if( writer != nullptr ) {
         std::shared_ptr<const std::string> pending;
@@ -137,14 +144,18 @@ bool load_pending_or_read_file( ccb::domains::savegame::async_save_writer *const
             writer->lookup_pending( file_path.get_unrelative_path(), {}, pending );
         if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
             std::istringstream is{ *pending };
-            cb( is );
-            return true;
+            cb( is, /*from_pending=*/true );
+            return overmap_load_source::from_pending;
         }
         if( pstatus == ccb::domains::savegame::pending_lookup_status::pending_delete ) {
-            return false;
+            return overmap_load_source::missing;
         }
     }
-    return read_from_file_optional( file_path, std::forward<Callback>( cb ) );
+    const bool read_ok = read_from_file_optional(
+    file_path, [&]( std::istream & is ) {
+        cb( is, /*from_pending=*/false );
+    } );
+    return read_ok ? overmap_load_source::from_disk : overmap_load_source::missing;
 }
 
 [[nodiscard]] bool enqueue_overmap_async_payloads(
@@ -475,10 +486,21 @@ void overmap::open( overmap_special_batch &enabled_specials )
         ccb::domains::savegame::find_async_save_writer( world() );
     const cata_path plrfilename = overmapbuffer::player_filename( world(), loc );
     auto load_view = [this, writer, &plrfilename]() {
-        if( load_pending_or_read_file( writer, plrfilename, [this, &plrfilename]( std::istream & is ) {
-        unserialize_view( plrfilename, is );
-        } ) ) {
+        const overmap_load_source src = load_pending_or_read_file(
+                                            writer, plrfilename,
+        [this, &plrfilename]( std::istream & is, const bool from_pending ) {
+            if( from_pending ) {
+                unserialize_view( is );
+            } else {
+                unserialize_view( plrfilename, is );
+            }
+        } );
+        if( src == overmap_load_source::from_disk ) {
             mark_loaded_view_clean_state( *this, writer, plrfilename );
+        } else if( src == overmap_load_source::from_pending ) {
+            overmap_save_cache &cache = save_cache();
+            cache.clean_loaded_view_on_disk = false;
+            cache.view_dirty = true;
         }
     };
 
@@ -489,7 +511,7 @@ void overmap::open( overmap_special_batch &enabled_specials )
         const std::filesystem::path terfilename_path = std::filesystem::u8path( terfilename );
         const cata_path zzip_path = PATH_INFO::current_dimension_save_path( world() ) /
                                     zzip_overmap_directory / terfilename_path + zzip_suffix;
-        bool loaded_terrain = false;
+        bool loaded_from_pending = false;
         if( writer != nullptr ) {
             std::shared_ptr<const std::string> pending_ter;
             const ccb::domains::savegame::pending_lookup_status pstatus =
@@ -497,7 +519,7 @@ void overmap::open( overmap_special_batch &enabled_specials )
             if( pstatus == ccb::domains::savegame::pending_lookup_status::payload_ready ) {
                 std::istringstream is{ *pending_ter };
                 unserialize( is );
-                loaded_terrain = true;
+                loaded_from_pending = true;
             } else if( pstatus != ccb::domains::savegame::pending_lookup_status::pending_delete &&
                        writer->has_pending_path( zzip_path.get_unrelative_path() ) ) {
                 if( !writer->flush_path( zzip_path.get_unrelative_path() ) ) {
@@ -506,8 +528,8 @@ void overmap::open( overmap_special_batch &enabled_specials )
                 }
             }
         }
-        if( loaded_terrain ) {
-            mark_loaded_overmap_clean_state( *this, writer, zzip_path );
+        if( loaded_from_pending ) {
+            save_cache().clean_loaded_ter_on_disk = false;
             load_view();
             return;
         }
@@ -529,10 +551,21 @@ void overmap::open( overmap_special_batch &enabled_specials )
         const cata_path terfilename = PATH_INFO::current_dimension_save_path( world() ) /
                                       overmapbuffer::terrain_filename( loc );
 
-        if( load_pending_or_read_file( writer, terfilename, [this, &terfilename]( std::istream & is ) {
-        unserialize( terfilename, is );
-        } ) ) {
-            mark_loaded_overmap_clean_state( *this, writer, terfilename );
+        const overmap_load_source src = load_pending_or_read_file(
+                                            writer, terfilename,
+        [this, &terfilename]( std::istream & is, const bool from_pending ) {
+            if( from_pending ) {
+                unserialize( is );
+            } else {
+                unserialize( terfilename, is );
+            }
+        } );
+        if( src != overmap_load_source::missing ) {
+            if( src == overmap_load_source::from_disk ) {
+                mark_loaded_overmap_clean_state( *this, writer, terfilename );
+            } else {
+                save_cache().clean_loaded_ter_on_disk = false;
+            }
             load_view();
             return;
         }
