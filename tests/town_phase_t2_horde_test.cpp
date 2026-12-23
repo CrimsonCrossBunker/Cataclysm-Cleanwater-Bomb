@@ -173,9 +173,33 @@ TEST_CASE( "town_phase_t2_horde_tiering_and_wake_invariants", "[town][t2][horde]
     CHECK( deep_zed.special_available( "bite_humanoid" ) );
     CHECK( deep_zed.ai_deferred_turns() == 0 );
 
-    // Sound, damage, dest, and NPC proximity must wake deep_zed immediately to full.
+    // Sound, damage, dest, dragged_foe_id, and adjacent fire must wake deep_zed immediately to full.
     deep_zed.hear_sound( deep_zed.pos_bub( here ) + point( 1, 0 ), 40, 2, false );
     CHECK( classify_monster_ai_tier( ctx, g->runtime(), here, deep_zed ) == MonsterAiTier::full );
+
+    monster &dest_zed = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 22, 21, 0 ) );
+    dest_zed.unset_dest();
+    dest_zed.wandf = 0;
+    CHECK( classify_monster_ai_tier( ctx, g->runtime(), here, dest_zed ) ==
+           MonsterAiTier::deep_occluded );
+    dest_zed.set_dest( here.get_abs( tripoint_bub_ms( 24, 21, 0 ) ) );
+    CHECK( classify_monster_ai_tier( ctx, g->runtime(), here, dest_zed ) == MonsterAiTier::full );
+
+    monster &drag_zed = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 23, 21, 0 ) );
+    drag_zed.unset_dest();
+    drag_zed.wandf = 0;
+    CHECK( classify_monster_ai_tier( ctx, g->runtime(), here, drag_zed ) ==
+           MonsterAiTier::deep_occluded );
+    drag_zed.dragged_foe_id = dest_zed.uid();
+    CHECK( classify_monster_ai_tier( ctx, g->runtime(), here, drag_zed ) == MonsterAiTier::full );
+
+    monster &fire_zed = spawn_test_monster( "mon_zombie", tripoint_bub_ms( 21, 23, 0 ) );
+    fire_zed.unset_dest();
+    fire_zed.wandf = 0;
+    CHECK( classify_monster_ai_tier( ctx, g->runtime(), here, fire_zed ) ==
+           MonsterAiTier::deep_occluded );
+    here.add_field( tripoint_bub_ms( 22, 23, 0 ), fd_fire, 1 );
+    CHECK( classify_monster_ai_tier( ctx, g->runtime(), here, fire_zed ) == MonsterAiTier::full );
 
     setup_clean_test_world();
     you.setpos( here, center );

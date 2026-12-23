@@ -375,19 +375,25 @@ end
         REQUIRE( turn_fn.valid() );
 
         std::int64_t final_checksum = 0;
-        double max_step_ms = 0.0;
+        double max_gc_step_ms = 0.0;
+        double max_full_turn_ms = 0.0;
         int kb_at_100 = 0;
         int final_kb = 0;
         for( int turn = 1; turn <= 500; ++turn ) {
+            const auto full_t0 = std::chrono::steady_clock::now();
             const sol::protected_function_result res = turn_fn( turn );
             REQUIRE( res.valid() );
             final_checksum = res.get<std::int64_t>();
             calendar::turn += 1_turns;
-            const auto t0 = std::chrono::steady_clock::now();
+            const auto gc_t0 = std::chrono::steady_clock::now();
             platform::on_turn();
-            const double step_ms = std::chrono::duration<double, std::milli>(
-                                       std::chrono::steady_clock::now() - t0 ).count();
-            max_step_ms = std::max( max_step_ms, step_ms );
+            const auto turn_end = std::chrono::steady_clock::now();
+            const double gc_step_ms = std::chrono::duration<double, std::milli>(
+                                          turn_end - gc_t0 ).count();
+            const double full_turn_ms = std::chrono::duration<double, std::milli>(
+                                            turn_end - full_t0 ).count();
+            max_gc_step_ms = std::max( max_gc_step_ms, gc_step_ms );
+            max_full_turn_ms = std::max( max_full_turn_ms, full_turn_ms );
             if( turn == 100 ) {
                 kb_at_100 = lua_gc( lua, LUA_GCCOUNT );
             }
@@ -397,7 +403,20 @@ end
         }
         kb_at_100_out = kb_at_100;
         final_kb_out = final_kb;
-        max_gc_step_ms_out = max_step_ms;
+        max_gc_step_ms_out = max_gc_step_ms;
+        // Also verify resume_world_ready_for_tests + runtime_step_incremental_gc auto-configures LUA_GCINC.
+        rt->gc_inc_configured = false;
+        platform::resume_world_ready_for_tests( &g->runtime() );
+        platform::runtime_step_incremental_gc();
+        CHECK( rt->gc_inc_configured );
+        CHECK( lua_gc( lua, LUA_GCINC, 0, 0, 0 ) == LUA_GCINC );
+#if defined(CATA_TEST_HAS_TSAN)
+        constexpr double full_turn_budget_ms = 120.0;
+#else
+        constexpr double full_turn_budget_ms = 30.0;
+#endif
+        INFO( "max_full_turn_ms=" << max_full_turn_ms );
+        CHECK( max_full_turn_ms < full_turn_budget_ms );
         return final_checksum;
     };
 

@@ -22,6 +22,7 @@
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
+#include "domains/systems/messages.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/vehicles/vehicle.h"
@@ -230,6 +231,30 @@ TEST_CASE( "sim_thread_bridge_hot_input_counter_and_mouse_coalescing", "[sim_thr
     consumer.join();
     CHECK( popped_hot.load( std::memory_order_acquire ) == kHotBurst );
     CHECK_FALSE( bridge.has_queued_hot_gameplay_input() );
+
+    // Filling the input ring must not poison cached MOUSE_MOVE coordinates on a failed push.
+    bridge.set_top_level_input_state( true, false );
+    int pushed = 0;
+    while( pushed < 128 ) {
+        ccb::sim::session::QueuedGameplayInput fill;
+        fill.action = "RIGHT";
+        fill.requires_ui_sync = false;
+        if( !bridge.push_gameplay_input_from_ui( fill ) ) {
+            break;
+        }
+        ++pushed;
+    }
+    REQUIRE( pushed > 0 );
+    ccb::sim::session::QueuedGameplayInput failed_mouse;
+    failed_mouse.action = "MOUSE_MOVE";
+    failed_mouse.mouse_x = 500;
+    failed_mouse.mouse_y = 600;
+    failed_mouse.requires_ui_sync = true;
+    CHECK_FALSE( bridge.push_gameplay_input_from_ui( failed_mouse ) );
+    REQUIRE( bridge.try_pop_gameplay_input_from_sim( pop_ev ) );
+    CHECK( bridge.push_gameplay_input_from_ui( failed_mouse ) );
+    while( bridge.try_pop_gameplay_input_from_sim( pop_ev ) ) {
+    }
 }
 
 TEST_CASE( "town_phase_t3_vision_touched_z_mask_preserves_underground_empty",
@@ -318,4 +343,75 @@ TEST_CASE( "town_phase_t3_vehicle_light_parts_and_cargo_cache_invalidation",
     ccb::domains::maps::set_lightmap_cache_dirty( here, 0 );
     ccb::domains::maps::build_map_cache( here, 0, false );
     CHECK_FALSE( cart->has_luminous_cargo );
+}
+
+TEST_CASE( "town_door_curtain_roof_toggle_and_mid_step_render_key",
+           "[town][vision][memory][render_key]" )
+{
+    clear_map_without_vision();
+    clear_avatar();
+    build_test_map( ter_id( "t_pavement" ) );
+    map &here = get_map();
+    avatar &you = get_avatar();
+    const tripoint_bub_ms player_pos( 60, 62, 0 );
+    you.setpos( here, player_pos );
+
+    // Enclosed room with a closed door, curtain window, and roof above.
+    const tripoint_bub_ms door_pt( 60, 60, 0 );
+    const tripoint_bub_ms win_pt( 62, 60, 0 );
+    const tripoint_bub_ms roof_pt( 60, 62, 1 );
+    here.ter_set( door_pt, ter_id( "t_door_c" ) );
+    here.ter_set( win_pt, ter_id( "t_window_domestic" ) );
+    here.furn_set( win_pt, furn_id( "f_curtains" ) );
+    here.ter_set( roof_pt, ter_id( "t_flat_roof" ) );
+    here.set_floor_cache_dirty( 1 );
+    ccb::domains::maps::build_map_cache( here, 0, false );
+    ccb::domains::maps::build_map_cache( here, 1, false );
+    here.update_visibility_cache( 0 );
+    CHECK( here.access_cache( 0 ).transparency_cache[door_pt.x()][door_pt.y()] ==
+           LIGHT_TRANSPARENCY_SOLID );
+
+    // Opening door and curtain must dirty transparency and flip tile to transparent.
+    here.ter_set( door_pt, ter_id( "t_door_o" ) );
+    here.furn_set( win_pt, furn_id( "f_null" ) );
+    CHECK( here.get_cache( 0 ).transparency_cache_dirty.any() );
+    ccb::domains::maps::build_map_cache( here, 0, false );
+    CHECK( here.access_cache( 0 ).transparency_cache[door_pt.x()][door_pt.y()] !=
+           LIGHT_TRANSPARENCY_SOLID );
+    CHECK( here.access_cache( 0 ).transparency_cache[win_pt.x()][win_pt.y()] !=
+           LIGHT_TRANSPARENCY_SOLID );
+
+    // Removing the roof above dirties floor cache on z=1 and refreshes z=0/z=1 lightmap.
+    here.get_cache( 1 ).floor_cache_dirty = false;
+    here.get_cache( 0 ).lightmap_dirty = false;
+    here.ter_set( roof_pt, ter_id( "t_open_air" ) );
+    CHECK( here.get_cache( 1 ).floor_cache_dirty );
+    CHECK( here.get_cache( 1 ).lightmap_dirty );
+
+    // Establish baseline mid-step render key, then verify message revision and dirty flags break skip.
+    tripoint_bub_ms last_mem_pos = player_pos;
+    g->skip_mid_step_render = false;
+    ccb::domains::maps::build_map_cache( here, 0, false );
+    here.update_visibility_cache( 0 );
+    g->render_mid_step( you, here, last_mem_pos );
+    CHECK( g->should_skip_mid_step_render( you, here ) );
+
+    const std::uint64_t rev_before = ccb::sim::messages::revision( &g->runtime() );
+    ccb::sim::messages::push( &g->runtime(), "bump" );
+    CHECK( ccb::sim::messages::revision( &g->runtime() ) > rev_before );
+    CHECK_FALSE( g->should_skip_mid_step_render( you, here ) );
+
+    g->render_mid_step( you, here, last_mem_pos );
+    CHECK( g->should_skip_mid_step_render( you, here ) );
+
+    here.get_cache( 0 ).lightmap_dirty = true;
+    CHECK_FALSE( g->should_skip_mid_step_render( you, here ) );
+
+    // Even when skip_mid_step_render is forced true, render_mid_step must still run build_map_cache.
+    here.get_cache( 0 ).seen_cache_dirty = true;
+    g->skip_mid_step_render = true;
+    g->render_mid_step( you, here, last_mem_pos );
+    g->skip_mid_step_render = false;
+    CHECK_FALSE( here.get_cache( 0 ).lightmap_dirty );
+    CHECK_FALSE( here.get_cache( 0 ).seen_cache_dirty );
 }

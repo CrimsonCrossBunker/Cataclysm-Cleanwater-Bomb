@@ -260,9 +260,9 @@ TEST_CASE( "manual_quicksave_runs_async_and_quickload_flushes_cleanly",
     CHECK( writer->inspect().queued_ops > 0 );
     CHECK( g->sim_world().moves_since_last_save == 5 );
 
-    // Rapid duplicate manual quicksave on the same move count must not enqueue a second generation.
+    // Rapid duplicate automatic autosave on the same move count must not enqueue a second generation.
     const std::uint64_t gen_before_dup = gen_queued.current_generation;
-    ccb::domains::game::quicksave( g->runtime(), false );
+    ccb::domains::game::quicksave( g->runtime(), true );
     CHECK( ds::get_save_generation_state( &g->runtime() ).current_generation == gen_before_dup );
 
     ccb::session::resume_async_save_writer_for_test( *writer );

@@ -107,4 +107,10 @@ TEST_CASE( "town_phase_t2_teleport_decouples_from_ui_sync_and_publishes_progress
     CHECK( completed_total_observed.load( std::memory_order_acquire ) == MAPSIZE );
     CHECK( !ccb::sim::session::read_loading_progress().active );
     CHECK( get_player_character().pos_abs_omt().xy() == tp_dest.xy() );
+
+    // Clearing a queued teleport (e.g. on quit or death) discards it cleanly.
+    ccb::legacy_frontends::queue_pending_overmap_teleport(
+    ccb::legacy_frontends::PendingOvermapTeleport{ tripoint_abs_omt( 350, 350, 0 ), true, true } );
+    ccb::legacy_frontends::clear_pending_overmap_teleport();
+    CHECK_FALSE( ccb::legacy_frontends::consume_pending_overmap_teleport().has_value() );
 }

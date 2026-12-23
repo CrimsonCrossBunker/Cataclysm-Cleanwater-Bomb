@@ -12,6 +12,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "domains/character/effect_source.h"
 #include "domains/character/character.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/monster.h"
@@ -44,6 +45,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_sleep.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "domains/worldgen/weather.h"
@@ -323,11 +325,15 @@ TEST_CASE( "town_vehicle_sleep_and_wake_invariants", "[town][vehicle][perf]" )
 
     const int engine_idx = find_part_with_flag( *car, VPFLAG_ENGINE );
     REQUIRE( engine_idx >= 0 );
-    ccb::domains::vehicles::power_grid::charge_battery( *car, here, 1000, false );
-    car->parts[engine_idx].enabled = true;
-    car->engine_on = true;
-    ccb::domains::vehicles::sleep::wake_vehicle( here, *car );
+    ccb::domains::vehicles::power_grid::charge_battery( *car, here, 10000, false );
+    const int tank_idx = find_part_with_flag( *car, VPFLAG_FLUIDTANK );
+    if( tank_idx >= 0 ) {
+        car->part( tank_idx ).ammo_set( itype_id( "gasoline" ), 5000 );
+    }
+    REQUIRE( car->start_engine( here, car->part( engine_idx ) ) );
+    CHECK( car->engine_on );
     CHECK_FALSE( car->sim_sleeping );
+    CHECK( lc0.active_vehicle_list.count( car ) == 1 );
     settle_vehicles_turns( here, 2 );
     CHECK_FALSE( car->sim_sleeping );
     CHECK( car->engine_on );
@@ -381,10 +387,14 @@ TEST_CASE( "town_power_grid_topology_dirty_and_appliance_wake", "[town][power][g
     vehicle &bat_veh = here.veh_at( bat_pos )->vehicle();
     const int consumer_idx = find_part_with_flag( lamp_veh, "ENABLED_DRAINS_EPOWER" );
     REQUIRE( consumer_idx >= 0 );
-    lamp_veh.part( consumer_idx ).enabled = false;
-    lamp_veh.part( consumer_idx ).power_disabled = true;
+    // Real power_parts deficit: leave lamp ON, drain battery to 0, step vehmove.
+    lamp_veh.part( consumer_idx ).enabled = true;
+    lamp_veh.part( consumer_idx ).power_disabled = false;
+    ccb::domains::vehicles::sleep::wake_vehicle( here, lamp_veh, false );
     ccb::domains::vehicles::power_grid::discharge_battery( bat_veh, here, 100000000, false );
-    settle_vehicles_turns( here, 2 );
+    settle_vehicles_turns( here, 3 );
+    CHECK_FALSE( lamp_veh.part( consumer_idx ).enabled );
+    CHECK( lamp_veh.part( consumer_idx ).power_disabled );
     CHECK( lamp_veh.sim_sleeping );
 
     ccb::domains::vehicles::power_grid::charge_battery( bat_veh, here, 1000 );

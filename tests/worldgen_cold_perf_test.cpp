@@ -33,9 +33,17 @@
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/north_america_transport_internal.h"
 #include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_connection.h"
 #include "domains/worldgen/overmap_noise.h"
+#include "domains/worldgen/overmap_structures.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "sim/world/world_runtime.h"
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    #include "domains/systems/path_info.h"
+    #include "lua_platform_test_support.h"
+    #include "scripting/lua_platform/lua_platform_loader.h"
+    #include "scripting/lua_platform/lua_platform_runtime.h"
+#endif
 
 namespace
 {
@@ -358,4 +366,149 @@ TEST_CASE( "concurrent_overmap_prefetch_and_drain_is_race_free",
     env.runtime->overmaps()->queue_speculative_overmap( point_abs_om( 0, 1 ) );
     north_america::prefetch_overmap_caches_async(
         env.runtime.get(), point_abs_om( -1, 0 ), true );
+}
+
+TEST_CASE( "world_runtime_destroy_hook_drains_inflight_prefetch_without_manual_drain",
+           "[worldgen][north_america][perf]" )
+{
+    std::unique_ptr<WORLD> world_meta = std::make_unique<WORLD>();
+    world_meta->world_name = "pkg2_destroy_hook_tmp";
+    world_meta->WORLD_OPTIONS = get_options().get_world_defaults();
+    const cata_path dir = world_meta->folder_path();
+    std::error_code ec;
+    std::filesystem::remove_all( dir.get_unrelative_path(), ec );
+    assure_dir_exist( dir );
+
+    std::unique_ptr<worldfactory> factory = std::make_unique<worldfactory>();
+    factory->current_world = world_meta.get();
+
+    ccb::domains::game::BootstrapWorldConfig cfg;
+    cfg.worlds = factory.get();
+    cfg.opts = &get_options();
+    cfg.bind_global_singletons = false;
+    cfg.seed = 2027ULL;
+    std::unique_ptr<ccb::sim::WorldRuntime> runtime =
+        ccb::domains::game::bootstrap_world_runtime( std::move( cfg ) );
+    ccb::domains::game::set_seed( *runtime, 2027U );
+    ccb::internal::game_split::sim_world_ref( *runtime ).north_america_world = true;
+    runtime->seed_rng( 2027U );
+
+    // Intentionally destroy runtime with prefetches actively in flight and NO manual drain call.
+    runtime->overmaps()->queue_speculative_overmap( point_abs_om( 0, 1 ) );
+    north_america::prefetch_overmap_caches_async(
+        runtime.get(), point_abs_om( 1, 0 ), true );
+    north_america::prefetch_overmap_caches_async(
+        runtime.get(), point_abs_om( -1, 0 ), true );
+    runtime.reset();
+    factory.reset();
+    world_meta.reset();
+    std::filesystem::remove_all( dir.get_unrelative_path(), ec );
+    SUCCEED();
+}
+
+TEST_CASE( "north_america_transport_cache_isolates_elevation_active_worlds",
+           "[worldgen][north_america][perf]" )
+{
+    isolated_na_world na_env( "pkg2_elev_iso_na_tmp", 1337ULL );
+    isolated_na_world plain_env( "pkg2_elev_iso_plain_tmp", 1337ULL );
+    ccb::internal::game_split::sim_world_ref( *plain_env.runtime ).north_america_world = false;
+
+    const point_abs_omt origin( -12, -12 );
+    const std::vector<unsigned char> na_fp =
+        north_america::wide_highway_footprint( na_env.runtime.get(), origin, 16, 16, true, true );
+    const std::vector<unsigned char> plain_fp =
+        north_america::wide_highway_footprint( plain_env.runtime.get(), origin, 16, 16, true, true );
+    REQUIRE( na_fp.size() == 256 );
+    REQUIRE( plain_fp.size() == 256 );
+    CHECK( plain_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_transport ) == nullptr );
+    CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_transport ) != nullptr );
+
+    // reset_game_state() must drain prefetches and clear all 5 NA cache slots.
+    na_env.runtime->overmaps()->queue_speculative_overmap( point_abs_om( 0, 2 ) );
+    north_america::prefetch_overmap_caches_async(
+        na_env.runtime.get(), point_abs_om( 2, 0 ), true );
+    ccb::domains::game::reset_game_state( *na_env.runtime );
+    CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_elevation_dem ) == nullptr );
+    CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_elevation_surface ) == nullptr );
+    CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_elevation_hydrology ) == nullptr );
+    CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_shore_hydrology ) == nullptr );
+    CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_transport ) == nullptr );
+    CHECK_FALSE( na_env.runtime->overmaps()->has_ready_speculative_overmap( point_abs_om( 0, 2 ) ) );
+}
+
+TEST_CASE( "overmap_connection_copy_safety_and_special_flag_cache_refresh",
+           "[worldgen][overmap]" )
+{
+    const overmap_connection_id local_road( "local_road" );
+    REQUIRE( local_road.is_valid() );
+    const overmap_connection &orig = *local_road;
+    overmap_connection copied( orig );
+    overmap_connection assigned;
+    assigned = orig;
+
+    for( const char *ter_name : { "road_ew", "field", "river_center" } ) {
+        const oter_id tid( ter_name );
+        const bool orig_has = orig.has( tid );
+        CHECK( copied.has( tid ) == orig_has );
+        CHECK( assigned.has( tid ) == orig_has );
+        const auto *orig_sub = orig.pick_subtype_for( tid );
+        const auto *copy_sub = copied.pick_subtype_for( tid );
+        const auto *asgn_sub = assigned.pick_subtype_for( tid );
+        CHECK( ( copy_sub != nullptr ) == ( orig_sub != nullptr ) );
+        CHECK( ( asgn_sub != nullptr ) == ( orig_sub != nullptr ) );
+        if( orig_sub != nullptr && copy_sub != nullptr && asgn_sub != nullptr ) {
+            CHECK( copy_sub->terrain == orig_sub->terrain );
+            CHECK( asgn_sub->terrain == orig_sub->terrain );
+        }
+    }
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    namespace platform = cata::lua_platform;
+    const overmap_special_id cabin( "Cabin" );
+    REQUIRE( cabin.is_valid() );
+    const bool had_flag_before = cabin->placement_cache().safe_at_worldgen;
+    if( !had_flag_before ) {
+        const std::string old_savedir = PATH_INFO::savedir();
+        WORLD *const old_world = world_generator != nullptr ? world_generator->current_world : nullptr;
+        const std::shared_ptr<void> old_slot =
+            g->runtime().domain_slot( ccb::sim::WorldDomainSlot::lua_hook_registry );
+        platform_lua_test_directory mod_dir;
+        mod_dir.write( std::filesystem::u8path( "mod.lua" ), R"lua(
+local ccb = require("ccb")
+return ccb.ModDefinition {
+    id = "oms_flag_cache_test",
+    name = "OMS Flag Cache Test",
+    version = "0.1.0",
+    dependencies = {},
+}
+)lua" );
+        mod_dir.write( std::filesystem::u8path( "main.lua" ), R"lua(
+local ccb = require("ccb")
+local content = ccb.content
+content.extend_overmap_special_flags("Cabin", { "SAFE_AT_WORLDGEN" })
+)lua" );
+        on_out_of_scope restore( [&]() {
+            platform::shutdown();
+            g->runtime().set_domain_slot(
+                ccb::sim::WorldDomainSlot::lua_hook_registry, old_slot );
+            if( world_generator != nullptr ) {
+                world_generator->current_world = old_world;
+            }
+            g->runtime().set_current_world( old_world );
+            PATH_INFO::set_savedir( old_savedir );
+        } );
+        std::string error;
+        platform::shutdown();
+        REQUIRE( platform::prepare_mods( {
+            {
+                "oms_flag_cache_test", mod_dir.root, mod_dir.root / "main.lua",
+                platform::mod_source_type::mod
+            },
+        }, error ) );
+        INFO( error );
+        REQUIRE( platform::apply_prepared_content( error ) );
+        CHECK( cabin->has_flag( "SAFE_AT_WORLDGEN" ) );
+        CHECK( cabin->placement_cache().safe_at_worldgen );
+    }
+#endif
 }

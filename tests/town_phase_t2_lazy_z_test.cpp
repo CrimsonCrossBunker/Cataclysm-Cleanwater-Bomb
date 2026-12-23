@@ -5,11 +5,13 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "domains/combat/explosion.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/gamemode.h"
 #include "domains/game/sim_world.h"
 #include "domains/map/field.h"
 #include "domains/map/map.h"
+#include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_helpers.h"
 #include "domains/map/map_lazy_z.h"
@@ -306,4 +308,76 @@ TEST_CASE( "town_phase_t3_saved_omt_restores_missing_uniform_levels_without_mapg
             }
         }
     }
+}
+
+TEST_CASE( "town_phase_t2_lazy_z_materializes_on_bash_explosion_falling_and_save_reload",
+           "[town][t2][lazyz]" )
+{
+    const restore_on_out_of_scope restore_turn( calendar::turn );
+    const override_option no_autosave( "AUTOSAVE", "false" );
+    const on_out_of_scope cleanup( []() {
+        setup_clean_test_world();
+        MAPBUFFER.clear();
+        clear_overmaps();
+    } );
+
+    setup_clean_test_world();
+    MAPBUFFER.clear();
+    clear_overmaps();
+
+    map &here = get_map();
+    const tripoint_abs_omt tower_omt( 264, 264, 0 );
+    prefill_field_ring( tower_omt );
+    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+        overmap_buffer.ter_set( { tower_omt.xy(), z }, oter_id( z < 0 ? "solid_earth" : "open_air" ) );
+    }
+    overmap_buffer.ter_set( { tower_omt.xy(), 0 }, oter_id( "apartments_con_tower_110_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 1 }, oter_id( "apartments_con_tower_111_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 2 }, oter_id( "apartments_con_tower_113_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 3 }, oter_id( "apartments_con_tower_112_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 4 }, oter_id( "apartments_con_tower_113_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 5 }, oter_id( "apartments_con_tower_112_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 6 }, oter_id( "apartments_con_tower_114_south" ) );
+    overmap_buffer.ter_set( { tower_omt.xy(), 7 }, oter_id( "apartments_con_tower_115_south" ) );
+
+    const tripoint_abs_sm load_origin =
+        project_to<coords::sm>( tower_omt ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    here.load( load_origin, true, false );
+    REQUIRE( omt_z_is_deferred( { tower_omt.xy(), 2 } ) );
+    REQUIRE( omt_z_is_deferred( { tower_omt.xy(), 3 } ) );
+    REQUIRE( omt_z_is_deferred( { tower_omt.xy(), 4 } ) );
+    REQUIRE( omt_z_is_deferred( { tower_omt.xy(), 5 } ) );
+
+    // (a) Bash materializes deferred Z=+2.
+    const tripoint_bub_ms bash_pt( HALF_MAPSIZE_X + 6, HALF_MAPSIZE_Y + 6, 2 );
+    ccb::domains::maps::bash( here, bash_pt, 40 );
+    CHECK( omt_z_has_non_deferred( { tower_omt.xy(), 2 } ) );
+
+    // (b) Explosion materializes deferred Z=+3.
+    const tripoint_bub_ms exp_pt( HALF_MAPSIZE_X + 6, HALF_MAPSIZE_Y + 6, 3 );
+    explosion_handler::explosion( nullptr, &here, exp_pt, 30.0f );
+    explosion_handler::process_explosions( g->runtime() );
+    CHECK( omt_z_has_non_deferred( { tower_omt.xy(), 3 } ) );
+
+    // (c) Dropping through open air on Z=+5 materializes deferred Z=+4 below.
+    const tripoint_bub_ms fall_pt( HALF_MAPSIZE_X + 8, HALF_MAPSIZE_Y + 8, 5 );
+    here.ter_set( fall_pt, ter_id( "t_open_air" ) );
+    REQUIRE( omt_z_has_non_deferred( { tower_omt.xy(), 5 } ) );
+    ccb::domains::maps::drop_everything( here, fall_pt );
+    CHECK( omt_z_has_non_deferred( { tower_omt.xy(), 4 } ) );
+
+    // (d) Save/reload roundtrip keeps materialized edit and does not corrupt deferred upper layers.
+    const tripoint_bub_ms edit_pt( HALF_MAPSIZE_X + 5, HALF_MAPSIZE_Y + 5, 2 );
+    here.ter_set( edit_pt, ter_id( "t_concrete_wall" ) );
+    const tripoint_abs_ms edit_abs = here.get_abs( edit_pt );
+    REQUIRE( omt_z_is_deferred( { tower_omt.xy(), 7 } ) );
+    const tripoint_abs_sm edit_sm = project_to<coords::sm>( edit_abs );
+    MAPBUFFER.save( false );
+    MAPBUFFER.clear();
+    const submap *const reloaded = MAPBUFFER.lookup_submap( edit_sm );
+    REQUIRE( reloaded != nullptr );
+    CHECK( reloaded->get_ter( project_to<coords::sm>( edit_abs ) == edit_sm ?
+                              point_sm_ms( edit_abs.x() - edit_sm.x() * SEEX,
+                                           edit_abs.y() - edit_sm.y() * SEEY ) :
+                              point_sm_ms::zero ) == ter_id( "t_concrete_wall" ) );
 }
