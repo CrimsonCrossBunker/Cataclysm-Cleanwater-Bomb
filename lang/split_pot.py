@@ -264,15 +264,15 @@ def _extract_other_mod(file_path: str) -> str | None:
 def classify_entry(refs: tuple[str, ...]) -> str:
     paths = _ref_paths(refs)
     if any(p.startswith(CORE_UI_PREFIXES) for p in paths):
-        return "core/01_engine_ui.pot"
+        return "core/engine_ui.pot"
     if any(p.startswith(CORE_ITEMS_PREFIXES) for p in paths):
-        return "core/02_items.pot"
+        return "core/items.pot"
     if any(p.startswith(CORE_WORLD_PREFIXES) for p in paths):
-        return "core/03_world_and_creatures.pot"
+        return "core/world_and_creatures.pot"
     if any(p.startswith(CORE_NPCS_PREFIXES) for p in paths):
-        return "core/05_npcs_and_dialogue.pot"
+        return "core/npcs_and_dialogue.pot"
     if any(p.startswith(CORE_SNIPPETS_PREFIXES) for p in paths):
-        return "core/06_snippets_and_lore.pot"
+        return "core/snippets_and_lore.pot"
 
     mods: set[str] = set()
     has_core = False
@@ -284,7 +284,7 @@ def classify_entry(refs: tuple[str, ...]) -> str:
             mods.add(mod_name)
 
     if has_core or not mods:
-        return "core/04_character_and_gameplay.pot"
+        return "core/character_and_gameplay.pot"
 
     for dedicated in DEDICATED_MODS:
         if dedicated in mods:

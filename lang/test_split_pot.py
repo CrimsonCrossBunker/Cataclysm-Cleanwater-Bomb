@@ -114,27 +114,27 @@ class SplitPotTest(unittest.TestCase):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.assertEqual(manifest["total_entries"], 8)
 
-        ui_text = (out_dir / "core/01_engine_ui.pot").read_text("utf-8")
+        ui_text = (out_dir / "core/engine_ui.pot").read_text("utf-8")
         self.assertIn("UI beats items", ui_text)
         self.assertIn("#: src/main.cpp data/json/items/food.data.lua", ui_text)
         self.assertNotIn(":42", ui_text)
 
-        items_text = (out_dir / "core/02_items.pot").read_text("utf-8")
+        items_text = (out_dir / "core/items.pot").read_text("utf-8")
         self.assertIn("Core item beats mod", items_text)
 
-        world_path = out_dir / "core/03_world_and_creatures.pot"
+        world_path = out_dir / "core/world_and_creatures.pot"
         world = world_path.read_text("utf-8")
         self.assertIn("Zombie", world)
 
-        char = (out_dir / "core/04_character_and_gameplay.pot").read_text(
+        char = (out_dir / "core/character_and_gameplay.pot").read_text(
             "utf-8"
         )
         self.assertIn("Survivor", char)
 
-        npcs = (out_dir / "core/05_npcs_and_dialogue.pot").read_text("utf-8")
+        npcs = (out_dir / "core/npcs_and_dialogue.pot").read_text("utf-8")
         self.assertIn("Hello survivor", npcs)
 
-        lore = (out_dir / "core/06_snippets_and_lore.pot").read_text("utf-8")
+        lore = (out_dir / "core/snippets_and_lore.pot").read_text("utf-8")
         self.assertIn("A faded note", lore)
 
         magic = (out_dir / "mods/Magiclysm.pot").read_text("utf-8")
@@ -177,8 +177,8 @@ class SplitPotTest(unittest.TestCase):
             ]
         )
         self.assertEqual(rc, 0)
-        self.assertFalse((out_zh / "core/02_items.po").exists())
-        ui_po = (out_zh / "core/01_engine_ui.po").read_text("utf-8")
+        self.assertFalse((out_zh / "core/items.po").exists())
+        ui_po = (out_zh / "core/engine_ui.po").read_text("utf-8")
         self.assertIn("界面优先于物品", ui_po)
         self.assertIn("Plural-Forms: nplurals=1; plural=0;", ui_po)
         other_po = (out_zh / "mods/other_mods.po").read_text("utf-8")
@@ -208,7 +208,7 @@ class SplitPotTest(unittest.TestCase):
             mods_dir = root / "translations" / loc / "mods"
             core_dir.mkdir(parents=True)
             mods_dir.mkdir(parents=True)
-            (core_dir / "01_engine_ui.po").write_text(
+            (core_dir / "engine_ui.po").write_text(
                 header + f'msgid "hi"\nmsgstr "ok-{loc}"\n',
                 encoding="utf-8",
             )
