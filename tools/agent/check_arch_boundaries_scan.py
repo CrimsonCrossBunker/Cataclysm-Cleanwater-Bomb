@@ -29,6 +29,38 @@ SMART_PTR_CONST_RE = re.compile(
 )
 
 
+def static_statement_prefix(source: str, token_start: int) -> str:
+    """Read a static declaration through braced default arguments.
+
+    A brace outside a default argument still ends the prefix: it may begin
+    a function body or a mutable object's direct initializer.
+    """
+    start = max(source.rfind(ch, 0, token_start) for ch in ";{}") + 1
+    parens = 0
+    braces = 0
+    has_default = False
+    end = len(source)
+    for pos in range(token_start, len(source)):
+        ch = source[pos]
+        if braces:
+            braces += (ch == "{") - (ch == "}")
+            continue
+        if ch == "(":
+            parens += 1
+        elif ch == ")":
+            parens -= 1
+            if parens == 0:
+                has_default = False
+        elif ch == "=" and parens > 0:
+            has_default = True
+        elif ch == "{" and parens > 0 and has_default:
+            braces = 1
+        elif ch in ";{":
+            end = pos
+            break
+    return " ".join(source[start:end].split())
+
+
 def strip_comments_and_strings(source: str) -> str:
     """Replace C/C++ comments and string/char literals with spaces, preserving
     newlines."""
