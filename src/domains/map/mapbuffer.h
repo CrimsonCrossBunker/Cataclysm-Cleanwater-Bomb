@@ -168,6 +168,24 @@ class mapbuffer
         // Internal serialization and telemetry buffers defined in mapbuffer_internal.h.
         struct prepared_quad_write;
         struct quad_batch_stats;
+        struct saved_submap_stamp {
+            std::uint64_t geometry_identity = 0;
+            std::uint64_t dirty_revision = 0;
+            std::int64_t last_touched_turn = 0;
+            std::size_t cosmetics_size = 0;
+            bool player_adjusted_map = false;
+            bool reverted = false;
+            bool present = false;
+        };
+        struct saved_quad_signature {
+            std::filesystem::path target_path;
+            bool compressed = false;
+            std::uint64_t hash = 0;
+            std::size_t size = 0;
+            std::size_t failed_ops = 0;
+            std::array<saved_submap_stamp, 4> clean_slots{};
+            bool clean_eligible = false;
+        };
         inline submap_map_t::iterator begin() {
             return submaps.begin();
         }
@@ -203,24 +221,6 @@ class mapbuffer
             const cata_path &dirname, const cata_path &filename,
             const tripoint_abs_omt &om_addr, std::list<tripoint_abs_sm> &submaps_to_delete,
             bool delete_after_save );
-        struct saved_submap_stamp {
-            std::uint64_t geometry_identity = 0;
-            std::uint64_t dirty_revision = 0;
-            std::int64_t last_touched_turn = 0;
-            std::size_t cosmetics_size = 0;
-            bool player_adjusted_map = false;
-            bool reverted = false;
-            bool present = false;
-        };
-        struct saved_quad_signature {
-            std::filesystem::path target_path;
-            bool compressed = false;
-            std::uint64_t hash = 0;
-            std::size_t size = 0;
-            std::size_t failed_ops = 0;
-            std::array<saved_submap_stamp, 4> clean_slots{};
-            bool clean_eligible = false;
-        };
         ccb::domains::savegame::async_save_writer *find_async_writer() const;
         ccb::domains::savegame::async_save_writer *ensure_async_writer() const;
         void flush_async_writes_before_teardown() noexcept;

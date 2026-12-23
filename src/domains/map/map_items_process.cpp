@@ -451,7 +451,13 @@ void ccb::domains::maps::process_items( map &map_self,  const map_simulation_reg
         if( submaps_with_vehicles.size() > 1U ) {
             std::sort( submaps_with_vehicles.begin(), submaps_with_vehicles.end(),
             []( const tripoint_rel_sm &a, const tripoint_rel_sm &b ) {
-                return std::tie( a.x(), a.y(), a.z() ) < std::tie( b.x(), b.y(), b.z() );
+                if( a.x() != b.x() ) {
+                    return a.x() < b.x();
+                }
+                if( a.y() != b.y() ) {
+                    return a.y() < b.y();
+                }
+                return a.z() < b.z();
             } );
             submaps_with_vehicles.erase(
                 std::unique( submaps_with_vehicles.begin(), submaps_with_vehicles.end() ),
