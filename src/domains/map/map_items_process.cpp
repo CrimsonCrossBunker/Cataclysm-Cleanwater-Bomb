@@ -429,22 +429,42 @@ void ccb::domains::maps::process_items( map &map_self,  const map_simulation_reg
     CATA_PROFILE_SCOPE();
     const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
     const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
+    std::vector<tripoint_rel_sm> submaps_with_vehicles;
     for( int gz = minz; gz <= maxz; ++gz ) {
-        level_cache &cache = map_self.access_cache( gz );
-        std::set<tripoint> submaps_with_vehicles;
-        for( vehicle *this_vehicle : cache.vehicle_list ) {
-            tripoint_bub_ms pos = this_vehicle->pos_bub( map_self );
-            submaps_with_vehicles.emplace( pos.x() / SEEX, pos.y() / SEEY, pos.z() );
+        level_cache *const cache = map_self.get_cache_lazy( gz );
+        if( cache == nullptr || cache->vehicle_list.empty() ) {
+            continue;
         }
-        for( const tripoint &pos : submaps_with_vehicles ) {
-            const tripoint_rel_sm local( pos );
+        submaps_with_vehicles.clear();
+        for( vehicle *const this_vehicle : cache->vehicle_list ) {
+            if( this_vehicle == nullptr ||
+                ( !this_vehicle->has_fluid_tanks && this_vehicle->active_items.empty() &&
+                  this_vehicle->item_processor_parts.empty() ) ) {
+                continue;
+            }
+            const tripoint_bub_ms pos = this_vehicle->pos_bub( map_self );
+            submaps_with_vehicles.emplace_back( pos.x() / SEEX, pos.y() / SEEY, pos.z() );
+        }
+        if( submaps_with_vehicles.empty() ) {
+            continue;
+        }
+        if( submaps_with_vehicles.size() > 1U ) {
+            std::sort( submaps_with_vehicles.begin(), submaps_with_vehicles.end(),
+            []( const tripoint_rel_sm &a, const tripoint_rel_sm &b ) {
+                return std::tie( a.x(), a.y(), a.z() ) < std::tie( b.x(), b.y(), b.z() );
+            } );
+            submaps_with_vehicles.erase(
+                std::unique( submaps_with_vehicles.begin(), submaps_with_vehicles.end() ),
+                submaps_with_vehicles.end() );
+        }
+        for( const tripoint_rel_sm &local : submaps_with_vehicles ) {
             if( regions && !regions->owns( map_self, map_self.abs_sub.xy() + local ) ) {
                 continue;
             }
             submap *const current_submap = map_self.get_submap_at_grid( local );
             if( current_submap == nullptr ) {
-                debugmsg( "Tried to process items at (%d,%d,%d) but the submap is not loaded", pos.x, pos.y,
-                          pos.z );
+                debugmsg( "Tried to process items at (%d,%d,%d) but the submap is not loaded",
+                          local.x(), local.y(), local.z() );
                 continue;
             }
             // Vehicles first in case they get blown up and drop active items on the map.

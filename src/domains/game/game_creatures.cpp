@@ -26,6 +26,7 @@
 #include "domains/systems/coordinates.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/map/current_map.h"
+#include "domains/map/level_cache.h"
 #include "domains/combat/damage.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -504,9 +505,18 @@ std::vector<vehicle *> get_vehicles_if( ccb::sim::WorldRuntime &wr,
                                         const std::function<bool( const vehicle & )> &pred )
 {
     std::vector<vehicle *> result;
-    for( wrapped_vehicle &veh : wr.current_map().get_vehicles() ) {
-        if( pred( *veh.v ) ) {
-            result.push_back( veh.v );
+    const map &here = wr.current_map();
+    const int minz = here.supports_zlevels() ? here.min_z() : here.abs_sub.z();
+    const int maxz = here.supports_zlevels() ? here.max_z() : here.abs_sub.z();
+    for( int zlev = minz; zlev <= maxz; ++zlev ) {
+        const level_cache *const lc = here.get_cache_lazy( zlev );
+        if( lc == nullptr || lc->vehicle_list.empty() ) {
+            continue;
+        }
+        for( vehicle *const veh : lc->vehicle_list ) {
+            if( veh != nullptr && pred( *veh ) ) {
+                result.push_back( veh );
+            }
         }
     }
     return result;

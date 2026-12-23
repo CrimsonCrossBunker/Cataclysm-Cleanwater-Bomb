@@ -208,7 +208,8 @@ void ccb::domains::maps::vehmove( map &map_self )
         ccb::domains::maps::move_vehicles( map_self, nullptr );
     } );
     const double idle_ms = timed_vehmove_ms( slow_ms, [&]() {
-        ccb::domains::maps::idle_vehicles( map_self, nullptr, nullptr );
+        ccb::domains::maps::idle_vehicles( map_self, nullptr, nullptr,
+                                           /*scan_sleeping_wakes=*/false );
     } );
     std::unordered_set<vehicle *> resolved;
     ccb::sim::WorldRuntime *const rt = map_self.world();
@@ -296,7 +297,8 @@ void ccb::domains::maps::vehmove( map &map_self,
     advanced.clear();
     for( map &view : views ) {
         const swap_map context( view );
-        ccb::domains::maps::idle_vehicles( view, &advanced, &regions );
+        ccb::domains::maps::idle_vehicles( view, &advanced, &regions,
+                                           /*scan_sleeping_wakes=*/false );
     }
     std::unordered_set<vehicle *> resolved;
     if( rt != nullptr && rt->power_networks() != nullptr ) {

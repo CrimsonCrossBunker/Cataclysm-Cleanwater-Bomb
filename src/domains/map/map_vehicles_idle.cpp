@@ -68,7 +68,8 @@ void ccb::domains::maps::clean_vehicle_parts( map &map_self,
 }
 
 void ccb::domains::maps::idle_vehicles( map &map_self, std::unordered_set<int64_t> *advanced,
-                                        const map_simulation_regions *regions )
+                                        const map_simulation_regions *regions,
+                                        const bool scan_sleeping_wakes )
 {
     const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
     const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
@@ -79,16 +80,18 @@ void ccb::domains::maps::idle_vehicles( map &map_self, std::unordered_set<int64_
         if( !cache ) {
             continue;
         }
-        std::vector<vehicle *> wake_candidates;
-        for( vehicle *veh : cache->vehicle_list ) {
-            if( veh != nullptr &&
-                ( veh->sim_sleeping || cache->active_vehicle_list.count( veh ) == 0 ) &&
-                ccb::domains::vehicles::sleep::should_wake_for_state( *veh ) ) {
-                wake_candidates.push_back( veh );
+        if( scan_sleeping_wakes ) {
+            std::vector<vehicle *> wake_candidates;
+            for( vehicle *veh : cache->vehicle_list ) {
+                if( veh != nullptr &&
+                    ( veh->sim_sleeping || cache->active_vehicle_list.count( veh ) == 0 ) &&
+                    ccb::domains::vehicles::sleep::should_wake_for_state( *veh ) ) {
+                    wake_candidates.push_back( veh );
+                }
             }
-        }
-        for( vehicle *veh : wake_candidates ) {
-            ccb::domains::vehicles::sleep::wake_vehicle( map_self, *veh );
+            for( vehicle *veh : wake_candidates ) {
+                ccb::domains::vehicles::sleep::wake_vehicle( map_self, *veh );
+            }
         }
         for( vehicle *veh : cache->active_vehicle_list ) {
             if( regions && !regions->owns( map_self, veh->sm_pos ) ) {

@@ -9,6 +9,7 @@
 
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
+#include "domains/map/level_cache.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/point.h"
@@ -123,12 +124,15 @@ struct weather_room_heat_ops {
         weather_manager &weather, map &here, const tripoint_bub_ms &center,
         const weather_manager::room_heat_layer &previous ) {
         std::unordered_map<tripoint_bub_ms, double> appliance_heat;
-        constexpr point extent( room_heat_radius, room_heat_radius );
-        for( const wrapped_vehicle &wrapped : here.get_vehicles( center - extent, center + extent ) ) {
-            if( !wrapped.v->is_appliance() ) {
+        const level_cache *const lc = here.get_cache_lazy( center.z() );
+        if( lc == nullptr || lc->vehicle_list.empty() ) {
+            return appliance_heat;
+        }
+        for( vehicle *const veh : lc->vehicle_list ) {
+            if( veh == nullptr || !veh->is_appliance() ) {
                 continue;
             }
-            for( const vpart_reference &part : wrapped.v->get_all_parts() ) {
+            for( const vpart_reference &part : veh->get_all_parts() ) {
                 if( !is_room_heat_source( part ) ) {
                     continue;
                 }

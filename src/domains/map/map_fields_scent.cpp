@@ -570,19 +570,21 @@ void ccb::domains::maps::scent_blockers( map &map_self,  std::array<std::array<b
 
     const inclusive_rectangle<point_bub_ms> local_bounds( min, max );
 
-    // Now vehicles
-
-    VehicleList vehs = map_self.get_vehicles();
-    for( wrapped_vehicle &wrapped_veh : vehs ) {
-        vehicle &veh = *( wrapped_veh.v );
-        for( const vpart_reference &vp : veh.get_all_parts_with_fakes() ) {
-            if( !vp.has_feature( VPFLAG_OBSTACLE ) &&
-                ( !vp.has_feature( VPFLAG_OPENABLE ) || !vp.part().open ) ) {
+    // Now vehicles (scan only current Z level via level_cache without building VehicleList)
+    if( const level_cache *const lc = map_self.get_cache_lazy( map_self.abs_sub.z() ) ) {
+        for( vehicle *const veh_ptr : lc->vehicle_list ) {
+            if( veh_ptr == nullptr ) {
                 continue;
             }
-            const tripoint_bub_ms part_pos = vp.pos_bub( map_self );
-            if( local_bounds.contains( part_pos.xy() ) ) {
-                reduces_scent[part_pos.x()][part_pos.y()] = true;
+            for( const vpart_reference &vp : veh_ptr->get_all_parts_with_fakes() ) {
+                if( !vp.has_feature( VPFLAG_OBSTACLE ) &&
+                    ( !vp.has_feature( VPFLAG_OPENABLE ) || !vp.part().open ) ) {
+                    continue;
+                }
+                const tripoint_bub_ms part_pos = vp.pos_bub( map_self );
+                if( local_bounds.contains( part_pos.xy() ) ) {
+                    reduces_scent[part_pos.x()][part_pos.y()] = true;
+                }
             }
         }
     }
