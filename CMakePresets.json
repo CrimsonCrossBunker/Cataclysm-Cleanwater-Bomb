@@ -245,7 +245,7 @@
         "TESTS": "OFF",
         "USE_PREFIX_DATA_DIR": "OFF",
         "CATA_DEBUG_SYMBOLS": "OFF",
-        "CATA_PCH": "OFF",
+        "CATA_PCH": "ON",
         "CATA_FAST_LINKER": "ON",
         "CATA_BUILD_CHKJSON": "OFF",
         "CATA_BUILD_COOP_RUNTIME": "OFF",
