@@ -3,6 +3,15 @@
 namespace ccb::internal::combat_split
 {
 
+void target_ui::set_initial_source( map &here )
+{
+    const tripoint_bub_ms actor = you->pos_bub( here );
+    src = origin ? here.get_bub( *origin ) : ccb::domains::maps::observer_position( here, *you );
+    if( src != actor ) {
+        set_view_offset( src - actor );
+    }
+}
+
 bool target_ui::prepare_run_initial_aim( std::string &action, bool &attack_was_confirmed )
 {
     map &here = get_map();
@@ -21,10 +30,7 @@ bool target_ui::prepare_run_initial_aim( std::string &action, bool &attack_was_c
         resume_critter = activity->aiming_at_critter;
     }
 
-    src = ccb::domains::maps::observer_position( here, *you );
-    if( src != you->pos_bub( here ) ) {
-        set_view_offset( src - you->pos_bub( here ) );
-    }
+    set_initial_source( here );
     if( mode == TargetMode::Fire ) {
         last_aim_pos = you->mind().last_target_pos ? here.get_bub( *you->mind().last_target_pos ) : src;
     }
@@ -349,7 +355,8 @@ void target_ui::init_window_and_input()
         ctxt.register_action( "LEVEL_DOWN" );
     }
     if( mode == TargetMode::Fire || mode == TargetMode::TurretManual || ( mode == TargetMode::Reach &&
-            ( relevant && relevant->is_gun() ) && ccb::domains::character::get_aim_types( *(you),  *relevant ).size() > 1 ) ) {
+            ( relevant && relevant->is_gun() ) &&
+            ccb::domains::character::get_aim_types( *( you ),  *relevant ).size() > 1 ) ) {
         if( !sweeping ) {
             ctxt.register_action( "SWITCH_MODE" );
         }
@@ -361,7 +368,7 @@ void target_ui::init_window_and_input()
         ctxt.register_action( "AIM" );
         ctxt.register_action( "STOPAIM" );
 
-        aim_types = ccb::domains::character::get_aim_types( *(you),  *relevant );
+        aim_types = ccb::domains::character::get_aim_types( *( you ),  *relevant );
         for( aim_type &type : aim_types ) {
             if( type.has_threshold ) {
                 ctxt.register_action( type.action );
@@ -458,17 +465,20 @@ void target_ui::update_ammo_range_from_gun_mode()
             range = turret->range();
         }
     } else {
-        if( ccb::domains::items::gun_current_mode( *(relevant) ).melee() ) {
-            range = ccb::domains::items::current_reach_range( *(relevant),  *you ).first;
+        if( ccb::domains::items::gun_current_mode( *( relevant ) ).melee() ) {
+            range = ccb::domains::items::current_reach_range( *( relevant ),  *you ).first;
         } else {
             ammo = activity->reload_loc ? activity->reload_loc.get_item()->type :
-                   ccb::domains::items::ammo_data( *(ccb::domains::items::gun_current_mode( *(relevant) ).target) );
+                   ccb::domains::items::ammo_data( *( ccb::domains::items::gun_current_mode( *
+                                                   ( relevant ) ).target ) );
             if( activity->reload_loc ) {
                 item temp_weapon = *relevant;
                 temp_weapon.ammo_set( ammo->get_id() );
-                range = ccb::domains::items::gun_range( *(ccb::domains::items::gun_current_mode( temp_weapon ).target),  you );
+                range = ccb::domains::items::gun_range( *( ccb::domains::items::gun_current_mode(
+                        temp_weapon ).target ),  you );
             } else {
-                range = ccb::domains::items::gun_range( *(ccb::domains::items::gun_current_mode( *(relevant) ).target),  you );
+                range = ccb::domains::items::gun_range( *( ccb::domains::items::gun_current_mode( *
+                                                        ( relevant ) ).target ),  you );
             }
         }
     }
@@ -478,7 +488,8 @@ bool target_ui::action_switch_mode()
 {
     const std::pair < int, int > aim_modes_range = std::make_pair( 0, 100 );
     const std::pair < int, int > firing_modes_range = std::make_pair( 100, 200 );
-    const std::map < gun_mode_id, gun_mode > gun_modes = ccb::domains::items::gun_all_modes( *(relevant) );
+    const std::map < gun_mode_id, gun_mode > gun_modes = ccb::domains::items::gun_all_modes( *
+            ( relevant ) );
 
     std::vector<ccb::sim::prompts::PromptMenuOption> menu_options;
     menu_options.reserve( aim_types.size() + gun_modes.size() + 2 );
@@ -499,7 +510,7 @@ bool target_ui::action_switch_mode()
         menu_options.emplace_back( -1, "", "  " + std::string( _( "Firing mode" ) ), false, 0 );
         menu_options.back().is_header = true;
         for( auto it = gun_modes.begin(); it != gun_modes.end(); ++it ) {
-            const bool active_gun_mode = ccb::domains::items::gun_get_mode_id( *(relevant) ) == it->first;
+            const bool active_gun_mode = ccb::domains::items::gun_get_mode_id( *( relevant ) ) == it->first;
             const gun_mode &firing_mode = it->second;
             std::string text = firing_mode.target == relevant ? firing_mode.tname() : firing_mode->tname();
             if( firing_mode.rpm > 0 || firing_mode.target != relevant ) {
@@ -521,14 +532,15 @@ bool target_ui::action_switch_mode()
     bool refresh = false;
     if( selected_ret >= firing_modes_range.first && selected_ret < firing_modes_range.second ) {
         // gun mode select
-        const std::map < gun_mode_id, gun_mode > all_gun_modes = ccb::domains::items::gun_all_modes( *(relevant) );
+        const std::map < gun_mode_id, gun_mode > all_gun_modes = ccb::domains::items::gun_all_modes( *
+                ( relevant ) );
         int skip = selected_ret - firing_modes_range.first;
         for( const std::pair < const gun_mode_id, gun_mode > &it : all_gun_modes ) {
             if( skip-- == 0 ) {
-                if( ccb::domains::items::gun_current_mode( *(relevant) ).melee() ) {
+                if( ccb::domains::items::gun_current_mode( *( relevant ) ).melee() ) {
                     refresh = true;
                 }
-                ccb::domains::items::gun_set_mode( *(relevant),  it.first );
+                ccb::domains::items::gun_set_mode( *( relevant ),  it.first );
                 break;
             }
         }
@@ -549,18 +561,21 @@ bool target_ui::action_switch_mode()
             range = turret->range();
         }
     } else {
-        if( ccb::domains::items::gun_current_mode( *(relevant) ).melee() ) {
+        if( ccb::domains::items::gun_current_mode( *( relevant ) ).melee() ) {
             refresh = true;
-            range = ccb::domains::items::current_reach_range( *(relevant),  *you ).first;
+            range = ccb::domains::items::current_reach_range( *( relevant ),  *you ).first;
         } else {
             ammo = activity->reload_loc ? activity->reload_loc.get_item()->type :
-                   ccb::domains::items::ammo_data( *(ccb::domains::items::gun_current_mode( *(relevant) ).target) );
+                   ccb::domains::items::ammo_data( *( ccb::domains::items::gun_current_mode( *
+                                                   ( relevant ) ).target ) );
             if( activity->reload_loc ) {
                 item temp_weapon = *relevant;
                 temp_weapon.ammo_set( ammo->get_id() );
-                range = ccb::domains::items::gun_range( *(ccb::domains::items::gun_current_mode( temp_weapon ).target),  you );
+                range = ccb::domains::items::gun_range( *( ccb::domains::items::gun_current_mode(
+                        temp_weapon ).target ),  you );
             } else {
-                range = ccb::domains::items::gun_range( *(ccb::domains::items::gun_current_mode( *(relevant) ).target),  you );
+                range = ccb::domains::items::gun_range( *( ccb::domains::items::gun_current_mode( *
+                                                        ( relevant ) ).target ),  you );
             }
         }
     }

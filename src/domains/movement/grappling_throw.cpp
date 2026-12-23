@@ -92,7 +92,7 @@ std::optional<grab_selection> query_throw( Character &who, map &here )
     grab_selection choice;
     capture_target( choice, *victim );
     const character_action_guard lifetime( who );
-    const auto trajectory = target_handler::mode_select_only( who, plan.range );
+    const auto trajectory = target_handler::mode_select_only( who, plan.range, choice.position );
     if( !lifetime || trajectory.empty() ) {
         return std::nullopt;
     }

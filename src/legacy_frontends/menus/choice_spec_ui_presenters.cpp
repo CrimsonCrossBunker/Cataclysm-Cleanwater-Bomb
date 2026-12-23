@@ -127,6 +127,7 @@ void configure_target_ui_for_mode( target_ui &ui, const protocol::ChoiceSpec &sp
 {
     const std::string &id = spec.choice_id;
     ui.you = ( ctx != nullptr && ctx->you != nullptr ) ? ctx->you : &you;
+    ui.origin = ctx != nullptr ? ctx->origin : std::nullopt;
     const int parsed_range = parse_option_int_hint( spec, "range", MAX_VIEW_DISTANCE );
     ui.range = ( parsed_range <= 0 && id != "ranged::mode_spell" )
                ? MAX_VIEW_DISTANCE : std::max( 0, parsed_range );

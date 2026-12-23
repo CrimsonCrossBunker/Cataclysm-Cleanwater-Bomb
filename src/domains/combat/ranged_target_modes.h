@@ -35,6 +35,7 @@ struct ActiveTargetUiContext {
     const std::vector<vehicle_part *> *vturrets = nullptr;
     spell *casting = nullptr;
     int range = 0;
+    std::optional<tripoint_abs_ms> origin;
     int sling_moves = 0;
     bool blind_throw = false;
     bool no_fail = false;
