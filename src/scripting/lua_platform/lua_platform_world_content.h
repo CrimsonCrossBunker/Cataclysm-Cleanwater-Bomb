@@ -61,6 +61,7 @@ class world_content_transaction
 
     private:
         struct impl;
+        void rollback_overmap_definitions();
         std::unique_ptr<impl> pimpl_;
 };
 

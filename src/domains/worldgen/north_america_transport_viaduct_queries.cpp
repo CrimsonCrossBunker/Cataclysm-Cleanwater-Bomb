@@ -15,6 +15,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/north_america_ecology.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/omdata.h"
 #include "sim/world/world_runtime.h"
 

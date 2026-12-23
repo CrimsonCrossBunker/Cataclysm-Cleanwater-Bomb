@@ -304,6 +304,8 @@ bool execute_zzip_batch_atomic( const queued_task &work,
     return true;
 }
 
+namespace
+{
 static constexpr std::array<std::string_view, 3> kStackTierSuffixes = {
     ".cold.zzip", ".warm.zzip", ".hot.zzip"
 };
@@ -386,6 +388,7 @@ bool commit_staged_zzip_stack( const std::filesystem::path &stage_dir,
     cleanup_stack_stage( stage_dir );
     return true;
 }
+} // namespace
 
 bool execute_zzip_stack_batch( const queued_task &work,
                                zzip_rw_context &rw_ctx,

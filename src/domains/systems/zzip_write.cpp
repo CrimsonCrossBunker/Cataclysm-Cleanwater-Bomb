@@ -352,7 +352,7 @@ bool zzip::rewrite_footer( bool shrink_to_fit )
         size_t zzip_remaining = zzip_len - scan_offset;
 
         // For each entry we expect at least a filename and checksum header.
-        void *file_ptr = nullptr;
+        const void *file_ptr = nullptr;
         std::tie( file_ptr, zzip_remaining ) = read_and_skip_entry_metadata(
                 file_base_plus( scan_offset ),
                 zzip_remaining,

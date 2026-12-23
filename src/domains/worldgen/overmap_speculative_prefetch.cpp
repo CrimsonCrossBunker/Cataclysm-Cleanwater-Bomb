@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "domains/camp/basecamp.h"
+#include "domains/character/character.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map.h"
 #include "domains/map/point.h"

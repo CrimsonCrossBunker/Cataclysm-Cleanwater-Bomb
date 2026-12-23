@@ -225,8 +225,8 @@ void overmap::unserialize_view( std::istream &fin )
 {
     const restore_on_out_of_scope<int> restore_version( savegame_loading_version );
     savegame_detail::chkversion( fin );
-    std::string s( std::istreambuf_iterator<char>( fin ),
-                   std::istreambuf_iterator<char>() );
+    std::string s{ std::istreambuf_iterator<char>( fin ),
+                   std::istreambuf_iterator<char>() };
     JsonValue jsin = json_loader::from_string( std::move( s ) );
     unserialize_view( jsin.get_object() );
 }

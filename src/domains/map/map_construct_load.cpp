@@ -599,8 +599,6 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
 
     const tripoint_abs_sm grid_abs_sub = abs_sub + rebase_rel( grid );
     const tripoint_abs_omt grid_abs_omt = project_to<coords::omt>( grid_abs_sub );
-    // Get the base submap "grid" is an offset from.
-    const tripoint_abs_sm grid_sm_base = project_to<coords::sm>( grid_abs_omt );
     const int start_z = grid_view_.zlevels() ? min_z() : abs_sub.z();
     const int stop_z = grid_view_.zlevels() ? max_z() : abs_sub.z();
 

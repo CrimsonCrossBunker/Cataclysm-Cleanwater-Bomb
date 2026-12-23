@@ -408,9 +408,9 @@ class JsonOut
                 }
             } else {
                 for( const auto &it : map ) {
-                    write_as_string( it->first );
+                    write_as_string( it.first );
                     write_member_separator();
-                    write( it->second );
+                    write( it.second );
                 }
             }
             end_object();

@@ -424,11 +424,13 @@ std::optional<double> mapped_crossing_height( const ccb::sim::WorldRuntime *cons
     }
     if( cache_owner != nullptr ) {
         ccb::sim::OpaqueLock lock( cache_owner->mutex );
-        for( const int key : seen ) {
-            cache_owner->crossing_heights.insert( 2048, origin + point( key % side, key / side ), deck );
+        for( const int idx : seen ) {
+            const tripoint entry_key( ( origin + point( idx % side, idx / side ) ).raw(), key.z );
+            cache_owner->crossing_heights.insert( 2048, entry_key, deck );
         }
-        for( const int key : banks ) {
-            cache_owner->crossing_heights.insert( 2048, origin + point( key % side, key / side ), deck );
+        for( const int idx : banks ) {
+            const tripoint entry_key( ( origin + point( idx % side, idx / side ) ).raw(), key.z );
+            cache_owner->crossing_heights.insert( 2048, entry_key, deck );
         }
     }
     return deck;

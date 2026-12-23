@@ -125,7 +125,7 @@ void notify_character_ready( Character &actor, bool new_character )
         if( owner->world_is_ready ) {
             dispatch_character_lifecycle( *owner, "character_ready", actor, new_character );
             if( !lifetime ) {
-                owner->char_recurring_schedule_cache.erase( &character );
+                owner->char_recurring_schedule_cache.erase( &actor );
                 return;
             }
         } else {

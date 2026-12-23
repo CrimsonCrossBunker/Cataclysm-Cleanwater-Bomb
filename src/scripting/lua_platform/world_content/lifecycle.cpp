@@ -250,10 +250,9 @@ bool world_content_transaction::validate_finalized( std::string &error ) const
     return true;
 }
 
-namespace
+void world_content_transaction::rollback_overmap_definitions()
 {
-void rollback_overmap_definitions( world_content_transaction::impl &state )
-{
+    world_content_transaction::impl &state = *pimpl_;
     const bool rebuilt_specials = !state.overmap_special_undo.empty();
     for( auto it = state.overmap_special_undo.rbegin();
          it != state.overmap_special_undo.rend(); ++it ) {
@@ -289,7 +288,6 @@ void rollback_overmap_definitions( world_content_transaction::impl &state )
         }
     }
 }
-} // namespace
 
 void world_content_transaction::rollback()
 {
@@ -328,7 +326,7 @@ void world_content_transaction::rollback()
     if( rebuild_vehicles && DynamicDataLoader::get_instance().is_data_finalized() ) {
         vehicles::finalize_prototypes();
     }
-    rollback_overmap_definitions( *pimpl_ );
+    rollback_overmap_definitions();
     for( const auto &[id, entry] : pimpl_->nested_mapgen_undo ) {
         const auto found = nested_mapgens.find( id );
         if( found != nested_mapgens.end() ) {

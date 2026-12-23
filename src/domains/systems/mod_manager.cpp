@@ -172,7 +172,9 @@ void collect_mod_dirs( const cata_path &dir, const int depth,
         return;
     }
     std::vector<cata_path> subdirs = get_directories( dir, false );
-    std::sort( subdirs.begin(), subdirs.end() );
+    std::sort( subdirs.begin(), subdirs.end(), []( const cata_path & a, const cata_path & b ) {
+        return a.get_unrelative_path() < b.get_unrelative_path();
+    } );
     for( const cata_path &sub : subdirs ) {
         if( !should_skip_mod_subdir( sub.get_unrelative_path() ) ) {
             collect_mod_dirs( sub, depth + 1, json_modinfos, lua_mod_dirs );
