@@ -391,6 +391,7 @@
     <ClInclude Include="..\src\legacy_frontends\menus\ui_profile.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\ui_style_picker.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\uilist.h" />
+    <ClInclude Include="..\src\legacy_frontends\menus\uilist_layout.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\veh_appliance_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\veh_interact.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\veh_interact_internal.h" />
@@ -1102,6 +1103,8 @@
     <ClCompile Include="..\src\legacy_frontends\menus\ui_profile.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\ui_style_picker.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\uilist.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\uilist_draw.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\uilist_entries.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\uilist_layout.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\veh_appliance_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\veh_interact_display.cpp" />
