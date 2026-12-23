@@ -176,24 +176,55 @@ def run_scene_b_idle(
 
 
 def _clear_drive_corridor(
-    client: Any, pos: dict[str, int], dx_ahead: int = 44
+    client: Any,
+    pos: dict[str, int],
+    dx_ahead: int = 44,
+    *,
+    clear_spawn: bool = False,
 ) -> None:
+    dx_min = -6 if clear_spawn else 6
     lua = f"""
 local ccb = require("ccb")
 local s = ccb.services
 local m = s.map
 local pav = s.types.id("terrain", "t_pavement")
+local px, py, pz = {pos['x']}, {pos['y']}, {pos['z']}
 for dx = -6, {dx_ahead} do
     for dy = -3, 3 do
-        local x = {pos['x']} + dx
-        local y = {pos['y']} + dy
-        local p = s.coords.tripoint_abs_ms(x, y, {pos['z']})
+        local x = px + dx
+        local y = py + dy
+        local p = s.coords.tripoint_abs_ms(x, y, pz)
         local tk = m.tile(p)
         if tk.ok and tk.value then
             local sn = m.snapshot(tk.value)
             if sn.ok and sn.value then
                 local ch = {{ terrain = pav, furniture_clear = true }}
                 m.edit(tk.value, sn.value.revision, ch)
+            end
+        end
+    end
+end
+local loaded = s.vehicles.loaded({{
+    center = s.coords.tripoint_abs_ms(px, py, pz),
+    radius = {dx_ahead},
+}})
+if loaded.ok and loaded.value then
+    local items = loaded.value.items or loaded.value
+    for _, item in ipairs(items) do
+        local h = item.handle
+        if h then
+            local ctrl = s.vehicles.is_player_controlling(h)
+            if not (ctrl.ok and ctrl.value == true) then
+                local vp = (item.vehicle and item.vehicle.position)
+                    or item.position
+                if vp then
+                    local dx = vp.x - px
+                    local dy = vp.y - py
+                    if dx >= {dx_min} and dx <= {dx_ahead}
+                        and dy >= -6 and dy <= 6 then
+                        s.vehicles.destroy(h)
+                    end
+                end
             end
         end
     end
@@ -267,7 +298,9 @@ def run_scene_c_real_drive(
         start_pos = bc.client.call_tool(
             "ccb_snapshot", {"radius": 1}
         )["player"]["pos_abs"]
-        _clear_drive_corridor(bc.client, start_pos, dx_ahead=64)
+        _clear_drive_corridor(
+            bc.client, start_pos, dx_ahead=64, clear_spawn=True
+        )
 
         # Spawn intact fully-fueled subtile humvee facing east (rot=0).
         setup_lua = f"""
