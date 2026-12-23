@@ -50,6 +50,7 @@ struct NpcSnapshotEntry {
     // Per-turn perception memos; invalidated via invalidate_character() or pos/map change.
     std::optional<float> base_vision_threshold;
     std::optional<bool> has_true_seeing;
+    std::optional<bool> cached_is_invisible;
     std::optional<bool> sees_player;
     tripoint_bub_ms sees_player_from;
     tripoint_bub_ms sees_player_pos;
@@ -59,6 +60,7 @@ struct NpcSnapshotEntry {
     void clear_perception_memos() noexcept {
         base_vision_threshold.reset();
         has_true_seeing.reset();
+        cached_is_invisible.reset();
         sees_player.reset();
     }
 };

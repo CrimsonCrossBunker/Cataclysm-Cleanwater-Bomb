@@ -276,7 +276,7 @@ static bool target_character_is_visible(
             slot = &pc->player_is_invisible;
         } else if( ccb::domains::npcs::NpcSnapshotEntry *const entry =
                        pc->find_npc( c->as_npc() ) ) {
-            slot = &entry->is_invisible;
+            slot = &entry->cached_is_invisible;
         }
         if( slot != nullptr ) {
             if( !slot->has_value() ) {
