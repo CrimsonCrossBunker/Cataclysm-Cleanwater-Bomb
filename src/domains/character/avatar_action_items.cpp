@@ -1,3 +1,4 @@
+#include "domains/character/avatar_action_item_choices.h"
 #include "domains/movement/grappling.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/character.h"
@@ -80,6 +81,9 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
+
+using ccb::domains::character::action_has_pending_choice;
+using ccb::domains::character::select_throw_item_choice;
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );

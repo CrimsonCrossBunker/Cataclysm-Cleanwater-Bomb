@@ -235,6 +235,7 @@
     <ClInclude Include="..\src\domains\character\addiction.h" />
     <ClInclude Include="..\src\domains\character\anatomy.h" />
     <ClInclude Include="..\src\domains\character\avatar_action.h" />
+    <ClInclude Include="..\src\domains\character\avatar_action_item_choices.h" />
     <ClInclude Include="..\src\domains\character\bionic_activation.h" />
     <ClInclude Include="..\src\domains\character\bionic_water_activity.h" />
     <ClInclude Include="..\src\domains\character\bionic_world_effects.h" />

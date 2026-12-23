@@ -1,3 +1,4 @@
+#include "domains/character/avatar_action_item_choices.h"
 #include "domains/movement/grappling.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/character.h"
@@ -81,6 +82,9 @@
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
 
+using ccb::domains::character::action_has_pending_choice;
+using ccb::domains::character::select_throw_item_choice;
+
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
 static const trait_id trait_SHELL2( "SHELL2" );
@@ -144,13 +148,42 @@ void plthrow_client_mode( Character &you, map &here, item_location &loc, bool in
     mp_hooks->client_request_throw( *rt, cmd );
 }
 
-bool action_has_pending_choice( const ccb::sim::WorldRuntime *const rt ) noexcept
+
+
+void finish_plthrow_consume_and_throw( Character &you, item_location &loc, item_location &weapon,
+                                       item *orig, item &thrown, bool in_mech, bool keep_wielded,
+                                       const tripoint_bub_ms &dest,
+                                       const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
+{
+    if( keep_wielded ) {
+        you.mod_moves( -loc.obtain_cost( you ) );
+        if( orig->count_by_charges() && orig->charges > 1 ) {
+            ccb::domains::items::mod_charges( *( orig ), -1 );
+            thrown.charges = 1;
+        } else {
+            loc.remove_item();
+        }
+    } else if( weapon->count_by_charges() && weapon->charges > 1 ) {
+        ccb::domains::items::mod_charges( *( weapon ), -1 );
+        thrown.charges = 1;
+    } else if( in_mech ) {
+        loc.remove_item();
+    } else {
+        you.remove_weapon();
+    }
+    you.throw_item( dest, thrown, blind_throw_from_pos );
+}
+
+} // namespace
+
+bool ccb::domains::character::action_has_pending_choice( const ccb::sim::WorldRuntime *const rt )
+noexcept
 {
     const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( rt );
     return cs != nullptr && cs->has_pending_choice();
 }
 
-item_location select_throw_item_choice( Character &you, map &here )
+item_location ccb::domains::character::select_throw_item_choice( Character &you, map &here )
 {
     std::vector<item_location> candidates;
     const auto add_candidate = [&]( const item_location & cand ) {
@@ -201,31 +234,6 @@ item_location select_throw_item_choice( Character &you, map &here )
     return candidates[*ans->selected_index];
 }
 
-void finish_plthrow_consume_and_throw( Character &you, item_location &loc, item_location &weapon,
-                                       item *orig, item &thrown, bool in_mech, bool keep_wielded,
-                                       const tripoint_bub_ms &dest,
-                                       const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
-{
-    if( keep_wielded ) {
-        you.mod_moves( -loc.obtain_cost( you ) );
-        if( orig->count_by_charges() && orig->charges > 1 ) {
-            ccb::domains::items::mod_charges( *( orig ), -1 );
-            thrown.charges = 1;
-        } else {
-            loc.remove_item();
-        }
-    } else if( weapon->count_by_charges() && weapon->charges > 1 ) {
-        ccb::domains::items::mod_charges( *( weapon ), -1 );
-        thrown.charges = 1;
-    } else if( in_mech ) {
-        loc.remove_item();
-    } else {
-        you.remove_weapon();
-    }
-    you.throw_item( dest, thrown, blind_throw_from_pos );
-}
-
-} // namespace
 
 static bool validate_plthrow_preconditions( Character &you, bool &in_mech )
 {
