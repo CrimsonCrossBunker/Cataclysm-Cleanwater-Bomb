@@ -143,10 +143,11 @@ std::shared_ptr<const std::vector<unsigned char>> grounded_controlled_highway_ch
 {
     constexpr int side = 64;
     using chunk_owner = std::shared_ptr<const std::vector<unsigned char>>;
+    const tripoint key( bucket, elevation_active( world ) ? 1 : 0 );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     if( cache_owner != nullptr ) {
         if( chunk_owner hit = cache_owner->get_locked(
-                                  cache_owner->grounded_controlled_highway, bucket, chunk_owner{} ) ) {
+                                  cache_owner->grounded_controlled_highway, key, chunk_owner{} ) ) {
             return hit;
         }
     }
@@ -162,7 +163,7 @@ std::shared_ptr<const std::vector<unsigned char>> grounded_controlled_highway_ch
         }, 4 );
     }
     if( cache_owner != nullptr ) {
-        cache_owner->insert_locked( cache_owner->grounded_controlled_highway, 512, bucket, result );
+        cache_owner->insert_locked( cache_owner->grounded_controlled_highway, 512, key, result );
     }
     return result;
 }

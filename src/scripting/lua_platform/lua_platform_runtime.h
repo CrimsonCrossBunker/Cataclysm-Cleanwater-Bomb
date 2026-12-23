@@ -607,6 +607,9 @@ void process_character_turn_tasks( Character &actor );
 /** Clear all pending Lua character and avatar turn tasks. */
 void clear_character_turn_tasks( Character &actor );
 
+/** Drop any cached recurring-handler schedule state for a dead/unloaded character. */
+void runtime_forget_character_recurring_cache( const Character &character );
+
 /** Notify active Lua runtimes that a character finished creation or load. */
 void notify_character_ready( Character &actor, bool new_character );
 

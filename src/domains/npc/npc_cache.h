@@ -141,9 +141,15 @@ struct npc_danger_eval_cache {
     bool sees_player = false;
     std::uint64_t npc_roster_hash = 0;
     std::uint64_t faction_relations_hash = 0;
+    std::uint64_t friendliness_revision = 0;
+    std::uint64_t faction_revision = 0;
     std::uint64_t monster_revision = 0;
     std::uint64_t skew_mutation_count = 0;
     std::uint64_t lightmap_revision = 0;
+    bool who_has_true_seeing = false;
+    bool who_is_invisible = false;
+    bool player_is_invisible = false;
+    bool leader_is_invisible = false;
 
     void reset() noexcept {
         *this = npc_danger_eval_cache{};

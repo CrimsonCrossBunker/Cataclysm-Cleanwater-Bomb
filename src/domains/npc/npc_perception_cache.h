@@ -43,6 +43,7 @@ struct NpcSnapshotEntry {
     bool is_enemy = false;
     bool guaranteed_hostile = false;
     bool has_companion_mission = false;
+    bool is_invisible = false;
     int faction_api_version = 0;
     std::optional<character_id> rescue_patient;
 

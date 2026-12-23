@@ -146,6 +146,18 @@ class creature_tracker
         std::uint64_t monster_revision() const noexcept {
             return monster_revision_;
         }
+        std::uint64_t friendliness_revision() const noexcept {
+            return friendliness_revision_;
+        }
+        std::uint64_t faction_revision() const noexcept {
+            return faction_revision_;
+        }
+        void notify_monster_died() noexcept {
+            ++monster_revision_;
+        }
+        void notify_npc_died() noexcept {
+            ++npc_revision_;
+        }
         size_t num_creatures() const noexcept {
             return monsters_list.size() + active_npc.size() + 1;
         }

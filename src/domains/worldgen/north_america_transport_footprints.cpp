@@ -617,7 +617,8 @@ bool building_blocked_road_at( const ccb::sim::WorldRuntime *const world, point_
 {
     constexpr int side = 64;
     const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), side ) * side;
-    const int flags = ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 );
+    const int flags = ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 ) |
+                      ( elevation_active( world ) ? 4 : 0 );
     const tripoint key( bucket, flags );
     transport_detail::TransportWorldCache *const cache_owner =
         transport_detail::get_transport_cache( world );

@@ -232,6 +232,10 @@ void overflow_mandatory_specials_to_neighbor( const overmap &om,
     if( !any_below_minimum ) {
         return;
     }
+    if( om.speculative_ctx() != nullptr ) {
+        om.speculative_ctx()->aborted = true;
+        return;
+    }
 
     int previous_distance = 0;
     std::vector<point_abs_om> nearest_candidates;

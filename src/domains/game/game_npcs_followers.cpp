@@ -268,7 +268,7 @@ void remove_npc( ccb::sim::WorldRuntime &wr, character_id const &id )
     } );
     if( it != active_npc.end() ) {
         ccb::domains::character::get_mon_visible( sw.u ).remove_npc( it->get() );
-        retire_npc_lifetime( **it );
+        ccb::sim::scripting::domain_script_port( &wr ).retire_npc_handle_identity( **it );
         active_npc.erase( it );
         sw.critter_tracker->bump_npc_revision();
     }

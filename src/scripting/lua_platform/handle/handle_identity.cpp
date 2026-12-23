@@ -21,6 +21,7 @@
 #include "domains/vehicles/vehicle.h"
 
 #include "scripting/lua_platform/handle/handle_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
 #include "sim/world/opaque_sync.h"
 
 namespace cata::lua_platform
@@ -440,6 +441,7 @@ void register_npc_handle_identity( npc &value )
 
 void retire_npc_handle_identity( npc &value )
 {
+    runtime_forget_character_recurring_cache( value );
     retire_npc_lifetime( value );
 }
 

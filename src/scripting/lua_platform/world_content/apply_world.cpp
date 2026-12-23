@@ -1,5 +1,7 @@
 #include "scripting/lua_platform/world_content/impl.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/worldgen/omdata_specials.h"
+#include "domains/worldgen/overmap_connection.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -353,6 +355,11 @@ void world_content_transaction::impl::apply_overmap_terrain()
         }
         detail::overmap_terrain_type_registry().restore( native );
     }
+    if( !overmap_terrains.empty() ) {
+        detail::overmap_terrain_type_registry().finalize();
+        overmap_connections::finalize();
+        overmap_specials::finalize_placement_caches();
+    }
 }
 
 void world_content_transaction::impl::populate_fixed_overmap_special_data(
@@ -506,6 +513,7 @@ void world_content_transaction::impl::apply_overmap_special()
         } else {
             populate_mutable_overmap_special_data( id, source, native );
         }
+        native.finalize_placement_cache();
         detail::overmap_special_registry().restore( native );
     }
     for( const auto &[id, flags] : overmap_special_flag_additions ) {
@@ -516,6 +524,7 @@ void world_content_transaction::impl::apply_overmap_special()
         overmap_special native = target.obj();
         overmap_special_undo.emplace_back( target, native );
         native.flags_.insert( flags.begin(), flags.end() );
+        native.finalize_placement_cache();
         detail::overmap_special_registry().restore( native );
     }
 }

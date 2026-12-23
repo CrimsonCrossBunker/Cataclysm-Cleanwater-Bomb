@@ -523,7 +523,12 @@ void runtime_step_incremental_gc()
         if( !owner || !owner->world_is_ready || !owner->lua || owner->callback_depth != 0 ) {
             continue;
         }
-        lua_gc( owner->lua->lua_state(), LUA_GCSTEP, step_kb );
+        lua_State *const lua = owner->lua->lua_state();
+        if( !owner->gc_inc_configured ) {
+            lua_gc( lua, LUA_GCINC, 150, 200, 11 );
+            owner->gc_inc_configured = true;
+        }
+        lua_gc( lua, LUA_GCSTEP, step_kb );
     }
 }
 

@@ -88,37 +88,6 @@ tile_preparation::input capture_tile_prep_input(
     return values;
 }
 
-template<typename RowSprites, typename DrawFn>
-void draw_visibility_grouped_entries( RowSprites &row_sprites, const unsigned required_layer,
-                                      DrawFn &&draw_fn )
-{
-    bool has_invisible = false;
-    for( auto &entry : row_sprites ) {
-        if( required_layer && !( entry.sparse_layers & required_layer ) ) {
-            continue;
-        }
-        const auto &var = std::get<tile_render_info::sprite>( entry.tile->var );
-        if( var.invisible[0] ) {
-            has_invisible = true;
-            continue;
-        }
-        draw_fn( entry, var );
-    }
-    if( !has_invisible ) {
-        return;
-    }
-    for( auto &entry : row_sprites ) {
-        if( required_layer && !( entry.sparse_layers & required_layer ) ) {
-            continue;
-        }
-        const auto &var = std::get<tile_render_info::sprite>( entry.tile->var );
-        if( !var.invisible[0] ) {
-            continue;
-        }
-        draw_fn( entry, var );
-    }
-}
-
 } // namespace
 
 unsigned cata_tiles::sparse_layer_for( decltype( &cata_tiles::draw_furniture ) f )
@@ -506,10 +475,13 @@ void cata_tiles::draw_single_row_layers( const render_world_snapshot &snap,
         const bool track_bounds = !iso && f != &cata_tiles::draw_zone_mark &&
                                   f != &cata_tiles::draw_zombie_revival_indicators;
         if( f == &cata_tiles::draw_terrain && !iso ) {
-            draw_visibility_grouped_entries( row_sprites, required_layer,
-            [&]( row_sprite_entry & entry, const tile_render_info::sprite & var ) {
-                draw_one_sprite( entry, var, f, track_bounds );
-            } );
+            for( row_sprite_entry &entry : row_sprites ) {
+                if( required_layer && !( entry.sparse_layers & required_layer ) ) {
+                    continue;
+                }
+                draw_one_sprite( entry, std::get<tile_render_info::sprite>( entry.tile->var ),
+                                 f, track_bounds );
+            }
             m_cur_bounds = nullptr;
             m_cur_tint_sprites = nullptr;
             m_cur_tint = nullptr;
@@ -540,17 +512,6 @@ void cata_tiles::draw_single_row_layers( const render_world_snapshot &snap,
         if( f == &cata_tiles::draw_vpart_no_roof || f == &cata_tiles::draw_vpart_roof ||
             f == &cata_tiles::draw_critter_at ) {
             prof_ent.emplace( ccb::frame_profiler::frame_phase::draw_entities );
-        }
-        const bool coalesce_layer = !iso && ( f == &cata_tiles::draw_furniture ||
-                                              f == &cata_tiles::draw_trap ||
-                                              f == &cata_tiles::draw_vpart_no_roof ||
-                                              f == &cata_tiles::draw_vpart_roof );
-        if( coalesce_layer ) {
-            draw_visibility_grouped_entries( row_sprites, required_layer,
-            [&]( row_sprite_entry & entry, const tile_render_info::sprite & var ) {
-                draw_one_sprite( entry, var, f, track_bounds );
-            } );
-            continue;
         }
         for( row_sprite_entry &entry : row_sprites ) {
             if( required_layer && !( entry.sparse_layers & required_layer ) ) {

@@ -316,16 +316,16 @@ struct PrefetchState;
 struct TransportWorldCache {
     ccb::sim::OpaqueMutex mutex;
     lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> highway_footprint;
-    lru_cache<point, std::shared_ptr<const std::vector<unsigned char>>> grounded_controlled_highway;
+    lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> grounded_controlled_highway;
     lru_cache<point, std::shared_ptr<const std::vector<terrain>>> atlas_terrain;
     lru_cache<tripoint, std::shared_ptr<const std::vector<road_cell>>> road_network_chunks;
-    lru_cache<point_abs_omt, std::shared_ptr<const shore_entry>> atlas_shore;
+    lru_cache<tripoint, std::shared_ptr<const shore_entry>> atlas_shore;
     lru_cache<std::uint64_t, mapped_water_component_owner> water_components;
     lru_cache<tripoint, bridge_span_owner> highway_plans;
     lru_cache<tripoint, bridge_span_owner> wide_bridge_spans;
     lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> building_blocked;
     lru_cache<std::string, std::shared_ptr<const crossing_plans>> crosswalk_layouts;
-    lru_cache<point_abs_omt, double> crossing_heights;
+    lru_cache<tripoint, double> crossing_heights;
     std::shared_ptr<PrefetchState> prefetch_state;
 
     template<typename Cache, typename Key, typename Val>

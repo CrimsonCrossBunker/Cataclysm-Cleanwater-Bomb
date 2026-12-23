@@ -358,8 +358,10 @@ mapped_water_component_owner resolve_mapped_water_component(
     const ccb::sim::WorldRuntime *const world, std::size_t seed_seg, bool arterials )
 {
     TransportWorldCache *const cache_owner = get_transport_cache( world );
-    const auto make_key = [arterials]( std::size_t seg_id ) {
-        return ( static_cast<std::uint64_t>( seg_id ) << 1 ) | ( arterials ? 1ULL : 0ULL );
+    const std::uint64_t elev_bit = elevation_active( world ) ? 2ULL : 0ULL;
+    const auto make_key = [arterials, elev_bit]( std::size_t seg_id ) {
+        return ( static_cast<std::uint64_t>( seg_id ) << 2 ) |
+               ( arterials ? 1ULL : 0ULL ) | elev_bit;
     };
     if( cache_owner != nullptr ) {
         if( const mapped_water_component_owner found =

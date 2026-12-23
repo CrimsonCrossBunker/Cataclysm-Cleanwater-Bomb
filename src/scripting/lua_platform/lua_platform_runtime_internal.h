@@ -232,6 +232,7 @@ class runtime : public std::enable_shared_from_this<runtime>
         bool avatar_death_callback = false;
         bool native_enchantment_random = false;
         bool world_is_ready = false;
+        bool gc_inc_configured = false;
         bool presentation_canvas_open = false;
         ccb::sim::WorldRuntime *world_runtime = nullptr;
         std::vector<std::string> mod_dependencies;

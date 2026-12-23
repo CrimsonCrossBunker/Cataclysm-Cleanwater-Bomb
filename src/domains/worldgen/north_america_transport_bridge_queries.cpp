@@ -171,7 +171,8 @@ bridge_span_owner highway_plans_at( const ccb::sim::WorldRuntime *const world, p
             return highway_plans_at( world, bucket, false );
         }
     }
-    const tripoint key( bucket.raw(), city_streets ? 1 : 0 );
+    const tripoint key( bucket.raw(), ( city_streets ? 1 : 0 ) |
+                        ( elevation_active( world ) ? 2 : 0 ) );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     if( cache_owner != nullptr ) {
         if( const auto found = cache_owner->get_locked( cache_owner->highway_plans, key,
@@ -197,7 +198,8 @@ bridge_span_owner wide_bridge_spans_at( const ccb::sim::WorldRuntime *const worl
                                         point_abs_omt tile, bool mapped, bool arterials )
 {
     const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), 64 ) * 64;
-    const tripoint key( bucket, static_cast<int>( mapped ) + 2 * static_cast<int>( arterials ) );
+    const tripoint key( bucket, ( mapped ? 1 : 0 ) | ( arterials ? 2 : 0 ) |
+                        ( elevation_active( world ) ? 4 : 0 ) );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     if( cache_owner != nullptr ) {
         if( const auto found = cache_owner->get_locked( cache_owner->wide_bridge_spans, key,

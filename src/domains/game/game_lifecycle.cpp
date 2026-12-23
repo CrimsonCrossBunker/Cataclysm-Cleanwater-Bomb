@@ -63,6 +63,7 @@
 #include "domains/creatures/mongroup.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/npc/npc_lifetime.h"
 #include "domains/npc/npctrade.h"
 #include "domains/worldgen/omdata.h"
@@ -204,6 +205,15 @@ void reset_game_state( ccb::sim::WorldRuntime &wr )
     if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
         debugmsg( "Failed to flush pending async saves before resetting game state." );
     }
+    north_america::drain_overmap_prefetch( &wr );
+    if( wr.overmaps() != nullptr ) {
+        wr.overmaps()->drain_speculative_overmaps();
+    }
+    wr.set_domain_slot( ccb::sim::WorldDomainSlot::na_elevation_dem, nullptr );
+    wr.set_domain_slot( ccb::sim::WorldDomainSlot::na_elevation_surface, nullptr );
+    wr.set_domain_slot( ccb::sim::WorldDomainSlot::na_elevation_hydrology, nullptr );
+    wr.set_domain_slot( ccb::sim::WorldDomainSlot::na_shore_hydrology, nullptr );
+    wr.set_domain_slot( ccb::sim::WorldDomainSlot::na_transport, nullptr );
     ccb::domains::savegame::reset_save_generation_state( &wr );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr ) {

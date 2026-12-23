@@ -1,7 +1,5 @@
 #include "domains/worldgen/overmap_connection.h"
 
-#include "domains/worldgen/omdata.h"
-#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstddef>
 #include <string>
@@ -84,8 +82,10 @@ const overmap_connection::subtype *overmap_connection::pick_subtype_for(
     }
 
     const size_t cache_index = ground.to_i();
-    if( cache_index < cached_subtypes.size() ) {
-        return cached_subtypes[cache_index];
+    if( cache_index < cached_subtype_indices.size() ) {
+        const int idx = cached_subtype_indices[cache_index];
+        return idx >= 0 && static_cast<std::size_t>( idx ) < subtypes.size()
+               ? &subtypes[idx] : nullptr;
     }
 
     const auto iter = std::find_if( subtypes.cbegin(),
@@ -139,19 +139,20 @@ void overmap_connection::finalize()
             elem.flags.count( subtype::flag::perpendicular_crossing ) != 0;
     }
     const std::vector<oter_t> &all_ters = overmap_terrains::get_all();
-    cached_subtypes.assign( all_ters.size(), nullptr );
+    cached_subtype_indices.assign( all_ters.size(), -1 );
     cached_has.assign( all_ters.size(), 0 );
     for( const oter_t &ter : all_ters ) {
         const int_id<oter_t> oid = ter.id.id();
         const std::size_t idx = oid.to_i();
-        if( idx >= cached_subtypes.size() ) {
+        if( idx >= cached_subtype_indices.size() ) {
             continue;
         }
         const auto iter = std::find_if( subtypes.cbegin(), subtypes.cend(),
         [&oid]( const subtype & elem ) {
             return elem.allows_terrain( oid );
         } );
-        cached_subtypes[idx] = iter != subtypes.cend() ? &*iter : nullptr;
+        cached_subtype_indices[idx] =
+            iter != subtypes.cend() ? static_cast<int>( iter - subtypes.cbegin() ) : -1;
         cached_has[idx] = std::any_of( subtypes.cbegin(), subtypes.cend(),
         [&oid]( const subtype & elem ) {
             return oid->type_is( elem.terrain );

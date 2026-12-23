@@ -533,7 +533,7 @@ std::vector<road_cell> road_network_impl( const ccb::sim::WorldRuntime *const wo
     constexpr int chunk_side = 64;
     const int flags = ( include_local_streets ? 1 : 0 ) |
                       ( static_cast<int>( minimum_mapped_lanes & 0xFU ) << 1 ) |
-                      ( ( include_local_streets && elevation_active( world ) ) ? 32 : 0 );
+                      ( elevation_active( world ) ? 32 : 0 );
     using chunk_owner = std::shared_ptr<const std::vector<road_cell>>;
     std::vector<road_cell> result( static_cast<std::size_t>( width ) * height );
     const point first = origin.raw();

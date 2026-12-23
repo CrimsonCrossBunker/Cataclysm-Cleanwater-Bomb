@@ -69,6 +69,7 @@ void CachedTTFFont::prewarm_glyphs( const SDL_Renderer_Ptr &renderer,
         seen.reserve( chars.size() );
         constexpr SDL_Color white = { 255, 255, 255, 255 };
         bool page_full = false;
+        bool batch_failed = false;
         for( ; next_idx < chars.size(); ++next_idx ) {
             const std::string &ch = chars[next_idx];
             if( ch.empty() || glyphs.count( ch ) != 0 || !seen.insert( ch ).second ||
@@ -92,19 +93,24 @@ void CachedTTFFont::prewarm_glyphs( const SDL_Renderer_Ptr &renderer,
                 page_h = placed->page_h;
                 page_surf = create_surface_32( page_w, page_h );
                 if( !page_surf ) {
-                    return;
+                    batch_failed = true;
+                    break;
                 }
             }
             SetSurfaceBlendMode( cell, SDL_BLENDMODE_NONE );
             SDL_Rect dst = { placed->at.pos.x, placed->at.pos.y, cell_width, height };
             if( printErrorIf( BlitSurface( cell, nullptr, page_surf, &dst ) != 0,
                               "SDL_BlitSurface failed" ) ) {
-                return;
+                batch_failed = true;
+                break;
             }
             staging_packer.commit( *placed );
             staged.emplace_back( ch, dst );
         }
-        if( page_surf && !staged.empty() && upload_new_page( renderer, page_w, page_h, page_surf ) ) {
+        bool batch_uploaded = false;
+        if( !batch_failed && page_surf && !staged.empty() &&
+            upload_new_page( renderer, page_w, page_h, page_surf ) ) {
+            batch_uploaded = true;
             packer = std::move( staging_packer );
             for( const std::pair<std::string, SDL_Rect> &entry : staged ) {
                 glyph_entry ge;
@@ -116,8 +122,17 @@ void CachedTTFFont::prewarm_glyphs( const SDL_Renderer_Ptr &renderer,
                 glyphs.emplace( empty_ch, glyph_entry() );
             }
         }
-        if( !page_full ) {
+        if( batch_uploaded ) {
+            if( !page_full ) {
+                return;
+            }
+        } else if( staged.empty() && !batch_failed && !page_full ) {
+            for( const std::string &empty_ch : empty_staged ) {
+                glyphs.emplace( empty_ch, glyph_entry() );
+            }
             return;
+        } else {
+            next_idx = 0;
         }
     }
     for( ; next_idx < chars.size(); ++next_idx ) {

@@ -384,6 +384,7 @@ void clear_active_runtimes()
         const std::shared_ptr<runtime> &value = *owner;
         if( detail::is_protected_test_baseline_runtime( value ) ) {
             if( value ) {
+                value->char_recurring_schedule_cache.clear();
                 value->world_is_ready = false;
             }
             continue;
@@ -393,6 +394,7 @@ void clear_active_runtimes()
             value->world_is_ready = false;
         }
         if( value ) {
+            value->char_recurring_schedule_cache.clear();
             value->game_handle_owner->retire();
         }
         if( value && value->tileset_registry_generation ) {

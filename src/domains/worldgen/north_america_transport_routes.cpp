@@ -516,7 +516,8 @@ std::shared_ptr<const std::vector<unsigned char>> highway_footprint_chunk(
             const ccb::sim::WorldRuntime *const world, point bucket, bool mapped, bool city_streets )
 {
     constexpr int side = 64;
-    const tripoint key( bucket, ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 ) );
+    const tripoint key( bucket, ( mapped ? 1 : 0 ) | ( city_streets ? 2 : 0 ) |
+                        ( elevation_active( world ) ? 4 : 0 ) );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     using chunk_owner = std::shared_ptr<const std::vector<unsigned char>>;
     chunk_owner cells;
@@ -671,16 +672,17 @@ bool atlas_shore_wet_at( const ccb::sim::WorldRuntime *const world, point sample
         return true;
     }
     using shore_owner = std::shared_ptr<const shore_entry>;
+    const tripoint key( tile.raw(), elevation_active( world ) ? 1 : 0 );
     TransportWorldCache *const cache_owner = get_transport_cache( world );
     shore_owner entry;
     if( cache_owner != nullptr ) {
-        entry = cache_owner->get_locked( cache_owner->atlas_shore, tile, shore_owner{} );
+        entry = cache_owner->get_locked( cache_owner->atlas_shore, key, shore_owner{} );
     }
     if( !entry ) {
         auto created = std::make_shared<shore_entry>();
         created->near_water = shoreline_water_tiles( world, tile, created->kinds );
         if( cache_owner != nullptr ) {
-            cache_owner->insert_locked( cache_owner->atlas_shore, 2048, tile,
+            cache_owner->insert_locked( cache_owner->atlas_shore, 2048, key,
                                         shore_owner( created ) );
         }
         entry = std::move( created );

@@ -125,6 +125,7 @@ void notify_character_ready( Character &actor, bool new_character )
         if( owner->world_is_ready ) {
             dispatch_character_lifecycle( *owner, "character_ready", actor, new_character );
             if( !lifetime ) {
+                owner->char_recurring_schedule_cache.erase( &character );
                 return;
             }
         } else {
@@ -296,6 +297,7 @@ void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
         lua_State *const lua = owner->lua->lua_state();
         lua_gc( lua, LUA_GCCOLLECT );
         lua_gc( lua, LUA_GCINC, 150, 200, 11 );
+        owner->gc_inc_configured = true;
     }
 }
 
@@ -314,6 +316,10 @@ void resume_world_ready_for_tests( ccb::sim::WorldRuntime *const world )
             target_world = owner->world_runtime;
         }
         owner->world_is_ready = true;
+        if( owner->lua && !owner->gc_inc_configured ) {
+            lua_gc( owner->lua->lua_state(), LUA_GCINC, 150, 200, 11 );
+            owner->gc_inc_configured = true;
+        }
     }
     if( target_world != nullptr ) {
         detail::start_runtime_event_bridge( target_world );
@@ -560,6 +566,7 @@ void runtime_process_character_recurring( Character &character )
                 : process_legacy_character_recurring(
                     *owner, owner->character_recurring_handlers[idx], character, lifetime, now );
             if( !lifetime ) {
+                owner->char_recurring_schedule_cache.erase( &character );
                 return;
             }
             cacheable &= step.cacheable;
@@ -693,9 +700,19 @@ void process_character_turn_tasks( Character &actor )
     }
 }
 
+void runtime_forget_character_recurring_cache( const Character &character )
+{
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( owner ) {
+            owner->char_recurring_schedule_cache.erase( &character );
+        }
+    }
+}
+
 void clear_character_turn_tasks( Character &actor )
 {
     actor.identity().lua_turn_tasks.clear();
+    runtime_forget_character_recurring_cache( actor );
     ccb::sim::WorldRuntime *const world = actor.world();
     auto *const tasks =
         world != nullptr && world->sim_ops() != nullptr ?

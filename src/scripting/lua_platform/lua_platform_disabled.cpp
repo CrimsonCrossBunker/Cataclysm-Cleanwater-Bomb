@@ -378,6 +378,10 @@ void clear_character_turn_tasks( Character & )
 {
 }
 
+void runtime_forget_character_recurring_cache( const Character & )
+{
+}
+
 void notify_character_ready( Character &, bool )
 {
 }

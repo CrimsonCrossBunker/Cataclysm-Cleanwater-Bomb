@@ -98,6 +98,9 @@ static bool try_find_ally_to_heal( npc &who, npc_short_term_cache &ai_cache,
             who.world() != nullptr ? who.world() : here.world() );
     if( perception_cache != nullptr && perception_cache->active_map == &here ) {
         for( const ccb::domains::npcs::NpcSnapshotEntry &entry : perception_cache->live_npcs ) {
+            if( entry.guy == nullptr || entry.guy->is_dead() ) {
+                continue;
+            }
             if( try_heal_peer( *entry.guy, entry.shared ) ) {
                 return true;
             }

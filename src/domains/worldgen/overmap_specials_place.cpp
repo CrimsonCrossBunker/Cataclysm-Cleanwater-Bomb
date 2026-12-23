@@ -129,12 +129,12 @@ bool can_place_on_atlas_wilderness_lot( const overmap &om,
     }
     const std::string &type_id = tid->get_type_id().str();
     if( type_id == "farmland_straight" ) {
-        static const oter_id oter_field( "field" );
-        return elem.can_be_placed_on( oter_field );
+        static const oter_str_id oter_field( "field" );
+        return elem.can_be_placed_on( oter_field.id() );
     }
     if( type_id == "special_forest_thick" ) {
-        static const oter_id oter_forest_thick( "forest_thick" );
-        return elem.can_be_placed_on( oter_forest_thick );
+        static const oter_str_id oter_forest_thick( "forest_thick" );
+        return elem.can_be_placed_on( oter_forest_thick.id() );
     }
     return false;
 }
@@ -245,17 +245,17 @@ bool can_place_special_loc( const overmap &om, point_abs_omt base,
 
 bool compute_dry_footprint_fallback( const std::vector<overmap_special_locations> &locs )
 {
-    static const oter_id oter_river_center( "river_center" );
-    static const oter_id oter_lake_shore( "lake_shore" );
-    static const oter_id oter_lake_surface( "lake_surface" );
-    static const oter_id oter_ocean_shore( "ocean_shore" );
-    static const oter_id oter_ocean_surface( "ocean_surface" );
+    static const oter_str_id oter_river_center( "river_center" );
+    static const oter_str_id oter_lake_shore( "lake_shore" );
+    static const oter_str_id oter_lake_surface( "lake_surface" );
+    static const oter_str_id oter_ocean_shore( "ocean_shore" );
+    static const oter_str_id oter_ocean_surface( "ocean_surface" );
     return std::none_of( locs.begin(), locs.end(), []( const overmap_special_locations & elem ) {
-        return elem.p.z() == 0 && ( elem.can_be_placed_on( oter_river_center ) ||
-                                    elem.can_be_placed_on( oter_lake_shore ) ||
-                                    elem.can_be_placed_on( oter_lake_surface ) ||
-                                    elem.can_be_placed_on( oter_ocean_shore ) ||
-                                    elem.can_be_placed_on( oter_ocean_surface ) );
+        return elem.p.z() == 0 && ( elem.can_be_placed_on( oter_river_center.id() ) ||
+                                    elem.can_be_placed_on( oter_lake_shore.id() ) ||
+                                    elem.can_be_placed_on( oter_lake_surface.id() ) ||
+                                    elem.can_be_placed_on( oter_ocean_shore.id() ) ||
+                                    elem.can_be_placed_on( oter_ocean_surface.id() ) );
     } );
 }
 
@@ -306,11 +306,11 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
     const int urban_clearance = cache.valid ? cache.urban_clearance :
                                 ( special.has_flag( "WILDERNESS" ) ?
                                   std::clamp( constraints.city_distance.min, 2, 6 ) : 4 );
-    static const oter_id oter_road_nesw( "road_nesw" );
+    static const oter_str_id oter_road_nesw( "road_nesw" );
     for( std::size_t i = 0; i < fixed_terrains.size(); ++i ) {
         const overmap_special_locations &elem = fixed_terrains[i];
         const bool allows_road = cache.valid ? ( cache.loc_allows_road[i] != 0 ) :
-                                 elem.can_be_placed_on( oter_road_nesw );
+                                 elem.can_be_placed_on( oter_road_nesw.id() );
         const bool is_z0 = cache.valid ? ( cache.loc_is_z0[i] != 0 ) : ( elem.p.z() == 0 );
         if( !can_place_special_loc( *this, base, p, dir, must_be_unexplored, margin, na_active,
                                     dry_footprint, exclude_urban, urban_clearance, elem,
@@ -394,9 +394,6 @@ std::vector<tripoint_om_omt> overmap::place_special(
 
     // Collect unique pp_generators referenced by any OMT of this special.
     std::set<pp_generator_id> special_pp_gens;
-    if( gen_scratch_ != nullptr && gen_scratch_->placed_specials_valid ) {
-        gen_scratch_->placed_special_ids.insert( special.id );
-    }
     for( const tripoint_om_omt &location : result.omts_used ) {
         for( const pp_generator_id &gen_id : ter( location )->get_post_process_generators() ) {
             special_pp_gens.insert( gen_id );
@@ -428,10 +425,7 @@ std::vector<tripoint_om_omt> overmap::place_special(
         if( !decisions.empty() ) {
             std::vector<pp_resolved_generator> *decisions_p =
                 &*pp_decision_storage.emplace( std::move( decisions ) );
-            if( gen_scratch_ != nullptr && gen_scratch_->placed_specials_valid ) {
-        gen_scratch_->placed_special_ids.insert( special.id );
-    }
-    for( const tripoint_om_omt &location : result.omts_used ) {
+            for( const tripoint_om_omt &location : result.omts_used ) {
                 pp_decisions_index[location] = decisions_p;
             }
         }

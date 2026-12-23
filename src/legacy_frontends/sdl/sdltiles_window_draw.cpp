@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "domains/character/character.h"
 #include "domains/map/point.h"
@@ -168,24 +169,41 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
         const bool option_use_ascii = get_option<bool>( "USE_DRAW_ASCII_LINES_ROUTINE" );
         const bool immediate_text = !text_atlas_enabled( renderer );
         bool pass_begun = false;
+        std::vector<SDL_Rect> batched_rects;
+        std::vector<SDL_Rect> dirty_rects;
+        const auto rects_overlap = []( const SDL_Rect & a, const SDL_Rect & b ) noexcept {
+            return a.x < b.x + b.w && b.x < a.x + a.w &&
+                   a.y < b.y + b.h && b.y < a.y + a.h;
+        };
+        const auto overlaps_any = [&]( const SDL_Rect & r, const std::vector<SDL_Rect> &list ) {
+            return std::any_of( list.begin(), list.end(), [&]( const SDL_Rect & other ) {
+                return rects_overlap( r, other );
+            } );
+        };
         for( std::size_t wi = 0; wi < sidebar.windows.size(); ++wi ) {
             const ccb::session::RenderSidebarWindowSnapshot &win = sidebar.windows[wi];
             if( win.width <= 0 || win.height <= 0 || ( win.is_pixel_minimap && pixel_minimap_option ) ) {
                 continue;
             }
+            const point offset( win.pos_x * fontwidth, win.pos_y * fontheight );
+            const SDL_Rect win_rect = {
+                offset.x, offset.y, win.width * font->width, win.height * font->height
+            };
             const ccb::session::RenderSidebarWindowSnapshot *prev_win = nullptr;
-            if( can_diff ) {
+            if( can_diff && !overlaps_any( win_rect, dirty_rects ) ) {
                 const ccb::session::RenderSidebarWindowSnapshot &cand = prev_sidebar->windows[wi];
                 if( !cand.is_pixel_minimap && cand.pos_x == win.pos_x && cand.pos_y == win.pos_y &&
                     cand.width == win.width && cand.height == win.height ) {
                     prev_win = &cand;
                 }
             }
-            const point offset( win.pos_x * fontwidth, win.pos_y * fontheight );
             const bool rows_aligned = win.pos_y * font->height == offset.y;
-            if( !rows_aligned && !curses_text_batch.empty() ) {
+            if( ( !rows_aligned || offset.y < 0 || overlaps_any( win_rect, batched_rects ) ) &&
+                !curses_text_batch.empty() ) {
                 curses_text_batch.flush( renderer );
+                batched_rects.clear();
             }
+            bool win_drew = false;
             for( int j = 0; j < win.height; ++j ) {
                 if( prev_win != nullptr &&
                     j < static_cast<int>( win.lines.size() ) &&
@@ -198,9 +216,17 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
                     pass_begun = true;
                 }
                 ++dirty_rows;
+                win_drew = true;
                 draw_sidebar_snapshot_window_row( font, win, offset, buffer_dims, option_use_ascii, j );
                 if( !rows_aligned ) {
                     curses_text_batch.flush( renderer );
+                    batched_rects.clear();
+                }
+            }
+            if( win_drew ) {
+                dirty_rects.push_back( win_rect );
+                if( rows_aligned ) {
+                    batched_rects.push_back( win_rect );
                 }
             }
         }

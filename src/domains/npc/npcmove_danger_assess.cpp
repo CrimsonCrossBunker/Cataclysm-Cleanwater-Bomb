@@ -17,6 +17,7 @@
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
 static const efftype_id effect_npc_run_away( "npc_run_away" );
+static const json_character_flag json_flag_TRUE_SEEING( "TRUE_SEEING" );
 
 static bool clear_shot_reach( const map &here, const creature_tracker &creatures,
                               const tripoint_bub_ms &from, const tripoint_bub_ms &to,
@@ -114,7 +115,7 @@ static void scan_npc_fire_and_characters( npc &who, danger_assess_state &st )
     if( st.perception_cache != nullptr ) {
         for( const ccb::domains::npcs::NpcSnapshotEntry &entry : st.perception_cache->live_npcs ) {
             const npc *const guy = entry.guy;
-            if( guy == &who || guy == st.leader ) {
+            if( guy == nullptr || guy->is_dead() || guy == &who || guy == st.leader ) {
                 continue;
             }
             if( !clairvoyant &&
@@ -261,6 +262,9 @@ static void assess_npc_monster_threats( npc &who, danger_assess_state &st )
     const bool clairvoyant = ccb::domains::character::clairvoyance( who );
     if( st.perception_cache != nullptr ) {
         for( const ccb::domains::npcs::MonsterSnapshotEntry &entry : st.perception_cache->live_monsters ) {
+            if( entry.critter == nullptr || entry.critter->is_dead() ) {
+                continue;
+            }
             assess_single_monster_threat(
                 who, st, creatures, clairvoyant, *entry.critter, entry.pos_bub, entry.shared );
         }
@@ -408,42 +412,42 @@ struct danger_cache_probe {
     bool sees_player = false;
     std::uint64_t npc_roster_hash = 0;
     std::uint64_t faction_relations_hash = 0;
+    std::uint64_t friendliness_revision = 0;
+    std::uint64_t faction_revision = 0;
     std::uint64_t monster_revision = 0;
     std::uint64_t skew_mutation_count = 0;
     std::uint64_t lightmap_revision = 0;
+    bool who_has_true_seeing = false;
+    bool who_is_invisible = false;
+    bool player_is_invisible = false;
+    bool leader_is_invisible = false;
     bool had_active_explosives = false;
 };
 
 static bool matches_base_danger_keys(
     const npc_danger_eval_cache &dc, const danger_cache_probe &p ) noexcept
 {
-    return dc.valid && dc.was_calm &&
-           !p.had_active_explosives && !dc.had_active_explosives &&
-           dc.cached_at_pos == p.cached_at_pos &&
-           dc.map_abs_sub == p.map_abs_sub &&
-           dc.attitude == p.attitude &&
-           dc.fac_id == p.fac_id &&
-           dc.is_enemy == p.is_enemy &&
-           dc.guaranteed_hostile == p.guaranteed_hostile &&
-           dc.clairvoyant == p.clairvoyant &&
-           dc.self_defense_only == p.self_defense_only &&
-           dc.no_fighting == p.no_fighting &&
-           dc.npc_ranged == p.npc_ranged &&
-           dc.confident_range == p.confident_range &&
-           dc.def_radius == p.def_radius &&
-           dc.sight_max == p.sight_max &&
-           dc.vision_mode_bits == p.vision_mode_bits &&
-           dc.per_cur == p.per_cur &&
-           dc.leader_ptr == p.leader_ptr &&
-           dc.leader_pos == p.leader_pos &&
-           dc.sees_leader == p.sees_leader &&
-           dc.player_pos == p.player_pos &&
-           dc.is_player_friendly == p.is_player_friendly &&
-           dc.sees_player == p.sees_player &&
+    return dc.valid && dc.was_calm && !p.had_active_explosives && !dc.had_active_explosives &&
+           dc.cached_at_pos == p.cached_at_pos && dc.map_abs_sub == p.map_abs_sub &&
+           dc.attitude == p.attitude && dc.fac_id == p.fac_id && dc.is_enemy == p.is_enemy &&
+           dc.guaranteed_hostile == p.guaranteed_hostile && dc.clairvoyant == p.clairvoyant &&
+           dc.self_defense_only == p.self_defense_only && dc.no_fighting == p.no_fighting &&
+           dc.npc_ranged == p.npc_ranged && dc.confident_range == p.confident_range &&
+           dc.def_radius == p.def_radius && dc.sight_max == p.sight_max &&
+           dc.vision_mode_bits == p.vision_mode_bits && dc.per_cur == p.per_cur &&
+           dc.leader_ptr == p.leader_ptr && dc.leader_pos == p.leader_pos &&
+           dc.sees_leader == p.sees_leader && dc.player_pos == p.player_pos &&
+           dc.is_player_friendly == p.is_player_friendly && dc.sees_player == p.sees_player &&
            dc.npc_roster_hash == p.npc_roster_hash &&
            dc.faction_relations_hash == p.faction_relations_hash &&
+           dc.friendliness_revision == p.friendliness_revision &&
+           dc.faction_revision == p.faction_revision &&
            dc.skew_mutation_count == p.skew_mutation_count &&
-           dc.lightmap_revision == p.lightmap_revision;
+           dc.lightmap_revision == p.lightmap_revision &&
+           dc.who_has_true_seeing == p.who_has_true_seeing &&
+           dc.who_is_invisible == p.who_is_invisible &&
+           dc.player_is_invisible == p.player_is_invisible &&
+           dc.leader_is_invisible == p.leader_is_invisible;
 }
 
 static void store_calm_danger_cache(
@@ -477,9 +481,15 @@ static void store_calm_danger_cache(
     dc.sees_player = p.sees_player;
     dc.npc_roster_hash = p.npc_roster_hash;
     dc.faction_relations_hash = p.faction_relations_hash;
+    dc.friendliness_revision = p.friendliness_revision;
+    dc.faction_revision = p.faction_revision;
     dc.monster_revision = p.monster_revision;
     dc.skew_mutation_count = p.skew_mutation_count;
     dc.lightmap_revision = p.lightmap_revision;
+    dc.who_has_true_seeing = p.who_has_true_seeing;
+    dc.who_is_invisible = p.who_is_invisible;
+    dc.player_is_invisible = p.player_is_invisible;
+    dc.leader_is_invisible = p.leader_is_invisible;
 }
 
 static danger_cache_probe build_danger_cache_probe(
@@ -501,9 +511,15 @@ static danger_cache_probe build_danger_cache_probe(
         player_character.pos_bub( here ), who.is_friendly( player_character ), sees_player,
         map_pc != nullptr ? map_pc->npc_roster_hash : ccb::domains::npcs::compute_npc_roster_hash( rt ),
         map_pc != nullptr ? map_pc->faction_relations_hash : ccb::domains::npcs::compute_faction_relations_hash( rt ),
+        creatures != nullptr ? creatures->friendliness_revision() : 0,
+        creatures != nullptr ? creatures->faction_revision() : 0,
         creatures != nullptr ? creatures->monster_revision() : 0,
         here.cache_state().skew_vision_cache.mutation_count(),
         here.cache_state().lightmap_revision_,
+        who.has_flag( json_flag_TRUE_SEEING ) || who.has_flag( mon_flag_TRUESIGHT ),
+        ccb::domains::character::is_invisible( who ),
+        ccb::domains::character::is_invisible( player_character ),
+        leader != nullptr && ccb::domains::character::is_invisible( *leader ),
         had_active_explosives
     };
 }

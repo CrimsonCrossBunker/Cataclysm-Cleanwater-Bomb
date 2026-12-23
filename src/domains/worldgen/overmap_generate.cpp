@@ -51,20 +51,21 @@ class ScopedOvermapGenContext
 {
     public:
         ScopedOvermapGenContext( overmap_gen_scratch **slot, const ccb::sim::WorldRuntime *wr,
-                                 const point_abs_om &loc, bool atlas )
+                                 const point_abs_om &loc, bool atlas,
+                                 const std::unordered_map<tripoint_om_omt, overmap_special_id> &existing )
             : slot_( slot ), prev_scratch_( *slot ) {
-            *slot_ = &scratch_;
-            if( atlas ) {
-                const std::uint64_t world_seed =
-                    wr != nullptr ? ccb::domains::game::get_seed( *wr ) : rng_get_first_seed();
-                const std::uint64_t mixed = mix_worldgen_seed( world_seed, loc );
-                om_rng_.emplace( static_cast<unsigned int>( mixed ^ ( mixed >> 32 ) ) );
-                rng_guard_.emplace( *om_rng_ );
+            for( const auto &kv : existing ) {
+                scratch_.placed_special_ids.insert( kv.second );
             }
+            scratch_.placed_specials_valid = true;
+            *slot_ = &scratch_;
+            if( !atlas ) { return; }
+            const std::uint64_t world_seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : rng_get_first_seed();
+            const std::uint64_t mixed = mix_worldgen_seed( world_seed, loc );
+            om_rng_.emplace( static_cast<unsigned int>( mixed ^ ( mixed >> 32 ) ) );
+            rng_guard_.emplace( *om_rng_ );
         }
-        ~ScopedOvermapGenContext() {
-            *slot_ = prev_scratch_;
-        }
+        ~ScopedOvermapGenContext() { *slot_ = prev_scratch_; }
         ScopedOvermapGenContext( const ScopedOvermapGenContext & ) = delete;
         ScopedOvermapGenContext &operator=( const ScopedOvermapGenContext & ) = delete;
 
@@ -179,7 +180,8 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
     load_pregenerated_overmap_if_configured();
 
     const bool atlas = north_america::active( world() );
-    const ScopedOvermapGenContext gen_ctx( &gen_scratch_, world(), loc, atlas );
+    const ScopedOvermapGenContext gen_ctx( &gen_scratch_, world(), loc, atlas,
+                                           overmap_special_placements );
 
     std::vector<north_america::terrain> atlas_water;
     const bool atlas_transport = settings->place_roads || settings->overmap_highway;

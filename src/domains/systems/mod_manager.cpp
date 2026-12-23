@@ -7,11 +7,13 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <functional>
 #include <iostream>
 #include <memory>
 #include <queue>
+#include <string_view>
 
 #include "domains/systems/builtin_mods.h" // IWYU pragma: keep
 #include "domains/systems/cata_utility.h"
@@ -142,30 +144,56 @@ bool mod_manager::set_default_mods( const mod_id &ident )
     return true;
 }
 
+namespace
+{
+bool should_skip_mod_subdir( const std::filesystem::path &dir_path )
+{
+    const std::string name = dir_path.filename().generic_u8string();
+    static constexpr std::array<std::string_view, 13> skipped = {
+        ".git", ".hg", ".svn", "gfx", "sound", "sounds", "fonts",
+        "lang", "locale", "locales", "node_modules", "__pycache__", "obj-lua"
+    };
+    return std::find( skipped.begin(), skipped.end(), name ) != skipped.end();
+}
+
+void collect_mod_dirs( const cata_path &dir, const int depth,
+                       std::vector<cata_path> &json_modinfos,
+                       std::vector<cata_path> &lua_mod_dirs )
+{
+    constexpr int max_mod_scan_depth = 6;
+    const bool has_modinfo = file_exist( dir / MOD_SEARCH_FILE );
+    if( has_modinfo ) {
+        json_modinfos.push_back( dir / MOD_SEARCH_FILE );
+    }
+    if( depth > 0 && ( file_exist( dir / "main.lua" ) || file_exist( dir / "mod.lua" ) ) ) {
+        lua_mod_dirs.push_back( dir );
+    }
+    if( has_modinfo || depth >= max_mod_scan_depth ) {
+        return;
+    }
+    std::vector<cata_path> subdirs = get_directories( dir, false );
+    std::sort( subdirs.begin(), subdirs.end() );
+    for( const cata_path &sub : subdirs ) {
+        if( !should_skip_mod_subdir( sub.get_unrelative_path() ) ) {
+            collect_mod_dirs( sub, depth + 1, json_modinfos, lua_mod_dirs );
+        }
+    }
+}
+} // namespace
+
 void mod_manager::load_mods_from( const cata_path &path )
 {
     if( !dir_exist( path.get_unrelative_path() ) ) {
         return; // don't try to enumerate non-existing directories
     }
-    if( file_exist( path / MOD_SEARCH_FILE ) ) {
-        load_mod_info( path / MOD_SEARCH_FILE );
+    std::vector<cata_path> json_modinfos;
+    std::vector<cata_path> lua_mod_dirs;
+    collect_mod_dirs( path, 0, json_modinfos, lua_mod_dirs );
+    for( const cata_path &modinfo : json_modinfos ) {
+        load_mod_info( modinfo );
     }
-    const std::vector<cata_path> roots = get_directories( path, false );
-    for( const cata_path &root : roots ) {
-        if( file_exist( root / MOD_SEARCH_FILE ) ) {
-            load_mod_info( root / MOD_SEARCH_FILE );
-        } else if( !file_exist( root / "main.lua" ) && !file_exist( root / "mod.lua" ) ) {
-            for( const cata_path &sub : get_directories( root, false ) ) {
-                if( file_exist( sub / MOD_SEARCH_FILE ) ) {
-                    load_mod_info( sub / MOD_SEARCH_FILE );
-                }
-            }
-        }
-    }
-    for( const cata_path &root : roots ) {
-        if( file_exist( root / "main.lua" ) || file_exist( root / "mod.lua" ) ) {
-            load_lua_platform_mod( root );
-        }
+    for( const cata_path &lua_dir : lua_mod_dirs ) {
+        load_lua_platform_mod( lua_dir );
     }
 }
 

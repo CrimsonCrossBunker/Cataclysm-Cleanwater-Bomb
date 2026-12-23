@@ -346,11 +346,12 @@ std::optional<double> mapped_crossing_height( const ccb::sim::WorldRuntime *cons
         point_abs_omt tile )
 {
     TransportWorldCache *const cache_owner = get_transport_cache( world );
+    const tripoint key( tile.raw(), elevation_active( world ) ? 1 : 0 );
     const double missing = std::numeric_limits<double>::lowest();
     if( cache_owner != nullptr ) {
         const double cached = cache_owner->get_locked(
                                   cache_owner->crossing_heights,
-                                  tile, std::numeric_limits<double>::quiet_NaN() );
+                                  key, std::numeric_limits<double>::quiet_NaN() );
         if( !std::isnan( cached ) ) {
             return cached == missing ? std::nullopt : std::optional<double>( cached );
         }
@@ -358,7 +359,7 @@ std::optional<double> mapped_crossing_height( const ccb::sim::WorldRuntime *cons
     const auto store_and_return = [&]( double val ) -> std::optional<double> {
         if( cache_owner != nullptr )
         {
-            cache_owner->insert_locked( cache_owner->crossing_heights, 2048, tile, val );
+            cache_owner->insert_locked( cache_owner->crossing_heights, 2048, key, val );
         }
         return val == missing ? std::nullopt : std::optional<double>( val );
     };

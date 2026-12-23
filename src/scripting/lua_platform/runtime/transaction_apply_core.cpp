@@ -55,6 +55,7 @@
 #include "domains/systems/mod_tracker.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/output_text.h"
+#include "domains/worldgen/omdata_specials.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/profession.h"
 #include "domains/worldgen/regional_settings.h"
@@ -348,6 +349,8 @@ void content_transaction::impl::apply_overmap_metadata()
     }
     if( !overmap_locations.empty() ) {
         detail::overmap_location_registry().finalize();
+        overmap_connections::finalize();
+        overmap_specials::finalize_placement_caches();
     }
 }
 

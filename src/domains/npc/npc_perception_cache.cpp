@@ -5,6 +5,7 @@
 #include <memory>
 #include <string_view>
 
+#include "domains/character/char_movement_ops.h"
 #include "domains/character/character.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/creature_tracker.h"
@@ -63,6 +64,7 @@ NpcSnapshotEntry capture_npc_entry(
     entry.is_enemy = guy.is_enemy();
     entry.guaranteed_hostile = guy.guaranteed_hostile();
     entry.has_companion_mission = guy.has_companion_mission();
+    entry.is_invisible = ccb::domains::character::is_invisible( guy );
     entry.faction_api_version = guy.identity().faction_api_version;
     entry.rescue_patient = guy.autonomy.rescue_patient;
     return entry;
@@ -73,7 +75,8 @@ std::uint64_t mix_npc_fields(
     const faction_id &fac_id, const std::int64_t id_val, const std::int64_t leader_val,
     const int attitude, const int mission, const bool dead_state,
     const bool hit_by_player, const bool is_enemy, const bool guaranteed_hostile,
-    const bool has_companion_mission, const int faction_api_version ) noexcept
+    const bool has_companion_mission, const bool is_invisible,
+    const int faction_api_version ) noexcept
 {
     h = mix_u64( h, reinterpret_cast<std::uintptr_t>( ptr ) );
     h = mix_u64( h, static_cast<std::uint64_t>( pos_abs.x() ) );
@@ -87,7 +90,7 @@ std::uint64_t mix_npc_fields(
     const std::uint64_t flags =
         ( dead_state ? 1ULL : 0ULL ) | ( hit_by_player ? 2ULL : 0ULL ) |
         ( is_enemy ? 4ULL : 0ULL ) | ( guaranteed_hostile ? 8ULL : 0ULL ) |
-        ( has_companion_mission ? 16ULL : 0ULL );
+        ( has_companion_mission ? 16ULL : 0ULL ) | ( is_invisible ? 32ULL : 0ULL );
     h = mix_u64( h, flags );
     return mix_u64( h, static_cast<std::uint64_t>( faction_api_version ) );
 }
@@ -99,7 +102,7 @@ std::uint64_t compute_entries_roster_hash( const std::vector<NpcSnapshotEntry> &
         h = mix_npc_fields( h, e.guy, e.pos_abs, e.fac_id, e.id.get_value(),
                             e.leader_id.get_value(), e.attitude,
                             e.mission, e.dead_state, e.hit_by_player, e.is_enemy,
-                            e.guaranteed_hostile, e.has_companion_mission,
+                            e.guaranteed_hostile, e.has_companion_mission, e.is_invisible,
                             e.faction_api_version );
     }
     return h;
@@ -228,7 +231,8 @@ void NpcTurnPerceptionCache::post_npc_turn_sync(
     const std::uint64_t npc_rev = creatures != nullptr ? creatures->npc_revision() : 0;
     const std::uint64_t mon_rev = creatures != nullptr ? creatures->monster_revision() : 0;
     const bool map_or_rev_changed =
-        npc_rev != captured_npc_revision || active_map != &here || map_abs_sub != here.get_abs_sub();
+        npc_rev != captured_npc_revision || active_map != &here || map_abs_sub != here.get_abs_sub() ||
+        world_mut_possible || npc_turn_may_mutate_world || guy.is_dead();
     bool roster_changed = false;
     if( map_or_rev_changed ) {
         active_map = &here;
@@ -245,6 +249,7 @@ void NpcTurnPerceptionCache::post_npc_turn_sync(
         const bool new_enemy = guy.is_enemy();
         const bool new_gh = guy.guaranteed_hostile();
         const bool new_comp = guy.has_companion_mission();
+        const bool new_invis = ccb::domains::character::is_invisible( guy );
         const int new_fac_ver = guy.identity().faction_api_version;
         const std::optional<character_id> new_rescue = guy.autonomy.rescue_patient;
 
@@ -254,6 +259,7 @@ void NpcTurnPerceptionCache::post_npc_turn_sync(
             entry->mission != new_mission || entry->dead_state != new_dead ||
             entry->hit_by_player != new_hit || entry->is_enemy != new_enemy ||
             entry->guaranteed_hostile != new_gh || entry->has_companion_mission != new_comp ||
+            entry->is_invisible != new_invis ||
             entry->faction_api_version != new_fac_ver;
         const bool rescue_changed = entry->rescue_patient != new_rescue;
 
@@ -268,6 +274,7 @@ void NpcTurnPerceptionCache::post_npc_turn_sync(
         entry->is_enemy = new_enemy;
         entry->guaranteed_hostile = new_gh;
         entry->has_companion_mission = new_comp;
+        entry->is_invisible = new_invis;
         entry->faction_api_version = new_fac_ver;
         entry->rescue_patient = new_rescue;
 
@@ -317,6 +324,9 @@ void NpcTurnPerceptionCache::invalidate_character( const Character *const ch ) n
         player_base_vision_threshold.reset();
         player_has_true_seeing.reset();
         player_is_invisible.reset();
+        for( NpcSnapshotEntry &entry : live_npcs ) {
+            entry.sees_player.reset();
+        }
         return;
     }
     if( NpcSnapshotEntry *const entry = find_npc( ch->as_npc() ) ) {
@@ -427,7 +437,9 @@ std::uint64_t compute_npc_roster_hash( const ccb::sim::WorldRuntime &wr )
                             static_cast<int>( guy.get_attitude() ),
                             static_cast<int>( guy.mission ), guy.is_dead_state(),
                             guy.hit_by_player, guy.is_enemy(), guy.guaranteed_hostile(),
-                            guy.has_companion_mission(), guy.identity().faction_api_version );
+                            guy.has_companion_mission(),
+                            ccb::domains::character::is_invisible( guy ),
+                            guy.identity().faction_api_version );
     }
     return h;
 }

@@ -384,6 +384,9 @@ void monster::die( map *here, Creature *nkiller )
         }
     }
     dead = true;
+    if( rt != nullptr && rt->creatures() != nullptr ) {
+        rt->creatures()->notify_monster_died();
+    }
     set_killer( nkiller );
     if( Creature *killer = get_killer(); killer != nullptr && !is_hallucination() ) {
         killer->credit_monster_kill_event( *this, compute_kill_xp( type->id ) );

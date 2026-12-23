@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "domains/camp/basecamp.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map.h"
 #include "domains/map/point.h"
 #include "domains/savegame/async_save_writer.h"
@@ -14,6 +15,7 @@
 #include "domains/systems/options.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/systems/path_info.h"
+#include "domains/systems/rng.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
@@ -75,12 +77,39 @@ bool overmap_speculative_ctx::is_neighbor_safe_worldgen_tile( const tripoint_abs
 
 namespace
 {
+std::uint64_t mix_camp_seed( const std::uint64_t world_seed, const tripoint_abs_omt &loc ) noexcept
+{
+    std::uint64_t h = world_seed ^ 0xD1B54A32D192ED03ULL;
+    h ^= static_cast<std::uint64_t>( static_cast<std::uint32_t>( loc.x() ) ) *
+         0xBF58476D1CE4E5B9ULL;
+    h ^= static_cast<std::uint64_t>( static_cast<std::uint32_t>( loc.y() ) ) *
+         0x94D049BB133111EBULL;
+    h ^= static_cast<std::uint64_t>( static_cast<std::uint32_t>( loc.z() ) ) *
+         0x9E3779B97F4A7C15ULL;
+    h = ( h ^ ( h >> 30 ) ) * 0xBF58476D1CE4E5B9ULL;
+    h = ( h ^ ( h >> 27 ) ) * 0x94D049BB133111EBULL;
+    return h ^ ( h >> 31 );
+}
+
 void place_special_camp_now(
     ccb::sim::WorldRuntime *const wr, overmapbuffer &omb,
     const tripoint_abs_omt &camp_loc, const faction_id &owner, const std::string &name )
 {
-    map &here = wr->current_map();
-    here.add_camp( camp_loc, "faction_camp", false );
+    const std::uint64_t world_seed =
+        wr != nullptr ? ccb::domains::game::get_seed( *wr ) : rng_get_first_seed();
+    const std::uint64_t mixed = mix_camp_seed( world_seed, camp_loc );
+    cata_default_random_engine camp_rng( static_cast<unsigned int>( mixed ^ ( mixed >> 32 ) ) );
+    const ccb::sim::random::ScopedEngineOverride rng_guard( camp_rng );
+    if( wr != nullptr && wr->active_map_context() != nullptr ) {
+        map &here = wr->current_map();
+        here.add_camp( camp_loc, "faction_camp", false );
+    } else {
+        basecamp temp_camp( "faction_camp", camp_loc, wr );
+        omb.add_camp( temp_camp );
+        if( wr != nullptr && wr->primary_character() != nullptr ) {
+            wr->primary_character()->identity().camps.insert( camp_loc );
+        }
+    }
     std::optional<basecamp *> bcp = omb.find_camp( camp_loc.xy() );
     if( !bcp ) {
         debugmsg( "Camp placement during special generation failed at %s", camp_loc.to_string() );
@@ -191,15 +220,31 @@ bool snapshot_still_valid( overmapbuffer &omb, const point_abs_om &target_om,
             return false;
         }
     }
+    std::unordered_set<tripoint_abs_omt> current_safe_tiles;
     for( std::size_t i = 0; i < surrounding_om_offsets.size(); ++i ) {
         const overmap *const nb = omb.get_existing( target_om + surrounding_om_offsets[i] );
         if( ( nb != nullptr ) != entry.ctx.surrounding_exists[i] ) {
             return false;
         }
-        if( nb != nullptr &&
-            nb->overmap_special_placements.size() != entry.ctx.surrounding_special_counts[i] ) {
+        if( nb == nullptr ) {
+            continue;
+        }
+        if( nb->overmap_special_placements.size() != entry.ctx.surrounding_special_counts[i] ) {
             return false;
         }
+        const point_abs_omt nb_base = nb->global_base_point();
+        for( const auto &kv : nb->overmap_special_placements ) {
+            if( kv.second.obj().has_flag( "SAFE_AT_WORLDGEN" ) ) {
+                current_safe_tiles.emplace( nb_base + kv.first.xy().raw(), kv.first.z() );
+            }
+        }
+    }
+    if( current_safe_tiles != entry.ctx.neighbor_safe_worldgen_tiles ) {
+        return false;
+    }
+    if( entry.ctx.placed_unique_specials != omb.global_state.placed_unique_specials ||
+        entry.ctx.unique_special_decks != omb.global_state.unique_special_decks ) {
+        return false;
     }
     return true;
 }
@@ -395,11 +440,12 @@ bool try_take_speculative_overmap_impl(
         if( it == state->ready.end() ) {
             return false;
         }
+        if( !snapshot_still_valid( omb, target_om, it->second ) ) {
+            state->ready.erase( it );
+            return false;
+        }
         taken = std::move( it->second );
         state->ready.erase( it );
-    }
-    if( !snapshot_still_valid( omb, target_om, taken ) ) {
-        return false;
     }
     out_om = std::move( taken.om );
     out_ctx = std::move( taken.ctx );
@@ -433,7 +479,7 @@ void apply_speculative_commit_state( overmapbuffer &omb, const overmap_speculati
     }
     omb.global_state.unique_special_decks = ctx.unique_special_decks;
     ccb::sim::WorldRuntime *const wr = omb.world();
-    if( ctx.deferred_camps.empty() || wr == nullptr || wr->active_map_context() == nullptr ) {
+    if( ctx.deferred_camps.empty() || wr == nullptr ) {
         return;
     }
     for( const deferred_camp_placement &dc : ctx.deferred_camps ) {

@@ -240,6 +240,9 @@ int select_auto_gear( const vehicle &veh, map &here, const vpslot_transmission &
         const double up = redline * ( power_shift ? 0.94 : 0.45 );
         const double down = redline * ( power_shift ? 0.5 : 0.22 );
         const auto rpm_for_gear = [&]( const int g ) {
+            if( !veh.engine_on ) {
+                return 0.0;
+            }
             double ratio = box.ratios[std::clamp( g, 1, ratio_count ) - 1];
             if( veh.velocity < 0 ) {
                 ratio = box.reverse_ratio;

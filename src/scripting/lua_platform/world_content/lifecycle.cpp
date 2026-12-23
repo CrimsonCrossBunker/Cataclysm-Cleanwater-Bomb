@@ -1,4 +1,6 @@
 #include "scripting/lua_platform/world_content/impl.h"
+#include "domains/worldgen/omdata_specials.h"
+#include "domains/worldgen/overmap_connection.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -248,6 +250,47 @@ bool world_content_transaction::validate_finalized( std::string &error ) const
     return true;
 }
 
+namespace
+{
+void rollback_overmap_definitions( world_content_transaction::impl &state )
+{
+    const bool rebuilt_specials = !state.overmap_special_undo.empty();
+    for( auto it = state.overmap_special_undo.rbegin();
+         it != state.overmap_special_undo.rend(); ++it ) {
+        if( it->second ) {
+            detail::overmap_special_registry().restore( *it->second );
+        } else {
+            detail::overmap_special_registry().erase( it->first );
+        }
+    }
+    state.overmap_special_undo.clear();
+    const bool rebuilt_om_terrains = !state.overmap_terrain_undo.empty();
+    for( auto it = state.overmap_terrain_undo.rbegin();
+         it != state.overmap_terrain_undo.rend(); ++it ) {
+        std::vector<oter_id> generated = it->generated;
+        if( generated.empty() && it->id.is_valid() ) {
+            generated = it->id.obj().directional_peers;
+        }
+        for( const oter_id &terrain : generated ) {
+            detail::overmap_terrain_registry().erase( terrain.id() );
+        }
+        detail::overmap_terrain_type_registry().erase( it->id );
+        if( it->previous ) {
+            detail::overmap_terrain_type_registry().restore( *it->previous ).finalize();
+        }
+    }
+    state.overmap_terrain_undo.clear();
+    if( DynamicDataLoader::get_instance().is_data_finalized() ) {
+        if( rebuilt_om_terrains ) {
+            overmap_connections::finalize();
+        }
+        if( rebuilt_om_terrains || rebuilt_specials ) {
+            overmap_specials::finalize_placement_caches();
+        }
+    }
+}
+} // namespace
+
 void world_content_transaction::rollback()
 {
     const bool rebuild_vehicles = !pimpl_->vehicle_undo.empty() ||
@@ -285,15 +328,7 @@ void world_content_transaction::rollback()
     if( rebuild_vehicles && DynamicDataLoader::get_instance().is_data_finalized() ) {
         vehicles::finalize_prototypes();
     }
-    for( auto it = pimpl_->overmap_special_undo.rbegin();
-         it != pimpl_->overmap_special_undo.rend(); ++it ) {
-        if( it->second ) {
-            detail::overmap_special_registry().restore( *it->second );
-        } else {
-            detail::overmap_special_registry().erase( it->first );
-        }
-    }
-    pimpl_->overmap_special_undo.clear();
+    rollback_overmap_definitions( *pimpl_ );
     for( const auto &[id, entry] : pimpl_->nested_mapgen_undo ) {
         const auto found = nested_mapgens.find( id );
         if( found != nested_mapgens.end() ) {
@@ -314,23 +349,6 @@ void world_content_transaction::rollback()
         }
     }
     pimpl_->update_mapgen_undo.clear();
-    for( auto it = pimpl_->overmap_terrain_undo.rbegin();
-         it != pimpl_->overmap_terrain_undo.rend(); ++it ) {
-        std::vector<oter_id> generated = it->generated;
-        if( generated.empty() && it->id.is_valid() ) {
-            generated = it->id.obj().directional_peers;
-        }
-        for( const oter_id &terrain : generated ) {
-            detail::overmap_terrain_registry().erase( terrain.id() );
-        }
-        detail::overmap_terrain_type_registry().erase( it->id );
-        if( it->previous ) {
-            oter_type_t &restored = detail::overmap_terrain_type_registry().restore(
-                                        *it->previous );
-            restored.finalize();
-        }
-    }
-    pimpl_->overmap_terrain_undo.clear();
     std::map<npc_template_id, npc_template> &npc_registry = npc_template::get_npc_templates();
     for( auto it = pimpl_->npc_undo.rbegin(); it != pimpl_->npc_undo.rend(); ++it ) {
         npc_registry.erase( it->first );

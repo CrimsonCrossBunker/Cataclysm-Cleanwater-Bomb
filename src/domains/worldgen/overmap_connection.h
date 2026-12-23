@@ -2,7 +2,6 @@
 #ifndef CATA_SRC_OVERMAP_CONNECTION_H
 #define CATA_SRC_OVERMAP_CONNECTION_H
 
-#include <list>
 #include <set>
 #include <string>
 #include <string_view>
@@ -72,8 +71,8 @@ class overmap_connection
     private:
         friend class cata::lua_platform::content_transaction;
 
-        std::list<subtype> subtypes;
-        std::vector<const subtype *> cached_subtypes;
+        std::vector<subtype> subtypes;
+        std::vector<int> cached_subtype_indices;
         std::vector<unsigned char> cached_has;
 };
 
