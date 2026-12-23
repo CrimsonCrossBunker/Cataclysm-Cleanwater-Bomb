@@ -165,10 +165,12 @@ void collect_mod_dirs( const cata_path &dir, const int depth,
     if( has_modinfo ) {
         json_modinfos.push_back( dir / MOD_SEARCH_FILE );
     }
-    if( depth > 0 && ( file_exist( dir / "main.lua" ) || file_exist( dir / "mod.lua" ) ) ) {
+    const bool has_lua_mod =
+        depth > 0 && ( file_exist( dir / "main.lua" ) || file_exist( dir / "mod.lua" ) );
+    if( has_lua_mod ) {
         lua_mod_dirs.push_back( dir );
     }
-    if( has_modinfo || depth >= max_mod_scan_depth ) {
+    if( has_modinfo || has_lua_mod || depth >= max_mod_scan_depth ) {
         return;
     }
     std::vector<cata_path> subdirs = get_directories( dir, false );
