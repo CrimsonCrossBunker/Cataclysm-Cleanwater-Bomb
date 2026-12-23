@@ -573,6 +573,7 @@ void submap::store( JsonOut &jsout ) const
 
 void submap::load( const JsonValue &jv, const std::string &member_name, int version )
 {
+    mark_dirty();
     invalidate_actualize_feature_mask();
     if( member_name == "terrain" || member_name == "furniture" ) {
         geometry_version_.changed();

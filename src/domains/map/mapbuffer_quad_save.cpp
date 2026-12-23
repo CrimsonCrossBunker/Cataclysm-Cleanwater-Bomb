@@ -27,6 +27,7 @@
 #include "domains/game/worldfactory.h"
 #include "domains/savegame/async_save_writer.h"
 #include "domains/savegame/savegame.h"
+#include "domains/systems/calendar.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/filesystem.h"
@@ -335,10 +336,91 @@ void append_bundle_deletions(
     }
 }
 
+bool submap_clean_skip_eligible( const submap &sm ) noexcept
+{
+    return sm.geometry_stamp().first != 0 && sm.vehicles.empty() && sm.camp == nullptr &&
+           sm.active_items.empty() && sm.field_count == 0 && sm.spawns.empty() &&
+           sm.partial_constructions.empty();
+}
+
+void capture_bundle_clean_stamps(
+    const quad_submap_bundle &bundle,
+    std::array<mapbuffer::saved_submap_stamp, 4> &out_slots,
+    bool &out_eligible ) noexcept
+{
+    out_slots = {};
+    bool eligible = true;
+    int non_deferred = 0;
+    for( std::size_t i = 0; i < 4U; ++i ) {
+        const submap *const sm = bundle.entries[i].second;
+        if( sm == nullptr || sm->is_deferred_mapgen() ) {
+            continue;
+        }
+        ++non_deferred;
+        if( !submap_clean_skip_eligible( *sm ) ) {
+            eligible = false;
+        }
+        mapbuffer::saved_submap_stamp &slot = out_slots[i];
+        slot.present = true;
+        slot.geometry_identity = sm->geometry_stamp().first;
+        slot.dirty_revision = sm->dirty_revision();
+        slot.last_touched_turn = to_turn<std::int64_t>( sm->last_touched );
+        slot.cosmetics_size = sm->cosmetics.size();
+        slot.player_adjusted_map = sm->player_adjusted_map;
+        slot.reverted = sm->reverted;
+    }
+    out_eligible = eligible && ( non_deferred > 0 );
+}
+
+bool clean_stamps_match(
+    const std::array<mapbuffer::saved_submap_stamp, 4> &a,
+    const std::array<mapbuffer::saved_submap_stamp, 4> &b ) noexcept
+{
+    for( std::size_t i = 0; i < 4U; ++i ) {
+        if( a[i].present != b[i].present ) {
+            return false;
+        }
+        if( !a[i].present ) {
+            continue;
+        }
+        if( a[i].geometry_identity != b[i].geometry_identity ||
+            a[i].dirty_revision != b[i].dirty_revision ||
+            a[i].last_touched_turn != b[i].last_touched_turn ||
+            a[i].cosmetics_size != b[i].cosmetics_size ||
+            a[i].player_adjusted_map != b[i].player_adjusted_map ||
+            a[i].reverted != b[i].reverted ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool target_exists_for_clean_skip(
+    const std::filesystem::path &target_path,
+    const ccb::domains::savegame::async_save_writer &writer,
+    std::unordered_map<std::string, bool> &exists_cache )
+{
+    if( writer.has_pending_path( target_path ) ) {
+        return true;
+    }
+    const std::string key = target_path.generic_u8string();
+    const auto it = exists_cache.find( key );
+    if( it != exists_cache.end() ) {
+        return it->second;
+    }
+    std::error_code ec;
+    const bool present = std::filesystem::exists( target_path, ec ) && !ec;
+    exists_cache.emplace( key, present );
+    return present;
+}
+
 void classify_quad_bundles(
     const std::vector<quad_submap_bundle> &bundles,
     const std::function<oter_id( const tripoint_abs_omt & )> &uniform_terrain,
     const std::function<cata_path( const tripoint_abs_omt & )> &find_dirname_fn,
+    const std::unordered_map<tripoint_abs_omt, mapbuffer::saved_quad_signature> &saved_hashes,
+    const ccb::domains::savegame::async_save_writer *const writer_for_clean_skip,
+    const bool compressed,
     std::vector<tripoint_abs_sm> &submaps_to_delete,
     std::vector<mapbuffer::prepared_quad_write> &prepared,
     std::vector<quad_serialize_job> &parallel_jobs,
@@ -347,6 +429,11 @@ void classify_quad_bundles(
 {
     parallel_jobs.reserve( bundles.size() );
     prepared.reserve( prepared.size() + bundles.size() );
+    const bool allow_clean_skip = writer_for_clean_skip != nullptr &&
+                                  !writer_for_clean_skip->has_failed_entries();
+    const std::size_t failed_ops =
+        allow_clean_skip ? writer_for_clean_skip->inspect().failed_ops : 0U;
+    std::unordered_map<std::string, bool> exists_cache;
     if( stats != nullptr ) {
         stats->total_quads = bundles.size();
     }
@@ -371,11 +458,38 @@ void classify_quad_bundles(
         }
         const cata_path dirname = find_dirname_fn( bundle.om_addr );
         const std::string entry_name = batch_quad_entry_name( bundle.om_addr );
+        std::array<mapbuffer::saved_submap_stamp, 4> clean_slots{};
+        bool clean_eligible = false;
+        if( !bundle.evict && !( regenerable_uniform && bundle.reverted_to_uniform ) ) {
+            capture_bundle_clean_stamps( bundle, clean_slots, clean_eligible );
+            if( allow_clean_skip && clean_eligible ) {
+                const auto prev = saved_hashes.find( bundle.om_addr );
+                if( prev != saved_hashes.end() && prev->second.clean_eligible &&
+                    prev->second.compressed == compressed &&
+                    prev->second.failed_ops == failed_ops &&
+                    clean_stamps_match( prev->second.clean_slots, clean_slots ) ) {
+                    cata_path target_cata = compressed ? ( dirname + zzip_suffix )
+                                            : ( dirname / entry_name );
+                    const std::filesystem::path target_path = target_cata.get_unrelative_path();
+                    if( prev->second.target_path == target_path &&
+                        target_exists_for_clean_skip( target_path, *writer_for_clean_skip,
+                                                      exists_cache ) ) {
+                        if( stats != nullptr ) {
+                            ++stats->skipped_clean_revision;
+                            ++stats->skipped_unchanged;
+                        }
+                        continue;
+                    }
+                }
+            }
+        }
         mapbuffer::prepared_quad_write slot;
         slot.om_addr = bundle.om_addr;
         slot.dirname = dirname;
         slot.filename = dirname / entry_name;
         slot.entry_name = entry_name;
+        slot.clean_slots = clean_slots;
+        slot.clean_eligible = clean_eligible;
         if( regenerable_uniform && bundle.reverted_to_uniform ) {
             append_bundle_deletions( bundle, submaps_to_delete );
             slot.remove = true;
@@ -574,7 +688,8 @@ void mapbuffer::prepare_quad_writes_batch(
     const std::vector<std::reference_wrapper<const map>> &resident_maps,
     std::vector<tripoint_abs_sm> &submaps_to_delete,
     std::vector<prepared_quad_write> &prepared,
-    quad_batch_stats *const stats )
+    quad_batch_stats *const stats,
+    const ccb::domains::savegame::async_save_writer *const writer_for_clean_skip )
 {
     const auto t0 = stats != nullptr ? std::chrono::steady_clock::now()
                     : std::chrono::steady_clock::time_point{};
@@ -588,6 +703,7 @@ void mapbuffer::prepare_quad_writes_batch(
     [this]( const tripoint_abs_omt & om_addr ) {
         return find_dirname( om_addr );
     },
+    saved_quad_hashes_, writer_for_clean_skip, storage().compressed(),
     submaps_to_delete, prepared, parallel_jobs, serial_jobs, stats );
     execute_quad_serialize_jobs( parallel_jobs, serial_jobs, prepared, t0, stats );
 }

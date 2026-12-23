@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_MAPBUFFER_H
 #define CATA_SRC_MAPBUFFER_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -83,6 +84,9 @@ class mapbuffer
 
         /** Delete all buffered submaps. **/
         void clear();
+        std::size_t last_skipped_clean_revision() const noexcept {
+            return last_skipped_clean_revision_;
+        }
         std::size_t drain_retired_submaps( std::size_t max_count = 0 );
 
         /** Delete all buffered submaps except those inside the reality bubble.
@@ -199,12 +203,23 @@ class mapbuffer
             const cata_path &dirname, const cata_path &filename,
             const tripoint_abs_omt &om_addr, std::list<tripoint_abs_sm> &submaps_to_delete,
             bool delete_after_save );
+        struct saved_submap_stamp {
+            std::uint64_t geometry_identity = 0;
+            std::uint64_t dirty_revision = 0;
+            std::int64_t last_touched_turn = 0;
+            std::size_t cosmetics_size = 0;
+            bool player_adjusted_map = false;
+            bool reverted = false;
+            bool present = false;
+        };
         struct saved_quad_signature {
             std::filesystem::path target_path;
             bool compressed = false;
             std::uint64_t hash = 0;
             std::size_t size = 0;
             std::size_t failed_ops = 0;
+            std::array<saved_submap_stamp, 4> clean_slots{};
+            bool clean_eligible = false;
         };
         ccb::domains::savegame::async_save_writer *find_async_writer() const;
         ccb::domains::savegame::async_save_writer *ensure_async_writer() const;
@@ -218,7 +233,8 @@ class mapbuffer
             const std::vector<std::reference_wrapper<const map>> &resident_maps,
             std::vector<tripoint_abs_sm> &submaps_to_delete,
             std::vector<prepared_quad_write> &prepared,
-            quad_batch_stats *stats = nullptr );
+            quad_batch_stats *stats = nullptr,
+            const ccb::domains::savegame::async_save_writer *writer_for_clean_skip = nullptr );
         bool dispatch_prepared_quads_async(
             ccb::domains::savegame::async_save_writer &writer,
             std::vector<prepared_quad_write> &prepared,
@@ -245,6 +261,7 @@ class mapbuffer
         std::vector<std::unique_ptr<submap>> retired_submaps_; // NOLINT(cata-serialize)
         std::unordered_map<tripoint_abs_omt, saved_quad_signature>
         saved_quad_hashes_; // NOLINT(cata-serialize)
+        std::size_t last_skipped_clean_revision_ = 0; // NOLINT(cata-serialize)
         uint64_t content_revision_ = 0; // NOLINT(cata-serialize)
         const bool active_world_adapter_; // NOLINT(cata-serialize)
         std::unique_ptr<const map_storage_context> storage_;

@@ -17,6 +17,8 @@ struct mapbuffer::prepared_quad_write {
     std::string entry_name;
     std::string payload;
     std::uint64_t payload_hash = 0;
+    std::array<mapbuffer::saved_submap_stamp, 4> clean_slots{};
+    bool clean_eligible = false;
     bool remove = false;
 };
 
@@ -32,6 +34,7 @@ struct mapbuffer::quad_batch_stats {
     std::size_t ser_jobs = 0;
     std::size_t dispatched = 0;
     std::size_t skipped_unchanged = 0;
+    std::size_t skipped_clean_revision = 0;
     std::size_t payload_bytes = 0;
 };
 

@@ -80,6 +80,7 @@ void submap::clear_fields( const point_sm_ms &p )
     field &f = get_field( p );
     field_count -= f.field_count();
     f.clear();
+    mark_dirty();
 }
 
 static const std::string COSMETICS_GRAFFITI( "GRAFFITI" );
@@ -128,6 +129,7 @@ const std::string &submap::get_graffiti( const point_sm_ms &p ) const
 
 void submap::set_graffiti( const point_sm_ms &p, const std::string &new_graffiti )
 {
+    mark_dirty();
     ensure_nonuniform();
     // Find signage at p if available
     const cosmetic_find_result fresult = find_cosmetic( cosmetics, p, COSMETICS_GRAFFITI );
@@ -142,6 +144,7 @@ void submap::delete_graffiti( const point_sm_ms &p )
 {
     const cosmetic_find_result fresult = find_cosmetic( cosmetics, p, COSMETICS_GRAFFITI );
     if( fresult.result ) {
+        mark_dirty();
         ensure_nonuniform();
         cosmetics[ fresult.ndx ] = cosmetics.back();
         cosmetics.pop_back();
@@ -168,6 +171,7 @@ std::string submap::get_signage( const point_sm_ms &p ) const
 }
 void submap::set_signage( const point_sm_ms &p, const std::string &s )
 {
+    mark_dirty();
     ensure_nonuniform();
     // Find signage at p if available
     const cosmetic_find_result fresult = find_cosmetic( cosmetics, p, COSMETICS_SIGNAGE );
@@ -181,6 +185,7 @@ void submap::delete_signage( const point_sm_ms &p )
 {
     const cosmetic_find_result fresult = find_cosmetic( cosmetics, p, COSMETICS_SIGNAGE );
     if( fresult.result ) {
+        mark_dirty();
         ensure_nonuniform();
         cosmetics[ fresult.ndx ] = cosmetics.back();
         cosmetics.pop_back();
@@ -207,6 +212,7 @@ computer *submap::get_computer( const point_sm_ms &p )
 {
     const auto it = computers.find( p );
     if( it != computers.end() ) {
+        mark_dirty();
         return &it->second;
     }
     return nullptr;
@@ -214,6 +220,7 @@ computer *submap::get_computer( const point_sm_ms &p )
 
 void submap::set_computer( const point_sm_ms &p, const computer &c )
 {
+    mark_dirty();
     const auto it = computers.find( p );
     if( it != computers.end() ) {
         it->second = c;
@@ -224,7 +231,9 @@ void submap::set_computer( const point_sm_ms &p, const computer &c )
 
 void submap::delete_computer( const point_sm_ms &p )
 {
-    computers.erase( p );
+    if( computers.erase( p ) != 0 ) {
+        mark_dirty();
+    }
 }
 
 bool submap::contains_vehicle( vehicle *veh )
@@ -253,6 +262,7 @@ void submap::rotate( int turns )
         return;
     }
 
+    mark_dirty();
     geometry_version_.changed();
 
     const auto rotate_point = [turns]( const point_sm_ms & p ) {
@@ -344,6 +354,7 @@ void submap::mirror( bool horizontally )
     if( is_uniform() ) {
         return;
     }
+    mark_dirty();
     geometry_version_.changed();
     std::map<point_sm_ms, computer> mirror_comp;
 
@@ -426,6 +437,7 @@ void submap::mirror( bool horizontally )
 
 void submap::revert_submap( submap &sr )
 {
+    mark_dirty();
     geometry_version_.changed();
     invalidate_actualize_feature_mask();
     deferred_mapgen_ = false;
@@ -481,6 +493,7 @@ submap submap::get_revert_submap() const
 
 void submap::update_lum_rem( const point_sm_ms &p, const item &i )
 {
+    mark_dirty();
     ensure_nonuniform();
     if( !i.is_emissive() ) {
         return;
@@ -558,6 +571,7 @@ void merge_submap_tiles( submap &dst, maptile_soa &dst_m, const submap &src,
 
 void submap::merge_submaps( submap *copy_from, bool copy_from_is_overlay )
 {
+    mark_dirty();
     geometry_version_.changed();
     invalidate_actualize_feature_mask();
     deferred_mapgen_ = false;
@@ -653,12 +667,15 @@ ter_id submap::get_original_ter( const point_sm_ms &p ) const
 
 void submap::set_original_ter( const point_sm_ms &p, const ter_id &t )
 {
+    mark_dirty();
     original_terrain[p] = t;
 }
 
 void submap::clear_original_ter( const point_sm_ms &p )
 {
-    original_terrain.erase( p );
+    if( original_terrain.erase( p ) != 0 ) {
+        mark_dirty();
+    }
 }
 
 std::uint16_t submap::get_actualize_feature_mask() const

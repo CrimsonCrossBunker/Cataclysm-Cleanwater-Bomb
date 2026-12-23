@@ -116,6 +116,7 @@ class submap
         }
 
         void set_trap( const point_sm_ms &p, trap_id trap ) {
+            mark_dirty();
             ensure_nonuniform();
             m->trp[p.x()][p.y()] = trap;
             if( trap != tr_null ) {
@@ -128,6 +129,7 @@ class submap
         }
 
         void set_all_traps( const trap_id &trap ) {
+            mark_dirty();
             ensure_nonuniform();
             std::uninitialized_fill_n( &m->trp[0][0], elements, trap );
             actualize_feature_mask_valid_ = false;
@@ -141,6 +143,7 @@ class submap
         }
 
         void set_furn( const point_sm_ms &p, furn_id furn ) {
+            mark_dirty();
             geometry_version_.changed();
             ensure_nonuniform();
             m->frn[p.x()][p.y()] = furn;
@@ -148,6 +151,7 @@ class submap
         }
 
         void set_all_furn( const furn_id &furn ) {
+            mark_dirty();
             geometry_version_.changed();
             ensure_nonuniform();
             std::uninitialized_fill_n( &m->frn[0][0], elements, furn );
@@ -162,6 +166,7 @@ class submap
         }
 
         void set_map_damage( const point_sm_ms &p, int dmg ) {
+            mark_dirty();
             ephemeral_data[p] = { dmg };
         }
 
@@ -171,6 +176,7 @@ class submap
         }
 
         void set_grade( const point_sm_ms &p, graded_surface grade ) {
+            mark_dirty();
             geometry_version_.changed();
             ensure_nonuniform();
             surface_grades.insert_or_assign( p, grade );
@@ -182,12 +188,15 @@ class submap
         }
 
         void set_terrain_growth( const point_sm_ms &p, const terrain_growth_state &state ) {
+            mark_dirty();
             ensure_nonuniform();
             terrain_growth[p] = state;
         }
 
         void clear_terrain_growth( const point_sm_ms &p ) {
-            terrain_growth.erase( p );
+            if( terrain_growth.erase( p ) != 0 ) {
+                mark_dirty();
+            }
         }
 
         bool has_finite_liquid( const point_sm_ms &p ) const {
@@ -201,10 +210,11 @@ class submap
 
         void set_finite_liquid( const point_sm_ms &p, int charges ) {
             if( charges > 0 ) {
+                mark_dirty();
                 ensure_nonuniform();
                 finite_liquids[p] = charges;
-            } else {
-                finite_liquids.erase( p );
+            } else if( finite_liquids.erase( p ) != 0 ) {
+                mark_dirty();
             }
         }
 
@@ -216,6 +226,7 @@ class submap
         }
 
         void set_ter( const point_sm_ms &p, ter_id terr ) {
+            mark_dirty();
             geometry_version_.changed();
             ensure_nonuniform();
             m->ter[p.x()][p.y()] = terr;
@@ -223,6 +234,7 @@ class submap
         }
 
         void set_all_ter( const ter_id &terr, bool uniform_ok = false ) {
+            mark_dirty();
             geometry_version_.changed();
             if( !uniform_ok ) {
                 ensure_nonuniform();
@@ -236,6 +248,7 @@ class submap
         }
 
         void make_uniform( const ter_id &terr ) {
+            mark_dirty();
             geometry_version_.changed();
             m.reset();
             terrain_growth.clear();
@@ -255,6 +268,7 @@ class submap
         }
 
         void set_radiation( const point_sm_ms &p, const int radiation ) {
+            mark_dirty();
             ensure_nonuniform();
             m->rad[p.x()][p.y()] = radiation;
             if( radiation > 0 ) {
@@ -274,11 +288,13 @@ class submap
         }
 
         void set_lum( const point_sm_ms &p, uint8_t luminance ) {
+            mark_dirty();
             ensure_nonuniform();
             m->lum[p.x()][p.y()] = luminance;
         }
 
         void update_lum_add( const point_sm_ms &p, const item &i ) {
+            mark_dirty();
             ensure_nonuniform();
             if( i.is_emissive() && m->lum[p.x()][p.y()] < 255 ) {
                 m->lum[p.x()][p.y()]++;
@@ -289,6 +305,7 @@ class submap
 
         // TODO: Replace this as it essentially makes itm public
         cata::colony<item> &get_items( const point_sm_ms &p ) {
+            mark_dirty();
             ensure_nonuniform();
             return m->itm[p.x()][p.y()];
         }
@@ -303,6 +320,7 @@ class submap
 
         // TODO: Replace this as it essentially makes fld public
         field &get_field( const point_sm_ms &p ) {
+            mark_dirty();
             ensure_nonuniform();
             return m->fld[p.x()][p.y()];
         }
@@ -324,6 +342,7 @@ class submap
         };
 
         void insert_cosmetic( const point_sm_ms &p, const std::string &type, const std::string &str ) {
+            mark_dirty();
             cosmetic_t ins;
 
             ins.pos = p;
@@ -338,6 +357,7 @@ class submap
         }
 
         void set_temperature_mod( units::temperature_delta new_temperature_mod ) {
+            mark_dirty();
             temperature_mod = units::to_fahrenheit_delta( new_temperature_mod );
         }
 
@@ -458,12 +478,19 @@ class submap
 
         // Runtime cache metadata is separate from serialized terrain state.
         geometry_version geometry_version_; // NOLINT(cata-serialize)
+        std::uint64_t dirty_revision_ = 1; // NOLINT(cata-serialize)
         mutable std::uint16_t actualize_feature_mask_ = 0; // NOLINT(cata-serialize)
         mutable bool actualize_feature_mask_valid_ = false; // NOLINT(cata-serialize)
         bool deferred_mapgen_ = false; // NOLINT(cata-serialize)
         time_point deferred_gen_time_ = calendar::turn_zero; // NOLINT(cata-serialize)
 
     public:
+        std::uint64_t dirty_revision() const noexcept {
+            return dirty_revision_;
+        }
+        void mark_dirty() noexcept {
+            ++dirty_revision_;
+        }
         std::uint16_t get_actualize_feature_mask() const;
         void invalidate_actualize_feature_mask() noexcept {
             actualize_feature_mask_valid_ = false;
@@ -475,10 +502,12 @@ class submap
             return deferred_gen_time_;
         }
         void mark_deferred_mapgen( const time_point &when ) noexcept {
+            mark_dirty();
             deferred_mapgen_ = true;
             deferred_gen_time_ = when;
         }
         void clear_deferred_mapgen() noexcept {
+            mark_dirty();
             deferred_mapgen_ = false;
         }
         bool has_original_ter( const point_sm_ms &p ) const;

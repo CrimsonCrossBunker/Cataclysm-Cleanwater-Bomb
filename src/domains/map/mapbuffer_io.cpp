@@ -95,6 +95,8 @@ struct queued_quad_meta {
     tripoint_abs_omt om_addr;
     std::uint64_t hash = 0;
     std::size_t size = 0;
+    std::array<mapbuffer::saved_submap_stamp, 4> clean_slots{};
+    bool clean_eligible = false;
     bool remove = false;
 };
 
@@ -161,6 +163,8 @@ void record_dispatched_quad_hashes(
         entry.hash = meta.hash;
         entry.size = meta.size;
         entry.failed_ops = failed_ops;
+        entry.clean_slots = meta.clean_slots;
+        entry.clean_eligible = meta.clean_eligible;
     }
 }
 
@@ -204,7 +208,9 @@ bool dispatch_uncompressed_quads_async(
                          on_drained );
         }
         record_dispatched_quad_hashes(
-        saved_quad_hashes, { { quad.om_addr, payload_hash, payload_size, quad.remove } },
+        saved_quad_hashes,
+        { { quad.om_addr, payload_hash, payload_size, quad.clean_slots,
+            quad.clean_eligible, quad.remove } },
         target, false, failed_ops, queued );
         if( !queued ) {
             all_queued = false;
@@ -337,11 +343,12 @@ void mapbuffer::save_internal( bool delete_after_save,
         std::vector<tripoint_abs_sm> async_submaps_to_delete;
         prepare_quad_writes_batch(
             delete_after_save, resident_maps, async_submaps_to_delete, prepared,
-            collect_stats ? &stats : nullptr );
+            &stats, writer );
+        last_skipped_clean_revision_ = stats.skipped_clean_revision;
         const auto t_dispatch0 = collect_stats ? std::chrono::steady_clock::now()
                                  : std::chrono::steady_clock::time_point{};
         const bool all_queued = dispatch_prepared_quads_async(
-                                    *writer, prepared, collect_stats ? &stats : nullptr );
+                                    *writer, prepared, &stats );
         const auto t_flush0 = collect_stats ? std::chrono::steady_clock::now()
                               : std::chrono::steady_clock::time_point{};
         if( flush_and_throw ) {
@@ -559,7 +566,8 @@ bool mapbuffer::dispatch_prepared_quads_async(
         }
         archive_group &grp = groups[it->second];
         grp.metas.push_back( queued_quad_meta{
-            quad.om_addr, quad.payload_hash, quad.payload.size(), quad.remove
+            quad.om_addr, quad.payload_hash, quad.payload.size(),
+            quad.clean_slots, quad.clean_eligible, quad.remove
         } );
         ccb::domains::savegame::zzip_entry_op op;
         op.entry_name = std::filesystem::u8path( quad.entry_name );
