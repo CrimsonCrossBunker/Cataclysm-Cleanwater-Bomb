@@ -146,7 +146,8 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
     if( choice.operation == "unload_fuel" ) {
         static const itype_id battery( "battery" );
         static const itype_id plutonium( "plut_cell" );
-        return choice.part_id == 0 && !who.body_state().controlling_vehicle && std::abs( target.velocity ) <= 100 &&
+        return choice.part_id == 0 && !who.body_state().controlling_vehicle &&
+               std::abs( target.velocity ) <= 100 &&
                choice.fuel.is_valid() && choice.fuel != battery && choice.fuel->phase == phase_id::SOLID &&
                target.fuel_left( here, choice.fuel ) >= ( choice.fuel == plutonium ? PLUTONIUM_CHARGES : 1 );
     }
@@ -171,7 +172,7 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
                                       ( here.world() != nullptr ? here.world()->creatures() : nullptr );
         const npc *member = creatures != nullptr ? creatures->critter_by_id<npc>( choice.crew ) : nullptr;
         const ccb::sim::WorldRuntime *const rt = member != nullptr ?
-            ( member->world() != nullptr ? member->world() : here.world() ) : nullptr;
+                ( member->world() != nullptr ? member->world() : here.world() ) : nullptr;
         return member && member != &who && !member->is_dead_state() && !member->is_hallucination() &&
                !( rt != nullptr && rt->controls() != nullptr ?
                   rt->controls()->controlled( *member ) : member->has_native_player_control() ) &&
@@ -252,8 +253,8 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
             selected.unset_crew();
         } else {
             creature_tracker *creatures = who.world() != nullptr ? who.world()->creatures() :
-                                      ( here.world() != nullptr ? here.world()->creatures() : nullptr );
-        const npc *member = creatures != nullptr ? creatures->critter_by_id<npc>( choice.crew ) : nullptr;
+                                          ( here.world() != nullptr ? here.world()->creatures() : nullptr );
+            const npc *member = creatures != nullptr ? creatures->critter_by_id<npc>( choice.crew ) : nullptr;
             return member && target.assign_seat( selected, *member );
         }
     } else if( choice.operation == "hide_wiring" ) {
@@ -301,7 +302,8 @@ void smash_vehicle_alarm( Character &player_character, map &here, vehicle &targe
     const int rand = ccb::sim::random::range( player_character.world(),  1, 100 );
 
     if( percent_controls > rand ) {
-        ccb::domains::vehicles::collision::damage_direct( target,  here, vp_controls, vp_controls.info().durability / 4 );
+        ccb::domains::vehicles::collision::damage_direct( target,  here, vp_controls,
+                vp_controls.info().durability / 4 );
 
         if( vp_controls.removed || vp_controls.is_broken() ) {
             player_character.body_state().controlling_vehicle = false;
@@ -312,7 +314,8 @@ void smash_vehicle_alarm( Character &player_character, map &here, vehicle &targe
         }
     }
     if( percent_alarm > rand ) {
-        ccb::domains::vehicles::collision::damage_direct( target,  here, vp_security, vp_security.info().durability / 5 );
+        ccb::domains::vehicles::collision::damage_direct( target,  here, vp_security,
+                vp_security.info().durability / 5 );
         // chance to disable alarm immediately, or disable on destruction
         if( percent_alarm / 4 > rand || vp_security.is_broken() ) {
             target.is_alarm_on = false;
@@ -441,7 +444,7 @@ std::optional<bool> execute_vehicle_subsystem_action( Character &who, map &here,
     }
     if( selection.action == "autopilot_patrol" ) {
         const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
-                                                 ( target.world() != nullptr ? target.world() : here.world() );
+                ( target.world() != nullptr ? target.world() : here.world() );
         if( wr == nullptr || wr->zones() == nullptr ||
             !wr->zones()->has_near(
                 zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),

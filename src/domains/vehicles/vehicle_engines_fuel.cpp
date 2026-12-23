@@ -92,34 +92,41 @@ static const efftype_id effect_winded( "winded" );
 static const json_character_flag json_flag_MUSCLE_VEH_BOOST( "MUSCLE_VEH_BOOST" );
 static const std::string flag_E_COMBUSTION( "E_COMBUSTION" );
 
-bool ccb::domains::vehicles::fuel::is_engine_type_on( const vehicle &veh_self,  const vehicle_part &vp, const itype_id &ft )
+bool ccb::domains::vehicles::fuel::is_engine_type_on( const vehicle &veh_self,
+        const vehicle_part &vp, const itype_id &ft )
 {
-    return ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) && ccb::domains::vehicles::fuel::is_engine_type( veh_self,  vp, ft );
+    return ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) &&
+           ccb::domains::vehicles::fuel::is_engine_type( veh_self,  vp, ft );
 }
 
-bool ccb::domains::vehicles::fuel::has_engine_type( const vehicle &veh_self,  const itype_id &ft, const bool enabled )
+bool ccb::domains::vehicles::fuel::has_engine_type( const vehicle &veh_self,  const itype_id &ft,
+        const bool enabled )
 {
     for( const int p : veh_self.engines ) {
         const vehicle_part &vp = veh_self.parts[p];
-        if( ccb::domains::vehicles::fuel::is_engine_type( veh_self,  vp, ft ) && ( !enabled || ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) ) ) {
+        if( ccb::domains::vehicles::fuel::is_engine_type( veh_self,  vp, ft ) && ( !enabled ||
+                ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) ) ) {
             return true;
         }
     }
     return false;
 }
 
-bool ccb::domains::vehicles::fuel::has_engine_type_not( const vehicle &veh_self,  const itype_id &ft, const bool enabled )
+bool ccb::domains::vehicles::fuel::has_engine_type_not( const vehicle &veh_self,
+        const itype_id &ft, const bool enabled )
 {
     for( const int p : veh_self.engines ) {
         const vehicle_part &vp = veh_self.parts[p];
-        if( !ccb::domains::vehicles::fuel::is_engine_type( veh_self,  vp, ft ) && ( !enabled || ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) ) ) {
+        if( !ccb::domains::vehicles::fuel::is_engine_type( veh_self,  vp, ft ) && ( !enabled ||
+                ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) ) ) {
             return true;
         }
     }
     return false;
 }
 
-std::optional<std::string> ccb::domains::vehicles::fuel::has_engine_conflict( const vehicle &veh_self,  const vpart_info &possible_conflict )
+std::optional<std::string> ccb::domains::vehicles::fuel::has_engine_conflict(
+    const vehicle &veh_self,  const vpart_info &possible_conflict )
 {
     if( !possible_conflict.engine_info ) {
         return std::nullopt; // not an engine
@@ -141,27 +148,32 @@ std::optional<std::string> ccb::domains::vehicles::fuel::has_engine_conflict( co
     return std::nullopt;
 }
 
-bool ccb::domains::vehicles::fuel::is_engine_type( const vehicle &/*veh_self*/,  const vehicle_part &vp, const itype_id  &ft )
+bool ccb::domains::vehicles::fuel::is_engine_type( const vehicle &/*veh_self*/,
+        const vehicle_part &vp, const itype_id  &ft )
 {
     return vp.ammo_current().is_null() ? vp.fuel_current() == ft : vp.ammo_current() == ft;
 }
 
-bool ccb::domains::vehicles::fuel::is_engine_type_combustion( const vehicle &/*veh_self*/,  const vehicle_part &vp )
+bool ccb::domains::vehicles::fuel::is_engine_type_combustion( const vehicle &/*veh_self*/,
+        const vehicle_part &vp )
 {
     return vp.info().has_flag( flag_E_COMBUSTION );
 }
 
-bool ccb::domains::vehicles::fuel::is_perpetual_type( const vehicle &/*veh_self*/,  const vehicle_part &vp )
+bool ccb::domains::vehicles::fuel::is_perpetual_type( const vehicle &/*veh_self*/,
+        const vehicle_part &vp )
 {
     return item( vp.info().fuel_type ).has_flag( flag_PERPETUAL );
 }
 
-bool ccb::domains::vehicles::fuel::is_engine_on( const vehicle &/*veh_self*/,  const vehicle_part &vp )
+bool ccb::domains::vehicles::fuel::is_engine_on( const vehicle &/*veh_self*/,
+        const vehicle_part &vp )
 {
     return vp.is_available() && vp.enabled;
 }
 
-bool ccb::domains::vehicles::fuel::is_alternator_on( const vehicle &veh_self,  map &here, const vehicle_part &vp )
+bool ccb::domains::vehicles::fuel::is_alternator_on( const vehicle &veh_self,  map &here,
+        const vehicle_part &vp )
 {
     if( vp.is_unavailable() ) {
         return false;
@@ -179,13 +191,15 @@ bool ccb::domains::vehicles::fuel::is_alternator_on( const vehicle &veh_self,  m
     return false;
 }
 
-void ccb::domains::vehicles::fuel::backfire( const vehicle &veh_self,  map *here, const vehicle_part &vp )
+void ccb::domains::vehicles::fuel::backfire( const vehicle &veh_self,  map *here,
+        const vehicle_part &vp )
 {
     // single space after the exclamation mark because it does not end the sentence
     //~ backfire sound
     const std::string text = _( "a loud BANG! from the %s" ); // NOLINT(cata-text-style);
     const tripoint_bub_ms pos = veh_self.bub_part_pos( *here, vp );
-    const int volume = 40 + units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  *here, vp, true ) ) / 10000;
+    const int volume = 40 + units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self,
+                                            *here, vp, true ) ) / 10000;
     if( here != nullptr && here->is_reality_bubble() ) { // TODO: Make sound handling map aware.
         sounds::sound( here->world() != nullptr ? here->world() : veh_self.world(), pos, volume,
                        sounds::sound_t::movement, string_format( text, vp.name() ), true,
@@ -195,8 +209,9 @@ void ccb::domains::vehicles::fuel::backfire( const vehicle &veh_self,  map *here
 
 // engines & alternators all have power.
 // engines provide, whilst alternators consume.
-units::power ccb::domains::vehicles::fuel::part_vpower_w( const vehicle &veh_self,  map &here, const vehicle_part &vp,
-                                     const bool at_full_hp )
+units::power ccb::domains::vehicles::fuel::part_vpower_w( const vehicle &veh_self,  map &here,
+        const vehicle_part &vp,
+        const bool at_full_hp )
 {
     const vpart_info &vpi = vp.info();
     const int vp_index = veh_self.index_of_part( &vp );
@@ -215,15 +230,17 @@ units::power ccb::domains::vehicles::fuel::part_vpower_w( const vehicle &veh_sel
             if( const Character *muscle_user = veh_self.get_passenger( vp_index ) ) {
                 // Calculate virtual strength bonus from cycling proficiency
                 float muscle_veh_boost_bonus = 0;
-                const float athlete_form_bonus = ccb::domains::character::get_proficiency_bonus( *(muscle_user),  "athlete",
-                    proficiency_bonus_type::strength );
-                if( ccb::domains::character::has_trait_flag( *(muscle_user),  json_flag_MUSCLE_VEH_BOOST ) ) {
+                const float athlete_form_bonus = ccb::domains::character::get_proficiency_bonus( *( muscle_user ),
+                                                 "athlete",
+                                                 proficiency_bonus_type::strength );
+                if( ccb::domains::character::has_trait_flag( *( muscle_user ),  json_flag_MUSCLE_VEH_BOOST ) ) {
                     muscle_veh_boost_bonus = 8;
                 }
                 ///\EFFECT_STR increases power produced for MUSCLE_* vehicles
                 const float muscle_multiplier = muscle_user->get_str() - 8 + athlete_form_bonus +
                                                 muscle_veh_boost_bonus;
-                const float weary_multiplier = ccb::domains::character::exertion_adjusted_move_multiplier( *(muscle_user) );
+                const float weary_multiplier = ccb::domains::character::exertion_adjusted_move_multiplier( *
+                                               ( muscle_user ) );
                 const float engine_multiplier = vpi.engine_info->muscle_power_factor;
                 pwr += units::from_watt( muscle_multiplier * weary_multiplier * engine_multiplier );
             }
@@ -282,7 +299,7 @@ int64_t muscle_fuel_left( const vehicle &veh_self, map &here )
 {
     Character *driver = veh_self.get_driver( here );
     const optional_vpart_position vp_at = driver && !driver->is_dead_state() ?
-                                        here.veh_at( driver->pos_bub() ) : optional_vpart_position( std::nullopt );
+                                          here.veh_at( driver->pos_bub() ) : optional_vpart_position( std::nullopt );
     const int p = vp_at && &vp_at->vehicle() == &veh_self ?
                   veh_self.avail_part_with_feature( vp_at->part_index(), VPFLAG_ENGINE ) : -1;
     if( p < 0 ) {
@@ -331,7 +348,8 @@ int64_t vehicle::fuel_left( map &here, const itype_id &ftype,
     return fl;
 }
 
-int ccb::domains::vehicles::fuel::engine_fuel_left( const vehicle &veh_self,  map &here, const vehicle_part &vp )
+int ccb::domains::vehicles::fuel::engine_fuel_left( const vehicle &veh_self,  map &here,
+        const vehicle_part &vp )
 {
     if( ccb::domains::vehicles::gasifier::is_wood_gas_fuel( vp.fuel_current() ) ) {
         return static_cast<int>( std::min<int64_t>( INT_MAX,
@@ -344,7 +362,8 @@ int vehicle::fuel_capacity( map &here, const itype_id &ftype ) const
 {
     if( ftype == fuel_type_battery ) { // batteries get special treatment due to power cables
         int64_t capacity = 0;
-        for( const std::pair<const vehicle *const, float> &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( *this,  here ) ) {
+        for( const std::pair<const vehicle *const, float> &pair :
+             ccb::domains::vehicles::power_grid::search_connected_vehicles( *this,  here ) ) {
             const vehicle &veh = *pair.first;
             for( const int part_idx : veh.batteries ) {
                 const vehicle_part &vp = veh.parts[part_idx];
@@ -368,22 +387,25 @@ int vehicle::fuel_capacity( map &here, const itype_id &ftype ) const
     } );
 }
 
-int ccb::domains::vehicles::fuel::drain( vehicle &veh_self,  map &here, const itype_id &ftype, int amount,
-                    const std::function<bool( vehicle_part & )> &filter,
-                    bool apply_loss )
+int ccb::domains::vehicles::fuel::drain( vehicle &veh_self,  map &here, const itype_id &ftype,
+        int amount,
+        const std::function<bool( vehicle_part & )> &filter,
+        bool apply_loss )
 {
     return ccb::domains::vehicles::fuel::drain( veh_self,  &here, ftype, amount, filter, apply_loss );
 }
 
-int ccb::domains::vehicles::fuel::drain( vehicle &veh_self,  map *here, const itype_id &ftype, int amount,
-                    const std::function<bool( vehicle_part & )> &filter,
-                    bool apply_loss )
+int ccb::domains::vehicles::fuel::drain( vehicle &veh_self,  map *here, const itype_id &ftype,
+        int amount,
+        const std::function<bool( vehicle_part & )> &filter,
+        bool apply_loss )
 {
     if( ftype == fuel_type_battery ) {
         // Batteries get special handling to take advantage of jumper
         // cables -- discharge_battery knows how to recurse properly
         // (including taking cable power loss into account).
-        int remnant = ccb::domains::vehicles::power_grid::discharge_battery( veh_self,  *here, amount, apply_loss );
+        int remnant = ccb::domains::vehicles::power_grid::discharge_battery( veh_self,  *here, amount,
+                      apply_loss );
 
         // discharge_battery returns amount of charges that were not
         // found anywhere in the power network, whereas this function
@@ -410,7 +432,8 @@ int ccb::domains::vehicles::fuel::drain( vehicle &veh_self,  map *here, const it
     return drained;
 }
 
-int ccb::domains::vehicles::fuel::drain( vehicle &veh_self,  map &here, const int index, int amount, bool apply_loss )
+int ccb::domains::vehicles::fuel::drain( vehicle &veh_self,  map &here, const int index, int amount,
+        bool apply_loss )
 {
     if( index < 0 || index >= static_cast<int>( veh_self.parts.size() ) ) {
         debugmsg( "Tried to drain an invalid part index: %d", index );
@@ -422,7 +445,8 @@ int ccb::domains::vehicles::fuel::drain( vehicle &veh_self,  map &here, const in
         //to not break existing code, but C++ requires you also invoke all optional
         //arguments to the left of any invoked. make sure to change this if the default for
         //filters in the function above ever changes
-        return ccb::domains::vehicles::fuel::drain( veh_self,  here, fuel_type_battery, amount, return_true< vehicle_part &>, apply_loss );
+        return ccb::domains::vehicles::fuel::drain( veh_self,  here, fuel_type_battery, amount,
+                return_true< vehicle_part &>, apply_loss );
     }
     if( !pt.is_tank() || !pt.ammo_remaining( ) ) {
         debugmsg( "Tried to drain something without any liquid: %s amount: %d ammo: %d",
@@ -435,7 +459,8 @@ int ccb::domains::vehicles::fuel::drain( vehicle &veh_self,  map &here, const in
     return drained;
 }
 
-units::power ccb::domains::vehicles::fuel::basic_consumption( const vehicle &veh_self,  map &here, const itype_id &ftype )
+units::power ccb::domains::vehicles::fuel::basic_consumption( const vehicle &veh_self,  map &here,
+        const itype_id &ftype )
 {
     units::power fcon = 0_W;
     for( const int p : veh_self.engines ) {
@@ -443,8 +468,10 @@ units::power ccb::domains::vehicles::fuel::basic_consumption( const vehicle &veh
         if( !ccb::domains::vehicles::fuel::is_engine_type_on( veh_self,  vp, ftype ) ) {
             continue;
         }
-        if( vp.ammo_current() == fuel_type_battery && ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp ) >= 0_W ) {
-            fcon -= ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp ); // Electric engine - use epower instead
+        if( vp.ammo_current() == fuel_type_battery &&
+            ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp ) >= 0_W ) {
+            fcon -= ccb::domains::vehicles::power_grid::part_epower( veh_self,
+                    vp ); // Electric engine - use epower instead
         } else if( !ccb::domains::vehicles::fuel::is_perpetual_type( veh_self,  vp ) ) {
             fcon += ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  here,  vp );
             if( vp.has_fault_flag( "DOUBLE_FUEL_CONSUMPTION" ) ) {
@@ -455,7 +482,8 @@ units::power ccb::domains::vehicles::fuel::basic_consumption( const vehicle &veh
     return fcon;
 }
 
-int ccb::domains::vehicles::fuel::consumption_per_hour( const vehicle &veh_self,  const itype_id &ftype, units::energy fuel_per_s )
+int ccb::domains::vehicles::fuel::consumption_per_hour( const vehicle &veh_self,
+        const itype_id &ftype, units::energy fuel_per_s )
 {
     item fuel = item( ftype );
     if( fuel_per_s == 0_J || fuel.has_flag( flag_PERPETUAL ) || !veh_self.engine_on ) {
@@ -463,19 +491,23 @@ int ccb::domains::vehicles::fuel::consumption_per_hour( const vehicle &veh_self,
     }
 
     units::energy energy_per_h = fuel_per_s * 3600;
-    units::energy energy_per_liter = ccb::domains::items::get_base_material( fuel ).get_fuel_data().energy;
+    units::energy energy_per_liter = ccb::domains::items::get_base_material(
+                                         fuel ).get_fuel_data().energy;
 
     return -1000 * energy_per_h / energy_per_liter;
 }
 
-units::power ccb::domains::vehicles::kinematics::total_power( const vehicle &veh_self,  map &here, const bool fueled, const bool safe )
+units::power ccb::domains::vehicles::kinematics::total_power( const vehicle &veh_self,  map &here,
+        const bool fueled, const bool safe )
 {
     return veh_self.total_power_at_altitude( here, fueled, safe, veh_self.operating_altitude( here ) );
 }
 
-units::power ccb::domains::vehicles::fuel::engine_fuel_usage( const vehicle &veh_self,  const vehicle_part &vp )
+units::power ccb::domains::vehicles::fuel::engine_fuel_usage( const vehicle &veh_self,
+        const vehicle_part &vp )
 {
-    if( !ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) || ccb::domains::vehicles::fuel::is_perpetual_type( veh_self,  vp ) ) {
+    if( !ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) ||
+        ccb::domains::vehicles::fuel::is_perpetual_type( veh_self,  vp ) ) {
         return 0_W;
     }
     units::power usage = vp.info().energy_consumption;
@@ -502,10 +534,12 @@ std::map < itype_id, units::power > vehicle::fuel_usage() const
     return ret;
 }
 
-units::energy ccb::domains::vehicles::fuel::drain_energy( vehicle &veh_self,  const itype_id &ftype, units::energy wanted_energy )
+units::energy ccb::domains::vehicles::fuel::drain_energy( vehicle &veh_self,  const itype_id &ftype,
+        units::energy wanted_energy )
 {
     if( ccb::domains::vehicles::gasifier::is_wood_gas_fuel( ftype ) ) {
-        const units::energy drained = ccb::domains::vehicles::gasifier::drain_wood_gas_energy( veh_self, wanted_energy );
+        const units::energy drained = ccb::domains::vehicles::gasifier::drain_wood_gas_energy( veh_self,
+                                      wanted_energy );
         ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
         return drained;
     }
@@ -652,21 +686,25 @@ void consume_fuel_driver_exercise( vehicle &veh_self, map &here, int load, doubl
 
 } // namespace
 
-void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, int load, bool idling )
+void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, int load,
+        bool idling )
 {
     const double strain_now = ccb::domains::vehicles::kinematics::strain( veh_self, here );
-    for( const auto &fuel_pr : compute_consume_fuel_demand( veh_self, here, load, idling, strain_now ) ) {
+    for( const auto &fuel_pr : compute_consume_fuel_demand( veh_self, here, load, idling,
+            strain_now ) ) {
         const itype_id &ft = fuel_pr.first;
         units::energy to_consume = fuel_pr.second * 1_seconds;
         auto inserted = veh_self.fuel_used_last_turn.insert( { ft, 0_J } );
         inserted.first->second += to_consume;
-        const units::energy minimum_remainder = std::min( 0_J, 1_J - ccb::domains::items::fuel_energy( item( ft ) ) );
+        const units::energy minimum_remainder = std::min( 0_J,
+                                                1_J - ccb::domains::items::fuel_energy( item( ft ) ) );
         units::energy remainder = std::max( veh_self.fuel_remainder[ ft ], minimum_remainder );
         to_consume -= remainder;
 
         if( to_consume > 0_J ) {
-            veh_self.fuel_remainder[ ft ] = std::max( ccb::domains::vehicles::fuel::drain_energy( veh_self, ft, to_consume ) - to_consume,
-                                             minimum_remainder );
+            veh_self.fuel_remainder[ ft ] = std::max( ccb::domains::vehicles::fuel::drain_energy( veh_self, ft,
+                                            to_consume ) - to_consume,
+                                            minimum_remainder );
         } else {
             veh_self.fuel_remainder[ ft ] = -to_consume;
         }
@@ -701,7 +739,8 @@ bool ccb::domains::vehicles::power_grid::has_available_electric_engine( vehicle 
 {
     for( const int p : veh_self.engines ) {
         const vehicle_part &vp = veh_self.parts[p];
-        if( ccb::domains::vehicles::fuel::is_engine_type( veh_self,  vp, fuel_type_battery ) && ( vp.is_available() || vp.enabled ) ) {
+        if( ccb::domains::vehicles::fuel::is_engine_type( veh_self,  vp, fuel_type_battery ) &&
+            ( vp.is_available() || vp.enabled ) ) {
             return true;
         }
     }
@@ -728,7 +767,8 @@ std::pair < int, double > ccb::domains::vehicles::fuel::get_exhaust_part( const 
     return std::make_pair( exhaust_part, muffle );
 }
 
-tripoint_bub_ms ccb::domains::vehicles::fuel::exhaust_dest( const vehicle &veh_self,  map *here, int part )
+tripoint_bub_ms ccb::domains::vehicles::fuel::exhaust_dest( const vehicle &veh_self,  map *here,
+        int part )
 {
     if( veh_self.tags.count( "EXHAUST_REQUIRED" ) &&
         ( veh_self.parts[part].info().has_flag( "EXHAUST_PIPE" ) ||

@@ -89,8 +89,8 @@ int cargo_priority_tier( const vehicle_part &vp )
 }
 
 void collect_cargo_indices( const vehicle &veh, const std::vector<int> &candidates,
-                          const int min_tier, const bool include_cleaner,
-                          std::vector<int> &result )
+                            const int min_tier, const bool include_cleaner,
+                            std::vector<int> &result )
 {
     for( const int idx : candidates ) {
         if( idx < 0 || idx >= static_cast<int>( veh.parts.size() ) ) {
@@ -346,7 +346,8 @@ int part_displayed_at_world_tile( const vehicle &veh, const tripoint_rel_ms &pre
     const int hide_z_at_or_above = in_vehicle
                                    ? ccb::internal::vehicle_split::vpart_location_on_roof->z_order
                                    : INT_MAX;
-    const int min_z_order = below_roof ? 0 : ccb::internal::vehicle_split::vpart_location_on_roof->z_order;
+    const int min_z_order = below_roof ? 0 :
+                            ccb::internal::vehicle_split::vpart_location_on_roof->z_order;
 
     int best_idx = -1;
     int best_score = INT_MIN;
