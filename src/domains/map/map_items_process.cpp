@@ -601,16 +601,30 @@ void ccb::domains::maps::process_items_in_vehicles( map &map_self, submap &curre
 void ccb::domains::maps::process_items_in_vehicle( map &map_self, vehicle &cur_veh,
         submap &current_submap, bool process_all )
 {
+    if( !cur_veh.has_fluid_tanks && cur_veh.active_items.empty() &&
+        cur_veh.item_processor_parts.empty() ) {
+        return;
+    }
     const bool engine_heater_is_on = cur_veh.has_part( "E_HEATER", true ) && cur_veh.engine_on;
     for( const vpart_reference &vp : cur_veh.get_any_parts( VPFLAG_FLUIDTANK ) ) {
         vp.part().process_contents( map_self, vp.pos_bub( map_self ), engine_heater_is_on );
     }
 
+    if( cur_veh.active_items.empty() && cur_veh.item_processor_parts.empty() ) {
+        return;
+    }
+    const bool had_active_items = !cur_veh.active_items.empty();
     auto cargo_parts = cur_veh.get_parts_including_carried( VPFLAG_CARGO );
-    for( const vpart_reference &vp : cargo_parts ) {
-        process_vehicle_items( cur_veh, vp.part_index(), map_self );
+    if( !cur_veh.item_processor_parts.empty() ) {
+        for( const vpart_reference &vp : cargo_parts ) {
+            process_vehicle_items( cur_veh, vp.part_index(), map_self );
+        }
     }
 
+    if( !had_active_items ) {
+        return;
+    }
+    cur_veh.cargo_light_cache_dirty = true;
     std::vector<item_reference> active_items =
         process_all ? cur_veh.active_items.get() : cur_veh.active_items.get_for_processing();
     for( item_reference &active_item_ref : active_items ) {

@@ -18,6 +18,7 @@
 #include "domains/creatures/creature_tracker.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
 #include "domains/game/viewer.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/lightmap.h"
@@ -173,29 +174,50 @@ std::shared_ptr<const ccb::session::RenderMinimapSnapshot> capture_minimap_snaps
 
     const point_rel_ms start( center.x() - total_tiles_count.x / 2,
                               center.y() - total_tiles_count.y / 2 );
+    const int x_lo = std::max( 0, -start.x() );
+    const int x_hi = std::min( total_tiles_count.x, MAPSIZE_X - start.x() );
+    const int y_lo = std::max( 0, -start.y() );
+    const int y_hi = std::min( total_tiles_count.y, MAPSIZE_Y - start.y() );
     std::vector<ccb::session::RenderMinimapBeacon> beacons;
-    for( int y = 0; y < total_tiles_count.y; ++y ) {
-        for( int x = 0; x < total_tiles_count.x; ++x ) {
-            const tripoint_bub_ms p = start + tripoint_bub_ms( x, y, center.z() );
-            if( !here.inbounds( p ) ) {
-                continue;
-            }
-            const lit_level lighting = access_cache.visibility_cache[p.x()][p.y()];
-            if( lighting == lit_level::DARK || lighting == lit_level::BLANK ) {
-                continue;
-            }
-            const Creature *const critter = creatures.creature_at( p, true );
-            if( critter == nullptr || !you.sees( here, *critter ) ) {
-                continue;
-            }
-            ccb::session::RenderMinimapBeacon b;
-            b.grid_x = static_cast<std::uint16_t>( x );
-            b.grid_y = static_cast<std::uint16_t>( y );
-            b.base_color = sdl_to_rgba8( curses_color_to_SDL( critter->symbol_color() ) );
-            b.hostile_pulse = is_hostile_beacon_critter( *critter, you );
-            beacons.push_back( b );
+    auto consider_beacon = [&]( const Creature &critter ) {
+        if( critter.is_dead_state() ) {
+            return;
         }
+        const tripoint_bub_ms p = critter.pos_bub( here );
+        if( p.z() != center.z() || !here.inbounds( p ) ) {
+            return;
+        }
+        const int gx = p.x() - start.x();
+        const int gy = p.y() - start.y();
+        if( gx < x_lo || gx >= x_hi || gy < y_lo || gy >= y_hi ) {
+            return;
+        }
+        const lit_level lighting = access_cache.visibility_cache[p.x()][p.y()];
+        if( lighting == lit_level::DARK || lighting == lit_level::BLANK ) {
+            return;
+        }
+        if( !you.sees( here, critter ) ) {
+            return;
+        }
+        ccb::session::RenderMinimapBeacon b;
+        b.grid_x = static_cast<std::uint16_t>( gx );
+        b.grid_y = static_cast<std::uint16_t>( gy );
+        b.base_color = sdl_to_rgba8( curses_color_to_SDL( critter.symbol_color() ) );
+        b.hostile_pulse = is_hostile_beacon_critter( critter, you );
+        beacons.push_back( b );
+    };
+    consider_beacon( you );
+    for( const npc &guy : creatures.all_npcs() ) {
+        consider_beacon( guy );
     }
+    for( const monster &mon : creatures.all_monsters() ) {
+        consider_beacon( mon );
+    }
+    std::sort( beacons.begin(), beacons.end(),
+               []( const ccb::session::RenderMinimapBeacon &a,
+                   const ccb::session::RenderMinimapBeacon &b ) {
+        return a.grid_y != b.grid_y ? a.grid_y < b.grid_y : a.grid_x < b.grid_x;
+    } );
 
     const bool tiles_fresh = cached_snap && cached_tile_key == tile_key;
     if( tiles_fresh && cached_snap->beacons.size() == beacons.size() ) {
@@ -223,16 +245,15 @@ std::shared_ptr<const ccb::session::RenderMinimapSnapshot> capture_minimap_snaps
         snap->tiles = cached_snap->tiles;
     } else {
         snap->tiles.reserve( 2048 );
-        for( int y = 0; y < total_tiles_count.y; ++y ) {
-            for( int x = 0; x < total_tiles_count.x; ++x ) {
-                const tripoint_bub_ms p = start + tripoint_bub_ms( x, y, center.z() );
-                if( !here.inbounds( p ) ) {
-                    continue;
-                }
-                const lit_level lighting = access_cache.visibility_cache[p.x()][p.y()];
+        for( int y = y_lo; y < y_hi; ++y ) {
+            const int py = start.y() + y;
+            for( int x = x_lo; x < x_hi; ++x ) {
+                const int px = start.x() + x;
+                const lit_level lighting = access_cache.visibility_cache[px][py];
                 if( lighting == lit_level::DARK || lighting == lit_level::BLANK ) {
                     continue;
                 }
+                const tripoint_bub_ms p( px, py, center.z() );
                 const SDL_Color color = lit_minimap_color(
                                             here, p, lighting, nv_goggle, brightness );
                 snap->tiles.push_back( ccb::session::RenderMinimapTile{

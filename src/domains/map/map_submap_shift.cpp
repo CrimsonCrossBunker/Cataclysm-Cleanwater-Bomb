@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
+#include "domains/items/item_contents.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle.h"
 
@@ -368,11 +369,19 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     for( const std::unique_ptr<vehicle> &veh : tmpsub->vehicles ) {
         if( !veh->actualize_overflow_checked ) {
             // spill out items too large, MIGRATION pockets etc from vehicle parts
+            bool any_checked = false;
             for( const vpart_reference &vp : veh->get_all_parts() ) {
                 const item &base_const = vp.part().get_base();
-                ccb::domains::items::overflow( const_cast<item &>( base_const ),  *this, vp.pos_bub( *this ) );
+                if( !base_const.get_contents().empty() ||
+                    base_const.get_contents().has_pocket_type( pocket_type::MIGRATION ) ) {
+                    ccb::domains::items::overflow(
+                        const_cast<item &>( base_const ), *this, vp.pos_bub( *this ) );
+                    any_checked = true;
+                }
             }
-            veh->refresh( );
+            if( any_checked || veh->insides_dirty || veh->relative_parts.empty() ) {
+                veh->refresh();
+            }
             veh->actualize_overflow_checked = true;
         }
     }

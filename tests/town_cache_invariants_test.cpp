@@ -30,6 +30,7 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 #include "game.h"
+#include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
 #include "player_helpers.h"
@@ -229,4 +230,92 @@ TEST_CASE( "sim_thread_bridge_hot_input_counter_and_mouse_coalescing", "[sim_thr
     consumer.join();
     CHECK( popped_hot.load( std::memory_order_acquire ) == kHotBurst );
     CHECK_FALSE( bridge.has_queued_hot_gameplay_input() );
+}
+
+TEST_CASE( "town_phase_t3_vision_touched_z_mask_preserves_underground_empty",
+           "[town][t3][vision]" )
+{
+    clear_map_without_vision();
+    clear_avatar();
+    build_test_map( ter_id( "t_pavement" ) );
+    map &here = get_map();
+    REQUIRE( here.supports_zlevels() );
+
+    const tripoint_bub_ms player_pos( 60, 60, 0 );
+    for( int dx = -2; dx <= 2; ++dx ) {
+        for( int dy = -2; dy <= 2; ++dy ) {
+            if( std::abs( dx ) == 2 || std::abs( dy ) == 2 ) {
+                here.ter_set( player_pos + point( dx, dy ), ter_id( "t_wall" ) );
+            }
+        }
+    }
+    // Open a floor gap far outside the opaque room so no_floor_gaps is false on z=0.
+    here.ter_set( tripoint_bub_ms( 60, 35, 0 ), ter_id( "t_open_air" ) );
+    here.ter_set( tripoint_bub_ms( 60, 35, -1 ), ter_id( "t_floor" ) );
+    avatar &player_character = get_avatar();
+    player_character.setpos( here, player_pos );
+
+    here.invalidate_map_cache( 0 );
+    ccb::domains::maps::build_map_cache( here, 0, true );
+    REQUIRE_FALSE( here.access_cache( 0 ).no_floor_gaps );
+    here.update_visibility_cache( 0 );
+    here.update_visibility_cache( -1 );
+    CHECK( here.access_cache( -1 ).seen_cache_empty );
+    CHECK( here.access_cache( -1 ).visibility_cache_all_blank );
+
+    // Opening a floor gap right next to the player must expose z=-1 immediately.
+    const tripoint_bub_ms near_pit( 61, 60, 0 );
+    here.ter_set( near_pit, ter_id( "t_open_air" ) );
+    here.ter_set( tripoint_bub_ms( 61, 60, -1 ), ter_id( "t_floor" ) );
+    here.set_floor_cache_dirty( 0 );
+    here.set_seen_cache_dirty( 0 );
+    ccb::domains::maps::build_map_cache( here, 0, true );
+    here.update_visibility_cache( 0 );
+    here.update_visibility_cache( -1 );
+    CHECK_FALSE( here.access_cache( -1 ).seen_cache_empty );
+    CHECK_FALSE( here.access_cache( -1 ).visibility_cache_all_blank );
+}
+
+TEST_CASE( "town_phase_t3_vehicle_light_parts_and_cargo_cache_invalidation",
+           "[town][t3][vehicle][lightmap]" )
+{
+    clear_map_without_vision();
+    clear_avatar();
+    build_test_map( ter_id( "t_pavement" ) );
+    set_time( calendar::turn_zero + 0_hours );
+    map &here = get_map();
+    avatar &player_character = get_avatar();
+    player_character.setpos( here, tripoint_bub_ms( 55, 60, 0 ) );
+
+    vehicle *const cart = here.add_vehicle(
+                              vproto_id( "shopping_cart" ), tripoint_bub_ms( 60, 60, 0 ),
+                              0_degrees, -1, veh_spawn_status::UNDAMAGED );
+    REQUIRE( cart != nullptr );
+    REQUIRE_FALSE( cart->uncovered_cargo_parts.empty() );
+    const int cargo_idx = cart->uncovered_cargo_parts.front();
+    vehicle_part &cargo_vp = cart->part( cargo_idx );
+
+    ccb::domains::maps::set_lightmap_cache_dirty( here, 0 );
+    ccb::domains::maps::build_map_cache( here, 0, false );
+    CHECK_FALSE( cart->cargo_light_cache_dirty );
+    CHECK_FALSE( cart->has_luminous_cargo );
+    const float dark_light = here.ambient_light_at( tripoint_bub_ms( 60, 60, 0 ) );
+
+    // Adding an active flashlight into uncovered cargo must invalidate and light the map.
+    item lamp( itype_id( "flashlight_on" ) );
+    lamp.ammo_set( itype_id( "battery" ), 50 );
+    const auto added = cart->add_item( here, cargo_vp, lamp );
+    REQUIRE( added.has_value() );
+    CHECK( cart->cargo_light_cache_dirty );
+    ccb::domains::maps::set_lightmap_cache_dirty( here, 0 );
+    ccb::domains::maps::build_map_cache( here, 0, false );
+    CHECK( cart->has_luminous_cargo );
+    CHECK( here.ambient_light_at( tripoint_bub_ms( 60, 60, 0 ) ) > dark_light );
+
+    // Removing the luminous item must invalidate and restore unlit ambient level.
+    REQUIRE( cart->remove_item( cargo_vp, &( **added ) ) );
+    CHECK( cart->cargo_light_cache_dirty );
+    ccb::domains::maps::set_lightmap_cache_dirty( here, 0 );
+    ccb::domains::maps::build_map_cache( here, 0, false );
+    CHECK_FALSE( cart->has_luminous_cargo );
 }

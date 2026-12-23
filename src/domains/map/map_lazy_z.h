@@ -12,10 +12,27 @@
 
 class map;
 class mapbuffer;
+class overmapbuffer;
 class submap;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace ccb::domains::maps
 {
+
+bool can_fast_skip_featureless_level( const ccb::sim::WorldRuntime *wr, overmapbuffer &omb,
+                                      const tripoint_abs_omt &p, int gridz,
+                                      const oter_id &terrain_type );
+
+bool is_omt_already_generated_for_pregen( map &here, mapbuffer &mb, const tripoint_abs_omt &omt,
+        std::optional<int> lazy_focus_z );
+
+bool restore_saved_omt_missing_levels_without_mapgen(
+    map &here, mapbuffer &mb, const tripoint_abs_omt &grid_abs_omt,
+    std::optional<int> lazy_focus_z );
 
 bool can_defer_omt_z_level( int gridz, int focus_z, const oter_id &terrain_type );
 

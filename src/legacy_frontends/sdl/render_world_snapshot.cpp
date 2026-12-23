@@ -97,24 +97,24 @@ smooth_lighting::layer_inputs build_layer_inputs( const map &here, const avatar 
     };
 }
 
-bool has_contextual_item_match( const tileset &ts, const dynamic_tile_context &ctx )
+bool has_contextual_item_match_direct( const tileset &ts, const furn_t &furniture,
+                                       const ter_t &terrain )
 {
     const auto has_key = [&]( const std::string & k ) {
         return ts.item_layer_data.find( k ) != ts.item_layer_data.end();
     };
-    const auto any_flag = [&]( const std::vector<std::string> &flags ) {
+    const auto any_flag = [&]( const auto & flags ) {
         return std::any_of( flags.begin(), flags.end(), has_key );
     };
-    return has_key( ctx.furniture ) || any_flag( ctx.furniture_flags ) ||
-           has_key( ctx.terrain ) || any_flag( ctx.terrain_flags );
+    return has_key( furniture.id.str() ) || any_flag( furniture.get_flags() ) ||
+           has_key( terrain.id.str() ) || any_flag( terrain.get_flags() );
 }
 
 snow_cover capture_ground_snow_cover( const map &here, const weather_manager &weather,
                                       const tripoint_bub_ms &pos,
                                       std::unordered_map<tripoint_abs_omt, snow_cover> &cache )
 {
-    if( !here.inbounds( pos ) || here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos ) ||
-        here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos ) ) {
+    if( !here.inbounds( pos ) ) {
         return snow_cover::none;
     }
     const tripoint_abs_omt cell = snow_climate_cell( project_to<coords::omt>( here.get_abs( pos ) ) );
@@ -122,7 +122,10 @@ snow_cover capture_ground_snow_cover( const map &here, const weather_manager &we
     if( inserted ) {
         entry->second = classify_snow( weather.get_snow_depth_mm( cell ) );
     }
-    if( entry->second == snow_cover::none || ccb::domains::maps::is_open_air( here, pos ) ||
+    if( entry->second == snow_cover::none ||
+        here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos ) ||
+        here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos ) ||
+        ccb::domains::maps::is_open_air( here, pos ) ||
         ccb::domains::maps::is_roofed( here, pos, false ) ) {
         return snow_cover::none;
     }
@@ -191,12 +194,13 @@ void capture_frame_header( render_world_snapshot_producer &producer, const map &
     snap.hud.weather_id = get_weather_const().weather_id.str();
 }
 
-void capture_vehicles( render_world_snapshot_producer &producer, map &here,
-                       const avatar &you, render_world_snapshot &snap )
+std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &here,
+                                 const avatar &you, render_world_snapshot &snap )
 {
     snap.vehicles.clear();
     snap.header.camera_subtile_dx = 0.0;
     snap.header.camera_subtile_dy = 0.0;
+    std::uint32_t subtile_z_mask = 0U;
     const optional_vpart_position player_ovp = here.veh_at( you.pos_bub() );
     snap.header.player_vehicle_id = player_ovp ? vehicle_stable_id( player_ovp->vehicle() ) : 0;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> next_vehicle_abs;
@@ -209,6 +213,12 @@ void capture_vehicles( render_world_snapshot_producer &producer, map &here,
         const std::uint64_t vid = vehicle_stable_id( veh );
         const bool is_player_veh = ( vid == snap.header.player_vehicle_id );
         const tripoint_abs_ms cur_abs = veh.pos_abs();
+        if( veh.is_subtile() ) {
+            const int layer = here.layer_for_z( cur_abs.z() );
+            if( layer >= 0 && layer < 32 ) {
+                subtile_z_mask |= ( std::uint32_t{ 1 } << layer );
+            }
+        }
         double exact_x = static_cast<double>( cur_abs.x() );
         double exact_y = static_cast<double>( cur_abs.y() );
         if( is_player_veh ) {
@@ -244,6 +254,7 @@ void capture_vehicles( render_world_snapshot_producer &producer, map &here,
     }
     producer.prev_vehicle_abs.swap( next_vehicle_abs );
     producer.prev_vehicle_exact.swap( next_vehicle_exact );
+    return subtile_z_mask;
 }
 
 bool has_adjacent_subtile_vehicle( const map &here, const tripoint_bub_ms &cpos )
@@ -264,7 +275,8 @@ bool has_adjacent_subtile_vehicle( const map &here, const tripoint_bub_ms &cpos 
 }
 
 void capture_creatures_index( render_world_snapshot_producer &producer, const map &here,
-                              const avatar &you, render_world_snapshot &snap )
+                              const avatar &you, const std::uint32_t subtile_z_mask,
+                              render_world_snapshot &snap )
 {
     snap.creatures.clear();
     snap.creature_by_id.clear();
@@ -316,7 +328,11 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
         }
         if( !entry.near_subtile_vehicle ) {
             entry.subtile_sort_y = static_cast<float>( cpos.y() );
-            entry.near_subtile_vehicle = has_adjacent_subtile_vehicle( here, cpos );
+            const int layer = here.layer_for_z( cpos.z() );
+            if( layer >= 0 && layer < 32 &&
+                ( subtile_z_mask & ( std::uint32_t{ 1 } << layer ) ) != 0U ) {
+                entry.near_subtile_vehicle = has_adjacent_subtile_vehicle( here, cpos );
+            }
         }
         snap.creatures.emplace( cpos, std::move( entry ) );
     }
@@ -423,15 +439,24 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
     var->ground_snow = 0;
     var->relief_shade = 0;
 
+    point_sm_ms local;
+    const submap *const sm = here.inbounds( pos ) ? here.unsafe_get_submap_at( pos, local ) : nullptr;
+    const memorized_tile *mem_tile = nullptr;
     if( !var->invisible[0] ) {
-        const field &f = here.field_at( pos );
-        const field_type_id disp_fld = f.displayed_field_type();
-        var->set_field_content( disp_fld ? disp_fld : fd_null,
-                                disp_fld ? f.displayed_intensity() : 0 );
+        if( sm != nullptr && sm->field_count == 0 ) {
+            var->set_field_content( fd_null, 0 );
+        } else {
+            const field &f = here.field_at( pos );
+            const field_type_id disp_fld = f.displayed_field_type();
+            var->set_field_content( disp_fld ? disp_fld : fd_null,
+                                    disp_fld ? f.displayed_intensity() : 0 );
+        }
         if( ccb::domains::maps::sees_some_items( here, pos, you ) ) {
-            const maptile &tile = here.maptile_at( pos );
-            const int count = static_cast<int>( tile.get_item_count() );
+            const int count = sm != nullptr
+                              ? static_cast<int>( const_maptile( sm, local ).get_item_count() )
+                              : static_cast<int>( here.maptile_at( pos ).get_item_count() );
             if( count > 0 ) {
+                const maptile tile = here.maptile_at( pos );
                 const item &itm = tile.get_uppermost_item();
                 const mtype *const mon = ccb::domains::items::get_mtype( itm );
                 var->set_item_content(
@@ -463,10 +488,11 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
                 var->relief_shade = static_cast<std::int8_t>( std::clamp( shade, -127, 127 ) );
             }
         }
-    } else if( mem_builder != nullptr ) {
-        const memorized_tile &mt = ccb::domains::character::get_memorized_tile(
-                                       you, here.get_abs( pos ) );
-        mem_builder->emplace( pos, mt );
+    } else {
+        mem_tile = &ccb::domains::character::get_memorized_tile( you, here.get_abs( pos ) );
+        if( mem_builder != nullptr ) {
+            mem_builder->emplace( pos, *mem_tile );
+        }
     }
 
     // Vehicle part capture
@@ -485,34 +511,38 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
     }
     if( !vpart_set ) {
         if( !var->invisible[0] ) {
-            const optional_vpart_position ovp = here.veh_at( pos );
-            if( ovp ) {
-                const vehicle &veh = ovp->vehicle();
-                if( veh.is_subtile() ) {
-                    capture_subtile_vpart( ovp, you, tri, var, resolve_vpart_tint( veh, ovp->mount_pos3() ) );
-                    if( !var->vpart_content.is_null() ) {
-                        var->vpart_vehicle_id = vehicle_stable_id( veh );
-                        var->vpart_mount_pos = ovp->mount_pos();
-                        var->has_subtile_vehicle = true;
-                        vpart_set = true;
-                    }
-                } else {
-                    const vpart_display vd =
-                        ccb::domains::vehicles::interaction::get_display_of_tile( veh, ovp->mount_pos3() );
-                    if( !vd.id.is_null() ) {
-                        var->set_vpart_content(
-                            vd.id, vd.is_open ? open_ : vd.is_broken ? broken : 0,
-                            angle_to_dir4( veh.face.dir() - 270_degrees ),
-                            vd.variant.id, vd.carried_furn, vd.has_cargo,
-                            resolve_vpart_tint( veh, ovp->mount_pos3() ) );
-                        var->vpart_vehicle_id = vehicle_stable_id( veh );
-                        var->vpart_mount_pos = ovp->mount_pos();
-                        vpart_set = true;
+            if( has_vehicles_on_z ) {
+                const optional_vpart_position ovp = here.veh_at( pos );
+                if( ovp ) {
+                    const vehicle &veh = ovp->vehicle();
+                    if( veh.is_subtile() ) {
+                        capture_subtile_vpart( ovp, you, tri, var, resolve_vpart_tint( veh, ovp->mount_pos3() ) );
+                        if( !var->vpart_content.is_null() ) {
+                            var->vpart_vehicle_id = vehicle_stable_id( veh );
+                            var->vpart_mount_pos = ovp->mount_pos();
+                            var->has_subtile_vehicle = true;
+                            vpart_set = true;
+                        }
+                    } else {
+                        const vpart_display vd =
+                            ccb::domains::vehicles::interaction::get_display_of_tile( veh, ovp->mount_pos3() );
+                        if( !vd.id.is_null() ) {
+                            var->set_vpart_content(
+                                vd.id, vd.is_open ? open_ : vd.is_broken ? broken : 0,
+                                angle_to_dir4( veh.face.dir() - 270_degrees ),
+                                vd.variant.id, vd.carried_furn, vd.has_cargo,
+                                resolve_vpart_tint( veh, ovp->mount_pos3() ) );
+                            var->vpart_vehicle_id = vehicle_stable_id( veh );
+                            var->vpart_mount_pos = ovp->mount_pos();
+                            vpart_set = true;
+                        }
                     }
                 }
             }
         } else {
-            const memorized_tile &t = ccb::domains::character::get_memorized_tile(
+            const memorized_tile &t = mem_tile != nullptr
+                                      ? *mem_tile
+                                      : ccb::domains::character::get_memorized_tile(
                                           you, here.get_abs( pos ) );
             std::string_view tid = string_starts_with( t.get_dec_id(), "vp_" )
                                    ? t.get_dec_id() : std::string_view{};
@@ -562,13 +592,27 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
             const auto &fov = req.field_override != nullptr ? *req.field_override : empty_field_ov;
             extras.fields = capture_field_render_views(
                                 here, pos, var->field_content, var->invisible, fov );
-            const bool need_ctx = ( !extras.fields.empty() && !fld_overridden ) ||
-                                  ( !var->invisible[0] && var->sees_items && var->item_count > 0 );
-            if( need_ctx ) {
+            const bool has_fields_ctx = !extras.fields.empty() && !fld_overridden;
+            const bool check_items = !var->invisible[0] && var->sees_items && var->item_count > 0 &&
+                                     req.tileset_ptr != nullptr &&
+                                     !req.tileset_ptr->item_layer_data.empty();
+            if( has_fields_ctx ) {
                 extras.tile_ctx = capture_dynamic_tile_context( here, pos );
-                if( !var->invisible[0] && var->sees_items && var->item_count > 0 &&
-                    req.tileset_ptr != nullptr &&
-                    has_contextual_item_match( *req.tileset_ptr, *extras.tile_ctx ) ) {
+                if( check_items &&
+                    has_contextual_item_match_direct(
+                        *req.tileset_ptr,
+                        sm != nullptr ? const_maptile( sm, local ).get_furn_t()
+                        : here.maptile_at( pos ).get_furn_t(),
+                        sm != nullptr ? const_maptile( sm, local ).get_ter_t()
+                        : here.maptile_at( pos ).get_ter_t() ) ) {
+                    extras.item_layers = capture_item_layer_views( here, pos );
+                }
+            } else if( check_items ) {
+                const const_maptile tile = sm != nullptr ? const_maptile( sm, local )
+                                           : here.maptile_at( pos );
+                if( has_contextual_item_match_direct(
+                        *req.tileset_ptr, tile.get_furn_t(), tile.get_ter_t() ) ) {
+                    extras.tile_ctx = capture_dynamic_tile_context( here, pos );
                     extras.item_layers = capture_item_layer_views( here, pos );
                 }
             }
@@ -624,8 +668,8 @@ void capture_and_publish_render_world_snapshot(
     CATA_PROFILE_SCOPE_NAMED( "tiles.capture_render_snapshot" );
     render_world_snapshot &snap = producer.channel.writer_buffer();
     capture_frame_header( producer, here, you, req, snap );
-    capture_vehicles( producer, here, you, snap );
-    capture_creatures_index( producer, here, you, snap );
+    const std::uint32_t subtile_z_mask = capture_vehicles( producer, here, you, snap );
+    capture_creatures_index( producer, here, you, subtile_z_mask, snap );
     capture_light_layers( producer, here, you, draw_cache, req, snap );
 
     if( snap.synced_draw_cache_generation != draw_cache.generation ) {
@@ -662,6 +706,7 @@ void capture_and_publish_render_world_snapshot(
     std::shared_ptr<std::unordered_map<tripoint_bub_ms, memorized_tile>> mem_map;
     if( rebuild_memory ) {
         mem_map = std::make_shared<std::unordered_map<tripoint_bub_ms, memorized_tile>>();
+        mem_map->reserve( 1024 );
     }
 
     const weather_manager &weather = get_weather_const();

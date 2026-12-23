@@ -158,6 +158,8 @@ bool frame::prepare( const bool capture_floor_blocked )
     used_workers_ = false;
     captured_floor_blocked_ = capture_floor_blocked;
     horizontal_costs_ms_.fill( 0.0 );
+    chunk_touched_out_z_.fill( 0U );
+    chunk_touched_blocked_z_.fill( 0U );
     if( cancelled_.load( std::memory_order_relaxed ) ) {
         return false;
     }
@@ -222,13 +224,18 @@ bool frame::prepare( const bool capture_floor_blocked )
                 }
                 const std::chrono::steady_clock::time_point start =
                     std::chrono::steady_clock::now();
+                std::uint32_t touched_out = 0U;
+                std::uint32_t touched_blk = 0U;
                 for( unsigned segment = begin; segment < end; ++segment ) {
                     if( cancelled_.load( std::memory_order_relaxed ) ) {
                         break;
                     }
                     cast_horizontal( out, in, floors, values, segment,
-                                     floor_block != nullptr ? &floor_blocked : nullptr );
+                                     floor_block != nullptr ? &floor_blocked : nullptr,
+                                     &touched_out, floor_block != nullptr ? &touched_blk : nullptr );
                 }
+                chunk_touched_out_z_[chunk] = touched_out;
+                chunk_touched_blocked_z_[chunk] = touched_blk;
                 horizontal_costs_ms_[chunk] = std::chrono::duration<double, std::milli>(
                                                   std::chrono::steady_clock::now() - start ).count();
             } );
@@ -258,7 +265,9 @@ bool frame::prepare( const bool capture_floor_blocked )
     return true;
 }
 bool frame::apply( const array_of_grids_of<float> &out, const lease &request,
-                   const array_of_grids_of<float> *floor_blocked_out )
+                   const array_of_grids_of<float> *floor_blocked_out,
+                   std::uint32_t *out_touched_z_mask,
+                   std::uint32_t *out_touched_blocked_z_mask )
 {
     assert_owner();
     if( request.owner_ != this || request.generation_ != generation_ ||
@@ -270,6 +279,8 @@ bool frame::apply( const array_of_grids_of<float> &out, const lease &request,
         return false;
     }
     CATA_PROFILE_SCOPE_NAMED( "vision.merge" );
+    std::uint32_t total_out_mask = 0U;
+    std::uint32_t total_blk_mask = 0U;
     // Fixed block order retains max's left-operand treatment of ties/NaN and
     // cumulative origin/camera visibility already stored by the owner.
     for( unsigned chunk = 0; chunk < prepared_chunks_; ++chunk ) {
@@ -277,19 +288,29 @@ bool frame::apply( const array_of_grids_of<float> &out, const lease &request,
         if( box.empty() ) {
             continue;
         }
+        const std::uint32_t out_mask = chunk_touched_out_z_[chunk];
+        const std::uint32_t blk_mask = chunk_touched_blocked_z_[chunk];
+        total_out_mask |= out_mask;
+        total_blk_mask |= blk_mask;
+        if( out_mask == 0U && ( floor_blocked_out == nullptr || blk_mask == 0U ) ) {
+            continue;
+        }
         const int y_lo = box.y_lo;
         const int y_count = box.y_hi - y_lo + 1;
         for( int z = box.z_lo; z <= box.z_hi; ++z ) {
-            const light_grid &source = ( *outputs_[chunk] )[z];
-            light_grid &dst_grid = *out[z];
-            for( int x = box.x_lo; x <= box.x_hi; ++x ) {
-                float *const dst = &dst_grid[x][y_lo];
-                const float *const src = &source[x][y_lo];
-                for( int i = 0; i < y_count; ++i ) {
-                    dst[i] = std::max( dst[i], src[i] );
+            const std::uint32_t z_bit = std::uint32_t{ 1 } << z;
+            if( ( out_mask & z_bit ) != 0U ) {
+                const light_grid &source = ( *outputs_[chunk] )[z];
+                light_grid &dst_grid = *out[z];
+                for( int x = box.x_lo; x <= box.x_hi; ++x ) {
+                    float *const dst = &dst_grid[x][y_lo];
+                    const float *const src = &source[x][y_lo];
+                    for( int i = 0; i < y_count; ++i ) {
+                        dst[i] = std::max( dst[i], src[i] );
+                    }
                 }
             }
-            if( floor_blocked_out != nullptr ) {
+            if( floor_blocked_out != nullptr && ( blk_mask & z_bit ) != 0U ) {
                 const light_grid &floor_source = ( *floor_blocked_outputs_[chunk] )[z];
                 light_grid &wall_grid = *( *floor_blocked_out )[z];
                 for( int x = box.x_lo; x <= box.x_hi; ++x ) {
@@ -301,6 +322,12 @@ bool frame::apply( const array_of_grids_of<float> &out, const lease &request,
                 }
             }
         }
+    }
+    if( out_touched_z_mask != nullptr ) {
+        *out_touched_z_mask |= total_out_mask;
+    }
+    if( out_touched_blocked_z_mask != nullptr ) {
+        *out_touched_blocked_z_mask |= total_blk_mask;
     }
     return true;
 }

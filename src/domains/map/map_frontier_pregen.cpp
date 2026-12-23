@@ -8,6 +8,7 @@
 
 #include "domains/map/map.h"
 #include "domains/map/map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
@@ -177,15 +178,15 @@ int pregenerate_frontier_omts( ccb::sim::WorldRuntime &wr, const int hint_dx, co
         if( !omb->has( project_to<coords::om>( cand.omt.xy() ) ) ) {
             continue;
         }
-        const tripoint_abs_sm grid_sm_base = project_to<coords::sm>( cand.omt );
-        if( ccb::internal::map_split::omt_submaps_complete( *mb, grid_sm_base ) ) {
+        const std::optional<int> focus_z = here->supports_zlevels() ?
+                                           std::optional<int>( here->get_abs_sub().z() ) : std::nullopt;
+        if( ccb::domains::maps::is_omt_already_generated_for_pregen(
+                *here, *mb, cand.omt, focus_z ) ) {
             continue;
         }
         const auto omt_t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
                             : std::chrono::steady_clock::time_point{};
         bool dummy_cleanup = false;
-        const std::optional<int> focus_z = here->supports_zlevels() ?
-                                           std::optional<int>( here->get_abs_sub().z() ) : std::nullopt;
         ccb::internal::map_split::generate_incomplete_omt(
             *here, *mb, cand.omt, /*main_inbounds=*/false, dummy_cleanup, focus_z );
         if( slow_ms > 0.0 ) {

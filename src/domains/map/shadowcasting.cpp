@@ -220,7 +220,8 @@ void process_zlight_tile(
     bool &started_block, bool &started_span,
     T &current_transparency, T &last_intensity, slope &new_start_minor,
     const slope &trailing_edge_major, const slope &leading_edge_major,
-    const slope &trailing_edge_minor, const slope &leading_edge_minor )
+    const slope &trailing_edge_minor, const slope &leading_edge_minor,
+    std::uint32_t *touched_out_z_mask, std::uint32_t *touched_blocked_z_mask )
 {
     T new_transparency = ( *input_arrays[z_index] )[current.x()][current.y()];
 
@@ -257,10 +258,20 @@ void process_zlight_tile(
             cata::mdarray<T, point_bub_ms> &walls = *( *floor_blocked_caches )[z_index];
             walls[current.x()][current.y()] =
                 std::max( walls[current.x()][current.y()], last_intensity );
+            if constexpr( std::is_floating_point_v<T> ) {
+                if( touched_blocked_z_mask != nullptr && last_intensity > T{ 0 } ) {
+                    *touched_blocked_z_mask |= ( std::uint32_t{ 1 } << z_index );
+                }
+            }
         }
     } else {
         ( *output_caches[z_index] )[current.x()][current.y()] =
             std::max( ( *output_caches[z_index] )[current.x()][current.y()], last_intensity );
+        if constexpr( std::is_floating_point_v<T> ) {
+            if( touched_out_z_mask != nullptr && last_intensity > T{ 0 } ) {
+                *touched_out_z_mask |= ( std::uint32_t{ 1 } << z_index );
+            }
+        }
     }
 
     if( !started_span ) {
@@ -328,7 +339,8 @@ static void cast_horizontal_zlight_row(
     const slope &trailing_edge_major, const slope &leading_edge_major,
     cata::list<span<T>> &spans, typename cata::list<span<T>>::iterator &this_span,
     tripoint_bub_ms &current, tripoint_rel_ms &delta,
-    bool &started_block, T &current_transparency, T &last_intensity, slope &new_start_minor )
+    bool &started_block, T &current_transparency, T &last_intensity, slope &new_start_minor,
+    std::uint32_t *touched_out_z_mask, std::uint32_t *touched_blocked_z_mask )
 {
     bool started_span = false;
     bool fixed_inbounds = true;
@@ -378,7 +390,8 @@ static void cast_horizontal_zlight_row(
                 dy2_dz2, z_index, distance, calc_cache, spans, this_span, started_block, started_span,
                 current_transparency, last_intensity, new_start_minor,
                 trailing_edge_major, leading_edge_major,
-                trailing_edge_minor, leading_edge_minor );
+                trailing_edge_minor, leading_edge_minor,
+                touched_out_z_mask, touched_blocked_z_mask );
         }
     }
 
@@ -397,7 +410,8 @@ static void cast_horizontal_zlight_segment(
     const array_of_grids_of<const bool> &floor_caches,
     const tripoint_bub_ms &offset, const int offset_distance,
     const T numerator, const bool use_trig_distance,
-    const array_of_grids_of<T> *floor_blocked_caches )
+    const array_of_grids_of<T> *floor_blocked_caches,
+    std::uint32_t *touched_out_z_mask, std::uint32_t *touched_blocked_z_mask )
 {
     const int radius = MAX_VIEW_DISTANCE - offset_distance;
 
@@ -453,7 +467,8 @@ static void cast_horizontal_zlight_segment(
                                                bounds, output_caches, input_arrays, floor_caches, floor_blocked_caches,
                                                offset, offset_distance, numerator, use_trig_distance, distance, dy2_dz2, z_index,
                                                calc_cache, trailing_edge_major, leading_edge_major, spans, this_span, current, delta,
-                                               started_block, current_transparency, last_intensity, new_start_minor );
+                                               started_block, current_transparency, last_intensity, new_start_minor,
+                                               touched_out_z_mask, touched_blocked_z_mask );
             }
 
             advance_zlight_span<T, is_transparent, accumulate>(
@@ -472,7 +487,8 @@ static void cast_vertical_zlight_segment(
     const array_of_grids_of<const bool> &floor_caches,
     const tripoint_bub_ms &offset, const int offset_distance,
     const T numerator, const bool use_trig_distance,
-    const array_of_grids_of<T> *floor_blocked_caches )
+    const array_of_grids_of<T> *floor_blocked_caches,
+    std::uint32_t *touched_out_z_mask, std::uint32_t *touched_blocked_z_mask )
 {
     constexpr int min_z = -OVERMAP_DEPTH;
     constexpr int max_z = OVERMAP_HEIGHT;
@@ -574,7 +590,8 @@ static void cast_vertical_zlight_segment(
                         numerator, use_trig_distance, current, delta, dy2_dz2, z_index, distance,
                         calc_cache, spans, this_span, started_block, started_span, current_transparency,
                         last_intensity, new_start_minor, trailing_edge_major, leading_edge_major,
-                        trailing_edge_minor, leading_edge_minor );
+                        trailing_edge_minor, leading_edge_minor,
+                        touched_out_z_mask, touched_blocked_z_mask );
                 }
 
                 // If we end the row with an opaque tile, set the span to start at the next row
@@ -600,11 +617,14 @@ void horizontal_segment( const array_of_grids_of<T> &out,
                          const array_of_grids_of<const bool> &floors,
                          const tripoint_bub_ms &origin, int penalty, T numerator,
                          bool use_trig_distance, unsigned segment,
-                         const array_of_grids_of<T> *floor_blocked_caches )
+                         const array_of_grids_of<T> *floor_blocked_caches,
+                         std::uint32_t *touched_out_z_mask = nullptr,
+                         std::uint32_t *touched_blocked_z_mask = nullptr )
 {
 #define CAST_SEGMENT(N, XX, XY, YX, YY) \
     case N: cast_horizontal_zlight_segment<XX, XY, YX, YY, Z, T, calc, check, accumulate>( \
-            out, in, floors, origin, penalty, numerator, use_trig_distance, floor_blocked_caches ); break
+            out, in, floors, origin, penalty, numerator, use_trig_distance, floor_blocked_caches, \
+            touched_out_z_mask, touched_blocked_z_mask ); break
     switch( segment ) {
             CAST_SEGMENT( 0, 0, 1, 1, 0 );
             CAST_SEGMENT( 1, 1, 0, 0, 1 );
@@ -625,16 +645,22 @@ void vertical_segments( const array_of_grids_of<T> &out,
                         const array_of_grids_of<const bool> &floors,
                         const tripoint_bub_ms &origin, int penalty, T numerator,
                         bool use_trig_distance,
-                        const array_of_grids_of<T> *floor_blocked_caches )
+                        const array_of_grids_of<T> *floor_blocked_caches,
+                        std::uint32_t *touched_out_z_mask = nullptr,
+                        std::uint32_t *touched_blocked_z_mask = nullptr )
 {
     cast_vertical_zlight_segment<1, 1, Z, T, calc, check, accumulate>( out, in, floors,
-            origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
+            origin, penalty, numerator, use_trig_distance, floor_blocked_caches,
+            touched_out_z_mask, touched_blocked_z_mask );
     cast_vertical_zlight_segment < 1, -1, Z, T, calc, check, accumulate > ( out, in, floors,
-            origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
+            origin, penalty, numerator, use_trig_distance, floor_blocked_caches,
+            touched_out_z_mask, touched_blocked_z_mask );
     cast_vertical_zlight_segment < -1, 1, Z, T, calc, check, accumulate > ( out, in, floors,
-            origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
+            origin, penalty, numerator, use_trig_distance, floor_blocked_caches,
+            touched_out_z_mask, touched_blocked_z_mask );
     cast_vertical_zlight_segment < -1, -1, Z, T, calc, check, accumulate > ( out, in, floors,
-            origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
+            origin, penalty, numerator, use_trig_distance, floor_blocked_caches,
+            touched_out_z_mask, touched_blocked_z_mask );
 }
 } // namespace
 
@@ -644,18 +670,20 @@ void cast_horizontal( const array_of_grids_of<float> &out,
                       const array_of_grids_of<const float> &in,
                       const array_of_grids_of<const bool> &floors,
                       const snapshot &p, unsigned segment,
-                      const array_of_grids_of<float> *floor_blocked_caches )
+                      const array_of_grids_of<float> *floor_blocked_caches,
+                      std::uint32_t *touched_out_z_mask,
+                      std::uint32_t *touched_blocked_z_mask )
 {
     const bool down = p.direction == vertical_direction::DOWN ||
                       ( p.direction == vertical_direction::BOTH && segment < 8 );
     if( down ) {
         horizontal_segment < -1, float, sight_calc, sight_check, accumulate_transparency > (
             out, in, floors, p.origin, p.offset_distance, p.numerator, p.trig_distance, segment % 8,
-            floor_blocked_caches );
+            floor_blocked_caches, touched_out_z_mask, touched_blocked_z_mask );
     } else {
         horizontal_segment<1, float, sight_calc, sight_check, accumulate_transparency>(
             out, in, floors, p.origin, p.offset_distance, p.numerator, p.trig_distance, segment % 8,
-            floor_blocked_caches );
+            floor_blocked_caches, touched_out_z_mask, touched_blocked_z_mask );
     }
 }
 void cast_vertical( const array_of_grids_of<float> &out,
@@ -663,17 +691,21 @@ void cast_vertical( const array_of_grids_of<float> &out,
                     const array_of_grids_of<const bool> &floors,
                     const tripoint_bub_ms &origin, int penalty, float numerator,
                     vertical_direction direction, bool use_trig_distance,
-                    const array_of_grids_of<float> *floor_blocked_caches )
+                    const array_of_grids_of<float> *floor_blocked_caches,
+                    std::uint32_t *touched_out_z_mask,
+                    std::uint32_t *touched_blocked_z_mask )
 {
     if( direction != vertical_direction::UP ) {
         CATA_PROFILE_SCOPE_NAMED( "vision.vertical_down" );
         vertical_segments < -1, float, sight_calc, sight_check, accumulate_transparency > (
-            out, in, floors, origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
+            out, in, floors, origin, penalty, numerator, use_trig_distance, floor_blocked_caches,
+            touched_out_z_mask, touched_blocked_z_mask );
     }
     if( direction != vertical_direction::DOWN ) {
         CATA_PROFILE_SCOPE_NAMED( "vision.vertical_up" );
         vertical_segments<1, float, sight_calc, sight_check, accumulate_transparency>(
-            out, in, floors, origin, penalty, numerator, use_trig_distance, floor_blocked_caches );
+            out, in, floors, origin, penalty, numerator, use_trig_distance, floor_blocked_caches,
+            touched_out_z_mask, touched_blocked_z_mask );
     }
 }
 } // namespace vision_preparation
@@ -686,7 +718,9 @@ void cast_zlight( const array_of_grids_of<T> &out,
                   const array_of_grids_of<const bool> &floors,
                   const tripoint_bub_ms &origin, int penalty, T numerator, vertical_direction dir,
                   double *horizontal_cost_ms,
-                  const array_of_grids_of<T> *floor_blocked_caches )
+                  const array_of_grids_of<T> *floor_blocked_caches,
+                  std::uint32_t *touched_out_z_mask,
+                  std::uint32_t *touched_blocked_z_mask )
 {
     CATA_PROFILE_SCOPE();
     const bool use_trig_distance = trigdist;
@@ -702,7 +736,8 @@ void cast_zlight( const array_of_grids_of<T> &out,
             CATA_PROFILE_SCOPE_NAMED( "vision.horizontal_segments" );
             for( unsigned i = 0; i < 8; ++i ) {
                 horizontal_segment < -1, T, calc, check, accumulate > ( out, in, floors, origin,
-                        penalty, numerator, use_trig_distance, i, floor_blocked_caches );
+                        penalty, numerator, use_trig_distance, i, floor_blocked_caches,
+                        touched_out_z_mask, touched_blocked_z_mask );
             }
         }
         if( horizontal_cost_ms ) {
@@ -711,7 +746,8 @@ void cast_zlight( const array_of_grids_of<T> &out,
         }
         CATA_PROFILE_SCOPE_NAMED( "vision.vertical_down" );
         vertical_segments < -1, T, calc, check, accumulate > ( out, in, floors, origin,
-                penalty, numerator, use_trig_distance, floor_blocked_caches );
+                penalty, numerator, use_trig_distance, floor_blocked_caches,
+                touched_out_z_mask, touched_blocked_z_mask );
     }
     if( dir != vertical_direction::DOWN ) {
         const std::chrono::steady_clock::time_point start = horizontal_cost_ms ?
@@ -720,7 +756,8 @@ void cast_zlight( const array_of_grids_of<T> &out,
             CATA_PROFILE_SCOPE_NAMED( "vision.horizontal_segments" );
             for( unsigned i = 0; i < 8; ++i ) {
                 horizontal_segment<1, T, calc, check, accumulate>( out, in, floors, origin,
-                        penalty, numerator, use_trig_distance, i, floor_blocked_caches );
+                        penalty, numerator, use_trig_distance, i, floor_blocked_caches,
+                        touched_out_z_mask, touched_blocked_z_mask );
             }
         }
         if( horizontal_cost_ms ) {
@@ -729,7 +766,8 @@ void cast_zlight( const array_of_grids_of<T> &out,
         }
         CATA_PROFILE_SCOPE_NAMED( "vision.vertical_up" );
         vertical_segments<1, T, calc, check, accumulate>( out, in, floors, origin,
-                penalty, numerator, use_trig_distance, floor_blocked_caches );
+                penalty, numerator, use_trig_distance, floor_blocked_caches,
+                touched_out_z_mask, touched_blocked_z_mask );
     }
 }
 
@@ -741,7 +779,8 @@ template void cast_zlight<float, sight_calc, sight_check, accumulate_transparenc
     const array_of_grids_of<const bool> &floor_caches,
     const tripoint_bub_ms &origin, int offset_distance, float numerator,
     vertical_direction dir, double *horizontal_cost_ms,
-    const array_of_grids_of<float> *floor_blocked_caches );
+    const array_of_grids_of<float> *floor_blocked_caches,
+    std::uint32_t *touched_out_z_mask, std::uint32_t *touched_blocked_z_mask );
 
 template void cast_zlight<fragment_cloud, shrapnel_calc, shrapnel_check, accumulate_fragment_cloud>(
     const array_of_grids_of<fragment_cloud> &output_caches,
@@ -749,4 +788,5 @@ template void cast_zlight<fragment_cloud, shrapnel_calc, shrapnel_check, accumul
     const array_of_grids_of<const bool> &floor_caches,
     const tripoint_bub_ms &origin, int offset_distance, fragment_cloud numerator,
     vertical_direction dir, double *horizontal_cost_ms,
-    const array_of_grids_of<fragment_cloud> *floor_blocked_caches );
+    const array_of_grids_of<fragment_cloud> *floor_blocked_caches,
+    std::uint32_t *touched_out_z_mask, std::uint32_t *touched_blocked_z_mask );

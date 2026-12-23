@@ -762,24 +762,21 @@ autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
         const tripoint_bub_ms &dest_loc, const tripoint_abs_ms &old_abs_pos )
 {
     ccb::sim::WorldRuntime *const world = you.world() != nullptr ? you.world() : here.world();
-    if( world == nullptr || world->sim_world()->safe_mode != SAFE_MODE_ON ) {
+    if( world == nullptr || world->sim_world()->safe_mode != SAFE_MODE_ON || you.is_hauling() ) {
         return autopeek_outcome::continue_move;
     }
     ccb::domains::maps::build_map_cache( here,  dest_loc.z() );
     here.update_visibility_cache( dest_loc.z() );
     ccb::domains::game::mon_info_update( *world );
-    if( ccb::domains::game::check_safe_mode_allowed( *world ) || you.is_hauling() ) {
+    if( ccb::domains::game::check_safe_mode_allowed( *world ) ) {
         return autopeek_outcome::continue_move;
     }
     const bool ignore_enemy = ccb::sim::prompts::run_autopeek_prompt( [&]() {
         const tripoint_bub_ms src_loc = here.get_bub( old_abs_pos );
-        tripoint_bub_ms center( src_loc.x(), src_loc.y(), dest_loc.z() );
         ccb::sim::prompts::LookAroundRequest req;
         req.show_window = false;
-        req.center_bub = { center.x(), center.y(), center.z() };
+        req.center_bub = { src_loc.x(), src_loc.y(), dest_loc.z() };
         req.start_point_bub = req.center_bub;
-        req.has_first_point = false;
-        req.select_zone = false;
         req.peeking = true;
         ccb::sim::prompts::LookAroundResponse res;
         ccb::sim::prompts::look_around_ext_into( req, res );

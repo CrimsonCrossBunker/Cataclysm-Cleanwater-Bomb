@@ -439,18 +439,11 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
     const int y_lo = base.y() - ( shift.y() < 0 ? distance : 0 );
     const int y_hi = base.y() + MAPSIZE - 1 + ( shift.y() > 0 ? distance : 0 );
 
-    // Restrict the z-sweep to the player's own z-level. Measurement showed that
-    // sweeping a few levels around the player queued ~92% non-existent quads
-    // (empty sky above, unexplored deep underground below): the worker then burned
-    // its time on file_exist checks for dead z-levels while the one live leading
-    // edge we are about to cross waited behind them in the queue, so the
-    // synchronous read still hit on the boundary frame. Horizontal crossings keep
-    // the player's z fixed, so queuing only that level lets the worker reach the
-    // real edge immediately. Cost: a z-change (stairs) gets no prefetch, but that
-    // is rare and one level at a time. Widen this if vertical travel needs it.
-    constexpr int Z_RADIUS = 0;
-    const int z_lo = std::max( here.min_z(), player_z - Z_RADIUS );
-    const int z_hi = std::min( here.max_z(), player_z + Z_RADIUS );
+    // Restrict prefetch to quads that actually exist on disk (via cached archive listing)
+    // and are not yet resident in memory, so we fetch saved town upper/basement floors
+    // asynchronously without wasting worker I/O probing empty sky or deep rock layers.
+    const int z_lo = here.supports_zlevels() ? here.min_z() : player_z;
+    const int z_hi = here.supports_zlevels() ? here.max_z() : player_z;
 
     // Free any previously buffered quads the player has now moved away from, so a
     // turn or reversal doesn't leave a stale frontier pinned in memory and the
@@ -462,10 +455,10 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
     mb.prefetch_evict_beyond( center_omt, ( evict_dist_sm + 1 ) / 2 );
 
     // Collect unique OMT quads (2x2 submaps share one .map file) outside the bubble,
-    // each tagged with its submap-distance from the player so nearer edges are read
-    // first.
+    // prioritizing nearer edges and the player's current z-level first.
     std::map<tripoint_abs_omt, int> quads;
     for( int z = z_lo; z <= z_hi; z++ ) {
+        const int z_penalty = std::abs( z - player_z );
         for( int sx = x_lo; sx <= x_hi; sx++ ) {
             for( int sy = y_lo; sy <= y_hi; sy++ ) {
                 // Skip submaps already inside the bubble; only prefetch new edges.
@@ -474,17 +467,19 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
                 if( inside_x && inside_y ) {
                     continue;
                 }
-                const tripoint_abs_omt om =
-                    project_to<coords::omt>( tripoint_abs_sm{ sx, sy, z } );
-                const int dist = std::max( std::abs( sx - center.x() ),
-                                           std::abs( sy - center.y() ) );
-                // Keep the smallest distance seen for this quad (a quad spans 2x2
-                // submaps, so several submaps map to it).
+                const tripoint_abs_sm sm_pos{ sx, sy, z };
+                if( mb.get_submap_if_loaded( sm_pos ) != nullptr ||
+                    !mb.submap_exists_approx( sm_pos ) ) {
+                    continue;
+                }
+                const tripoint_abs_omt om = project_to<coords::omt>( sm_pos );
+                const int priority = std::max( std::abs( sx - center.x() ),
+                                               std::abs( sy - center.y() ) ) * 4 + z_penalty;
                 const auto it = quads.find( om );
                 if( it == quads.end() ) {
-                    quads.emplace( om, dist );
-                } else if( dist < it->second ) {
-                    it->second = dist;
+                    quads.emplace( om, priority );
+                } else if( priority < it->second ) {
+                    it->second = priority;
                 }
             }
         }

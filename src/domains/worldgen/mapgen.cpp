@@ -323,62 +323,6 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
     north_america::shape_shoreline( dat );
 }
 
-bool is_water_column_type( const oter_type_str_id &type )
-{
-    static const oter_type_str_id oter_type_lake_water_cube( "lake_water_cube" );
-    static const oter_type_str_id oter_type_ocean_water_cube( "ocean_water_cube" );
-    static const oter_type_str_id oter_type_lake_bed( "lake_bed" );
-    static const oter_type_str_id oter_type_ocean_bed( "ocean_bed" );
-    static const oter_type_str_id oter_type_deep_rock( "deep_rock" );
-    static const oter_type_str_id oter_type_rock( "rock" );
-    return type == oter_type_lake_water_cube || type == oter_type_ocean_water_cube ||
-           type == oter_type_lake_bed || type == oter_type_ocean_bed ||
-           type == oter_type_deep_rock || type == oter_type_rock;
-}
-
-bool can_fast_skip_featureless_level( const ccb::sim::WorldRuntime *const wr,
-                                      overmapbuffer &omb, const tripoint_abs_omt &p,
-                                      const int gridz, const oter_id &terrain_type )
-{
-    if( gridz == 0 || !terrain_type->has_uniform_terrain() ) {
-        return false;
-    }
-    const oter_type_str_id &type = terrain_type->get_type_id();
-    static const oter_type_str_id oter_type_bridge( "bridge" );
-    static const oter_type_str_id oter_type_atlas_raised_bridge_deck(
-        "atlas_raised_bridge_deck" );
-    if( gridz == 1 ) {
-        if( type == oter_type_atlas_raised_bridge_deck ) {
-            return false;
-        }
-        if( north_america::active( wr ) &&
-            north_america::wide_highway_at( wr, p.xy(), true, true ) ) {
-            return false;
-        }
-    } else if( gridz < 0 && ( type == oter_type_bridge || is_water_column_type( type ) ) ) {
-        return false;
-    }
-    if( !terrain_type->get_post_process_generators().empty() ||
-        terrain_type->has_flag( oter_flags::pp_generate_riot_damage ) ||
-        terrain_type->has_flag( oter_flags::pp_generate_ruined ) ||
-        ( terrain_type->has_flag( oter_flags::road ) &&
-          omb.is_in_city( { p.xy(), gridz } ) ) ) {
-        return false;
-    }
-    if( terrain_type->get_static_spawns().group ) {
-        return false;
-    }
-    const region_settings_map_extras &settings_mx =
-        omb.get_settings( p ).get_settings_map_extras();
-    if( settings_mx.extras.find(
-            map_extra_collection_id( terrain_type->get_extras() ) ) !=
-        settings_mx.extras.end() ) {
-        return false;
-    }
-    return !ccb::sim::scripting::domain_script_port( wr ).has_mapgen_postprocess_for(
-               terrain_type.id().str(), gridz );
-}
-
 void generate_omt_level(
     map &m, ccb::sim::WorldRuntime *const wr, const tripoint_abs_omt &p,
     const tripoint_abs_sm &p_sm_base, const time_point &when, const bool save_results,
@@ -405,7 +349,7 @@ void generate_omt_level(
     const oter_id &terrain_type = omb.ter( tripoint_abs_omt( p.xy(), gridz ) );
 
     if( ( any_missing || !save_results ) &&
-        can_fast_skip_featureless_level( wr, omb, p, gridz, terrain_type ) ) {
+        ccb::domains::maps::can_fast_skip_featureless_level( wr, omb, p, gridz, terrain_type ) ) {
         if( gridz < 0 && north_america::active( wr ) ) {
             north_america::place_native_underground_soil_uniform( m, p.xy(), gridz );
         }

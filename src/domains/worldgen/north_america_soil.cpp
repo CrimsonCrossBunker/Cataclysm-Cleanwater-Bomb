@@ -436,6 +436,40 @@ void place_native_underground_soil_uniform( map &m, point_abs_omt omt_xy, int gr
     apply_underground_soil_column( m, omt_xy, gridz, center );
 }
 
+ter_str_id resolve_native_underground_soil_uniform( const ccb::sim::WorldRuntime *wr,
+        point_abs_omt omt_xy, int gridz, const ter_str_id &original )
+{
+    static const ter_str_id rock( "t_rock" );
+    static const ter_str_id sediment( "t_soil" );
+    static const ter_str_id frozen_earth( "t_atlas_permafrost" );
+    static const ter_str_id frozen_rock( "t_atlas_frozen_bedrock" );
+    if( gridz >= 0 || !active( wr ) || ( original != rock && original != sediment ) ) {
+        return original;
+    }
+    const point_abs_ms center = project_to<coords::ms>( omt_xy ) + point( SEEX, SEEY );
+    const ground_profile ground = mapped_ground_at( center );
+    const int coverage = permafrost_coverage_at( center );
+    if( ground.bedrock_depth_m < 0 && coverage == 0 ) {
+        return original;
+    }
+    const point patch = divide_xy_round_to_minus_infinity( omt_xy.raw(), 8 );
+    std::uint32_t hash = ( static_cast<std::uint32_t>( patch.x ) * 3619419497U ) ^
+                         ( static_cast<std::uint32_t>( patch.y ) * 19349663U );
+    hash ^= hash >> 16;
+    hash *= 0x7feb352dU;
+    hash ^= hash >> 15;
+    if( cached_terrain_rect( wr, omt_xy, 1, 1 ).front() !=
+        terrain::land ) {
+        return original;
+    }
+    const bool frozen = hash % 100 < static_cast<unsigned>( coverage );
+    const bool bedrock = ground.bedrock_depth_m >= 0 &&
+                         -gridz * 4 >= ground.bedrock_depth_m;
+    const bool solid_rock = ground.bedrock_depth_m >= 0 ? bedrock : original == rock;
+    return frozen ? ( solid_rock ? frozen_rock : frozen_earth ) :
+           ( ground.bedrock_depth_m >= 0 ? ( solid_rock ? rock : sediment ) : original );
+}
+
 void prewarm_soil_atlases()
 {
     ( void )get_bedrock_atlas();

@@ -619,12 +619,13 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
 
     mapbuffer &mb = submaps();
     const bool replica = ccb::internal::map_split::is_replica_window( *this );
-    const bool intersects_original_levels = start_z <= OVERMAP_HEIGHT && stop_z >= -OVERMAP_DEPTH;
-    const bool map_incomplete = intersects_original_levels &&
-                                !ccb::internal::map_split::omt_submaps_complete( mb, grid_sm_base );
     const std::optional<int> lazy_focus_z =
         ( is_reality_bubble() && grid_view_.zlevels() && !regions && !replica )
         ? std::optional<int>( abs_sub.z() ) : std::nullopt;
+    const bool intersects_original_levels = start_z <= OVERMAP_HEIGHT && stop_z >= -OVERMAP_DEPTH;
+    const bool map_incomplete = intersects_original_levels &&
+                                !ccb::domains::maps::restore_saved_omt_missing_levels_without_mapgen(
+                                    *this, mb, grid_abs_omt, lazy_focus_z );
     if( map_incomplete &&
         !ccb::internal::map_split::generate_incomplete_omt( *this, mb, grid_abs_omt, main_inbounds,
                 cache_state_._main_requires_cleanup, lazy_focus_z ) ) {
@@ -656,7 +657,13 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
                 mb.generate_uniform( pos, z < 0 ? ter_t_rock : ter_t_open_air );
             }
         }
-        submap *const tmpsub = mb.lookup_submap( pos );
+        submap *tmpsub = mb.lookup_submap( pos );
+        if( !tmpsub && z >= -OVERMAP_DEPTH && z <= OVERMAP_HEIGHT ) {
+            if( ccb::internal::map_split::generate_incomplete_omt( *this, mb, grid_abs_omt,
+                    main_inbounds, cache_state_._main_requires_cleanup, lazy_focus_z ) ) {
+                tmpsub = mb.lookup_submap( pos );
+            }
+        }
         const size_t index = get_nonant( tripoint_rel_sm( grid.x(), grid.y(), z ) );
         if( !tmpsub ) {
             debugmsg( "Failed to load submap at %s", pos.to_string() );

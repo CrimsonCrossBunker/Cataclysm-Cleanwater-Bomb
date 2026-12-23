@@ -600,6 +600,7 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
             here.add_item_or_charges( vppos, e );
         }
         vp.items.clear();
+        veh_self.cargo_light_cache_dirty = true;
 
         ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
         veh_self.coeff_air_changed = true;

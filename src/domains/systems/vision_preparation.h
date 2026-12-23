@@ -37,13 +37,17 @@ void cast_horizontal( const array_of_grids_of<float> &out,
                       const array_of_grids_of<const float> &in,
                       const array_of_grids_of<const bool> &floors,
                       const snapshot &parameters, unsigned segment,
-                      const array_of_grids_of<float> *floor_blocked_caches = nullptr );
+                      const array_of_grids_of<float> *floor_blocked_caches = nullptr,
+                      std::uint32_t *touched_out_z_mask = nullptr,
+                      std::uint32_t *touched_blocked_z_mask = nullptr );
 void cast_vertical( const array_of_grids_of<float> &out,
                     const array_of_grids_of<const float> &in,
                     const array_of_grids_of<const bool> &floors,
                     const tripoint_bub_ms &origin, int offset_distance,
                     float numerator, vertical_direction direction, bool trig_distance,
-                    const array_of_grids_of<float> *floor_blocked_caches = nullptr );
+                    const array_of_grids_of<float> *floor_blocked_caches = nullptr,
+                    std::uint32_t *touched_out_z_mask = nullptr,
+                    std::uint32_t *touched_blocked_z_mask = nullptr );
 
 // Scheduling policy only: the owner measures the preceding horizontal cast.
 // Cold/cheap casts stay serial; completed worker kernel costs refresh admission.
@@ -80,7 +84,9 @@ class frame
         snapshot &capture();
         bool prepare( bool capture_floor_blocked = false );
         bool apply( const array_of_grids_of<float> &out, const lease &request,
-                    const array_of_grids_of<float> *floor_blocked_out = nullptr );
+                    const array_of_grids_of<float> *floor_blocked_out = nullptr,
+                    std::uint32_t *out_touched_z_mask = nullptr,
+                    std::uint32_t *out_touched_blocked_z_mask = nullptr );
         // Owner invalidation rejects completed stale results. Cancellation may
         // be requested from another thread; all tasks are still joined.
         void invalidate();
@@ -111,6 +117,8 @@ class frame
         // One distinct scalar per chunk, read by the owner only after joining.
         std::array<double, 4> horizontal_costs_ms_{};
         std::array<chunk_box, 4> chunk_boxes_{};
+        std::array<std::uint32_t, 4> chunk_touched_out_z_{};
+        std::array<std::uint32_t, 4> chunk_touched_blocked_z_{};
         unsigned prepared_chunks_ = 0;
         bool leased_ = false;
         bool used_workers_ = false;

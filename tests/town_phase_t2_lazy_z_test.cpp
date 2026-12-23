@@ -248,3 +248,62 @@ TEST_CASE( "town_phase_t2_lazy_z_materializes_in_place_without_invalidating_mapt
     CHECK( z7_proxy->is_deferred_mapgen() );
     CHECK( z7_proxy->is_uniform() );
 }
+
+TEST_CASE( "town_phase_t3_saved_omt_restores_missing_uniform_levels_without_mapgen",
+           "[town][t3][lazyz]" )
+{
+    const restore_on_out_of_scope restore_turn( calendar::turn );
+    const override_option no_autosave( "AUTOSAVE", "false" );
+    const on_out_of_scope cleanup( []() {
+        setup_clean_test_world();
+        MAPBUFFER.clear();
+        clear_overmaps();
+    } );
+
+    setup_clean_test_world();
+    MAPBUFFER.clear();
+    clear_overmaps();
+
+    map &here = get_map();
+    const tripoint_abs_omt saved_omt( 280, 280, 0 );
+    const tripoint_abs_omt fresh_omt( 284, 280, 0 );
+    for( const tripoint_abs_omt &omt : { saved_omt, fresh_omt } ) {
+        for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+            overmap_buffer.ter_set( { omt.xy(), z },
+                                    oter_id( z == 0 ? "field" : ( z < 0 ? "solid_earth" : "open_air" ) ) );
+        }
+    }
+
+    // Fresh ungenerated OMT must still report incomplete so mapgen runs normally.
+    CHECK_FALSE( ccb::domains::maps::is_omt_already_generated_for_pregen(
+                     here, MAPBUFFER, fresh_omt, 0 ) );
+    CHECK_FALSE( ccb::domains::maps::restore_saved_omt_missing_levels_without_mapgen(
+                     here, MAPBUFFER, fresh_omt, 0 ) );
+
+    // Saved OMT with only ground level resident and uniform upper/lower Z-levels omitted
+    // must be recognized as already generated and restore uniform Z-levels directly.
+    const tripoint_abs_sm base_sm = project_to<coords::sm>( saved_omt );
+    for( int gx = 0; gx <= 1; ++gx ) {
+        for( int gy = 0; gy <= 1; ++gy ) {
+            MAPBUFFER.generate_uniform( base_sm + point_rel_sm{ gx, gy }, ter_str_id( "t_grass" ) );
+        }
+    }
+    REQUIRE( MAPBUFFER.get_submap_if_loaded( tripoint_abs_sm( base_sm.xy(), -5 ) ) == nullptr );
+    REQUIRE( MAPBUFFER.get_submap_if_loaded( tripoint_abs_sm( base_sm.xy(), 5 ) ) == nullptr );
+
+    CHECK( ccb::domains::maps::is_omt_already_generated_for_pregen(
+               here, MAPBUFFER, saved_omt, 0 ) );
+    CHECK( MAPBUFFER.get_submap_if_loaded( tripoint_abs_sm( base_sm.xy(), -5 ) ) == nullptr );
+    CHECK( MAPBUFFER.get_submap_if_loaded( tripoint_abs_sm( base_sm.xy(), 5 ) ) == nullptr );
+
+    REQUIRE( ccb::domains::maps::restore_saved_omt_missing_levels_without_mapgen(
+                 here, MAPBUFFER, saved_omt, 0 ) );
+    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+        for( int gx = 0; gx <= 1; ++gx ) {
+            for( int gy = 0; gy <= 1; ++gy ) {
+                CHECK( MAPBUFFER.get_submap_if_loaded(
+                           tripoint_abs_sm( base_sm.xy() + point( gx, gy ), z ) ) != nullptr );
+            }
+        }
+    }
+}

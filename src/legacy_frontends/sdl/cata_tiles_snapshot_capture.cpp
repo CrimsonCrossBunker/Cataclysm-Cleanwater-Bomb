@@ -600,7 +600,7 @@ void cata_tiles::rebuild_draw_cache_column( map &here, avatar &you, const sim_vi
             }
             break;
         }
-        if( zlevel == center.z() ) {
+        if( zlevel == center.z() && g->displaying_overlays.has_value() ) {
             capture_debug_tile_overlays( here, proj, pos, center.z(), invisible,
                                          npc_attack_rating_map, max_npc_effectiveness );
         }

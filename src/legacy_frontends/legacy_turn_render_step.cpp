@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <random>
 #include <tuple>
@@ -18,6 +19,7 @@
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/debug.h"
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/profiling.h"
@@ -87,6 +89,17 @@ void delete_game_mid_step_render_state( game_mid_step_render_state *const state 
 
 namespace
 {
+
+double mid_step_slow_threshold_ms()
+{
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        char *end = nullptr;
+        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
+    }();
+    return threshold;
+}
 
 game_mid_step_render_key build_mid_step_render_key(
     const game &g_inst, const Character &u, const map &m )
@@ -233,22 +246,52 @@ void game::publish_gameplay_render_snapshot( const bool map_cache_ready,
     }
     map &here = runtime().current_map();
     avatar &u = sim_world().u;
+    const double slow_ms = mid_step_slow_threshold_ms();
+    const auto t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
+                    : std::chrono::steady_clock::time_point{};
+    auto stage = t0;
+    auto mark = [&]( double &slot ) {
+        if( slow_ms > 0.0 ) {
+            const auto now = std::chrono::steady_clock::now();
+            slot += std::chrono::duration<double, std::milli>( now - stage ).count();
+            stage = now;
+        }
+    };
+    double cache_ms = 0.0;
+    double sidebar_ms = 0.0;
+    double weather_ms = 0.0;
+    double snap_ms = 0.0;
     const int prev_z = u.posz();
     ter_view_p = u.pos_bub( here ) + u.mind().view_offset;
     if( !map_cache_ready || ter_view_p.z() != prev_z ) {
         ccb::domains::maps::build_map_cache( here, ter_view_p.z() );
         here.update_visibility_cache( ter_view_p.z() );
     }
+    mark( cache_ms );
     std::shared_ptr<ccb::session::RenderSidebarSnapshot> sidebar;
     if( refresh_sidebar ) {
         sidebar = std::make_shared<ccb::session::RenderSidebarSnapshot>();
         ScopedSidebarCapture cap( *sidebar );
         draw_panels( true );
     }
+    mark( sidebar_ms );
     std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather_snap =
         capture_weather_overlay_snapshot( *this, here, u );
+    mark( weather_ms );
     tilecontext->capture_sim_snapshot_async(
         ter_view_p, std::move( sidebar ), std::move( weather_snap ) );
+    mark( snap_ms );
+    if( slow_ms > 0.0 ) {
+        const double total_ms = cache_ms + sidebar_ms + weather_ms + snap_ms;
+        if( total_ms >= slow_ms ) {
+            DebugLog( D_WARNING, D_MAIN )
+                    << "slow render_mid_step_detail: total_ms=" << total_ms
+                    << " cache_ms=" << cache_ms
+                    << " sidebar_ms=" << sidebar_ms
+                    << " weather_ms=" << weather_ms
+                    << " snap_ms=" << snap_ms;
+        }
+    }
     snapshot_throttled_pending_ = false;
     last_mid_step_snapshot_pub_ = std::chrono::steady_clock::now();
 #else

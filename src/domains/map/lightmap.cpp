@@ -61,12 +61,15 @@ std::string four_quadrants::to_string() const
 
 
 void ccb::domains::maps::add_item_light_recursive( map &map_self,  const tripoint_bub_ms &p,
-        const item &it )
+        const item &it, bool *emitted )
 {
     float ilum = 0.0f; // brightness
     units::angle iwidth = 0_degrees; // 0-360 degrees. 0 is a circular light_source
     units::angle idir = 0_degrees;   // otherwise, it's a light_arc pointed in this direction
     if( ccb::domains::items::getlight( it, map_self, ilum, iwidth, idir ) ) {
+        if( emitted != nullptr ) {
+            *emitted = true;
+        }
         if( iwidth > 0_degrees ) {
             ccb::domains::maps::apply_light_arc( map_self,  p, idir, ilum, iwidth );
         } else {
@@ -77,17 +80,17 @@ void ccb::domains::maps::add_item_light_recursive( map &map_self,  const tripoin
     for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( it ) ) {
         if( pkt->transparent() ) {
             for( const item *cont : pkt->all_items_top() ) {
-                ccb::domains::maps::add_item_light_recursive( map_self,  p, *cont );
+                ccb::domains::maps::add_item_light_recursive( map_self,  p, *cont, emitted );
             }
         }
     }
 }
 
 void ccb::domains::maps::add_light_from_items( map &map_self,  const tripoint_bub_ms &p,
-        const item_stack &items )
+        const item_stack &items, bool *emitted )
 {
     for( const item &it : items ) {
-        ccb::domains::maps::add_item_light_recursive( map_self,  p, it );
+        ccb::domains::maps::add_item_light_recursive( map_self,  p, it, emitted );
     }
 }
 

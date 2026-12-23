@@ -71,8 +71,10 @@ void add_light_source( map &map_self, const tripoint_bub_ms &p, float luminance,
 void apply_directional_light( map &map_self, const tripoint_bub_ms &p, int direction, float luminance, const light_color_rgb &color = {} );
 void apply_light_arc( map &map_self, const tripoint_bub_ms &p, const units::angle &angle, float luminance, const units::angle &wideangle = 30_degrees, const light_color_rgb &color = {} );
 void apply_light_ray( map &map_self, cata::mdarray<bool, point_bub_ms, MAPSIZE_X, MAPSIZE_Y> &lit, const tripoint_bub_ms &s, const tripoint_bub_ms &e, float luminance );
-void add_light_from_items( map &map_self, const tripoint_bub_ms &p, const item_stack &items );
-void add_item_light_recursive( map &map_self, const tripoint_bub_ms &p, const item &it );
+void add_light_from_items( map &map_self, const tripoint_bub_ms &p, const item_stack &items,
+                           bool *emitted = nullptr );
+void add_item_light_recursive( map &map_self, const tripoint_bub_ms &p, const item &it,
+                               bool *emitted = nullptr );
 tripoint_bub_ms observer_position( const map &map_self, const Creature &observer );
 bool observer_standing( const map &map_self, const Character &observer );
 int observer_z_range( const map &map_self, const Creature &observer );

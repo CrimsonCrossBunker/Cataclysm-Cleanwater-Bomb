@@ -429,7 +429,9 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
                                  const array_of_grids_of<const bool> &floor_caches,
                                  const tripoint_bub_ms &origin, int penalty,
                                  vertical_direction directions_to_cast,
-                                 const array_of_grids_of<float> *floor_blocked_caches )
+                                 const array_of_grids_of<float> *floor_blocked_caches,
+                                 std::uint32_t &touched_out_z_mask,
+                                 std::uint32_t &touched_blocked_z_mask )
 {
     CATA_PROFILE_SCOPE_NAMED( "vision.total" );
     bool prepared = false;
@@ -474,7 +476,8 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
                 const bool capture_walls = floor_blocked_caches != nullptr;
                 if( map_self.cache_state().vision_preparation_->prepare( capture_walls ) &&
                     map_self.cache_state().vision_preparation_->apply( seen_caches, request,
-                            floor_blocked_caches ) ) {
+                            floor_blocked_caches, &touched_out_z_mask,
+                            capture_walls ? &touched_blocked_z_mask : nullptr ) ) {
                     prepared = true;
                     map_self.cache_state().vision_horizontal_cost_ms_ =
                         map_self.cache_state().vision_preparation_->horizontal_cost_ms();
@@ -489,12 +492,14 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
         // semantics are not hidden by the parallel allocation fallback.
         vision_preparation::cast_vertical( seen_caches, transparency_caches, floor_caches,
                                            origin, penalty, 1.0f, directions_to_cast, trigdist,
-                                           floor_blocked_caches );
+                                           floor_blocked_caches, &touched_out_z_mask,
+                                           floor_blocked_caches != nullptr ? &touched_blocked_z_mask : nullptr );
     } else {
         cast_zlight<float, sight_calc, sight_check, accumulate_transparency>(
             seen_caches, transparency_caches, floor_caches, origin, penalty, 1.0,
             directions_to_cast, workers > 0 ? &map_self.cache_state().vision_horizontal_cost_ms_ : nullptr,
-            floor_blocked_caches );
+            floor_blocked_caches, &touched_out_z_mask,
+            floor_blocked_caches != nullptr ? &touched_blocked_z_mask : nullptr );
     }
 }
 
@@ -625,9 +630,15 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
     }
 
     const tripoint_bub_ms window_origin( origin.xy(), origin.z() - map_self.z_origin() );
+    std::uint32_t touched_out_z_mask = 0U;
+    std::uint32_t touched_blocked_z_mask = 0U;
+    if( origin.z() == target_z ) {
+        touched_out_z_mask |= ( std::uint32_t{ 1 } << map_self.layer_for_z( target_z ) );
+    }
     cast_vision_to_seen_caches( map_self, seen_caches, transparency_caches, floor_caches,
                                 window_origin, penalty, directions_to_cast,
-                                capture_floor_blocked ? &floor_blocked_caches : nullptr );
+                                capture_floor_blocked ? &floor_blocked_caches : nullptr,
+                                touched_out_z_mask, touched_blocked_z_mask );
     const int min_cast_z = directions_to_cast == vertical_direction::UP
                            ? std::max( origin.z(), map_self.min_z() )
                            : map_self.min_z();
@@ -635,14 +646,17 @@ void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms 
                            ? std::min( origin.z(), map_self.max_z() )
                            : map_self.max_z();
     for( int z = min_cast_z; z <= max_cast_z; z++ ) {
+        const std::uint32_t z_bit = std::uint32_t{ 1 } << ( map_self.layer_for_z( z ) );
         level_cache &zc = map_self.get_cache( z );
-        if( camera ) {
-            zc.camera_cache_empty = false;
-        } else {
-            zc.seen_cache_empty = false;
-            if( capture_floor_blocked ) {
-                zc.floor_blocked_seen_empty = false;
+        if( ( touched_out_z_mask & z_bit ) != 0U ) {
+            if( camera ) {
+                zc.camera_cache_empty = false;
+            } else {
+                zc.seen_cache_empty = false;
             }
+        }
+        if( !camera && capture_floor_blocked && ( touched_blocked_z_mask & z_bit ) != 0U ) {
+            zc.floor_blocked_seen_empty = false;
         }
     }
     if( cumulative || directions_to_cast != vertical_direction::UP ) {
@@ -675,30 +689,41 @@ void ccb::domains::maps::seen_cache_process_ledges( const map &map_self,
     const int min_z = std::max( origin.z() - ccb::domains::maps::observer_z_range( map_self,
                                 player_character ),
                                 map_self.min_z() );
-    // For each tile
-    for( int smx = 0; smx < map_self.getmapsize(); ++smx ) {
-        for( int smy = 0; smy < map_self.getmapsize(); ++smy ) {
-            for( int sx = 0; sx < SEEX; ++sx ) {
-                for( int sy = 0; sy < SEEY; ++sy ) {
-                    // Iterate down z-levels starting from 1 level below origin
-                    for( int sz = origin.z() - 1; sz >= min_z; --sz ) {
-                        const tripoint_bub_ms p( sx + smx * SEEX, sy + smy * SEEY, sz );
-                        const int cache_z = map_self.layer_for_z( sz );
-                        // Until invisible tile reached
-                        if( ( *seen_caches[cache_z] )[p.x()][p.y()] == 0.0f ) {
-                            break;
-                        }
-                        // Or floor reached
-                        if( ( *floor_caches[cache_z] ) [p.x()][p.y()] ) {
-                            // In which case check if it should be obscured by a ledge
-                            if( override_p ? ccb::domains::maps::ledge_coverage( map_self,  origin,
-                                    p ) > 100 : ccb::domains::maps::ledge_coverage( map_self,  player_character,
-                                            p ) > 100 ) {
-                                ( *seen_caches[cache_z] )[p.x()][p.y()] = 0.0f;
-                            }
-                            break;
-                        }
+    // Skip entirely when no lower level received any visibility; otherwise scan only
+    // within the observer's horizontal sight radius down to the lowest non-empty layer.
+    int lowest_non_empty_z = origin.z();
+    for( int sz = min_z; sz < origin.z(); ++sz ) {
+        if( !map_self.get_cache_ref( sz ).seen_cache_empty ) {
+            lowest_non_empty_z = sz;
+            break;
+        }
+    }
+    if( lowest_non_empty_z >= origin.z() ) {
+        return;
+    }
+    const int x_lo = std::max( 0, origin.x() - MAX_VIEW_DISTANCE );
+    const int x_hi = std::min( map_self.getmapsize() * SEEX - 1, origin.x() + MAX_VIEW_DISTANCE );
+    const int y_lo = std::max( 0, origin.y() - MAX_VIEW_DISTANCE );
+    const int y_hi = std::min( map_self.getmapsize() * SEEY - 1, origin.y() + MAX_VIEW_DISTANCE );
+    for( int x = x_lo; x <= x_hi; ++x ) {
+        for( int y = y_lo; y <= y_hi; ++y ) {
+            // Iterate down z-levels starting from 1 level below origin
+            for( int sz = origin.z() - 1; sz >= lowest_non_empty_z; --sz ) {
+                const tripoint_bub_ms p( x, y, sz );
+                const int cache_z = map_self.layer_for_z( sz );
+                // Until invisible tile reached
+                if( ( *seen_caches[cache_z] )[p.x()][p.y()] == 0.0f ) {
+                    break;
+                }
+                // Or floor reached
+                if( ( *floor_caches[cache_z] )[p.x()][p.y()] ) {
+                    // In which case check if it should be obscured by a ledge
+                    if( override_p ? ccb::domains::maps::ledge_coverage( map_self, origin,
+                            p ) > 100 : ccb::domains::maps::ledge_coverage( map_self, player_character,
+                                    p ) > 100 ) {
+                        ( *seen_caches[cache_z] )[p.x()][p.y()] = 0.0f;
                     }
+                    break;
                 }
             }
         }

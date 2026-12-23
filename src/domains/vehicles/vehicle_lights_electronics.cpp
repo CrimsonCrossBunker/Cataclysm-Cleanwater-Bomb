@@ -70,8 +70,16 @@
 std::vector < vehicle_part * > ccb::domains::vehicles::power_grid::lights( vehicle &veh_self )
 {
     std::vector < vehicle_part * > res;
-    for( vehicle_part &e : veh_self.parts ) {
-        if( e.enabled && e.is_available() && e.is_light() ) {
+    if( veh_self.light_parts.empty() ) {
+        return res;
+    }
+    res.reserve( veh_self.light_parts.size() );
+    for( const int idx : veh_self.light_parts ) {
+        if( idx < 0 || static_cast<std::size_t>( idx ) >= veh_self.parts.size() ) {
+            continue;
+        }
+        vehicle_part &e = veh_self.parts[idx];
+        if( !e.removed && e.enabled && e.is_available() && e.is_light() ) {
             res.push_back( &e );
         }
     }

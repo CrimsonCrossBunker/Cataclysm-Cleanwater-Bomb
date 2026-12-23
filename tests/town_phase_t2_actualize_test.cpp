@@ -6,6 +6,7 @@
 #include "domains/game/sim_world.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_items_ops.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/map/submap.h"
@@ -20,6 +21,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/worldgen/weather.h"
 #include "game.h"
+#include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
 #include "options_helpers.h"
@@ -122,4 +124,41 @@ TEST_CASE( "town_phase_t2_submap_actualize_feature_mask_and_vehicle_check", "[to
     here.actualize( car_sm_grid );
     CHECK( car->actualize_overflow_checked );
     CHECK( car->get_points() == points_before );
+}
+
+TEST_CASE( "town_phase_t3_vehicle_item_processor_index_and_skip", "[town][t3][actualize]" )
+{
+    const restore_on_out_of_scope restore_turn( calendar::turn );
+    const override_option no_autosave( "AUTOSAVE", "false" );
+    const on_out_of_scope cleanup( []() {
+        setup_clean_test_world();
+    } );
+
+    setup_clean_test_world();
+    map &here = get_map();
+    const tripoint_bub_ms cart_pos( 65, 65, 0 );
+    vehicle *const cart = here.add_vehicle( vproto_id( "shopping_cart" ), cart_pos, 0_degrees, 0,
+                                           veh_spawn_status::UNDAMAGED );
+    REQUIRE( cart != nullptr );
+    CHECK( cart->fuel_containers.empty() );
+    CHECK_FALSE( cart->has_fluid_tanks );
+    CHECK( cart->item_processor_parts.empty() );
+    CHECK( cart->active_items.empty() );
+
+    submap *const sm = here.get_submap_at( cart_pos );
+    REQUIRE( sm != nullptr );
+    cart->cargo_light_cache_dirty = false;
+    ccb::domains::maps::process_items_in_vehicle( here, *cart, *sm, false );
+    // Empty idle vehicle takes fast-skip without dirtying light cache.
+    CHECK_FALSE( cart->cargo_light_cache_dirty );
+
+    // Adding an active item must bypass the fast-skip and mark cargo_light_cache_dirty.
+    REQUIRE_FALSE( cart->uncovered_cargo_parts.empty() );
+    vehicle_part &cargo_vp = cart->part( cart->uncovered_cargo_parts.front() );
+    item lamp( itype_id( "flashlight_on" ) );
+    lamp.ammo_set( itype_id( "battery" ), 50 );
+    REQUIRE( cart->add_item( here, cargo_vp, lamp ).has_value() );
+    cart->cargo_light_cache_dirty = false;
+    ccb::domains::maps::process_items_in_vehicle( here, *cart, *sm, true );
+    CHECK( cart->cargo_light_cache_dirty );
 }

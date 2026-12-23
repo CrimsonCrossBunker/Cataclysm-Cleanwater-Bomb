@@ -522,6 +522,7 @@ void vehicle::make_active( item_location &loc )
         if( const vehicle_cursor *cur = loc.veh_cursor() ) {
             if( cur->part >= 0 && cur->part < part_count() && &cur->veh == this ) {
                 active_items.add( target, part( cur->part ).mount_pos3() );
+                cargo_light_cache_dirty = true;
                 return;
             }
         }
@@ -533,6 +534,7 @@ void vehicle::make_active( item_location &loc )
     // System insures that there is only one part in this vector when no cursor exists.
     vehicle_part *cargo_part = cargo_parts.front();
     active_items.add( target, cargo_part->mount_pos3() );
+    cargo_light_cache_dirty = true;
 }
 
 bool vehicle::decrement_summon_timer( map &here )
@@ -549,6 +551,7 @@ bool vehicle::decrement_summon_timer( map &here )
             }
             vp.items.clear();
         }
+        cargo_light_cache_dirty = true;
         add_msg_if_player_sees( here.world() != nullptr ? here.world() : world(),
                                 pos_bub( here ), m_info, _( "Your %s winks out of existence." ),
                                 name );

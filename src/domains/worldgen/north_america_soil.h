@@ -10,6 +10,11 @@
 class map;
 class mapgendata;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace north_america
 {
 
@@ -42,6 +47,8 @@ int cropland_coverage_at( point_abs_ms position );
 double cropland_fraction_at( point_abs_ms position );
 void place_native_soil( mapgendata &dat );
 void place_native_underground_soil_uniform( map &m, point_abs_omt omt_xy, int gridz );
+ter_str_id resolve_native_underground_soil_uniform( const ccb::sim::WorldRuntime *wr,
+        point_abs_omt omt_xy, int gridz, const ter_str_id &original );
 void prewarm_soil_atlases();
 void prewarm_soil_atlases_async();
 

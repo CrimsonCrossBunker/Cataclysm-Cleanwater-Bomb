@@ -138,7 +138,8 @@ struct frontier_motion_tracker {
             // Pace leading-edge OMT generation only on steady non-shift movement
             // turns so single-tap steps keep 60fps camera glide uninterrupted.
             if( move_streak >= 2 && prev_sub != tripoint_abs_sm::invalid &&
-                cur_sub.xy() == prev_sub.xy() ) {
+                cur_sub.xy() == prev_sub.xy() &&
+                !ccb::sim::session::has_queued_hot_gameplay_input() ) {
                 const int max_omts = max_step >= 3 ? 2 : 1;
                 ccb::domains::maps::pregenerate_frontier_omts(
                     g_inst.runtime(), dx, dy, /*leading_edge_only=*/true,

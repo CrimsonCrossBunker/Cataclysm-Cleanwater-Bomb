@@ -101,7 +101,11 @@ void clear_vehicle_refresh_caches( vehicle &veh )
     veh.cable_ports.clear();
     veh.control_req_parts.clear();
     veh.shells.clear();
+    veh.light_parts.clear();
+    veh.uncovered_cargo_parts.clear();
+    veh.item_processor_parts.clear();
     veh.world_tile_parts.clear();
+    veh.has_fluid_tanks = false;
 
     veh.alternator_load = 0;
     veh.extra_drag = 0_W;
@@ -114,6 +118,41 @@ void clear_vehicle_refresh_caches( vehicle &veh )
 
     veh.has_enabled_smart_controller = false;
     veh.smart_controller_state = std::nullopt;
+}
+
+void index_vehicle_aux_part( vehicle &veh, const vpart_reference &vp, size_t p,
+                             const vpart_info &vpi )
+{
+    if( vpi.has_flag( "MUFFLER" ) ) {
+        veh.mufflers.push_back( p );
+    }
+    if( vpi.has_flag( "PLANTER" ) ) {
+        veh.planters.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
+        veh.accessories.push_back( p );
+    }
+    if( ( vpi.has_flag( VPFLAG_CABLE_PORTS ) || vpi.has_flag( VPFLAG_APPLIANCE ) ) &&
+        !vpi.has_flag( "NO_POWER_CONNECTION" ) ) {
+        veh.cable_ports.push_back( p );
+    }
+    if( vpi.has_control_req() ) {
+        veh.control_req_parts.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_SHELL ) || vpi.location == vpart_location_shell ) {
+        veh.shells.push_back( p );
+    }
+    if( vp.part().is_light() ) {
+        veh.light_parts.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_CARGO ) && !vpi.has_flag( "COVERED" ) ) {
+        veh.uncovered_cargo_parts.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_AUTO_COOKER ) || vpi.has_flag( VPFLAG_WASHING_MACHINE ) ||
+        vpi.has_flag( VPFLAG_DISHWASHER ) || vpi.has_flag( VPFLAG_AUTOCLAVE ) ||
+        vpi.has_flag( VPFLAG_MWS ) || vpi.has_flag( VPFLAG_RECHARGE ) ) {
+        veh.item_processor_parts.push_back( p );
+    }
 }
 
 void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size_t p,
@@ -215,25 +254,7 @@ void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size
     if( vpi.has_flag( "TURRET" ) && !veh.has_part( veh.abs_part_pos( vp.part() ), "TURRET_CONTROLS" ) ) {
         vp.part().enabled = false;
     }
-    if( vpi.has_flag( "MUFFLER" ) ) {
-        veh.mufflers.push_back( p );
-    }
-    if( vpi.has_flag( "PLANTER" ) ) {
-        veh.planters.push_back( p );
-    }
-    if( vpi.has_flag( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
-        veh.accessories.push_back( p );
-    }
-    if( ( vpi.has_flag( VPFLAG_CABLE_PORTS ) || vpi.has_flag( VPFLAG_APPLIANCE ) ) &&
-        !vpi.has_flag( "NO_POWER_CONNECTION" ) ) {
-        veh.cable_ports.push_back( p );
-    }
-    if( vpi.has_control_req() ) {
-        veh.control_req_parts.push_back( p );
-    }
-    if( vpi.has_flag( VPFLAG_SHELL ) || vpi.location == vpart_location_shell ) {
-        veh.shells.push_back( p );
-    }
+    index_vehicle_aux_part( veh, vp, p, vpi );
 }
 
 void rebuild_vehicle_fake_parts( vehicle &veh, bool remove_fakes )
@@ -379,6 +400,9 @@ void vehicle::refresh( const bool remove_fakes )
             floating.push_back( p );
         }
 
+        if( vpi.has_flag( VPFLAG_FLUIDTANK ) ) {
+            has_fluid_tanks = true;
+        }
         if( vp.part().is_unavailable() ) {
             continue;
         }
@@ -412,6 +436,7 @@ void vehicle::refresh( const bool remove_fakes )
     coeff_air_dirty = true;
     ccb::domains::vehicles::kinematics::invalidate_mass( *this );
     occupied_cache_pos = tripoint_abs_ms::invalid;
+    cargo_light_cache_dirty = true;
     if( map_cache_revision < UINT64_MAX ) {
         ++map_cache_revision;
     }

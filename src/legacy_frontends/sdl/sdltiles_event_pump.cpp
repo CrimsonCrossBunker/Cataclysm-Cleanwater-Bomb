@@ -3,6 +3,8 @@
 
 #if defined(TILES)
 
+#include <chrono>
+#include <climits>
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
@@ -743,10 +745,17 @@ void pump_top_level_gameplay_input_from_ui_loop()
     bool had_mouse_move = false;
     point last_mouse_move_pos;
     int events_processed = 0;
+    static point last_dispatched_mouse_pos( INT_MIN, INT_MIN );
+    static std::chrono::steady_clock::time_point last_mouse_dispatch{};
+    bool saw_reset_event = false;
     while( events_processed < 32 &&
            ccb::sim::session::is_top_level_input_ready() &&
            SDL_PollEvent( &ev ) ) {
         ++events_processed;
+        if( ev.type == CATA_KEYDOWN || ev.type == CATA_TEXTINPUT ||
+            ev.type == CATA_MOUSEBUTTONDOWN ) {
+            saw_reset_event = true;
+        }
         SDL_Event ev_display = ev;
         convert_event_to_display_buffer_coords( &ev_display );
         if( imclient ) {
@@ -754,14 +763,27 @@ void pump_top_level_gameplay_input_from_ui_loop()
         }
         if( !dispatch_top_level_sdl_event( ev, ev_display, top_level_imgui_mouse_buttons,
                                            had_mouse_move, last_mouse_move_pos ) ) {
+            last_dispatched_mouse_pos = point( INT_MIN, INT_MIN );
             return;
         }
     }
+    if( saw_reset_event ) {
+        last_dispatched_mouse_pos = point( INT_MIN, INT_MIN );
+    }
 
-    if( had_mouse_move && ccb::sim::session::is_top_level_input_ready() ) {
-        input_event move_evt( MouseInput::Move, input_event_t::mouse );
-        move_evt.mouse_pos = last_mouse_move_pos;
-        enqueue_top_level_event_from_ui( move_evt );
+    if( had_mouse_move && ccb::sim::session::is_top_level_input_ready() &&
+        !ccb::sim::session::has_queued_hot_gameplay_input() &&
+        last_mouse_move_pos != last_dispatched_mouse_pos ) {
+        const auto now = std::chrono::steady_clock::now();
+        if( last_mouse_dispatch.time_since_epoch().count() == 0 ||
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                now - last_mouse_dispatch ).count() >= 66 ) {
+            last_dispatched_mouse_pos = last_mouse_move_pos;
+            last_mouse_dispatch = now;
+            input_event move_evt( MouseInput::Move, input_event_t::mouse );
+            move_evt.mouse_pos = last_mouse_move_pos;
+            enqueue_top_level_event_from_ui( move_evt );
+        }
     }
 }
 

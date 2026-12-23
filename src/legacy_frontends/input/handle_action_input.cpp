@@ -104,7 +104,8 @@ struct idle_frontier_state {
     void maybe_pregen_idle( game &g_inst, const bool is_gliding ) {
         observe_position( g_inst );
         if( is_gliding || test_mode || g_inst.sim_world().uquit != QUIT_NO ||
-            input_replay::is_recording() || input_replay::is_replaying() ) {
+            input_replay::is_recording() || input_replay::is_replaying() ||
+            ccb::sim::session::has_queued_hot_gameplay_input() ) {
             return;
         }
 #ifdef MP_ENABLED

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "domains/map/map.h"
+#include "domains/map/map_extras.h"
 #include "domains/map/map_internal.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_vision_ops.h"
@@ -17,8 +18,13 @@
 #include "domains/systems/coordinates.h"
 #include "domains/systems/coordinates_algorithms.h"
 #include "domains/systems/overmapbuffer.h"
+#include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_soil.h"
+#include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/omdata_oter.h"
+#include "domains/worldgen/regional_settings.h"
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::domains::maps
@@ -26,6 +32,80 @@ namespace ccb::domains::maps
 
 namespace
 {
+
+static const ter_str_id ter_t_open_air( "t_open_air" );
+static const ter_str_id ter_t_rock( "t_rock" );
+
+bool is_water_column_type( const oter_type_str_id &type )
+{
+    static const oter_type_str_id oter_type_lake_water_cube( "lake_water_cube" );
+    static const oter_type_str_id oter_type_ocean_water_cube( "ocean_water_cube" );
+    static const oter_type_str_id oter_type_lake_bed( "lake_bed" );
+    static const oter_type_str_id oter_type_ocean_bed( "ocean_bed" );
+    static const oter_type_str_id oter_type_deep_rock( "deep_rock" );
+    static const oter_type_str_id oter_type_rock( "rock" );
+    return type == oter_type_lake_water_cube || type == oter_type_ocean_water_cube ||
+           type == oter_type_lake_bed || type == oter_type_ocean_bed ||
+           type == oter_type_deep_rock || type == oter_type_rock;
+}
+
+bool omt_level_all_resident( mapbuffer &mb, const tripoint_abs_sm &level_base )
+{
+    for( int gx = 0; gx <= 1; ++gx ) {
+        for( int gy = 0; gy <= 1; ++gy ) {
+            if( mb.get_submap_if_loaded( level_base + point_rel_sm{ gx, gy } ) == nullptr ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+struct OmtSavedClassification {
+    bool any_present = false;
+    bool all_present = true;
+    bool missing_active_nonuniform = false;
+    std::vector<std::pair<int, oter_id>> missing_uniform_zs;
+    std::vector<int> missing_deferrable_zs;
+};
+
+OmtSavedClassification classify_saved_omt_levels(
+    map &here, mapbuffer &mb, const tripoint_abs_omt &grid_abs_omt,
+    const std::optional<int> lazy_focus_z )
+{
+    OmtSavedClassification out;
+    ccb::sim::WorldRuntime *const wr = here.world();
+    if( wr == nullptr || wr->overmaps() == nullptr ) {
+        out.all_present = false;
+        out.missing_active_nonuniform = true;
+        return out;
+    }
+    overmapbuffer &omb = *wr->overmaps();
+    const tripoint_abs_sm grid_sm_base = project_to<coords::sm>( grid_abs_omt );
+    for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; ++gridz ) {
+        const tripoint_abs_sm level_base( grid_sm_base.xy(), gridz );
+        const bool level_present = omt_level_all_resident( mb, level_base ) ||
+                                   mb.submap_exists_approx( level_base );
+        if( level_present ) {
+            out.any_present = true;
+            continue;
+        }
+        out.all_present = false;
+        const tripoint_abs_omt omt_z( grid_abs_omt.xy(), gridz );
+        const oter_id terrain_type = omb.ter( omt_z );
+        if( can_fast_skip_featureless_level( wr, omb, grid_abs_omt, gridz, terrain_type ) &&
+            terrain_type->get_uniform_terrain().has_value() ) {
+            out.missing_uniform_zs.emplace_back( gridz, terrain_type );
+        } else if( lazy_focus_z.has_value() &&
+                   can_defer_omt_z_level( gridz, *lazy_focus_z, terrain_type ) ) {
+            out.missing_deferrable_zs.push_back( gridz );
+        } else {
+            out.missing_active_nonuniform = true;
+            return out;
+        }
+    }
+    return out;
+}
 
 bool has_any_deferred_in_omt_z( mapbuffer &mb, const tripoint_abs_omt &omt_pos )
 {
@@ -212,6 +292,111 @@ bool materialize_deferred_impl( map &here, const tripoint_abs_omt &omt_pos,
 }
 
 } // namespace
+
+bool can_fast_skip_featureless_level( const ccb::sim::WorldRuntime *const wr,
+                                      overmapbuffer &omb, const tripoint_abs_omt &p,
+                                      const int gridz, const oter_id &terrain_type )
+{
+    if( gridz == 0 || !terrain_type->has_uniform_terrain() ) {
+        return false;
+    }
+    const oter_type_str_id &type = terrain_type->get_type_id();
+    static const oter_type_str_id oter_type_bridge( "bridge" );
+    static const oter_type_str_id oter_type_atlas_raised_bridge_deck(
+        "atlas_raised_bridge_deck" );
+    if( gridz == 1 ) {
+        if( type == oter_type_atlas_raised_bridge_deck ) {
+            return false;
+        }
+        if( north_america::active( wr ) &&
+            north_america::wide_highway_at( wr, p.xy(), true, true ) ) {
+            return false;
+        }
+    } else if( gridz < 0 && ( type == oter_type_bridge || is_water_column_type( type ) ) ) {
+        return false;
+    }
+    if( !terrain_type->get_post_process_generators().empty() ||
+        terrain_type->has_flag( oter_flags::pp_generate_riot_damage ) ||
+        terrain_type->has_flag( oter_flags::pp_generate_ruined ) ||
+        ( terrain_type->has_flag( oter_flags::road ) &&
+          omb.is_in_city( { p.xy(), gridz } ) ) ) {
+        return false;
+    }
+    if( terrain_type->get_static_spawns().group ) {
+        return false;
+    }
+    const region_settings_map_extras &settings_mx =
+        omb.get_settings( p ).get_settings_map_extras();
+    if( settings_mx.extras.find(
+            map_extra_collection_id( terrain_type->get_extras() ) ) !=
+        settings_mx.extras.end() ) {
+        return false;
+    }
+    return !ccb::sim::scripting::domain_script_port( wr ).has_mapgen_postprocess_for(
+               terrain_type.id().str(), gridz );
+}
+
+bool is_omt_already_generated_for_pregen( map &here, mapbuffer &mb, const tripoint_abs_omt &omt,
+        const std::optional<int> lazy_focus_z )
+{
+    const OmtSavedClassification cls = classify_saved_omt_levels( here, mb, omt, lazy_focus_z );
+    return cls.all_present || ( cls.any_present && !cls.missing_active_nonuniform );
+}
+
+bool restore_saved_omt_missing_levels_without_mapgen(
+    map &here, mapbuffer &mb, const tripoint_abs_omt &grid_abs_omt,
+    const std::optional<int> lazy_focus_z )
+{
+    const OmtSavedClassification cls =
+        classify_saved_omt_levels( here, mb, grid_abs_omt, lazy_focus_z );
+    if( cls.all_present ) {
+        return true;
+    }
+    if( !cls.any_present || cls.missing_active_nonuniform ) {
+        return false;
+    }
+    ccb::sim::WorldRuntime *const wr = here.world();
+    const time_point now = calendar::now( wr );
+    const tripoint_abs_sm grid_sm_base = project_to<coords::sm>( grid_abs_omt );
+    for( const auto &[gridz, terrain_type] : cls.missing_uniform_zs ) {
+        const std::optional<ter_str_id> base_ter = terrain_type->get_uniform_terrain();
+        if( !base_ter ) {
+            continue;
+        }
+        const ter_str_id final_ter =
+            ( gridz < 0 && north_america::active( wr ) )
+            ? north_america::resolve_native_underground_soil_uniform(
+                wr, grid_abs_omt.xy(), gridz, *base_ter )
+            : *base_ter;
+        const tripoint_abs_sm level_base( grid_sm_base.xy(), gridz );
+        for( int gx = 0; gx <= 1; ++gx ) {
+            for( int gy = 0; gy <= 1; ++gy ) {
+                const tripoint_abs_sm sm_pos = level_base + point_rel_sm{ gx, gy };
+                if( mb.get_submap_if_loaded( sm_pos ) == nullptr ) {
+                    mb.generate_uniform( sm_pos, final_ter );
+                }
+            }
+        }
+    }
+    for( const int gridz : cls.missing_deferrable_zs ) {
+        const tripoint_abs_sm level_base( grid_sm_base.xy(), gridz );
+        const ter_id proxy_ter = ( gridz < 0 ? ter_t_rock : ter_t_open_air ).id();
+        for( int gx = 0; gx <= 1; ++gx ) {
+            for( int gy = 0; gy <= 1; ++gy ) {
+                const tripoint_abs_sm sm_pos = level_base + point_rel_sm{ gx, gy };
+                if( mb.get_submap_if_loaded( sm_pos ) != nullptr ) {
+                    continue;
+                }
+                std::unique_ptr<submap> sm = std::make_unique<submap>();
+                sm->make_uniform( proxy_ter );
+                sm->last_touched = now;
+                sm->mark_deferred_mapgen( now );
+                mb.add_submap( sm_pos, sm );
+            }
+        }
+    }
+    return true;
+}
 
 bool can_defer_omt_z_level( const int gridz, const int focus_z, const oter_id &terrain_type )
 {
