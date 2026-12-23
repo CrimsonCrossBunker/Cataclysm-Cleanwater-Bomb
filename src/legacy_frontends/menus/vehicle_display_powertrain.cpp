@@ -23,6 +23,7 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_wood_gasifier.h"
 #include "domains/vehicles/vpart_range.h"
 #include "item.h"
 #include "legacy_frontends/curses/cursesdef.h"
@@ -50,6 +51,9 @@ std::vector<itype_id> ccb::domains::vehicles::fuel::get_printable_fuel_types(
             !pt.ammo_current().is_null() ) {
             opts.emplace( pt.ammo_current() );
         }
+    }
+    if( veh_self.has_part( "WOOD_GASIFIER" ) ) {
+        opts.emplace( ccb::domains::vehicles::gasifier::wood_gas_id() );
     }
 
     std::vector<itype_id> res( opts.begin(), opts.end() );

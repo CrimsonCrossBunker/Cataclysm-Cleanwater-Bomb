@@ -81,6 +81,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_wood_gasifier.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
@@ -140,7 +141,7 @@ void run_electronics_menu( map &here, vehicle &target, const std::string &submen
             return;
         }
         const auto selection = query_vehicle_electronics( who, here, *current, *position,
-            remote_source, submenu );
+                               remote_source, submenu );
         if( !selection || ( wr->mp_hooks() != nullptr &&
                             wr->mp_hooks()->client_vehicle_control( *wr, *selection ) ) ||
             !execute_vehicle_control( who, here, *selection, remote_source ) ) {
@@ -187,7 +188,8 @@ void ccb::domains::vehicles::interaction::control_doors( vehicle &veh_self,  map
     run_electronics_menu( here, veh_self, "doors" );
 }
 
-void ccb::domains::vehicles::interaction::build_electronics_menu( const vehicle &veh_self,  map &here,
+void ccb::domains::vehicles::interaction::build_electronics_menu( const vehicle &veh_self,
+        map &here,
         veh_menu &menu )
 {
     ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
@@ -198,18 +200,18 @@ void ccb::domains::vehicles::interaction::build_electronics_menu( const vehicle 
     for( const vehicle_electronics_option &option :
          vehicle_electronics_options( wr->player(), here, veh_self ) ) {
         menu.add( option.label )
-            .enable( option.enabled )
-            .hotkey( option.hotkey )
-            .skip_theft_check()
-            .skip_locked_check()
-            .keep_menu_open( option.submenu.empty() )
+        .enable( option.enabled )
+        .hotkey( option.hotkey )
+        .skip_theft_check()
+        .skip_locked_check()
+        .keep_menu_open( option.submenu.empty() )
         .on_submit( [&here, id, option, remote_source = menu.remote_controller] {
             if( option.submenu.empty() )
-        {
-            submit_electronic_switch( here, id, option.choice, remote_source );
+            {
+                submit_electronic_switch( here, id, option.choice, remote_source );
             } else if( vehicle *current = vehicle::find_vehicle_by_uid( here, id ) )
-        {
-            run_electronics_menu( here, *current, option.submenu, remote_source );
+            {
+                run_electronics_menu( here, *current, option.submenu, remote_source );
             }
         } );
     }
@@ -219,13 +221,14 @@ void ccb::domains::vehicles::interaction::build_electronics_menu( const vehicle 
             item *arc_itm = &arc_vp.part().base;
 
             menu.add( _( "Play arcade machine" ) )
-                .hotkey( "ARCADE" )
-                .enable( !!arc_itm )
-                .on_submit( [&here, arc_itm] {
-                    if( here.world() != nullptr ) {
-                        iuse::portable_game( &here.world()->u(), arc_itm, tripoint_bub_ms::zero );
-                    }
-                } );
+            .hotkey( "ARCADE" )
+            .enable( !!arc_itm )
+            .on_submit( [&here, arc_itm] {
+                if( here.world() != nullptr )
+                {
+                    iuse::portable_game( &here.world()->u(), arc_itm, tripoint_bub_ms::zero );
+                }
+            } );
             break;
         }
     }
@@ -309,8 +312,9 @@ void ccb::domains::vehicles::interaction::display_effects( vehicle &veh_self )
     ccb::sim::messages::push( veh_self.world(),  effect_message );
 }
 
-void ccb::domains::vehicles::topology::connect( vehicle &/*veh_self*/,  map *here, const tripoint_bub_ms &source_pos,
-                       const tripoint_bub_ms &target_pos )
+void ccb::domains::vehicles::topology::connect( vehicle &/*veh_self*/,  map *here,
+        const tripoint_bub_ms &source_pos,
+        const tripoint_bub_ms &target_pos )
 {
     const optional_vpart_position sel_vp = here->veh_at( target_pos );
     const optional_vpart_position prev_vp = here->veh_at( source_pos );
@@ -335,7 +339,8 @@ double ccb::domains::vehicles::fuel::engine_cold_factor( const vehicle &veh_self
         return 0.0;
     }
 
-    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+            here.world();
     if( wr == nullptr || wr->weather() == nullptr ) {
         return 0.0;
     }
@@ -348,10 +353,12 @@ double ccb::domains::vehicles::fuel::engine_cold_factor( const vehicle &veh_self
     return 1.0 - ( std::max( 0.0, std::min( 30.0, eff_temp ) ) / 30.0 );
 }
 
-time_duration ccb::domains::vehicles::fuel::engine_start_time( const vehicle &veh_self,  map &here, const vehicle_part &vp )
+time_duration ccb::domains::vehicles::fuel::engine_start_time( const vehicle &veh_self,  map &here,
+        const vehicle_part &vp )
 {
     time_duration result = 0_seconds;
-    if( !ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) || vp.info().has_flag( "E_STARTS_INSTANTLY" ) ||
+    if( !ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) ||
+        vp.info().has_flag( "E_STARTS_INSTANTLY" ) ||
         !ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) ) {
         return result;
     }
@@ -360,23 +367,27 @@ time_duration ccb::domains::vehicles::fuel::engine_start_time( const vehicle &ve
 
     // non-linear range [100-1000]; f(0.0) = 100, f(0.6) = 250, f(0.8) = 500, f(0.9) = 1000
     // diesel engines with working glow plugs always start with f = 0.6 (or better)
-    result += 1_seconds / tanh( 1.0 - std::min( ccb::domains::vehicles::fuel::engine_cold_factor( veh_self,  here,  vp ), 0.9 ) );
+    result += 1_seconds / tanh( 1.0 - std::min( ccb::domains::vehicles::fuel::engine_cold_factor(
+                                    veh_self,  here,  vp ), 0.9 ) );
 
     // divided by magic 16 = watts / 6000
     const double watts_per_time = 6000;
-    const double engine_watts = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  here, vp, true ) );
+    const double engine_watts = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self,
+                                here, vp, true ) );
     result += time_duration::from_moves( engine_watts / watts_per_time );
     return result;
 }
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
-bool ccb::domains::vehicles::fuel::auto_select_fuel( vehicle &veh_self,  map &here, vehicle_part &vp )
+bool ccb::domains::vehicles::fuel::auto_select_fuel( vehicle &veh_self,  map &here,
+        vehicle_part &vp )
 {
     const vpart_info &vp_engine_info = vp.info();
     if( !vp.is_available() || !vp.is_engine() ) {
         return false;
     }
-    if( vp_engine_info.fuel_type == fuel_type_none || ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) > 0 ) {
+    if( vp_engine_info.fuel_type == fuel_type_none ||
+        ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) > 0 ) {
         return true;
     }
     for( const itype_id &fuel_id : vp_engine_info.engine_info->fuel_opts ) {
@@ -434,7 +445,8 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     if( out_of_fuel ) {
         if( vpi.fuel_type == fuel_type_muscle ) {
             // Muscle engines cannot start with broken limbs
-            if( vpi.has_flag( "MUSCLE_ARMS" ) && !ccb::domains::character::has_two_arms_lifting( player_character ) ) {
+            if( vpi.has_flag( "MUSCLE_ARMS" ) &&
+                !ccb::domains::character::has_two_arms_lifting( player_character ) ) {
                 player_character.add_msg_if_player( _( "You cannot use %s with a broken arm." ), vp.name() );
                 return false;
             } else if( vpi.has_flag( "MUSCLE_LEGS" ) && ( player_character.get_working_leg_count() < 2 ) ) {
@@ -443,6 +455,11 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
                 return false;
             }
         } else {
+            const std::string wg_reason =
+                ccb::domains::vehicles::gasifier::wood_gas_start_failure_reason( *this, here, vp );
+            if( !wg_reason.empty() ) {
+                player_character.add_msg_if_player( m_info, "%s", wg_reason );
+            }
             player_character.add_msg_if_player( _( "Looks like the %1$s is out of %2$s." ), vp.name(),
                                                 item::nname( vpi.fuel_type ) );
             return false;
@@ -465,7 +482,8 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     }
 
     const double dmg = vp.damage_percent();
-    const time_duration start_time = ccb::domains::vehicles::fuel::engine_start_time( *this,  here, vp );
+    const time_duration start_time = ccb::domains::vehicles::fuel::engine_start_time( *this,  here,
+                                     vp );
     const tripoint_bub_ms pos = bub_part_pos( here, vp );
     ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
                                        ( world() != nullptr ? world() : player_character.world() );
@@ -498,8 +516,10 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
         }
 
         const double cold_factor = ccb::domains::vehicles::fuel::engine_cold_factor( *this,  here, vp );
-        const units::power start_power = -ccb::domains::vehicles::power_grid::part_epower( *this,  vp ) * ( dmg * 5 + cold_factor * 2 + 10 );
-        const int start_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( *this,  start_power, start_time );
+        const units::power start_power = -ccb::domains::vehicles::power_grid::part_epower( *this,
+                                         vp ) * ( dmg * 5 + cold_factor * 2 + 10 );
+        const int start_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( *this,  start_power,
+                              start_time );
         if( ccb::domains::vehicles::power_grid::discharge_battery( *this,  here, start_bat ) != 0 ) {
             sounds::sound( wr, pos, vpi.engine_info->noise_factor, sounds::sound_t::alarm,
                            string_format( _( "the %s rapidly clicking." ), vp.name() ), true, "vehicle",
@@ -517,7 +537,8 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     }
 
     // Damaged non-electric engines have a chance of failing to start
-    if( !ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) && vpi.fuel_type != fuel_type_muscle &&
+    if( !ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) &&
+        vpi.fuel_type != fuel_type_muscle &&
         ccb::sim::random::ratio( player_character.world(),  dmg * 100, 120 ) ) {
         sounds::sound( wr, pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
                        string_format( _( "the %s clanking and grinding." ), vp.name() ), true, "vehicle",
@@ -568,8 +589,9 @@ void vehicle::stop_engines( map &here )
     refresh( );
 }
 
-void ccb::domains::vehicles::fuel::start_engines( vehicle &veh_self,  map &here, Character *driver, const bool take_control,
-                             const bool autodrive )
+void ccb::domains::vehicles::fuel::start_engines( vehicle &veh_self,  map &here, Character *driver,
+        const bool take_control,
+        const bool autodrive )
 {
     bool has_engine = std::any_of( veh_self.engines.begin(), veh_self.engines.end(), [&]( int idx ) {
         return veh_self.parts[ idx ].enabled && !veh_self.parts[ idx ].is_broken();
@@ -594,7 +616,8 @@ void ccb::domains::vehicles::fuel::start_engines( vehicle &veh_self,  map &here,
             has_starting_engine_position = true;
         }
         has_engine = has_engine || ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp );
-        start_time = std::max( start_time, ccb::domains::vehicles::fuel::engine_start_time( veh_self,  here, vp ) );
+        start_time = std::max( start_time, ccb::domains::vehicles::fuel::engine_start_time( veh_self,  here,
+                               vp ) );
     }
 
     if( !has_starting_engine_position ) {
@@ -620,12 +643,13 @@ void ccb::domains::vehicles::fuel::start_engines( vehicle &veh_self,  map &here,
     veh_self.refresh();
     if( !autodrive && driver ) {
         driver->assign_activity( start_engines_activity_actor( start_time,
-                starting_engine_position - driver->pos_bub(), take_control, veh_self.uid().get_value(),
-                resolve_remote_vehicle( *driver, here ) == (&veh_self) ) );
+                                 starting_engine_position - driver->pos_bub(), take_control, veh_self.uid().get_value(),
+                                 resolve_remote_vehicle( *driver, here ) == ( &veh_self ) ) );
     }
 }
 
-void ccb::domains::vehicles::autopilot::enable_patrol( vehicle &veh_self,  map &here, Character &who )
+void ccb::domains::vehicles::autopilot::enable_patrol( vehicle &veh_self,  map &here,
+        Character &who )
 {
     veh_self.is_following = false;
     veh_self.following_character.reset();
@@ -638,7 +662,8 @@ void ccb::domains::vehicles::autopilot::enable_patrol( vehicle &veh_self,  map &
     }
 }
 
-void ccb::domains::vehicles::interaction::honk_horn( const vehicle &veh_self,  map &here, const Character &who )
+void ccb::domains::vehicles::interaction::honk_horn( const vehicle &veh_self,  map &here,
+        const Character &who )
 {
     const bool no_power = !veh_self.fuel_left( here, fuel_type_battery );
     bool honked = false;

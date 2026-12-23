@@ -89,8 +89,8 @@ int cargo_priority_tier( const vehicle_part &vp )
 }
 
 void collect_cargo_indices( const vehicle &veh, const std::vector<int> &candidates,
-                          const int min_tier, const bool include_cleaner,
-                          std::vector<int> &result )
+                            const int min_tier, const bool include_cleaner,
+                            std::vector<int> &result )
 {
     for( const int idx : candidates ) {
         if( idx < 0 || idx >= static_cast<int>( veh.parts.size() ) ) {
@@ -240,7 +240,8 @@ vehicle_part_sprite build_sprite_entry( const vehicle &veh, const int index,
     entry.scale_x = visual_subtile_scale( size.y );
     entry.scale_y = visual_subtile_scale( size.x );
     if( veh.is_subtile() && ( info.location == ccb::internal::vehicle_split::vpart_location_structure ||
-                              info.has_flag( "EXHAUST_PIPE" ) || info.has_flag( "MUFFLER" ) ) ) {
+                              info.has_flag( "EXHAUST_PIPE" ) || info.has_flag( "WOOD_GAS_PIPE" ) ||
+                              info.has_flag( "MUFFLER" ) ) ) {
         entry.scale_x = static_cast<float>( size.y ) / 8.0f;
         entry.scale_y = static_cast<float>( size.x ) / 8.0f;
     }
@@ -345,7 +346,8 @@ int part_displayed_at_world_tile( const vehicle &veh, const tripoint_rel_ms &pre
     const int hide_z_at_or_above = in_vehicle
                                    ? ccb::internal::vehicle_split::vpart_location_on_roof->z_order
                                    : INT_MAX;
-    const int min_z_order = below_roof ? 0 : ccb::internal::vehicle_split::vpart_location_on_roof->z_order;
+    const int min_z_order = below_roof ? 0 :
+                            ccb::internal::vehicle_split::vpart_location_on_roof->z_order;
 
     int best_idx = -1;
     int best_score = INT_MIN;

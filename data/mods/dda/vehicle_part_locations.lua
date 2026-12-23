@@ -164,6 +164,13 @@ register_entries {
         list_order = 9,
     },
     {
+        id = "gasifier_pipe",
+        name = "Wood gas pipe",
+        description = "",
+        z_order = 3,
+        list_order = 9,
+    },
+    {
         id = "gear_selector",
         name = "Gear selector",
         description = "",

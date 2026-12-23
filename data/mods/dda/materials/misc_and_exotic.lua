@@ -493,6 +493,12 @@ return {
         calls = { { "fuel", 25000, "t_null", false }, { "fuel_explosion", 20, 1000, 0.2, false, 0.1 } },
     },
     {
+        id = "wood_gas",
+        copy_from = "hydrocarbons",
+        name = ccb.content.text("Wood gas"),
+        calls = { { "fuel", 5000, "t_null", false } },
+    },
+    {
         id = "slag",
         name = ccb.content.text("Slag"),
         bash_damage_verb = ccb.content.text("damaged", { context = "verb" }),
