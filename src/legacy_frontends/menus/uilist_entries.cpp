@@ -10,6 +10,7 @@
 #include "domains/systems/catacharset.h"
 #include "domains/systems/output_text.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/output.h"
 
 catacurses::window new_centered_win( int nlines, int ncols )
 {
