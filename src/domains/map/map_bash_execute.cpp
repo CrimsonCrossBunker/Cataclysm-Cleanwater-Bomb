@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
@@ -279,6 +280,10 @@ void apply_bash_tile_destruction( map &map_self, const tripoint_bub_ms &p,
 void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p, bash_params &params,
                                         bool repair_missing_ground )
 {
+    ccb::domains::maps::materialize_deferred_at_bub( map_self, p );
+    if( map_self.supports_zlevels() ) {
+        ccb::domains::maps::materialize_deferred_at_bub( map_self, p + tripoint_rel_ms::below );
+    }
     bash_target_state state = resolve_bash_target( map_self, p, params );
 
     if( map_self.has_flag( ter_furn_flag::TFLAG_ALARMED, p ) ) {

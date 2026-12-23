@@ -19,6 +19,7 @@ namespace ccb::domains::vehicles::sleep
 {
 
 bool is_weather_gen_vehicle( const vehicle &veh );
+bool vehicle_deterministic_less( const vehicle *a, const vehicle *b ) noexcept;
 bool should_wake_for_state( const vehicle &veh );
 bool can_sleep_simulation( const vehicle &veh );
 void sync_level_cache_vehicle_lists( level_cache &ch, vehicle &veh );

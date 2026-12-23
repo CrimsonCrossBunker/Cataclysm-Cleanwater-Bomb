@@ -30,6 +30,44 @@ static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
 
 
+namespace
+{
+std::vector<safe_reference<vehicle>> collect_active_vehicle_candidates(
+    map &map_self, const int minz, const int maxz )
+{
+    std::vector<safe_reference<vehicle>> candidates;
+    for( int zlev = minz; zlev <= maxz; ++zlev ) {
+        level_cache *cache_lazy = map_self.get_cache_lazy( zlev );
+        if( !cache_lazy ) {
+            continue;
+        }
+        std::vector<vehicle *> to_wake;
+        for( vehicle *veh : cache_lazy->vehicle_list ) {
+            if( veh != nullptr &&
+                ( veh->sim_sleeping || cache_lazy->active_vehicle_list.count( veh ) == 0 ) &&
+                ccb::domains::vehicles::sleep::should_wake_for_state( *veh ) ) {
+                to_wake.push_back( veh );
+            }
+        }
+        for( vehicle *veh : to_wake ) {
+            ccb::domains::vehicles::sleep::wake_vehicle( map_self, *veh );
+        }
+        std::vector<vehicle *> active_ordered(
+            cache_lazy->active_vehicle_list.begin(), cache_lazy->active_vehicle_list.end() );
+        std::sort( active_ordered.begin(), active_ordered.end(),
+                   ccb::domains::vehicles::sleep::vehicle_deterministic_less );
+        for( vehicle *veh : active_ordered ) {
+            candidates.push_back( veh->get_safe_reference() );
+        }
+    }
+    std::sort( candidates.begin(), candidates.end(),
+    []( const safe_reference<vehicle> &a, const safe_reference<vehicle> &b ) {
+        return ccb::domains::vehicles::sleep::vehicle_deterministic_less( a.get(), b.get() );
+    } );
+    return candidates;
+}
+} // namespace
+
 void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64_t> *advanced )
 {
     map_self.cache_state().last_veh_substep_attempts = 0;
@@ -39,26 +77,8 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
     std::unordered_set<int64_t> assigned;
     const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
     const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
-    std::vector<safe_reference<vehicle>> candidates;
-    for( int zlev = minz; zlev <= maxz; ++zlev ) {
-        level_cache *cache_lazy = map_self.get_cache_lazy( zlev );
-        if( !cache_lazy ) {
-            continue;
-        }
-        std::vector<vehicle *> to_wake;
-        for( vehicle *veh : cache_lazy->vehicle_list ) {
-            if( veh != nullptr && veh->sim_sleeping &&
-                ccb::domains::vehicles::sleep::should_wake_for_state( *veh ) ) {
-                to_wake.push_back( veh );
-            }
-        }
-        for( vehicle *veh : to_wake ) {
-            ccb::domains::vehicles::sleep::wake_vehicle( map_self, *veh );
-        }
-        for( vehicle *veh : cache_lazy->active_vehicle_list ) {
-            candidates.push_back( veh->get_safe_reference() );
-        }
-    }
+    std::vector<safe_reference<vehicle>> candidates =
+        collect_active_vehicle_candidates( map_self, minz, maxz );
     for( const safe_reference<vehicle> &candidate : candidates ) {
         vehicle *const veh = candidate.get();
         if( !veh ) {
@@ -144,7 +164,7 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
         }
     }
     if( !advanced ) {
-        ccb::domains::maps::clean_vehicle_parts( map_self,  vehicle_list );
+        ccb::domains::maps::clean_vehicle_parts( map_self, vehicle_list, /*only_listed_vehicles=*/false );
     }
 }
 

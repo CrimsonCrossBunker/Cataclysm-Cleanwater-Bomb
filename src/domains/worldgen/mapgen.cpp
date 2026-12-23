@@ -360,7 +360,9 @@ void generate_omt_level(
     }
     if( allow_defer && save_results && lazy_focus_z.has_value() &&
         ccb::domains::maps::can_defer_omt_z_level( gridz, *lazy_focus_z, terrain_type ) &&
-        ccb::domains::maps::all_omt_submaps_uniform( m, gridz ) ) {
+        ccb::domains::maps::all_omt_submaps_uniform( m, gridz ) &&
+        !omb.find_camp( p.xy() ).has_value() &&
+        omb.get_npcs_near_omt( tripoint_abs_omt( p.xy(), gridz ), 0 ).empty() ) {
         ccb::domains::maps::mark_omt_level_deferred_proxy(
             m, gridz, when, ( gridz < 0 ? ter_t_rock : ter_t_open_air ).id() );
         deferred_z_levels.push_back( gridz );

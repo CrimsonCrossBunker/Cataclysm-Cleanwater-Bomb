@@ -418,8 +418,7 @@ bool game::do_avatar_action_loop()
                 sounds::process_sound_markers( &sim_world().u );
                 if( !sim_world().u.mind().activity && sim_world().uquit != QUIT_WATCH
                     && ( !ccb::domains::character::has_distant_destination( sim_world().u ) ||
-                         calendar::once_every( runtime(), 10_seconds ) )
-                    && !should_skip_mid_step_render( sim_world().u, m ) ) {
+                         calendar::once_every( runtime(), 10_seconds ) ) ) {
                     run_timed_turn_ui( "slow render_mid_step", [&]() {
                         render_mid_step( sim_world().u, m, last_memorized_pos );
                     } );

@@ -15,6 +15,7 @@
 #include "domains/vehicles/vpart_range.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_sleep.h"
 
 namespace
 {
@@ -297,6 +298,8 @@ bool execute_vehicle_electronics( Character &who, map &here, vehicle &target,
                 who.add_msg_if_player( choice.enabled ? _( "Turned on %s." ) : _( "Turned off %s." ),
                                        part.part().name() );
                 part.part().enabled = choice.enabled;
+                target.enchantment_cache_dirty = true;
+                ccb::domains::vehicles::sleep::wake_vehicle_grid( here, target, false );
             }
             ccb::domains::maps::set_lightmap_cache_dirty( here,  part.pos_bub( here ).z() );
         }
@@ -307,6 +310,8 @@ bool execute_vehicle_electronics( Character &who, map &here, vehicle &target,
             who.add_msg_if_player( choice.enabled ? _( "Camera system enabled" ) :
                                    _( "Camera system disabled" ) );
             target.camera_on = choice.enabled;
+            target.enchantment_cache_dirty = true;
+            ccb::domains::vehicles::sleep::wake_vehicle( here, target, false );
             here.set_seen_cache_dirty( target.pos_bub( here ) );
         }
         return true;
@@ -340,6 +345,8 @@ bool execute_vehicle_electronics( Character &who, map &here, vehicle &target,
     const int index = part_by_id( target, choice.part_id );
     if( choice.system == "reactor" ) {
         target.part( index ).enabled = choice.enabled;
+        target.enchantment_cache_dirty = true;
+        ccb::domains::vehicles::sleep::wake_vehicle_grid( here, target, false );
     } else if( choice.system == "door_lock" ) {
         if( choice.enabled ) {
             ccb::domains::vehicles::interaction::lock( target,  index );

@@ -235,6 +235,7 @@ bool acquire_top_level_input_on_sim_thread(
             return false;
         }
         if( out_item.action == "__QUIT__" ) {
+            ccb::legacy_frontends::clear_pending_overmap_teleport();
             ccb::sim::session::request_process_quit();
             ccb::sim::session::set_top_level_input_state( false, false );
             ( void )ccb::domains::savegame::flush_async_saves( &g_inst.runtime() );
@@ -580,6 +581,27 @@ bool resolve_handle_action_id(
     }
     return true;
 }
+
+bool execute_regular_player_action(
+    game &g_inst, const action_id act, avatar &player_character,
+    const std::optional<tripoint_bub_ms> &mouse_target )
+{
+    const bool is_hot_action = is_hot_sim_only_gameplay_action( act );
+    if( !is_hot_action ) {
+        g_inst.flush_throttled_render_snapshot_if_pending();
+    }
+    const bool ran_ok = is_hot_action
+                        ? g_inst.do_regular_action( act, player_character, mouse_target )
+    : ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+        return g_inst.do_regular_action( act, player_character, mouse_target );
+    } );
+    if( const auto pending_tp = ccb::legacy_frontends::consume_pending_overmap_teleport() ) {
+        if( !player_character.is_dead_state() && g_inst.sim_world().uquit == QUIT_NO ) {
+            g_inst.place_player_overmap( pending_tp->dest, pending_tp->force, pending_tp->auto_safe );
+        }
+    }
+    return ran_ok;
+}
 } // namespace
 
 bool game::handle_action()
@@ -674,21 +696,14 @@ bool game::handle_action()
 
     // actions allowed only while alive
     if( !player_character.is_dead_state() ) {
-        const bool is_hot_action = is_hot_sim_only_gameplay_action( act );
-        if( !is_hot_action ) {
-            flush_throttled_render_snapshot_if_pending();
-        }
-        const bool ok = is_hot_action
-                        ? do_regular_action( act, player_character, mouse_target )
-        : ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-            return do_regular_action( act, player_character, mouse_target );
-        } );
-        if( const auto pending_tp = ccb::legacy_frontends::consume_pending_overmap_teleport() ) {
-            g->place_player_overmap( pending_tp->dest, pending_tp->force, pending_tp->auto_safe );
-        }
-        if( !ok ) {
+        if( !execute_regular_player_action( *this, act, player_character, mouse_target ) ) {
             return false;
         }
+    } else {
+        ccb::legacy_frontends::clear_pending_overmap_teleport();
+    }
+    if( sim_world().uquit != QUIT_NO ) {
+        ccb::legacy_frontends::clear_pending_overmap_teleport();
     }
     const bool alive_after = ccb::domains::game::finalize_avatar_action_turn(
                                  runtime(), act, before_action_moves,

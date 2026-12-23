@@ -21,6 +21,8 @@ void queue_pending_overmap_teleport( const PendingOvermapTeleport &req );
 
 std::optional<PendingOvermapTeleport> consume_pending_overmap_teleport();
 
+void clear_pending_overmap_teleport();
+
 void execute_or_queue_overmap_teleport(
     game &g_ref, const tripoint_abs_omt &dest, bool force, bool auto_safe );
 

@@ -25,8 +25,10 @@
 #include "domains/systems/event.h"
 #include "domains/systems/event_bus.h"
 #include "domains/combat/explosion.h"
+#include "domains/map/clzones.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/power_network.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
@@ -37,6 +39,7 @@
 #include "domains/systems/units.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/game/viewer.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -155,6 +158,15 @@ static void CleanUpAfterVehicleTeleport( vehicle &veh, map &here, const tripoint
 {
 
     veh.zones_dirty = true; // invalidate zone positions
+    if( here.world() != nullptr ) {
+        if( here.world()->zones() != nullptr ) {
+            here.world()->zones()->mark_vzones_dirty();
+        }
+        if( here.world()->power_networks() != nullptr ) {
+            here.world()->power_networks()->mark_topology_dirty();
+        }
+    }
+    ccb::domains::vehicles::sleep::wake_vehicle( here, veh, true );
 
     for( int vsmz : smzs ) {
         ccb::domains::maps::on_vehicle_moved( here,  dp.z() + vsmz );

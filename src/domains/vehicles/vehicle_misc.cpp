@@ -56,6 +56,7 @@
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_palette.h"
 #include "domains/vehicles/vehicle_selector.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_gen.h"
 #include "sim/world/world_runtime.h"
@@ -165,7 +166,9 @@ void vehicle::add_effect( const effect_source &source, const efftype_id &eff_id,
         effects[eff_id] = e;
     }
     enchantment_cache_dirty = true;
-    sim_sleeping = false;
+    if( world() != nullptr && world()->active_map_context() != nullptr ) {
+        ccb::domains::vehicles::sleep::wake_vehicle( world()->current_map(), *this, false );
+    }
 }
 
 void vehicle::process_effects()
@@ -222,7 +225,9 @@ void vehicle::remove_effect( const efftype_id &eff_id )
 {
     if( effects.erase( eff_id ) > 0 ) {
         enchantment_cache_dirty = true;
-        sim_sleeping = false;
+        if( world() != nullptr && world()->active_map_context() != nullptr ) {
+            ccb::domains::vehicles::sleep::wake_vehicle( world()->current_map(), *this, false );
+        }
     }
 }
 

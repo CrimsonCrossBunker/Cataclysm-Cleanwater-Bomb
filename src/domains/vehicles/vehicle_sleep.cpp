@@ -37,21 +37,9 @@ bool has_enabled_part_with_avail_check( const vehicle &veh, const std::vector<in
     return false;
 }
 
-bool has_enabled_or_leaking_indexed_parts( const vehicle &veh )
+bool has_leaking_indexed_parts( const vehicle &veh, const std::vector<int> &indices )
 {
-    if( has_enabled_part_with_avail_check( veh, veh.reactors, true ) ||
-        has_enabled_part_with_avail_check( veh, veh.emitters, true ) ||
-        has_enabled_part_with_avail_check( veh, veh.accessories, false ) ||
-        has_enabled_part_with_avail_check( veh, veh.planters, false ) ) {
-        return true;
-    }
-    for( const int idx : veh.turret_locations ) {
-        if( idx >= 0 && static_cast<std::size_t>( idx ) < veh.parts.size() &&
-            !veh.parts[idx].removed ) {
-            return true;
-        }
-    }
-    for( const int idx : veh.fuel_containers ) {
+    for( const int idx : indices ) {
         if( idx < 0 || static_cast<std::size_t>( idx ) >= veh.parts.size() ) {
             continue;
         }
@@ -61,6 +49,26 @@ bool has_enabled_or_leaking_indexed_parts( const vehicle &veh )
         }
     }
     return false;
+}
+
+bool has_enabled_or_leaking_indexed_parts( const vehicle &veh )
+{
+    if( has_enabled_part_with_avail_check( veh, veh.reactors, true ) ||
+        has_enabled_part_with_avail_check( veh, veh.emitters, true ) ||
+        has_enabled_part_with_avail_check( veh, veh.accessories, false ) ||
+        has_enabled_part_with_avail_check( veh, veh.planters, false ) ||
+        has_enabled_part_with_avail_check( veh, veh.misc_active_parts, false ) ) {
+        return true;
+    }
+    for( const int idx : veh.turret_locations ) {
+        if( idx >= 0 && static_cast<std::size_t>( idx ) < veh.parts.size() &&
+            !veh.parts[idx].removed ) {
+            return true;
+        }
+    }
+    return has_leaking_indexed_parts( veh, veh.fuel_containers ) ||
+           has_leaking_indexed_parts( veh, veh.batteries ) ||
+           has_leaking_indexed_parts( veh, veh.reactors );
 }
 
 void wake_level_for_floor_change( map &here, const int zlev )
@@ -85,7 +93,35 @@ void wake_level_for_floor_change( map &here, const int zlev )
 
 bool ccb::domains::vehicles::sleep::is_weather_gen_vehicle( const vehicle &veh )
 {
-    return !veh.solar_panels.empty() || !veh.wind_turbines.empty() || !veh.water_wheels.empty();
+    return !veh.solar_panels.empty() || !veh.wind_turbines.empty() ||
+           !veh.water_wheels.empty() || !veh.funnels.empty();
+}
+
+bool ccb::domains::vehicles::sleep::vehicle_deterministic_less(
+    const vehicle *const a, const vehicle *const b ) noexcept
+{
+    if( a == b ) {
+        return false;
+    }
+    if( a == nullptr || b == nullptr ) {
+        return a != nullptr;
+    }
+    if( a->pos_abs() != b->pos_abs() ) {
+        return a->pos_abs() < b->pos_abs();
+    }
+    if( a->sm_pos != b->sm_pos ) {
+        return a->sm_pos < b->sm_pos;
+    }
+    if( a->uid().is_valid() != b->uid().is_valid() ) {
+        return a->uid().is_valid();
+    }
+    if( a->uid().is_valid() && a->uid().get_value() != b->uid().get_value() ) {
+        return a->uid().get_value() < b->uid().get_value();
+    }
+    if( a->name != b->name ) {
+        return a->name < b->name;
+    }
+    return a->part_count() < b->part_count();
 }
 
 bool ccb::domains::vehicles::sleep::should_wake_for_state( const vehicle &veh )
@@ -111,30 +147,12 @@ bool ccb::domains::vehicles::sleep::should_wake_for_state( const vehicle &veh )
         veh.check_environmental_effects ) {
         return true;
     }
-    return has_enabled_or_leaking_indexed_parts( veh );
+    return has_active_vehicle_climate( veh ) || has_enabled_or_leaking_indexed_parts( veh );
 }
 
 bool ccb::domains::vehicles::sleep::can_sleep_simulation( const vehicle &veh )
 {
-    if( should_wake_for_state( veh ) || has_active_vehicle_climate( veh ) ) {
-        return false;
-    }
-    for( const vehicle_part &vp : veh.parts ) {
-        if( vp.removed ) {
-            continue;
-        }
-        if( vp.is_leaking() && vp.ammo_remaining() > 0 ) {
-            return false;
-        }
-        if( !vp.is_fake && vp.enabled &&
-            ( vp.info().has_flag( VPFLAG_AUTO_COOKER ) ||
-              vp.info().has_flag( "STEREO" ) ||
-              vp.info().has_flag( "CHIMES" ) ||
-              vp.info().has_flag( "CRASH_TERRAIN_AROUND" ) ) ) {
-            return false;
-        }
-    }
-    return true;
+    return !should_wake_for_state( veh );
 }
 
 void ccb::domains::vehicles::sleep::sync_level_cache_vehicle_lists( level_cache &ch, vehicle &veh )
@@ -244,10 +262,7 @@ void ccb::domains::vehicles::sleep::update_sleeping_weather_gen(
             }
         }
     }
-    std::sort( due_vehicles.begin(), due_vehicles.end(),
-    []( const vehicle * a, const vehicle * b ) {
-        return a->pos_abs() < b->pos_abs();
-    } );
+    std::sort( due_vehicles.begin(), due_vehicles.end(), vehicle_deterministic_less );
     for( vehicle *const veh : due_vehicles ) {
         if( advanced != nullptr ) {
             veh->ensure_uid();

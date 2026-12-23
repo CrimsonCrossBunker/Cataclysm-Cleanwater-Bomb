@@ -592,6 +592,7 @@ void map_memory::clear()
 {
     clear_cache();
     submaps.clear();
+    pending_async_batches_.clear();
     dbg( D_INFO ) << "[CLEAR] Done.";
 }
 void map_memory::clear_cache()

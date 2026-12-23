@@ -311,7 +311,7 @@ void apply_monster_and_mp_lights( map &map_self, const int zlev )
     }
 }
 
-void emit_vehicle_part_lights( map &map_self, vehicle &v )
+void emit_vehicle_part_lights( map &map_self, vehicle &v, const int zlev )
 {
     auto lights = ccb::domains::vehicles::power_grid::lights( v );
     float veh_luminance = 0.0f;
@@ -328,7 +328,7 @@ void emit_vehicle_part_lights( map &map_self, vehicle &v )
     for( const vehicle_part *pt : lights ) {
         const vpart_info &vp = pt->info();
         const tripoint_bub_ms src = v.bub_part_pos( map_self, *pt );
-        if( !map_self.inbounds( src ) ) {
+        if( src.z() != zlev || !map_self.inbounds( src ) ) {
             continue;
         }
         if( vp.has_flag( VPFLAG_CONE_LIGHT ) ) {
@@ -367,44 +367,68 @@ void emit_vehicle_part_lights( map &map_self, vehicle &v )
     }
 }
 
+void apply_vehicle_light_sources_for_vehicle( map &map_self, vehicle *const v, const int zlev )
+{
+    if( v == nullptr ) {
+        return;
+    }
+    if( !v->light_parts.empty() ) {
+        emit_vehicle_part_lights( map_self, *v, zlev );
+    }
+
+    if( v->uncovered_cargo_parts.empty() ) {
+        v->cargo_light_cache_dirty = false;
+        v->has_luminous_cargo = false;
+        return;
+    }
+    if( !v->cargo_light_cache_dirty && !v->has_luminous_cargo && v->active_items.empty() ) {
+        return;
+    }
+    bool any_emitted = false;
+    bool skipped_other_z_or_oob = false;
+    for( const int part_idx : v->uncovered_cargo_parts ) {
+        if( part_idx < 0 || static_cast<std::size_t>( part_idx ) >= v->parts.size() ) {
+            continue;
+        }
+        const vehicle_part &vp = v->parts[part_idx];
+        if( vp.removed || vp.is_fake || vp.is_broken() || vp.items.empty() ) {
+            continue;
+        }
+        const tripoint_bub_ms pos = v->bub_part_pos( map_self, vp );
+        if( pos.z() != zlev || !map_self.inbounds( pos ) ) {
+            skipped_other_z_or_oob = true;
+            continue;
+        }
+        ccb::domains::maps::add_light_from_items( map_self, pos, v->get_items( vp ), &any_emitted );
+    }
+    if( !skipped_other_z_or_oob ) {
+        v->has_luminous_cargo = any_emitted;
+        v->cargo_light_cache_dirty = false;
+    }
+}
+
 void apply_vehicle_light_sources( map &map_self, const int zlev )
 {
     for( vehicle *const v : map_self.access_cache( zlev ).vehicle_list ) {
-        if( v == nullptr ) {
+        apply_vehicle_light_sources_for_vehicle( map_self, v, zlev );
+    }
+    if( !map_self.supports_zlevels() ) {
+        return;
+    }
+    const int lo_z = std::max( map_self.min_z(), zlev - 2 );
+    const int hi_z = std::min( map_self.max_z(), zlev + 2 );
+    for( int vz = lo_z; vz <= hi_z; ++vz ) {
+        if( vz == zlev ) {
             continue;
         }
-        if( !v->light_parts.empty() ) {
-            emit_vehicle_part_lights( map_self, *v );
-        }
-
-        if( v->uncovered_cargo_parts.empty() ) {
-            v->cargo_light_cache_dirty = false;
-            v->has_luminous_cargo = false;
+        const level_cache *const ch = map_self.get_cache_lazy( vz );
+        if( ch == nullptr ) {
             continue;
         }
-        if( !v->cargo_light_cache_dirty && !v->has_luminous_cargo && v->active_items.empty() ) {
-            continue;
-        }
-        bool any_emitted = false;
-        bool skipped_oob = false;
-        for( const int part_idx : v->uncovered_cargo_parts ) {
-            if( part_idx < 0 || static_cast<std::size_t>( part_idx ) >= v->parts.size() ) {
-                continue;
+        for( vehicle *const v : ch->vehicle_list ) {
+            if( v != nullptr && v->has_multi_z_parts ) {
+                apply_vehicle_light_sources_for_vehicle( map_self, v, zlev );
             }
-            const vehicle_part &vp = v->parts[part_idx];
-            if( vp.removed || vp.is_fake || vp.is_broken() || vp.items.empty() ) {
-                continue;
-            }
-            const tripoint_bub_ms pos = v->bub_part_pos( map_self, vp );
-            if( !map_self.inbounds( pos ) ) {
-                skipped_oob = true;
-                continue;
-            }
-            ccb::domains::maps::add_light_from_items( map_self, pos, v->get_items( vp ), &any_emitted );
-        }
-        if( !skipped_oob ) {
-            v->has_luminous_cargo = any_emitted;
-            v->cargo_light_cache_dirty = false;
         }
     }
 }

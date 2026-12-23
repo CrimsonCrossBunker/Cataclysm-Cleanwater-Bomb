@@ -440,16 +440,24 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
     const int highest_mem_z = cross_level_memory ? here.max_z() : z;
     const int memory_region_z = cross_level_memory ? 0 : z;
 
+    uint64_t combined_vis_gen = 0;
+    for( int mem_z = lowest_vis_z; mem_z <= highest_mem_z; mem_z++ ) {
+        const uint64_t zg = here.access_cache( mem_z ).visibility_generation;
+        combined_vis_gen ^= zg + 0x9e3779b97f4a7c15ULL +
+                            ( combined_vis_gen << 6 ) + ( combined_vis_gen >> 2 );
+    }
+    const bool show_map_memory = ccb::domains::character::should_show_map_memory( you );
     const ccb::domains::maps::MapCacheState::MemoryUpdateKey mem_key{
         you.getID().get_value(),
         here.get_abs( you_pos ),
         here.seen_generation(),
-        here.access_cache( z ).visibility_generation,
+        combined_vis_gen,
         here.cache_state().memory_dirty_revision_,
         lowest_vis_z,
         highest_mem_z,
         is_draw_tiles_mode(),
         cross_level_memory,
+        show_map_memory,
         true
     };
     double prep_ms = 0.0;

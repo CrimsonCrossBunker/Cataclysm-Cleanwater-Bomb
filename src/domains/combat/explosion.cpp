@@ -71,6 +71,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/npc/npc.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/map/map.h"
 
 static const ammo_effect_str_id ammo_effect_NULL_SOURCE( "NULL_SOURCE" );
@@ -328,6 +329,10 @@ void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, const f
                             dist_map.at( pt ) );
         if( force < 1.0f ) {
             continue;
+        }
+        if( const submap *const probe_sm = m->unsafe_get_submap_at( pt );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( *m, pt );
         }
         if( m->has_items( pt ) ) {
             ccb::domains::maps::smash_items( *m, pt, force, _( "force of the explosion" ) );

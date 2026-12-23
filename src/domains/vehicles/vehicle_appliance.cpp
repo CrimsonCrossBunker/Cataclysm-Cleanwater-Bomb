@@ -32,6 +32,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_sleep.h"
 
 namespace
 {
@@ -341,6 +342,8 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
     }
     if( !choice.enabled ) {
         initial_part.enabled = false;
+        target.enchantment_cache_dirty = true;
+        ccb::domains::vehicles::sleep::wake_vehicle_grid( here, target, false );
         if( kind == "AUTOCLAVE" ) {
             who.add_msg_if_player( m_bad,
                                    _( "You turn the autoclave off before it's finished the program, and open its door." ) );
@@ -409,6 +412,8 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
         ccb::domains::vehicles::fuel::drain( target,  here, target.fuel_left( here, water ) >= amount ? water : clean_water, amount );
     }
     part.enabled = true;
+    target.enchantment_cache_dirty = true;
+    ccb::domains::vehicles::sleep::wake_vehicle_grid( here, target, false );
     if( kind == "AUTOCLAVE" ) {
         who.add_msg_if_player( m_good, _( "You turn the autoclave on and it starts its cycle." ) );
     } else if( kind == "WASHING_MACHINE" ) {

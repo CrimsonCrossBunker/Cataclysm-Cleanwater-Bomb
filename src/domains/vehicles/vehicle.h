@@ -143,6 +143,7 @@ class vehicle
         std::vector < int > light_parts; // NOLINT(cata-serialize)
         std::vector < int > uncovered_cargo_parts; // NOLINT(cata-serialize)
         std::vector < int > item_processor_parts; // NOLINT(cata-serialize)
+        std::vector < int > misc_active_parts; // NOLINT(cata-serialize)
         int grid_scale = 1;
         units::mass chassis_ballast_mass = 0_gram;
         int initial_structure_count = 0;
@@ -245,6 +246,7 @@ class vehicle
         mutable bool cargo_light_cache_dirty = true; // NOLINT(cata-serialize)
         mutable bool has_luminous_cargo = false; // NOLINT(cata-serialize)
         bool has_fluid_tanks = false; // NOLINT(cata-serialize)
+        bool has_multi_z_parts = false; // NOLINT(cata-serialize)
         std::uint64_t map_cache_revision = 0; // NOLINT(cata-serialize)
         unsigned char vehicle_noise = 0;
 

@@ -58,6 +58,7 @@
 #include "domains/systems/compatibility.h"
 #include "domains/systems/coordinates.h"
 #include "domains/savegame/async_save_writer.h"
+#include "legacy_frontends/input/pending_teleport.h"
 #include "session/async_save_writer_backend.h"
 #include "domains/systems/crash.h"
 #include "domains/creatures/creature_tracker.h"
@@ -1236,6 +1237,7 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         if( !menu.opening_screen() ) {
             break;
         }
+        ccb::legacy_frontends::clear_pending_overmap_teleport();
 
         ccb::legacy_frontends::menus::scoped_main_ui_bridge ui;
         dev_bridge::scoped_in_world bridge_world_guard( g != nullptr ? &g->runtime() : nullptr );
@@ -1291,6 +1293,7 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         }
 #endif
         cata::lua_platform::shutdown();
+        ccb::legacy_frontends::clear_pending_overmap_teleport();
         if( ccb::sim::session::is_process_quit_requested() ) {
             if( g ) {
                 ( void )ccb::domains::savegame::flush_async_saves( &g->runtime() );

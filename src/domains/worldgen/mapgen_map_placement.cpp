@@ -19,6 +19,7 @@
 #include "domains/items/item_group.h"
 #include "domains/items/itype.h"
 #include "domains/map/level_cache.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/power_network.h"
 #include "domains/map/mapdata.h"
@@ -503,6 +504,7 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
                                            type.c_str(), to_degrees( dir ), p.x(), p.y(), p.z() );
         return nullptr;
     }
+    ccb::domains::maps::materialize_deferred_at_bub( *this, p );
 
     std::unique_ptr<vehicle> veh = std::make_unique<vehicle>( type );
     veh->bind_world( world() );

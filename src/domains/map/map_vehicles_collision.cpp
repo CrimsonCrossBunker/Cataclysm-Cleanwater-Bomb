@@ -333,6 +333,9 @@ bool ccb::domains::maps::deregister_vehicle_zone( const map &map_self,  zone_dat
         for( auto it = bounds.first; it != bounds.second; it++ ) {
             if( &zone == &( it->second ) ) {
                 veh.loot_zones.erase( it );
+                if( map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+                    map_self.world()->zones()->mark_vzones_dirty();
+                }
                 return true;
             }
         }

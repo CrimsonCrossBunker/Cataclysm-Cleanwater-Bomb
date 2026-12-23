@@ -20,14 +20,20 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/debug.h"
+#include "domains/systems/messages.h"
 #include "domains/systems/options.h"
 #include "domains/systems/output_text.h"
 #include "domains/systems/profiling.h"
 #include "domains/systems/sounds.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
+#include "legacy_frontends/game_windows.h"
+#include "legacy_frontends/menus/live_view.h"
 #include "legacy_frontends/tileset_bridge.h"
 #include "legacy_frontends/uistate.h"
+#include "session/input_replay.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_world_session.h"
@@ -54,7 +60,16 @@ struct game_mid_step_render_key {
     std::uint64_t seen_gen = 0;
     std::uint64_t vis_gen = 0;
     std::uint64_t light_gen = 0;
-    std::size_t msg_size = 0;
+    bool trans_dirty = false;
+    bool seen_dirty = false;
+    bool light_dirty = false;
+    bool floor_dirty = false;
+    move_mode_id move_mode;
+    int safe_mode = 0;
+    bool auto_pickup = false;
+    int veh_velocity = 0;
+    int veh_cruise_velocity = 0;
+    std::uint64_t msg_rev = 0;
     bool has_undisplayed_msgs = false;
     std::size_t sct_size = 0;
     std::size_t footsteps_size = 0;
@@ -66,14 +81,20 @@ struct game_mid_step_render_key {
 
     bool operator==( const game_mid_step_render_key &rhs ) const noexcept {
         return std::tie( turn_ticks, moves, u_abs, view_offset, ter_view_p, controlling_vehicle,
-                         is_looking, pos_z, seen_gen, vis_gen, light_gen, msg_size,
-                         has_undisplayed_msgs, sct_size, footsteps_size, has_open_menu,
+                         is_looking, pos_z, seen_gen, vis_gen, light_gen,
+                         trans_dirty, seen_dirty, light_dirty, floor_dirty,
+                         move_mode, safe_mode, auto_pickup, veh_velocity, veh_cruise_velocity,
+                         msg_rev, has_undisplayed_msgs, sct_size, footsteps_size, has_open_menu,
                          zones_open, overlay_id, lighting_cond, render_rev ) ==
                std::tie( rhs.turn_ticks, rhs.moves, rhs.u_abs, rhs.view_offset, rhs.ter_view_p,
                          rhs.controlling_vehicle, rhs.is_looking, rhs.pos_z, rhs.seen_gen,
-                         rhs.vis_gen, rhs.light_gen, rhs.msg_size, rhs.has_undisplayed_msgs,
-                         rhs.sct_size, rhs.footsteps_size, rhs.has_open_menu, rhs.zones_open,
-                         rhs.overlay_id, rhs.lighting_cond, rhs.render_rev );
+                         rhs.vis_gen, rhs.light_gen,
+                         rhs.trans_dirty, rhs.seen_dirty, rhs.light_dirty, rhs.floor_dirty,
+                         rhs.move_mode, rhs.safe_mode, rhs.auto_pickup,
+                         rhs.veh_velocity, rhs.veh_cruise_velocity,
+                         rhs.msg_rev, rhs.has_undisplayed_msgs, rhs.sct_size, rhs.footsteps_size,
+                         rhs.has_open_menu, rhs.zones_open, rhs.overlay_id, rhs.lighting_cond,
+                         rhs.render_rev );
     }
 };
 
@@ -118,7 +139,21 @@ game_mid_step_render_key build_mid_step_render_key(
     key.seen_gen = m.seen_generation();
     key.vis_gen = ch.visibility_generation;
     key.light_gen = ch.lightmap_generation;
-    key.msg_size = ccb::sim::messages::size( &rt );
+    key.trans_dirty = ch.transparency_cache_dirty.any();
+    key.seen_dirty = ch.seen_cache_dirty;
+    key.light_dirty = ch.lightmap_dirty;
+    key.floor_dirty = ch.floor_cache_dirty;
+    key.move_mode = u.current_movement_mode();
+    key.safe_mode = static_cast<int>( rt.sim_world()->safe_mode );
+    key.auto_pickup = options_manager::get_option<bool>( rt.options(), "AUTO_PICKUP" );
+    if( key.controlling_vehicle ) {
+        if( const optional_vpart_position vp = m.veh_at( u.pos_bub( m ) ) ) {
+            const vehicle &veh = vp->vehicle();
+            key.veh_velocity = veh.velocity;
+            key.veh_cruise_velocity = veh.cruise_velocity;
+        }
+    }
+    key.msg_rev = ccb::sim::messages::revision( &rt );
     key.has_undisplayed_msgs = ccb::sim::messages::has_undisplayed( &rt );
     key.sct_size = SCT.vSCT.size();
     key.footsteps_size = sounds::get_footstep_markers().size();
@@ -311,19 +346,26 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
     const bool slowed_time = sim_world().uquit == QUIT_NO &&
                              std::max( u.get_speed(), 100 ) * 2 < u.get_moves();
     ccb::sim::session::set_time_slowed_hint( slowed_time );
+    if( game_windows( *this ).liveview ) {
+        game_windows( *this ).liveview->refresh_if_enabled( m );
+    }
 
+    const bool skip_snapshot = skip_mid_step_render || should_skip_mid_step_render( u, m );
     bool throttled = false;
-    if( !skip_mid_step_render ) {
+    if( !skip_snapshot ) {
         wait_popup_reset();
         if( ccb::sim::session::on_sim_thread() ) {
             if( ccb::legacy_frontends::is_tileset_render_active() ) {
+                const bool allow_wallclock_throttle =
+                    !input_replay::is_recording() && !input_replay::is_replaying();
                 const auto now = std::chrono::steady_clock::now();
                 const bool hot_backlog = ccb::sim::session::has_queued_hot_gameplay_input();
                 const bool within_budget =
                     last_mid_step_snapshot_pub_.time_since_epoch().count() != 0 &&
                     std::chrono::duration_cast<std::chrono::milliseconds>(
                         now - last_mid_step_snapshot_pub_ ).count() < 16;
-                if( hot_backlog && !queue_screenshot && within_budget ) {
+                if( allow_wallclock_throttle && hot_backlog && !queue_screenshot &&
+                    within_budget ) {
                     snapshot_throttled_pending_ = true;
                     throttled = true;
                 } else {
@@ -355,7 +397,7 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
         last_memorized_pos = mem_pos;
     }
 
-    if( !throttled && !skip_mid_step_render ) {
+    if( !throttled && !skip_snapshot ) {
         if( !mid_step_render_state_ ) {
             mid_step_render_state_.reset( new game_mid_step_render_state() );
         }

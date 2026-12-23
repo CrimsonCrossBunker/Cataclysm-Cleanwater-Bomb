@@ -73,7 +73,8 @@ MonsterAiTier classify_monster_ai_tier(
     if( !ctx.world_valid || ctx.daily_tick ||
         mon.is_dead() || mon.is_hallucination() || mon.is_friendly_monster() ||
         mon.is_pet() || !mon.mission_ids.empty() || mon.mounted_player != nullptr ||
-        !mon.is_wandering() || mon.wandf > 0 || mon.ai_wake_until() > ctx.now ||
+        !mon.is_wandering() || mon.has_dest() || mon.dragged_foe_id.is_valid() ||
+        mon.wandf > 0 || mon.ai_wake_until() > ctx.now ||
         mon.get_hp() < mon.get_hp_max() ||
         !mon.get_effects().empty() || !mon.type->emit_fields.empty() ) {
         return MonsterAiTier::full;
@@ -116,11 +117,26 @@ MonsterAiTier classify_monster_ai_tier(
         }
     }
 
-    point_sm_ms sm_off;
-    const submap *const sm = here.unsafe_get_submap_at( mon_bub, sm_off );
-    if( sm != nullptr && sm->field_count > 0 &&
-        sm->get_field( sm_off ).field_count() > 0 ) {
-        return MonsterAiTier::full;
+    for( int dy = -1; dy <= 1; ++dy ) {
+        for( int dx = -1; dx <= 1; ++dx ) {
+            const tripoint_bub_ms adj( mon_bub.x() + dx, mon_bub.y() + dy, mon_bub.z() );
+            if( !here.inbounds( adj ) ) {
+                continue;
+            }
+            point_sm_ms sm_off;
+            const submap *const sm = here.unsafe_get_submap_at( adj, sm_off );
+            if( sm == nullptr || sm->field_count <= 0 ) {
+                continue;
+            }
+            const field &f = sm->get_field( sm_off );
+            if( dx == 0 && dy == 0 ) {
+                if( f.field_count() > 0 ) {
+                    return MonsterAiTier::full;
+                }
+            } else if( f.find_field( fd_fire ) != nullptr ) {
+                return MonsterAiTier::full;
+            }
+        }
     }
 
     if( mon_bub.z() != ctx.player_pos.z() || player_dist > 40 ) {

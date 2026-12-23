@@ -104,8 +104,10 @@ void clear_vehicle_refresh_caches( vehicle &veh )
     veh.light_parts.clear();
     veh.uncovered_cargo_parts.clear();
     veh.item_processor_parts.clear();
+    veh.misc_active_parts.clear();
     veh.world_tile_parts.clear();
     veh.has_fluid_tanks = false;
+    veh.has_multi_z_parts = false;
 
     veh.alternator_load = 0;
     veh.extra_drag = 0_W;
@@ -152,6 +154,11 @@ void index_vehicle_aux_part( vehicle &veh, const vpart_reference &vp, size_t p,
         vpi.has_flag( VPFLAG_DISHWASHER ) || vpi.has_flag( VPFLAG_AUTOCLAVE ) ||
         vpi.has_flag( VPFLAG_MWS ) || vpi.has_flag( VPFLAG_RECHARGE ) ) {
         veh.item_processor_parts.push_back( p );
+    }
+    if( !vp.part().is_fake &&
+        ( vpi.has_flag( VPFLAG_AUTO_COOKER ) || vpi.has_flag( "STEREO" ) ||
+          vpi.has_flag( "CHIMES" ) || vpi.has_flag( "CRASH_TERRAIN_AROUND" ) ) ) {
+        veh.misc_active_parts.push_back( p );
     }
 }
 
@@ -402,6 +409,9 @@ void vehicle::refresh( const bool remove_fakes )
 
         if( vpi.has_flag( VPFLAG_FLUIDTANK ) ) {
             has_fluid_tanks = true;
+        }
+        if( vp.part().mount_level != 0 ) {
+            has_multi_z_parts = true;
         }
         if( vp.part().is_unavailable() ) {
             continue;

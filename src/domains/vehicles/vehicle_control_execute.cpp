@@ -25,6 +25,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -527,6 +528,8 @@ bool execute_vehicle_engines_selection( Character &who, map &here, vehicle &targ
         part.fuel_set( itype_id( change.second->fuel ) );
         part.enabled = change.second->enabled;
     }
+    target.enchantment_cache_dirty = true;
+    ccb::domains::vehicles::sleep::wake_vehicle( here, target, false );
     ccb::domains::vehicles::kinematics::invalidate_mass( target );
     target.stop_engines( here );
     const int safe_speed = target.safe_velocity( here );

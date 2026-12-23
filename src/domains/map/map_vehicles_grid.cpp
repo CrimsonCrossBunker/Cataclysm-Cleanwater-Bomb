@@ -139,7 +139,7 @@ void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,
         }
         std::map<vehicle *, float> grid;
         if( veh->loose_parts.empty() ) {
-            grid.emplace( veh, 1.0f );
+            grid.emplace( veh, 0.0f );
             resolved.insert( veh );
             pnm.add_grid( veh, grid );
             continue;

@@ -377,6 +377,7 @@ struct MapCacheState {
         int highest_mem_z = 0;
         bool draw_tiles = false;
         bool cross_level_memory = false;
+        bool show_map_memory = true;
         bool valid = false;
         bool operator==( const MemoryUpdateKey &rhs ) const noexcept {
             return valid && rhs.valid && observer_id == rhs.observer_id &&
@@ -384,7 +385,8 @@ struct MapCacheState {
                    vis_gen == rhs.vis_gen && memory_dirty_rev == rhs.memory_dirty_rev &&
                    lowest_vis_z == rhs.lowest_vis_z && highest_mem_z == rhs.highest_mem_z &&
                    draw_tiles == rhs.draw_tiles &&
-                   cross_level_memory == rhs.cross_level_memory;
+                   cross_level_memory == rhs.cross_level_memory &&
+                   show_map_memory == rhs.show_map_memory;
         }
     };
 

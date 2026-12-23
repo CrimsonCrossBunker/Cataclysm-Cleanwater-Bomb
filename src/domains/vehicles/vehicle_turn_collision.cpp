@@ -409,7 +409,9 @@ void ccb::domains::vehicles::kinematics::gain_moves( vehicle &veh_self,  map &he
         ccb::domains::vehicles::kinematics::thrust( veh_self,  here, 0 );
     }
     if( veh_self.of_turn <= 0.0f &&
-        ( veh_self.is_moving() || veh_self.is_falling || veh_self.is_flying ) ) {
+        ( veh_self.is_moving() || veh_self.is_falling || veh_self.is_flying ||
+          veh_self.in_deep_water || veh_self.skidding || veh_self.vertical_velocity != 0 ||
+          !here.inbounds( veh_self.pos_bub( here ) ) ) ) {
         veh_self.of_turn = 0.001f;
     }
 

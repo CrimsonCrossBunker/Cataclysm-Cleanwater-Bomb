@@ -30,6 +30,12 @@ std::optional<PendingOvermapTeleport> consume_pending_overmap_teleport()
     return out;
 }
 
+void clear_pending_overmap_teleport()
+{
+    std::lock_guard<std::mutex> lock( g_pending_teleport_mtx );
+    g_pending_teleport.reset();
+}
+
 void execute_or_queue_overmap_teleport(
     game &g_ref, const tripoint_abs_omt &dest, const bool force, const bool auto_safe )
 {

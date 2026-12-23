@@ -43,7 +43,8 @@ void cache_vehicle_parts( map &map_self, vehicle &veh );
 void refresh_vehicle_in_shared_views( map &map_self, vehicle &veh, const tripoint_abs_sm &old_pos, const submap *old_storage );
 void forget_vehicle_projection( map &map_self, vehicle &veh );
 void move_vehicles( map &map_self, std::unordered_set<int64_t> *advanced );
-void clean_vehicle_parts( map &map_self, const std::vector<safe_reference<vehicle>> &vehicles );
+void clean_vehicle_parts( map &map_self, const std::vector<safe_reference<vehicle>> &vehicles,
+                          bool only_listed_vehicles = false );
 void idle_vehicles( map &map_self, std::unordered_set<int64_t> *advanced, const map_simulation_regions *regions );
 bool vehproceed( map &map_self, std::vector<safe_reference<vehicle>> &vehicles, const std::unordered_set<int64_t> *assigned,
                  ccb::sim::WorldMutationLog *mutation_log = nullptr );
