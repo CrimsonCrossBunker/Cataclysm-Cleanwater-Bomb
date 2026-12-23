@@ -207,6 +207,10 @@ namespace
     // during static destruction.
     dev_bridge::stop();
     Json::globally_report_unvisited_members( false );
+    if( g ) {
+        overmap_buffer.clear();
+        MAPBUFFER.clear();
+    }
     deinitDebug();
 
     // Flush & close any open input replay log before the process tears down.

@@ -96,11 +96,10 @@ void mark_nonuniform_floor_gaps( const submap &cur_submap, const submap *const b
 
 void ccb::domains::maps::build_outside_cache( map &map_self,  const int zlev )
 {
-    auto *ch_lazy = map_self.get_cache_lazy( zlev );
-    if( !ch_lazy || !ch_lazy->outside_cache_dirty ) {
+    level_cache &ch = map_self.get_cache( zlev );
+    if( !ch.outside_cache_dirty ) {
         return;
     }
-    level_cache &ch = *ch_lazy;
     ch.vehicle_overlay_dirty = true;
 
     // Make a bigger cache to avoid bounds checking
@@ -271,11 +270,10 @@ std::bitset<OVERMAP_LAYERS> ccb::domains::maps::get_inter_level_visibility( cons
 
 bool ccb::domains::maps::build_floor_cache( map &map_self,  const int zlev )
 {
-    auto *ch_lazy = map_self.get_cache_lazy( zlev );
-    if( !ch_lazy || !ch_lazy->floor_cache_dirty ) {
+    level_cache &ch = map_self.get_cache( zlev );
+    if( !ch.floor_cache_dirty ) {
         return false;
     }
-    level_cache &ch = *ch_lazy;
     ch.vehicle_overlay_dirty = true;
 
     auto &floor_cache = ch.floor_cache;
@@ -535,6 +533,7 @@ void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool sk
                 dirty_transp_sm[layer].set();
                 pre_veh_ov_dirty[layer] = true;
                 pre_outside_dirty[layer] = true;
+                floor_was_dirty[layer] = true;
             }
         }
         probe.outside_ms += timed_cache_ms( probe.slow_ms, [&]() {

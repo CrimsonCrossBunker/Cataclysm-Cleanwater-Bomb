@@ -513,6 +513,10 @@ int main( int argc, const char *argv[] )
             cata::lua_platform::clear_active_runtimes();
             cata::lua_platform::release_baseline_session_for_tests();
 #endif
+            if( g ) {
+                overmap_buffer.clear();
+                MAPBUFFER.clear();
+            }
             g.reset();
 #if defined(TILES)
             // Options query SDL even without a window; release its error/TLS state.
