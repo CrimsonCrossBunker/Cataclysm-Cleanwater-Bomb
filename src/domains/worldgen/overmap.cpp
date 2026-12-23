@@ -496,6 +496,7 @@ void overmap::clear_overmap_special_placements()
     if( gen_scratch_ != nullptr ) {
         gen_scratch_->placed_special_ids.clear();
         gen_scratch_->placed_specials_valid = true;
+        gen_scratch_->rebuild_safe_worldgen( safe_at_worldgen );
     }
     mapgen_args_index.clear();
     mapgen_arg_storage.clear();
@@ -515,6 +516,9 @@ void overmap::release_special_tile( const tripoint_om_omt &p )
     mapgen_args_index.erase( p );
     pp_decisions_index.erase( p );
     safe_at_worldgen.erase( p );
+    if( gen_scratch_ != nullptr ) {
+        gen_scratch_->rebuild_safe_worldgen( safe_at_worldgen );
+    }
     for( const cube_direction dir : all_enum_values<cube_direction>() ) {
         joins_used.erase( om_pos_dir{ p, dir } );
     }
@@ -540,12 +544,17 @@ void overmap::release_orphaned_special_metadata()
             ++it;
         }
     }
+    bool safe_changed = false;
     for( auto it = safe_at_worldgen.begin(); it != safe_at_worldgen.end(); ) {
         if( !overmap_special_placements.count( *it ) ) {
             it = safe_at_worldgen.erase( it );
+            safe_changed = true;
         } else {
             ++it;
         }
+    }
+    if( safe_changed && gen_scratch_ != nullptr ) {
+        gen_scratch_->rebuild_safe_worldgen( safe_at_worldgen );
     }
     for( auto it = joins_used.begin(); it != joins_used.end(); ) {
         if( !overmap_special_placements.count( it->first.p ) ) {

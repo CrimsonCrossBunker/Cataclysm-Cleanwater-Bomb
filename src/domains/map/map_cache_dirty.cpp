@@ -49,8 +49,9 @@ void map::set_seen_cache_dirty( const tripoint_bub_ms &change_location )
 void map::set_seen_cache_dirty( const int zlevel )
 {
     if( inbounds_z( zlevel ) ) {
-        level_cache &cache = get_cache( zlevel );
-        cache.seen_cache_dirty = true;
+        if( level_cache *const cache = get_cache_lazy( zlevel ) ) {
+            cache->seen_cache_dirty = true;
+        }
     }
 }
 
@@ -76,8 +77,9 @@ void map::set_outside_cache_dirty( const int zlev )
 void map::set_floor_cache_dirty( const int zlev )
 {
     if( inbounds_z( zlev ) ) {
-        level_cache &ch = get_cache( zlev );
-        ch.floor_cache_dirty = true;
+        if( level_cache *const ch = get_cache_lazy( zlev ) ) {
+            ch->floor_cache_dirty = true;
+        }
         ccb::domains::maps::set_lightmap_cache_dirty_below( *this, zlev );
         ccb::domains::vehicles::sleep::wake_vehicles_on_floor_dirty( *this, zlev );
     }

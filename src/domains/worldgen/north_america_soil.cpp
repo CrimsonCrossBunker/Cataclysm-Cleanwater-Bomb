@@ -427,13 +427,57 @@ int permafrost_coverage_at( point_abs_ms position )
     }
 }
 
+underground_soil_column prepare_underground_soil_column( const ccb::sim::WorldRuntime *wr,
+        point_abs_omt omt_xy )
+{
+    underground_soil_column col;
+    if( !active( wr ) ) {
+        return col;
+    }
+    const point_abs_ms center = project_to<coords::ms>( omt_xy ) + point( SEEX, SEEY );
+    const ground_profile ground = mapped_ground_at( center );
+    const int coverage = permafrost_coverage_at( center );
+    if( ground.bedrock_depth_m < 0 && coverage == 0 ) {
+        return col;
+    }
+    const point patch = divide_xy_round_to_minus_infinity( omt_xy.raw(), 8 );
+    std::uint32_t hash = ( static_cast<std::uint32_t>( patch.x ) * 3619419497U ) ^
+                         ( static_cast<std::uint32_t>( patch.y ) * 19349663U );
+    hash ^= hash >> 16;
+    hash *= 0x7feb352dU;
+    hash ^= hash >> 15;
+    if( cached_terrain_rect( wr, omt_xy, 1, 1 ).front() != terrain::land ) {
+        return col;
+    }
+    col.bedrock_depth_m = ground.bedrock_depth_m;
+    col.frozen = hash % 100 < static_cast<unsigned>( coverage );
+    col.applicable = true;
+    return col;
+}
+
+void place_native_underground_soil_uniform( map &m, int gridz,
+        const underground_soil_column &col )
+{
+    if( gridz >= 0 || !col.applicable ) {
+        return;
+    }
+    const bool bedrock = col.bedrock_depth_m >= 0 && -gridz * 4 >= col.bedrock_depth_m;
+    for( int smx = 0; smx < 2; ++smx ) {
+        for( int smy = 0; smy < 2; ++smy ) {
+            paint_underground_soil_submap( m, gridz, smx, smy, col.frozen, bedrock,
+                                           col.bedrock_depth_m );
+        }
+    }
+}
+
 void place_native_underground_soil_uniform( map &m, point_abs_omt omt_xy, int gridz )
 {
     if( gridz >= 0 || !active( ccb::sim::map_world( m ) ) ) {
         return;
     }
-    const point_abs_ms center = project_to<coords::ms>( omt_xy ) + point( SEEX, SEEY );
-    apply_underground_soil_column( m, omt_xy, gridz, center );
+    const underground_soil_column col =
+        prepare_underground_soil_column( ccb::sim::map_world( m ), omt_xy );
+    place_native_underground_soil_uniform( m, gridz, col );
 }
 
 ter_str_id resolve_native_underground_soil_uniform( const ccb::sim::WorldRuntime *wr,

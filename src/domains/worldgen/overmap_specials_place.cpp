@@ -150,13 +150,25 @@ bool overlaps_safe_worldgen_zone( const overmap &om, overmapbuffer *omb,
                                   const point_abs_omt &base, const tripoint_om_omt &p,
                                   int spawn_radius )
 {
-    const bool use_safe_set = om.gen_scratch() != nullptr;
+    const overmap_gen_scratch *const scratch = om.gen_scratch();
+    const bool use_safe_set = scratch != nullptr;
     if( use_safe_set ) {
-        for( const tripoint_om_omt &safe_pt : om.safe_worldgen_tiles() ) {
-            if( safe_pt.z() == p.z() &&
-                std::abs( safe_pt.x() - p.x() ) <= spawn_radius &&
-                std::abs( safe_pt.y() - p.y() ) <= spawn_radius ) {
-                return true;
+        const int z_idx = p.z() + OVERMAP_DEPTH;
+        if( z_idx >= 0 && z_idx < OVERMAP_LAYERS &&
+            ( scratch->safe_worldgen_z_mask & ( 1U << static_cast<unsigned>( z_idx ) ) ) != 0 &&
+            scratch->safe_worldgen_bits[z_idx] ) {
+            const auto &bits = *scratch->safe_worldgen_bits[z_idx];
+            const int x0 = std::max( 0, p.x() - spawn_radius );
+            const int x1 = std::min( OMAPX - 1, p.x() + spawn_radius );
+            const int y0 = std::max( 0, p.y() - spawn_radius );
+            const int y1 = std::min( OMAPY - 1, p.y() + spawn_radius );
+            for( int y = y0; y <= y1; ++y ) {
+                const int row = y * OMAPX;
+                for( int x = x0; x <= x1; ++x ) {
+                    if( bits.test( static_cast<std::size_t>( row + x ) ) ) {
+                        return true;
+                    }
+                }
             }
         }
         if( p.x() - spawn_radius >= 0 && p.x() + spawn_radius < OMAPX &&
@@ -389,6 +401,9 @@ std::vector<tripoint_om_omt> overmap::place_special(
         mapgen_args_index[location] = mapgen_args_p;
         if( is_safe_zone ) {
             safe_at_worldgen.emplace( location );
+            if( gen_scratch_ != nullptr ) {
+                gen_scratch_->mark_safe_worldgen( location );
+            }
         }
     }
 

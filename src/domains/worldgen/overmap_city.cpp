@@ -434,19 +434,25 @@ bool is_bridgehead_ground( const oter_id &terrain )
     return terrain->get_type_id() == bridgehead;
 }
 
-void reserve_atlas_bridgehead_lots( const overmap &om, std::vector<unsigned char> &blocked_roads )
+void reserve_atlas_bridgehead_lots(
+    const overmap &om,
+    const std::shared_ptr<const std::vector<unsigned char>> &blocked_shared,
+    std::vector<unsigned char> &blocked_owned )
 {
-    // The fallback crossing generator can place bridgeheads without a mapped span.
+    // Copy-on-write: non-bridge overmaps avoid copying the 32 KB footprint grid.
     for( int y = 0; y < OMAPY; ++y ) {
         for( int x = 0; x < OMAPX; ++x ) {
             const tripoint_om_omt bridgehead( x, y, 0 );
             if( !is_bridgehead_ground( om.ter( bridgehead ) ) ) {
                 continue;
             }
+            if( blocked_owned.empty() ) {
+                blocked_owned = *blocked_shared;
+            }
             for( const om_direction::type dir : om_direction::all ) {
                 const tripoint_om_omt lot = bridgehead + om_direction::displace( dir );
                 if( overmap::inbounds( lot ) ) {
-                    blocked_roads[urban_cell( lot.xy() )] = 1;
+                    blocked_owned[urban_cell( lot.xy() )] = 1;
                 }
             }
         }
@@ -547,9 +553,12 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
 
     const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
-    std::vector<unsigned char> blocked_roads =
+    const std::shared_ptr<const std::vector<unsigned char>> blocked_shared =
         cached_building_blocked_road_grid( mapped_highways, city_streets );
-    reserve_atlas_bridgehead_lots( *this, blocked_roads );
+    std::vector<unsigned char> blocked_owned;
+    reserve_atlas_bridgehead_lots( *this, blocked_shared, blocked_owned );
+    const std::vector<unsigned char> &blocked_roads =
+        blocked_owned.empty() ? *blocked_shared : blocked_owned;
 
     std::vector<const north_america::place *> owners( OMAPX * OMAPY );
     std::unordered_map<const north_america::place *, urban_region_profile> city_profiles;

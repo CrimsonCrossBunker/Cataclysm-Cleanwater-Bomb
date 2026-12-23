@@ -639,7 +639,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         set_transparency_cache_dirty( z );
         set_seen_cache_dirty( z );
         set_outside_cache_dirty( z );
-        get_cache( z ).floor_cache_dirty = true;
+        set_floor_cache_dirty( z );
         ccb::domains::maps::set_lightmap_cache_dirty_below( *this, z );
         set_pathfinding_cache_dirty( z );
         cache_state_.bump_memory_dirty_revision();
@@ -689,7 +689,7 @@ void ccb::internal::map_split::attach_loaded_submap_at_grid(
         cleanup_loaded_submap_vehicles( m, *tmpsub, m.get_abs_sub(), grid, z, main_inbounds,
                                         main_requires_cleanup );
     }
-    if( update_vehicles ) {
+    if( update_vehicles && !tmpsub->vehicles.empty() ) {
         level_cache &map_cache = m.get_cache( z );
         for( const auto &veh : tmpsub->vehicles ) {
             if( veh->part_count() > 0 ) {
@@ -705,7 +705,9 @@ void ccb::internal::map_split::attach_loaded_submap_at_grid(
     if( m.supports_zlevels() ) {
         ccb::domains::maps::add_tree_tops( m, { grid.x(), grid.y(), z } );
     }
-    apply_loaded_submap_phase_changes( m, *tmpsub, pos );
+    if( !tmpsub->is_deferred_mapgen() ) {
+        apply_loaded_submap_phase_changes( m, *tmpsub, pos );
+    }
 }
 
 

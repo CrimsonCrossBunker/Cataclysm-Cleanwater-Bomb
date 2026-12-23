@@ -101,9 +101,9 @@ struct level_cache : level_cache_default_zero_members {
         std::optional<tripoint_bub_ms> vision_transparency_override_origin;
         bool vision_transparency_low_profile = false;
         bool outside_cache_dirty = false;
-        bool floor_cache_dirty = false;
+        bool floor_cache_dirty = true;
         bool vehicle_overlay_dirty = true;
-        bool seen_cache_dirty = false;
+        bool seen_cache_dirty = true;
         bool lightmap_dirty = true;
         // set from next_cache_generation each time generate_lightmap rebuilds
         // lm and sm; a reader compares it to tell the light changed

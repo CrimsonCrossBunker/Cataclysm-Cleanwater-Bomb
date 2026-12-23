@@ -329,6 +329,7 @@ void generate_omt_level(
     const bool run_post_process, const std::optional<int> lazy_focus_z,
     const bool allow_defer, const std::vector<bool> &generated,
     std::vector<submap *> &saved_overlay, std::vector<int> &deferred_z_levels,
+    std::optional<north_america::underground_soil_column> &soil_col,
     MapgenDetailProbe &probe )
 {
     const int gridz = p_sm_base.z();
@@ -351,7 +352,10 @@ void generate_omt_level(
     if( ( any_missing || !save_results ) &&
         ccb::domains::maps::can_fast_skip_featureless_level( wr, omb, p, gridz, terrain_type ) ) {
         if( gridz < 0 && north_america::active( wr ) ) {
-            north_america::place_native_underground_soil_uniform( m, p.xy(), gridz );
+            if( !soil_col.has_value() ) {
+                soil_col = north_america::prepare_underground_soil_column( wr, p.xy() );
+            }
+            north_america::place_native_underground_soil_uniform( m, gridz, *soil_col );
         }
         if( probe.enabled ) {
             probe.other_z_ms += probe.ms_since( z_t0 );
@@ -438,12 +442,13 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
 
     std::vector<submap *> saved_overlay( 4, nullptr );
     std::vector<int> deferred_z_levels;
+    std::optional<north_america::underground_soil_column> soil_col;
     const bool allow_defer = !replace_deferred;
 
     for( int gridz = OVERMAP_HEIGHT; gridz >= -OVERMAP_DEPTH; gridz-- ) {
         generate_omt_level( *this, wr, p, { p_sm_base.xy(), gridz }, when, save_results,
                             run_post_process, lazy_focus_z, allow_defer, generated,
-                            saved_overlay, deferred_z_levels, probe );
+                            saved_overlay, deferred_z_levels, soil_col, probe );
     }
     if( save_results && lazy_focus_z.has_value() && allow_defer && !deferred_z_levels.empty() ) {
         for( const int upper_z : { *lazy_focus_z, *lazy_focus_z + 1 } ) {
@@ -458,7 +463,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
                 }
                 generate_omt_level( *this, wr, p, { p_sm_base.xy(), below_z }, when, save_results,
                                     run_post_process, lazy_focus_z, false, generated,
-                                    saved_overlay, deferred_z_levels, probe );
+                                    saved_overlay, deferred_z_levels, soil_col, probe );
             }
         }
     }

@@ -626,8 +626,8 @@ class overmap
         bool cached_controlled_highway( point_abs_omt abs_tile, bool city_streets ) const;
         bool cached_building_blocked_road( point_abs_omt abs_tile, bool mapped,
                                            bool city_streets ) const;
-        std::vector<unsigned char> cached_building_blocked_road_grid( bool mapped,
-                bool city_streets ) const;
+        std::shared_ptr<const std::vector<unsigned char>> cached_building_blocked_road_grid(
+            bool mapped, bool city_streets ) const;
         double cached_surface_elevation_center( point_om_omt local_pt ) const;
         double cached_cardinal_edge_grade( point_om_omt from, point_om_omt to ) const;
         overmap_gen_scratch *gen_scratch() const noexcept {

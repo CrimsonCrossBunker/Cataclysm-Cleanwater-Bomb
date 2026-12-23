@@ -36,10 +36,10 @@ void level_cache::clear()
     vision_transparency_override_origin.reset();
     vision_transparency_low_profile = false;
     outside_cache_dirty = true;
-    floor_cache_dirty = false;
+    floor_cache_dirty = true;
     vehicle_overlay_dirty = true;
     vehicle_roof_cache.fill( false );
-    seen_cache_dirty = false;
+    seen_cache_dirty = true;
     lightmap_dirty = true;
     has_colored_lights = false;
     no_floor_gaps = false;

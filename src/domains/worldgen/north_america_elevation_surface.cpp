@@ -360,10 +360,22 @@ void fill_surface_corners( const ccb::sim::WorldRuntime *world, point_abs_omt or
         const point d = pos.raw() - tile_origin.raw();
         return terrain_grid[d.y * tile_stride + d.x];
     };
-    for( const std::size_t idx : missing ) {
-        const int x = static_cast<int>( idx % width );
-        const int y = static_cast<int>( idx / width );
-        out[idx] = compute_surface_corner_with( world, origin + point( x, y ), grid_terrain );
+    constexpr std::size_t kParallelCornersThreshold = 1024U;
+    if( missing.size() >= kParallelCornersThreshold ) {
+        ccb::sim::parallel_for_compute_indices(
+            static_cast<int>( missing.size() ),
+        [&]( const int i ) {
+            const std::size_t idx = missing[static_cast<std::size_t>( i )];
+            const int x = static_cast<int>( idx % width );
+            const int y = static_cast<int>( idx / width );
+            out[idx] = compute_surface_corner_with( world, origin + point( x, y ), grid_terrain );
+        } );
+    } else {
+        for( const std::size_t idx : missing ) {
+            const int x = static_cast<int>( idx % width );
+            const int y = static_cast<int>( idx / width );
+            out[idx] = compute_surface_corner_with( world, origin + point( x, y ), grid_terrain );
+        }
     }
     store_computed_corners( cache, origin, width, missing, out );
 }

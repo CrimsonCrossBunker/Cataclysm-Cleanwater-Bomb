@@ -77,6 +77,7 @@
 #include "domains/systems/text_snippets.h" // IWYU pragma: export
 #include "domains/systems/translations.h" // IWYU pragma: export
 #include "domains/game/worldfactory.h" // IWYU pragma: export
+#include <bitset>
 #include "domains/systems/zzip.h" // IWYU pragma: export
 
 struct overmap_road_cell_scratch {
@@ -92,7 +93,7 @@ struct overmap_gen_scratch {
     std::array<bool, 2> controlled_highway_ready{ false, false };
     std::array<std::vector<unsigned char>, 2> controlled_highway_grid;
     std::array<bool, 4> building_blocked_ready{ false, false, false, false };
-    std::array<std::vector<unsigned char>, 4> building_blocked_grid;
+    std::array<std::shared_ptr<const std::vector<unsigned char>>, 4> building_blocked_grid;
     bool surface_corners_ready = false;
     std::vector<double> surface_corners;
     std::vector<std::uint32_t> road_cell_stamps;
@@ -103,6 +104,34 @@ struct overmap_gen_scratch {
     std::vector<point_om_omt> bfs_queue;
     bool placed_specials_valid = true;
     std::unordered_set<overmap_special_id> placed_special_ids;
+    std::uint32_t safe_worldgen_z_mask = 0;
+    std::array<std::unique_ptr<std::bitset<OMAPX * OMAPY>>, OVERMAP_LAYERS> safe_worldgen_bits;
+
+    void mark_safe_worldgen( const tripoint_om_omt &p ) {
+        const int z_idx = p.z() + OVERMAP_DEPTH;
+        if( z_idx < 0 || z_idx >= OVERMAP_LAYERS ||
+            p.x() < 0 || p.x() >= OMAPX || p.y() < 0 || p.y() >= OMAPY ) {
+            return;
+        }
+        std::unique_ptr<std::bitset<OMAPX * OMAPY>> &bits = safe_worldgen_bits[z_idx];
+        if( !bits ) {
+            bits = std::make_unique<std::bitset<OMAPX * OMAPY>>();
+        }
+        bits->set( static_cast<std::size_t>( p.y() * OMAPX + p.x() ) );
+        safe_worldgen_z_mask |= ( 1U << static_cast<unsigned>( z_idx ) );
+    }
+
+    void rebuild_safe_worldgen( const std::unordered_set<tripoint_om_omt> &tiles ) {
+        safe_worldgen_z_mask = 0;
+        for( auto &bits : safe_worldgen_bits ) {
+            if( bits ) {
+                bits->reset();
+            }
+        }
+        for( const tripoint_om_omt &p : tiles ) {
+            mark_safe_worldgen( p );
+        }
+    }
 };
 
 namespace ccb::internal::overmap_split

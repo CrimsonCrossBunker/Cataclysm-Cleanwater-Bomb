@@ -52,12 +52,12 @@ class ScopedOvermapGenContext
     public:
         ScopedOvermapGenContext( overmap_gen_scratch **slot, const ccb::sim::WorldRuntime *wr,
                                  const point_abs_om &loc, bool atlas,
-                                 const std::unordered_map<tripoint_om_omt, overmap_special_id> &existing )
+                                 const std::unordered_map<tripoint_om_omt, overmap_special_id> &existing,
+                                 const std::unordered_set<tripoint_om_omt> &existing_safe )
             : slot_( slot ), prev_scratch_( *slot ) {
-            for( const auto &kv : existing ) {
-                scratch_.placed_special_ids.insert( kv.second );
-            }
+            for( const auto &kv : existing ) { scratch_.placed_special_ids.insert( kv.second ); }
             scratch_.placed_specials_valid = true;
+            scratch_.rebuild_safe_worldgen( existing_safe );
             *slot_ = &scratch_;
             if( !atlas ) { return; }
             const std::uint64_t world_seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : rng_get_first_seed();
@@ -181,7 +181,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
 
     const bool atlas = north_america::active( world() );
     const ScopedOvermapGenContext gen_ctx( &gen_scratch_, world(), loc, atlas,
-                                           overmap_special_placements );
+                                           overmap_special_placements, safe_at_worldgen );
 
     std::vector<north_america::terrain> atlas_water;
     const bool atlas_transport = settings->place_roads || settings->overmap_highway;
@@ -741,26 +741,27 @@ bool overmap::cached_building_blocked_road( point_abs_omt abs_tile, bool mapped,
     }
     const std::size_t slot = ( mapped ? 1U : 0U ) | ( city_streets ? 2U : 0U );
     if( !gen_scratch_->building_blocked_ready[slot] ) {
-        gen_scratch_->building_blocked_grid[slot] =
-            north_america::building_blocked_road_footprint(
-                world(), global_base_point(), OMAPX, OMAPY, mapped, city_streets );
+        gen_scratch_->building_blocked_grid[slot] = std::make_shared<std::vector<unsigned char>>(
+                    north_america::building_blocked_road_footprint(
+                        world(), global_base_point(), OMAPX, OMAPY, mapped, city_streets ) );
         gen_scratch_->building_blocked_ready[slot] = true;
     }
-    return gen_scratch_->building_blocked_grid[slot][local.y * OMAPX + local.x] != 0;
+    return ( *gen_scratch_->building_blocked_grid[slot] )[local.y * OMAPX + local.x] != 0;
 }
 
-std::vector<unsigned char> overmap::cached_building_blocked_road_grid( bool mapped,
-        bool city_streets ) const
+std::shared_ptr<const std::vector<unsigned char>> overmap::cached_building_blocked_road_grid(
+            bool mapped, bool city_streets ) const
 {
     if( gen_scratch_ == nullptr ) {
-        return north_america::building_blocked_road_footprint(
-                   world(), global_base_point(), OMAPX, OMAPY, mapped, city_streets );
+        return std::make_shared<std::vector<unsigned char>>(
+                   north_america::building_blocked_road_footprint(
+                       world(), global_base_point(), OMAPX, OMAPY, mapped, city_streets ) );
     }
     const std::size_t slot = ( mapped ? 1U : 0U ) | ( city_streets ? 2U : 0U );
     if( !gen_scratch_->building_blocked_ready[slot] ) {
-        gen_scratch_->building_blocked_grid[slot] =
-            north_america::building_blocked_road_footprint(
-                world(), global_base_point(), OMAPX, OMAPY, mapped, city_streets );
+        gen_scratch_->building_blocked_grid[slot] = std::make_shared<std::vector<unsigned char>>(
+                    north_america::building_blocked_road_footprint(
+                        world(), global_base_point(), OMAPX, OMAPY, mapped, city_streets ) );
         gen_scratch_->building_blocked_ready[slot] = true;
     }
     return gen_scratch_->building_blocked_grid[slot];
