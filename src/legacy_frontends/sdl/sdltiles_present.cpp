@@ -411,7 +411,17 @@ void refresh_display()
 
 void drain_renderer_recovery()
 {
+    static thread_local bool in_recovery_prewarm = false;
+    const uint64_t before_gen = renderer_coordinator.resource_generation();
     renderer_coordinator.drain_pending();
+    const uint64_t after_gen = renderer_coordinator.resource_generation();
+    if( after_gen != before_gen && !test_mode && !in_recovery_prewarm ) {
+        in_recovery_prewarm = true;
+        on_out_of_scope reset_guard( []() {
+            in_recovery_prewarm = false;
+        } );
+        prewarm_renderer_resources();
+    }
 }
 
 void pump_until_renderer_foreground()

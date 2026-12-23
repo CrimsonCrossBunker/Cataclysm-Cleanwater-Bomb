@@ -537,28 +537,58 @@ void cata_tiles::prewarm_smooth_lighting()
         fail_warmup( *f );
         return;
     }
-    const cata_shader::lit_frame frame = make_lit_frame_state(
-            *vp, *lightmap, mode, is_isometric(), false );
-    const cata_shader::lit_begin_result begun = vp->begin_lit( frame );
-    switch( cata_shader::action_for( begun.outcome ) ) {
-        case smooth_lighting::lit_frame_action::abort_frame:
-            display_buffer_scope_signal_recovery_required();
-            drain_renderer_recovery();
-            return;
-        case smooth_lighting::lit_frame_action::draw_classic:
-            if( begun.failure ) {
-                fail_warmup( *begun.failure );
-            } else {
-                note_lighting_status( lighting_status::classic_no_shader_path );
-            }
-            return;
-        case smooth_lighting::lit_frame_action::draw_lit:
-            vp->end_lit();
-            if( !vp->flush() ) {
+    SDL_Texture_Ptr warmup_target = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA32,
+                                    SDL_TEXTUREACCESS_TARGET, 4, 4 );
+    SDL_Texture_Ptr warmup_src = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA32,
+                                 SDL_TEXTUREACCESS_STATIC, 1, 1 );
+    if( warmup_src ) {
+        const uint32_t white_px = 0xFFFFFFFFU;
+        SDL_UpdateTexture( warmup_src.get(), nullptr, &white_px, sizeof( white_px ) );
+    }
+    if( !warmup_target || !warmup_src ) {
+        return;
+    }
+    scoped_render_target target_scope( renderer, warmup_target.get(), vp );
+    if( !target_scope.is_valid() ) {
+        display_buffer_scope_signal_recovery_required();
+        drain_renderer_recovery();
+        return;
+    }
+    const SDL_FRect dst{ 0.0f, 0.0f, 1.0f, 1.0f };
+    for( const bool nv : { false, true } ) {
+        const cata_shader::lit_frame frame = make_lit_frame_state(
+                *vp, *lightmap, mode, is_isometric(), nv );
+        const cata_shader::lit_begin_result begun = vp->begin_lit( frame );
+        switch( cata_shader::action_for( begun.outcome ) ) {
+            case smooth_lighting::lit_frame_action::abort_frame:
+                target_scope.restore();
                 display_buffer_scope_signal_recovery_required();
                 drain_renderer_recovery();
-            }
-            return;
+                return;
+            case smooth_lighting::lit_frame_action::draw_classic:
+                target_scope.restore();
+                if( begun.failure ) {
+                    fail_warmup( *begun.failure );
+                } else {
+                    note_lighting_status( lighting_status::classic_no_shader_path );
+                }
+                return;
+            case smooth_lighting::lit_frame_action::draw_lit:
+                SDL_RenderTexture( renderer.get(), warmup_src.get(), nullptr, &dst );
+                vp->end_lit();
+                if( !vp->flush() ) {
+                    target_scope.restore();
+                    display_buffer_scope_signal_recovery_required();
+                    drain_renderer_recovery();
+                    return;
+                }
+                break;
+        }
+    }
+    SDL_FlushRenderer( renderer.get() );
+    if( !target_scope.restore() ) {
+        display_buffer_scope_signal_recovery_required();
+        drain_renderer_recovery();
     }
 }
 

@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_DOMAINS_NPC_NPC_PERCEPTION_CACHE_H
 #define CATA_SRC_DOMAINS_NPC_NPC_PERCEPTION_CACHE_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -10,6 +11,7 @@
 
 #include "domains/character/character_id.h"
 #include "domains/items/active_item_cache.h"
+#include "domains/map/map_scale_constants.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/type_id.h"
@@ -46,6 +48,8 @@ struct NpcSnapshotEntry {
     bool is_invisible = false;
     int faction_api_version = 0;
     std::optional<character_id> rescue_patient;
+    std::uint64_t entry_hash = 0;
+    int spatial_cell = -1;
 
     // Per-turn perception memos; invalidated via invalidate_character() or pos/map change.
     std::optional<float> base_vision_threshold;
@@ -77,6 +81,7 @@ struct NpcTurnPerceptionCache {
     std::uint64_t captured_npc_revision = 0;
     std::uint64_t captured_monster_revision = 0;
     std::uint64_t npc_roster_hash = 0;
+    std::uint64_t npc_roster_xor_sum = 0;
     std::uint64_t faction_relations_hash = 0;
     const map *active_map = nullptr;
     tripoint_abs_sm map_abs_sub;
@@ -91,6 +96,17 @@ struct NpcTurnPerceptionCache {
     std::vector<NpcSnapshotEntry> live_npcs;
     std::vector<MonsterSnapshotEntry> live_monsters;
     std::unordered_map<const npc *, std::size_t> npc_index_by_ptr;
+    static constexpr int kSpatialGridDim = MAPSIZE;
+    static constexpr int kSpatialCellCount = kSpatialGridDim * kSpatialGridDim;
+    std::array<std::vector<std::uint32_t>, kSpatialCellCount> npc_spatial_buckets;
+    std::vector<std::uint32_t> npc_overflow_bucket;
+    std::array<std::vector<std::uint32_t>, kSpatialCellCount> monster_spatial_buckets;
+    std::vector<std::uint32_t> monster_overflow_bucket;
+
+    void query_npc_candidates( const tripoint_bub_ms &pos, int radius,
+                               std::vector<std::uint32_t> &out ) const;
+    void query_monster_candidates( const tripoint_bub_ms &pos, int radius,
+                                   std::vector<std::uint32_t> &out ) const;
 
     void mark_world_mutation_possible() noexcept {
         npc_turn_may_mutate_world = true;

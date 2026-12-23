@@ -239,19 +239,9 @@ mapgen_palette mapgen_palette::load_internal( const JsonObject &jo, std::string_
     std::string c = "palette " + new_pal.id.str();
     using namespace ccb::internal::mapgen_split;
     const bool has_mapping = jo.has_object( "mapping" );
-    std::unordered_set<std::string> mapping_members;
-    if( has_mapping ) {
-        for( const JsonMember member : jo.get_object( "mapping" ) ) {
-            JsonObject sub = member.get_object();
-            sub.allow_omitted_members();
-            for( const JsonMember sub_member : sub ) {
-                mapping_members.emplace( sub_member.name() );
-            }
-        }
-    }
     using palette_loader_fn = void ( * )( mapgen_palette &, const JsonObject &,
                                           const std::string &, const std::string & );
-    static const std::array<std::pair<const char *, palette_loader_fn>, 25> section_loaders = { {
+    static constexpr std::array<std::pair<const char *, palette_loader_fn>, 25> section_loaders = { {
             { "terrain", &load_terrain_palette },
             { "furniture", &load_terrain_palette },
             { "fields", &load_prop_palette },
@@ -279,8 +269,25 @@ mapgen_palette mapgen_palette::load_internal( const JsonObject &jo, std::string_
             { "ter_furn_transforms", &load_terrain_palette },
         }
     };
-    for( const auto &[section_name, loader] : section_loaders ) {
-        if( ( has_mapping && mapping_members.count( section_name ) != 0 ) ||
+    std::uint32_t mapping_mask = 0;
+    if( has_mapping ) {
+        for( const JsonMember member : jo.get_object( "mapping" ) ) {
+            JsonObject sub = member.get_object();
+            sub.allow_omitted_members();
+            for( const JsonMember sub_member : sub ) {
+                const std::string_view name = sub_member.name();
+                for( std::size_t idx = 0; idx < section_loaders.size(); ++idx ) {
+                    if( name == section_loaders[idx].first ) {
+                        mapping_mask |= ( 1U << static_cast<unsigned>( idx ) );
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    for( std::size_t idx = 0; idx < section_loaders.size(); ++idx ) {
+        const auto &[section_name, loader] = section_loaders[idx];
+        if( ( ( mapping_mask & ( 1U << static_cast<unsigned>( idx ) ) ) != 0U ) ||
             jo.has_object( section_name ) ) {
             loader( new_pal, jo, section_name, c );
         }

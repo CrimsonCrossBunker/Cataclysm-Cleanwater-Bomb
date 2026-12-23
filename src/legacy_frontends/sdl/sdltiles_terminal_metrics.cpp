@@ -8,6 +8,8 @@
 #include <exception>
 #include <memory>
 #include <string>
+#include <unordered_set>
+#include <vector>
 
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -76,6 +78,83 @@ void prewarm_untextured_geometry_pipelines( const SDL_Renderer_Ptr &target_rende
         drain_renderer_recovery();
     }
 }
+
+std::vector<std::string> collect_ui_non_ascii_glyphs()
+{
+    static constexpr std::size_t kMaxPrewarmGlyphs = 256U;
+    const std::vector<std::string> labels = {
+        _( "Weight" ), _( "Moves" ), _( "Health" ), _( "Focus" ), _( "Stamina" ),
+        _( "Safe" ), _( "Weather" ), _( "Wind" ), _( "Sound" ), _( "Speed" ),
+        _( "Hunger" ), _( "Thirst" ), _( "Fatigue" ), _( "Weariness" ), _( "Pain" ),
+        _( "Morale" ), _( "Head" ), _( "Torso" ), _( "L Arm" ), _( "R Arm" ),
+        _( "L Leg" ), _( "R Leg" ), _( "Power" ), _( "Turn" ), _( "Time" ),
+        _( "Temp" ), _( "Light" ), _( "Vehicle" ), _( "Fuel" ), _( "Battery" ),
+        _( "North" ), _( "South" ), _( "East" ), _( "West" ), _( "Press ? for help" )
+    };
+    std::unordered_set<std::string> seen;
+    std::vector<std::string> out;
+    out.reserve( 128U );
+    for( const std::string &label : labels ) {
+        std::size_t i = 0;
+        while( i < label.size() && out.size() < kMaxPrewarmGlyphs ) {
+            const unsigned char lead = static_cast<unsigned char>( label[i] );
+            const std::size_t len = ( lead < 0x80U ) ? 1U :
+                                    ( ( lead & 0xE0U ) == 0xC0U ) ? 2U :
+                                    ( ( lead & 0xF0U ) == 0xE0U ) ? 3U :
+                                    ( ( lead & 0xF8U ) == 0xF0U ) ? 4U : 1U;
+            if( len > 1U && i + len <= label.size() ) {
+                std::string glyph = label.substr( i, len );
+                if( seen.insert( glyph ).second ) {
+                    out.push_back( std::move( glyph ) );
+                }
+            }
+            i += len;
+        }
+        if( out.size() >= kMaxPrewarmGlyphs ) {
+            break;
+        }
+    }
+    return out;
+}
+
+void prewarm_all_fonts( const SDL_Renderer_Ptr &target_renderer )
+{
+    if( !target_renderer ) {
+        return;
+    }
+    const std::vector<std::string> ui_glyphs = collect_ui_non_ascii_glyphs();
+    std::unordered_set<Font *> warmed;
+    for( const Font_Ptr *const fp : { &font, &gui_font, &map_font, &overmap_font } ) {
+        if( fp == nullptr || !*fp ) {
+            continue;
+        }
+        Font *const raw = fp->get();
+        if( !warmed.insert( raw ).second ) {
+            continue;
+        }
+        raw->prewarm_ascii( target_renderer );
+        if( !ui_glyphs.empty() ) {
+            raw->prewarm_glyphs( target_renderer, ui_glyphs );
+        }
+    }
+}
+
+} // namespace
+
+void prewarm_renderer_resources()
+{
+    if( test_mode || !renderer ) {
+        return;
+    }
+    if( tilecontext ) {
+        tilecontext->prewarm_smooth_lighting();
+    }
+    prewarm_all_fonts( renderer );
+    prewarm_untextured_geometry_pipelines( renderer );
+}
+
+namespace
+{
 
 #if !defined(__ANDROID__)
 void probe_max_display_dims( int &max_width, int &max_height )
@@ -460,11 +539,7 @@ void load_tileset()
         overmap_tilecontext->do_tile_loading_report();
     }
     if( !test_mode ) {
-        tilecontext->prewarm_smooth_lighting();
-        if( font ) {
-            font->prewarm_ascii( renderer );
-        }
-        prewarm_untextured_geometry_pipelines( renderer );
+        prewarm_renderer_resources();
     }
 }
 

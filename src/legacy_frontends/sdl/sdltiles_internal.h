@@ -247,6 +247,7 @@ bool SetupInitialRenderTarget( const std::optional<point> &requested_pixel_size 
 SDL_Renderer_Ptr create_game_renderer( const std::string &renderer_name, bool software );
 void detect_renderer_backend();
 void rebuild_geometry_strategy( bool software_renderer );
+void prewarm_renderer_resources();
 bool SDLCALL renderer_event_watch( void *userdata, SDL_Event *event );
 void select_applied_memory_preset();
 void WinCreate();

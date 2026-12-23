@@ -203,8 +203,10 @@ std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &h
     std::uint32_t subtile_z_mask = 0U;
     const optional_vpart_position player_ovp = here.veh_at( you.pos_bub() );
     snap.header.player_vehicle_id = player_ovp ? vehicle_stable_id( player_ovp->vehicle() ) : 0;
-    std::unordered_map<std::uint64_t, tripoint_abs_ms> next_vehicle_abs;
-    std::unordered_map<std::uint64_t, std::pair<double, double>> next_vehicle_exact;
+    auto &next_vehicle_abs = producer.scratch_vehicle_abs;
+    auto &next_vehicle_exact = producer.scratch_vehicle_exact;
+    next_vehicle_abs.clear();
+    next_vehicle_exact.clear();
     for( const wrapped_vehicle &elem : here.get_vehicles() ) {
         if( elem.v == nullptr ) {
             continue;
@@ -286,7 +288,8 @@ void capture_creatures_index( render_world_snapshot_producer &producer, const ma
         producer.prev_creature_abs.clear();
         return;
     }
-    std::unordered_map<std::uint64_t, tripoint_abs_ms> next_creature_abs;
+    auto &next_creature_abs = producer.scratch_creature_abs;
+    next_creature_abs.clear();
     for( Creature &cr : g->all_creatures() ) {
         const tripoint_bub_ms cpos = cr.pos_bub();
         snap.creature_positions.insert( cpos );
@@ -617,7 +620,7 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
                 }
             }
         }
-        snap.dynamic_extras.emplace( pos, std::move( extras ) );
+        snap.dynamic_extras.emplace_back( pos, std::move( extras ) );
     }
 
     // Creature render view & overhead shadow capture (only for on-screen tiles)
@@ -715,7 +718,8 @@ void capture_and_publish_render_world_snapshot(
     const bool zones_open = snap.header.zones_manager_open;
     const bool legacy_no_fog = snap.header.observer_z_range == 0;
     const bool nv_active = snap.header.nv_goggles_activated;
-    std::unordered_map<tripoint_abs_omt, snow_cover> snow_cache;
+    auto &snow_cache = producer.scratch_snow_cache;
+    snow_cache.clear();
 
     for( int zlevel = req.center.z(); zlevel >= req.draw_min_z; --zlevel ) {
         if( !snap.draw_points_cache.is_z_populated( zlevel ) ) {
@@ -757,6 +761,16 @@ void capture_and_publish_render_world_snapshot(
     }
     snap.sidebar = producer.cached_sidebar;
 
+    const auto sort_by_pos = []( auto &vec ) {
+        if( vec.size() > 1U ) {
+            std::sort( vec.begin(), vec.end(), []( const auto &a, const auto &b ) {
+                return tripoint_bub_ms_less{}( a.first, b.first );
+            } );
+        }
+    };
+    sort_by_pos( snap.above_shadows );
+    sort_by_pos( snap.dynamic_extras );
+    sort_by_pos( snap.override_views );
     producer.channel.publish();
 }
 

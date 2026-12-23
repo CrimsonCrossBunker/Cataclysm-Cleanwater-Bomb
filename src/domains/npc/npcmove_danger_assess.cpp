@@ -113,21 +113,22 @@ static void scan_npc_fire_and_characters( npc &who, danger_assess_state &st )
     const creature_tracker &creatures = *rt->creatures();
     const bool clairvoyant = ccb::domains::character::clairvoyance( who );
     if( st.perception_cache != nullptr ) {
-        for( const ccb::domains::npcs::NpcSnapshotEntry &entry : st.perception_cache->live_npcs ) {
+        const auto visit_npc = [&]( const ccb::domains::npcs::NpcSnapshotEntry &entry ) {
             const npc *const guy = entry.guy;
-            if( guy == nullptr || guy->is_dead() || guy == &who || guy == st.leader ) {
-                continue;
-            }
-            if( !clairvoyant &&
-                !ccb::domains::maps::has_potential_los( st.here, who.pos_bub(), entry.pos_bub ) ) {
-                continue;
-            }
+            if( guy == nullptr || guy->is_dead() || guy == &who || guy == st.leader ) { return; }
+            if( !clairvoyant && !ccb::domains::maps::has_potential_los( st.here, who.pos_bub(), entry.pos_bub ) ) { return; }
             if( who.has_faction_relationship( *guy, npc_factions::relationship::watch_your_back ) ) {
                 st.ai_cache.friends.emplace_back( entry.shared );
-            } else if( who.attitude_to( *guy ) != Creature::Attitude::NEUTRAL &&
-                       who.sees( st.here, *guy ) ) {
+            } else if( who.attitude_to( *guy ) != Creature::Attitude::NEUTRAL && who.sees( st.here, *guy ) ) {
                 st.ai_cache.hostile_guys.emplace_back( entry.shared );
             }
+        };
+        if( !clairvoyant && st.perception_cache->live_npcs.size() > 16U ) {
+            std::vector<std::uint32_t> cands;
+            st.perception_cache->query_npc_candidates( who.pos_bub(), MAX_VIEW_DISTANCE, cands );
+            for( const std::uint32_t idx : cands ) { visit_npc( st.perception_cache->live_npcs[idx] ); }
+        } else {
+            for( const auto &entry : st.perception_cache->live_npcs ) { visit_npc( entry ); }
         }
     } else {
         for( const npc &guy : creatures.all_npcs() ) {
@@ -261,12 +262,17 @@ static void assess_npc_monster_threats( npc &who, danger_assess_state &st )
     const creature_tracker &creatures = *rt->creatures();
     const bool clairvoyant = ccb::domains::character::clairvoyance( who );
     if( st.perception_cache != nullptr ) {
-        for( const ccb::domains::npcs::MonsterSnapshotEntry &entry : st.perception_cache->live_monsters ) {
-            if( entry.critter == nullptr || entry.critter->is_dead() ) {
-                continue;
+        const auto visit_mon = [&]( const ccb::domains::npcs::MonsterSnapshotEntry &entry ) {
+            if( entry.critter != nullptr && !entry.critter->is_dead() ) {
+                assess_single_monster_threat( who, st, creatures, clairvoyant, *entry.critter, entry.pos_bub, entry.shared );
             }
-            assess_single_monster_threat(
-                who, st, creatures, clairvoyant, *entry.critter, entry.pos_bub, entry.shared );
+        };
+        if( !clairvoyant && st.perception_cache->live_monsters.size() > 16U ) {
+            std::vector<std::uint32_t> cands;
+            st.perception_cache->query_monster_candidates( who.pos_bub(), MAX_VIEW_DISTANCE, cands );
+            for( const std::uint32_t idx : cands ) { visit_mon( st.perception_cache->live_monsters[idx] ); }
+        } else {
+            for( const auto &entry : st.perception_cache->live_monsters ) { visit_mon( entry ); }
         }
     } else {
         for( const monster &critter : creatures.all_monsters() ) {

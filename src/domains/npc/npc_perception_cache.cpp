@@ -70,20 +70,19 @@ NpcSnapshotEntry capture_npc_entry(
     return entry;
 }
 
-std::uint64_t mix_npc_fields(
-    std::uint64_t h, const void *const ptr, const tripoint_abs_ms &pos_abs,
-    const faction_id &fac_id, const std::int64_t id_val, const std::int64_t leader_val,
+std::uint64_t compute_single_npc_entry_hash(
+    const tripoint_abs_ms &pos_abs, const faction_id &fac_id,
+    const std::int64_t id_val, const std::int64_t leader_val,
     const int attitude, const int mission, const bool dead_state,
     const bool hit_by_player, const bool is_enemy, const bool guaranteed_hostile,
     const bool has_companion_mission, const bool is_invisible,
     const int faction_api_version ) noexcept
 {
-    h = mix_u64( h, reinterpret_cast<std::uintptr_t>( ptr ) );
+    std::uint64_t h = mix_u64( 0x243f6a8885a308d3ULL, static_cast<std::uint64_t>( id_val ) );
     h = mix_u64( h, static_cast<std::uint64_t>( pos_abs.x() ) );
     h = mix_u64( h, static_cast<std::uint64_t>( pos_abs.y() ) );
     h = mix_u64( h, static_cast<std::uint64_t>( pos_abs.z() ) );
     h = mix_str( h, fac_id.str() );
-    h = mix_u64( h, static_cast<std::uint64_t>( id_val ) );
     h = mix_u64( h, static_cast<std::uint64_t>( leader_val ) );
     h = mix_u64( h, static_cast<std::uint64_t>( attitude ) );
     h = mix_u64( h, static_cast<std::uint64_t>( mission ) );
@@ -95,17 +94,69 @@ std::uint64_t mix_npc_fields(
     return mix_u64( h, static_cast<std::uint64_t>( faction_api_version ) );
 }
 
-std::uint64_t compute_entries_roster_hash( const std::vector<NpcSnapshotEntry> &entries ) noexcept
+std::uint64_t compute_npc_entry_hash( const NpcSnapshotEntry &e ) noexcept
 {
-    std::uint64_t h = mix_u64( 0x243f6a8885a308d3ULL, entries.size() );
-    for( const NpcSnapshotEntry &e : entries ) {
-        h = mix_npc_fields( h, e.guy, e.pos_abs, e.fac_id, e.id.get_value(),
-                            e.leader_id.get_value(), e.attitude,
-                            e.mission, e.dead_state, e.hit_by_player, e.is_enemy,
-                            e.guaranteed_hostile, e.has_companion_mission, e.is_invisible,
-                            e.faction_api_version );
+    return compute_single_npc_entry_hash(
+               e.pos_abs, e.fac_id, e.id.get_value(), e.leader_id.get_value(),
+               e.attitude, e.mission, e.dead_state, e.hit_by_player, e.is_enemy,
+               e.guaranteed_hostile, e.has_companion_mission, e.is_invisible,
+               e.faction_api_version );
+}
+
+int spatial_cell_for_pos( const tripoint_bub_ms &pos ) noexcept
+{
+    const int cx = pos.x() / SEEX;
+    const int cy = pos.y() / SEEY;
+    if( cx < 0 || cx >= NpcTurnPerceptionCache::kSpatialGridDim ||
+        cy < 0 || cy >= NpcTurnPerceptionCache::kSpatialGridDim ) {
+        return -1;
     }
-    return h;
+    return cy * NpcTurnPerceptionCache::kSpatialGridDim + cx;
+}
+
+void move_index_between_buckets(
+    std::array<std::vector<std::uint32_t>, NpcTurnPerceptionCache::kSpatialCellCount> &buckets,
+    std::vector<std::uint32_t> &overflow,
+    const std::uint32_t idx, const int old_cell, const int new_cell )
+{
+    if( old_cell == new_cell ) {
+        return;
+    }
+    std::vector<std::uint32_t> &src = old_cell >= 0 ? buckets[old_cell] : overflow;
+    const auto it = std::find( src.begin(), src.end(), idx );
+    if( it != src.end() ) {
+        *it = src.back();
+        src.pop_back();
+    }
+    std::vector<std::uint32_t> &dst = new_cell >= 0 ? buckets[new_cell] : overflow;
+    dst.push_back( idx );
+}
+
+void query_spatial_buckets(
+    const std::array<std::vector<std::uint32_t>, NpcTurnPerceptionCache::kSpatialCellCount> &buckets,
+    const std::vector<std::uint32_t> &overflow,
+    const tripoint_bub_ms &pos, const int radius, std::vector<std::uint32_t> &out )
+{
+    out.clear();
+    const int x0 = std::clamp( ( pos.x() - radius ) / SEEX, 0,
+                               NpcTurnPerceptionCache::kSpatialGridDim - 1 );
+    const int x1 = std::clamp( ( pos.x() + radius ) / SEEX, 0,
+                               NpcTurnPerceptionCache::kSpatialGridDim - 1 );
+    const int y0 = std::clamp( ( pos.y() - radius ) / SEEY, 0,
+                               NpcTurnPerceptionCache::kSpatialGridDim - 1 );
+    const int y1 = std::clamp( ( pos.y() + radius ) / SEEY, 0,
+                               NpcTurnPerceptionCache::kSpatialGridDim - 1 );
+    for( int cy = y0; cy <= y1; ++cy ) {
+        const int row = cy * NpcTurnPerceptionCache::kSpatialGridDim;
+        for( int cx = x0; cx <= x1; ++cx ) {
+            const auto &cell = buckets[row + cx];
+            out.insert( out.end(), cell.begin(), cell.end() );
+        }
+    }
+    if( !overflow.empty() ) {
+        out.insert( out.end(), overflow.begin(), overflow.end() );
+    }
+    std::sort( out.begin(), out.end() );
 }
 
 NpcTurnPerceptionCache *ensure_cache( const ccb::sim::WorldRuntime &wr )
@@ -123,6 +174,11 @@ void rebuild_npc_snapshot(
     const creature_tracker *const creatures = wr.creatures();
     cache.live_npcs.clear();
     cache.npc_index_by_ptr.clear();
+    for( auto &bucket : cache.npc_spatial_buckets ) {
+        bucket.clear();
+    }
+    cache.npc_overflow_bucket.clear();
+    cache.npc_roster_xor_sum = 0;
     cache.any_rescue_active = false;
     if( creatures != nullptr ) {
         cache.live_npcs.reserve( creatures->active_npc.size() );
@@ -133,6 +189,15 @@ void rebuild_npc_snapshot(
             }
             const std::size_t idx = cache.live_npcs.size();
             NpcSnapshotEntry entry = capture_npc_entry( *guy_ptr, guy_ptr, here );
+            entry.entry_hash = compute_npc_entry_hash( entry );
+            entry.spatial_cell = spatial_cell_for_pos( entry.pos_bub );
+            cache.npc_roster_xor_sum ^= entry.entry_hash;
+            if( entry.spatial_cell >= 0 ) {
+                cache.npc_spatial_buckets[entry.spatial_cell].push_back(
+                    static_cast<std::uint32_t>( idx ) );
+            } else {
+                cache.npc_overflow_bucket.push_back( static_cast<std::uint32_t>( idx ) );
+            }
             cache.any_rescue_active |= entry.rescue_patient.has_value();
             cache.npc_index_by_ptr.emplace( entry.guy, idx );
             cache.live_npcs.emplace_back( std::move( entry ) );
@@ -141,7 +206,7 @@ void rebuild_npc_snapshot(
     } else {
         cache.captured_npc_revision = 0;
     }
-    cache.npc_roster_hash = compute_entries_roster_hash( cache.live_npcs );
+    cache.npc_roster_hash = mix_u64( cache.live_npcs.size(), cache.npc_roster_xor_sum );
 }
 
 void rebuild_monster_snapshot(
@@ -149,6 +214,10 @@ void rebuild_monster_snapshot(
 {
     const creature_tracker *const creatures = wr.creatures();
     cache.live_monsters.clear();
+    for( auto &bucket : cache.monster_spatial_buckets ) {
+        bucket.clear();
+    }
+    cache.monster_overflow_bucket.clear();
     if( creatures != nullptr ) {
         const auto &monsters = creatures->get_monsters_list();
         cache.live_monsters.reserve( monsters.size() );
@@ -156,10 +225,17 @@ void rebuild_monster_snapshot(
             if( !mon_ptr || mon_ptr->is_dead() ) {
                 continue;
             }
+            const std::uint32_t idx = static_cast<std::uint32_t>( cache.live_monsters.size() );
             MonsterSnapshotEntry entry;
             entry.critter = mon_ptr.get();
             entry.shared = shared_ptr_fast<Creature>( mon_ptr );
             entry.pos_bub = mon_ptr->pos_bub( here );
+            const int cell = spatial_cell_for_pos( entry.pos_bub );
+            if( cell >= 0 ) {
+                cache.monster_spatial_buckets[cell].push_back( idx );
+            } else {
+                cache.monster_overflow_bucket.push_back( idx );
+            }
             cache.live_monsters.emplace_back( std::move( entry ) );
         }
         cache.captured_monster_revision = creatures->monster_revision();
@@ -290,7 +366,21 @@ void NpcTurnPerceptionCache::post_npc_turn_sync(
         }
         if( roster_changed ) {
             entry->clear_perception_memos();
-            npc_roster_hash = compute_entries_roster_hash( live_npcs );
+            const std::uint64_t new_hash = compute_npc_entry_hash( *entry );
+            npc_roster_xor_sum ^= entry->entry_hash ^ new_hash;
+            entry->entry_hash = new_hash;
+            npc_roster_hash = mix_u64( live_npcs.size(), npc_roster_xor_sum );
+            const int new_cell = spatial_cell_for_pos( entry->pos_bub );
+            if( new_cell != entry->spatial_cell ) {
+                const auto idx_it = npc_index_by_ptr.find( &guy );
+                if( idx_it != npc_index_by_ptr.end() ) {
+                    move_index_between_buckets(
+                        npc_spatial_buckets, npc_overflow_bucket,
+                        static_cast<std::uint32_t>( idx_it->second ),
+                        entry->spatial_cell, new_cell );
+                }
+                entry->spatial_cell = new_cell;
+            }
         } else {
             // Clear turn-local stat threshold memo after this NPC finishes its own turn.
             entry->base_vision_threshold.reset();
@@ -420,28 +510,43 @@ std::uint64_t compute_faction_relations_hash( const ccb::sim::WorldRuntime &wr )
     return h;
 }
 
+void NpcTurnPerceptionCache::query_npc_candidates(
+    const tripoint_bub_ms &pos, const int radius, std::vector<std::uint32_t> &out ) const
+{
+    query_spatial_buckets( npc_spatial_buckets, npc_overflow_bucket, pos, radius, out );
+}
+
+void NpcTurnPerceptionCache::query_monster_candidates(
+    const tripoint_bub_ms &pos, const int radius, std::vector<std::uint32_t> &out ) const
+{
+    query_spatial_buckets( monster_spatial_buckets, monster_overflow_bucket, pos, radius, out );
+}
+
 std::uint64_t compute_npc_roster_hash( const ccb::sim::WorldRuntime &wr )
 {
     const creature_tracker *const creatures = wr.creatures();
     if( creatures == nullptr ) {
         return 0;
     }
-    std::uint64_t h = mix_u64( 0x243f6a8885a308d3ULL, creatures->active_npc.size() );
+    std::uint64_t xor_sum = 0;
+    std::size_t count = 0;
     for( const shared_ptr_fast<npc> &guy_ptr : creatures->active_npc ) {
         if( !guy_ptr || guy_ptr->is_dead() ) {
             continue;
         }
         const npc &guy = *guy_ptr;
-        h = mix_npc_fields( h, guy_ptr.get(), guy.pos_abs(), guy.get_fac_id(),
-                            guy.getID().get_value(), guy.follower_leader_id().get_value(),
-                            static_cast<int>( guy.get_attitude() ),
-                            static_cast<int>( guy.mission ), guy.is_dead_state(),
-                            guy.hit_by_player, guy.is_enemy(), guy.guaranteed_hostile(),
-                            guy.has_companion_mission(),
-                            ccb::domains::character::is_invisible( guy ),
-                            guy.identity().faction_api_version );
+        xor_sum ^= compute_single_npc_entry_hash(
+                       guy.pos_abs(), guy.get_fac_id(),
+                       guy.getID().get_value(), guy.follower_leader_id().get_value(),
+                       static_cast<int>( guy.get_attitude() ),
+                       static_cast<int>( guy.mission ), guy.is_dead_state(),
+                       guy.hit_by_player, guy.is_enemy(), guy.guaranteed_hostile(),
+                       guy.has_companion_mission(),
+                       ccb::domains::character::is_invisible( guy ),
+                       guy.identity().faction_api_version );
+        ++count;
     }
-    return h;
+    return mix_u64( count, xor_sum );
 }
 
 bool map_has_active_special( const map &here, const special_item_type type )

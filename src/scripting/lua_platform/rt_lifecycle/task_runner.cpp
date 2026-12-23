@@ -527,8 +527,18 @@ void runtime_step_incremental_gc()
         if( !owner->gc_inc_configured ) {
             lua_gc( lua, LUA_GCINC, 150, 200, 11 );
             owner->gc_inc_configured = true;
+            owner->gc_cycle_pending = true;
         }
-        lua_gc( lua, LUA_GCSTEP, step_kb );
+        const std::size_t cur_bytes =
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNT, 0 ) ) * 1024U +
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNTB, 0 ) );
+        if( cur_bytes <= owner->last_gc_mem_bytes && !owner->gc_cycle_pending ) {
+            continue;
+        }
+        owner->gc_cycle_pending = ( lua_gc( lua, LUA_GCSTEP, step_kb ) == 0 );
+        owner->last_gc_mem_bytes =
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNT, 0 ) ) * 1024U +
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNTB, 0 ) );
     }
 }
 

@@ -43,7 +43,7 @@ void capture_above_shadow_for_tile( map &here, Character &you, const tripoint_bu
     if( scan_p.z() - 1 > observer_z && you.sees( here, *pcritter ) ) {
         entry.disposition = capture_creature_disposition( here, you, *pcritter );
     }
-    snap.above_shadows.emplace( p, std::move( entry ) );
+    snap.above_shadows.emplace_back( p, std::move( entry ) );
 }
 
 void capture_tile_override_layers( map &here, const Character &you, const tile_render_info &tri,
@@ -125,7 +125,7 @@ void capture_tile_override_layers( map &here, const Character &you, const tile_r
             views.graffiti_rotation = here.passable( pos ) ? 1 : 0;
         }
     }
-    snap.override_views.emplace( pos, std::move( views ) );
+    snap.override_views.emplace_back( pos, std::move( views ) );
 }
 
 void compute_view_snapshot_populated_z_mask(

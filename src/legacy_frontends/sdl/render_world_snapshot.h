@@ -4,6 +4,7 @@
 
 #if defined(TILES)
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -99,6 +100,25 @@ struct render_dynamic_tile_extras {
     std::string zone_mark;
 };
 
+struct tripoint_bub_ms_less {
+    bool operator()( const tripoint_bub_ms &a, const tripoint_bub_ms &b ) const noexcept {
+        return std::tie( a.z(), a.y(), a.x() ) < std::tie( b.z(), b.y(), b.x() );
+    }
+};
+
+template<typename Value>
+const Value *find_sorted_flat_entry(
+    const std::vector<std::pair<tripoint_bub_ms, Value>> &entries,
+    const tripoint_bub_ms &p ) noexcept
+{
+    const auto it = std::lower_bound(
+                        entries.begin(), entries.end(), p,
+    []( const std::pair<tripoint_bub_ms, Value> &entry, const tripoint_bub_ms &key ) {
+        return tripoint_bub_ms_less{}( entry.first, key );
+    } );
+    return ( it != entries.end() && it->first == p ) ? &it->second : nullptr;
+}
+
 struct render_world_snapshot {
     render_frame_header header;
     // Per-slot mutable working copy of view_snapshot (only touched by writer while in
@@ -123,11 +143,11 @@ struct render_world_snapshot {
     std::unordered_map<std::uint64_t, tripoint_bub_ms> creature_by_id;
     std::unordered_set<tripoint_bub_ms> creature_positions;
     std::unordered_set<point_bub_ms> creature_columns;
-    std::unordered_map<tripoint_bub_ms, render_above_shadow> above_shadows;
+    std::vector<std::pair<tripoint_bub_ms, render_above_shadow>> above_shadows;
     std::unordered_map<std::uint64_t, render_vehicle_entry> vehicles;
     std::array<render_light_z_slice, OVERMAP_LAYERS> light_layers;
-    std::unordered_map<tripoint_bub_ms, render_dynamic_tile_extras> dynamic_extras;
-    std::unordered_map<tripoint_bub_ms, render_tile_override_views> override_views;
+    std::vector<std::pair<tripoint_bub_ms, render_dynamic_tile_extras>> dynamic_extras;
+    std::vector<std::pair<tripoint_bub_ms, render_tile_override_views>> override_views;
     std::shared_ptr<const std::unordered_map<tripoint_bub_ms, memorized_tile>> memory_tiles;
     std::vector<tripoint_bub_ms> footstep_markers;
     std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather_overlay;
@@ -167,13 +187,14 @@ struct render_world_snapshot {
         const auto it = vehicles.find( id );
         return it != vehicles.end() ? &it->second : nullptr;
     }
+    const render_above_shadow *find_above_shadow( const tripoint_bub_ms &p ) const noexcept {
+        return find_sorted_flat_entry( above_shadows, p );
+    }
     const render_dynamic_tile_extras *find_dynamic_extras( const tripoint_bub_ms &p ) const noexcept {
-        const auto it = dynamic_extras.find( p );
-        return it != dynamic_extras.end() ? &it->second : nullptr;
+        return find_sorted_flat_entry( dynamic_extras, p );
     }
     const render_tile_override_views *find_override_views( const tripoint_bub_ms &p ) const noexcept {
-        const auto it = override_views.find( p );
-        return it != override_views.end() ? &it->second : nullptr;
+        return find_sorted_flat_entry( override_views, p );
     }
     const std::map<tripoint_bub_ms, bool> &graffiti_overrides() const noexcept {
         static const std::map<tripoint_bub_ms, bool> empty;
@@ -260,6 +281,10 @@ struct render_world_snapshot_producer {
     std::unordered_map<std::uint64_t, tripoint_abs_ms> prev_creature_abs;
     std::unordered_map<std::uint64_t, std::pair<double, double>> prev_vehicle_exact;
     std::unordered_map<std::uint64_t, tripoint_abs_ms> prev_vehicle_abs;
+    std::unordered_map<std::uint64_t, tripoint_abs_ms> scratch_creature_abs;
+    std::unordered_map<std::uint64_t, std::pair<double, double>> scratch_vehicle_exact;
+    std::unordered_map<std::uint64_t, tripoint_abs_ms> scratch_vehicle_abs;
+    std::unordered_map<tripoint_abs_omt, snow_cover> scratch_snow_cache;
     std::array<smooth_lighting::layer_inputs, OVERMAP_LAYERS> cached_light_inputs;
     std::array<std::optional<smooth_lighting::lightmap_fill_settings>, OVERMAP_LAYERS>
     cached_light_settings;
@@ -281,6 +306,10 @@ struct render_world_snapshot_producer {
         prev_creature_abs.clear();
         prev_vehicle_abs.clear();
         prev_vehicle_exact.clear();
+        scratch_creature_abs.clear();
+        scratch_vehicle_abs.clear();
+        scratch_vehicle_exact.clear();
+        scratch_snow_cache.clear();
         cached_light_settings = {};
         cached_light_texels = {};
         cached_color_light_gen = {};
