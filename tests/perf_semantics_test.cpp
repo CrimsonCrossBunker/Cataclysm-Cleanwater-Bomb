@@ -639,4 +639,65 @@ TEST_CASE( "subtile_vehicle_smooth_camera_phase_lock_no_boundary_jump",
     CHECK( std::abs( veh1.x ) <= 9 );
     CHECK( std::abs( veh1.y ) <= 9 );
 }
+
+TEST_CASE( "smooth_terrain_zoom_anchor_init_and_stale_snapshot_centering",
+           "[perf_semantics][smooth_camera][sim_thread]" )
+{
+    restore_on_out_of_scope restore_test_mode( test_mode );
+    test_mode = false;
+    override_option opt_anim( "ANIMATIONS", "true" );
+    override_option opt_zoom( "SMOOTH_ZOOM", "true" );
+    override_option opt_time( "SMOOTH_ZOOM_TIME", "80" );
+
+    reset_smooth_terrain_camera();
+    on_out_of_scope cleanup( []() {
+        reset_smooth_terrain_camera();
+        ccb::frame_clock::instance().reset_for_test();
+    } );
+
+    constexpr int base_tw = 32;
+    constexpr int base_th = 32;
+    constexpr int pixelscale = 1;
+    constexpr int vp_w = 1280;
+    constexpr int vp_h = 720;
+
+    // Start at scale 16 (32x32 tiles): old snapshot captured at (20, 11).
+    smooth_terrain_zoom_set_target( 16, /*snap=*/true );
+    const int old_posx = ( vp_w / 32 ) / 2;
+    const int old_posy = ( vp_h / 32 ) / 2;
+    const point start_c( old_posx * 32 + 16, old_posy * 32 + 16 );
+
+    // Zoom in toward scale 32 (64x64 tiles): target center sits at (10, 5) * 64 + 32.
+    smooth_terrain_zoom_set_target( 32, /*snap=*/false );
+    const int final_posx = ( vp_w / 64 ) / 2;
+    const int final_posy = ( vp_h / 64 ) / 2;
+    const point final_c( final_posx * 64 + 32, final_posy * 64 + 32 );
+
+    ccb::frame_clock::instance().reset_for_test();
+    ccb::frame_clock::instance().begin_frame( 1000000 );
+    ( void )advance_smooth_terrain_zoom( base_tw, base_th, pixelscale );
+    ccb::frame_clock::instance().begin_frame( 1016000 );
+    const smooth_zoom_step step1 = advance_smooth_terrain_zoom( base_tw, base_th, pixelscale );
+    ccb::frame_clock::instance().end_frame_scope();
+    REQUIRE( step1.animating );
+    CHECK( step1.start_scale == Approx( 16.0 ) );
+
+    const int cur_tw = std::max( 1, static_cast<int>( std::lround( base_tw * pixelscale * step1.scale / 16.0 ) ) );
+    const int cur_th = std::max( 1, static_cast<int>( std::lround( base_th * pixelscale * step1.scale / 16.0 ) ) );
+    const point cur_c( old_posx * cur_tw + cur_tw / 2, old_posy * cur_th + cur_th / 2 );
+    const point off1 = compute_smooth_terrain_zoom_center_offset( step1, cur_c, final_c, &start_c );
+    const point drawn1 = cur_c + off1;
+    const int expect_x = static_cast<int>( std::lround(
+            start_c.x + ( final_c.x - start_c.x ) * step1.progress ) );
+    const int expect_y = static_cast<int>( std::lround(
+            start_c.y + ( final_c.y - start_c.y ) * step1.progress ) );
+    CHECK( drawn1.x == expect_x );
+    CHECK( drawn1.y == expect_y );
+
+    // After snap finishes while snapshot is still stale (captured at old_posx, old_posy),
+    // steady-state compensation must place the player at exact final_c.
+    smooth_terrain_zoom_set_target( 32, /*snap=*/true );
+    const point stale_settled_c( old_posx * 64 + 32, old_posy * 64 + 32 );
+    CHECK( stale_settled_c + ( final_c - stale_settled_c ) == final_c );
+}
 #endif

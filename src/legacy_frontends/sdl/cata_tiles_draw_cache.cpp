@@ -22,8 +22,41 @@
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/sdl/shockwave.h"
+#include "legacy_frontends/sdl/smooth_camera.h"
 #include "legacy_frontends/sdl/sprite_command_frame.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
+#include "sim/session/sim_ui_marshal_port.h"
+
+namespace
+{
+void maybe_request_snapshot_refresh(
+    cata_tiles &self, const render_world_snapshot &snap, const point &dest,
+    const int width, const int height, const int tile_w, const int tile_h,
+    ccb::session::RenderViewportGeometry &last_req )
+{
+    const bool geom_stale =
+        snap.header.captured_tile_w != tile_w ||
+        snap.header.captured_tile_h != tile_h ||
+        snap.header.viewport_width != width ||
+        snap.header.viewport_height != height;
+    if( !geom_stale ) {
+        last_req = {};
+        return;
+    }
+    if( !smooth_terrain_camera_active() ||
+        tile_w < snap.header.captured_tile_w * 85 / 100 ) {
+        if( last_req.width != width || last_req.height != height ||
+            last_req.tile_w != tile_w || last_req.tile_h != tile_h ) {
+            last_req.width = width;
+            last_req.height = height;
+            last_req.tile_w = tile_w;
+            last_req.tile_h = tile_h;
+            self.publish_viewport_geometry( dest, width, height );
+            ccb::sim::session::request_snapshot_refresh_from_ui();
+        }
+    }
+}
+} // namespace
 
 void cata_tiles::publish_viewport_geometry( const point &dest, const int width, const int height )
 {
@@ -40,14 +73,19 @@ void cata_tiles::publish_viewport_geometry( const point &dest, const int width, 
     vp.geom.pixel_minimap_enabled = pixel_minimap_option;
     vp.max_tile_extent = max_tile_extent;
     vp.zlevel_height = zlevel_height;
-    vp.posx = POSX;
-    vp.posy = POSY;
+    vp.posx = ( width > 0 && tile_width > 0 ) ? ( width / tile_width ) / 2 : POSX;
+    vp.posy = ( height > 0 && tile_height > 0 ) ? ( height / tile_height ) / 2 : POSY;
     const cata_shader::variant_pass *const vp_chk = get_shared_variant_pass();
     vp.smooth_lighting_available = vp_chk != nullptr && vp_chk->available();
     vp.has_shadow_tile = tileset_ptr != nullptr &&
                          tileset_ptr->find_tile_type( "shadow" ) != nullptr;
     vp.valid = width > 0 && height > 0 && tile_width > 0 && tile_height > 0;
     viewport_geom_.publish( vp );
+}
+
+ccb::session::RenderViewportGeometry cata_tiles::latest_viewport_geometry() const
+{
+    return viewport_geom_.load().geom;
 }
 
 bool cata_tiles::acquire_latest_snapshot()
@@ -208,8 +246,10 @@ bool cata_tiles::draw_from_published_snapshot(
 
     o = snap.header.captured_o;
     op = dest;
-    apply_smooth_terrain_camera( snap.header.abs_pos( center ), width, height, dest,
+    apply_smooth_terrain_camera( center, snap.header.abs_pos( center ), width, height, dest,
                                  snap.header.camera_subtile_dx, snap.header.camera_subtile_dy );
+    maybe_request_snapshot_refresh( *this, snap, dest, width, height, tile_width, tile_height,
+                                    last_refresh_req_geom_ );
     const point s = get_window_base_tile_counts( point( width, height ) );
     screentile_width = s.x;
     screentile_height = s.y;

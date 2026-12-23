@@ -77,6 +77,11 @@ struct game_mid_step_render_key {
     bool zones_open = false;
     int overlay_id = -1;
     int lighting_cond = 0;
+    int tileset_zoom = 0;
+    int vp_tile_w = 0;
+    int vp_tile_h = 0;
+    int vp_width = 0;
+    int vp_height = 0;
     std::uint64_t render_rev = 0;
 
     bool operator==( const game_mid_step_render_key &rhs ) const noexcept {
@@ -85,7 +90,8 @@ struct game_mid_step_render_key {
                          trans_dirty, seen_dirty, light_dirty, floor_dirty,
                          move_mode, safe_mode, auto_pickup, veh_velocity, veh_cruise_velocity,
                          msg_rev, has_undisplayed_msgs, sct_size, footsteps_size, has_open_menu,
-                         zones_open, overlay_id, lighting_cond, render_rev ) ==
+                         zones_open, overlay_id, lighting_cond,
+                         tileset_zoom, vp_tile_w, vp_tile_h, vp_width, vp_height, render_rev ) ==
                std::tie( rhs.turn_ticks, rhs.moves, rhs.u_abs, rhs.view_offset, rhs.ter_view_p,
                          rhs.controlling_vehicle, rhs.is_looking, rhs.pos_z, rhs.seen_gen,
                          rhs.vis_gen, rhs.light_gen,
@@ -94,7 +100,8 @@ struct game_mid_step_render_key {
                          rhs.veh_velocity, rhs.veh_cruise_velocity,
                          rhs.msg_rev, rhs.has_undisplayed_msgs, rhs.sct_size, rhs.footsteps_size,
                          rhs.has_open_menu, rhs.zones_open, rhs.overlay_id, rhs.lighting_cond,
-                         rhs.render_rev );
+                         rhs.tileset_zoom, rhs.vp_tile_w, rhs.vp_tile_h, rhs.vp_width,
+                         rhs.vp_height, rhs.render_rev );
     }
 };
 
@@ -163,6 +170,16 @@ game_mid_step_render_key build_mid_step_render_key(
                      ? static_cast<int>( *g_inst.displaying_overlays )
                      : -1;
     key.lighting_cond = g_inst.displaying_lighting_condition;
+#if defined(TILES)
+    key.tileset_zoom = uistate.tileset_zoom;
+    if( tilecontext ) {
+        const ccb::session::RenderViewportGeometry vp = tilecontext->latest_viewport_geometry();
+        key.vp_tile_w = vp.tile_w;
+        key.vp_tile_h = vp.tile_h;
+        key.vp_width = vp.width;
+        key.vp_height = vp.height;
+    }
+#endif
     key.render_rev = g_inst.render_state_revision();
     return key;
 }

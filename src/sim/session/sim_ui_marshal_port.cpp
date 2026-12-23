@@ -265,6 +265,19 @@ bool gameplay_input_queue_empty() noexcept
     return m == nullptr || m->gameplay_input_queue_empty();
 }
 
+void request_snapshot_refresh_from_ui() noexcept
+{
+    if( ISimUiMarshaler *const m = current_sim_ui_marshaler() ) {
+        m->request_snapshot_refresh_from_ui();
+    }
+}
+
+bool consume_snapshot_refresh_from_sim() noexcept
+{
+    ISimUiMarshaler *const m = current_sim_ui_marshaler();
+    return m != nullptr && m->consume_snapshot_refresh_from_sim();
+}
+
 bool has_queued_hot_gameplay_input() noexcept
 {
     ISimUiMarshaler *const m = current_sim_ui_marshaler();

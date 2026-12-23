@@ -154,6 +154,7 @@ struct cata_tiles_render_state {
     std::unique_ptr<render_world_snapshot_producer> snapshot_producer_;
     const render_world_snapshot *active_snapshot_ = nullptr;
     render_viewport_seqlock viewport_geom_;
+    ccb::session::RenderViewportGeometry last_refresh_req_geom_;
     std::atomic<bool> external_draw_cache_dirty_{ true };
 
     // View-local working buffers; the map only supplies a change revision.

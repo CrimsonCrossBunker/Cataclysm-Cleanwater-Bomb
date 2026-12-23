@@ -265,6 +265,50 @@ void test_lock_free_ui_to_sim_gameplay_input_queue()
     REQUIRE( stats.ui_frames_total >= 5 );
 }
 
+void test_snapshot_refresh_wakes_sleeping_sim_input_wait()
+{
+    std::atomic<bool> wake_observed{ false };
+    std::atomic<bool> second_consume{ true };
+    std::atomic<bool> input_remained_ready{ false };
+    std::atomic<int> ui_ticks{ 0 };
+    std::chrono::steady_clock::time_point wait_start{};
+    std::atomic<std::int64_t> wait_ms{ 9999 };
+
+    ( void )ccb::session::run_with_sim_thread(
+    [&]() {
+        ccb::sim::session::set_top_level_input_state( true, false );
+        ccb::sim::session::QueuedGameplayInput item;
+        wait_start = std::chrono::steady_clock::now();
+        const bool got = ccb::sim::session::wait_for_gameplay_input_from_sim(
+                             item, std::chrono::milliseconds( 2000 ) );
+        wait_ms.store(
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - wait_start ).count(),
+            std::memory_order_release );
+        REQUIRE( !got );
+        wake_observed.store( ccb::sim::session::consume_snapshot_refresh_from_sim(),
+                             std::memory_order_release );
+        second_consume.store( ccb::sim::session::consume_snapshot_refresh_from_sim(),
+                              std::memory_order_release );
+        input_remained_ready.store( ccb::sim::session::is_top_level_input_ready(),
+                                    std::memory_order_release );
+        ccb::sim::session::set_top_level_input_state( false, false );
+    },
+    [&]( bool & rendered ) {
+        const int tick = ui_ticks.fetch_add( 1, std::memory_order_relaxed );
+        if( tick == 2 ) {
+            ccb::sim::session::request_snapshot_refresh_from_ui();
+        }
+        rendered = true;
+    },
+    std::chrono::microseconds( 4000 ) );
+
+    REQUIRE( wake_observed.load( std::memory_order_acquire ) );
+    REQUIRE( !second_consume.load( std::memory_order_acquire ) );
+    REQUIRE( input_remained_ready.load( std::memory_order_acquire ) );
+    REQUIRE( wait_ms.load( std::memory_order_acquire ) < 500 );
+}
+
 } // namespace
 
 int main()
@@ -274,6 +318,7 @@ int main()
     test_async_ring_overflow_drops_nothing_and_exception_propagates();
     test_lock_free_cancel_and_key_interrupt_signals();
     test_lock_free_ui_to_sim_gameplay_input_queue();
+    test_snapshot_refresh_wakes_sleeping_sim_input_wait();
     std::printf( "sim_thread_bridge_test: all assertions passed\n" );
     return 0;
 }

@@ -185,6 +185,17 @@ void SimThreadBridge::signal_cancel_from_ui() noexcept
     cancel_requested_.store( true, std::memory_order_release );
 }
 
+void SimThreadBridge::request_snapshot_refresh_from_ui() noexcept
+{
+    snapshot_refresh_requested_.store( true, std::memory_order_release );
+    notify_sim_input_waiter_if_sleeping();
+}
+
+bool SimThreadBridge::consume_snapshot_refresh_from_sim() noexcept
+{
+    return snapshot_refresh_requested_.exchange( false, std::memory_order_acq_rel );
+}
+
 void SimThreadBridge::request_quit_from_ui() noexcept
 {
     quit_requested_.store( true, std::memory_order_release );
@@ -330,12 +341,14 @@ bool SimThreadBridge::wait_for_gameplay_input_from_sim(
             break;
         }
         if( std::chrono::steady_clock::now() >= deadline ||
+            snapshot_refresh_requested_.load( std::memory_order_acquire ) ||
             sim_finished_.load( std::memory_order_acquire ) ||
             quit_requested_.load( std::memory_order_acquire ) ) {
             break;
         }
         sim_input_sleeping_.store( true, std::memory_order_seq_cst );
         if( sim_input_wake_flag_.exchange( false, std::memory_order_seq_cst ) ||
+            snapshot_refresh_requested_.load( std::memory_order_seq_cst ) ||
             !gameplay_input_ring_.empty() ||
             sim_finished_.load( std::memory_order_seq_cst ) ||
             quit_requested_.load( std::memory_order_seq_cst ) ) {
@@ -346,6 +359,7 @@ bool SimThreadBridge::wait_for_gameplay_input_from_sim(
             std::unique_lock<std::mutex> lock( sim_input_mtx_ );
             sim_input_cv_.wait_until( lock, deadline, [this]() {
                 return sim_input_wake_flag_.load( std::memory_order_acquire ) ||
+                       snapshot_refresh_requested_.load( std::memory_order_acquire ) ||
                        !gameplay_input_ring_.empty() ||
                        sim_finished_.load( std::memory_order_acquire ) ||
                        quit_requested_.load( std::memory_order_acquire );

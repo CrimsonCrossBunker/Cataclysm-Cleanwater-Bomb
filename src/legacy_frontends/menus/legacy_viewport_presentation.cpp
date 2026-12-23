@@ -203,24 +203,32 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             return g ? g->get_zoom() : 16;
         }
         void set_zoom( const int level ) override {
-            if( g ) {
-                g->set_zoom( level );
-            }
+            ss::marshal_to_ui_if_on_sim( [level]() {
+                if( g ) {
+                    g->set_zoom( level );
+                }
+            } );
         }
         void zoom_in() override {
-            if( g ) {
-                g->zoom_in();
-            }
+            ss::marshal_to_ui_if_on_sim( []() {
+                if( g ) {
+                    g->zoom_in();
+                }
+            } );
         }
         void zoom_out() override {
-            if( g ) {
-                g->zoom_out();
-            }
+            ss::marshal_to_ui_if_on_sim( []() {
+                if( g ) {
+                    g->zoom_out();
+                }
+            } );
         }
         void set_overmap_zoom( const int level ) override {
-            if( g ) {
-                g->set_overmap_zoom( level );
-            }
+            ss::marshal_to_ui_if_on_sim( [level]() {
+                if( g ) {
+                    g->set_overmap_zoom( level );
+                }
+            } );
         }
         bool is_tileset_isometric() override {
             return g ? g->is_tileset_isometric() : false;

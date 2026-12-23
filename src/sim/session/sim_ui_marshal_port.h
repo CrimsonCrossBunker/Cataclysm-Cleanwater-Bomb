@@ -73,6 +73,10 @@ class ISimUiMarshaler
         virtual void invoke_sync_on_ui_thread( std::function<void()> fn ) = 0;
         virtual void post_async_to_ui_thread( std::function<void()> fn ) = 0;
         virtual void request_viewport_invalidation() noexcept = 0;
+        virtual void request_snapshot_refresh_from_ui() noexcept {}
+        virtual bool consume_snapshot_refresh_from_sim() noexcept {
+            return false;
+        }
         virtual void signal_cancel_from_ui() noexcept = 0;
         virtual void request_quit_from_ui() noexcept {
             signal_cancel_from_ui();
@@ -125,6 +129,8 @@ class ScopedLoadingProgress
 void invoke_sync_on_ui_thread( std::function<void()> fn );
 void post_async_to_ui_thread( std::function<void()> fn );
 void request_viewport_invalidation_from_sim() noexcept;
+void request_snapshot_refresh_from_ui() noexcept;
+bool consume_snapshot_refresh_from_sim() noexcept;
 bool has_active_sim_thread() noexcept;
 void request_process_quit() noexcept;
 bool is_process_quit_requested() noexcept;

@@ -176,7 +176,13 @@ bool acquire_top_level_input_on_sim_thread(
         // Always drain any already-queued input BEFORE re-enabling top-level forwarding
         // so a non-hot key that paused forwarding never lets follow-up menu keys be stolen.
         if( !ccb::sim::session::try_pop_gameplay_input_from_sim( out_item ) ) {
-            g_inst.flush_throttled_render_snapshot_if_pending();
+            if( ccb::sim::session::consume_snapshot_refresh_from_sim() ) {
+                g_inst.publish_gameplay_render_snapshot(
+                    /*map_cache_ready=*/true, /*refresh_sidebar=*/false );
+                ccb::sim::session::request_viewport_invalidation_from_sim();
+            } else {
+                g_inst.flush_throttled_render_snapshot_if_pending();
+            }
             if( dev_bridge::is_active() && dev_bridge::has_ready_settle_waiters() &&
                 ccb::sim::session::gameplay_input_queue_empty() ) {
                 ccb::sim::session::set_top_level_input_state( false, false );
@@ -211,7 +217,11 @@ bool acquire_top_level_input_on_sim_thread(
                     ccb::internal::combat_split::advance_sct_animations(
                         here, get_creature_tracker(), player_character );
                 }
-                if( rain_active ) {
+                if( ccb::sim::session::consume_snapshot_refresh_from_sim() ) {
+                    g_inst.publish_gameplay_render_snapshot(
+                        /*map_cache_ready=*/true, /*refresh_sidebar=*/false );
+                    ccb::sim::session::request_viewport_invalidation_from_sim();
+                } else if( rain_active ) {
                     g_inst.publish_gameplay_render_snapshot(
                         /*map_cache_ready=*/true, /*refresh_sidebar=*/false );
                 }

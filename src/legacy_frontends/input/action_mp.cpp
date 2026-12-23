@@ -9,6 +9,7 @@
 #include "legacy_frontends/input/avatar_action_ui.h"
 #include "legacy_frontends/menus/character_ui.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/session_prompt_port.h"
 
@@ -492,7 +493,9 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
     // Pure display/UI actions — always free, work even while locked.
     if( act == ACTION_ZOOM_IN || act == ACTION_ZOOM_OUT ) {
 #if defined(TILES)
-        if( cata_tiles::handle_render3d_zoom_action( act == ACTION_ZOOM_IN ) ) {
+        if( ccb::sim::session::marshal_to_ui_if_on_sim( [act]() {
+            return cata_tiles::handle_render3d_zoom_action( act == ACTION_ZOOM_IN );
+        } ) ) {
             g_inst.invalidate_main_ui_adaptor();
             return false;
         }

@@ -28,6 +28,7 @@
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/font_loader.h"
 #include "legacy_frontends/sdl/smooth_camera.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #if defined(SDL_SOUND)
     #include "legacy_frontends/audio/sdlsound.h"
 #endif
@@ -579,17 +580,42 @@ void rescale_tileset( int size )
     const bool context_switched = prev_ctx != nullptr && tilecontext.get() != prev_ctx;
     if( !context_switched && !test_mode && get_option<bool>( "ANIMATIONS" ) &&
         get_option<bool>( "SMOOTH_ZOOM" ) && smooth_terrain_zoom_initialized() ) {
+        const int prev_scale = static_cast<int>( std::lround( smooth_terrain_zoom_current() ) );
         smooth_terrain_zoom_set_target( size, /*snap=*/false );
         tilecontext->set_draw_scale_exact( smooth_terrain_zoom_current() );
         if( g ) {
             g->invalidate_main_ui_adaptor();
+        }
+        if( size < prev_scale ) {
+            ccb::sim::session::request_snapshot_refresh_from_ui();
         }
         return;
     }
     smooth_terrain_zoom_set_target( size, /*snap=*/true );
     tilecontext->set_draw_scale( size );
     if( g ) {
+        const int tile_w = tilecontext->get_tile_width();
+        const int tile_h = tilecontext->get_tile_height();
+        if( font && tile_w > 0 && tile_h > 0 ) {
+            const int width = TERRAIN_WINDOW_TERM_WIDTH * font->width;
+            const int height = TERRAIN_WINDOW_TERM_HEIGHT * font->height;
+            if( width > 0 && height > 0 ) {
+                TERRAIN_WINDOW_WIDTH = width / tile_w;
+                TERRAIN_WINDOW_HEIGHT = height / tile_h;
+                POSX = TERRAIN_WINDOW_WIDTH / 2;
+                POSY = TERRAIN_WINDOW_HEIGHT / 2;
+                const cata_cursesport::WINDOW *const win =
+                    game_windows( *g ).w_terrain.get<cata_cursesport::WINDOW>();
+                const ccb::session::RenderViewportGeometry prev_vp =
+                    tilecontext->latest_viewport_geometry();
+                const point dest = win != nullptr
+                                   ? point( win->pos.x * fontwidth, win->pos.y * fontheight )
+                                   : point( prev_vp.dest_x, prev_vp.dest_y );
+                tilecontext->publish_viewport_geometry( dest, width, height );
+            }
+        }
         g->mark_main_ui_adaptor_resize();
+        ccb::sim::session::request_snapshot_refresh_from_ui();
     }
 }
 

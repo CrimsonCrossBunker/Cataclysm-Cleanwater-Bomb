@@ -50,6 +50,8 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
         void invoke_sync_on_ui_thread( std::function<void()> fn ) override;
         void post_async_to_ui_thread( std::function<void()> fn ) override;
         void request_viewport_invalidation() noexcept override;
+        void request_snapshot_refresh_from_ui() noexcept override;
+        bool consume_snapshot_refresh_from_sim() noexcept override;
         void signal_cancel_from_ui() noexcept override;
         void request_quit_from_ui() noexcept override;
         void abort_ui_loop_from_ui() noexcept;
@@ -132,6 +134,7 @@ class SimThreadBridge final : public ccb::sim::session::ISimUiMarshaler
 
         // Lock-free UI -> sim cancel / key-interrupt / quit flags
         std::atomic<bool> cancel_requested_{ false };
+        std::atomic<bool> snapshot_refresh_requested_{ false };
         std::atomic<bool> key_interrupt_requested_{ false };
         std::atomic<bool> quit_requested_{ false };
         std::atomic<bool> ui_aborted_{ false };

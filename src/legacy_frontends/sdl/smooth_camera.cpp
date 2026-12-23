@@ -189,7 +189,7 @@ struct smooth_zoom_channel {
             cur_scale = static_cast<double>( target_scale );
             start_scale = cur_scale;
             animating = false;
-            return smooth_zoom_step{ cur_scale, target_scale, false, false, 1.0 };
+            return smooth_zoom_step{ cur_scale, start_scale, target_scale, false, false, 1.0 };
         }
         if( test_mode || !get_option<bool>( "ANIMATIONS" ) ||
             !get_option<bool>( "SMOOTH_ZOOM" ) ) {
@@ -199,10 +199,10 @@ struct smooth_zoom_channel {
             animating = false;
             last_ms.reset();
             anchor_valid = false;
-            return smooth_zoom_step{ cur_scale, target_scale, false, was_animating, 1.0 };
+            return smooth_zoom_step{ cur_scale, start_scale, target_scale, false, was_animating, 1.0 };
         }
         if( !animating ) {
-            return smooth_zoom_step{ cur_scale, target_scale, false, false, 1.0 };
+            return smooth_zoom_step{ cur_scale, start_scale, target_scale, false, false, 1.0 };
         }
 
         const int64_t dt_ms = next_capped_dt_ms( last_ms );
@@ -221,25 +221,26 @@ struct smooth_zoom_channel {
             animating = false;
             last_ms.reset();
             anchor_valid = false;
-            return smooth_zoom_step{ cur_scale, target_scale, false, true, 1.0 };
+            return smooth_zoom_step{ cur_scale, start_scale, target_scale, false, true, 1.0 };
         }
 
         const double denom = static_cast<double>( target_scale ) - start_scale;
         const double progress = std::abs( denom ) > 1e-6
                                 ? std::clamp( ( cur_scale - start_scale ) / denom, 0.0, 1.0 )
                                 : 1.0;
-        return smooth_zoom_step{ cur_scale, target_scale, true, false, progress };
+        return smooth_zoom_step{ cur_scale, start_scale, target_scale, true, false, progress };
     }
 
     point center_offset( const smooth_zoom_step &step, const point &cur_center_px,
-                         const point &final_center_px ) {
+                         const point &final_center_px, const point *const anchor_init_px = nullptr ) {
         if( !step.animating ) {
             anchor_valid = false;
             return point::zero;
         }
         if( !anchor_valid ) {
-            anchor_x = static_cast<double>( cur_center_px.x );
-            anchor_y = static_cast<double>( cur_center_px.y );
+            const point &init = anchor_init_px != nullptr ? *anchor_init_px : cur_center_px;
+            anchor_x = static_cast<double>( init.x );
+            anchor_y = static_cast<double>( init.y );
             anchor_valid = true;
         }
         const double desired_x = anchor_x + ( static_cast<double>( final_center_px.x ) - anchor_x ) *
@@ -302,9 +303,10 @@ smooth_zoom_step advance_smooth_terrain_zoom( const int base_tile_w, const int b
 }
 
 point compute_smooth_terrain_zoom_center_offset(
-    const smooth_zoom_step &step, const point &cur_center_px, const point &final_center_px )
+    const smooth_zoom_step &step, const point &cur_center_px, const point &final_center_px,
+    const point *const anchor_init_px )
 {
-    return g_terrain_zoom.center_offset( step, cur_center_px, final_center_px );
+    return g_terrain_zoom.center_offset( step, cur_center_px, final_center_px, anchor_init_px );
 }
 
 point advance_smooth_terrain_pan(

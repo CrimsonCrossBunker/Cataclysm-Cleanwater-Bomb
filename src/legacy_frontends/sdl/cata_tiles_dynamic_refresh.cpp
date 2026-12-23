@@ -7,16 +7,18 @@
 
 #include "game.h"
 #include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
 #include "legacy_frontends/sdl/smooth_camera.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
+#include "sim/session/sim_ui_marshal_port.h"
 
 void cata_tiles::apply_smooth_terrain_camera(
-    const tripoint_abs_ms &center_abs, const int width, const int height, const point &dest,
+    const tripoint_bub_ms &center, const tripoint_abs_ms &center_abs,
+    const int width, const int height, const point &dest,
     const double subtile_dx, const double subtile_dy )
 {
-    ( void )dest;
     if( !tileset_ptr ) {
         return;
     }
@@ -26,34 +28,60 @@ void cata_tiles::apply_smooth_terrain_camera(
     const smooth_zoom_step zoom_step = advance_smooth_terrain_zoom( base_tw, base_th, pixelscale );
     if( zoom_step.just_finished ) {
         set_draw_scale( zoom_step.target_scale );
+        if( width > 0 && height > 0 && tile_width > 0 && tile_height > 0 ) {
+            TERRAIN_WINDOW_WIDTH = width / tile_width;
+            TERRAIN_WINDOW_HEIGHT = height / tile_height;
+            POSX = TERRAIN_WINDOW_WIDTH / 2;
+            POSY = TERRAIN_WINDOW_HEIGHT / 2;
+        }
+        publish_viewport_geometry( dest, width, height );
         if( g ) {
             g->mark_main_ui_adaptor_resize();
             g->invalidate_main_ui_adaptor();
         }
+        ccb::sim::session::request_snapshot_refresh_from_ui();
     } else if( zoom_step.animating ) {
         set_draw_scale_exact( zoom_step.scale );
     }
 
-    if( zoom_step.animating || zoom_step.just_finished ) {
+    if( width > 0 && height > 0 && tile_width > 0 && tile_height > 0 ) {
         const bool iso = is_isometric();
-        const int final_tw = std::max( 1, base_tw * pixelscale * zoom_step.target_scale / 16 );
-        const int final_th = std::max( 1, base_th * pixelscale * zoom_step.target_scale / 16 );
-        const point cur_s = get_window_base_tile_counts( point( width, height ) );
-        const point final_s = get_window_base_tile_counts(
-                                  point( width, height ), point( final_tw, final_th ), iso );
+        const bool zoom_changing = zoom_step.animating || zoom_step.just_finished;
+        const int final_tw = zoom_changing
+                             ? std::max( 1, base_tw * pixelscale * zoom_step.target_scale / 16 )
+                             : std::max( 1, tile_width );
+        const int final_th = zoom_changing
+                             ? std::max( 1, base_th * pixelscale * zoom_step.target_scale / 16 )
+                             : std::max( 1, tile_height );
+        const point cur_s = iso ? get_window_base_tile_counts( point( width, height ) ) : point::zero;
+        const point final_s = iso ? get_window_base_tile_counts(
+                                  point( width, height ), point( final_tw, final_th ), true ) : point::zero;
+        const point center_colrow = center.xy().raw() - o;
         const point cur_c = iso
                             ? point( divide_round_down( ( cur_s.x / 2 - 1 ) * tile_width, 2 ) + tile_width / 2,
                                      divide_round_down( ( cur_s.y / 2 + 1 ) * tile_width, 4 ) - tile_height / 2 )
-                            : point( POSX * tile_width + tile_width / 2, POSY * tile_height + tile_height / 2 );
-        const int final_posx = ( width / std::max( 1, final_tw ) ) / 2;
-        const int final_posy = ( height / std::max( 1, final_th ) ) / 2;
+                            : point( center_colrow.x * tile_width + tile_width / 2,
+                                     center_colrow.y * tile_height + tile_height / 2 );
+        const int final_posx = ( width / final_tw ) / 2;
+        const int final_posy = ( height / final_th ) / 2;
         const point final_c = iso
                               ? point( divide_round_down( ( final_s.x / 2 - 1 ) * final_tw, 2 ) + final_tw / 2,
                                        divide_round_down( ( final_s.y / 2 + 1 ) * final_tw, 4 ) - final_th / 2 )
-                              : point( final_posx * final_tw + final_tw / 2, final_posy * final_th + final_th / 2 );
+                              : point( final_posx * final_tw + final_tw / 2,
+                                       final_posy * final_th + final_th / 2 );
         if( zoom_step.animating ) {
-            op += compute_smooth_terrain_zoom_center_offset( zoom_step, cur_c, final_c );
-        } else {
+            const double start_mult = static_cast<double>( pixelscale ) * zoom_step.start_scale / 16.0;
+            const int start_tw = std::max( 1, static_cast<int>( std::lround( base_tw * start_mult ) ) );
+            const int start_th = std::max( 1, static_cast<int>( std::lround( base_th * start_mult ) ) );
+            const point start_s = iso ? get_window_base_tile_counts(
+                                      point( width, height ), point( start_tw, start_th ), true ) : point::zero;
+            const point start_c = iso
+                                  ? point( divide_round_down( ( start_s.x / 2 - 1 ) * start_tw, 2 ) + start_tw / 2,
+                                           divide_round_down( ( start_s.y / 2 + 1 ) * start_tw, 4 ) - start_th / 2 )
+                                  : point( center_colrow.x * start_tw + start_tw / 2,
+                                           center_colrow.y * start_th + start_th / 2 );
+            op += compute_smooth_terrain_zoom_center_offset( zoom_step, cur_c, final_c, &start_c );
+        } else if( cur_c != final_c ) {
             op += final_c - cur_c;
         }
     }

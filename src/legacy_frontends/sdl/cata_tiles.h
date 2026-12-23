@@ -106,6 +106,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                    std::multimap<point, formatted_text> &overlay_strings,
                    color_block_overlay_container &color_blocks );
         void publish_viewport_geometry( const point &dest, int width, int height );
+        ccb::session::RenderViewportGeometry latest_viewport_geometry() const;
         void capture_sim_snapshot( const point &dest, const tripoint_bub_ms &center,
                                    int width, int height, const point &op_shift,
                                    std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar,
@@ -432,7 +433,8 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         std::pair<std::string, bool> get_omt_id_rotation_and_subtile( const tripoint_abs_omt &omp,
                 int &rota, int &subtile );
 
-        void apply_smooth_terrain_camera( const tripoint_abs_ms &center_abs,
+        void apply_smooth_terrain_camera( const tripoint_bub_ms &center,
+                                          const tripoint_abs_ms &center_abs,
                                           int width, int height, const point &dest,
                                           double subtile_dx = 0.0, double subtile_dy = 0.0 );
         void setup_draw_viewport_and_memory( map &here, avatar &you, const sim_viewport_proj &proj,
