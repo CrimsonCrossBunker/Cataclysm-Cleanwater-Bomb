@@ -115,6 +115,10 @@ static bool sinkhole_safety_roll( map &here, Character &you, const itype_id &ite
 
 void Character::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 {
+    if( get_size() == creature_size::tiny ) {
+        add_msg_if_player( _( "You are unharmed by the fall." ) );
+        return;
+    }
     if( ccb::domains::character::can_fly( *this ) ) {
         add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
                                _( "<npcname> spreads their wings to slow their fall." ) );
@@ -154,6 +158,10 @@ void Creature::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 
 void Character::on_spiked_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 {
+    if( get_size() == creature_size::tiny ) {
+        add_msg_if_player( _( "You land harmlessly between the spikes." ) );
+        return;
+    }
     int dodge = get_dodge();
     int damage = eff * ccb::sim::random::range( world(),  20, 50 );
     if( ccb::domains::character::can_fly( *this ) ) {
@@ -211,6 +219,10 @@ void Creature::on_spiked_pit_fall_trap( const tripoint_bub_ms &, float )
 
 void Character::on_glass_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 {
+    if( get_size() == creature_size::tiny ) {
+        add_msg_if_player( _( "You land harmlessly atop the shards." ) );
+        return;
+    }
     int dodge = get_dodge();
     int damage = eff * ccb::sim::random::range( world(),  15, 35 );
     if( ccb::domains::character::can_fly( *this ) ) {
@@ -391,8 +403,9 @@ bool Character::on_map_regen_trap( map &here, const tripoint_bub_ms &p )
     if( !has_colliding_vehicle.success() ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "trapfunc::map_regen_collision",
-            string_format( _( "Failed to generate the new map, probably due to collision with %s vehicle/appliance." ),
-                           has_colliding_vehicle.str() ) );
+            string_format(
+                _( "Failed to generate the new map, probably due to collision with %s vehicle/appliance." ),
+                has_colliding_vehicle.str() ) );
         return false;
     }
     if( here.world() != nullptr ) {

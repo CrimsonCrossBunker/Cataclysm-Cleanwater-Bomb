@@ -40,6 +40,7 @@ PlayerSessionState::daily_calories::daily_calories()
     activity_levels.emplace( BRISK_EXERCISE, 0 );
     activity_levels.emplace( ACTIVE_EXERCISE, 0 );
     activity_levels.emplace( EXTRA_EXERCISE, 0 );
+    activity_levels.emplace( EXPLOSIVE_EXERCISE, 0 );
 }
 
 void PlayerSessionState::daily_calories::serialize( JsonOut &json ) const
@@ -125,10 +126,10 @@ std::string total_daily_calories_string( const Character &who )
     const std::string header_string =
         colorize( "       Minutes at each exercise level                  Calories per day",
                   c_white ) + "\n" +
-        colorize( "  Day  Sleep None Light Moderate Brisk Active Extra    Gained  Spent  Total",
+        colorize( "  Day  Sleep None Light Moderate Brisk Active Extra Explosive    Gained  Spent  Total",
                   c_yellow ) + "\n";
     const std::string format_string =
-        " %4d  %4d   %4d  %4d     %4d  %4d   %4d  %4d    %6d %6d";
+        " %4d  %4d   %4d  %4d     %4d  %4d   %4d  %4d  %8d    %6d %6d";
 
     const float no_ex_thresh = ( SLEEP_EXERCISE + NO_EXERCISE ) / 2.0f;
     const float light_ex_thresh = ( NO_EXERCISE + LIGHT_EXERCISE ) / 2.0f;
@@ -136,6 +137,7 @@ std::string total_daily_calories_string( const Character &who )
     const float brisk_ex_thresh = ( MODERATE_EXERCISE + BRISK_EXERCISE ) / 2.0f;
     const float active_ex_thresh = ( BRISK_EXERCISE + ACTIVE_EXERCISE ) / 2.0f;
     const float extra_ex_thresh = ( ACTIVE_EXERCISE + EXTRA_EXERCISE ) / 2.0f;
+    const float explosive_ex_thresh = ( EXTRA_EXERCISE + EXPLOSIVE_EXERCISE ) / 2.0f;
 
     std::string ret = header_string;
     const int today = day_of_season<int>( who.world(), calendar::now( who.world() ) ) + 1;
@@ -152,6 +154,7 @@ std::string total_daily_calories_string( const Character &who )
         int brisk_exercise = 0;
         int active_exercise = 0;
         int extra_exercise = 0;
+        int explosive_exercise = 0;
         for( const std::pair<const float, int> &level : day.activity_levels ) {
             if( level.second > 0 ) {
                 if( level.first < no_ex_thresh ) {
@@ -166,8 +169,10 @@ std::string total_daily_calories_string( const Character &who )
                     brisk_exercise += level.second;
                 } else if( level.first < extra_ex_thresh ) {
                     active_exercise += level.second;
-                } else {
+                } else if( level.first < explosive_ex_thresh ) {
                     extra_exercise += level.second;
+                } else {
+                    explosive_exercise += level.second;
                 }
             }
         }
@@ -179,6 +184,7 @@ std::string total_daily_calories_string( const Character &who )
                                      5 * brisk_exercise,
                                      5 * active_exercise,
                                      5 * extra_exercise,
+                                     5 * explosive_exercise,
                                      day.gained, day.spent );
         if( day_offset % 2 == 0 ) {
             ret += colorize( row_data, c_white );
@@ -246,9 +252,10 @@ void Character::update_cardio_acc()
     }
     const int bmr = ccb::domains::character::get_bmr( *this );
     if( bmr == 0 ) {
-        ccb::domains::character::set_cardio_acc( *this, clamp( ccb::domains::character::get_cardio_acc( *this ),
-                ccb::domains::character::get_cardio_acc_base( *this ),
-                ccb::domains::character::get_cardio_acc_base( *this ) * 3 ) );
+        ccb::domains::character::set_cardio_acc( *this,
+                clamp( ccb::domains::character::get_cardio_acc( *this ),
+                       ccb::domains::character::get_cardio_acc_base( *this ),
+                       ccb::domains::character::get_cardio_acc_base( *this ) * 3 ) );
         return;
     }
     const int last_24h_kcal = ps->calorie_diary.front().spent;

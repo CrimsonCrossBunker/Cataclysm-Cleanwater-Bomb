@@ -231,6 +231,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_concrete",
     name = ccb.content.text("concrete wall"),
     looks_like = "t_rock",
@@ -248,6 +249,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_concrete",
     name = ccb.content.text("simple concrete wall"),
     looks_like = "t_concrete_wall",
@@ -264,6 +266,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_concrete",
     name = ccb.content.text("reinforced concrete wall"),
     looks_like = "t_concrete_wall",
@@ -496,6 +499,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_b",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("blue concrete wall"),
     looks_like = "t_wall_b",
@@ -505,6 +509,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_g",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("green concrete wall"),
     looks_like = "t_wall_g",
@@ -514,6 +519,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_r",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("red concrete wall"),
     looks_like = "t_wall_r",
@@ -523,6 +529,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_w",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("white concrete wall"),
     looks_like = "t_wall_w",
@@ -532,6 +539,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_p",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("purple concrete wall"),
     looks_like = "t_wall_p",
@@ -541,6 +549,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_P",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("pink concrete wall"),
     looks_like = "t_wall_P",
@@ -550,6 +559,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_y",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("yellow concrete wall"),
     looks_like = "t_wall_y",
@@ -559,6 +569,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_orange",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("orange concrete wall"),
     looks_like = "t_wall_orange",
@@ -568,6 +579,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_gray",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("gray concrete wall"),
     looks_like = "t_wall_gray",
@@ -577,6 +589,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_brown",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("brown concrete wall"),
     looks_like = "t_wall_brown",
@@ -586,6 +599,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_cyan",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("cyan concrete wall"),
     looks_like = "t_wall_cyan",
@@ -595,6 +609,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_concrete_wall_black",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_concrete_wall",
     name = ccb.content.text("black concrete wall"),
     looks_like = "t_wall_p",
@@ -604,6 +619,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_b",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced blue concrete wall"),
     looks_like = "t_wall_b",
@@ -613,6 +629,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_g",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced green concrete wall"),
     looks_like = "t_wall_g",
@@ -622,6 +639,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_r",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced red concrete wall"),
     looks_like = "t_wall_r",
@@ -631,6 +649,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_w",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced white concrete wall"),
     looks_like = "t_wall_w",
@@ -640,6 +659,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_p",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced purple concrete wall"),
     looks_like = "t_wall_p",
@@ -649,6 +669,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_P",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced pink concrete wall"),
     looks_like = "t_wall_P",
@@ -658,6 +679,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_y",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced yellow concrete wall"),
     looks_like = "t_wall_y",
@@ -667,6 +689,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_orange",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced orange concrete wall"),
     looks_like = "t_wall_orange",
@@ -676,6 +699,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_gray",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced gray concrete wall"),
     looks_like = "t_wall_gray",
@@ -685,6 +709,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_brown",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced brown concrete wall"),
     looks_like = "t_wall_brown",
@@ -694,6 +719,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_cyan",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced cyan concrete wall"),
     looks_like = "t_wall_cyan",
@@ -703,6 +729,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_strconc_wall_black",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_strconc_wall",
     name = ccb.content.text("reinforced black concrete wall"),
     looks_like = "t_wall_black",
@@ -712,6 +739,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_b",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple blue concrete wall"),
     looks_like = "t_wall_b",
@@ -721,6 +749,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_g",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple green concrete wall"),
     looks_like = "t_wall_g",
@@ -730,6 +759,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_r",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple red concrete wall"),
     looks_like = "t_wall_r",
@@ -739,6 +769,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_w",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple white concrete wall"),
     looks_like = "t_wall_w",
@@ -748,6 +779,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_p",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple purple concrete wall"),
     looks_like = "t_wall_p",
@@ -757,6 +789,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_P",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple pink concrete wall"),
     looks_like = "t_wall_P",
@@ -766,6 +799,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_y",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple yellow concrete wall"),
     looks_like = "t_wall_y",
@@ -775,6 +809,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_orange",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple orange concrete wall"),
     looks_like = "t_wall_orange",
@@ -784,6 +819,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_gray",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple gray concrete wall"),
     looks_like = "t_wall_gray",
@@ -793,6 +829,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_brown",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple brown concrete wall"),
     looks_like = "t_wall_brown",
@@ -802,6 +839,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_cyan",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple cyan concrete wall"),
     looks_like = "t_wall_cyan",
@@ -811,6 +849,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_sconc_wall_black",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_sconc_wall",
     name = ccb.content.text("simple black concrete wall"),
     looks_like = "t_wall_p",
@@ -926,6 +965,7 @@ ccb.content.define_terrain {
 -- use pillars, 't_column', as a compliment.
 ccb.content.define_terrain {
     id = "t_rock_smooth",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_stone",
     name = ccb.content.text("smoothed rock"),
     looks_like = "t_rock",
@@ -1002,7 +1042,7 @@ ccb.content.define_terrain {
     id = "t_wall_metal",
     copy_from = "t_abstract_wall_metal",
     name = ccb.content.text("metal wall"),
-    extend = { flags = { "WIRED_WALL" } },
+    extend = { flags = { "WIRED_WALL", "UNCLINGABLE" } },
     description = ccb.content.text("An industrially fabricated thick sheet carefully positioned and joined seamlessly with perimeter sealant, this wall is capable of resisting extreme elements as well as hostile forces.  Blast load rated and extremely fire-retardant, breaching it will require specialized tools or an industrial vehicle."),
     oxytorch = {
         result = "t_scrap_wall_halfway",
@@ -1146,6 +1186,7 @@ ccb.content.define_terrain {
 -- identical to t_wall_metal, but gray and cannot be oxytorched
 ccb.content.define_terrain {
     id = "t_wall_bulkhead",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_metal",
     name = ccb.content.text("bulkhead"),
     description = ccb.content.text("An industrially fabricated thick sheet carefully positioned, this wall is capable of resisting extreme elements as well as hostile forces."),
@@ -1589,6 +1630,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_wall_dirt",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_earthen",
     name = ccb.content.text("smooth dirt wall"),
     looks_like = "t_wall_rammed_earth",
@@ -1641,6 +1683,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_wall_glass",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_glass",
     name = ccb.content.text("glass wall"),
     looks_like = "t_window",
@@ -1671,7 +1714,7 @@ ccb.content.define_terrain {
     copy_from = "t_wall_glass",
     name = ccb.content.text("glass wall"),
     description = ccb.content.text("A barrier made of glass, it's nothing complicated, and looks extremely fragile.  Some contain glass break sensors or window sensors that trigger an alarm if the glass is damaged."),
-    extend = { flags = { "ALARMED" } },
+    extend = { flags = { "ALARMED", "UNCLINGABLE" } },
 }
 
 ccb.content.define_terrain {
@@ -1691,6 +1734,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_laminated_glass",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_glass",
     name = ccb.content.text("laminated glass"),
     looks_like = "t_reinforced_glass",
@@ -1715,6 +1759,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_ballistic_glass",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_glass",
     name = ccb.content.text("ballistic glass"),
     looks_like = "t_reinforced_glass",
@@ -1739,6 +1784,7 @@ ccb.content.define_terrain {
 
 ccb.content.define_terrain {
     id = "t_reinforced_glass",
+    extend = { flags = { "UNCLINGABLE" } },
     copy_from = "t_abstract_wall_glass",
     name = ccb.content.text("reinforced glass"),
     description = ccb.content.text("A thicker pane of glass with thin metal wires embedded throughout, strengthening the structural properties.  Still weaker than other types of walls, and not made to support a roof either."),
@@ -1830,8 +1876,7 @@ ccb.content.define_terrain {
         "AUTO_WALL_SYMBOL",
         "OPENCLOSE_INSIDE",
         "MINEABLE",
-        "BLOCK_WIND",
-    },
+        "BLOCK_WIND", "UNCLINGABLE" },
     close = "t_reinforced_glass_shutter",
     bash = {
         minimum_strength = 40,

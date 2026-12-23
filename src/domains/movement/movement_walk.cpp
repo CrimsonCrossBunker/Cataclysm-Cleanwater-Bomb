@@ -1,3 +1,5 @@
+#include "domains/movement/movement_walk_feedback.h"
+#include "domains/movement/grappling.h"
 #include "domains/movement/movement_system.h"
 
 #include <algorithm>
@@ -59,67 +61,6 @@ namespace ccb::domains::movement
 {
 namespace
 {
-
-double slow_turn_threshold_ms()
-{
-    static const double threshold = []() {
-        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
-        char *end = nullptr;
-        const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
-        return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
-    return threshold;
-}
-
-struct WalkStepProfiler {
-    double slow_ms = slow_turn_threshold_ms();
-    std::chrono::steady_clock::time_point started;
-    std::chrono::steady_clock::time_point stage_start;
-    double checks_ms = 0.0;
-    double hooks_ms = 0.0;
-    double cost_noise_ms = 0.0;
-    double place_ms = 0.0;
-    double move_event_ms = 0.0;
-    double misc_ms = 0.0;
-    double on_move_ms = 0.0;
-
-    WalkStepProfiler() {
-        if( slow_ms > 0.0 ) {
-            started = std::chrono::steady_clock::now();
-            stage_start = started;
-        }
-    }
-    void mark( double &slot ) {
-        if( slow_ms > 0.0 ) {
-            const auto now = std::chrono::steady_clock::now();
-            slot += std::chrono::duration<double, std::milli>( now - stage_start ).count();
-            stage_start = now;
-        }
-    }
-    ~WalkStepProfiler() {
-        if( slow_ms <= 0.0 ) {
-            return;
-        }
-        const double total_ms = std::chrono::duration<double, std::milli>(
-                                    std::chrono::steady_clock::now() - started ).count();
-        if( total_ms < slow_ms ) {
-            return;
-        }
-        if( checks_ms == 0.0 && hooks_ms == 0.0 && cost_noise_ms == 0.0 &&
-            place_ms == 0.0 && move_event_ms == 0.0 && on_move_ms == 0.0 ) {
-            checks_ms = total_ms;
-        }
-        DebugLog( D_WARNING, D_MAIN )
-                << "slow walk_detail: total_ms=" << total_ms
-                << " checks_ms=" << checks_ms
-                << " hooks_ms=" << hooks_ms
-                << " cost_noise_ms=" << cost_noise_ms
-                << " place_ms=" << place_ms
-                << " move_event_ms=" << move_event_ms
-                << " misc_ms=" << misc_ms
-                << " on_move_ms=" << on_move_ms;
-    }
-};
 
 const efftype_id effect_cramped_space( "cramped_space" );
 const efftype_id effect_took_xanax( "took_xanax" );
@@ -315,7 +256,7 @@ bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_
         return true;
     }
     const std::string policy = options_manager::get_option<std::string>( who.world()->options(),
-        "DANGEROUS_TERRAIN_WARNING_PROMPT" );
+                               "DANGEROUS_TERRAIN_WARNING_PROMPT" );
     if( policy == "ALWAYS" &&
         !ccb::internal::game_split::prompt_dangerous_tile( who, dest_loc, &harmful_stuff ) ) {
         out_handled_without_move = true;
@@ -349,82 +290,7 @@ bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_
     return true;
 }
 
-void report_slow_walk( Character &who, map &here, const tripoint_bub_ms &pos,
-                       const tripoint_bub_ms &dest_loc, const int mcost_from )
-{
-    const optional_vpart_position vp_here = here.veh_at( pos );
-    const optional_vpart_position vp_there = here.veh_at( dest_loc );
-    const int mcost_to = here.move_cost( dest_loc );
-    const bool fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos ) ||
-                        here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, dest_loc );
-    const bool slowed = ( ( !who.has_proficiency( proficiency_prof_parkour ) && ( mcost_to > 2 ||
-        mcost_from > 2 ) ) ||
-                          mcost_to > 4 || mcost_from > 4 ) ||
-                        ( !who.has_trait( trait_M_IMMUNE ) && fungus );
-    if( !slowed || who.is_mounted() ) {
-        return;
-    }
-    const bool dest_slower = mcost_to >= mcost_from;
-    const optional_vpart_position &vp = dest_slower ? vp_there : vp_here;
-    const tripoint_bub_ms &tile = dest_slower ? dest_loc : pos;
-    const char *msg = dest_slower ? _( "Moving onto this %s is slow!" )
-                      : _( "Moving off of this %s is slow!" );
-    if( auto displayed_part = vp.part_displayed() ) {
-        who.add_msg_if_player( m_warning, msg, displayed_part->part().name() );
-        if( who.world() != nullptr && who.world()->primary_avatar() == &who ) {
-            sfx::do_obstacle( who.world(), displayed_part->part().info().id.str() );
-        }
-    } else {
-        who.add_msg_if_player( m_warning, msg, here.name( tile ) );
-        if( who.world() != nullptr && who.world()->primary_avatar() == &who ) {
-            sfx::do_obstacle( who.world(), here.has_furn( tile ) ? here.furn( tile ).id().str()
-                              : here.ter( tile ).id().str() );
-        }
-    }
-}
 
-void draw_sprint_trail( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &pos,
-                        const tripoint_bub_ms &oldpos )
-{
-    if( !options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
-                                            "ANIMATIONS" ) ) {
-        return;
-    }
-    const char *anim_id = nullptr;
-    const char *glyph = nullptr;
-    if( pos.y() < oldpos.y() ) {
-        if( pos.x() < oldpos.x() ) {
-            anim_id = "run_nw";
-            glyph = "\\";
-        } else if( pos.x() == oldpos.x() ) {
-            anim_id = "run_n";
-            glyph = "|";
-        } else {
-            anim_id = "run_ne";
-            glyph = "/";
-        }
-    } else if( pos.y() == oldpos.y() ) {
-        if( pos.x() < oldpos.x() ) {
-            anim_id = "run_w";
-            glyph = "-";
-        } else {
-            anim_id = "run_e";
-            glyph = "-";
-        }
-    } else {
-        if( pos.x() < oldpos.x() ) {
-            anim_id = "run_sw";
-            glyph = "/";
-        } else if( pos.x() == oldpos.x() ) {
-            anim_id = "run_s";
-            glyph = "|";
-        } else {
-            anim_id = "run_se";
-            glyph = "\\";
-        }
-    }
-    ccb::internal::game_split::draw_sprint_trail_anim( oldpos, anim_id, glyph );
-}
 
 bool compute_walk_slope_climb_cost( Character &who, const map &here, const tripoint_bub_ms &pos,
                                     const tripoint_bub_ms &dest_loc, const bool via_ramp,
@@ -473,7 +339,7 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
         }
         const double crit_speed = ccb::domains::character::mount_speed( who );
         const double base_moves = ccb::domains::character::run_cost( who,  mcost, diag,
-            dest_loc ) * 100.0 / crit_speed;
+                                  dest_loc ) * 100.0 / crit_speed;
         const double encumb_moves = who.get_weight() / 4800.0_gram;
         who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
         crit->use_mech_power( who.current_movement_mode()->mech_power_use() );
@@ -522,6 +388,10 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
     prof.mark( prof.place_ms );
     const point_rel_ms ms_shift = coords::project_to<coords::ms>( submap_shift );
     oldpos = oldpos - ms_shift.raw();
+    if( !lifetime ) {
+        return;
+    }
+    ccb::domains::grappling::finish_drag( who, here, old_abs_pos );
     if( !lifetime ) {
         return;
     }
@@ -689,8 +559,8 @@ bool resolve_walk_cost_and_grab( Character &who, map &here, const tripoint_bub_m
         modifier = -here.furn( dest_loc ).obj().movecost;
     }
     const int mcost = ccb::domains::maps::combined_movecost( here, pos, dest_loc,
-        grab_st.grabbed ? grabbed_vehicle : nullptr, modifier, via_ramp, false,
-        !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
+                      grab_st.grabbed ? grabbed_vehicle : nullptr, modifier, via_ramp, false,
+                      !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
     if( !furniture_move &&
         ccb::internal::game_split::dispatch_grabbed_move( who, dest_loc - pos, via_ramp, false,
                 choices ) ) {
@@ -850,6 +720,9 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         return resolved_result;
     }
     prof.mark( prof.cost_noise_ms );
+    if( !ccb::domains::grappling::prepare_drag( who, here, dest_loc ) ) {
+        return false;
+    }
     commit_walk_position( who, here, pos, dest_loc, dest_loc_abs, furniture_move, grab_st, lifetime,
                           log, prof );
     return true;

@@ -73,7 +73,8 @@ std::string display::get_temp( const Character &u )
     return temp;
 }
 
-std::string display::time_approx( const ccb::sim::WorldRuntime *const world, const time_point &turn )
+std::string display::time_approx( const ccb::sim::WorldRuntime *const world,
+                                  const time_point &turn )
 {
     const int iHour = hour_of_day<int>( turn );
     if( iHour >= 23 || iHour == 0 ) {
@@ -499,7 +500,8 @@ std::pair<std::string, nc_color> display::safe_mode_text_color( const ccb::sim::
 
 std::pair<std::string, nc_color> display::weariness_text_color( const Character &u )
 {
-    std::pair<translation, nc_color> trans_color = display::weariness_text_color( ccb::domains::character::weariness_level( u ) );
+    std::pair<translation, nc_color> trans_color = display::weariness_text_color(
+                ccb::domains::character::weariness_level( u ) );
     return std::make_pair( trans_color.first.translated(), trans_color.second );
 }
 
@@ -534,13 +536,14 @@ std::pair<std::string, nc_color> display::weary_malus_text_color( const Characte
 
 std::string display::activity_level_str( float level )
 {
-    static const std::array<translation, 6> activity_descriptions { {
+    static const std::array<translation, 7> activity_descriptions { {
             to_translation( "activity description", "None" ),
             to_translation( "activity description", "Light" ),
             to_translation( "activity description", "Moderate" ),
             to_translation( "activity description", "Brisk" ),
             to_translation( "activity description", "Active" ),
             to_translation( "activity description", "Extreme" ),
+            to_translation( "activity description", "Explosive" ),
         } };
     // Activity levels are 1, 2, 4, 6, 8, 10
     // So we can easily cut them in half and round down for an index
@@ -552,7 +555,8 @@ std::string display::activity_level_str( float level )
 std::string display::activity_malus_str( const Character &u )
 {
     const float act_level = ccb::domains::character::instantaneous_activity_level( u );
-    const float exertion_mult = ccb::domains::character::exertion_adjusted_move_multiplier( u,  act_level ) ;
+    const float exertion_mult = ccb::domains::character::exertion_adjusted_move_multiplier( u,
+                                act_level ) ;
     const int malus_value = ( 1 / exertion_mult ) * 100 - 100;
     return string_format( "+%3d%%", malus_value );
 }

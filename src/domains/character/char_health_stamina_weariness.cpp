@@ -98,8 +98,8 @@ int ccb::domains::character::weary_threshold( const Character &char_self )
 {
     const int bmr = ccb::domains::character::base_bmr( char_self );
     int threshold = bmr * options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : nullptr,
-        "WEARY_BMR_MULT" );
+                    char_self.world()->options() : nullptr,
+                    "WEARY_BMR_MULT" );
     // reduce by 1% per 14 points of sleepiness after 150 points
     threshold *= 1.0f - ( ( std::max( char_self.metabolism().sleepiness, -20 ) - 150 ) / 1400.0f );
     // Each 2 points of morale increase or decrease by 1%
@@ -109,14 +109,15 @@ int ccb::domains::character::weary_threshold( const Character &char_self )
     return std::max( threshold, bmr / 10 );
 }
 
-std::pair<int, int> ccb::domains::character::weariness_transition_progress( const Character &char_self )
+std::pair<int, int> ccb::domains::character::weariness_transition_progress(
+    const Character &char_self )
 {
     // Mostly a duplicate of the below function. No real way to clean this up
     int amount = ccb::domains::character::weariness( char_self );
     int threshold = ccb::domains::character::weary_threshold( char_self );
     amount -= threshold * options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : nullptr,
-        "WEARY_INITIAL_STEP" );
+              char_self.world()->options() : nullptr,
+              "WEARY_INITIAL_STEP" );
     // failsafe if threshold is zero; see #72242
     if( threshold == 0 ) {
         return { std::abs( amount ), threshold };
@@ -125,8 +126,8 @@ std::pair<int, int> ccb::domains::character::weariness_transition_progress( cons
             amount -= threshold;
             if( threshold > 20 ) {
                 threshold *= options_manager::get_option<float>( char_self.world() != nullptr ?
-                    char_self.world()->options() : nullptr,
-                    "WEARY_THRESH_SCALING" );
+                             char_self.world()->options() : nullptr,
+                             "WEARY_THRESH_SCALING" );
             }
         }
     }
@@ -142,8 +143,8 @@ int ccb::domains::character::weariness_level( const Character &char_self )
     int threshold = ccb::domains::character::weary_threshold( char_self );
     int level = 0;
     amount -= threshold * options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : nullptr,
-        "WEARY_INITIAL_STEP" );
+              char_self.world()->options() : nullptr,
+              "WEARY_INITIAL_STEP" );
     // failsafe if threshold is zero; see #72242
     if( threshold == 0 ) {
         return level;
@@ -152,8 +153,8 @@ int ccb::domains::character::weariness_level( const Character &char_self )
             amount -= threshold;
             if( threshold > 20 ) {
                 threshold *= options_manager::get_option<float>( char_self.world() != nullptr ?
-                    char_self.world()->options() : nullptr,
-                    "WEARY_THRESH_SCALING" );
+                             char_self.world()->options() : nullptr,
+                             "WEARY_THRESH_SCALING" );
             }
             ++level;
         }
@@ -168,8 +169,8 @@ int ccb::domains::character::weariness_transition_level( const Character &char_s
     int amount = ccb::domains::character::weariness( char_self );
     int threshold = ccb::domains::character::weary_threshold( char_self );
     amount -= threshold * options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : nullptr,
-        "WEARY_INITIAL_STEP" );
+              char_self.world()->options() : nullptr,
+              "WEARY_INITIAL_STEP" );
     // failsafe if threshold is zero; see #72242
     if( threshold == 0 ) {
         return std::abs( amount );
@@ -178,8 +179,8 @@ int ccb::domains::character::weariness_transition_level( const Character &char_s
             amount -= threshold;
             if( threshold > 20 ) {
                 threshold *= options_manager::get_option<float>( char_self.world() != nullptr ?
-                    char_self.world()->options() : nullptr,
-                    "WEARY_THRESH_SCALING" );
+                             char_self.world()->options() : nullptr,
+                             "WEARY_THRESH_SCALING" );
             }
         }
     }
@@ -191,16 +192,17 @@ float ccb::domains::character::maximum_exertion_level( const Character &char_sel
 {
     switch( ccb::domains::character::weariness_level( char_self ) ) {
         case 0:
-            return EXTRA_EXERCISE;
+            return EXPLOSIVE_EXERCISE;
         case 1:
-            return ACTIVE_EXERCISE;
+            return EXTRA_EXERCISE;
         case 2:
-            return BRISK_EXERCISE;
+            return ACTIVE_EXERCISE;
         case 3:
-            return MODERATE_EXERCISE;
+            return BRISK_EXERCISE;
         case 4:
-            return LIGHT_EXERCISE;
+            return MODERATE_EXERCISE;
         case 5:
+            return LIGHT_EXERCISE;
         default:
             return NO_EXERCISE;
     }
@@ -277,7 +279,8 @@ void Character::mod_stamina( int mod )
         set_value( "got_to_half_stam", "true" );
     }
 
-    if( metabolism_.stamina > quarter_thresh && metabolism_.stamina + mod < quarter_thresh && quarter_stam_counter < 5 ) {
+    if( metabolism_.stamina > quarter_thresh && metabolism_.stamina + mod < quarter_thresh &&
+        quarter_stam_counter < 5 ) {
         quarter_stam_counter++;
         set_value( "quarter_stam_counter", quarter_stam_counter );
         mod_daily_health( 1, 5 );
@@ -300,7 +303,7 @@ void ccb::domains::character::burn_move_stamina( Character &char_self,  int move
     int overburden_percentage = 0;
     //add half the difference between current stored kcal weight and healthy stored kcal weight to weight of carried gear
     units::mass fat_penalty = units::from_kilogram( 0.5f * std::max( 0.0f,
-        ( char_self.get_healthy_kcal() - char_self.get_stored_kcal() ) / KCAL_PER_KG ) );
+                              ( char_self.get_healthy_kcal() - char_self.get_stored_kcal() ) / KCAL_PER_KG ) );
     units::mass current_weight = char_self.weight_carried() + fat_penalty;
     // Make it at least 1 gram to avoid divide-by-zero warning
     units::mass max_weight = std::max( char_self.weight_capacity(), 1_gram );
@@ -309,8 +312,8 @@ void ccb::domains::character::burn_move_stamina( Character &char_self,  int move
     }
 
     int burn_ratio = options_manager::get_option<int>( char_self.world() != nullptr ?
-        char_self.world()->options() : nullptr,
-        "PLAYER_BASE_STAMINA_BURN_RATE" );
+                     char_self.world()->options() : nullptr,
+                     "PLAYER_BASE_STAMINA_BURN_RATE" );
     for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( char_self ) ) {
         if( ccb::domains::character::has_active_bionic( char_self,  bid ) ) {
             burn_ratio = burn_ratio * 2 - 3;
@@ -325,22 +328,26 @@ void ccb::domains::character::burn_move_stamina( Character &char_self,  int move
         ( !char_self.has_flag( json_flag_WALK_UNDERWATER ) ||
           here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, char_self.pos_bub( here ) ) ) &&
         !here.has_flag_furn( "BRIDGE", char_self.pos_bub( here ) ) &&
-        !( char_self.body_state().in_vehicle && here.veh_at( char_self.pos_bub( here ) )->vehicle().can_float( here ) ) ) {
+        !( char_self.body_state().in_vehicle &&
+           here.veh_at( char_self.pos_bub( here ) )->vehicle().can_float( here ) ) ) {
         burn_ratio += 100 / std::pow( 1.1, char_self.get_skill_level( skill_swimming ) );
     }
 
     burn_ratio *= char_self.body_state().move_mode->stamina_mult();
-    ccb::domains::character::burn_energy_legs( char_self,  -( ( moves * burn_ratio ) / 100.0 ) * ccb::domains::character::get_modifier( char_self, 
-                          character_modifier_stamina_move_cost_mod ) * ccb::domains::character::get_modifier( char_self, 
-                          character_modifier_move_mode_move_cost_mod ) );
+    ccb::domains::character::burn_energy_legs( char_self,
+            -( ( moves * burn_ratio ) / 100.0 ) * ccb::domains::character::get_modifier( char_self,
+                    character_modifier_stamina_move_cost_mod ) * ccb::domains::character::get_modifier( char_self,
+                            character_modifier_move_mode_move_cost_mod ) );
     add_msg_debug( debugmode::DF_CHARACTER, "Stamina burn: %d", -( ( moves * burn_ratio ) / 100 ) );
     // Chance to suffer pain if overburden and stamina runs out or has trait BADBACK
     // Starts at 1 in 25, goes down by 5 for every 50% more carried
-    if( ( current_weight > max_weight ) && ( char_self.has_trait( trait_BADBACK ) || char_self.get_stamina() == 0 ) &&
+    if( ( current_weight > max_weight ) && ( char_self.has_trait( trait_BADBACK ) ||
+            char_self.get_stamina() == 0 ) &&
         ccb::sim::random::chance( char_self.world(),  35 - 5 * current_weight / ( max_weight / 2 ) ) ) {
         char_self.add_msg_if_player( m_bad, _( "Your body strains under the weight!" ) );
         // 1 more pain for every 800 grams more (5 per extra STR needed)
-        if( ( ( current_weight - max_weight ) / 800_gram > char_self.get_pain() && char_self.get_pain() < 100 ) ) {
+        if( ( ( current_weight - max_weight ) / 800_gram > char_self.get_pain() &&
+              char_self.get_pain() < 100 ) ) {
             char_self.mod_pain( 1 );
         }
     }
@@ -350,15 +357,17 @@ void ccb::domains::character::update_stamina( Character &char_self,  int turns )
 {
     static const std::string player_base_stamina_regen_rate( "PLAYER_BASE_STAMINA_REGEN_RATE" );
     const float base_regen_rate = options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : nullptr,
-        player_base_stamina_regen_rate );
+                                  char_self.world()->options() : nullptr,
+                                  player_base_stamina_regen_rate );
     // Your stamina regen rate works as a function of how fit you are compared to your body size.
     // This allows it to scale more quickly than your stamina, so that at higher fitness levels you
     // recover stamina faster.
-    const float effective_regen_rate = base_regen_rate * ccb::domains::character::get_cardiofit( char_self ) / ccb::domains::character::get_cardio_acc_base( char_self );
+    const float effective_regen_rate = base_regen_rate * ccb::domains::character::get_cardiofit(
+                                           char_self ) / ccb::domains::character::get_cardio_acc_base( char_self );
     const int current_stim = char_self.get_stim();
     // Values above or below normal will increase or decrease stamina regen
-    const float mod_regen = char_self.enchantment_cache->modify_value( enchant_vals::mod::STAMINA_REGEN_MOD, 0 );
+    const float mod_regen = char_self.enchantment_cache->modify_value(
+                                enchant_vals::mod::STAMINA_REGEN_MOD, 0 );
     // Mutated stamina works even when winded
     const float base_multiplier = mod_regen + ( char_self.has_effect( effect_winded ) ? 0.1f : 1.0f );
     // Ensure multiplier is at least 0.1
@@ -369,7 +378,8 @@ void ccb::domains::character::update_stamina( Character &char_self,  int turns )
     float stamina_recovery = 0.0f;
     // But mouth encumbrance interferes, even with mutated stamina.
     stamina_recovery += stamina_multiplier * std::max( 1.0f,
-        effective_regen_rate * ccb::domains::character::get_modifier( char_self,  character_modifier_stamina_recovery_breathing_mod ) );
+                        effective_regen_rate * ccb::domains::character::get_modifier( char_self,
+                                character_modifier_stamina_recovery_breathing_mod ) );
     // only apply stim-related and mutant stamina boosts if you don't have bionic lungs
     if( !char_self.has_bionic( bio_synlungs ) ) {
         const ccb::sim::WorldRuntime *const wr = char_self.world();
@@ -379,7 +389,7 @@ void ccb::domains::character::update_stamina( Character &char_self,  int turns )
             stamina_recovery *= std::min( 1.0, north_america::pressure_ratio_at_height( height ) );
         }
         stamina_recovery = char_self.enchantment_cache->modify_value( enchant_vals::mod::REGEN_STAMINA,
-            stamina_recovery );
+                           stamina_recovery );
         // TODO: recovering stamina causes hunger/thirst/sleepiness.
         // TODO: Tiredness slowing recovery
 
@@ -397,7 +407,8 @@ void ccb::domains::character::update_stamina( Character &char_self,  int turns )
         }
     }
     const int max_stam = char_self.get_stamina_max();
-    if( char_self.get_power_level() >= 3_kJ && ccb::domains::character::has_active_bionic( char_self,  bio_gills ) ) {
+    if( char_self.get_power_level() >= 3_kJ &&
+        ccb::domains::character::has_active_bionic( char_self,  bio_gills ) ) {
         int bonus = std::min<int>( units::to_kilojoule( char_self.get_power_level() ) / 3,
                                    max_stam - char_self.get_stamina() - stamina_recovery * turns );
         // so the effective recovery is up to 5x default
@@ -406,7 +417,8 @@ void ccb::domains::character::update_stamina( Character &char_self,  int turns )
             stamina_recovery += bonus;
             bonus /= 10;
             bonus = std::max( bonus, 1 );
-            ccb::domains::character::mod_power_level( char_self,  units::from_kilojoule( static_cast<std::int64_t>( -bonus ) ) );
+            ccb::domains::character::mod_power_level( char_self,
+                    units::from_kilojoule( static_cast<std::int64_t>( -bonus ) ) );
         }
     }
 
@@ -429,7 +441,8 @@ int ccb::domains::character::get_cardiofit( const Character &char_self )
     const int cardio_base = ccb::domains::character::get_cardio_acc( char_self );
 
     // Ench mod contains the base 1.0f for all modifiers
-    const float ench_mod = char_self.enchantment_cache->modify_value( enchant_vals::mod::CARDIO_MULTIPLIER, 1 );
+    const float ench_mod = char_self.enchantment_cache->modify_value(
+                               enchant_vals::mod::CARDIO_MULTIPLIER, 1 );
     // 1 point of athletics skill = 1% more cardio, up to 10% cardio
     const float athletics_mod = char_self.get_skill_level( skill_swimming ) / 100.0f;
     // At some point we might have proficiencies that affect this.
@@ -474,7 +487,8 @@ void ccb::domains::character::set_cardio_acc( Character &char_self,  int ncardio
 
 void ccb::domains::character::reset_cardio_acc( Character &char_self )
 {
-    ccb::domains::character::set_cardio_acc( char_self,  ccb::domains::character::get_cardio_acc_base( char_self ) );
+    ccb::domains::character::set_cardio_acc( char_self,
+            ccb::domains::character::get_cardio_acc_base( char_self ) );
 }
 
 int ccb::domains::character::get_cardio_acc_base( const Character &char_self )
@@ -491,7 +505,8 @@ int ccb::domains::character::heartrate_bpm( const Character &char_self )
         return 0;
     }
 
-    int average_heartbeat = char_self.body_state().avg_nat_bpm * ccb::domains::character::get_heartrate_index( char_self );
+    int average_heartbeat = char_self.body_state().avg_nat_bpm *
+                            ccb::domains::character::get_heartrate_index( char_self );
 
     // minor moment-to-moment variation
     average_heartbeat += ccb::sim::random::range( char_self.world(),  -5, 5 );
@@ -534,7 +549,7 @@ int ccb::domains::character::get_lift_assist( const Character &char_self )
 {
     int result = 0;
     for( const Character *guy : ccb::domains::character::get_crafting_helpers( char_self ) ) {
-        result += ccb::domains::character::get_lift_str( *(guy) );
+        result += ccb::domains::character::get_lift_str( *( guy ) );
     }
     return result;
 }

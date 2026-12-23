@@ -62,10 +62,6 @@ void resolve_character_fall_landing( map &map_self, Character &you,
                                      tripoint_bub_ms &where, const tripoint_abs_ms &landing,
                                      int height )
 {
-    if( you.get_size() == creature_size::tiny ) {
-        height = std::max( 0, height - 1 );
-    }
-
     if( you.has_flag( json_flag_ONE_STORY_FALL ) ) {
         height = std::max( 0, height - 1 );
     }
@@ -201,17 +197,22 @@ bool complete_character_fall( map &map_self, Character &you,
     }
     tripoint_bub_ms where = where_in;
     const tripoint_abs_ms landing = map_self.get_abs( where );
-    if( you.has_flag( json_flag_WALL_CLING ) && ccb::domains::maps::is_wall_adjacent( map_self, p ) ) {
-        you.add_msg_player_or_npc( _( "You attach yourself to the nearby wall." ),
-                                   _( "<npcname> clings to the wall." ) );
-        return false;
+    if( you.has_flag( json_flag_WALL_CLING ) ) {
+        for( const auto &wall : map_self.points_in_radius( p, 1, 0 ) ) {
+            if( wall != p && map_self.impassable( wall ) &&
+                !map_self.has_flag( "UNCLINGABLE", wall ) ) {
+                you.add_msg_player_or_npc( _( "You cling to the nearby wall." ),
+                                           _( "<npcname> clings to the wall." ) );
+                return false;
+            }
+        }
     }
 
     ccb::sim::WorldRuntime *const rt = you.world() != nullptr ? you.world() : map_self.world();
     if( rt != nullptr && rt->controls() != nullptr ?
         rt->controls()->controlled( you ) : you.has_native_player_control() ) {
         you.add_msg_if_player( m_bad, n_gettext( "You fall down %d story!", "You fall down %d stories!",
-                height ),
+                               height ),
                                height );
         // Remote players use the same vertical costs and move hooks as the host.
         if( rt != nullptr ) {
@@ -291,9 +292,6 @@ bool ccb::domains::maps::try_fall( map &map_self, const tripoint_bub_ms &p, Crea
     Character *you = dynamic_cast<Character *>( c );
     if( you == nullptr ) {
         c->setpos( map_self, where );
-        if( c->get_size() == creature_size::tiny ) {
-            height = std::max( 0, height - 1 );
-        }
         if( c->has_effect( effect_weakened_gravity ) ) {
             height = std::max( 0, height - 1 );
         }

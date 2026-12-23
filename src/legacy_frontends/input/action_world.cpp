@@ -1,3 +1,4 @@
+#include "domains/movement/grappling.h"
 #define MP_ENABLED
 
 
@@ -139,7 +140,7 @@ void action_pldrive( const tripoint_rel_ms &p )
     if( g->check_safe_mode_allowed() ) {
         ccb::protocol::WorldCommand cmd;
         cmd.actor = ccb::protocol::ActorRef::from_character(
-            get_avatar().getID().get_value() );
+                        get_avatar().getID().get_value() );
         cmd.authority = ccb::protocol::command_authority::player;
         cmd.payload = ccb::protocol::DriveVehicleCmd{ "pldrive", p.x(), p.y(), p.z() };
         ccb::legacy_frontends::menus::dispatch_interactive_command(
@@ -249,7 +250,7 @@ void action_grab( const std::optional<tripoint_bub_ms> &p )
 {
     avatar &who = get_avatar();
     std::optional<tripoint_bub_ms> target = p;
-    if( who.get_grab_type() != object_type::NONE ) {
+    if( who.get_grab_type() != object_type::NONE || ccb::domains::grappling::holding( who ) ) {
         target = who.pos_bub();
     } else if( !target ) {
         if( const std::optional<ccb::protocol::world_coord> wc =
@@ -261,15 +262,15 @@ void action_grab( const std::optional<tripoint_bub_ms> &p )
         return;
     }
     const auto choice = ccb::legacy_frontends::menus::run_with_interactive_choices(
-        g->runtime(), [&]() {
-            return query_grab( who, get_map(), *target );
-        } );
+    g->runtime(), [&]() {
+        return query_grab( who, get_map(), *target );
+    } );
     if( !choice ) {
         return;
     }
 #ifdef MP_ENABLED
     if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-        return cata_mp::client_grab( *choice );
+    return cata_mp::client_grab( *choice );
     } ) ) {
         return;
     }
@@ -284,7 +285,7 @@ void action_haul()
     bool hauling = player_character.is_hauling();
     bool autohaul = ccb::domains::character::is_autohauling( player_character );
     std::vector<item_location> &haul_list = player_character.inventory_state().haul_list;
-    std::vector<item_location> haulable_items = ccb::domains::maps::get_haulable_items( get_map(), 
+    std::vector<item_location> haulable_items = ccb::domains::maps::get_haulable_items( get_map(),
             player_character.pos_bub() );
     int haul_qty = haul_list.size();
     std::string &haul_filter = player_character.inventory_state().hauling_filter;
@@ -430,17 +431,17 @@ void action_smash( const std::optional<tripoint_bub_ms> &p )
 
     map &here = get_map();
     if( !melee::has_revivable_corpse( here, smashp ) &&
-        !ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-            return g->warn_player_maybe_anger_local_faction( true );
-        } ) ) {
+    !ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+    return g->warn_player_maybe_anger_local_faction( true );
+    } ) ) {
         return;
     }
 
     avatar &player_character = get_avatar();
     Character::smash_result res = ccb::legacy_frontends::menus::run_with_interactive_choices(
-        g->runtime(), [&]() {
-            return ccb::domains::character::smash( player_character, here, smashp );
-        } );
+    g->runtime(), [&]() {
+        return ccb::domains::character::smash( player_character, here, smashp );
+    } );
     if( res.did_smash && !res.success && res.can_smash ) {
         if( ccb::sim::prompts::confirm_combat_yn(
                 "handle_action", _( "Keep smashing until destroyed?" ) ) ) {

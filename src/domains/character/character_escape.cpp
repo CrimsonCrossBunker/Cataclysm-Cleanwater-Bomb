@@ -1,3 +1,4 @@
+#include "domains/movement/grappling.h"
 #include <algorithm>
 #include <memory>
 #include <vector>
@@ -63,10 +64,12 @@ static const skill_id skill_unarmed( "unarmed" );
 static const trait_id trait_SLIMY( "SLIMY" );
 static const trait_id trait_VISCOUS( "VISCOUS" );
 
-bool ccb::domains::character::can_escape_trap( const Character &char_self,  int difficulty, bool manip = false )
+bool ccb::domains::character::can_escape_trap( const Character &char_self,  int difficulty,
+        bool manip = false )
 {
     int chance = ccb::domains::character::get_arm_str( char_self );
-    chance *= manip ? char_self.get_limb_score( limb_score_manip ) : char_self.get_limb_score( limb_score_grip );
+    chance *= manip ? char_self.get_limb_score( limb_score_manip ) : char_self.get_limb_score(
+                  limb_score_grip );
     return ccb::sim::random::ratio( char_self.world(),  chance, difficulty );
 }
 
@@ -76,7 +79,8 @@ void ccb::domains::character::try_remove_downed( Character &char_self )
     /** @EFFECT_DEX increases chance to stand up when knocked down */
     /** @EFFECT_ARM_STR increases chance to stand up when knocked down, slightly */
     // Downed reduces balance score to 10% unless resisted, multiply to compensate
-    int chance = ( char_self.get_dex() + ccb::domains::character::get_arm_str( char_self ) / 2.0 ) * char_self.get_limb_score( limb_score_balance ) * 10.0;
+    int chance = ( char_self.get_dex() + ccb::domains::character::get_arm_str(
+                       char_self ) / 2.0 ) * char_self.get_limb_score( limb_score_balance ) * 10.0;
     // Always 2,5% chance to stand up
     chance += char_self.has_flag( json_flag_DOWNED_RECOVERY ) ? 20 : 1;
     if( !char_self.has_flag( json_flag_CANNOT_MOVE ) ) {
@@ -84,9 +88,10 @@ void ccb::domains::character::try_remove_downed( Character &char_self )
             char_self.add_msg_if_player( _( "You struggle to stand." ) );
         } else {
             char_self.add_msg_player_or_npc( m_good,
-                                   char_self.has_flag( json_flag_DOWNED_RECOVERY ) ? _( "You deftly roll to your feet." ) : _( "You stand up." ),
-                                   char_self.has_flag( json_flag_DOWNED_RECOVERY ) ? _( "<npcname> deftly rolls to their feet." ) :
-                                   _( "<npcname> stands up." ) );
+                                             char_self.has_flag( json_flag_DOWNED_RECOVERY ) ? _( "You deftly roll to your feet." ) :
+                                             _( "You stand up." ),
+                                             char_self.has_flag( json_flag_DOWNED_RECOVERY ) ? _( "<npcname> deftly rolls to their feet." ) :
+                                             _( "<npcname> stands up." ) );
             char_self.remove_effect( effect_downed );
         }
     }
@@ -116,7 +121,7 @@ void ccb::domains::character::try_remove_bear_trap( Character &char_self )
                                           mon->get_name() );
             } else {
                 char_self.add_msg_if_player( m_bad,
-                                   _( "Your %s tries to free itself from the bear trap, but can't get loose!" ), mon->get_name() );
+                                             _( "Your %s tries to free itself from the bear trap, but can't get loose!" ), mon->get_name() );
             }
         }
     } else {
@@ -127,10 +132,10 @@ void ccb::domains::character::try_remove_bear_trap( Character &char_self )
                     char_self.remove_effect( effect_beartrap, bp );
                     here.spawn_item( char_self.pos_bub(), itype_beartrap );
                     char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the bear trap!" ),
-                                           _( "<npcname> frees themselves from the bear trap!" ) );
+                                                     _( "<npcname> frees themselves from the bear trap!" ) );
                 } else {
                     char_self.add_msg_if_player( m_bad,
-                                       _( "You try to free yourself from the bear trap, but can't get loose!" ) );
+                                                 _( "You try to free yourself from the bear trap, but can't get loose!" ) );
                 }
             }
         }
@@ -152,10 +157,10 @@ void ccb::domains::character::try_remove_lightsnare( Character &char_self )
         if( ccb::domains::character::can_escape_trap( char_self,  12 ) ) {
             char_self.remove_effect( effect_lightsnare );
             char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the light snare!" ),
-                                   _( "<npcname> frees themselves from the light snare!" ) );
+                                             _( "<npcname> frees themselves from the light snare!" ) );
         } else {
             char_self.add_msg_if_player( m_bad,
-                               _( "You try to free yourself from the light snare, but can't get loose!" ) );
+                                         _( "You try to free yourself from the light snare, but can't get loose!" ) );
         }
     }
 }
@@ -199,9 +204,10 @@ void ccb::domains::character::try_remove_crushed( Character &char_self )
     if( ccb::domains::character::can_escape_trap( char_self,  100 ) ) {
         char_self.remove_effect( effect_crushed );
         char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the rubble!" ),
-                               _( "<npcname> frees themselves from the rubble!" ) );
+                                         _( "<npcname> frees themselves from the rubble!" ) );
     } else {
-        char_self.add_msg_if_player( m_bad, _( "You try to free yourself from the rubble, but can't get loose!" ) );
+        char_self.add_msg_if_player( m_bad,
+                                     _( "You try to free yourself from the rubble, but can't get loose!" ) );
     }
 }
 
@@ -251,11 +257,24 @@ static bool try_tear_pocket_in_grab( Character &char_self, map &here, ccb::sim::
     if( sturdiness < chance ) {
         pd[index]->spill_contents( &here, ccb::domains::character::adjacent_tile( char_self ) );
         char_self.add_msg_player_or_npc( m_bad,
-                               _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
-                               _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
+                                         _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
+                                         _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
         return true;
     }
     return false;
+}
+
+static monster *find_limb_grabber( creature_tracker &creatures,
+                                   const tripoint_range<tripoint_bub_ms> &surrounding, const effect &eff )
+{
+    for( const tripoint_bub_ms &loc : surrounding ) {
+        monster *mon = creatures.creature_at<monster>( loc );
+        if( mon && mon->is_grabbing( eff.get_bp().id() ) ) {
+            add_msg_debug( debugmode::DF_MATTACK, "Grabber %s found", mon->name() );
+            return mon;
+        }
+    }
+    return nullptr;
 }
 
 bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attacking )
@@ -266,6 +285,9 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
     }
     if( !char_self.has_effect_with_flag( json_flag_GRAB ) ) {
         return true;
+    }
+    if( !ccb::domains::grappling::escape( char_self, attacking ) ) {
+        return false;
     }
     // Need to know who's around for targeted removal
     ccb::sim::WorldRuntime *const wr = char_self.world();
@@ -282,23 +304,19 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
         static_cast<float>( char_self.get_skill_level( skill_unarmed ) ) / 8
     } ) );
     int grab_break_factor = char_self.has_grab_break_tec() ? 10 : 0;
-    const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( char_self.pos_bub(), 1, 0 );
+    const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( char_self.pos_bub(), 1,
+            0 );
 
     // Iterate through all our grabs and attempt to break them one by one
     for( const effect &eff : char_self.get_effects_with_flag( json_flag_GRAB ) ) {
+        if( eff.get_id() == efftype_id( "grappled" ) ) {
+            continue;
+        }
         float escape_chance = 1.0f;
         float grabber_roll = static_cast<float>( eff.get_intensity() );
         // We need to figure out which monster is responsible for this grab early for good messaging
         // For now, one grabber per limb TODO: handle multiple grabbers and decrement intensity
-        monster *grabber = nullptr;
-        for( const tripoint_bub_ms loc : surrounding ) {
-            monster *mon = creatures.creature_at<monster>( loc );
-            if( mon && mon->is_grabbing( eff.get_bp().id() ) ) {
-                add_msg_debug( debugmode::DF_MATTACK, "Grabber %s found", mon->name() );
-                grabber = mon;
-                break;
-            }
-        }
+        monster *grabber = find_limb_grabber( creatures, surrounding, eff );
 
         // Something went wrong, remove grab to be sure and throw an error
         if( grabber == nullptr ) {
@@ -316,59 +334,62 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
 
         const bool torn_pocket = try_tear_pocket_in_grab( char_self, here, wr, eff );
 
-            // Limb factor we check directly
-            // Stats might get modified by certain grabby effects, check them to be safe
-            float stat_factor = std::max( char_self.get_str() / 2, char_self.get_dex() / 3 );
-            float limb_factor = ccb::domains::character::get_modifier( char_self,  character_modifier_grab_break_limb_mod );
-            escape_chance = ( skill_factor * limb_factor ) * 100 + stat_factor;
-            grabber_roll = std::max( grabber_roll, escape_chance ) + ccb::sim::random::range( char_self.world(),
-                           1, 10 );
-            escape_chance += grab_break_factor;
-            if( char_self.has_trait( trait_SLIMY ) || char_self.has_trait( trait_VISCOUS ) ) {
-                const float slime_factor = char_self.inventory_state().worn.clothing_wetness_mult( eff.get_bp() ) * 6;
-                // Slime offers a 6% bonus to escaping from a grab on a naked body part.
-                // Slime exudes from the skin and will only soak through clothes according to their combined breathability and coverage.
-                // Since the attacker is grabbing at the outermost layer, that 6% is multiplied by clothing_wetness_mult for that body part.
-                escape_chance += slime_factor;
-                add_msg_debug( debugmode::DF_MATTACK,
-                               "%s is slimy, escape chance increased by %f",
-                               eff.get_bp()->name, slime_factor );
-            }
+        // Limb factor we check directly
+        // Stats might get modified by certain grabby effects, check them to be safe
+        float stat_factor = std::max( char_self.get_str() / 2, char_self.get_dex() / 3 );
+        float limb_factor = ccb::domains::character::get_modifier( char_self,
+                            character_modifier_grab_break_limb_mod );
+        escape_chance = ( skill_factor * limb_factor ) * 100 + stat_factor;
+        grabber_roll = std::max( grabber_roll, escape_chance ) + ccb::sim::random::range( char_self.world(),
+                       1, 10 );
+        escape_chance += grab_break_factor;
+        if( char_self.has_trait( trait_SLIMY ) || char_self.has_trait( trait_VISCOUS ) ) {
+            const float slime_factor = char_self.inventory_state().worn.clothing_wetness_mult(
+                                           eff.get_bp() ) * 6;
+            // Slime offers a 6% bonus to escaping from a grab on a naked body part.
+            // Slime exudes from the skin and will only soak through clothes according to their combined breathability and coverage.
+            // Since the attacker is grabbing at the outermost layer, that 6% is multiplied by clothing_wetness_mult for that body part.
+            escape_chance += slime_factor;
             add_msg_debug( debugmode::DF_MATTACK,
-                           "Attempting to break grab on %s, grab strength roll %.1f, skill factor %.1f, limb factor %.1f, stat bonus %.1f, grab break bonus %d, escape chance %.1f, final chance %.1f %%",
-                           eff.get_bp()->name, grabber_roll, skill_factor, limb_factor, stat_factor, grab_break_factor,
-                           escape_chance,
-                           escape_chance * 100 / grabber_roll );
-            if( torn_pocket ) {
-                escape_chance *= 1.5f;
-                add_msg_debug( debugmode::DF_MATTACK,
-                               "Pocket torn off in the attempt, escape chance increased to %.1f",
-                               escape_chance * 100 / eff.get_intensity() );
-            }
-
-            // Every attempt burns some stamina - maybe some moves?
-            ccb::domains::character::burn_energy_arms( char_self,  -5 * eff.get_intensity() );
-            if( ccb::sim::random::ratio( char_self.world(),  escape_chance, grabber_roll ) ) {
-                grabber->remove_grab( eff.get_bp().id() );
-                add_msg_debug( debugmode::DF_MATTACK, "Removed grab effect %s from monster %s",
-                               eff.get_bp()->name, grabber->name() );
-
-                if( grab_break_factor > 0 ) {
-                    char_self.add_msg_if_player( m_info, char_self.progression().martial_arts_data->get_grab_break( char_self ).avatar_message.translated(),
-                                       grabber->disp_name() );
-                } else {
-                    char_self.add_msg_player_or_npc( m_good, _( "You break %s grab on your %s!" ),
-                                           _( "<npcname> breaks %s grab on their %s!" ), grabber->disp_name( true ),
-                                           eff.get_bp()->name );
-                }
-                // Remove only this one grab
-                char_self.remove_effect( eff.get_id(), eff.get_bp() );
-            } else {
-                char_self.add_msg_player_or_npc( m_bad, _( "You try to break %s grab on your %s, but fail!" ),
-                                       _( "<npcname> tries to break out of the grab, but fails!" ), grabber->disp_name( true ),
-                                       eff.get_bp()->name );
-            }
+                           "%s is slimy, escape chance increased by %f",
+                           eff.get_bp()->name, slime_factor );
         }
+        add_msg_debug( debugmode::DF_MATTACK,
+                       "Attempting to break grab on %s, grab strength roll %.1f, skill factor %.1f, limb factor %.1f, stat bonus %.1f, grab break bonus %d, escape chance %.1f, final chance %.1f %%",
+                       eff.get_bp()->name, grabber_roll, skill_factor, limb_factor, stat_factor, grab_break_factor,
+                       escape_chance,
+                       escape_chance * 100 / grabber_roll );
+        if( torn_pocket ) {
+            escape_chance *= 1.5f;
+            add_msg_debug( debugmode::DF_MATTACK,
+                           "Pocket torn off in the attempt, escape chance increased to %.1f",
+                           escape_chance * 100 / eff.get_intensity() );
+        }
+
+        // Every attempt burns some stamina - maybe some moves?
+        ccb::domains::character::burn_energy_arms( char_self,  -5 * eff.get_intensity() );
+        if( ccb::sim::random::ratio( char_self.world(),  escape_chance, grabber_roll ) ) {
+            grabber->remove_grab( eff.get_bp().id() );
+            add_msg_debug( debugmode::DF_MATTACK, "Removed grab effect %s from monster %s",
+                           eff.get_bp()->name, grabber->name() );
+
+            if( grab_break_factor > 0 ) {
+                char_self.add_msg_if_player( m_info,
+                                             char_self.progression().martial_arts_data->get_grab_break( char_self ).avatar_message.translated(),
+                                             grabber->disp_name() );
+            } else {
+                char_self.add_msg_player_or_npc( m_good, _( "You break %s grab on your %s!" ),
+                                                 _( "<npcname> breaks %s grab on their %s!" ), grabber->disp_name( true ),
+                                                 eff.get_bp()->name );
+            }
+            // Remove only this one grab
+            char_self.remove_effect( eff.get_id(), eff.get_bp() );
+        } else {
+            char_self.add_msg_player_or_npc( m_bad, _( "You try to break %s grab on your %s, but fail!" ),
+                                             _( "<npcname> tries to break out of the grab, but fails!" ), grabber->disp_name( true ),
+                                             eff.get_bp()->name );
+        }
+    }
 
     // We have attempted to break every grab but have failed to break at least one
     // Attacks only get the abbreviated grab check, grabs don't prevent attacking
@@ -383,15 +404,16 @@ void ccb::domains::character::try_remove_webs( Character &char_self )
     if( char_self.is_mounted() ) {
         auto *mon = char_self.body_state().mounted_creature.get();
         if( ccb::sim::random::ratio( char_self.world(),  mon->type->melee_dice * mon->type->melee_sides,
-                    6 * char_self.get_effect_int( effect_webbed ) ) ) {
+                                     6 * char_self.get_effect_int( effect_webbed ) ) ) {
             ccb::sim::messages::push( char_self.world(),  _( "The %s breaks free of the webs!" ),
                                       mon->get_name() );
             mon->remove_effect( effect_webbed );
             char_self.remove_effect( effect_webbed );
         }
-    } else if( ccb::domains::character::can_escape_trap( char_self,  6 * char_self.get_effect_int( effect_webbed ) ) ) {
+    } else if( ccb::domains::character::can_escape_trap( char_self,
+               6 * char_self.get_effect_int( effect_webbed ) ) ) {
         char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the webs!" ),
-                               _( "<npcname> frees themselves from the webs!" ) );
+                                         _( "<npcname> frees themselves from the webs!" ) );
         char_self.remove_effect( effect_webbed );
     } else {
         char_self.add_msg_if_player( _( "You try to free yourself from the webs, but can't get loose!" ) );
@@ -405,15 +427,16 @@ void ccb::domains::character::try_remove_impeding_effect( Character &char_self )
         if( char_self.is_mounted() ) {
             auto *mon = char_self.body_state().mounted_creature.get();
             if( ccb::sim::random::ratio( char_self.world(),  mon->type->melee_dice * mon->type->melee_sides,
-                        6 * char_self.get_effect_int( eff_id ) ) ) {
+                                         6 * char_self.get_effect_int( eff_id ) ) ) {
                 ccb::sim::messages::push( char_self.world(),  _( "The %s breaks free!" ), mon->get_name() );
                 mon->remove_effect( eff_id );
                 char_self.remove_effect( eff_id );
             }
             /** @EFFECT_STR increases chance to escape webs */
-        } else if( ccb::domains::character::can_escape_trap( char_self,  6 * char_self.get_effect_int( eff_id ) ) ) {
+        } else if( ccb::domains::character::can_escape_trap( char_self,
+                   6 * char_self.get_effect_int( eff_id ) ) ) {
             char_self.add_msg_player_or_npc( m_good, _( "You free yourself!" ),
-                                   _( "<npcname> frees themselves!" ) );
+                                             _( "<npcname> frees themselves!" ) );
             char_self.remove_effect( eff_id );
         } else {
             char_self.add_msg_if_player( _( "You try to free yourself, but can't!" ) );
@@ -504,7 +527,8 @@ void ccb::domains::character::wait_effects( Character &char_self,  bool attackin
         ccb::domains::character::try_remove_impeding_effect( char_self );
         return;
     }
-    if( char_self.has_flag( json_flag_GRAB ) && !attacking && !ccb::domains::character::try_remove_grab( char_self,  false ) ) {
+    if( char_self.has_flag( json_flag_GRAB ) && !attacking &&
+        !ccb::domains::character::try_remove_grab( char_self,  false ) ) {
         return;
     }
 }
