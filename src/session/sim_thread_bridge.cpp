@@ -1,11 +1,10 @@
 #include "session/sim_thread_bridge.h"
 
+#include <cstdio>
 #include <cstring>
 #include <exception>
 #include <type_traits>
 #include <utility>
-
-#include "domains/systems/debug.h"
 
 namespace ccb::session
 {
@@ -426,9 +425,9 @@ std::size_t SimThreadBridge::drain_async_ui_tasks()
         } catch( const ccb::sim::session::ProcessQuitRequested & ) {
             throw;
         } catch( const std::exception &err ) {
-            debugmsg( "Async UI task failed: %s", err.what() );
+            std::fprintf( stderr, "Async UI task failed: %s\n", err.what() );
         } catch( ... ) {
-            debugmsg( "Async UI task failed with unknown exception" );
+            std::fprintf( stderr, "Async UI task failed with unknown exception\n" );
         }
     } );
     if( drained > 0 ) {
