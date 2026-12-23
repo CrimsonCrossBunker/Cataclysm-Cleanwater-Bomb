@@ -263,10 +263,12 @@ class WorldRuntime
         void set_active_choice_context( void *ctx ) noexcept {
             active_choice_context_ = ctx;
         }
-        void set_interactive_choice_handler( InteractiveChoiceHandler handler ) noexcept;
+        void set_interactive_choice_handler( InteractiveChoiceHandler handler,
+                                             bool rich_ui = false ) noexcept;
         InteractiveChoiceHandler swap_interactive_choice_handler(
-            InteractiveChoiceHandler handler ) noexcept;
+            InteractiveChoiceHandler handler, bool rich_ui = false ) noexcept;
         bool has_interactive_choice_handler() const noexcept;
+        bool has_rich_interactive_ui() const noexcept;
         bool can_invoke_interactive_choice() const noexcept;
         protocol::ChoiceAnswer invoke_interactive_choice( const protocol::ChoiceSpec &spec ) const;
         const protocol::ChoiceAnswer *store_transient_choice_answer(
@@ -533,6 +535,7 @@ class WorldRuntime
         ChoiceSession *choice_session_ = nullptr;
         void *active_choice_context_ = nullptr;
         InteractiveChoiceHandler interactive_choice_handler_;
+        bool rich_interactive_ui_ = false;
         int non_blocking_choices_depth_ = 0;
         mutable std::deque<protocol::ChoiceAnswer> transient_choice_answers_;
         mutable ChoiceSession interactive_fallback_session_;

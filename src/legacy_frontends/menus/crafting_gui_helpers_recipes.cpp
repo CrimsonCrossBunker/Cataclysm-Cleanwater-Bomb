@@ -602,3 +602,25 @@ recipe_list_data build_recipe_list(
 
     return result;
 }
+
+bool crafting_info_panel_state::sync_displayed_recipe( const recipe *const next_recipe )
+{
+    if( next_recipe == displayed_recipe ) {
+        return false;
+    }
+    displayed_recipe = next_recipe;
+    expanded_tool_groups.clear();
+    expanded_comp_groups.clear();
+    info_nav_active = false;
+    info_nav_cursor = 0;
+    return true;
+}
+
+bool crafting_info_panel_state::release_info_nav_for_action( const std::string_view action )
+{
+    if( info_nav_active && ( action == "CYCLE_BATCH" || action == "SET_BATCH_SIZE" ) ) {
+        info_nav_active = false;
+        return true;
+    }
+    return false;
+}

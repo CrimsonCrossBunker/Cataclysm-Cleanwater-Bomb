@@ -1957,6 +1957,7 @@
     <ClCompile Include="..\src\domains\map\map_traps.cpp" />
     <ClCompile Include="..\src\domains\map\map_trees_forage.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicle_keys.cpp" />
+    <ClCompile Include="..\src\domains\map\map_vehicle_step.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_cache.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_collision.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_move.cpp" />
