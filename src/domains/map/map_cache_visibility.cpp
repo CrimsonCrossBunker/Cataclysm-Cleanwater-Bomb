@@ -338,15 +338,19 @@ void update_character_light_cache( map &map_self, const Character &player_charac
     CATA_PROFILE_SCOPE_NAMED( "map.character_light_cache" );
     map_self.cache_state().current_char_lights.clear();
     const auto record_light = [&map_self]( const Character & ch ) {
-        float light = ccb::domains::character::active_light( ch );
+        const float held_luminance = ccb::domains::character::active_light( ch );
+        float light = 0.0f;
         if( ch.has_effect( effect_onfire ) ) {
-            light += 8.0f;
+            light = 8.0f;
         } else if( ch.has_effect( effect_haslight ) ) {
-            light += 4.0f;
+            light = 4.0f;
         }
-        // A non-emitting character cannot change the lightmap by moving.
-        // Still track all emitting characters so movement and extinction invalidate it.
-        if( light != 0.0f ) {
+        // Match apply_character_light(): sub-threshold items (<= LIGHT_AMBIENT_LOW)
+        // emit no light source and must not dirty the lightmap when walking.
+        if( held_luminance > LIGHT_AMBIENT_LOW ) {
+            light = std::max( light, held_luminance );
+        }
+        if( light > 0.0f ) {
             map_self.cache_state().current_char_lights.push_back( { light, ch.pos_bub() } );
         }
     };
@@ -357,16 +361,25 @@ void update_character_light_cache( map &map_self, const Character &player_charac
             record_light( guy );
         }
     }
-    if( map_self.cache_state().current_char_lights != map_self.cache_state().cached_char_lights ) {
-        for( const ccb::domains::maps::MapCacheState::char_light_state &s :
-             map_self.cache_state().cached_char_lights ) {
+    auto &prev_lights = map_self.cache_state().cached_char_lights;
+    auto &cur_lights = map_self.cache_state().current_char_lights;
+    if( cur_lights != prev_lights ) {
+        const bool same_size = cur_lights.size() == prev_lights.size();
+        for( std::size_t i = 0; i < prev_lights.size(); ++i ) {
+            const auto &s = prev_lights[i];
+            if( same_size && cur_lights[i] == s ) {
+                continue;
+            }
             ccb::domains::maps::set_lightmap_cache_dirty( map_self, s.pos.z() );
         }
-        for( const ccb::domains::maps::MapCacheState::char_light_state &s :
-             map_self.cache_state().current_char_lights ) {
+        for( std::size_t i = 0; i < cur_lights.size(); ++i ) {
+            const auto &s = cur_lights[i];
+            if( same_size && prev_lights[i] == s ) {
+                continue;
+            }
             ccb::domains::maps::set_lightmap_cache_dirty( map_self, s.pos.z() );
         }
-        map_self.cache_state().cached_char_lights.swap( map_self.cache_state().current_char_lights );
+        prev_lights.swap( cur_lights );
     }
 }
 

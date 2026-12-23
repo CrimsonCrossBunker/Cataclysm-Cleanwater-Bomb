@@ -83,6 +83,126 @@ namespace
 
 constexpr int local_street_half_width = 8;
 
+struct arm_seg {
+    double x0 = 0.0;
+    double y0 = 0.0;
+    double dx = 0.0;
+    double dy = 0.0;
+    double len_sq = 0.0;
+    double inv_len_sq = 0.0;
+    double len = 0.0;
+    double walked_before = 0.0;
+};
+
+struct arm_geom {
+    std::array<arm_seg, 15> segs{};
+    std::size_t seg_count = 0;
+    double half_width = 0.0;
+    double half_width_sq = 0.0;
+    double p0_x = 0.0;
+    double p0_y = 0.0;
+    double heading_x = 0.0;
+    double heading_y = 0.0;
+    double heading_len = 0.0;
+    double min_x = 0.0;
+    double max_x = 0.0;
+    double min_y = 0.0;
+    double max_y = 0.0;
+};
+
+arm_geom build_arm_geom( const crossing_arm &arm )
+{
+    arm_geom g;
+    g.half_width = arm.half_width;
+    g.half_width_sq = static_cast<double>( arm.half_width ) * arm.half_width;
+    if( !arm.path.empty() ) {
+        g.p0_x = arm.path.front().x;
+        g.p0_y = arm.path.front().y;
+        g.min_x = g.max_x = g.p0_x;
+        g.min_y = g.max_y = g.p0_y;
+    }
+    if( arm.path.size() >= 2 ) {
+        g.heading_x = arm.path[1].x - arm.path.front().x;
+        g.heading_y = arm.path[1].y - arm.path.front().y;
+        g.heading_len = std::hypot( g.heading_x, g.heading_y );
+    }
+    double walked = 0.0;
+    for( std::size_t i = 1; i < arm.path.size() && g.seg_count < g.segs.size(); ++i ) {
+        const point p0 = arm.path[i - 1];
+        const point p1 = arm.path[i];
+        g.min_x = std::min( g.min_x, static_cast<double>( p1.x ) );
+        g.max_x = std::max( g.max_x, static_cast<double>( p1.x ) );
+        g.min_y = std::min( g.min_y, static_cast<double>( p1.y ) );
+        g.max_y = std::max( g.max_y, static_cast<double>( p1.y ) );
+        const double dx = p1.x - p0.x;
+        const double dy = p1.y - p0.y;
+        const double len_sq = dx * dx + dy * dy;
+        if( len_sq == 0.0 ) {
+            continue;
+        }
+        g.segs[g.seg_count++] = arm_seg{
+            static_cast<double>( p0.x ), static_cast<double>( p0.y ),
+            dx, dy, len_sq, 1.0 / len_sq, std::sqrt( len_sq ), walked
+        };
+        walked += g.segs[g.seg_count - 1].len;
+    }
+    return g;
+}
+
+inline bool aabb_within_limit_sq( const arm_geom &g, double x, double y, double limit_sq )
+{
+    const double dx = x < g.min_x ? g.min_x - x : ( x > g.max_x ? x - g.max_x : 0.0 );
+    const double dy = y < g.min_y ? g.min_y - y : ( y > g.max_y ? y - g.max_y : 0.0 );
+    return dx * dx + dy * dy < limit_sq;
+}
+
+inline bool ahead_of_junction( const arm_geom &g, double x, double y )
+{
+    return ( x - g.p0_x ) * g.heading_x + ( y - g.p0_y ) * g.heading_y >= 0.0;
+}
+
+inline bool arm_closer_than_sq( const arm_geom &g, double x, double y, double limit_sq )
+{
+    if( !aabb_within_limit_sq( g, x, y, limit_sq ) ) {
+        return false;
+    }
+    for( std::size_t i = 0; i < g.seg_count; ++i ) {
+        const arm_seg &s = g.segs[i];
+        const double along = std::clamp( ( ( x - s.x0 ) * s.dx + ( y - s.y0 ) * s.dy ) * s.inv_len_sq,
+                                         0.0, 1.0 );
+        const double rx = x - s.x0 - along * s.dx;
+        const double ry = y - s.y0 - along * s.dy;
+        if( rx * rx + ry * ry < limit_sq ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+inline bool arm_dist_and_station_lt_sq( const arm_geom &g, double x, double y, double limit_sq,
+                                        double &out_station )
+{
+    if( !aabb_within_limit_sq( g, x, y, limit_sq ) ) {
+        return false;
+    }
+    double best_sq = limit_sq;
+    bool hit = false;
+    for( std::size_t i = 0; i < g.seg_count; ++i ) {
+        const arm_seg &s = g.segs[i];
+        const double along = std::clamp( ( ( x - s.x0 ) * s.dx + ( y - s.y0 ) * s.dy ) * s.inv_len_sq,
+                                         0.0, 1.0 );
+        const double rx = x - s.x0 - along * s.dx;
+        const double ry = y - s.y0 - along * s.dy;
+        const double d2 = rx * rx + ry * ry;
+        if( d2 < best_sq ) {
+            best_sq = d2;
+            out_station = s.walked_before + along * s.len;
+            hit = true;
+        }
+    }
+    return hit;
+}
+
 std::optional<crossing_frame> crossing_at( const crossing_arm &arm, double distance )
 {
     for( std::size_t i = 1; i < arm.path.size(); ++i ) {
@@ -98,41 +218,7 @@ std::optional<crossing_frame> crossing_at( const crossing_arm &arm, double dista
     return std::nullopt;
 }
 
-bool ahead_of_junction( const crossing_arm &arm, double x, double y )
-{
-    const point heading = arm.path[1] - arm.path.front();
-    return ( x - arm.path.front().x ) * heading.x + ( y - arm.path.front().y ) * heading.y >= 0.0;
-}
-
-double distance_to_crossing_arm( const crossing_arm &arm, double x, double y,
-                                 double *station = nullptr )
-{
-    double distance = std::numeric_limits<double>::max();
-    double walked = 0.0;
-    for( std::size_t i = 1; i < arm.path.size(); ++i ) {
-        const point delta = arm.path[i] - arm.path[i - 1];
-        const double length_squared = static_cast<double>( delta.x ) * delta.x +
-                                      static_cast<double>( delta.y ) * delta.y;
-        if( length_squared == 0 ) {
-            continue;
-        }
-        const double along = std::clamp( ( ( x - arm.path[i - 1].x ) * delta.x +
-                                           ( y - arm.path[i - 1].y ) * delta.y ) / length_squared, 0.0, 1.0 );
-        const double length = station ? std::sqrt( length_squared ) : 0.0;
-        const double candidate = std::hypot( x - arm.path[i - 1].x - along * delta.x,
-                                             y - arm.path[i - 1].y - along * delta.y );
-        if( candidate < distance ) {
-            distance = candidate;
-            if( station ) {
-                *station = walked + along * length;
-            }
-        }
-        walked += length;
-    }
-    return distance;
-}
-
-bool compute_crosswalk_curbs( const std::vector<crossing_arm> &arms, const crossing_arm &arm,
+bool compute_crosswalk_curbs( const std::vector<arm_geom> &geoms, const crossing_arm &arm,
                               crossing_frame &frame )
 {
     bool curbs = true;
@@ -151,8 +237,8 @@ bool compute_crosswalk_curbs( const std::vector<crossing_arm> &arms, const cross
                 }
                 const double px = frame.x + offset * frame.east - side * across * frame.south;
                 const double py = frame.y + offset * frame.south + side * across * frame.east;
-                if( std::none_of( arms.begin(), arms.end(), [px, py]( const crossing_arm & other ) {
-                return distance_to_crossing_arm( other, px, py ) < other.half_width;
+                if( std::none_of( geoms.begin(), geoms.end(), [px, py]( const arm_geom & other ) {
+                return arm_closer_than_sq( other, px, py, other.half_width_sq );
                 } ) ) {
                     break;
                 }
@@ -165,13 +251,15 @@ bool compute_crosswalk_curbs( const std::vector<crossing_arm> &arms, const cross
     return curbs;
 }
 
-bool is_crosswalk_frame_clear( const std::vector<crossing_arm> &arms, std::size_t index,
+bool is_crosswalk_frame_clear( const std::vector<arm_geom> &geoms, std::size_t index,
                                const crossing_frame &frame )
 {
-    for( std::size_t other = 0; other < arms.size(); ++other ) {
+    for( std::size_t other = 0; other < geoms.size(); ++other ) {
         if( index == other ) {
             continue;
         }
+        const double clear_r = geoms[other].half_width + 2.0;
+        const double clear_r_sq = clear_r * clear_r;
         for( int step = 0; ; ++step ) {
             const double across = -frame.left + step * 2.0;
             if( across > frame.right ) {
@@ -182,7 +270,7 @@ bool is_crosswalk_frame_clear( const std::vector<crossing_arm> &arms, std::size_
                      } ) {
                 const double px = frame.x + offset * frame.east - frame.south * across;
                 const double py = frame.y + offset * frame.south + frame.east * across;
-                if( distance_to_crossing_arm( arms[other], px, py ) < arms[other].half_width + 2 ) {
+                if( arm_closer_than_sq( geoms[other], px, py, clear_r_sq ) ) {
                     return false;
                 }
             }
@@ -192,7 +280,7 @@ bool is_crosswalk_frame_clear( const std::vector<crossing_arm> &arms, std::size_
 }
 
 std::optional<planned_crosswalk> plan_crosswalk( const std::vector<crossing_arm> &arms,
-        std::size_t index )
+        const std::vector<arm_geom> &geoms, std::size_t index )
 {
     const crossing_arm &arm = arms[index];
     for( int distance = 1; distance < 2 * road_span; ++distance ) {
@@ -211,8 +299,8 @@ std::optional<planned_crosswalk> plan_crosswalk( const std::vector<crossing_arm>
                 frame->south = south / length;
             }
         }
-        if( compute_crosswalk_curbs( arms, arm, *frame ) &&
-            is_crosswalk_frame_clear( arms, index, *frame ) ) {
+        if( compute_crosswalk_curbs( geoms, arm, *frame ) &&
+            is_crosswalk_frame_clear( geoms, index, *frame ) ) {
             return planned_crosswalk{ *frame, static_cast<double>( distance ) };
         }
     }
@@ -220,7 +308,7 @@ std::optional<planned_crosswalk> plan_crosswalk( const std::vector<crossing_arm>
 }
 
 std::shared_ptr<const crossing_plans> crosswalk_layouts( const ccb::sim::WorldRuntime *const world,
-        const std::vector<crossing_arm> &arms )
+        const std::vector<crossing_arm> &arms, const std::vector<arm_geom> &geoms )
 {
     std::string key;
     for( const crossing_arm &arm : arms ) {
@@ -242,7 +330,7 @@ std::shared_ptr<const crossing_plans> crosswalk_layouts( const ccb::sim::WorldRu
     auto result = std::make_shared<crossing_plans>();
     result->reserve( arms.size() );
     for( std::size_t i = 0; i < arms.size(); ++i ) {
-        result->push_back( plan_crosswalk( arms, i ) );
+        result->push_back( plan_crosswalk( arms, geoms, i ) );
     }
     if( cache_owner != nullptr ) {
         cache_owner->insert_locked( cache_owner->crosswalk_layouts, 512, key, plans_owner( result ) );
@@ -360,22 +448,20 @@ std::vector<point> junction_path_neighbors( std::map<point, std::vector<point>> 
            adjacent->second;
 }
 
-bool in_intersection_overlap( const std::vector<crossing_arm> &arms, point p )
+bool in_intersection_overlap( const std::vector<const arm_geom *> &arms, double x, double y )
 {
-    const crossing_arm *first = nullptr;
-    for( const crossing_arm &arm : arms ) {
-        if( !ahead_of_junction( arm, p.x + 0.5, p.y + 0.5 ) ||
-            distance_to_crossing_arm( arm, p.x + 0.5, p.y + 0.5 ) >= arm.half_width ) {
+    const arm_geom *first = nullptr;
+    for( const arm_geom *arm : arms ) {
+        if( !ahead_of_junction( *arm, x, y ) ||
+            !arm_closer_than_sq( *arm, x, y, arm->half_width_sq ) ) {
             continue;
         }
         if( first == nullptr ) {
-            first = &arm;
+            first = arm;
             continue;
         }
-        const point a = first->path[1] - first->path.front();
-        const point b = arm.path[1] - arm.path.front();
-        const double dot = static_cast<double>( a.x ) * b.x + static_cast<double>( a.y ) * b.y;
-        if( std::abs( dot ) < 0.94 * std::hypot( a.x, a.y ) * std::hypot( b.x, b.y ) ) {
+        const double dot = first->heading_x * arm->heading_x + first->heading_y * arm->heading_y;
+        if( std::abs( dot ) < 0.94 * first->heading_len * arm->heading_len ) {
             return true;
         }
     }
@@ -390,7 +476,7 @@ void stamp_road_control( point local, crosswalk_tile control, junction_markings 
     }
 }
 
-void stamp_approach( const crossing_arm &arm, const planned_crosswalk &crossing,
+void stamp_approach( const arm_geom &geom, const planned_crosswalk &crossing,
                      point origin, crosswalk_tile control, junction_markings &marks )
 {
     const crossing_frame &frame = crossing.frame;
@@ -399,21 +485,52 @@ void stamp_approach( const crossing_arm &arm, const planned_crosswalk &crossing,
     const point sign( static_cast<int>( std::floor( frame.x + 3.5 * frame.east - curb * frame.south ) ),
                       static_cast<int>( std::floor( frame.y + 3.5 * frame.south + curb * frame.east ) ) );
     stamp_road_control( sign - origin, control, marks );
-    for( int row = 0; row < road_span; ++row ) {
-        for( int col = 0; col < road_span; ++col ) {
+    double min_x = std::numeric_limits<double>::max();
+    double max_x = -min_x;
+    double min_y = min_x;
+    double max_y = -min_x;
+    const double expand = geom.half_width + 1.0;
+    const double gap_end = crossing.distance + 5.0;
+    for( std::size_t i = 0; i < geom.seg_count; ++i ) {
+        const arm_seg &s = geom.segs[i];
+        if( s.walked_before > gap_end ) {
+            break;
+        }
+        min_x = std::min( min_x, std::min( s.x0, s.x0 + s.dx ) - expand );
+        max_x = std::max( max_x, std::max( s.x0, s.x0 + s.dx ) + expand );
+        min_y = std::min( min_y, std::min( s.y0, s.y0 + s.dy ) - expand );
+        max_y = std::max( max_y, std::max( s.y0, s.y0 + s.dy ) + expand );
+    }
+    for( const double along : { -1.5, 4.5 } ) {
+        for( const double across : { -frame.left - 0.5, frame.right + 0.5 } ) {
+            const double cx = frame.x + along * frame.east - across * frame.south;
+            const double cy = frame.y + along * frame.south + across * frame.east;
+            min_x = std::min( min_x, cx );
+            max_x = std::max( max_x, cx );
+            min_y = std::min( min_y, cy );
+            max_y = std::max( max_y, cy );
+        }
+    }
+    const int col_lo = std::max( 0, static_cast<int>( std::floor( min_x - origin.x ) ) );
+    const int col_hi = std::min( road_span - 1, static_cast<int>( std::ceil( max_x - origin.x ) ) );
+    const int row_lo = std::max( 0, static_cast<int>( std::floor( min_y - origin.y ) ) );
+    const int row_hi = std::min( road_span - 1, static_cast<int>( std::ceil( max_y - origin.y ) ) );
+    if( col_lo > col_hi || row_lo > row_hi ) {
+        return;
+    }
+    for( int row = row_lo; row <= row_hi; ++row ) {
+        const double y = origin.y + row + 0.5;
+        for( int col = col_lo; col <= col_hi; ++col ) {
             const double x = origin.x + col + 0.5;
-            const double y = origin.y + row + 0.5;
             const double east = x - frame.x;
             const double south = y - frame.y;
             const double along = east * frame.east + south * frame.south;
             const double across = south * frame.east - east * frame.south;
             crosswalk_tile &mark = marks[row * road_span + col];
-            // Leave a gap between the approach striping and the crossing. Limit
-            // the gap to this arm so round end caps cannot wipe adjacent markings.
             double station = 0.0;
-            if( ahead_of_junction( arm, x, y ) &&
-                distance_to_crossing_arm( arm, x, y, &station ) < arm.half_width &&
-                station <= crossing.distance + 5.0 ) {
+            if( ahead_of_junction( geom, x, y ) &&
+                arm_dist_and_station_lt_sq( geom, x, y, geom.half_width_sq, station ) &&
+                station <= gap_end ) {
                 mark = std::max( mark, crosswalk_tile::junction );
             }
             if( across <= -frame.left || across >= frame.right ) {
@@ -510,21 +627,64 @@ void stamp_junction_crosswalks( const ccb::sim::WorldRuntime *world,
     if( arms.size() < 3 ) {
         return;
     }
-    for( int row = 0; row < road_span; ++row ) {
-        for( int col = 0; col < road_span; ++col ) {
-            if( in_intersection_overlap( arms, local_origin + point( col, row ) ) ) {
-                crosswalk_tile &mark = marks[row * road_span + col];
-                mark = std::max( mark, crosswalk_tile::junction );
+    std::vector<arm_geom> geoms;
+    geoms.reserve( arms.size() );
+    std::vector<const arm_geom *> active_arms;
+    active_arms.reserve( arms.size() );
+    const double ox0 = local_origin.x;
+    const double oy0 = local_origin.y;
+    const double ox1 = local_origin.x + road_span;
+    const double oy1 = local_origin.y + road_span;
+    for( const crossing_arm &arm : arms ) {
+        geoms.push_back( build_arm_geom( arm ) );
+    }
+    for( const arm_geom &g : geoms ) {
+        const double pad = g.half_width + 1.0;
+        if( g.max_x + pad >= ox0 && g.min_x - pad <= ox1 &&
+            g.max_y + pad >= oy0 && g.min_y - pad <= oy1 ) {
+            active_arms.push_back( &g );
+        }
+    }
+    if( active_arms.size() >= 2 ) {
+        int col_lo = road_span;
+        int col_hi = -1;
+        int row_lo = road_span;
+        int row_hi = -1;
+        for( std::size_t i = 0; i < active_arms.size(); ++i ) {
+            const arm_geom &a = *active_arms[i];
+            const double pa = a.half_width + 1.0;
+            for( std::size_t j = i + 1; j < active_arms.size(); ++j ) {
+                const arm_geom &b = *active_arms[j];
+                const double pb = b.half_width + 1.0;
+                const double ix0 = std::max( { ox0, a.min_x - pa, b.min_x - pb } );
+                const double ix1 = std::min( { ox1, a.max_x + pa, b.max_x + pb } );
+                const double iy0 = std::max( { oy0, a.min_y - pa, b.min_y - pb } );
+                const double iy1 = std::min( { oy1, a.max_y + pa, b.max_y + pb } );
+                if( ix0 <= ix1 && iy0 <= iy1 ) {
+                    col_lo = std::min( col_lo, std::max( 0, static_cast<int>( std::floor( ix0 - ox0 ) ) ) );
+                    col_hi = std::max( col_hi, std::min( road_span - 1, static_cast<int>( std::ceil( ix1 - ox0 ) ) ) );
+                    row_lo = std::min( row_lo, std::max( 0, static_cast<int>( std::floor( iy0 - oy0 ) ) ) );
+                    row_hi = std::max( row_hi, std::min( road_span - 1, static_cast<int>( std::ceil( iy1 - oy0 ) ) ) );
+                }
+            }
+        }
+        for( int row = row_lo; row <= row_hi; ++row ) {
+            const double y = oy0 + row + 0.5;
+            for( int col = col_lo; col <= col_hi; ++col ) {
+                if( in_intersection_overlap( active_arms, ox0 + col + 0.5, y ) ) {
+                    crosswalk_tile &mark = marks[row * road_span + col];
+                    mark = std::max( mark, crosswalk_tile::junction );
+                }
             }
         }
     }
     const auto control = links == om_direction::bits ? crosswalk_tile::signal :
                          crosswalk_tile::stop_sign;
-    const auto layouts = crosswalk_layouts( world, arms );
+    const auto layouts = crosswalk_layouts( world, arms, geoms );
     for( std::size_t i = 0; i < arms.size(); ++i ) {
         const auto &planned = ( *layouts )[i];
         if( planned ) {
-            stamp_approach( arms[i], *planned, local_origin, control, marks );
+            stamp_approach( geoms[i], *planned, local_origin, control, marks );
         }
     }
 }

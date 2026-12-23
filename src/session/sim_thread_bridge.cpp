@@ -293,6 +293,9 @@ bool SimThreadBridge::push_gameplay_input_from_ui(
         }
     }
     const bool is_hot = !input.requires_ui_sync;
+    if( is_hot && input.is_repeat && has_queued_hot_gameplay_input() ) {
+        return true; // Coalesce held repeats to prevent post-shift burst drain.
+    }
     if( is_hot ) {
         queued_hot_inputs_.fetch_add( 1, std::memory_order_acq_rel );
     }

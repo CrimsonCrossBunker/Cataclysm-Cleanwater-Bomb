@@ -115,6 +115,25 @@ item::item()
     ccb::domains::items::select_itype_variant( *this );
 }
 
+static void collapse_default_pockets( item &it )
+{
+    if( it.type->pockets.empty() ) {
+        return;
+    }
+    if( it.has_flag( flag_COLLAPSE_CONTENTS ) ) {
+        for( item_pocket *pocket : it.get_contents().get_standard_pockets() ) {
+            pocket->settings.set_collapse( true );
+        }
+        return;
+    }
+    auto const mag_filter = []( item_pocket const & pck ) {
+        return pck.is_type( pocket_type::MAGAZINE ) || pck.is_type( pocket_type::MAGAZINE_WELL );
+    };
+    for( item_pocket *pocket : it.get_contents().get_pockets( mag_filter ) ) {
+        pocket->settings.set_collapse( true );
+    }
+}
+
 item::item( const itype *type, time_point turn, int qty,
             const ccb::sim::WorldRuntime *const world ) : type( type )
 {
@@ -159,19 +178,7 @@ item::item( const itype *type, time_point turn, int qty,
         set_var( "ENERGY_SHIELD_HP", sh->max_energy_shield_hp );
     }
 
-    if( has_flag( flag_COLLAPSE_CONTENTS ) ) {
-        for( item_pocket *pocket : contents.get_standard_pockets() ) {
-            pocket->settings.set_collapse( true );
-        }
-    } else {
-        auto const mag_filter = []( item_pocket const & pck ) {
-            return pck.is_type( pocket_type::MAGAZINE ) ||
-                   pck.is_type( pocket_type::MAGAZINE_WELL );
-        };
-        for( item_pocket *pocket : contents.get_pockets( mag_filter ) ) {
-            pocket->settings.set_collapse( true );
-        }
-    }
+    collapse_default_pockets( *this );
 
     if( has_flag( flag_NANOFAB_TEMPLATE ) ) {
         itype_id nanofab_recipe =

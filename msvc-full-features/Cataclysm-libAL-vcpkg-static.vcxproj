@@ -1700,6 +1700,7 @@
     <ClCompile Include="..\src\domains\game\game_movement_hazards.cpp" />
     <ClCompile Include="..\src\domains\game\game_movement_place.cpp" />
     <ClCompile Include="..\src\domains\game\game_npcs_followers.cpp" />
+    <ClCompile Include="..\src\domains\game\game_overmap_seen.cpp" />
     <ClCompile Include="..\src\domains\game\game_reload_pickup.cpp" />
     <ClCompile Include="..\src\domains\game\game_vision_fov.cpp" />
     <ClCompile Include="..\src\domains\game\game_wait_sleep_zones.cpp" />

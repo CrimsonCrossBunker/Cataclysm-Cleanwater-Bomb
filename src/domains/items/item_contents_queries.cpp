@@ -19,6 +19,7 @@ void item_contents::clear_items()
 
 void item_contents::begin_bulk_fill()
 {
+    bulk_filling_ = true;
     for( item_pocket &pocket : contents ) {
         pocket.begin_bulk_fill();
     }
@@ -26,6 +27,7 @@ void item_contents::begin_bulk_fill()
 
 void item_contents::end_bulk_fill()
 {
+    bulk_filling_ = false;
     for( item_pocket &pocket : contents ) {
         pocket.end_bulk_fill();
     }

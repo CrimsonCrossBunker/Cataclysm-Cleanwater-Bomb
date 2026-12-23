@@ -603,29 +603,59 @@ std::list<item> &item_pocket::edit_contents()
     return contents;
 }
 
+namespace
+{
+item *restack_inserted_charge( std::list<item> &contents, std::list<item>::iterator inserted_it,
+                               const bool into_bottom )
+{
+    if( !into_bottom ) {
+        for( auto other = std::next( inserted_it ); other != contents.end(); ) {
+            if( other->count_by_charges() && ccb::domains::items::combine( *inserted_it, *other ) ) {
+                other = contents.erase( other );
+            } else {
+                ++other;
+            }
+        }
+        return &*inserted_it;
+    }
+    for( auto other = contents.begin(); other != inserted_it; ++other ) {
+        if( other->count_by_charges() && ccb::domains::items::combine( *other, *inserted_it ) ) {
+            contents.erase( inserted_it );
+            return &*other;
+        }
+    }
+    return &*inserted_it;
+}
+} // namespace
+
 ret_val<item *> item_pocket::insert_item( const item &it,
-        const bool into_bottom, bool restack_charges, bool ignore_contents )
+        const bool into_bottom, bool restack_charges, bool ignore_contents, bool already_checked )
 {
     if( is_invalid_stackable_container_payload( it ) ) {
         return ret_val<item *>::make_failure( nullptr,
                                               _( "can't put a stackable container stack with contents in a pocket" ) );
     }
-    ret_val<item_pocket::contain_code> containable = can_contain( it, ignore_contents );
-
-    if( !containable.success() ) {
-        return ret_val<item *>::make_failure( nullptr, containable.str() );
+    if( !already_checked ) {
+        ret_val<item_pocket::contain_code> containable = can_contain( it, ignore_contents );
+        if( !containable.success() ) {
+            return ret_val<item *>::make_failure( nullptr, containable.str() );
+        }
     }
 
     item *inserted = nullptr;
+    std::list<item>::iterator inserted_it;
     if( !into_bottom ) {
         contents.push_front( it );
-        inserted = &contents.front();
+        inserted_it = contents.begin();
     } else {
         contents.push_back( it );
-        inserted = &contents.back();
+        inserted_it = std::prev( contents.end() );
     }
-    if( restack_charges && it.count_by_charges() ) {
-        inserted = restack( inserted );
+    inserted = &*inserted_it;
+    if( restack_charges && it.count_by_charges() && contents.size() > 1 ) {
+        inserted = ( bulk_fill_volume.has_value() && !is_type( pocket_type::MAGAZINE ) ) ?
+                   restack_inserted_charge( contents, inserted_it, into_bottom ) :
+                   restack( inserted );
     }
     if( bulk_fill_volume ) {
         // restack conserves total volume/weight, so the inserted item's own
@@ -637,30 +667,35 @@ ret_val<item *> item_pocket::insert_item( const item &it,
 }
 
 ret_val<item *> item_pocket::insert_item( item &&it,
-        const bool into_bottom, bool restack_charges, bool ignore_contents )
+        const bool into_bottom, bool restack_charges, bool ignore_contents, bool already_checked )
 {
     if( is_invalid_stackable_container_payload( it ) ) {
         return ret_val<item *>::make_failure( nullptr,
                                               _( "can't put a stackable container stack with contents in a pocket" ) );
     }
-    ret_val<item_pocket::contain_code> containable = can_contain( it, ignore_contents );
-
-    if( !containable.success() ) {
-        return ret_val<item *>::make_failure( nullptr, containable.str() );
+    if( !already_checked ) {
+        ret_val<item_pocket::contain_code> containable = can_contain( it, ignore_contents );
+        if( !containable.success() ) {
+            return ret_val<item *>::make_failure( nullptr, containable.str() );
+        }
     }
 
     const units::volume inserted_volume = it.volume();
     const units::mass inserted_weight = it.weight();
     item *inserted = nullptr;
+    std::list<item>::iterator inserted_it;
     if( !into_bottom ) {
         contents.push_front( std::move( it ) );
-        inserted = &contents.front();
+        inserted_it = contents.begin();
     } else {
         contents.push_back( std::move( it ) );
-        inserted = &contents.back();
+        inserted_it = std::prev( contents.end() );
     }
-    if( restack_charges && inserted->count_by_charges() ) {
-        inserted = restack( inserted );
+    inserted = &*inserted_it;
+    if( restack_charges && inserted->count_by_charges() && contents.size() > 1 ) {
+        inserted = ( bulk_fill_volume.has_value() && !is_type( pocket_type::MAGAZINE ) ) ?
+                   restack_inserted_charge( contents, inserted_it, into_bottom ) :
+                   restack( inserted );
     }
     if( bulk_fill_volume ) {
         // restack conserves total volume/weight, so the inserted item's own

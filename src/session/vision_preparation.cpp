@@ -131,6 +131,9 @@ void frame::assert_owner() const
 }
 frame::lease frame::try_acquire( int radius )
 {
+    if( is_pool_worker_thread() && worker_count() == 0 ) {
+        return lease( nullptr, 0 );
+    }
     assert_owner();
     if( leased_ || worker_count() == 0 || radius < 32 ) {
         return lease( nullptr, 0 );
@@ -150,6 +153,12 @@ snapshot &frame::capture()
     }
     return *snapshot_;
 }
+static void clear_external_ptrs( snapshot &snap )
+{
+    snap.use_external_ptrs = false;
+    snap.transparency_ptrs.fill( nullptr );
+    snap.floor_ptrs.fill( nullptr );
+}
 bool frame::prepare( const bool capture_floor_blocked )
 {
     assert_owner();
@@ -161,6 +170,7 @@ bool frame::prepare( const bool capture_floor_blocked )
     chunk_touched_out_z_.fill( 0U );
     chunk_touched_blocked_z_.fill( 0U );
     if( cancelled_.load( std::memory_order_relaxed ) ) {
+        clear_external_ptrs( *snapshot_ );
         return false;
     }
     const unsigned segments = snapshot_->direction == vertical_direction::BOTH ? 16 : 8;
@@ -207,8 +217,10 @@ bool frame::prepare( const bool capture_floor_blocked )
                     if( floor_block != nullptr ) {
                         floor_blocked[z] = &( *floor_block )[z];
                     }
-                    in[z] = &values.transparency[z];
-                    floors[z] = &values.floors[z];
+                    in[z] = values.use_external_ptrs ? values.transparency_ptrs[z] :
+                            &values.transparency[z];
+                    floors[z] = values.use_external_ptrs ? values.floor_ptrs[z] :
+                                &values.floors[z];
                 }
                 constexpr float neg_inf = -std::numeric_limits<float>::infinity();
                 const int y_count = box.y_hi - box.y_lo + 1;
@@ -257,6 +269,7 @@ bool frame::prepare( const bool capture_floor_blocked )
             }
         }
     }
+    clear_external_ptrs( *snapshot_ );
     if( failed || cancelled_.load( std::memory_order_relaxed ) ) {
         return false;
     }

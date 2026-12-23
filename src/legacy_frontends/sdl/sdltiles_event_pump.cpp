@@ -458,7 +458,8 @@ namespace
 {
 
 ccb::sim::session::QueuedGameplayInput encode_queued_gameplay_input(
-    const input_event &evt, const std::string &action, const bool requires_ui_sync )
+    const input_event &evt, const std::string &action, const bool requires_ui_sync,
+    const bool is_repeat = false )
 {
     ccb::sim::session::QueuedGameplayInput out;
     out.event_type = static_cast<int>( evt.type );
@@ -477,10 +478,11 @@ ccb::sim::session::QueuedGameplayInput encode_queued_gameplay_input(
     out.text = evt.text;
     out.action = action;
     out.requires_ui_sync = requires_ui_sync;
+    out.is_repeat = is_repeat;
     return out;
 }
 
-bool enqueue_top_level_event_from_ui( const input_event &evt )
+bool enqueue_top_level_event_from_ui( const input_event &evt, const bool is_repeat = false )
 {
     const input_context &ctxt = get_default_mode_input_context_for_mode(
                                     ccb::sim::session::is_top_level_driving_mode() );
@@ -494,12 +496,11 @@ bool enqueue_top_level_event_from_ui( const input_event &evt )
         hot = is_hot_sim_only_gameplay_action( aid );
     }
     if( !hot ) {
-        // Pause top-level forwarding BEFORE waking sim so any follow-up keys intended
-        // for a newly opened menu remain untouched in SDL / dev_bridge queues.
+        // Pause forwarding before waking sim so menu keys stay in SDL / dev_bridge queues.
         ccb::sim::session::pause_top_level_input_from_ui();
     }
     if( !ccb::sim::session::push_gameplay_input_from_ui(
-            encode_queued_gameplay_input( evt, act_str, !hot ) ) ) {
+            encode_queued_gameplay_input( evt, act_str, !hot, is_repeat ) ) ) {
         ccb::sim::session::pause_top_level_input_from_ui();
         return false;
     }
@@ -583,8 +584,7 @@ bool dispatch_top_level_sdl_event(
         return false;
     }
     if( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP || ev.type == CATA_TEXTINPUT ) {
-        if( ev.type == CATA_KEYDOWN && get_option<std::string>( "HIDE_CURSOR" ) != "show" &&
-            IsCursorVisible() ) {
+        if( ev.type == CATA_KEYDOWN && get_option<std::string>( "HIDE_CURSOR" ) != "show" && IsCursorVisible() ) {
             HideCursor();
         }
         const keyboard_mode mode = input_manager::actual_keyboard_mode( keyboard_mode::keycode );
@@ -600,14 +600,14 @@ bool dispatch_top_level_sdl_event(
         input_event key_evt;
         if( translate_top_level_sdl_key_event( ev, mode, text_input_active, key_evt ) ) {
             had_mouse_move = false;
-            return enqueue_top_level_event_from_ui( key_evt );
+            return enqueue_top_level_event_from_ui(
+                       key_evt, ev.type != CATA_TEXTINPUT && ev.key.repeat != 0 );
         }
         return true;
     }
     if( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) {
         const bool down = ev.type == CATA_MOUSEBUTTONDOWN;
-        const bool imgui_owns = imgui_buttons.process(
-                                    ev.button.button, down, cataimgui::client::want_capture_mouse() );
+        const bool imgui_owns = imgui_buttons.process( ev.button.button, down, cataimgui::client::want_capture_mouse() );
         if( !cata::options::mouse.enabled || imgui_owns ) {
             return true;
         }
@@ -781,8 +781,7 @@ void pump_top_level_gameplay_input_from_ui_loop()
         last_mouse_move_pos != last_dispatched_mouse_pos ) {
         const auto now = std::chrono::steady_clock::now();
         if( last_mouse_dispatch.time_since_epoch().count() == 0 ||
-            std::chrono::duration_cast<std::chrono::milliseconds>(
-                now - last_mouse_dispatch ).count() >= 66 ) {
+            std::chrono::duration_cast<std::chrono::milliseconds>( now - last_mouse_dispatch ).count() >= 66 ) {
             last_dispatched_mouse_pos = last_mouse_move_pos;
             last_mouse_dispatch = now;
             input_event move_evt( MouseInput::Move, input_event_t::mouse );

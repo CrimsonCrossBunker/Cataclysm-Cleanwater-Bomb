@@ -65,8 +65,35 @@ struct idle_frontier_state {
     int hint_dx = 0;
     int hint_dy = 0;
     std::optional<point_abs_sm> completed_abs_sub;
+    struct leading_key {
+        point_abs_sm abs_sub;
+        int sx = 0;
+        int sy = 0;
+        bool operator==( const leading_key &rhs ) const noexcept {
+            return abs_sub == rhs.abs_sub && sx == rhs.sx && sy == rhs.sy;
+        }
+    };
+    std::optional<leading_key> leading_completed_key;
     std::chrono::steady_clock::time_point last_step_at;
     bool has_stepped = false;
+
+    static int dir_sign( const int v ) noexcept {
+        return ( v > 0 ) - ( v < 0 );
+    }
+
+    bool can_run_frontier_pregen( game &g_inst ) const {
+        if( test_mode || g_inst.sim_world().uquit != QUIT_NO ||
+            input_replay::is_recording() || input_replay::is_replaying() ) {
+            return false;
+        }
+#ifdef MP_ENABLED
+        if( cata_mp::is_client_mode() || cata_mp::is_host_mode() ||
+            cata_mp::is_session_active( g_inst.multiplayer_session() ) ) {
+            return false;
+        }
+#endif
+        return g_inst.runtime().current_map().is_reality_bubble();
+    }
 
     void observe_position( const game &g_inst ) {
         const tripoint_abs_ms cur_pos = g_inst.sim_world().u.pos_abs();
@@ -82,43 +109,66 @@ struct idle_frontier_state {
         last_avatar_pos = cur_pos;
     }
 
-    bool is_idle_complete( game &g_inst ) const {
-        if( test_mode || g_inst.sim_world().uquit != QUIT_NO ||
-            input_replay::is_recording() || input_replay::is_replaying() ) {
+    bool is_leading_complete( game &g_inst ) const {
+        if( !can_run_frontier_pregen( g_inst ) ) {
             return true;
         }
-#ifdef MP_ENABLED
-        if( cata_mp::is_client_mode() || cata_mp::is_host_mode() ||
-            cata_mp::is_session_active( g_inst.multiplayer_session() ) ) {
+        const int sx = dir_sign( hint_dx );
+        const int sy = dir_sign( hint_dy );
+        if( sx == 0 && sy == 0 ) {
             return true;
         }
+        const point_abs_sm cur_sub = g_inst.runtime().current_map().get_abs_sub().xy();
+        return leading_completed_key.has_value() &&
+               *leading_completed_key == leading_key{ cur_sub, sx, sy };
+    }
+
+    void maybe_pregen_leading( game &g_inst ) {
+        observe_position( g_inst );
+        if( !can_run_frontier_pregen( g_inst ) ||
+            ccb::sim::session::has_queued_hot_gameplay_input() ) {
+            return;
+        }
+        const int sx = dir_sign( hint_dx );
+        const int sy = dir_sign( hint_dy );
+        if( sx == 0 && sy == 0 ) {
+            return;
+        }
+        const point_abs_sm cur_sub = g_inst.runtime().current_map().get_abs_sub().xy();
+        const leading_key key{ cur_sub, sx, sy };
+        if( leading_completed_key && *leading_completed_key == key ) {
+            return;
+        }
+#if defined(TILES)
+        ccb::frame_profiler::scoped_phase prof_pregen(
+            ccb::frame_profiler::frame_phase::map_shift_gen, /*out_of_turn=*/true );
 #endif
-        map &here = g_inst.runtime().current_map();
-        if( !here.is_reality_bubble() ) {
+        const int generated = ccb::domains::maps::pregenerate_frontier_omts(
+                                  g_inst.runtime(), hint_dx, hint_dy,
+                                  /*leading_edge_only=*/true, 1, 12.0 );
+        if( generated == 0 ) {
+            leading_completed_key = key;
+        } else {
+            leading_completed_key.reset();
+            completed_abs_sub.reset();
+        }
+    }
+
+    bool is_idle_complete( game &g_inst ) const {
+        if( !can_run_frontier_pregen( g_inst ) ) {
             return true;
         }
-        const point_abs_sm cur_sub = here.get_abs_sub().xy();
+        const point_abs_sm cur_sub = g_inst.runtime().current_map().get_abs_sub().xy();
         return completed_abs_sub.has_value() && *completed_abs_sub == cur_sub;
     }
 
     void maybe_pregen_idle( game &g_inst, const bool is_gliding ) {
         observe_position( g_inst );
-        if( is_gliding || test_mode || g_inst.sim_world().uquit != QUIT_NO ||
-            input_replay::is_recording() || input_replay::is_replaying() ||
+        if( is_gliding || !can_run_frontier_pregen( g_inst ) ||
             ccb::sim::session::has_queued_hot_gameplay_input() ) {
             return;
         }
-#ifdef MP_ENABLED
-        if( cata_mp::is_client_mode() || cata_mp::is_host_mode() ||
-            cata_mp::is_session_active( g_inst.multiplayer_session() ) ) {
-            return;
-        }
-#endif
-        map &here = g_inst.runtime().current_map();
-        if( !here.is_reality_bubble() ) {
-            return;
-        }
-        const point_abs_sm cur_sub = here.get_abs_sub().xy();
+        const point_abs_sm cur_sub = g_inst.runtime().current_map().get_abs_sub().xy();
         if( completed_abs_sub && *completed_abs_sub == cur_sub ) {
             return;
         }
@@ -317,6 +367,10 @@ void configure_plain_input_timeout( game &g_inst, input_context &ctxt )
         return;
     }
 #endif
+    if( !g_idle_frontier.is_leading_complete( g_inst ) ) {
+        ctxt.set_timeout( 4 );
+        return;
+    }
     const bool need_poll =
         get_option<float>( "TURN_DURATION" ) > 0.005f ||
         !g_idle_frontier.is_idle_complete( g_inst );
@@ -453,8 +507,13 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
             if( current_turn.has_timeout_elapsed() ) {
                 break;
             }
-            g_idle_frontier.maybe_pregen_idle(
-                g_inst, ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() );
+            const bool leading_ready = !g_idle_frontier.is_leading_complete( g_inst );
+            if( leading_ready ) {
+                g_idle_frontier.maybe_pregen_leading( g_inst );
+            } else {
+                g_idle_frontier.maybe_pregen_idle(
+                    g_inst, ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() );
+            }
         }
     } while( true );
     ctxt.reset_timeout();
@@ -473,8 +532,12 @@ void run_plain_input_loop( game &g_inst, input_context &ctxt, std::string &actio
             if( current_turn.has_timeout_elapsed() || pump_mp_input_poll( g_inst, action, false ) ) {
                 break;
             }
-            g_idle_frontier.maybe_pregen_idle(
-                g_inst, ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() );
+            if( !g_idle_frontier.is_leading_complete( g_inst ) ) {
+                g_idle_frontier.maybe_pregen_leading( g_inst );
+            } else {
+                g_idle_frontier.maybe_pregen_idle(
+                    g_inst, ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() );
+            }
         }
     }
     ctxt.reset_timeout();
@@ -517,12 +580,27 @@ input_context game::get_player_input( std::string &action )
     return ctxt;
 }
 
+void observe_sim_frontier_position( game &g_inst )
+{
+    g_idle_frontier.observe_position( g_inst );
+}
+
 void step_sim_idle_frontier_pregen( game &g_inst )
 {
     g_idle_frontier.maybe_pregen_idle( g_inst, false );
 }
 
+void step_sim_leading_frontier_pregen( game &g_inst )
+{
+    g_idle_frontier.maybe_pregen_leading( g_inst );
+}
+
 bool is_sim_idle_frontier_complete( game &g_inst )
 {
     return g_idle_frontier.is_idle_complete( g_inst );
+}
+
+bool is_sim_leading_frontier_complete( game &g_inst )
+{
+    return g_idle_frontier.is_leading_complete( g_inst );
 }

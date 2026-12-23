@@ -1,7 +1,9 @@
 #include "domains/items/item_group.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <iterator>
 #include <set>
@@ -140,6 +142,80 @@ pocket_type guess_pocket_for( const item &container, const item &payload )
     return pocket_type::CONTAINER;
 }
 
+static bool try_partial_fit_charges( item &ctr, item &it, pocket_type pk_type )
+{
+    if( !it.count_by_charges() || it.charges <= 1 || !it.get_contents().empty() ) { return false; }
+    const pocket_type eff_pk = pk_type == pocket_type::LAST ? pocket_type::CONTAINER : pk_type;
+    const bool special_pk = eff_pk != pocket_type::CONTAINER &&
+                            eff_pk != pocket_type::MAGAZINE && eff_pk != pocket_type::MAGAZINE_WELL;
+    auto match_pk = [eff_pk]( const item_pocket & p ) { return p.is_type( eff_pk ); };
+    while( it.charges > 0 ) {
+        item probe = it;
+        probe.charges = 1;
+        item_pocket *pkt = nullptr;
+        for( item_pocket *cand : ctr.get_contents().get_pockets( match_pk ) ) {
+            if( special_pk || cand->can_contain( probe ).success() ) { pkt = cand; break; }
+        }
+        if( pkt == nullptr ) { break; }
+        const int hi = std::min( it.charges, std::min( pkt->charges_per_remaining_volume( probe ),
+                                 pkt->charges_per_remaining_weight( probe ) ) );
+        if( hi <= 0 ) { break; }
+        int fit = 0;
+        probe.charges = hi;
+        if( pkt->can_contain( probe ).success() ) {
+            fit = hi;
+        } else {
+            for( int lo = 1, r = hi - 1; lo <= r; ) {
+                const int mid = lo + ( r - lo ) / 2;
+                probe.charges = mid;
+                if( pkt->can_contain( probe ).success() ) { fit = mid; lo = mid + 1; } else { r = mid - 1; }
+            }
+        }
+        if( fit <= 0 ) { break; }
+        item slice = it;
+        slice.charges = fit;
+        if( !ctr.put_in( slice, pk_type, false, nullptr, /*quiet=*/true ).success() ) { break; }
+        it.charges -= fit;
+    }
+    return it.charges == 0;
+}
+
+static bool try_bulk_stack_single_item( const Single_item_creator &creator,
+                                 Item_spawn_data::ItemList &list, const time_point &birthday,
+                                 Item_spawn_data::RecursionList &rec, bool use_rate,
+                                 float spawn_rate, int &cnt, bool &roll_rate,
+                                 const ccb::sim::WorldRuntime *world )
+{
+    const itype *it_type = item::find_type( creator.cached_item_id );
+    if( !can_bulk_stack_single_item( creator, it_type ) ) { return false; }
+    int surviving = cnt;
+    if( use_rate && !it_type->has_flag( json_flag_MISSION_ITEM ) ) {
+        surviving = 0;
+        for( int i = 0; i < cnt; ++i ) { surviving += ( rng_float( world, 0, 1 ) <= spawn_rate ) ? 1 : 0; }
+    }
+    cnt = 0;
+    if( surviving <= 0 ) { return true; }
+    item proto = creator.create_single_without_container( birthday, rec, world );
+    if( !proto.is_null() && proto.count_by_charges() && proto.get_contents().empty() && proto.charges > 0 ) {
+        std::int64_t remaining = static_cast<std::int64_t>( proto.charges ) * surviving;
+        while( remaining > INT_MAX ) {
+            item chunk = proto;
+            chunk.charges = INT_MAX;
+            list.emplace_back( std::move( chunk ) );
+            remaining -= INT_MAX;
+        }
+        proto.charges = static_cast<int>( remaining );
+        list.emplace_back( std::move( proto ) );
+        return true;
+    }
+    if( !proto.is_null() ) {
+        list.emplace_back( std::move( proto ) );
+    }
+    cnt = surviving - 1;
+    roll_rate = false;
+    return true;
+}
+
 void put_into_container(
     Item_spawn_data::ItemList &items, std::size_t num_items,
     const std::optional<itype_id> &container_type, const std::optional<std::string> &container_variant,
@@ -154,7 +230,9 @@ void put_into_container(
     // Randomly permute the list of items so that when some don't fit it's
     // not always the ones at the end which are rejected.
     cata_assert( items.size() >= num_items );
-    std::shuffle( items.end() - num_items, items.end(), ccb::sim::random::engine( world ) );
+    if( num_items > 1 ) {
+        std::shuffle( items.end() - num_items, items.end(), ccb::sim::random::engine( world ) );
+    }
 
     item ctr( *container_type, birthday, -1, world );
     if( container_variant ) {
@@ -166,16 +244,19 @@ void put_into_container(
     // and avoid re-walking all prior contents on every insertion (O(n^2) when
     // a group spawns many items into one container, e.g. container depots).
     ccb::domains::items::begin_bulk_fill( ctr );
-    for( auto it = items.end() - num_items; it != items.end(); ++it ) {
+    const auto handle_one = [&]( item & it ) {
         // quiet=true: caller handles failure via the overflow path below.
-        const pocket_type pk_type = guess_pocket_for( ctr, *it );
-        ret_val<void> ret = ctr.put_in( *it, pk_type, false, nullptr, /*quiet=*/true );
+        const pocket_type pk_type = guess_pocket_for( ctr, it );
+        ret_val<void> ret = ctr.put_in( it, pk_type, false, nullptr, /*quiet=*/true );
         if( ret.success() ) {
-            continue;
+            return;
         }
         if( ctr.is_corpse() ) {
-            ccb::domains::items::force_insert_item( ctr,  *it, pk_type );
-            continue;
+            ccb::domains::items::force_insert_item( ctr,  it, pk_type );
+            return;
+        }
+        if( try_partial_fit_charges( ctr, it, pk_type ) ) {
+            return;
         }
         switch( on_overflow ) {
             case Item_spawn_data::overflow_behaviour::none:
@@ -183,10 +264,10 @@ void put_into_container(
                           "This can be resolved either by changing the container or contents "
                           "to ensure that they fit, or by specifying an overflow behaviour via "
                           "\"on_overflow\" on the item group.",
-                          it->typeId().str(), container_type->str(), context, ret.str() );
+                          it.typeId().str(), container_type->str(), context, ret.str() );
                 break;
             case Item_spawn_data::overflow_behaviour::spill:
-                excess.push_back( *it );
+                excess.push_back( it );
                 break;
             case Item_spawn_data::overflow_behaviour::discard:
                 break;
@@ -194,6 +275,35 @@ void put_into_container(
                 debugmsg( "Invalid overflow_behaviour" );
                 break;
         }
+    };
+    for( auto it = items.end() - num_items; it != items.end(); ) {
+        if( it->count_by_charges() && it->get_contents().empty() ) {
+            auto run_end = it + 1;
+            std::int64_t total_charges = it->charges;
+            while( run_end != items.end() && run_end->count_by_charges() &&
+                   run_end->get_contents().empty() &&
+                   total_charges + run_end->charges <= INT_MAX &&
+                   it->stacks_with( *run_end ) ) {
+                total_charges += run_end->charges;
+                ++run_end;
+            }
+            if( run_end - it > 1 ) {
+                item merged = *it;
+                merged.charges = static_cast<int>( total_charges );
+                const pocket_type pk_type = guess_pocket_for( ctr, merged );
+                if( ctr.put_in( merged, pk_type, false, nullptr, /*quiet=*/true ).success() ) {
+                    it = run_end;
+                    continue;
+                }
+            }
+            for( auto cur = it; cur != run_end; ++cur ) {
+                handle_one( *cur );
+            }
+            it = run_end;
+            continue;
+        }
+        handle_one( *it );
+        ++it;
     }
     ccb::domains::items::end_bulk_fill( ctr );
     ccb::domains::items::add_automatic_whitelist( ctr );
@@ -208,6 +318,75 @@ void put_into_container(
     items.emplace_back( std::move( ctr ) );
 }
 
+std::size_t create_single_item_entry( const Single_item_creator &creator,
+                                      Item_spawn_data::ItemList &list,
+                                      const time_point &birthday,
+                                      Item_spawn_data::RecursionList &rec,
+                                      spawn_flags flags, bool allow_bulk_stack,
+                                      const ccb::sim::WorldRuntime *world )
+{
+    std::size_t prev_list_size = list.size();
+    int cnt = 1;
+    if( creator.modifier ) {
+        auto modifier_count = creator.modifier->count;
+        if( flags & spawn_flags::maximized ) {
+            cnt = modifier_count.second;
+        } else {
+            cnt = ( modifier_count.first == modifier_count.second ) ? modifier_count.first :
+                  ccb::sim::random::range( world, modifier_count.first, modifier_count.second );
+        }
+    }
+    const bool use_rate = ( flags & spawn_flags::use_spawn_rate ) && creator.type == Single_item_creator::S_ITEM;
+    const float spawn_rate = use_rate ?
+                             options_manager::get_option<float>(
+                                 world ? world->options() : DynamicDataLoader::get_instance().options(),
+                                 "ITEM_SPAWNRATE" ) : 1.0f;
+    bool roll_rate = use_rate;
+    if( allow_bulk_stack && creator.type == Single_item_creator::S_ITEM && cnt > 1 && creator.id != "corpse" ) {
+        try_bulk_stack_single_item( creator, list, birthday, rec, use_rate, spawn_rate, cnt, roll_rate, world );
+    }
+    for( ; cnt > 0; cnt-- ) {
+        if( creator.type == Single_item_creator::S_ITEM ) {
+            item itm = creator.create_single_without_container( birthday, rec, world );
+            if( roll_rate && !itm.has_flag( json_flag_MISSION_ITEM ) && rng_float( world, 0, 1 ) > spawn_rate ) {
+                continue;
+            }
+            if( !itm.is_null() ) {
+                list.emplace_back( std::move( itm ) );
+            }
+        } else {
+            const item_group_id &group_id = creator.cached_group_id;
+            if( std::find( rec.begin(), rec.end(), group_id ) != rec.end() ) {
+                debugmsg( "recursion in item spawn list %s", creator.id.c_str() );
+                return list.size() - prev_list_size;
+            }
+            rec.push_back( group_id );
+            Item_spawn_data *isd = get_local_spawn_group( group_id );
+            if( isd == nullptr ) {
+                debugmsg( "unknown item spawn list %s", creator.id.c_str() );
+                return list.size() - prev_list_size;
+            }
+            std::size_t tmp_list_size = isd->create( list, birthday, rec, flags, world );
+            cata_assert( list.size() >= tmp_list_size );
+            rec.pop_back();
+            if( creator.modifier ) {
+                for( auto it = list.end() - tmp_list_size; it != list.end(); ++it ) {
+                    creator.modifier->modify( *it, creator.context(), world );
+                }
+            }
+        }
+    }
+    if( creator.artifact ) {
+        for( auto it = list.begin() + prev_list_size; it != list.end(); ++it ) {
+            ccb::domains::items::overwrite_relic( *( it ), creator.artifact->generate_relic( it->typeId(), world ) );
+        }
+    }
+    const std::size_t items_created = list.size() - prev_list_size;
+    put_into_container( list, items_created, creator.container_item, creator.container_item_variant,
+                        creator.sealed, birthday, creator.on_overflow, creator.context(), world );
+    return list.size() - prev_list_size;
+}
+
 } // namespace ccb::internal::item_group_split
 
 Single_item_creator::Single_item_creator( const std::string &_id, Type _type, int _probability,
@@ -215,6 +394,8 @@ Single_item_creator::Single_item_creator( const std::string &_id, Type _type, in
     : Item_spawn_data( _probability, context, event )
     , id( _id )
     , type( _type )
+    , cached_item_id( _type == S_ITEM ? itype_id( _id ) : itype_id() )
+    , cached_group_id( _type == S_ITEM_GROUP ? item_group_id( _id ) : item_group_id() )
 {
 }
 item Single_item_creator::create_single( const time_point &birthday, RecursionList &rec,
@@ -237,7 +418,7 @@ item Single_item_creator::create_single_without_container( const time_point &bir
     }
     Item_spawn_data *isd = nullptr;
     if( type == S_ITEM_GROUP ) {
-        item_group_id group_id( id );
+        const item_group_id &group_id = cached_group_id;
         if( std::find( rec.begin(), rec.end(), group_id ) != rec.end() ) {
             debugmsg( "recursion in item spawn list %s", id.c_str() );
             return item( itype_id::NULL_ID(), birthday );
@@ -264,7 +445,7 @@ item Single_item_creator::create_single_without_container( const time_point &bir
             if( id == "corpse" ) {
                 return item::make_corpse( mtype_id::NULL_ID(), birthday, "", -1, world );
             } else {
-                return item( itype_id( id ), birthday, -1, world );
+                return item( cached_item_id, birthday, -1, world );
             }
         }
     } )();
@@ -289,12 +470,10 @@ item Single_item_creator::create_single_without_container( const time_point &bir
         }
     }
     if( modifier ) {
-        modifier->modify( tmp, "modifier for " + context(), world );
-    } else {
+        modifier->modify( tmp, context(), world );
+    } else if( tmp.type->default_container.has_value() && !tmp.type->default_container->is_null() ) {
         int qty = tmp.count();
-        if( modifier ) {
-            qty = ccb::sim::random::range( world,  modifier->charges.first, modifier->charges.second );
-        } else if( tmp.made_of_from_type( phase_id::LIQUID ) ) {
+        if( tmp.made_of_from_type( phase_id::LIQUID ) ) {
             qty = item::INFINITE_CHARGES;
         }
         // TODO: change the spawn lists to contain proper references to containers
@@ -310,62 +489,8 @@ std::size_t Single_item_creator::create( ItemList &list,
         const time_point &birthday, RecursionList &rec, spawn_flags flags,
         const ccb::sim::WorldRuntime *world ) const
 {
-    std::size_t prev_list_size = list.size();
-    int cnt = 1;
-    if( modifier ) {
-        auto modifier_count = modifier->count;
-        if( flags & spawn_flags::maximized ) {
-            cnt = modifier_count.second;
-        } else {
-            cnt = ( modifier_count.first == modifier_count.second ) ? modifier_count.first :
-                  ccb::sim::random::range( world,
-                                           modifier_count.first, modifier_count.second );
-        }
-    }
-    float spawn_rate = options_manager::get_option<float>(
-                           world ? world->options() : DynamicDataLoader::get_instance().options(),
-                           "ITEM_SPAWNRATE" );
-    for( ; cnt > 0; cnt-- ) {
-        if( type == S_ITEM ) {
-            item itm = create_single_without_container( birthday, rec, world );
-            if( flags & spawn_flags::use_spawn_rate && !itm.has_flag( json_flag_MISSION_ITEM ) &&
-                rng_float( world,  0, 1 ) > spawn_rate ) {
-                continue;
-            }
-            if( !itm.is_null() ) {
-                list.emplace_back( std::move( itm ) );
-            }
-        } else {
-            item_group_id group_id( id );
-            if( std::find( rec.begin(), rec.end(), group_id ) != rec.end() ) {
-                debugmsg( "recursion in item spawn list %s", id.c_str() );
-                return list.size() - prev_list_size;
-            }
-            rec.push_back( group_id );
-            Item_spawn_data *isd = get_local_spawn_group( group_id );
-            if( isd == nullptr ) {
-                debugmsg( "unknown item spawn list %s", id.c_str() );
-                return list.size() - prev_list_size;
-            }
-            std::size_t tmp_list_size = isd->create( list, birthday, rec, flags, world );
-            cata_assert( list.size() >= tmp_list_size );
-            rec.pop_back();
-            if( modifier ) {
-                for( auto it = list.end() - tmp_list_size; it != list.end(); ++it ) {
-                    modifier->modify( *it, "modifier for " + context(), world );
-                }
-            }
-        }
-    }
-    if( artifact ) {
-        for( auto it = list.begin() + prev_list_size; it != list.end(); ++it ) {
-            ccb::domains::items::overwrite_relic( *( it ),  artifact->generate_relic( it->typeId(), world ) );
-        }
-    }
-    const std::size_t items_created = list.size() - prev_list_size;
-    ccb::internal::item_group_split::put_into_container( list, items_created, container_item, container_item_variant, sealed, birthday,
-                        on_overflow, context(), world );
-    return list.size() - prev_list_size;
+    return ccb::internal::item_group_split::create_single_item_entry(
+               *this, list, birthday, rec, flags, container_item.has_value(), world );
 }
 
 void Single_item_creator::check_consistency(
@@ -418,6 +543,7 @@ bool Single_item_creator::remove_item( const itype_id &itemid )
     if( type == S_ITEM ) {
         if( itemid.str() == id ) {
             type = S_NONE;
+            cached_item_id = itype_id();
             return true;
         }
     }
@@ -434,9 +560,10 @@ void Single_item_creator::replace_items( const std::unordered_map<itype_id, ityp
         modifier->replace_items( replacements );
     }
     if( type == S_ITEM ) {
-        auto it = replacements.find( itype_id( id ) );
+        auto it = replacements.find( cached_item_id );
         if( it != replacements.end() ) {
             id = it->second.str();
+            cached_item_id = it->second;
         }
     }
     // This part of code is currently only used in Item_factory::finalize_item_blacklist(), not during the game.

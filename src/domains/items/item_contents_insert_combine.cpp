@@ -402,7 +402,12 @@ ret_val<item *> item_contents::insert_item( const item &it,
         return ret_val<item *>::make_failure( nullptr, pocket.str() );
     }
 
-    ret_val<item *> inserted = pocket.value()->insert_item( it, false, true, ignore_contents );
+    const bool already_checked = !ignore_contents &&
+                                 ( pk_type == pocket_type::CONTAINER ||
+                                   pk_type == pocket_type::MAGAZINE ||
+                                   pk_type == pocket_type::MAGAZINE_WELL );
+    ret_val<item *> inserted = pocket.value()->insert_item( it, false, true, ignore_contents,
+                               already_checked );
     if( inserted.success() ) {
         if( unseal_pockets ) {
             pocket.value()->unseal();
@@ -426,8 +431,12 @@ ret_val<item *> item_contents::insert_item( item &&it,
         return ret_val<item *>::make_failure( nullptr, pocket.str() );
     }
 
+    const bool already_checked = !ignore_contents &&
+                                 ( pk_type == pocket_type::CONTAINER ||
+                                   pk_type == pocket_type::MAGAZINE ||
+                                   pk_type == pocket_type::MAGAZINE_WELL );
     ret_val<item *> inserted = pocket.value()->insert_item( std::move( it ), false, restack_charges,
-        ignore_contents );
+        ignore_contents, already_checked );
     if( inserted.success() ) {
         if( unseal_pockets ) {
             pocket.value()->unseal();

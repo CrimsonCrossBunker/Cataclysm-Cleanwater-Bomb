@@ -197,6 +197,8 @@ bool acquire_top_level_input_on_sim_thread(
             ccb::sim::session::set_top_level_input_state(
                 true, player_character.body_state().controlling_vehicle );
 
+            observe_sim_frontier_position( g_inst );
+            const bool leading_pending = !is_sim_leading_frontier_complete( g_inst );
             const bool anim_on = get_option<bool>( "ANIMATIONS" );
             const bool rain_active = anim_on && get_option<bool>( "ANIMATION_RAIN" ) &&
                                      g_inst.sim_world().weather.weather_id->weather_animation.symbol != NULL_UNICODE;
@@ -204,7 +206,8 @@ bool acquire_top_level_input_on_sim_thread(
             const bool periodic = rain_active || sct_active ||
                                   get_option<float>( "TURN_DURATION" ) > 0.005f ||
                                   !is_sim_idle_frontier_complete( g_inst );
-            const int wait_ms = dev_bridge::is_active() ? 25 : ( periodic ? 125 : 250 );
+            const int wait_ms = dev_bridge::is_active() ? 25 :
+                                ( leading_pending ? 4 : ( periodic ? 125 : 250 ) );
             if( !ccb::sim::session::wait_for_gameplay_input_from_sim(
                     out_item, std::chrono::milliseconds( wait_ms ) ) ) {
                 if( current_turn.has_timeout_elapsed() ) {
@@ -225,7 +228,11 @@ bool acquire_top_level_input_on_sim_thread(
                     g_inst.publish_gameplay_render_snapshot(
                         /*map_cache_ready=*/true, /*refresh_sidebar=*/false );
                 }
-                step_sim_idle_frontier_pregen( g_inst );
+                if( leading_pending ) {
+                    step_sim_leading_frontier_pregen( g_inst );
+                } else {
+                    step_sim_idle_frontier_pregen( g_inst );
+                }
                 continue;
             }
         }

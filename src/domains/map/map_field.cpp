@@ -346,6 +346,18 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
         }
     } else if( p.z() < map_self.max_z() ) {
         const tripoint_bub_ms up = p + tripoint_rel_ms::above;
+        const submap *const up_sm = map_self.unsafe_get_submap_at( up );
+        if( up_sm != nullptr && up_sm->is_deferred_mapgen() ) {
+            // Deferred non-uniform upper floors use t_open_air as a proxy, not a real hole.
+            // Do not let passive gas chain-materialize unopened building stories far from the player.
+            const bool real_opening_up = map_self.has_flag( ter_furn_flag::TFLAG_GOES_UP, p );
+            const bool near_player = map_self.world() != nullptr &&
+                                     map_self.world()->primary_character() != nullptr &&
+                                     rl_dist( p.xy(), map_self.world()->primary_character()->pos_bub( map_self ).xy() ) <= 12;
+            if( !real_opening_up && !near_player ) {
+                return;
+            }
+        }
         maptile up_tile = ccb::domains::maps::maptile_at_internal( map_self,  up );
         if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, up_tile ) && ccb::domains::maps::valid_move( map_self,  p, up, true, true ) ) {
             ccb::domains::maps::gas_spread_to( map_self,  cur, up_tile, up );

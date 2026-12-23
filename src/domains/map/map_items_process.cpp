@@ -537,7 +537,10 @@ void ccb::domains::maps::process_items_in_submap( map &map_self, submap &current
 
         const tripoint_bub_ms map_location = tripoint_bub_ms( grid_offset + active_item_ref.location,
             gridp.z() );
-        const furn_t &furn = map_self.furn( map_location ).obj();
+        const point_sm_ms sm_loc( active_item_ref.location.x(), active_item_ref.location.y() );
+        const ter_id tid = current_submap.get_ter( sm_loc );
+        const ter_t &ter = tid.obj();
+        const furn_t &furn = current_submap.get_furn( sm_loc ).obj();
 
         if( furn.has_flag( ter_furn_flag::TFLAG_DONT_REMOVE_ROTTEN ) ) {
             // plants contain a seed item which must not be removed under any circumstances.
@@ -546,17 +549,19 @@ void ccb::domains::maps::process_items_in_submap( map &map_self, submap &current
         }
         // root cellars are special
         temperature_flag flag = temperature_flag::NORMAL;
-        if( map_self.ter( map_location ) == ter_t_rootcellar ) {
+        if( tid == ter_t_rootcellar ) {
             flag = temperature_flag::ROOT_CELLAR;
         }
 
         float spoil_multiplier = 1.0f;
 
-        if( map_self.has_flag( ter_furn_flag::TFLAG_NO_SPOIL, map_location ) ) {
+        if( ter.has_flag( ter_furn_flag::TFLAG_NO_SPOIL ) ||
+            furn.has_flag( ter_furn_flag::TFLAG_NO_SPOIL ) ) {
             spoil_multiplier = 0.0f;
         }
 
-        bool furniture_is_sealed = map_self.has_flag( ter_furn_flag::TFLAG_SEALED, map_location );
+        bool furniture_is_sealed = ter.has_flag( ter_furn_flag::TFLAG_SEALED ) ||
+                                   furn.has_flag( ter_furn_flag::TFLAG_SEALED );
 
         map_stack items = map_self.i_at( map_location );
         process_map_items( map_self, items, active_item_ref.item_ref, active_item_ref.parent,

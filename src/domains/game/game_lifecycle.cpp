@@ -278,6 +278,7 @@ void reset_game_state( ccb::sim::WorldRuntime &wr )
     sw.unique_npcs.clear();
     wr.weather()->weather_override = WEATHER_NULL;
     wr.transient_state().save_loading_failed = false;
+    wr.transient_state().overmap_seen_cache_valid = false;
 }
 
 bool load_new_character_world( ccb::sim::WorldRuntime &wr )

@@ -291,6 +291,10 @@ int ccb::domains::items::fill_with( item &item_self,  const item &contained, con
     item_location loc;
     item_pocket *pocket = nullptr;
 
+    const bool bulk_fill = !count_by_charges && amount > 1;
+    if( bulk_fill ) {
+        item_self.get_contents().begin_bulk_fill();
+    }
     int num_contained = 0;
     while( amount > num_contained ) {
         if( count_by_charges || pocket == nullptr ||
@@ -342,6 +346,9 @@ int ccb::domains::items::fill_with( item &item_self,  const item &contained, con
         if( carrier ) {
             ccb::domains::items::on_pickup( *(result.value()),  *carrier );
         }
+    }
+    if( bulk_fill ) {
+        item_self.get_contents().end_bulk_fill();
     }
     if( num_contained == 0 ) {
         // Capacity can change between scheduling and executing an insert activity.

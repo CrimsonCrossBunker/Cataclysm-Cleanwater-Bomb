@@ -317,7 +317,9 @@ ret_val<void> item::put_in( const item &payload, pocket_type pk_type,
     } else if( runtime_state_.world != nullptr ) {
         ccb::domains::items::bind_item_world( *( result.value() ), runtime_state_.world );
     }
-    on_contents_changed();
+    if( !contents.is_bulk_filling() || pk_type == pocket_type::MOD ) {
+        on_contents_changed();
+    }
     return ret_val<void>::make_success( result.str() );
 }
 
@@ -470,6 +472,7 @@ void ccb::domains::items::begin_bulk_fill( item &item_self )
 void ccb::domains::items::end_bulk_fill( item &item_self )
 {
     item_self.get_contents().end_bulk_fill();
+    item_self.on_contents_changed();
 }
 
 item_pocket *ccb::domains::items::contained_where( item &item_self,  const item &contained )

@@ -24,6 +24,9 @@ using output = std::array<light_grid, OVERMAP_LAYERS>;
 struct snapshot {
     std::array<light_grid, OVERMAP_LAYERS> transparency;
     std::array<floor_grid, OVERMAP_LAYERS> floors;
+    std::array<const light_grid *, OVERMAP_LAYERS> transparency_ptrs{};
+    std::array<const floor_grid *, OVERMAP_LAYERS> floor_ptrs{};
+    bool use_external_ptrs = false;
     tripoint_bub_ms origin;
     int offset_distance = 0;
     float numerator = 1.0f;

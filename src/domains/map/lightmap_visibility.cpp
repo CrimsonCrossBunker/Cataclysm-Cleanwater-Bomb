@@ -461,16 +461,10 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
                     values.numerator = 1.0f;
                     values.direction = directions_to_cast;
                     values.trig_distance = trigdist;
-                    const int radius = std::max( 0, MAX_VIEW_DISTANCE - penalty );
-                    const int oz = origin.z() + OVERMAP_DEPTH;
-                    const int z_lo = directions_to_cast == vertical_direction::UP ?
-                                     std::max( 0, oz ) : std::max( 0, oz - radius );
-                    const int z_hi = directions_to_cast == vertical_direction::DOWN ?
-                                     std::min( OVERMAP_LAYERS - 1, oz ) :
-                                     std::min( OVERMAP_LAYERS - 1, oz + radius );
-                    for( int z = z_lo; z <= z_hi; ++z ) {
-                        values.transparency[z] = *transparency_caches[z];
-                        values.floors[z] = *floor_caches[z];
+                    values.use_external_ptrs = true;
+                    for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+                        values.transparency_ptrs[z] = transparency_caches[z];
+                        values.floor_ptrs[z] = floor_caches[z];
                     }
                 }
                 const bool capture_walls = floor_blocked_caches != nullptr;

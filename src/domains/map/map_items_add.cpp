@@ -64,18 +64,20 @@ bool has_room_for_stack( map &map_self, const tripoint_bub_ms &e, const item &st
 bool place_charge_slice_on_tile( map &map_self, const tripoint_bub_ms &e, item &obj, int qty,
                                  const drop_callback &on_drop,
                                  const std::function<bool( int )> &take_source,
-                                 std::optional<std::pair<item *, tripoint_bub_ms>> &charge_first_added )
+                                 std::optional<std::pair<item *, tripoint_bub_ms>> &charge_first_added,
+                                 const bool skip_room_check = false )
 {
     if( qty < 1 ) {
         return false;
     }
     item slice = obj;
     slice.charges = qty;
-    if( drop_action_applies_to( slice ) && on_drop( slice, e ) ) {
+    const bool ran_on_drop = drop_action_applies_to( slice );
+    if( ran_on_drop && on_drop( slice, e ) ) {
         obj.charges -= qty;
         return true;
     }
-    if( !has_room_for_stack( map_self, e, slice ) ) {
+    if( ( ran_on_drop || !skip_room_check ) && !has_room_for_stack( map_self, e, slice ) ) {
         return false;
     }
     // Drop actions may replace the destination or remove the original
@@ -123,7 +125,7 @@ std::pair<item *, tripoint_bub_ms> add_counted_charges_to_map(
     // Target tile first.
     if( tile_accepts_drop_item( map_self, obj, pos ) && has_room_for_stack( map_self, pos, obj ) ) {
         if( place_charge_slice_on_tile( map_self, pos, obj, charges_that_fit( pos ), on_drop,
-                                        take_source, charge_first_added ) ) {
+                                        take_source, charge_first_added, true ) ) {
             return { &null_item_reference(), tripoint_bub_ms::invalid };
         }
     }
@@ -146,12 +148,15 @@ std::pair<item *, tripoint_bub_ms> add_counted_charges_to_map(
                 map_self.has_flag( ter_furn_flag::TFLAG_SEALED, e ) ) {
                 continue;
             }
+            const int fit = charges_that_fit( e );
+            if( fit < 1 || !has_room_for_stack( map_self, e, obj ) ) {
+                continue;
+            }
             if( ccb::domains::maps::route( map_self, pos, pathfinding_target::point( e ), setting ).empty() ) {
                 continue;
             }
-            if( has_room_for_stack( map_self, e, obj ) &&
-                place_charge_slice_on_tile( map_self, e, obj, charges_that_fit( e ), on_drop,
-                                            take_source, charge_first_added ) ) {
+            if( place_charge_slice_on_tile( map_self, e, obj, fit, on_drop,
+                                            take_source, charge_first_added, true ) ) {
                 return charge_first_added ? charge_first_added.value() :
                        std::make_pair( &null_item_reference(), tripoint_bub_ms::invalid );
             }

@@ -152,6 +152,12 @@ struct RuntimeTransientState {
     std::string secondary_lang = "en";
     double turn_save_io_ms = 0.0;
     double turn_map_shift_gen_ms = 0.0;
+    bool overmap_seen_cache_valid = false;
+    int overmap_seen_cache_x = 0;
+    int overmap_seen_cache_y = 0;
+    int overmap_seen_cache_z = 0;
+    int overmap_seen_cache_dist = -1;
+    bool overmap_seen_cache_trigdist = false;
 };
 
 /** Explicit service table bound to one WorldRuntime instance. */

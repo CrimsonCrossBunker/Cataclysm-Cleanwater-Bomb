@@ -31,6 +31,7 @@ struct QueuedGameplayInput {
     std::string text;
     std::string action;
     bool requires_ui_sync = false;
+    bool is_repeat = false;
 };
 
 struct LoadingProgressSnapshot {

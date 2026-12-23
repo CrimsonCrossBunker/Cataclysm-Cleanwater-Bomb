@@ -283,7 +283,13 @@ void game::flush_throttled_render_snapshot_if_pending()
     snapshot_throttled_pending_ = false;
     if( ccb::sim::session::on_sim_thread() &&
         ccb::legacy_frontends::is_tileset_render_active() ) {
-        publish_gameplay_render_snapshot( /*map_cache_ready=*/false );
+        map &here = runtime().current_map();
+        ccb::domains::maps::build_map_cache( here, sim_world().u.posz() );
+        here.update_visibility_cache( sim_world().u.posz() );
+        if( game_windows( *this ).liveview ) {
+            game_windows( *this ).liveview->refresh_if_enabled( here );
+        }
+        publish_gameplay_render_snapshot( /*map_cache_ready=*/true );
         ccb::sim::session::request_viewport_invalidation_from_sim();
     }
 }
@@ -356,43 +362,45 @@ void game::publish_gameplay_render_snapshot( const bool map_cache_ready,
 void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorized_pos )
 {
     CATA_PROFILE_SCOPE_NAMED( "game.mid_step" );
+    observe_sim_frontier_position( *this );
     flush_pending_world_ui_requests_to_uistate( runtime() );
     ccb::domains::maps::build_map_cache( m, u.posz() );
-    m.update_visibility_cache( u.posz() );
 
     const bool slowed_time = sim_world().uquit == QUIT_NO &&
                              std::max( u.get_speed(), 100 ) * 2 < u.get_moves();
     ccb::sim::session::set_time_slowed_hint( slowed_time );
-    if( game_windows( *this ).liveview ) {
-        game_windows( *this ).liveview->refresh_if_enabled( m );
-    }
 
     const bool skip_snapshot = skip_mid_step_render || should_skip_mid_step_render( u, m );
     bool throttled = false;
+    const auto refresh_vis_and_liveview = [&]() {
+        m.update_visibility_cache( u.posz() );
+        if( game_windows( *this ).liveview ) {
+            game_windows( *this ).liveview->refresh_if_enabled( m );
+        }
+    };
     if( !skip_snapshot ) {
         wait_popup_reset();
-        if( ccb::sim::session::on_sim_thread() ) {
-            if( ccb::legacy_frontends::is_tileset_render_active() ) {
-                const bool allow_wallclock_throttle =
-                    !input_replay::is_recording() && !input_replay::is_replaying();
-                const auto now = std::chrono::steady_clock::now();
-                const bool hot_backlog = ccb::sim::session::has_queued_hot_gameplay_input();
-                const bool within_budget =
-                    last_mid_step_snapshot_pub_.time_since_epoch().count() != 0 &&
-                    std::chrono::duration_cast<std::chrono::milliseconds>(
-                        now - last_mid_step_snapshot_pub_ ).count() < 16;
-                if( allow_wallclock_throttle && hot_backlog && !queue_screenshot &&
-                    within_budget ) {
-                    snapshot_throttled_pending_ = true;
-                    throttled = true;
-                } else {
-                    publish_gameplay_render_snapshot( /*map_cache_ready=*/true );
-                    ccb::sim::session::request_viewport_invalidation_from_sim();
-                }
-            } else {
-                ccb::sim::prompts::redraw_gameplay_ui();
-            }
+        const bool on_sim = ccb::sim::session::on_sim_thread();
+        const bool tileset_active = on_sim && ccb::legacy_frontends::is_tileset_render_active();
+        const bool allow_throttle =
+            tileset_active && !input_replay::is_recording() && !input_replay::is_replaying();
+        const bool within_budget =
+            last_mid_step_snapshot_pub_.time_since_epoch().count() != 0 &&
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - last_mid_step_snapshot_pub_ ).count() < 16;
+        if( allow_throttle && ccb::sim::session::has_queued_hot_gameplay_input() &&
+            !queue_screenshot && within_budget ) {
+            snapshot_throttled_pending_ = true;
+            throttled = true;
+        } else if( tileset_active ) {
+            refresh_vis_and_liveview();
+            publish_gameplay_render_snapshot( /*map_cache_ready=*/true );
+            ccb::sim::session::request_viewport_invalidation_from_sim();
+        } else if( on_sim ) {
+            refresh_vis_and_liveview();
+            ccb::sim::prompts::redraw_gameplay_ui();
         } else {
+            refresh_vis_and_liveview();
             const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
                                            "ANIMATIONS" ) &&
                                            !u.has_destination() &&
@@ -406,6 +414,8 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
                 ccb::sim::prompts::redraw_gameplay_ui();
             }
         }
+    } else {
+        refresh_vis_and_liveview();
     }
 
     const tripoint_bub_ms mem_pos = u.pos_bub( m );
