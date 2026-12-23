@@ -5,6 +5,7 @@
 #include <cmath>
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
+#include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/effect.h"

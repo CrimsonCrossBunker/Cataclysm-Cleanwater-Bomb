@@ -4,6 +4,7 @@
 
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
+#include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/effect_source.h"
@@ -23,6 +24,9 @@
 
 namespace ccb::domains::grappling
 {
+static const json_character_flag json_flag_CANNOT_GAIN_EFFECTS( "CANNOT_GAIN_EFFECTS" );
+static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
+
 namespace
 {
 bool hostile_grab( const Creature &victim )
@@ -77,8 +81,8 @@ bool can_grab( Character &who, Creature &victim )
         victim.has_effect( efftype_id( "grappled" ) ) ||
         victim.has_effect( efftype_id( "incorporeal" ) ) ||
         ( mon && ( mon->has_flag( mon_flag_id( "GRAB_IMMUNE" ) ) ||
-                   mon->has_flag( mon_flag_IMMOBILE ) || mon->has_flag( mon_flag_CANNOT_MOVE ) ||
-                   mon->has_flag( mon_flag_CANNOT_GAIN_EFFECTS ) || mon->has_flag( mon_flag_PLASTIC ) ) ) ) {
+                   mon->has_flag( mon_flag_IMMOBILE ) || mon->has_flag( json_flag_CANNOT_MOVE ) ||
+                   mon->has_flag( json_flag_CANNOT_GAIN_EFFECTS ) || mon->has_flag( mon_flag_PLASTIC ) ) ) ) {
         return false;
     }
     const Character *ch = victim.as_character();

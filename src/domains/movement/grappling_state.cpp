@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include "domains/character/character.h"
+#include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/effect.h"
@@ -143,7 +144,7 @@ bool prepare_drag( Character &who, map &here, const tripoint_bub_ms &destination
     const double load = units::to_kilogram( victim->get_weight() ) /
                         std::max( 1, who.get_str() * static_cast<int>( who.get_size() ) );
     const int odds = static_cast<int>( std::clamp( load * load, 1.0, 1000.0 ) );
-    if( ccb::sim::random::one_in( who.world(), odds ) ) {
+    if( ccb::sim::random::chance( who.world(), odds ) ) {
         return true;
     }
     who.add_msg_if_player( m_bad, _( "You strain to drag %s." ), victim->disp_name() );
