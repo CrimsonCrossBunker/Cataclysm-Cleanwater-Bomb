@@ -215,10 +215,13 @@ void prompt_add_fuel( Character &who, map &here, vehicle &veh_self, int gasifier
                 ++loaded;
             }
         }
-        who.add_msg_if_player( loaded > 0 ? m_good : m_info,
-                               loaded > 0 ? _( "You load %d fuel items into the wood gasifier hopper." ) :
-                               _( "The wood gasifier hopper is full." ),
-                               loaded );
+        if( loaded > 0 ) {
+            who.add_msg_if_player( m_good,
+                                   _( "You load %d fuel items into the wood gasifier hopper." ),
+                                   loaded );
+        } else {
+            who.add_msg_if_player( m_info, _( "The wood gasifier hopper is full." ) );
+        }
         return;
     }
     std::string moved_name;
@@ -287,7 +290,7 @@ std::string build_menu_title( const vehicle &veh_self, const map &here, int gasi
                               temp_c >= ready_temp_c ? _( "ready" ) :
                               _( "warming up" );
     return string_format(
-               _( "Wood gasifier [%1$s | %2$.0f/%3$.0f C | hopper %.1f/%.0f L (%.1f kg)]" ),
+               _( "Wood gasifier [%1$s | %2$.0f/%3$.0f C | hopper %4$.1f/%5$.0f L (%6$.1f kg)]" ),
                state, temp_c, ready_temp_c, used_l, cap_l, fuel_kg );
 }
 
