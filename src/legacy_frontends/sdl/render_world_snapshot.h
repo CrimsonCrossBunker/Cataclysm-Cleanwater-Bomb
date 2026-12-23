@@ -102,7 +102,13 @@ struct render_dynamic_tile_extras {
 
 struct tripoint_bub_ms_less {
     bool operator()( const tripoint_bub_ms &a, const tripoint_bub_ms &b ) const noexcept {
-        return std::tie( a.z(), a.y(), a.x() ) < std::tie( b.z(), b.y(), b.x() );
+        if( a.z() != b.z() ) {
+            return a.z() < b.z();
+        }
+        if( a.y() != b.y() ) {
+            return a.y() < b.y();
+        }
+        return a.x() < b.x();
     }
 };
 

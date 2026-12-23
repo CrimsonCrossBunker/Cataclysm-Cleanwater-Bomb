@@ -588,9 +588,12 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
                                      owners, fronts, lane_housing, interiors );
     }
 
-    place_atlas_service_lanes( *this, origin, owners, fronts, lane_housing, blocked_roads );
+    if( blocked_owned.empty() ) {
+        blocked_owned = *blocked_shared;
+    }
+    place_atlas_service_lanes( *this, origin, owners, fronts, lane_housing, blocked_owned );
     populate_atlas_neighborhood_lots( *this, settings->get_settings_city(), origin, mapped_highways,
-                                      districts, city_profiles, blocked_roads,
+                                      districts, city_profiles, blocked_owned,
                                       overmap_special_placements, owners, city_tiles,
                                       fronts, lane_housing, interiors );
     trim_unbuilt_urban_stubs( *this, origin, streets, overmap_special_placements, city_tiles,

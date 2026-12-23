@@ -141,7 +141,7 @@ void prewarm_all_fonts( const SDL_Renderer_Ptr &target_renderer )
 
 } // namespace
 
-void prewarm_renderer_resources()
+void sdltiles_shared::prewarm_renderer_resources()
 {
     if( test_mode || !renderer ) {
         return;
