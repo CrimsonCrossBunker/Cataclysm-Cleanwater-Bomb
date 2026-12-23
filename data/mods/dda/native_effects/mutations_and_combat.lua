@@ -235,6 +235,25 @@ return {
         description = ccb.content.text("You are being crushed by a crowd."),
         maximum_duration_turns = 2,
     },
+    -- CTLG #26/#58, fairyarmadillo (worm-girl), CC-BY-SA-3.0.
+    {
+        id = "grappled",
+        name = ccb.content.text("Grappled"),
+        description = ccb.content.text("Someone is holding you in place.  Attempt to move or wait to break free."),
+        rating = "bad",
+        maximum_intensity = 100,
+        show_in_info = true,
+        show_intensity = true,
+        calls = { { "flag", "GRAB" }, { "modifier", "dodge", "amount", { base = -10 } } },
+    },
+    {
+        id = "grappling",
+        name = ccb.content.text("Grappling"),
+        description = ccb.content.text("You are holding another creature.  Move to drag them, throw to hurl them, or grab again to release them.  Maintaining the hold consumes stamina."),
+        maximum_intensity = 1,
+        show_in_info = true,
+        calls = { { "flag", "GRAB_FILTER" }, { "modifier", "dodge", "amount", { base = -8 } } },
+    },
     -- -dodge (can't really miss something holding you)
     {
         id = "grabbing",
