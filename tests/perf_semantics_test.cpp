@@ -50,6 +50,9 @@
 #include "sim/session/sim_ui_marshal_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #if defined(TILES)
+    #include "legacy_frontends/curses/cursesdef.h"
+    #include "legacy_frontends/input/input.h"
+    #include "legacy_frontends/input/input_context.h"
     #include "legacy_frontends/sdl/frame_clock.h"
     #include "legacy_frontends/sdl/sdltiles.h"
     #include "legacy_frontends/sdl/smooth_camera.h"
@@ -516,6 +519,70 @@ TEST_CASE( "sim_thread_top_level_input_fallback_when_tiles_disabled",
     CHECK( item.action == "__UI_FALLBACK__" );
     CHECK_FALSE( ready_after_fallback );
     CHECK( stats.sync_ui_calls == 0 );
+}
+
+TEST_CASE( "sim_thread_top_level_key_translation_respects_keychar_and_keycode_modes",
+           "[perf_semantics][sim_thread]" )
+{
+    auto make_keydown = []( const SDL_Keycode sym ) {
+        SDL_Event ev{};
+        ev.type = CATA_KEYDOWN;
+        ev.key.key = sym;
+        ev.key.mod = 0;
+        ev.key.scancode = SDL_SCANCODE_UNKNOWN;
+        return ev;
+    };
+
+    input_event out;
+    const SDL_Event f1_down = make_keydown( SDLK_F1 );
+    const SDL_Event f2_down = make_keydown( SDLK_F2 );
+
+    // keychar mode (default desktop setting) must emit keyboard_char KEY_F(n) even before text input activates.
+    REQUIRE( translate_top_level_sdl_key_event( f1_down, keyboard_mode::keychar, true, out ) );
+    CHECK( out.type == input_event_t::keyboard_char );
+    CHECK( out.get_first_input() == KEY_F( 1 ) );
+
+    REQUIRE( translate_top_level_sdl_key_event( f2_down, keyboard_mode::keychar, true, out ) );
+    CHECK( out.type == input_event_t::keyboard_char );
+    CHECK( out.get_first_input() == KEY_F( 2 ) );
+
+    REQUIRE( translate_top_level_sdl_key_event( f1_down, keyboard_mode::keychar, false, out ) );
+    CHECK( out.type == input_event_t::keyboard_char );
+    CHECK( out.get_first_input() == KEY_F( 1 ) );
+
+    // keycode mode must continue emitting raw SDL keycode events.
+    REQUIRE( translate_top_level_sdl_key_event( f1_down, keyboard_mode::keycode, false, out ) );
+    CHECK( out.type == input_event_t::keyboard_code );
+    CHECK( out.get_first_input() == static_cast<int>( SDLK_F1 ) );
+
+    // Printable keys in keychar mode wait for CATA_TEXTINPUT when text input is active.
+    const SDL_Event w_down = make_keydown( SDLK_W );
+    SDL_Event w_text{};
+    w_text.type = CATA_TEXTINPUT;
+    w_text.text.text = "w";
+
+    CHECK_FALSE( translate_top_level_sdl_key_event( w_down, keyboard_mode::keychar, true, out ) );
+    REQUIRE( translate_top_level_sdl_key_event( w_text, keyboard_mode::keychar, true, out ) );
+    CHECK( out.type == input_event_t::keyboard_char );
+    CHECK( out.get_first_input() == 'w' );
+    CHECK( out.text == "w" );
+    CHECK_FALSE( translate_top_level_sdl_key_event( w_text, keyboard_mode::keycode, false, out ) );
+
+    // User-added keyboard_char F1 binding on "debug" must match repeatedly through DEFAULTMODE.
+    std::vector<input_event> &debug_events =
+        const_cast<std::vector<input_event> &>(
+            inp_mngr.get_input_for_action( "debug", "DEFAULTMODE" ) );
+    const std::vector<input_event> saved_events = debug_events;
+    on_out_of_scope restore_debug_bindings( [&]() {
+        debug_events = saved_events;
+    } );
+    debug_events.emplace_back( KEY_F( 1 ), input_event_t::keyboard_char );
+    const input_context &ctxt = get_default_mode_input_context_for_mode( false );
+    for( int i = 0; i < 3; ++i ) {
+        input_event translated;
+        REQUIRE( translate_top_level_sdl_key_event( f1_down, keyboard_mode::keychar, true, translated ) );
+        CHECK( ctxt.input_to_action( translated ) == "debug" );
+    }
 }
 
 TEST_CASE( "subtile_vehicle_smooth_camera_phase_lock_no_boundary_jump",

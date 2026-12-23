@@ -575,19 +575,26 @@ bool dispatch_top_level_sdl_event(
         push_ui_sentinel_to_sim( "__QUIT__" );
         return false;
     }
-    if( ev.type == CATA_KEYDOWN || ( ev.type == CATA_KEYUP && ev.key.repeat ) ) {
+    if( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP || ev.type == CATA_TEXTINPUT ) {
         if( ev.type == CATA_KEYDOWN && get_option<std::string>( "HIDE_CURSOR" ) != "show" &&
             IsCursorVisible() ) {
             HideCursor();
         }
-        const input_event key_evt = sdl_keysym_to_keycode_evt( GetKeysym( ev ) );
-        if( key_evt.type != input_event_t::error ) {
+        const keyboard_mode mode = input_manager::actual_keyboard_mode( keyboard_mode::keycode );
+#if !defined(__ANDROID__) && !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE == 1)
+        const bool text_input_active = IsTextInputActive( sdltiles_shared::window.get() );
+        if( ev.type == CATA_KEYDOWN && mode == keyboard_mode::keychar && !text_input_active ) {
+            window_focus = true;
+            StartTextInput( sdltiles_shared::window.get() );
+        }
+#else
+        const bool text_input_active = true;
+#endif
+        input_event key_evt;
+        if( translate_top_level_sdl_key_event( ev, mode, text_input_active, key_evt ) ) {
             had_mouse_move = false;
             return enqueue_top_level_event_from_ui( key_evt );
         }
-        return true;
-    }
-    if( ev.type == CATA_KEYUP ) {
         return true;
     }
     if( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) {
@@ -650,6 +657,59 @@ bool dispatch_top_level_sdl_event(
 
 } // namespace
 
+bool translate_top_level_sdl_key_event(
+    const SDL_Event &ev, const keyboard_mode mode, const bool text_input_active, input_event &out )
+{
+    if( ev.type == CATA_KEYDOWN ) {
+        if( mode == keyboard_mode::keychar ) {
+            const int lc = sdl_keysym_to_curses( GetKeysym( ev ) );
+            if( lc > 0 ) {
+                if( !add_alt_code( lc ) ) {
+                    out = input_event( lc, input_event_t::keyboard_char );
+                    return true;
+                }
+                return false;
+            }
+            if( lc == 0 && !text_input_active ) {
+                out = sdl_keysym_to_keycode_evt( GetKeysym( ev ) );
+                return out.type != input_event_t::error;
+            }
+            return false;
+        }
+        out = sdl_keysym_to_keycode_evt( GetKeysym( ev ) );
+        return out.type != input_event_t::error;
+    }
+    if( ev.type == CATA_KEYUP ) {
+        if( mode == keyboard_mode::keychar ) {
+            if( GetKeysym( ev ).sym == SDLK_LALT || GetKeysym( ev ).sym == SDLK_RALT ) {
+                const int code = end_alt_code();
+                if( code != 0 ) {
+                    out = input_event( code, input_event_t::keyboard_char );
+                    out.text = utf32_to_utf8( code );
+                    return true;
+                }
+            }
+            return false;
+        }
+        if( ev.key.repeat ) {
+            out = sdl_keysym_to_keycode_evt( GetKeysym( ev ) );
+            return out.type != input_event_t::error;
+        }
+        return false;
+    }
+    if( ev.type == CATA_TEXTINPUT ) {
+        if( mode == keyboard_mode::keychar && ev.text.text != nullptr &&
+            !add_alt_code( *ev.text.text ) && std::strlen( ev.text.text ) > 0 ) {
+            const unsigned lc = UTF8_getch( ev.text.text );
+            out = input_event( lc, input_event_t::keyboard_char );
+            out.text = ev.text.text;
+            return true;
+        }
+        return false;
+    }
+    return false;
+}
+
 void pump_top_level_gameplay_input_from_ui_loop()
 {
     if( test_mode || !ccb::sim::session::is_top_level_input_ready() ) {
@@ -671,7 +731,11 @@ void pump_top_level_gameplay_input_from_ui_loop()
     }
 
 #if !defined(__ANDROID__) && !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE == 1)
-    focus_aware_stop_text_input();
+    if( input_manager::actual_keyboard_mode( keyboard_mode::keycode ) == keyboard_mode::keychar ) {
+        focus_aware_start_text_input();
+    } else {
+        focus_aware_stop_text_input();
+    }
 #endif
 
     static mouse_button_capture top_level_imgui_mouse_buttons;

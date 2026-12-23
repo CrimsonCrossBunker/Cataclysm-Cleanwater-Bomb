@@ -549,6 +549,10 @@ void focus_aware_start_text_input()
 #if defined(__ANDROID__)
     StartTextInput( sdltiles_shared::window.get() );
 #else
+    if( !window_focus && sdltiles_shared::window &&
+        ( SDL_GetWindowFlags( sdltiles_shared::window.get() ) & SDL_WINDOW_INPUT_FOCUS ) != 0 ) {
+        window_focus = true;
+    }
     if( window_focus ) {
         StartTextInput( sdltiles_shared::window.get() );
     } else {
@@ -563,7 +567,9 @@ void focus_aware_stop_text_input()
     StopTextInput( sdltiles_shared::window.get() );
 #else
     if( window_focus ) {
-        StopTextInput( sdltiles_shared::window.get() );
+        if( IsTextInputActive( sdltiles_shared::window.get() ) ) {
+            StopTextInput( sdltiles_shared::window.get() );
+        }
     } else {
         text_input_active_when_regaining_focus = false;
     }

@@ -237,9 +237,14 @@ class ScopedSidebarCapture
  * Render the latest published terrain, overlay, sidebar, and minimap snapshots
  * on the UI/render thread with zero live world reads and zero simulation mutex waits.
  */
+struct input_event;
+enum class keyboard_mode;
+
 void init_gameplay_viewport_geometry_for_sim_thread();
 bool render_published_gameplay_frame();
 bool present_published_gameplay_frame_from_ui_loop();
+bool translate_top_level_sdl_key_event(
+    const SDL_Event &ev, keyboard_mode mode, bool text_input_active, input_event &out );
 void pump_top_level_gameplay_input_from_ui_loop();
 
 #endif // TILES
