@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -152,6 +153,21 @@ protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &sp
     return ans;
 }
 
+void configure_choice_menu( uilist &menu, const protocol::ChoiceSpec &spec )
+{
+    menu.allow_cancel = spec.allow_cancel;
+    menu.desc_enabled = std::any_of( spec.options.begin(), spec.options.end(),
+    []( const protocol::ChoiceOption & option ) {
+        return !option.description.empty();
+    } );
+    menu.hilight_disabled = menu.desc_enabled;
+    const auto first_enabled = std::find_if( spec.options.begin(), spec.options.end(),
+    []( const protocol::ChoiceOption & option ) {
+        return option.enabled;
+    } );
+    menu.selected = static_cast<int>( std::distance( spec.options.begin(), first_enabled ) );
+}
+
 protocol::ChoiceAnswer present_select_one( const protocol::ChoiceSpec &spec,
         const std::string &prompt )
 {
@@ -163,9 +179,7 @@ protocol::ChoiceAnswer present_select_one( const protocol::ChoiceSpec &spec,
     }
     uilist menu;
     menu.text = prompt;
-    menu.allow_cancel = spec.allow_cancel;
-    menu.desc_enabled = true;
-    menu.hilight_disabled = true;
+    configure_choice_menu( menu, spec );
     for( std::size_t i = 0; i < spec.options.size(); ++i ) {
         const protocol::ChoiceOption &opt = spec.options[i];
         menu.addentry_desc( static_cast<int>( i ), opt.enabled, MENU_AUTOASSIGN, opt.label,
@@ -192,10 +206,10 @@ protocol::ChoiceAnswer present_select_many( const protocol::ChoiceSpec &spec,
     for( int iter = 0; iter < 256; ++iter ) {
         uilist menu;
         menu.text = prompt;
-        menu.allow_cancel = spec.allow_cancel;
-        menu.desc_enabled = true;
-        menu.hilight_disabled = true;
-        menu.selected = last_idx;
+        configure_choice_menu( menu, spec );
+        if( iter > 0 ) {
+            menu.selected = last_idx;
+        }
         for( std::size_t i = 0; i < spec.options.size(); ++i ) {
             const protocol::ChoiceOption &opt = spec.options[i];
             const bool is_picked =

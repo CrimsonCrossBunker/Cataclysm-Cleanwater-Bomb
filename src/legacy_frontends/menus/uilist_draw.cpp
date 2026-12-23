@@ -174,7 +174,8 @@ void uilist_impl::draw_menu_row( const int index, const float entry_height, ImGu
         parent.need_to_scroll = true;
         is_selected = parent.clicked = true;
     }
-    bool is_hovered = ImGui::IsItemHovered( ImGuiHoveredFlags_NoNavOverride );
+    bool is_hovered = ImGui::IsItemHovered( ImGuiHoveredFlags_NoNavOverride |
+                                            ( parent.hilight_disabled ? ImGuiHoveredFlags_AllowWhenDisabled : ImGuiHoveredFlags_None ) );
     bool mouse_moved = ImGui::GetCurrentContext()->HoveredId !=
                        ImGui::GetCurrentContext()->HoveredIdPreviousFrame;
     if( is_hovered && mouse_moved ) {
