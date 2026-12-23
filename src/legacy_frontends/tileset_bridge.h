@@ -10,6 +10,7 @@ namespace ccb::legacy_frontends
 {
 
 bool is_tileset_build_enabled();
+bool is_tileset_render_active();
 void load_tileset_bridge();
 void sync_tileset_zoom_bridge( int tileset_zoom, int overmap_zoom );
 std::string find_bullet_sprite_id_bridge( const std::string &item_type_id,

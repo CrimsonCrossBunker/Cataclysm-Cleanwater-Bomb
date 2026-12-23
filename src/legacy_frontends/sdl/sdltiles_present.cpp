@@ -674,7 +674,7 @@ void clear_window_area( const catacurses::window &win_ )
 
 bool present_published_gameplay_frame_from_ui_loop()
 {
-    if( test_mode || !use_tiles || !tilecontext ) {
+    if( test_mode ) {
         return false;
     }
     if( !ccb::sim::session::is_top_level_input_ready() ) {
@@ -691,6 +691,9 @@ bool present_published_gameplay_frame_from_ui_loop()
                 }
             }
         }
+    }
+    if( !use_tiles || !tilecontext ) {
+        return false;
     }
     drain_renderer_recovery();
     if( renderer_should_abort_frame() ) {

@@ -652,7 +652,11 @@ bool dispatch_top_level_sdl_event(
 
 void pump_top_level_gameplay_input_from_ui_loop()
 {
-    if( test_mode || !use_tiles || !tilecontext || !ccb::sim::session::is_top_level_input_ready() ) {
+    if( test_mode || !ccb::sim::session::is_top_level_input_ready() ) {
+        return;
+    }
+    if( !use_tiles || !tilecontext ) {
+        push_ui_sentinel_to_sim( "__UI_FALLBACK__" );
         return;
     }
     if( ui_adaptor::ui_stack_size() > 1 ||

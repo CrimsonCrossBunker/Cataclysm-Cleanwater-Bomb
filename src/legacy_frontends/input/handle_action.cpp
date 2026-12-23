@@ -129,7 +129,9 @@ input_event decode_queued_gameplay_input( const ccb::sim::session::QueuedGamepla
 
 bool can_use_async_top_level_input( game &g_inst, const avatar &player_character )
 {
-    if( !ccb::sim::session::on_sim_thread() || test_mode || g_inst.sim_world().is_looking ||
+    if( !ccb::sim::session::on_sim_thread() ||
+        !ccb::legacy_frontends::is_tileset_render_active() ||
+        test_mode || g_inst.sim_world().is_looking ||
         g_inst.sim_world().uquit != QUIT_NO ||
         input_replay::is_replaying() || input_replay::is_recording() ||
         ccb::core::has_active_ui_prompt_hook() ) {
@@ -626,8 +628,12 @@ bool game::handle_action()
             // Curses does not redraw itself so do it here
             invalidate_main_ui_adaptor();
         }
-    } else if( ccb::legacy_frontends::is_tileset_build_enabled() ) {
+    } else if( ccb::legacy_frontends::is_tileset_render_active() ) {
         ccb::sim::session::void_tileset_async_anim();
+    } else {
+        ccb::sim::session::marshal_to_ui_if_on_sim( [this]() {
+            invalidate_main_ui_adaptor();
+        } );
     }
 
     std::optional<tripoint_bub_ms> mouse_target;

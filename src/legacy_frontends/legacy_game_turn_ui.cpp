@@ -53,6 +53,7 @@
 #include "domains/systems/sounds.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
@@ -509,7 +510,8 @@ void game::present_turn()
                              std::max( u.get_speed(), 100 ) * 2 < u.get_moves();
     ccb::sim::session::set_time_slowed_hint( slowed_time );
 
-    if( ccb::sim::session::on_sim_thread() ) {
+    if( ccb::sim::session::on_sim_thread() &&
+        ccb::legacy_frontends::is_tileset_render_active() ) {
         static std::chrono::steady_clock::time_point s_last_async_pub{};
         const bool next_turn_skips_mid_step =
             ( u.get_moves() + u.get_speed() <= 0 ) ||

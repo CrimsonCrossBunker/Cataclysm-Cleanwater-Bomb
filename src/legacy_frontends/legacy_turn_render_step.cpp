@@ -24,6 +24,7 @@
 #include "domains/systems/sounds.h"
 #include "domains/worldgen/weather.h"
 #include "domains/worldgen/weather_type.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "legacy_frontends/uistate.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_gamestate.h"
@@ -215,7 +216,8 @@ void game::flush_throttled_render_snapshot_if_pending()
         return;
     }
     snapshot_throttled_pending_ = false;
-    if( ccb::sim::session::on_sim_thread() ) {
+    if( ccb::sim::session::on_sim_thread() &&
+        ccb::legacy_frontends::is_tileset_render_active() ) {
         publish_gameplay_render_snapshot( /*map_cache_ready=*/false );
         ccb::sim::session::request_viewport_invalidation_from_sim();
     }
@@ -271,18 +273,22 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
     if( !skip_mid_step_render ) {
         wait_popup_reset();
         if( ccb::sim::session::on_sim_thread() ) {
-            const auto now = std::chrono::steady_clock::now();
-            const bool hot_backlog = ccb::sim::session::has_queued_hot_gameplay_input();
-            const bool within_budget =
-                last_mid_step_snapshot_pub_.time_since_epoch().count() != 0 &&
-                std::chrono::duration_cast<std::chrono::milliseconds>(
-                    now - last_mid_step_snapshot_pub_ ).count() < 16;
-            if( hot_backlog && !queue_screenshot && within_budget ) {
-                snapshot_throttled_pending_ = true;
-                throttled = true;
+            if( ccb::legacy_frontends::is_tileset_render_active() ) {
+                const auto now = std::chrono::steady_clock::now();
+                const bool hot_backlog = ccb::sim::session::has_queued_hot_gameplay_input();
+                const bool within_budget =
+                    last_mid_step_snapshot_pub_.time_since_epoch().count() != 0 &&
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        now - last_mid_step_snapshot_pub_ ).count() < 16;
+                if( hot_backlog && !queue_screenshot && within_budget ) {
+                    snapshot_throttled_pending_ = true;
+                    throttled = true;
+                } else {
+                    publish_gameplay_render_snapshot( /*map_cache_ready=*/true );
+                    ccb::sim::session::request_viewport_invalidation_from_sim();
+                }
             } else {
-                publish_gameplay_render_snapshot( /*map_cache_ready=*/true );
-                ccb::sim::session::request_viewport_invalidation_from_sim();
+                ccb::sim::prompts::redraw_gameplay_ui();
             }
         } else {
             const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),

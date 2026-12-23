@@ -1,5 +1,7 @@
 #include "legacy_frontends/tileset_bridge.h"
 
+#include "domains/systems/cached_options.h"
+
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/screen_shake.h"
@@ -18,6 +20,15 @@ bool is_tileset_build_enabled()
 {
 #if defined(TILES)
     return true;
+#else
+    return false;
+#endif
+}
+
+bool is_tileset_render_active()
+{
+#if defined(TILES)
+    return use_tiles && static_cast<bool>( tilecontext );
 #else
     return false;
 #endif

@@ -25,6 +25,7 @@
 #include "domains/map/shadowcasting.h"
 #include "domains/npc/npc.h"
 #include "domains/systems/calendar.h"
+#include "domains/systems/cached_options.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/systems/coordinates.h"
@@ -50,8 +51,10 @@
 #include "sim/session/viewport_presentation_port.h"
 #if defined(TILES)
     #include "legacy_frontends/sdl/frame_clock.h"
+    #include "legacy_frontends/sdl/sdltiles.h"
     #include "legacy_frontends/sdl/smooth_camera.h"
     #include "legacy_frontends/sdl/smooth_entities.h"
+    #include "legacy_frontends/tileset_bridge.h"
 #endif
 
 namespace
@@ -480,6 +483,41 @@ TEST_CASE( "sim_thread_cancel_interrupt_and_top_level_input_queue_roundtrip",
 }
 
 #if defined(TILES)
+TEST_CASE( "sim_thread_top_level_input_fallback_when_tiles_disabled",
+           "[perf_semantics][sim_thread]" )
+{
+    restore_on_out_of_scope restore_use_tiles( use_tiles );
+    restore_on_out_of_scope restore_test_mode( test_mode );
+    use_tiles = false;
+    REQUIRE_FALSE( ccb::legacy_frontends::is_tileset_render_active() );
+    test_mode = false;
+
+    bool got_item = false;
+    bool ready_after_fallback = true;
+    ccb::sim::session::QueuedGameplayInput item;
+
+    const ccb::session::SimThreadStats stats = ccb::session::run_with_sim_thread(
+    [&]() {
+        ccb::sim::session::set_top_level_input_state( true, false );
+        got_item = ccb::sim::session::wait_for_gameplay_input_from_sim(
+                       item, std::chrono::milliseconds( 2000 ) );
+        ready_after_fallback = ccb::sim::session::is_top_level_input_ready();
+        ccb::sim::session::set_top_level_input_state( false, false );
+    },
+    [&]( bool & rendered ) {
+        rendered = false;
+    },
+    std::chrono::microseconds( 4000 ),
+    [&]() {
+        pump_top_level_gameplay_input_from_ui_loop();
+    } );
+
+    CHECK( got_item );
+    CHECK( item.action == "__UI_FALLBACK__" );
+    CHECK_FALSE( ready_after_fallback );
+    CHECK( stats.sync_ui_calls == 0 );
+}
+
 TEST_CASE( "subtile_vehicle_smooth_camera_phase_lock_no_boundary_jump",
            "[perf_semantics][smooth_camera][vehicle]" )
 {

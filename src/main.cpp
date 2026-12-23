@@ -91,6 +91,7 @@
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/main_menu.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapsharing.h"
 #include "domains/systems/memory_fast.h"
@@ -1210,6 +1211,7 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         get_event_bus().send<event_type::game_begin>( getVersionString() );
         const bool use_sim_thread =
             ccb::session::sim_thread_enabled_from_env() && !test_mode && g != nullptr &&
+            ccb::legacy_frontends::is_tileset_render_active() &&
             !cata_mp::is_session_active( g->multiplayer_session() );
         if( use_sim_thread ) {
 #if defined(TILES)
