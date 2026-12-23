@@ -71,6 +71,8 @@ struct loader_session_state;
 struct static_fb_cache_store;
 } // namespace cata::lua_platform::loader_detail
 
+class player_difficulty;
+
 namespace ccb::sim
 {
 class WorldRuntime;
@@ -357,7 +359,8 @@ class DynamicDataLoader
             std::shared_ptr<ccb::domains::registries::recipe_deferred_json_state>,
             std::shared_ptr<ccb::domains::registries::requirement_catalog_state>,
             std::shared_ptr<ccb::domains::registries::tname_segment_cache_state>,
-            std::shared_ptr<ccb::domains::registries::mod_migrations_state>
+            std::shared_ptr<ccb::domains::registries::mod_migrations_state>,
+            std::shared_ptr<player_difficulty>
             > domain_catalog_states_;
         // Persistent across DynamicDataLoader::unload_data() reloads.
         std::tuple <

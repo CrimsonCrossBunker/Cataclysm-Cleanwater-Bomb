@@ -73,6 +73,7 @@
 #include "domains/npc/npc.h"
 #include "domains/map/map_lazy_z.h"
 #include "domains/map/map.h"
+#include "domains/map/submap.h"
 
 static const ammo_effect_str_id ammo_effect_NULL_SOURCE( "NULL_SOURCE" );
 static const damage_type_id damage_bash( "bash" );
