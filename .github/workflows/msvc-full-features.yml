@@ -90,10 +90,7 @@ jobs:
   build-translations:
     uses: ./.github/workflows/build-translations.yml
     permissions:
-      actions: read
       contents: read
-    secrets:
-      TX_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TX_TOKEN || '' }}
 
   build_catatclysm:
     name: Build
