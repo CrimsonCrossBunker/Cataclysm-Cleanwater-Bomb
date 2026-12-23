@@ -365,6 +365,7 @@ TEST_CASE( "town_phase_t2_lazy_z_materializes_on_bash_explosion_falling_and_save
 
     // (c) Dropping through open air on Z=+5 materializes deferred Z=+4 below.
     const tripoint_bub_ms fall_pt( HALF_MAPSIZE_X + 8, HALF_MAPSIZE_Y + 8, 5 );
+    here.furn_set( fall_pt, furn_str_id::NULL_ID() );
     here.ter_set( fall_pt, ter_id( "t_open_air" ) );
     REQUIRE( omt_z_has_non_deferred( { tower_omt.xy(), 5 } ) );
     ccb::domains::maps::drop_everything( here, fall_pt );
