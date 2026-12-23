@@ -80,6 +80,7 @@
 #include "session/input_replay.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "session/sim_thread_runner.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #if defined(TILES)
     #include "legacy_frontends/menus/ui_manager.h"
