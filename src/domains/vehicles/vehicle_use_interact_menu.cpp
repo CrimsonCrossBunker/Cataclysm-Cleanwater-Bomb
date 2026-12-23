@@ -217,6 +217,30 @@ void add_wood_gasifier_menu( vehicle &veh_self, map *here, Character &player_cha
     } );
 }
 
+void add_smart_controller_menu( vehicle &veh_self, veh_menu &menu, bool has_electronic_controls )
+{
+    if( !has_electronic_controls || !veh_self.has_part( "SMART_ENGINE_CONTROLLER" ) ) {
+        return;
+    }
+    menu.add( _( "Smart controller settings" ) )
+    .hotkey( "CONTROL_SMART_ENGINE" )
+    .on_submit( [&veh_self] {
+        if( !veh_self.smart_controller_cfg )
+        {
+            veh_self.smart_controller_cfg = smart_controller_config();
+        }
+
+        ccb::sim::prompts::run_smart_controller_ui(
+            veh_self.has_enabled_smart_controller,
+            veh_self.smart_controller_cfg->battery_lo,
+            veh_self.smart_controller_cfg->battery_hi );
+        for( const vpart_reference &ctrl_vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
+        {
+            ctrl_vp.part().enabled = veh_self.has_enabled_smart_controller;
+        }
+    } );
+}
+
 template<typename ControlActionFn>
 void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu, map *here,
         const vpart_position &vp, Character &player_character, bool remote, bool controls_here,
@@ -323,25 +347,7 @@ void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu
         ccb::domains::vehicles::interaction::build_electronics_menu( veh_self,  *here, menu );
     }
 
-    if( has_electronic_controls && veh_self.has_part( "SMART_ENGINE_CONTROLLER" ) ) {
-        menu.add( _( "Smart controller settings" ) )
-        .hotkey( "CONTROL_SMART_ENGINE" )
-        .on_submit( [&veh_self] {
-            if( !veh_self.smart_controller_cfg )
-            {
-                veh_self.smart_controller_cfg = smart_controller_config();
-            }
-
-            ccb::sim::prompts::run_smart_controller_ui(
-                veh_self.has_enabled_smart_controller,
-                veh_self.smart_controller_cfg->battery_lo,
-                veh_self.smart_controller_cfg->battery_hi );
-            for( const vpart_reference &ctrl_vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
-            {
-                ctrl_vp.part().enabled = veh_self.has_enabled_smart_controller;
-            }
-        } );
-    }
+    add_smart_controller_menu( veh_self, menu, has_electronic_controls );
 }
 
 template<typename ControlActionFn>
