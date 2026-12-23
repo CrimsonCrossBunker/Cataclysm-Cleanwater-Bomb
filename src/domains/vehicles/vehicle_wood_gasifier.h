@@ -7,10 +7,12 @@
 #include <string>
 #include <utility>
 
+#include "domains/map/coords_fwd.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 
 class Character;
+class item;
 class map;
 class vehicle;
 struct vehicle_part;
@@ -21,6 +23,8 @@ namespace ccb::domains::vehicles::gasifier
 const itype_id &wood_gas_id();
 bool is_wood_gas_fuel( const itype_id &ft );
 bool is_wood_gas_engine( const vehicle_part &vp );
+bool is_gasifier_fuel_item( const item &it );
+bool is_gasifier_charcoal_item( const item &it );
 
 // Subtile-aware Manhattan adjacency test shared by exhaust and wood gas pipe BFS runs.
 bool pipe_sections_touch( const vehicle &veh_self, const vehicle_part &a, const vehicle_part &b );
@@ -45,6 +49,8 @@ bool extinguish_wood_gasifier( vehicle &veh_self, map &here, Character &who );
 void report_wood_gasifier_status( const vehicle &veh_self, map &here, Character &who );
 std::string wood_gas_start_failure_reason( const vehicle &veh_self, map &here,
         const vehicle_part &engine_vp );
+void open_wood_gasifier_menu( vehicle &veh_self, map &here, Character &who,
+                              const tripoint_bub_ms &pos );
 
 } // namespace ccb::domains::vehicles::gasifier
 

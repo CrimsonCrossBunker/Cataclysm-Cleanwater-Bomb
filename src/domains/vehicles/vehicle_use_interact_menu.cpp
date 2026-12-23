@@ -86,6 +86,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_use_internal.h"
+#include "domains/vehicles/vehicle_wood_gasifier.h"
 
 static const quality_id qual_SCREW( "SCREW" );
 static const skill_id skill_mechanics( "mechanics" );
@@ -195,29 +196,29 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
 }
 
 template<typename ControlActionFn>
-void add_wood_gasifier_menu( vehicle &veh_self, veh_menu &menu, const vpart_position &vp,
+void add_wood_gasifier_menu( vehicle &veh_self, map *here, Character &player_character,
+                             veh_menu &menu, const vpart_position &vp,
                              bool remote, bool controls_here,
-                             const ControlActionFn &control_action )
+                             const ControlActionFn &/*control_action*/ )
 {
-    if( remote || !veh_self.has_part( "WOOD_GASIFIER" ) ||
+    if( remote || here == nullptr || !veh_self.has_part( "WOOD_GASIFIER" ) ||
         ( !controls_here && !vp.avail_part_with_feature( "WOOD_GASIFIER" ).has_value() ) ) {
         return;
     }
-    menu.add( _( "Light wood gasifier" ) )
+    const tripoint_bub_ms pos = vp.pos_bub( *here );
+    menu.add( _( "Operate wood gasifier" ) )
         .skip_theft_check()
-        .on_submit( [control_action] { control_action( "wood_gas_light" ); } );
-    menu.add( _( "Extinguish wood gasifier" ) )
-        .skip_theft_check()
-        .on_submit( [control_action] { control_action( "wood_gas_extinguish" ); } );
-    menu.add( _( "Check wood gasifier status" ) )
-        .skip_theft_check()
-        .on_submit( [control_action] { control_action( "wood_gas_status" ); } );
+        .on_submit( [&veh_self, here, &player_character, pos] {
+        ccb::domains::vehicles::gasifier::open_wood_gasifier_menu(
+            veh_self, *here, player_character, pos );
+    } );
 }
 
 template<typename ControlActionFn>
 void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu, map *here,
-        const vpart_position &vp, bool remote, bool controls_here, bool player_is_driving,
-        bool has_electronic_controls, const ControlActionFn &control_action )
+        const vpart_position &vp, Character &player_character, bool remote, bool controls_here,
+        bool player_is_driving, bool has_electronic_controls,
+        const ControlActionFn &control_action )
 {
     if( remote ) {
         menu.add( _( "Stop controlling" ) )
@@ -300,7 +301,8 @@ void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu
             .on_submit( [control_action] { control_action( "transmission_mode" ); } );
     }
 
-    add_wood_gasifier_menu( veh_self, menu, vp, remote, controls_here, control_action );
+    add_wood_gasifier_menu( veh_self, here, player_character, menu, vp, remote, controls_here,
+                            control_action );
 
     if( controls_here && veh_self.has_part( "AUTOPILOT" ) && has_electronic_controls ) {
         menu.add( _( "Control autopilot" ) )
@@ -648,7 +650,7 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
         veh_self, menu, here, vp, vppos, player_character, player_inside );
     add_vehicle_security_and_activation_menu( veh_self, menu, here, vp, vp_parts,
             player_character, controls_here, player_inside, control_action );
-    add_vehicle_driving_and_electronics_menu( veh_self, menu, here, vp, remote,
+    add_vehicle_driving_and_electronics_menu( veh_self, menu, here, vp, player_character, remote,
             controls_here, player_is_driving, has_electronic_controls, control_action );
     add_vehicle_turret_and_cable_menu( veh_self, menu, here, vp, vppos, player_character,
                                        controls_here, power_linked, item_linked, tow_linked, control_action );

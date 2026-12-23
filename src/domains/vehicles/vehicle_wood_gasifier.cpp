@@ -316,6 +316,16 @@ bool is_wood_gas_engine( const vehicle_part &vp )
     return std::find( opts.begin(), opts.end(), itype_wood_gas ) != opts.end();
 }
 
+bool is_gasifier_charcoal_item( const item &it )
+{
+    return is_charcoal_item( it );
+}
+
+bool is_gasifier_fuel_item( const item &it )
+{
+    return is_charcoal_item( it ) || is_wood_item( it );
+}
+
 bool pipe_sections_touch( const vehicle &veh_self, const vehicle_part &a, const vehicle_part &b )
 {
     const point_rel_ms delta = b.mount - a.mount;

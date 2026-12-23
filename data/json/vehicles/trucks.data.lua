@@ -315,7 +315,7 @@ ccb.content.define_vehicle {
             y = -4,
             parts = {
                 "frame#cross",
-                { part = "tank", fuel = "gasoline" },
+                "tank",
                 "cargo_space",
                 "muffler",
             },
@@ -348,7 +348,7 @@ ccb.content.define_vehicle {
             y = 0,
             parts = {
                 "frame#horizontal_front",
-                "engine_v6",
+                { part = "engine_v6", fuel = "wood_gas" },
                 "alternator_truck",
                 "hood#horizontal_front",
                 "wood_gas_pipe",
