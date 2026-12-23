@@ -9,6 +9,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/effect.h"
 #include "domains/combat/ranged.h"
+#include "domains/combat/ranged_target_modes.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map.h"
 #include "domains/map/map_pathfinding_ops.h"

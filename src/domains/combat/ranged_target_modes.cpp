@@ -130,7 +130,9 @@ target_handler::trajectory query_target_trajectory(
 }
 } // namespace
 
-target_handler::trajectory target_handler::mode_select_only( Character &you, int range,
+namespace
+{
+target_handler::trajectory select_only_from( Character &you, int range,
         const std::optional<tripoint_abs_ms> &origin )
 {
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
@@ -139,6 +141,18 @@ target_handler::trajectory target_handler::mode_select_only( Character &you, int
     ctx.range = range > 0 ? range : MAX_VIEW_DISTANCE;
     ctx.origin = origin;
     return query_target_trajectory( you, "ranged::mode_select_only", ctx.range, &ctx );
+}
+} // namespace
+
+target_handler::trajectory target_handler::mode_select_only( Character &you, int range )
+{
+    return select_only_from( you, range, std::nullopt );
+}
+
+target_handler::trajectory target_handler::mode_select_only( Character &you, int range,
+        const tripoint_abs_ms &origin )
+{
+    return select_only_from( you, range, origin );
 }
 
 target_handler::trajectory target_handler::mode_fire( Character &you, aim_activity_actor &activity )

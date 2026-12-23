@@ -47,4 +47,11 @@ struct ActiveTargetUiContext {
 
 } // namespace ccb::domains::combat
 
+namespace target_handler
+{
+// Internal target mode for trajectories starting at a held creature's cell.
+std::vector<tripoint_bub_ms> mode_select_only( Character &you, int range,
+        const tripoint_abs_ms &origin );
+}
+
 #endif // CATA_SRC_DOMAINS_COMBAT_RANGED_TARGET_MODES_H

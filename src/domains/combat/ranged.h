@@ -85,8 +85,7 @@ namespace target_handler
 using trajectory = std::vector<tripoint_bub_ms>;
 
 /** Generic target select without fire something */
-trajectory mode_select_only( Character &you, int range,
-                             const std::optional<tripoint_abs_ms> &origin = std::nullopt );
+trajectory mode_select_only( Character &you, int range );
 
 /**
  * Firing ranged weapon. This mode allows spending moves on aiming.
