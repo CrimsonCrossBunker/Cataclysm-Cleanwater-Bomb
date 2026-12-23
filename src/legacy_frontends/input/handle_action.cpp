@@ -582,19 +582,22 @@ bool resolve_handle_action_id(
     return true;
 }
 
+template<typename ActionFn>
 bool execute_regular_player_action(
-    game &g_inst, const action_id act, avatar &player_character,
-    const std::optional<tripoint_bub_ms> &mouse_target )
+    game &g_inst, const action_id act, avatar &player_character, ActionFn &&run_action )
 {
     const bool is_hot_action = is_hot_sim_only_gameplay_action( act );
     if( !is_hot_action ) {
         g_inst.flush_throttled_render_snapshot_if_pending();
     }
-    const bool ran_ok = is_hot_action
-                        ? g_inst.do_regular_action( act, player_character, mouse_target )
-    : ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
-        return g_inst.do_regular_action( act, player_character, mouse_target );
-    } );
+    bool ran_ok = false;
+    if( is_hot_action ) {
+        ran_ok = run_action();
+    } else {
+        ccb::sim::session::marshal_to_ui_if_on_sim( [&]() {
+            ran_ok = run_action();
+        } );
+    }
     if( const auto pending_tp = ccb::legacy_frontends::consume_pending_overmap_teleport() ) {
         if( !player_character.is_dead_state() && g_inst.sim_world().uquit == QUIT_NO ) {
             g_inst.place_player_overmap( pending_tp->dest, pending_tp->force, pending_tp->auto_safe );
@@ -696,7 +699,9 @@ bool game::handle_action()
 
     // actions allowed only while alive
     if( !player_character.is_dead_state() ) {
-        if( !execute_regular_player_action( *this, act, player_character, mouse_target ) ) {
+        if( !execute_regular_player_action( *this, act, player_character, [&]() {
+            return do_regular_action( act, player_character, mouse_target );
+        } ) ) {
             return false;
         }
     } else {

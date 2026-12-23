@@ -609,7 +609,7 @@ void capture_dynamic_tile_entry( map &here, avatar &you, const weather_manager &
                 }
             } else if( check_items ) {
                 const const_maptile tile = sm != nullptr ? const_maptile( sm, local )
-                                           : here.maptile_at( pos );
+                                           : static_cast<const map &>( here ).maptile_at( pos );
                 if( has_contextual_item_match_direct(
                         *req.tileset_ptr, tile.get_furn_t(), tile.get_ter_t() ) ) {
                     extras.tile_ctx = capture_dynamic_tile_context( here, pos );
