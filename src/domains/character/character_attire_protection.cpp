@@ -787,14 +787,12 @@ item *outfit::current_unarmed_weapon( const sub_bodypart_str_id &contact_area )
 {
     item *cur_weapon = &null_item_reference();
     for( item &worn_item : worn ) {
-        bool covers = ccb::domains::items::covers( worn_item,  contact_area );
-        // Uses enum layer_level to make distinction for top layer.
-        if( covers ) {
-            if( cur_weapon->is_null() ||
-                ( ccb::domains::items::get_layer( worn_item ) >= ccb::domains::items::get_layer( *
-                        ( cur_weapon ) ) ) ) {
-                cur_weapon = &worn_item;
-            }
+        if( !ccb::domains::items::covers( worn_item, contact_area ) ) {
+            continue;
+        }
+        if( cur_weapon->is_null() ||
+            ccb::domains::items::get_layer( worn_item ) >= ccb::domains::items::get_layer( *cur_weapon ) ) {
+            cur_weapon = &worn_item;
         }
     }
     return cur_weapon;

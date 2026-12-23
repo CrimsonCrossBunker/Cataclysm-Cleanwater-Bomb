@@ -43,9 +43,6 @@ enum class OP_level {
 class player_difficulty
 {
     private:
-        player_difficulty();
-        ~player_difficulty();
-
         // Calculate individual properties. Each call updates the `ratings` map to record their current OP_level for that category.
         std::pair<OP_level, std::string> get_defense_difficulty( const Character &u );
         std::pair<OP_level, std::string> get_combat_difficulty( const Character &u );
@@ -67,6 +64,9 @@ class player_difficulty
         std::map<rating_category, OP_level> ratings;
 
     public:
+        player_difficulty();
+        ~player_difficulty();
+
         const npc &get_average_npc();
 
         player_difficulty( const player_difficulty & ) = delete;

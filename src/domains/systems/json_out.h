@@ -2,12 +2,14 @@
 #ifndef CATA_SRC_JSON_OUT_H
 #define CATA_SRC_JSON_OUT_H
 
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <cstring>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <vector>
 
 #include "domains/systems/json_core.h" // IWYU pragma: export
 
@@ -39,6 +41,55 @@
  * Basic containers such as maps, sets and vectors,
  * can be serialized automatically by write() and member().
  */
+namespace ccb::detail::json_out_sort
+{
+
+template<typename T>
+struct is_string_id : std::false_type {};
+template<typename T>
+struct is_string_id<string_id<T>> : std::true_type {};
+
+template<typename T>
+struct is_int_id : std::false_type {};
+template<typename T>
+struct is_int_id<int_id<T>> : std::true_type {};
+
+template<typename T, typename = void>
+struct is_unordered_container : std::false_type {};
+template<typename T>
+struct is_unordered_container<T, std::void_t<typename T::hasher>> : std::true_type {};
+
+template<typename T, typename = void>
+struct has_to_string_writable : std::false_type {};
+template<typename T>
+struct has_to_string_writable<T, std::void_t<decltype( std::declval<const T &>().to_string_writable() )>>
+            : std::true_type {};
+
+template<typename T>
+struct needs_deterministic_sort
+    : std::bool_constant<is_unordered_container<T>::value ||
+      is_string_id<typename T::key_type>::value ||
+      is_int_id<typename T::key_type>::value> {};
+
+template<typename K>
+bool stable_key_less( const K &a, const K &b )
+{
+    if constexpr( is_string_id<K>::value ) {
+        return a.str() < b.str();
+    } else if constexpr( is_int_id<K>::value ) {
+        return a.id().str() < b.id().str();
+    } else if constexpr( std::is_enum_v<K> ) {
+        return static_cast<std::underlying_type_t<K>>( a ) <
+               static_cast<std::underlying_type_t<K>>( b );
+    } else if constexpr( has_to_string_writable<K>::value ) {
+        return a.to_string_writable() < b.to_string_writable();
+    } else {
+        return a < b;
+    }
+}
+
+} // namespace ccb::detail::json_out_sort
+
 class JsonOut
 {
     private:
@@ -280,7 +331,23 @@ class JsonOut
                       std::is_same_v<typename T::key_type, typename T::value_type>> * = nullptr
                   >
         void write( const T &container ) {
-            write_as_array( container );
+            if constexpr( ccb::detail::json_out_sort::needs_deterministic_sort<T>::value ) {
+                std::vector<const typename T::value_type *> sorted;
+                sorted.reserve( container.size() );
+                for( const auto &e : container ) {
+                    sorted.push_back( &e );
+                }
+                std::sort( sorted.begin(), sorted.end(), []( const auto * a, const auto * b ) {
+                    return ccb::detail::json_out_sort::stable_key_less( *a, *b );
+                } );
+                start_array();
+                for( const auto *e : sorted ) {
+                    write( *e );
+                }
+                end_array();
+            } else {
+                write_as_array( container );
+            }
         }
 
         // special case for item colony, adds simple RLE-based compression
@@ -325,10 +392,26 @@ class JsonOut
                    >
         void write( const T &map ) {
             start_object();
-            for( const auto &it : map ) {
-                write_as_string( it.first );
-                write_member_separator();
-                write( it.second );
+            if constexpr( ccb::detail::json_out_sort::needs_deterministic_sort<T>::value ) {
+                std::vector<const typename T::value_type *> sorted;
+                sorted.reserve( map.size() );
+                for( const auto &it : map ) {
+                    sorted.push_back( &it );
+                }
+                std::sort( sorted.begin(), sorted.end(), []( const auto * a, const auto * b ) {
+                    return ccb::detail::json_out_sort::stable_key_less( a->first, b->first );
+                } );
+                for( const auto *it : sorted ) {
+                    write_as_string( it->first );
+                    write_member_separator();
+                    write( it->second );
+                }
+            } else {
+                for( const auto &it : map ) {
+                    write_as_string( it->first );
+                    write_member_separator();
+                    write( it->second );
+                }
             }
             end_object();
         }

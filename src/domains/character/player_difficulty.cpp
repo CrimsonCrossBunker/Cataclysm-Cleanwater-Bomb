@@ -64,8 +64,7 @@ player_difficulty::~player_difficulty() = default;
 
 player_difficulty &player_difficulty::getInstance()
 {
-    static player_difficulty instance;
-    return instance;
+    return DynamicDataLoader::get_instance().domain_state<player_difficulty>();
 }
 
 // creates an npc with similar stats to an avatar for testing

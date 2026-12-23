@@ -772,13 +772,10 @@ void wash_activity_actor::finish( player_activity &act, Character &p )
     }
 
     p.add_msg_if_player( m_good, _( "You washed your items." ) );
-
     // Make sure newly washed components show up as available if player attempts to craft immediately
     p.invalidate_crafting_inventory();
-
     act.set_to_null();
 }
-
 void wash_activity_actor::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();

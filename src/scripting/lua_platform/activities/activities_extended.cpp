@@ -782,22 +782,14 @@ void install_activity_api_extended(
     const activity_pickup_selector &pickup_selector )
 {
     static_cast<void>( require_read );
-    install_pickup_item_api(
-        activities, current_runtime_generation, current_world_generation, require_write );
-    install_pickup_at_api(
-        activities, current_runtime_generation, current_world_generation,
-        require_write, has_active_callback, pickup_selector );
-    install_start_training_api(
-        activities, current_runtime_generation, current_world_generation, require_write );
-    install_wait_and_practice_apis(
-        activities, current_runtime_generation, current_world_generation, require_write );
-    install_suspend_and_resume_apis(
-        activities, current_runtime_generation, current_world_generation, require_write );
-    install_backlog_and_cancel_apis(
-        activities, current_runtime_generation, current_world_generation, require_write );
+    install_pickup_item_api( activities, current_runtime_generation, current_world_generation, require_write );
+    install_pickup_at_api( activities, current_runtime_generation, current_world_generation,
+                           require_write, has_active_callback, pickup_selector );
+    install_start_training_api( activities, current_runtime_generation, current_world_generation, require_write );
+    install_wait_and_practice_apis( activities, current_runtime_generation, current_world_generation, require_write );
+    install_suspend_and_resume_apis( activities, current_runtime_generation, current_world_generation, require_write );
+    install_backlog_and_cancel_apis( activities, current_runtime_generation, current_world_generation, require_write );
     install_interruption_apis( activities, current_runtime_generation, require_write );
 }
-
 } // namespace cata::lua_platform::activities_detail
-
 #endif // CATA_ENABLE_LUA_PLATFORM

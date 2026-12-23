@@ -13,6 +13,7 @@ import argparse
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -124,6 +125,22 @@ def _clean_profile_dir(pgo_dir: Path, dry_run: bool) -> None:
     pgo_dir.mkdir(parents=True, exist_ok=True)
 
 
+def _read_release_version(root: Path) -> str:
+    version_file = root / "VERSION"
+    if version_file.is_file():
+        for line in version_file.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped:
+                return stripped
+    makefile = root / "Makefile"
+    if makefile.is_file():
+        for line in makefile.read_text(encoding="utf-8").splitlines():
+            match = re.match(r"^VERSION\s*=\s*(\S+)", line)
+            if match:
+                return match.group(1)
+    raise RuntimeError("Unable to determine release version from VERSION or Makefile")
+
+
 def _common_cmake_flags(args: argparse.Namespace, toolchain: ToolchainSpec) -> list[str]:
     flags = [
         f"-DCMAKE_C_COMPILER={toolchain.cc}",
@@ -137,8 +154,42 @@ def _common_cmake_flags(args: argparse.Namespace, toolchain: ToolchainSpec) -> l
     if args.coop_runtime:
         flags.append("-DCATA_BUILD_COOP_RUNTIME=ON")
     if args.bindist_archive and not args.skip_bindist:
-        flags.append("-DCMAKE_EXE_LINKER_FLAGS=-Wl,-rpath,$ORIGIN/lib")
+        flags.append("-DCATA_BINDIST_RPATH=ON")
+    if args.warn_stale_data or (args.bindist_archive and not args.skip_bindist):
+        flags.append("-DWARN_STALE_DATA=ON")
     return flags
+
+
+def _clear_cache_if_compiler_changed(
+    build_dir: Path, expected_cxx: str, dry_run: bool
+) -> None:
+    cache_file = build_dir / "CMakeCache.txt"
+    if not cache_file.is_file():
+        return
+    cached_cxx = ""
+    for line in cache_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+        if line.startswith(("CMAKE_CXX_COMPILER:FILEPATH=", "CMAKE_CXX_COMPILER:STRING=")):
+            cached_cxx = line.split("=", 1)[1].strip()
+            break
+    if not cached_cxx:
+        return
+    try:
+        matches = Path(cached_cxx).resolve() == Path(expected_cxx).resolve()
+    except OSError:
+        matches = cached_cxx == expected_cxx
+    if matches:
+        return
+    print(
+        f"[pgo-release] Compiler changed ({cached_cxx} -> {expected_cxx}); "
+        f"clearing stale CMake cache in {build_dir}",
+        flush=True,
+    )
+    if dry_run:
+        return
+    cache_file.unlink(missing_ok=True)
+    cmake_files = build_dir / "CMakeFiles"
+    if cmake_files.is_dir():
+        shutil.rmtree(cmake_files)
 
 
 def _configure_and_build(
@@ -147,11 +198,13 @@ def _configure_and_build(
     preset: str,
     targets: list[str],
     cmake_args: list[str],
+    expected_cxx: str,
     jobs: int,
     env: dict[str, str],
     dry_run: bool,
 ) -> Path:
     build_dir = _preset_dir(root, preset)
+    _clear_cache_if_compiler_changed(build_dir, expected_cxx, dry_run)
     _run_cmd(
         ["cmake", "--preset", preset, *cmake_args],
         cwd=root,
@@ -312,24 +365,33 @@ def _stage_bindist(
     build_dir: Path,
     archive_path: Path,
     bundle_languages: str,
+    coop_runtime: bool,
     env: dict[str, str],
     dry_run: bool,
 ) -> None:
+    release_ver = _read_release_version(root)
     bindist_dir = root / "bindist"
     if dry_run:
-        print(f"[pgo-release] Would stage Linux bindist -> {archive_path}", flush=True)
+        print(
+            f"[pgo-release] Would stage Linux bindist ({release_ver}) -> {archive_path}",
+            flush=True,
+        )
         return
     if bindist_dir.exists():
         shutil.rmtree(bindist_dir)
     bindist_dir.mkdir(parents=True, exist_ok=True)
 
-    for rel in ("cataclysm-tiles", "zzip", "libccb_coop_runtime.so"):
+    required_bins = ["cataclysm-tiles", "zzip"]
+    if coop_runtime:
+        required_bins.append("libccb_bevy_ecs_coop.so")
+    for rel in required_bins:
         src = build_dir / rel
-        if src.is_file():
-            dst = bindist_dir / rel
-            shutil.copy2(src, dst)
-            if rel in ("cataclysm-tiles", "zzip"):
-                subprocess.run(["strip", "-S", str(dst)], check=False)
+        if not src.is_file():
+            raise FileNotFoundError(f"Required release artifact missing: {src}")
+        dst = bindist_dir / rel
+        shutil.copy2(src, dst)
+        if rel in ("cataclysm-tiles", "zzip"):
+            subprocess.run(["strip", "-S", str(dst)], check=False)
 
     for name in (
         "README.md",
@@ -392,7 +454,7 @@ def _stage_bindist(
     _run_cmd(
         [
             "tar",
-            "--transform=s@^bindist@cataclysmdda-0.J@",
+            f"--transform=s@^bindist@cataclysmdda-{release_ver}@",
             "-czf",
             str(archive_path),
             "bindist",
@@ -436,6 +498,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--libbacktrace", action="store_true")
     parser.add_argument("--coop-runtime", action="store_true")
+    parser.add_argument("--warn-stale-data", action="store_true")
     parser.add_argument(
         "--localize",
         dest="localize",
@@ -472,17 +535,29 @@ def main(argv: list[str] | None = None) -> int:
     ]
     stage2_targets = [primary_target, *dict.fromkeys(args.extra_targets)]
 
+    if toolchain.compiler_tag == "clang" and not args.dry_run:
+        profdata_tool = toolchain.profdata or ""
+        if not profdata_tool or (
+            shutil.which(profdata_tool) is None and not Path(profdata_tool).is_file()
+        ):
+            print(
+                f"[pgo-release] ERROR: required profdata tool not found: {profdata_tool}",
+                file=sys.stderr,
+            )
+            return 1
+
+    _clean_profile_dir(pgo_dir, args.dry_run)
+    stage1_dir = _configure_and_build(
+        root,
+        preset=stage1_preset,
+        targets=[primary_target],
+        cmake_args=[*common_flags, f"-DCATA_PGO_DIR={pgo_dir}"],
+        expected_cxx=toolchain.cxx,
+        jobs=args.jobs,
+        env=env,
+        dry_run=args.dry_run,
+    )
     try:
-        _clean_profile_dir(pgo_dir, args.dry_run)
-        stage1_dir = _configure_and_build(
-            root,
-            preset=stage1_preset,
-            targets=[primary_target],
-            cmake_args=[*common_flags, f"-DCATA_PGO_DIR={pgo_dir}"],
-            jobs=args.jobs,
-            env=env,
-            dry_run=args.dry_run,
-        )
         merged_profile = _collect_profiles(
             root,
             stage1_dir=stage1_dir,
@@ -503,6 +578,7 @@ def main(argv: list[str] | None = None) -> int:
             preset=stage2_preset,
             targets=stage2_targets,
             cmake_args=stage2_flags,
+            expected_cxx=toolchain.cxx,
             jobs=args.jobs,
             env=env,
             dry_run=args.dry_run,
@@ -513,7 +589,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(
             f"[pgo-release] WARNING: PGO pipeline failed ({exc}); "
-            f"falling back cleanly to '{fallback_preset}' (-O2 + LTO).",
+            f"falling back cleanly to '{fallback_preset}' (-O3 + LTO).",
             file=sys.stderr,
         )
         final_dir = _configure_and_build(
@@ -521,6 +597,7 @@ def main(argv: list[str] | None = None) -> int:
             preset=fallback_preset,
             targets=stage2_targets,
             cmake_args=[*common_flags, f"-DCATA_LTO_MODE={toolchain.lto_mode}"],
+            expected_cxx=toolchain.cxx,
             jobs=args.jobs,
             env=env,
             dry_run=args.dry_run,
@@ -537,6 +614,7 @@ def main(argv: list[str] | None = None) -> int:
             build_dir=final_dir,
             archive_path=archive,
             bundle_languages=args.bundle_languages,
+            coop_runtime=args.coop_runtime,
             env=env,
             dry_run=args.dry_run,
         )

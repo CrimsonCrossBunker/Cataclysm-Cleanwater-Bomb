@@ -781,7 +781,6 @@ void execute_vehicle_part_install_service( map &here, npc &p, Character &player_
                  p.get_name() );
         return;
     }
-
     for( size_t index = 0; index < candidates.size(); ++index ) {
         item &reserved_part = entries[index].reserved_part;
         reserved_part = *candidates[index].location;
@@ -790,14 +789,12 @@ void execute_vehicle_part_install_service( map &here, npc &p, Character &player_
         reserved_part.set_owner( player_character );
     }
     player_character.assign_activity( vehicle_part_install_service_activity_actor(
-                                          total_time, p.getID(), veh.pos_abs(), vehicle_snapshot,
-                                          part_id, std::move( entries ),
-                                          *variant, *direction, disable_flyable ) );
+        total_time, p.getID(), veh.pos_abs(), vehicle_snapshot, part_id, std::move( entries ),
+        *variant, *direction, disable_flyable ) );
     p.add_effect( effect_currently_busy, total_time );
     p.set_value( vehicle_part_service_status, "installing" );
-    ccb::sim::messages::push( player_character.world(),  m_info,
-                              _( "%1$s begins installing %2$d × %3$s into the %4$s." ),
-                              p.get_name(), candidates.size(), part.name(), veh.name );
+    ccb::sim::messages::push( player_character.world(), m_info,
+        _( "%1$s begins installing %2$d × %3$s into the %4$s." ),
+        p.get_name(), candidates.size(), part.name(), veh.name );
 }
-
 } // namespace ccb::internal::dialogue_split

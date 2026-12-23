@@ -53,7 +53,7 @@
       "generator": "Visual Studio 17 2022",
       "inherits": "windows-tiles-sounds-x64",
       "cacheVariables": {
-        "CMAKE_PROJECT_INCLUDE_BEFORE": "${sourceDir}/build-scripts/${presetName}.cmake",
+        "CMAKE_PROJECT_INCLUDE_BEFORE": "${sourceDir}/build-scripts/windows-tiles-sounds-x64-msvc.cmake",
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/build-scripts/MSVC.cmake",
         "VCPKG_TARGET_TRIPLET": "x64-windows-static"
       }
@@ -232,7 +232,7 @@
     {
       "name": "release-linux-tiles",
       "binaryDir": "${sourceDir}/out/build/release-linux-tiles",
-      "displayName": "Linux Release Tiles (Ninja + -O2 -DNDEBUG + Sound + Localize)",
+      "displayName": "Linux Release Tiles (Ninja + -O3 -DNDEBUG + Sound + Localize)",
       "description": "Release Linux tiles preset without LTO or PGO (baseline for release comparisons and fallback).",
       "generator": "Ninja",
       "cacheVariables": {
@@ -301,7 +301,7 @@
       "name": "release-headless",
       "inherits": "release-linux-tiles",
       "binaryDir": "${sourceDir}/out/build/release-headless",
-      "displayName": "Linux Release Headless (Ninja + -O2 -DNDEBUG + Localize)",
+      "displayName": "Linux Release Headless (Ninja + -O3 -DNDEBUG + Localize)",
       "description": "Release Linux pure-SIM ccb_headless preset without LTO or PGO.",
       "cacheVariables": {
         "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/build/release-headless",
@@ -362,6 +362,7 @@
       "displayName": "Windows x64 MSVC Release PGO Stage 1 (Instrumentation)",
       "description": "Stage 1 instrumented Windows MSVC release build for PGO training.",
       "cacheVariables": {
+        "CMAKE_PROJECT_INCLUDE_BEFORE": "${sourceDir}/build-scripts/windows-tiles-sounds-x64-msvc.cmake",
         "TESTS": "OFF",
         "CATA_PGO": "GENERATE",
         "CATA_PGO_DIR": "${sourceDir}/out/pgo-profile",
@@ -375,8 +376,9 @@
       "displayName": "Windows x64 MSVC Release + LTCG + PGO Stage 2",
       "description": "Stage 2 Windows MSVC shipping release build using LTCG and merged PGD profile data.",
       "cacheVariables": {
+        "CMAKE_PROJECT_INCLUDE_BEFORE": "${sourceDir}/build-scripts/windows-tiles-sounds-x64-msvc.cmake",
         "TESTS": "OFF",
-        "LTO": "ON",
+        "LTO": "OFF",
         "CATA_PGO": "USE",
         "CATA_PGO_DIR": "${sourceDir}/out/pgo-profile",
         "CATA_CCACHE": "OFF"

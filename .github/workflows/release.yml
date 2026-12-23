@@ -488,46 +488,6 @@ jobs:
         run: |
           echo "Adding GNU tar to PATH"
           echo C:\Program Files\Git\usr\bin>>"%GITHUB_PATH%"
-      - name: Download ccache (windows)
-        if: runner.os == 'Windows'
-        uses: robinraju/release-downloader@28fc21f50d76778e7023361aa1f863e717d3d56f # v1.13
-        with:
-          repository: 'ccache/ccache'
-          tag: 'v4.6.1'
-          fileName: 'ccache-4.6.1-windows-x86_64.zip'
-      - name: Install ccache (windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Expand-Archive -LiteralPath ccache-4.6.1-windows-x86_64.zip -DestinationPath . -Force
-          Copy-Item -LiteralPath ccache-4.6.1-windows-x86_64/ccache.exe -Destination ccache-4.6.1-windows-x86_64/cl.exe
-          Copy-Item -LiteralPath ccache-4.6.1-windows-x86_64/ccache.exe -Destination ccache-4.6.1-windows-x86_64/clang-cl.exe
-          Move-Item -LiteralPath ccache-4.6.1-windows-x86_64 -Destination "${{ github.workspace }}\ccache"
-          Remove-Item -LiteralPath ccache-4.6.1-windows-x86_64.zip -Force
-      - name: Get ccache vars (windows)
-        id: win-ccache-vars
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          echo "ccache-path=$(echo "$APPDATA\\ccache")" >> $GITHUB_OUTPUT
-      - name: Restore ccache (windows)
-        id: win-ccache
-        if: runner.os == 'Windows'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.win-ccache-vars.outputs.ccache-path }}
-          key: ccache-release-Windows-msvc-lto--${{ github.sha }}
-          restore-keys: |
-            ccache-release-Windows-msvc-lto--
-      - name: Configure ccache (windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          CCACHE_HARDLINK: true
-        run: |
-          & "${{ github.workspace }}\ccache\ccache.exe" -M 10G
-          & "${{ github.workspace }}\ccache\ccache.exe" -s -v
-          & "${{ github.workspace }}\ccache\ccache.exe" -z
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux' && matrix.android == 'none'
         timeout-minutes: 10
@@ -622,6 +582,8 @@ jobs:
             --compiler clang-18 \
             --pgo-dir out/pgo-profile \
             --extra-targets zzip \
+            --coop-runtime \
+            --warn-stale-data \
             --libbacktrace \
             --bundle-languages "${BUNDLED_LANGUAGES}" \
             --bindist-archive "ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.tar.gz"
@@ -688,28 +650,10 @@ jobs:
         shell: pwsh
         env:
           BACKTRACE: 1
-          CCACHE_HARDLINK: true
-          CDDA_CCACHE_PATH: ${{ github.workspace }}\ccache\
           CDDA_RELEASE_BUILD: 1
-          CDDA_USE_CCACHE: true
           VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}\.github\vcpkg_triplets
         run: |
           msbuild -m -p:Configuration=Release -p:Platform=${{ matrix.arch }} -p:UseSDL3=true -p:CDDA_LTO=true -p:VcpkgManifestInstall=false "-target:Cataclysm-vcpkg-static;zzip" msvc-full-features\Cataclysm-vcpkg-static.sln
-      - name: Trim ccache (windows)
-        id: trim-win-ccache
-        if: ${{ always() && !cancelled() && runner.os == 'Windows' && matrix.sdl3 == 1 && steps.win-ccache.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          & "${{ github.workspace }}\ccache\ccache.exe" -s -v
-          & "${{ github.workspace }}\ccache\ccache.exe" -M 10G
-          & "${{ github.workspace }}\ccache\ccache.exe" -c
-          & "${{ github.workspace }}\ccache\ccache.exe" -s -v
-      - name: Save ccache (windows)
-        if: ${{ always() && !cancelled() && runner.os == 'Windows' && matrix.sdl3 == 1 && steps.trim-win-ccache.outcome == 'success' && steps.win-ccache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.win-ccache-vars.outputs.ccache-path }}
-          key: ${{ steps.win-ccache.outputs.cache-primary-key }}
       - name: Build Windows co-op runtime
         if: runner.os == 'Windows' && matrix.sdl3 == 1
         run: python build-scripts/build-coop-runtime.py --target x86_64-pc-windows-msvc --target-dir coop-rust --library-dir .
