@@ -34,7 +34,9 @@ find_package(Threads REQUIRED)
 add_executable(compute_resources_test
     compute_resources_test.cpp
     "${CCB_ROOT}/src/session/thread_pool.cpp"
-    "${CCB_ROOT}/src/session/compute_budget.cpp")
+    "${CCB_ROOT}/src/session/compute_budget.cpp"
+    "${CCB_ROOT}/src/domains/systems/string_id.cpp"
+    "${CCB_ROOT}/src/session/opaque_sync.cpp")
 target_include_directories(compute_resources_test PRIVATE "${CCB_ROOT}/src")
 target_link_libraries(compute_resources_test PRIVATE Threads::Threads)
 add_test(NAME compute_resources COMMAND compute_resources_test)
@@ -48,7 +50,9 @@ if(UNIX)
         "${CCB_ROOT}/src/session/ai_reachability.cpp"
         "${CCB_ROOT}/src/session/thread_pool.cpp"
         "${CCB_ROOT}/src/session/compute_budget.cpp"
-        "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp")
+        "${CCB_ROOT}/src/sim/session/sim_ui_marshal_port.cpp"
+        "${CCB_ROOT}/src/domains/systems/string_id.cpp"
+        "${CCB_ROOT}/src/session/opaque_sync.cpp")
     target_include_directories(ai_reachability_fault_test PRIVATE "${CCB_ROOT}/src")
     target_include_directories(ai_reachability_fault_test SYSTEM PRIVATE
         "${CCB_ROOT}/src/third-party")
