@@ -339,6 +339,8 @@ static bool append_world_inventory_category_entries( const std::string &category
         REGISTER_ACTION( ACTION_INVENTORY );
         REGISTER_ACTION( ACTION_ADVANCEDINV );
         REGISTER_ACTION( ACTION_SORT_ARMOR );
+        REGISTER_ACTION( ACTION_TIDY_CONTAINERS );
+        REGISTER_ACTION( ACTION_TIDY_CONTAINERS_RULES );
         REGISTER_ACTION( ACTION_DIR_DROP );
         REGISTER_ACTION( ACTION_INSERT_ITEM );
         REGISTER_ACTION( ACTION_UNLOAD_CONTAINER );
@@ -585,4 +587,3 @@ action_id handle_main_menu()
         return static_cast<action_id>( selection );
     }
 }
-

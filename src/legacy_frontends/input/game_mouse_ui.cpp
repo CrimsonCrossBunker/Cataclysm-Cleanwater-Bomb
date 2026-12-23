@@ -233,7 +233,8 @@ void register_default_inv_combat_craft_actions( input_context &ctxt, bool drivin
              "throw_wielded", "fire", "fire_sweep", "cast_spell", "recast_spell",
              "fire_burst", "select_fire_mode", "release_bolt", "select_default_ammo", "drop",
              "unload_container", "drop_adj", "bionics", "mutations", "medical",
-             "bodystatus", "sort_armor", "wait", "craft"
+             "bodystatus", "sort_armor", "tidy_containers", "tidy_containers_rules",
+             "wait", "craft"
          } ) {
         ctxt.register_action( act );
     }
