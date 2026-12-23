@@ -8,6 +8,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/vehicles/vehicle_types.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/vehicles/vehicle_ops.h"
@@ -15,6 +16,44 @@
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_session_hooks.h"
 
+namespace
+{
+
+bool vehicle_has_pending_motion_step( map &map_self, const vehicle &veh )
+{
+    if( veh.is_falling || veh.vertical_velocity != 0 ) {
+        return true;
+    }
+    const bool aircraft = ccb::domains::vehicles::kinematics::is_aircraft( veh, map_self );
+    if( aircraft && ( veh.requested_z_change != 0 ||
+                      ccb::domains::vehicles::kinematics::get_z_change( veh ) != 0 ) ) {
+        return true;
+    }
+    if( veh.of_turn <= 0.0f ) {
+        return false;
+    }
+    const int speed = std::abs( veh.velocity );
+    if( speed < 20 ) {
+        return false;
+    }
+    const float turn_cost = ::vehicles::vmiph_per_tile / static_cast<float>( speed );
+    return ( veh.is_flying && aircraft ) || veh.of_turn > turn_cost;
+}
+
+bool has_pending_nearby_vehicle_motion( map &map_self, const Character &u,
+                                        const std::vector<safe_reference<vehicle>> &vehicle_list )
+{
+    return std::any_of( vehicle_list.begin(), vehicle_list.end(),
+    [&]( const safe_reference<vehicle> &cand ) {
+        const vehicle *const v = cand.get();
+        return v != nullptr &&
+               vehicle_has_pending_motion_step( map_self, *v ) &&
+               ( u.body_state().in_vehicle ||
+                 rl_dist( u.pos_bub( map_self ), v->pos_bub( map_self ) ) <= 70 );
+    } );
+}
+
+} // namespace
 
 
 void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,
@@ -222,7 +261,8 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
                                              &step_log ) ) {
             break;
         }
-        if( !step_log.empty() && map_self.world() != nullptr && map_self.world()->events() != nullptr ) {
+        const bool vehicle_stepped = !step_log.empty();
+        if( vehicle_stepped && map_self.world() != nullptr && map_self.world()->events() != nullptr ) {
             map_self.world()->events()->publish_mutation_log( step_log );
         }
         if( map_self.world() != nullptr && map_self.world()->mp_hooks() != nullptr ) {
@@ -230,15 +270,9 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
         }
         Character *const u =
             map_self.world() != nullptr ? map_self.world()->primary_character() : nullptr;
-        if( !advanced && u != nullptr && !u->mind().activity ) {
-            const bool more = std::any_of( vehicle_list.begin(), vehicle_list.end(),
-            [&]( const safe_reference<vehicle> &cand ) {
-                const vehicle *const v = cand.get();
-                return v != nullptr && v->of_turn > 0.0f &&
-                       ( u->body_state().in_vehicle ||
-                         rl_dist( u->pos_bub( map_self ), v->pos_bub( map_self ) ) <= 70 );
-            } );
-            if( ccb::sim::session::present_vehicle_substep( paced_step++, more ) ) {
+        if( !advanced && vehicle_stepped && u != nullptr && !u->mind().activity &&
+            !u->in_sleep_state() && has_pending_nearby_vehicle_motion( map_self, *u, vehicle_list ) ) {
+            if( ccb::sim::session::present_vehicle_substep( paced_step++, true ) ) {
                 last_mid_redraw = std::chrono::steady_clock::now();
             } else if( count > 0 &&
                        std::chrono::steady_clock::now() - last_mid_redraw >= std::chrono::milliseconds( 40 ) ) {

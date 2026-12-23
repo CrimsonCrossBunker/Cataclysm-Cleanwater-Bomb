@@ -272,6 +272,7 @@ void finalize_vehicle_move( map &map_self, vehicle &veh, Character *player_chara
     // Mark UI dirty and poll interrupts once per vehicle step; actual present
     // happens at end of turn or on the 40ms safety throttle in move_vehicles().
     if( player_character != nullptr && !player_character->mind().activity &&
+        !player_character->in_sleep_state() &&
         ( seen || sees_veh( *player_character, veh, true ) ) ) {
         ccb::sim::session::invalidate_main_ui();
         handle_key_blocking_activity();
