@@ -195,6 +195,26 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
 }
 
 template<typename ControlActionFn>
+void add_wood_gasifier_menu( vehicle &veh_self, veh_menu &menu, const vpart_position &vp,
+                             bool remote, bool controls_here,
+                             const ControlActionFn &control_action )
+{
+    if( remote || !veh_self.has_part( "WOOD_GASIFIER" ) ||
+        ( !controls_here && !vp.avail_part_with_feature( "WOOD_GASIFIER" ).has_value() ) ) {
+        return;
+    }
+    menu.add( _( "Light wood gasifier" ) )
+        .skip_theft_check()
+        .on_submit( [control_action] { control_action( "wood_gas_light" ); } );
+    menu.add( _( "Extinguish wood gasifier" ) )
+        .skip_theft_check()
+        .on_submit( [control_action] { control_action( "wood_gas_extinguish" ); } );
+    menu.add( _( "Check wood gasifier status" ) )
+        .skip_theft_check()
+        .on_submit( [control_action] { control_action( "wood_gas_status" ); } );
+}
+
+template<typename ControlActionFn>
 void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu, map *here,
         const vpart_position &vp, bool remote, bool controls_here, bool player_is_driving,
         bool has_electronic_controls, const ControlActionFn &control_action )
@@ -279,6 +299,8 @@ void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu
             .skip_theft_check()
             .on_submit( [control_action] { control_action( "transmission_mode" ); } );
     }
+
+    add_wood_gasifier_menu( veh_self, menu, vp, remote, controls_here, control_action );
 
     if( controls_here && veh_self.has_part( "AUTOPILOT" ) && has_electronic_controls ) {
         menu.add( _( "Control autopilot" ) )

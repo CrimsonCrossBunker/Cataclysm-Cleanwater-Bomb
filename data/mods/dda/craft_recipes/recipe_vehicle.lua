@@ -67,6 +67,70 @@ content.add(content.Recipe {
     :requirement("welding_standard", 400)
 )
 
+-- Imbert-style downdraft wood gasifier with cyclone, cooler, and filter drum.
+content.add(content.Recipe {
+    id = "wood_gasifier",
+    result = "wood_gasifier",
+    category = "CC_OTHER",
+    subcategory = "CSC_OTHER_VEHICLE",
+    duration_moves = 960000,
+    activity_level = MODERATE_EXERCISE,
+    autolearn = false,
+    reversible = true,
+    skill = "fabrication",
+    difficulty = 5,
+    skills_required = { { "mechanics", 3 } },
+}
+    :component("30gal_drum", 1)
+    :component("pipe", 6)
+    :component("pipe_fittings", 2)
+    :component("sheet_metal", 3)
+    :component_any({
+            { id = "filter_air", count = 1 },
+            { id = "filter_air_makeshift", count = 1 }
+        })
+    :component("scrap", 15)
+    :component("cable", 4)
+    :quality("HAMMER", 2, 1)
+    :quality("SAW_M", 1, 1)
+    :requirement("welding_standard", 600)
+    :book("textbook_fabrication", 4)
+    :book("welding_book", 5)
+    :proficiency("prof_welding_basic")
+)
+
+content.add(content.Recipe {
+    id = "wood_gas_pipe",
+    result = "wood_gas_pipe",
+    category = "CC_OTHER",
+    subcategory = "CSC_OTHER_PARTS",
+    duration_moves = 90000,
+    activity_level = MODERATE_EXERCISE,
+    autolearn = true,
+    skill = "mechanics",
+    difficulty = 1,
+}
+    :component("pipe", 1)
+    :component("pipe_fittings", 1)
+    :quality("SAW_M", 1, 1)
+    :requirement("welding_standard", 10)
+)
+
+content.add(content.Recipe {
+    id = "wood_gas_pipe_short",
+    result = "wood_gas_pipe_short",
+    category = "CC_OTHER",
+    subcategory = "CSC_OTHER_PARTS",
+    duration_moves = 30000,
+    activity_level = LIGHT_EXERCISE,
+    autolearn = true,
+    skill = "mechanics",
+    difficulty = 1,
+}
+    :component("wood_gas_pipe", 1)
+    :quality("SAW_M", 1, 1)
+)
+
 content.add(content.Recipe {
     id = "wheel",
     result = "wheel",

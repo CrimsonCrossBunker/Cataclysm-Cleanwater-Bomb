@@ -81,6 +81,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_wood_gasifier.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
@@ -443,6 +444,11 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
                 return false;
             }
         } else {
+            const std::string wg_reason =
+                ccb::domains::vehicles::gasifier::wood_gas_start_failure_reason( *this, here, vp );
+            if( !wg_reason.empty() ) {
+                player_character.add_msg_if_player( m_info, "%s", wg_reason );
+            }
             player_character.add_msg_if_player( _( "Looks like the %1$s is out of %2$s." ), vp.name(),
                                                 item::nname( vpi.fuel_type ) );
             return false;

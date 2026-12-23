@@ -67,6 +67,7 @@
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_drivetrain.h"
+#include "domains/vehicles/vehicle_wood_gasifier.h"
 #include "domains/vehicles/vehicle_palette.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/worldgen/weather.h"
@@ -252,6 +253,9 @@ units::power ccb::domains::vehicles::fuel::part_vpower_w( const vehicle &veh_sel
     if( vpi.has_flag( VPFLAG_ENGINE ) ) {
         const float dpf = vpi.engine_info->damaged_power_factor;
         pwr *= dpf + ( ( 1.0f - dpf ) * vp.health_percent() );
+        if( ccb::domains::vehicles::gasifier::is_wood_gas_fuel( vp.fuel_current() ) ) {
+            pwr *= ccb::domains::vehicles::gasifier::power_multiplier;
+        }
     }
     return pwr;
 }
@@ -301,6 +305,9 @@ int64_t vehicle::fuel_left( map &here, const itype_id &ftype,
     if( ftype == fuel_type_battery ) {
         return battery_fuel_left( *this, here, filter );
     }
+    if( ccb::domains::vehicles::gasifier::is_wood_gas_fuel( ftype ) ) {
+        return ccb::domains::vehicles::gasifier::wood_gas_fuel_left( *this );
+    }
     int64_t fl = 0;
     for( const int i : fuel_containers ) {
         const vehicle_part &part = parts[i];
@@ -326,6 +333,10 @@ int64_t vehicle::fuel_left( map &here, const itype_id &ftype,
 
 int ccb::domains::vehicles::fuel::engine_fuel_left( const vehicle &veh_self,  map &here, const vehicle_part &vp )
 {
+    if( ccb::domains::vehicles::gasifier::is_wood_gas_fuel( vp.fuel_current() ) ) {
+        return static_cast<int>( std::min<int64_t>( INT_MAX,
+                                 ccb::domains::vehicles::gasifier::wood_gas_fuel_left_for_engine( veh_self, vp ) ) );
+    }
     return veh_self.fuel_left( here, vp.fuel_current() );
 }
 
@@ -341,6 +352,10 @@ int vehicle::fuel_capacity( map &here, const itype_id &ftype ) const
             }
         }
         return capacity;
+    }
+    if( ccb::domains::vehicles::gasifier::is_wood_gas_fuel( ftype ) ) {
+        return static_cast<int>( std::min<int64_t>( INT_MAX,
+                                 ccb::domains::vehicles::gasifier::wood_gas_fuel_capacity( *this ) ) );
     }
     const vehicle_part_range vpr = get_all_parts();
     return std::accumulate( vpr.begin(), vpr.end(), int64_t { 0 },
@@ -464,6 +479,9 @@ units::power ccb::domains::vehicles::fuel::engine_fuel_usage( const vehicle &veh
         return 0_W;
     }
     units::power usage = vp.info().energy_consumption;
+    if( ccb::domains::vehicles::gasifier::is_wood_gas_fuel( vp.fuel_current() ) ) {
+        usage *= ccb::domains::vehicles::gasifier::fuel_usage_multiplier;
+    }
     usage = veh_self.enchantment_cache.modify_value( enchant_vals::mod::FUEL_USAGE, usage );
     if( vp.has_fault_flag( "DOUBLE_FUEL_CONSUMPTION" ) ) {
         return usage * 2;
@@ -486,6 +504,11 @@ std::map < itype_id, units::power > vehicle::fuel_usage() const
 
 units::energy ccb::domains::vehicles::fuel::drain_energy( vehicle &veh_self,  const itype_id &ftype, units::energy wanted_energy )
 {
+    if( ccb::domains::vehicles::gasifier::is_wood_gas_fuel( ftype ) ) {
+        const units::energy drained = ccb::domains::vehicles::gasifier::drain_wood_gas_energy( veh_self, wanted_energy );
+        ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
+        return drained;
+    }
     units::energy drained = 0_J;
     for( vehicle_part &p : veh_self.parts ) {
         if( wanted_energy <= 0_J ) {
@@ -627,64 +650,6 @@ void consume_fuel_driver_exercise( vehicle &veh_self, map &here, int load, doubl
     }
 }
 
-std::pair<int, double> find_required_exhaust_part( const vehicle &veh_self, int engine )
-{
-    std::vector<int> pipes;
-    std::set<int> visited;
-    std::queue<int> pending;
-    for( int i = 0; i < veh_self.part_count(); ++i ) {
-        const vehicle_part &vp = veh_self.parts[i];
-        if( !vp.removed && !vp.is_fake && !vp.has_flag( vp_flag::carried_flag ) && vp.is_available() &&
-            vp.mount_level == veh_self.parts[engine].mount_level && vp.info().has_flag( "EXHAUST_PIPE" ) ) {
-            pipes.push_back( i );
-            if( vp.mount == veh_self.parts[engine].mount ) {
-                visited.insert( i );
-                pending.push( i );
-            }
-        }
-    }
-    int outlet = -1;
-    double attenuation = 1.0;
-    int leak = -1;
-    int leak_distance = -1;
-    while( !pending.empty() ) {
-        const int current = pending.front();
-        pending.pop();
-        const vehicle_part &vp = veh_self.parts[current];
-        const point_rel_ms from_engine = vp.mount - veh_self.parts[engine].mount;
-        const int dist = std::abs( from_engine.x() ) + std::abs( from_engine.y() );
-        if( dist > leak_distance ) {
-            leak_distance = dist;
-            leak = current;
-        }
-        for( const int muffler : veh_self.mufflers ) {
-            const vehicle_part &silencer = veh_self.parts[muffler];
-            if( !silencer.removed && !silencer.is_fake && !silencer.has_flag( vp_flag::carried_flag ) &&
-                silencer.is_available() && silencer.mount_pos3() == vp.mount_pos3() ) {
-                const double m = 1.0 - ( 1.0 - silencer.info().bonus / 100.0 ) * silencer.health_percent();
-                if( outlet < 0 || m < attenuation ) {
-                    outlet = muffler;
-                    attenuation = m;
-                }
-            }
-        }
-        for( const int next : pipes ) {
-            if( visited.count( next ) ) {
-                continue;
-            }
-            const point_rel_ms delta = veh_self.parts[next].mount - vp.mount;
-            const point a = vp.info().sub_size;
-            const point b = veh_self.parts[next].info().sub_size;
-            const int reach = veh_self.is_subtile() ? ( std::max( a.x, a.y ) + std::max( b.x, b.y ) ) / 2 : 1;
-            if( std::abs( delta.x() ) + std::abs( delta.y() ) <= reach ) {
-                visited.insert( next );
-                pending.push( next );
-            }
-        }
-    }
-    return outlet >= 0 ? std::make_pair( outlet, attenuation ) : std::make_pair( leak, 1.0 );
-}
-
 } // namespace
 
 void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, int load, bool idling )
@@ -747,7 +712,7 @@ std::pair < int, double > ccb::domains::vehicles::fuel::get_exhaust_part( const 
         int engine )
 {
     if( engine >= 0 && engine < veh_self.part_count() && veh_self.tags.count( "EXHAUST_REQUIRED" ) ) {
-        return find_required_exhaust_part( veh_self, engine );
+        return ccb::domains::vehicles::gasifier::find_required_exhaust_part( veh_self, engine );
     }
     double muffle = 1.0;
     double m = 0.0;

@@ -204,6 +204,14 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
                at->avail_part_with_feature( "CONTROLS" ).has_value() &&
                target.has_part( "HORN" );
     }
+    if( action == "wood_gas_light" || action == "wood_gas_extinguish" ||
+        action == "wood_gas_status" ) {
+        return !remote_source && position.z() == who.pos_abs().z() &&
+               rl_dist( who.pos_abs(), position ) <= 1 &&
+               target.has_part( "WOOD_GASIFIER" ) &&
+               ( at->avail_part_with_feature( "CONTROLS" ).has_value() ||
+                 at->avail_part_with_feature( "WOOD_GASIFIER" ).has_value() );
+    }
     const bool releasing = action == "release";
     const bool stopping = action == "stop" || action == "stop_driving";
     const bool taking = action == "take";

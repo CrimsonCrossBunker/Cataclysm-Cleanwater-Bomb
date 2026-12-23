@@ -45,11 +45,12 @@ ccb.content.define_vehicle_part {
 }
 
 -- 30% energy efficiency
--- A combustion engine.  Burns gasoline fuel from a tank in the vehicle.
+-- A combustion engine.  Burns gasoline fuel from a tank in the vehicle, or producer gas from a piped wood gasifier.
 ccb.content.define_vehicle_part {
     abstract = "gasoline_engine",
     copy_from = "engine_combustion",
     fuel_type = "gasoline",
+    fuel_options = { "gasoline", "wood_gas" },
     m2c = 90,
     hardness = 36,
     sub_size = { 4, 4 },

@@ -66,6 +66,7 @@
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_appliance.h"
+#include "domains/vehicles/vehicle_wood_gasifier.h"
 #include "domains/vehicles/vehicle_palette.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/worldgen/weather.h"
@@ -331,6 +332,7 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
     }
 
     ccb::domains::vehicles::power_grid::power_parts( veh_self,  here );
+    ccb::domains::vehicles::gasifier::update_wood_gasifiers( veh_self, here, on_map );
     const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
     if( on_map && calendar::once_every( wr, 1_minutes ) ) {
         update_vehicle_climate( here, veh_self );

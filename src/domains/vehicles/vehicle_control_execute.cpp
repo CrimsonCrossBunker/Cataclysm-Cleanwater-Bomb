@@ -49,6 +49,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_wood_gasifier.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
@@ -418,6 +419,16 @@ std::optional<bool> execute_vehicle_subsystem_action( Character &who, map &here,
     }
     if( selection.action == "horn" ) {
         ccb::domains::vehicles::interaction::honk_horn( target, here, who );
+        return true;
+    }
+    if( selection.action == "wood_gas_light" ) {
+        return ccb::domains::vehicles::gasifier::light_wood_gasifier( target, here, who );
+    }
+    if( selection.action == "wood_gas_extinguish" ) {
+        return ccb::domains::vehicles::gasifier::extinguish_wood_gasifier( target, here, who );
+    }
+    if( selection.action == "wood_gas_status" ) {
+        ccb::domains::vehicles::gasifier::report_wood_gasifier_status( target, here, who );
         return true;
     }
     if( selection.action == "transmission_manual" || selection.action == "transmission_auto" ) {

@@ -324,6 +324,25 @@ ccb.content.define_item {
     ammunition = { type = "biogas" },
 }
 
+-- Virtual producer-gas fuel unit supplied on demand by a piped, warmed wood gasifier.
+-- 5000 kJ/L material energy * 1 ml = 5 kJ per unit (matches ~5 MJ/Nm3 producer gas LHV).
+ccb.content.define_item {
+    id = "wood_gas",
+    name = ccb.content.plural_text("wood gas", "wood gas"),
+    description = ccb.content.text("Low-energy producer gas (primarily CO, H2, and N2) generated on demand by a heated wood gasifier and piped to a spark-ignition gasoline engine."),
+    category = "fuel",
+    mass = "1 mg",
+    volume = "1 ml",
+    price = "0 cent",
+    survival_price = "0 cent",
+    flags = { "NO_DROP", "TRADER_AVOID" },
+    phase = "gas",
+    materials = { "wood_gas" },
+    symbol = "~",
+    color = "light_cyan",
+    ammunition = { count = 1, type = "wood_gas" },
+}
+
 ccb.content.define_item {
     id = "chem_turpentine",
     name = ccb.content.plural_text("turpentine", "turpentine"),

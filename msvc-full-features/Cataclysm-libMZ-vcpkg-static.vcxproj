@@ -227,6 +227,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_uid.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_use_internal.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_water.h" />
+    <ClInclude Include="..\src\domains\vehicles\vehicle_wood_gasifier.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_work_types.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_position.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_range.h" />
@@ -762,6 +763,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_use_locks_hoods.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_use_tools.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_water.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_wood_gasifier.cpp" />
     <ClCompile Include="..\src\domains\worldgen\ascii_art.cpp" />
     <ClCompile Include="..\src\domains\worldgen\city.cpp" />
     <ClCompile Include="..\src\domains\worldgen\climate_seasons.cpp" />
