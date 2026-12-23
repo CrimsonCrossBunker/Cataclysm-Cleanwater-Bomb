@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/character/character.h"
 #include "domains/creatures/creature_tracker.h"
 #include "domains/game/game_internal.h"
@@ -19,6 +21,7 @@
 #include "domains/map/map_helpers.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/mapbuffer.h"
+#include "domains/npc/faction.h"
 #include "domains/savegame/async_save_writer.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"

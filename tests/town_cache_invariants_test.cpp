@@ -9,6 +9,7 @@
 #include "avatar.h"
 #include "cata_catch.h"
 #include "domains/character/character.h"
+#include "domains/game/sim_world.h"
 #include "domains/map/clzones.h"
 #include "domains/map/field_type.h"
 #include "domains/map/level_cache.h"
@@ -390,7 +391,7 @@ TEST_CASE( "town_door_curtain_roof_toggle_and_mid_step_render_key",
 
     // Establish baseline mid-step render key, then verify message revision and dirty flags break skip.
     tripoint_bub_ms last_mem_pos = player_pos;
-    g->skip_mid_step_render = false;
+    g->sim_world().skip_mid_step_render = false;
     ccb::domains::maps::build_map_cache( here, 0, false );
     here.update_visibility_cache( 0 );
     g->render_mid_step( you, here, last_mem_pos );
@@ -409,9 +410,9 @@ TEST_CASE( "town_door_curtain_roof_toggle_and_mid_step_render_key",
 
     // Even when skip_mid_step_render is forced true, render_mid_step must still run build_map_cache.
     here.get_cache( 0 ).seen_cache_dirty = true;
-    g->skip_mid_step_render = true;
+    g->sim_world().skip_mid_step_render = true;
     g->render_mid_step( you, here, last_mem_pos );
-    g->skip_mid_step_render = false;
+    g->sim_world().skip_mid_step_render = false;
     CHECK_FALSE( here.get_cache( 0 ).lightmap_dirty );
     CHECK_FALSE( here.get_cache( 0 ).seen_cache_dirty );
 }

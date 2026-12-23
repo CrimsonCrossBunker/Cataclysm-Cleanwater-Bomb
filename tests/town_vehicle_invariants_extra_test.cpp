@@ -18,7 +18,9 @@
 #include "domains/vehicles/vehicle_sleep.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/worldgen/weather.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
+#include "options_helpers.h"
 #include "player_helpers.h"
 
 namespace
