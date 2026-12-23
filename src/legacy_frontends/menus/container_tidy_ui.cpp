@@ -14,6 +14,7 @@
 #include "domains/systems/translations.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/output_ui.h"
 
 namespace ccb::legacy_frontends::menus
 {
@@ -170,7 +171,7 @@ void tidy_container_rules_interactive( Character &who, map &here )
             const itype_id target = settings.preferences.target_for( item_type );
             menu.addentry_desc( rule_choice_base + static_cast<int>( index ), true, 0,
                                 string_format( _( "%s -> %s" ), item_type->nname( 1 ), target->nname( 1 ) ),
-                                _( "Select to remove this preference." ) );
+                                _( "Select to remove this preference (confirmation required)." ) );
         }
         menu.addentry( 0, true, 'q', _( "Close" ) );
         menu.query();
@@ -183,7 +184,12 @@ void tidy_container_rules_interactive( Character &who, map &here )
             add_rule( who, choices, settings );
         } else if( menu.ret >= rule_choice_base &&
                    static_cast<std::size_t>( menu.ret - rule_choice_base ) < rules.size() ) {
-            remove_rule( who, rules[static_cast<std::size_t>( menu.ret - rule_choice_base )], settings );
+            const itype_id &item_type = rules[static_cast<std::size_t>( menu.ret - rule_choice_base )];
+            const itype_id target = settings.preferences.target_for( item_type );
+            if( query_yn( _( "Remove the container tidy preference %s -> %s?" ),
+                          item_type->nname( 1 ), target->nname( 1 ) ) ) {
+                remove_rule( who, item_type, settings );
+            }
         } else {
             return;
         }
