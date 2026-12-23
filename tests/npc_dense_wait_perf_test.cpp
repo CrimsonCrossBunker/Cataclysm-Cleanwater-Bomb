@@ -402,17 +402,16 @@ void reset_determinism_state( const DeterminismSnapshot &snap )
     // Seed RNG before weather reset so weather_id / winddirection / sight_penalty start identically.
     rng_set_engine_seed( 1169u );
     weather_manager &wm = get_weather();
-    wm.weather_id = WEATHER_CLEAR;
-    wm.weather_override = WEATHER_NULL;
+    wm.on_game_start();
+    wm.weather_id = WEATHER_NULL;
+    wm.weather_override = WEATHER_CLEAR;
     wm.climate_origin.reset();
     wm.climate_precipitation_mm_per_hour.reset();
-    wm.reset_room_heat();
+    wm.clear_temp_cache();
+    wm.snow_depth_map.clear();
+    wm.ground_temperature_cache.clear();
     wm.forced_temperature = 20_C;
     wm.windspeed = 0;
-    // Force calendar::now < last_weather_turn on BOTH runs so update_weather() resets all
-    // internal weather caches (snow_depth_map, heated_rooms, temp_cache, nextweather) identically.
-    set_time( calendar::turn_zero + 13_hours );
-    wm.update_weather();
     set_time( calendar::turn_zero + 12_hours );
     rng_set_engine_seed( 1169u );
     wm.set_nextweather( calendar::turn_zero + 12_hours );
@@ -464,6 +463,7 @@ TEST_CASE( "dense_npc_refugee_wait_benchmark", "[.][npc][perf][bench]" )
     const restore_on_out_of_scope restore_turn( calendar::turn );
     const restore_on_out_of_scope restore_temp( get_weather().forced_temperature );
     const restore_on_out_of_scope restore_wind( get_weather().windspeed );
+    const restore_on_out_of_scope restore_weather_override( get_weather().weather_override );
     const restore_on_out_of_scope restore_safe( g->sim_world().safe_mode );
     const override_option no_autosave( "AUTOSAVE", "false" );
     const on_out_of_scope cleanup( []() {
@@ -518,6 +518,7 @@ TEST_CASE( "dense_npc_perception_invalidation_and_determinism", "[npc][ai][regre
     const restore_on_out_of_scope restore_turn( calendar::turn );
     const restore_on_out_of_scope restore_temp( get_weather().forced_temperature );
     const restore_on_out_of_scope restore_wind( get_weather().windspeed );
+    const restore_on_out_of_scope restore_weather_override( get_weather().weather_override );
     const restore_on_out_of_scope restore_safe( g->sim_world().safe_mode );
     const override_option no_autosave( "AUTOSAVE", "false" );
     const on_out_of_scope cleanup( []() {

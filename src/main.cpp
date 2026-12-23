@@ -88,6 +88,7 @@
     #include "legacy_frontends/sdl/frame_profiler.h"
 #endif
 #include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
@@ -217,6 +218,7 @@ namespace
     input_replay::finish();
 
     g.reset();
+    json_loader::clear_caches();
 
     ccb::legacy_frontends::menus::shutdown_curses_interface_bridge();
 
@@ -1046,6 +1048,7 @@ void load_static_game_data( const cli_opts &cli )
             const bool valid = g->check_mod_data( mods ) && !debug_has_error_been_observed();
             // Destroy live game objects before the static data registries.
             g.reset();
+            json_loader::clear_caches();
             exit( valid ? 0 : 1 );
         }
     } catch( const std::exception &err ) {

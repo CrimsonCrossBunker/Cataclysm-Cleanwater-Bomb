@@ -51,6 +51,7 @@
 #include "domains/game/sim_world.h"
 #include "domains/character/player_session_state.h"
 #include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "domains/map/map.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
@@ -518,6 +519,7 @@ int main( int argc, const char *argv[] )
                 MAPBUFFER.clear();
             }
             g.reset();
+            json_loader::clear_caches();
 #if defined(TILES)
             // Options query SDL even without a window; release its error/TLS state.
             SDL_Quit();
