@@ -162,7 +162,7 @@ def _parse_block(block: str) -> PoEntry | None:
             close = line.find("]")
             if close > 7 and line[7:close].isdigit():
                 plural_idx = int(line[7:close])
-                after = line[close + 1 :].strip()
+                after = line[close + 1:].strip()
                 msgstr_plural_parts[plural_idx] = [_unescape_po(after)]
                 section = "msgstr_plural"
             else:
