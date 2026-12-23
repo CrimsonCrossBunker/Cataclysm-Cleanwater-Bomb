@@ -23,10 +23,12 @@
 #include "domains/game/gamemode.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
+#include "domains/items/item_wakeup.h"
 #include "domains/map/field.h"
 #include "domains/map/field_type.h"
 #include "domains/map/map.h"
 #include "domains/map/map_helpers.h"
+#include "domains/map/map_items_ops.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
@@ -50,6 +52,7 @@
 #include "map_helpers_tests.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
+#include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -302,13 +305,20 @@ std::string format_quantiles( const WaitStats &st )
     return os.str();
 }
 
+void clear_all_z_map()
+{
+    map &here = get_map();
+    clear_map_without_vision( here.min_z(), here.max_z() );
+    ccb::domains::maps::update_submaps_with_active_items( here );
+}
+
 std::pair<WaitStats, std::uint64_t> run_wait_scenario(
     const bool inside_los, const bool spawn_monsters, const bool half_sleeping, const int turns )
 {
     clear_npcs();
     g->clear_zombies();
     clear_vehicles();
-    clear_map_without_vision();
+    clear_all_z_map();
     sounds::reset_sounds( g->runtime() );
     sounds::reset_markers( g->runtime() );
     set_time( calendar::turn_zero + 12_hours );
@@ -396,6 +406,12 @@ void reset_determinism_state( const DeterminismSnapshot &snap )
     g->sim_world().timed_events = timed_event_manager();
     g->sim_world().unique_npcs.clear();
     ccb::domains::character::clear_turn_tasks( get_avatar() );
+    g->runtime().transient_state().mon_info_previous_turn = -1;
+    g->runtime().transient_state().current_winddir = 1000;
+    g->runtime().transient_state().chargen_outfit_gender = true;
+    if( g->runtime().item_wakeups() != nullptr ) {
+        g->runtime().item_wakeups()->clear();
+    }
     g->sim_world().turnssincelastmon = 0_turns;
     g->sim_world().mostseen = 0;
     get_avatar().setpos( get_map(), tripoint_bub_ms( 56, 52, 0 ) );
@@ -424,7 +440,7 @@ double measure_empty_turn_median_ms( const int turns )
     clear_npcs();
     g->clear_zombies();
     clear_vehicles();
-    clear_map_without_vision();
+    clear_all_z_map();
     sounds::reset_sounds( g->runtime() );
     sounds::reset_markers( g->runtime() );
     set_time( calendar::turn_zero + 12_hours );
@@ -473,7 +489,7 @@ TEST_CASE( "dense_npc_refugee_wait_benchmark", "[.][npc][perf][bench]" )
         g->clear_zombies();
         clear_vehicles();
         clear_avatar();
-        clear_map_without_vision();
+        clear_all_z_map();
     } );
 
     const int turns = configured_bench_turns();
@@ -528,14 +544,14 @@ TEST_CASE( "dense_npc_perception_invalidation_and_determinism", "[npc][ai][regre
         g->clear_zombies();
         clear_vehicles();
         clear_avatar();
-        clear_map_without_vision();
+        clear_all_z_map();
     } );
 
     SECTION( "calm turn cache invalidates on LOS breach, hostile NPC, fire, explosive, light, friend loss" ) {
         clear_npcs();
         g->clear_zombies();
         clear_vehicles();
-        clear_map_without_vision();
+        clear_all_z_map();
         sounds::reset_sounds( g->runtime() );
         sounds::reset_markers( g->runtime() );
         set_time( calendar::turn_zero + 12_hours );
@@ -655,6 +671,15 @@ TEST_CASE( "dense_npc_perception_invalidation_and_determinism", "[npc][ai][regre
 
     SECTION( "same-seed 30-turn 45-NPC run is strictly deterministic" ) {
         clear_npcs();
+        g->clear_zombies();
+        clear_vehicles();
+        clear_all_z_map();
+        set_time( calendar::turn_zero + 12_hours );
+        ccb::sim::scripting::IDomainScriptPort &script_port =
+            ccb::sim::scripting::active_domain_script_port( &g->runtime() );
+        if( script_port.is_enabled() ) {
+            script_port.on_turn();
+        }
         const DeterminismSnapshot snap = capture_determinism_snapshot();
         const on_out_of_scope restore_snap( [&snap]() {
             reset_determinism_state( snap );

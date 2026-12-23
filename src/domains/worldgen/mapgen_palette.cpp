@@ -4,7 +4,6 @@
 #include <array>
 #include <map>
 #include <string>
-#include <string_view>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -275,7 +274,7 @@ mapgen_palette mapgen_palette::load_internal( const JsonObject &jo, std::string_
             JsonObject sub = member.get_object();
             sub.allow_omitted_members();
             for( const JsonMember sub_member : sub ) {
-                const std::string_view name = sub_member.name();
+                const std::string name = sub_member.name();
                 for( std::size_t idx = 0; idx < section_loaders.size(); ++idx ) {
                     if( name == section_loaders[idx].first ) {
                         mapping_mask |= ( 1U << static_cast<unsigned>( idx ) );

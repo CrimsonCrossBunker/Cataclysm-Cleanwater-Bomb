@@ -568,7 +568,15 @@ void ccb::domains::maps::scent_blockers( map &map_self,  std::array<std::array<b
     function_over( map_self, tripoint_bub_ms( min, map_self.abs_sub.z() ), tripoint_bub_ms( max, map_self.abs_sub.z() ),
                    fill_values );
 
-    const inclusive_rectangle<point_bub_ms> local_bounds( min, max );
+    const int min_x = std::max( 0, std::min( min.x(), max.x() ) );
+    const int min_y = std::max( 0, std::min( min.y(), max.y() ) );
+    const int max_x = std::min( MAPSIZE_X - 1, std::max( min.x(), max.x() ) );
+    const int max_y = std::min( MAPSIZE_Y - 1, std::max( min.y(), max.y() ) );
+    if( min_x > max_x || min_y > max_y ) {
+        return;
+    }
+    const inclusive_rectangle<point_bub_ms> local_bounds(
+        point_bub_ms( min_x, min_y ), point_bub_ms( max_x, max_y ) );
 
     // Now vehicles (scan only current Z level via level_cache without building VehicleList)
     if( const level_cache *const lc = map_self.get_cache_lazy( map_self.abs_sub.z() ) ) {
