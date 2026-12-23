@@ -105,6 +105,10 @@ class recipe_subset
 {
     public:
         recipe_subset() = default;
+        recipe_subset( const recipe_subset &other );
+        recipe_subset &operator=( const recipe_subset &other );
+        recipe_subset( recipe_subset &&other ) noexcept = default;
+        recipe_subset &operator=( recipe_subset &&other ) noexcept = default;
         recipe_subset( const recipe_subset &src, const std::vector<const recipe *> &recipes );
         /**
          * Include a recipe to the subset.
@@ -130,9 +134,7 @@ class recipe_subset
 
         /** Check if the subset contains a recipe with the specified id. */
         bool contains( const recipe *r ) const {
-            return std::any_of( recipes.begin(), recipes.end(), [r]( const recipe * elem ) {
-                return elem->ident() == r->ident();
-            } );
+            return r != nullptr && recipe_ids.count( r->ident() ) > 0;
         }
 
         /**
@@ -145,6 +147,12 @@ class recipe_subset
         bool empty_category( const crafting_category_id &cat,
                              const std::string &subcat = std::string(),
                              const ccb::sim::WorldRuntime *wr = nullptr ) const;
+
+        /** Check if the category bucket contains at least one non-obsolete recipe. */
+        bool has_category( const crafting_category_id &cat ) const;
+
+        /** Direct read-only view of recipes stored under a category bucket. */
+        const std::set<const recipe *> &in_category_set( const crafting_category_id &cat ) const;
 
         /** Get all recipes in given category (optionally restricted to subcategory) */
         std::vector<const recipe *> in_category(
@@ -213,7 +221,10 @@ class recipe_subset
 
         void clear() {
             component.clear();
+            component_dirty = false;
             category.clear();
+            difficulties.clear();
+            recipe_ids.clear();
             recipes.clear();
         }
 
@@ -226,10 +237,14 @@ class recipe_subset
         }
 
     private:
+        void rebuild_component_index() const;
+
         std::set<const recipe *> recipes;
+        std::unordered_set<recipe_id> recipe_ids;
         std::map<const recipe *, int> difficulties;
         std::map<crafting_category_id, std::set<const recipe *>> category;
-        std::map<itype_id, std::set<const recipe *>> component;
+        mutable std::map<itype_id, std::set<const recipe *>> component;
+        mutable bool component_dirty = false;
 };
 
 void serialize( const recipe_subset &value, JsonOut &jsout );

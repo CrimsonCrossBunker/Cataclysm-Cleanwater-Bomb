@@ -235,7 +235,8 @@ bool Character::can_make( const recipe *r, int batch_size ) const
     }
 
     return r->deduped_requirements().can_make_with_inventory(
-               this, crafting_inv, r->get_component_filter(), batch_size );
+               this, crafting_inv, r->get_component_filter(), batch_size,
+               craft_flags::stop_on_failure );
 }
 
 bool Character::can_start_craft( const recipe *rec, recipe_filter_flags flags,
@@ -252,7 +253,8 @@ bool Character::can_start_craft( const recipe *rec, recipe_filter_flags flags,
 
     const temp_crafting_inventory &inv = crafting_inventory();
     return rec->deduped_requirements().can_make_with_inventory(
-               this, inv, rec->get_component_filter( flags ), batch_size, craft_flags::start_only );
+               this, inv, rec->get_component_filter( flags ), batch_size,
+               craft_flags::start_only | craft_flags::stop_on_failure );
 }
 
 const temp_crafting_inventory &Character::crafting_inventory( bool clear_path ) const

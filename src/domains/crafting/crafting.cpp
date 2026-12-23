@@ -384,37 +384,80 @@ bool Character::has_morale_to_craft() const
 
 namespace
 {
-std::pair<const recipe *, int> select_craft_recipe_choice(
-    const Character &char_self, const recipe_id &goto_recipe, const std::string &filterstring )
+bool has_prebuilt_recipe_id_answer( const ccb::sim::WorldRuntime *const rt )
 {
-    const recipe_subset &available =
-        ccb::domains::character::get_group_available_recipes( char_self );
-    std::vector<const recipe *> candidates;
-    candidates.reserve( available.size() );
-    for( const recipe *rec : available ) {
-        if( rec == nullptr || rec->is_null() || rec->obsolete ) {
-            continue;
-        }
-        if( !goto_recipe.is_empty() && !goto_recipe.is_null() && rec->ident() != goto_recipe ) {
-            continue;
-        }
-        if( !filterstring.empty() &&
-            rec->result_name().find( filterstring ) == std::string::npos &&
-            rec->ident().str().find( filterstring ) == std::string::npos ) {
-            continue;
-        }
-        candidates.push_back( rec );
+    if( rt == nullptr || rt->choice_session() == nullptr ) {
+        return false;
     }
+    const ccb::protocol::ChoiceAnswer *const existing =
+        rt->choice_session()->find_answer( "crafting::select_recipe" );
+    return existing != nullptr && ( existing->cancelled || !existing->selected_id.empty() );
+}
+
+bool should_defer_craft_options_to_rich_ui( const ccb::sim::WorldRuntime *const rt )
+{
+    if( rt == nullptr || !rt->can_invoke_interactive_choice() || !rt->has_rich_interactive_ui() ) {
+        return false;
+    }
+    return rt->choice_session() == nullptr ||
+           rt->choice_session()->find_answer( "crafting::select_recipe" ) == nullptr;
+}
+
+std::vector<ccb::protocol::ChoiceOption> build_craft_recipe_options(
+    const Character &char_self, const std::vector<const recipe *> &candidates )
+{
+    const temp_crafting_inventory &crafting_inv = char_self.crafting_inventory();
+    scoped_crafting_inventory_cache inv_cache( crafting_inv );
+    scoped_provider_quality_cache qual_cache( crafting_inv );
+
     std::vector<ccb::protocol::ChoiceOption> opts;
     opts.reserve( candidates.size() );
     for( const recipe *rec : candidates ) {
-        opts.push_back( { rec->ident().str(), rec->result_name(), char_self.can_make( rec, 1 ) } );
+        const bool craftable =
+            rec->character_has_required_proficiencies( char_self ) &&
+            rec->character_meets_requirements( char_self ) &&
+            rec->deduped_requirements().can_make_with_inventory(
+                &char_self, crafting_inv, rec->get_component_filter(), 1,
+                craft_flags::stop_on_failure );
+        opts.push_back( { rec->ident().str(), rec->result_name(), craftable } );
+    }
+    return opts;
+}
+
+std::pair<const recipe *, int> select_craft_recipe_choice(
+    const Character &char_self, const recipe_id &goto_recipe, const std::string &filterstring )
+{
+    ccb::sim::WorldRuntime *const rt = char_self.world();
+    std::vector<const recipe *> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    if( !has_prebuilt_recipe_id_answer( rt ) && !should_defer_craft_options_to_rich_ui( rt ) ) {
+        const recipe_subset &available =
+            ccb::domains::character::get_group_available_recipes( char_self );
+        candidates.reserve( available.size() );
+        for( const recipe *rec : available ) {
+            if( rec == nullptr || rec->is_null() || rec->obsolete ) {
+                continue;
+            }
+            if( !goto_recipe.is_empty() && !goto_recipe.is_null() && rec->ident() != goto_recipe ) {
+                continue;
+            }
+            if( !filterstring.empty() &&
+                rec->result_name().find( filterstring ) == std::string::npos &&
+                rec->ident().str().find( filterstring ) == std::string::npos ) {
+                continue;
+            }
+            candidates.push_back( rec );
+        }
+        opts = build_craft_recipe_options( char_self, candidates );
     }
     ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_one(
         "crafting::select_recipe", _( "Choose recipe" ), std::move( opts ) );
     spec.prompt_key = filterstring;
+    if( !goto_recipe.is_empty() && !goto_recipe.is_null() ) {
+        spec.default_text = goto_recipe.str();
+    }
     const ccb::protocol::ChoiceAnswer *ans =
-        ccb::sim::ChoiceSession::query_active( char_self.world(), std::move( spec ) );
+        ccb::sim::ChoiceSession::query_active( rt, std::move( spec ) );
     if( ans == nullptr || ans->cancelled ) {
         return { nullptr, 0 };
     }

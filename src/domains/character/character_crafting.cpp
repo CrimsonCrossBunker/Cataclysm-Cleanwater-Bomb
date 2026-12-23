@@ -206,12 +206,21 @@ recipe_subset &ccb::domains::character::get_group_available_recipes( const Chara
     char_self.inventory_state().cached_recipe_subset->clear();
 
     if( inventory_override ) {
-        char_self.inventory_state().cached_recipe_subset->include( ccb::domains::character::get_available_recipes( char_self,  *inventory_override ) );
+        *char_self.inventory_state().cached_recipe_subset =
+            ccb::domains::character::get_available_recipes( char_self, *inventory_override );
         return *char_self.inventory_state().cached_recipe_subset;
     }
 
-    for( const Character *guy : ccb::domains::character::get_crafting_group( char_self ) ) {
-        char_self.inventory_state().cached_recipe_subset->include( ccb::domains::character::get_available_recipes( *(guy),  char_self.crafting_inventory() ) );
+    const std::vector<Character *> group = ccb::domains::character::get_crafting_group( char_self );
+    if( group.empty() ) {
+        return *char_self.inventory_state().cached_recipe_subset;
+    }
+    const temp_crafting_inventory &crafting_inv = char_self.crafting_inventory();
+    *char_self.inventory_state().cached_recipe_subset =
+        ccb::domains::character::get_available_recipes( *group.front(), crafting_inv );
+    for( size_t i = 1; i < group.size(); ++i ) {
+        char_self.inventory_state().cached_recipe_subset->include(
+            ccb::domains::character::get_available_recipes( *group[i], crafting_inv ) );
     }
 
     return *char_self.inventory_state().cached_recipe_subset;
