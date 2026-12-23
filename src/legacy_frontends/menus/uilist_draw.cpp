@@ -210,4 +210,3 @@ void uilist_impl::draw_menu_row( const int index, const float entry_height, ImGu
 
     ImGui::PopID();
 }
-

@@ -298,4 +298,3 @@ int uimenu::query()
     menu.query();
     return menu.ret;
 }
-
