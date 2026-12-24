@@ -23,6 +23,7 @@ ccb.content.define_item {
         },
     },
     gun = {
+        bolt_hold_open = true,
         barrel_length = "140 mm",
         ammunition = { "300blk" },
         dispersion = 160,

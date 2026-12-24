@@ -58,13 +58,15 @@ int attack_time( const item &item_self, const Character &you );
 damage_instance base_damage_melee( const item &item_self );
 damage_instance base_damage_thrown( const item &item_self );
 double effective_dps( const item &item_self, const Character &guy, Creature &mon );
-std::map<std::string, double> dps( const item &item_self, bool for_display, bool for_calc, const Character &guy );
+std::map<std::string, double> dps( const item &item_self, bool for_display, bool for_calc,
+                                   const Character &guy );
 double average_dps( const item &item_self, const Character &guy );
 std::pair<int, int> reach_range( const item &item_self, const Character &guy );
 std::pair<int, int> current_reach_range( const item &item_self, const Character &guy );
 bool is_magazine_full( const item &item_self );
 bool detonate( item &item_self, const tripoint_bub_ms &p, std::vector<item> &drops );
-bool detonate( item &item_self, const tripoint_bub_ms &p, std::vector<item> &drops, const ccb::sim::WorldRuntime *world );
+bool detonate( item &item_self, const tripoint_bub_ms &p, std::vector<item> &drops,
+               const ccb::sim::WorldRuntime *world );
 float damage_adjusted_gun_damage( const item &item_self, float value );
 bool link_has_state( const item &item_self, link_state state );
 bool link_has_states( const item &item_self, link_state source, link_state target );
@@ -84,7 +86,8 @@ int link_sort_key( const item &item_self );
 bool reset_link( item &item_self, bool unspool_if_too_long = true, Character *p = nullptr,
                  int vpart_index = -1, bool loose_message = false,
                  tripoint_bub_ms cable_position = tripoint_bub_ms::zero );
-int charge_linked_batteries( item &item_self, map &here, vehicle &linked_veh, int turns_elapsed = 1 );
+int charge_linked_batteries( item &item_self, map &here, vehicle &linked_veh,
+                             int turns_elapsed = 1 );
 bool is_medical_tool( const item &item_self );
 bool is_battery( const item &item_self );
 bool is_vehicle_battery( const item &item_self );
@@ -102,10 +105,14 @@ units::energy energy_per_second( const item &item_self );
 item &first_ammo( item &item_self );
 const item &first_ammo( const item &item_self );
 int ammo_consume( item &item_self, int qty, const tripoint_bub_ms &pos, Character *carrier );
-int ammo_consume( item &item_self, int qty, map *here, const tripoint_bub_ms &pos, Character *carrier );
-int ammo_consume( item &item_self, int qty, map &here, const tripoint_bub_ms &pos, Character *carrier );
-units::energy energy_consume( item &item_self, units::energy qty, const tripoint_bub_ms &pos, Character *carrier, float fuel_efficiency = -1.0 );
-units::energy energy_consume( item &item_self, units::energy qty, map *here, const tripoint_bub_ms &pos, Character *carrier, float fuel_efficiency = -1.0 );
+int ammo_consume( item &item_self, int qty, map *here, const tripoint_bub_ms &pos,
+                  Character *carrier );
+int ammo_consume( item &item_self, int qty, map &here, const tripoint_bub_ms &pos,
+                  Character *carrier );
+units::energy energy_consume( item &item_self, units::energy qty, const tripoint_bub_ms &pos,
+                              Character *carrier, float fuel_efficiency = -1.0 );
+units::energy energy_consume( item &item_self, units::energy qty, map *here,
+                              const tripoint_bub_ms &pos, Character *carrier, float fuel_efficiency = -1.0 );
 int activation_consume( item &item_self, int qty, const tripoint_bub_ms &pos, Character *carrier );
 bool has_ammo( const item &item_self );
 bool has_ammo_data( const item &item_self );
@@ -132,7 +139,8 @@ std::vector<const item *> magazines_current( const item &item_self );
 item_pocket *pocket_by_id( item &item_self, const std::string &id );
 const item_pocket *pocket_by_id( const item &item_self, const std::string &id );
 int ammo_remaining_in_pocket( const item &item_self, const std::string &id );
-int ammo_consume_in_pocket( item &item_self, const std::string &id, int qty, map &here, const tripoint_bub_ms &pos );
+int ammo_consume_in_pocket( item &item_self, const std::string &id, int qty, map &here,
+                            const tripoint_bub_ms &pos );
 bool uses_firing_requirements( const item &item_self );
 bool needs_charges_to_use( const item &item_self );
 const item_pocket *primary_ammo_pocket( const item &item_self );
@@ -141,7 +149,8 @@ const item *ammo_identity_mag( const item &item_self );
 bool pocket_accepts_battery( const item &item_self, const item_pocket *p );
 bool pocket_is_primary_ammo( const item &item_self, const item_pocket *p );
 int effective_qty( const item &item_self, const pocket_consumption_entry &e );
-std::string format_consumption_requirements( const item &item_self, const std::string &method = "", const gun_mode_id &mode = gun_mode_id( "DEFAULT" ), int uses = 1 );
+std::string format_consumption_requirements( const item &item_self, const std::string &method = "",
+        const gun_mode_id &mode = gun_mode_id( "DEFAULT" ), int uses = 1 );
 int expected_cost_per_use( const item &item_self, const std::string &method = "" );
 int tool_uses_remaining( const item &item_self, map &here, const Character *carrier );
 int tool_uses_remaining_local( const item &item_self );
@@ -149,8 +158,10 @@ int feasible_tool_uses( const item &item_self, int external_pool );
 int available_cable_charges( const item &item_self, map &here );
 int available_ups_charges( const item &item_self, const Character *carrier );
 int available_bionic_charges( const item &item_self, const Character *carrier );
-int consume_shots( item &item_self, const gun_mode_id &mode, int shots, map &here, const tripoint_bub_ms &pos, Character *carrier );
-int consume_tool_uses( item &item_self, int uses, map &here, const tripoint_bub_ms &pos, Character *carrier );
+int consume_shots( item &item_self, const gun_mode_id &mode, int shots, map &here,
+                   const tripoint_bub_ms &pos, Character *carrier );
+int consume_tool_uses( item &item_self, int uses, map &here, const tripoint_bub_ms &pos,
+                       Character *carrier );
 int consume_one_shot( item &item_self, map &here, const tripoint_bub_ms &pos, Character *carrier );
 std::vector<item *> gunmods( item &item_self );
 std::vector<const item *> gunmods( const item &item_self );
@@ -171,11 +182,14 @@ ItemSoundData gun_noise( const item &item_self, bool burst = false );
 bool is_silent( const item &item_self );
 int gun_range( const item &item_self, const Character *p );
 int gun_range( const item &item_self, bool with_ammo = true );
-int gun_recoil( const item &item_self, const Character &p, bool bipod = false, bool ideal_strength = false );
+int gun_recoil( const item &item_self, const Character &p, bool bipod = false,
+                bool ideal_strength = false );
 units::mass gun_base_weight( const item &item_self );
 int min_cycle_recoil( const item &item_self );
-int gun_dispersion( const item &item_self, bool with_ammo = true, bool with_scaling = true ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
-int gun_dispersion( const item &item_self, const ccb::sim::WorldRuntime *world, bool with_ammo, bool with_scaling );
+int gun_dispersion( const item &item_self, bool with_ammo = true,
+                    bool with_scaling = true ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+int gun_dispersion( const item &item_self, const ccb::sim::WorldRuntime *world, bool with_ammo,
+                    bool with_scaling );
 float gun_shot_spread_multiplier( const item &item_self );
 gun_type_type gun_type( const item &item_self );
 std::map < gunmod_location, int > get_mod_locations( const item &item_self );
@@ -189,13 +203,15 @@ int get_min_str( const item &item_self ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 int get_min_str( const item &item_self, const ccb::sim::WorldRuntime *world );
 int get_min_str( const item &item_self, const Character &p );
 bool process_link( item &item_self, map &here, Character *carrier, const tripoint_bub_ms &pos );
-bool process_linked_item( item &item_self, Character *carrier, const tripoint_bub_ms &pos, link_state required_state );
+bool process_linked_item( item &item_self, Character *carrier, const tripoint_bub_ms &pos,
+                          link_state required_state );
 bool process_blackpowder_fouling( item &item_self, Character *carrier );
 bool process_gun_cooling( item &item_self, Character *carrier );
 bool process_tool( item &item_self, map &here, Character *carrier, const tripoint_bub_ms &pos );
 
 // Firearm chamber and manual bolt-action state helpers.
 bool is_open_bolt( const item &gun );
+bool is_open_bolt_in_current_mode( const item &gun );
 int chamber_capacity( const item &gun );
 bool supports_chamber( const item &gun );
 bool is_manual_bolt_action( const item &gun );
@@ -211,6 +227,11 @@ bool ejects_clip_on_last_shot( const item &gun );
 bool eject_empty_magazine_if_needed( item &gun, map *here, const tripoint_bub_ms &pos,
                                      Character *carrier, bool on_last_shot );
 bool can_auto_feed_chamber( const item &gun );
+bool has_bolt_hold_open( const item &gun );
+bool is_bolt_locked_open( const item &gun );
+void set_bolt_locked_open( item &gun, bool locked );
+bool release_bolt_lock( item &gun, map *here, const tripoint_bub_ms &pos, Character *carrier );
+void release_bolt_on_reload( item &gun, Character *who );
 int chamber_topoff_allowance( const item &gun, int mag_remaining_cap );
 bool can_reload_integral_with_chamber( const item &gun, const item_pocket &pocket,
                                        const item &ammo, bool now );

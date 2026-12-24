@@ -154,10 +154,6 @@ tags
 # Stampfile for binary translations
 /lang/mo_built.stamp
 
-# Directory for translatable strings
-/lang/json/*
-!/lang/json/README
-
 # Languag translation stats intermediate files
 /lang/stats/
 

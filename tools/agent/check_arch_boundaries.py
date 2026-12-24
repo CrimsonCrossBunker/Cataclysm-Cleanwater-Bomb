@@ -12,7 +12,7 @@ import re
 import sys
 
 try:
-    from check_arch_boundaries_scan import (
+    from check_arch_boundaries_scan import (  # noqa: F401
         CPP_TOKEN_RE,  # noqa: F401
         FUNCTION_SUFFIX_RE,
         INCLUDE_RE,
@@ -24,11 +24,12 @@ try:
         find_pseudo_const_statics,
         find_thread_id_map_evasions,
         is_pseudo_const_mutable_pointer_static,
+        static_statement_prefix,
         strip_comments_and_strings,
         strip_preproc_directives,
     )
 except ImportError:  # pragma: no cover
-    from tools.agent.check_arch_boundaries_scan import (
+    from tools.agent.check_arch_boundaries_scan import (  # noqa: F401
         CPP_TOKEN_RE,  # noqa: F401
         FUNCTION_SUFFIX_RE,
         INCLUDE_RE,
@@ -40,6 +41,7 @@ except ImportError:  # pragma: no cover
         find_pseudo_const_statics,
         find_thread_id_map_evasions,
         is_pseudo_const_mutable_pointer_static,
+        static_statement_prefix,
         strip_comments_and_strings,
         strip_preproc_directives,
     )
@@ -297,24 +299,7 @@ def check_mutable_statics_caps(
 
     mutable_static_lines: list[int] = []
     for match in STATIC_TOKEN_RE.finditer(stripped):
-        stmt_start = (
-            max(
-                stripped.rfind(";", 0, match.start()),
-                stripped.rfind("{", 0, match.start()),
-                stripped.rfind("}", 0, match.start()),
-            ) +
-            1
-        )
-        end_candidates = [
-            pos
-            for pos in (
-                stripped.find(";", match.end()),
-                stripped.find("{", match.end()),
-            )
-            if pos != -1
-        ]
-        stmt_end = min(end_candidates) if end_candidates else len(stripped)
-        stmt = " ".join(stripped[stmt_start:stmt_end].split())
+        stmt = static_statement_prefix(stripped, match.start())
         lineno = stripped.count("\n", 0, match.start()) + 1
         if is_pseudo_const_mutable_pointer_static(stmt):
             if check_pseudo_const:

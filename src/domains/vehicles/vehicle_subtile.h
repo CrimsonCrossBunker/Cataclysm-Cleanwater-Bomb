@@ -19,9 +19,15 @@ class vpart_info;
 struct vehicle_part;
 struct vehicle_part_sprite;
 class vpart_display;
+struct veh_collision;
 
 namespace ccb::domains::vehicles::subtile
 {
+
+struct collision_probe {
+    int part_idx = -1;
+    tripoint_abs_ms target_tile;
+};
 
 struct part_subtile_box {
     double min_x = 0.0;
@@ -66,8 +72,10 @@ bool subtile_overlaps_vehicle( const vehicle &self, const vehicle &other,
                                const tripoint_rel_ms &dp_this, const map &here );
 bool subtile_overlaps_point( const vehicle &self, const tripoint_abs_ms &world_tile,
                              const tripoint_rel_ms &dp_this, int part_idx );
-void collect_collision_candidates( const vehicle &self, std::vector<int> &coll_candidates,
-                                   bool &empty );
+void collect_collision_probes( const vehicle &self, const tripoint_rel_ms &dp,
+                               std::vector<collision_probe> &probes, bool &empty );
+void collect_subtile_vehicle_collisions( const vehicle &self, map &here,
+        const tripoint_rel_ms &dp, std::vector<veh_collision> &colls, bool just_detect );
 int find_subtile_roof_index( const vehicle &self, const vehicle_part &vp );
 bool has_subtile_side_cover( const vehicle &self, const vehicle_part &vp,
                              const vehicle_part &roof_vp );

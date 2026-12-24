@@ -3327,6 +3327,13 @@
   },
   {
     "type": "keybinding",
+    "name": "Release bolt / cycle chamber",
+    "category": "DEFAULTMODE",
+    "id": "release_bolt",
+    "bindings": [ { "input_method": "keyboard_code", "key": "r", "mod": [ "ctrl" ] } ]
+  },
+  {
+    "type": "keybinding",
     "name": "Select default ammo for wielded weapon which do not use a magazine",
     "category": "DEFAULTMODE",
     "id": "select_default_ammo",

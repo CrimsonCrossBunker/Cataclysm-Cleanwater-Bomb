@@ -245,7 +245,7 @@ function M.find_location(actor, om_sel, om_opts, wsel, wopts)
         or (wopts.max_radius or 0) > 0 or wopts.outdoor_only or wopts.passable_only))
     if needs_wfind then
         local wr = services.world.find_location(base_pos, wsel, wopts or {})
-        return (wr.ok and wr.value and wr.value.position) or nil
+        return (wr and wr.found and wr.position) or nil
     end
     return base_pos
 end

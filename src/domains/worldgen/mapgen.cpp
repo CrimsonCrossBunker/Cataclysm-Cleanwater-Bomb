@@ -229,13 +229,22 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
     overmapbuffer &omb = *wr->overmaps();
     const region_settings_map_extras &settings_mx =
         omb.get_settings( p ).get_settings_map_extras();
-    const bool highway = north_america::active( wr ) && gridz == 0 &&
-                         !omb.overmap_special_at( dat.pos() ) &&
+    const bool mapped_roads = dat.region.place_roads || dat.region.overmap_highway.has_value();
+    const bool city_streets = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
+    const bool atlas_z0 = north_america::active( wr ) && gridz == 0 &&
+                          !omb.overmap_special_at( dat.pos() );
+    const bool highway = atlas_z0 &&
                          north_america::wide_highway_at( wr, dat.pos().xy(),
-                             dat.region.place_roads || dat.region.overmap_highway.has_value(),
-                             dat.region.city_spec && dat.region.get_settings_city().city_size > 0 );
+                                 mapped_roads, city_streets );
+    // Skip non-road map extras (e.g. berry patches, ponds, clearcuts) when a mapped diagonal road
+    // crosses this tile, so ERASE_ALL_BEFORE_PLACING_TERRAIN extras cannot carve notches out of it.
+    const bool skip_non_road_extras = atlas_z0 && !highway && dat.region.place_roads &&
+                                      terrain_type->get_extras() != "road" &&
+                                      north_america::mapped_road_footprint(
+                                              dat.pos().xy(), 1, 1, 0 ).front();
     const map_extra_collection_id extras( highway ? "road" : terrain_type->get_extras() );
-    auto mx_iter = settings_mx.extras.find( extras );
+    auto mx_iter = skip_non_road_extras ? settings_mx.extras.end() :
+                   settings_mx.extras.find( extras );
     if( mx_iter != settings_mx.extras.end() ) {
         const map_extra_collection &this_ex = **mx_iter;
         map_extra_collection ex = this_ex.filtered_by( dat );

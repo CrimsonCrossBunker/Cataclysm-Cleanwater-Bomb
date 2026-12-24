@@ -46,9 +46,6 @@ entries:
   - id: lua-public-contract
     enforcement: required
     patterns:
-      - src/scripting/lua_platform*
-      - src/scripting/lua_platform/lua_platform*.h
-      - src/domains/systems/event.h
       - data/lua/types/ccb_platform_v1.d.lua
       - data/lua/reference/ccb_platform_*
       - tools/lua_api/*
@@ -78,6 +75,8 @@ entries:
       - data/lua/templates/**
       - data/mods/Lua_First_Example/**
       - tools/create_lua_mod.py
+      - src/scripting/lua_platform*
+      - src/domains/systems/event.h
       - src/scripting/lua_platform/lua_platform_loader.cpp
       - src/scripting/lua_platform/lua_platform_loader.h
       - src/scripting/lua_platform/lua_platform_runtime.cpp
@@ -118,9 +117,6 @@ entries:
     enforcement: required
     patterns:
       - data/reference/json/ccb_json_object_types.json
-      - src/domains/game/init.cpp
-      - src/domains/systems/generic_factory.h
-      - src/*factory*
       - tools/json_api/*
     documentation_ids:
       - json.overview
@@ -138,6 +134,22 @@ entries:
       commit: c86731aad984f67ed679a9f244f476fee7f973a1
       source_commit: a038c765568fc47a58ef8c523b2722d416f5f61c
       activation_gate: Refresh to the merged CCB source commit and promote every mapped page from draft before this enforcement PR merges.
+    risk_group: json-api
+    risk_level: high
+
+  - id: json-loader-implementation
+    enforcement: advisory
+    patterns:
+      - src/domains/game/init.cpp
+      - src/domains/systems/generic_factory.h
+      - src/*factory*
+    documentation_ids:
+      - json.overview
+      - json.inheritance-copy-from
+      - json.validation
+      - reference.json-object-types
+    generated_reference_impact: false
+    required_check_ids: [json-contract]
     risk_group: json-api
     risk_level: high
 

@@ -96,13 +96,47 @@ static const json_character_flag json_flag_GRAB_FILTER( "GRAB_FILTER" );
 static const json_character_flag json_flag_NULL( "NULL" );
 static const matec_id WBLOCK_1( "WBLOCK_1" );
 
+static bool matches_counter_kind( const matec_id &tec_id, bool dodge_counter, bool block_counter )
+{
+    // skip dodge counter techniques if it's not a dodge count, and vice versa
+    if( dodge_counter != tec_id->dodge_counter ) {
+        add_msg_debug( debugmode::DF_MELEE, "%s a dodge counter, discarded",
+                       dodge_counter ? "Looking for" :
+                       "Attack is" );
+        return false;
+    }
+    // likewise for block counters
+    if( block_counter != tec_id->block_counter ) {
+        add_msg_debug( debugmode::DF_MELEE, "%s a block counter, attack discarded",
+                       block_counter ? "Looking for" : "Attack is" );
+        return false;
+    }
+
+    return true;
+}
+
+static bool counter_exhausts_moves( const Character &who, const matec_id &technique )
+{
+    if( !technique->block_counter && !technique->dodge_counter ) {
+        return false;
+    }
+    const item_location weapon = who.used_weapon();
+    const item &used = weapon ? *weapon : null_item_reference();
+    const float cost = ( who.attack_speed( used ) * technique->move_cost_multiplier( who ) +
+                         technique->move_cost_penalty( who ) ) /
+                       ccb::domains::character::exertion_adjusted_move_multiplier( who,
+                               EXPLOSIVE_EXERCISE );
+    return who.get_moves() + who.get_speed() - cost < 0;
+}
+
 std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>>
-ccb::domains::character::evaluate_technique( const Character &char_self,  const matec_id &tec_id, Creature const &t, const item_location &weap,
-                               bool crit, bool dodge_counter, bool block_counter,
-                               bool manual_activation )
+        ccb::domains::character::evaluate_technique( const Character &char_self,  const matec_id &tec_id,
+                Creature const &t, const item_location &weap,
+                bool crit, bool dodge_counter, bool block_counter,
+                bool manual_activation )
 {
     // this could be more robust but for now it should work fine
-    bool is_loaded = weap && ccb::domains::items::is_magazine_full( *(weap) );
+    bool is_loaded = weap && ccb::domains::items::is_magazine_full( *( weap ) );
 
     if( tec_id->targets_position() ) {
         return std::nullopt;
@@ -151,33 +185,12 @@ ccb::domains::character::evaluate_technique( const Character &char_self,  const 
         return std::nullopt;
     }
 
-    // skip dodge counter techniques if it's not a dodge count, and vice versa
-    if( dodge_counter != tec_id->dodge_counter ) {
-        add_msg_debug( debugmode::DF_MELEE, "%s a dodge counter, discarded",
-                       dodge_counter ? "Looking for" :
-                       "Attack is" );
-        return std::nullopt;
-    }
-    // likewise for block counters
-    if( block_counter != tec_id->block_counter ) {
-        add_msg_debug( debugmode::DF_MELEE, "%s a block counter, attack discarded",
-                       block_counter ? "Looking for" : "Attack is" );
+    if( !matches_counter_kind( tec_id, dodge_counter, block_counter ) ) {
         return std::nullopt;
     }
 
-    // Don't counter if it would exhaust moves.
-    if( tec_id->block_counter || tec_id->dodge_counter ) {
-        item &used_weap = char_self.used_weapon() ? *char_self.used_weapon() : null_item_reference();
-        float move_cost = char_self.attack_speed( used_weap );
-        move_cost *= tec_id->move_cost_multiplier( char_self );
-        move_cost += tec_id->move_cost_penalty( char_self );
-        float move_mult = ccb::domains::character::exertion_adjusted_move_multiplier( char_self,  EXTRA_EXERCISE );
-        move_cost *= ( 1.0f / move_mult );
-        if( char_self.get_moves() + char_self.get_speed() - move_cost < 0 ) {
-            add_msg_debug( debugmode::DF_MELEE,
-                           "Counter technique would exhaust remaining moves, attack discarded" );
-            return std::nullopt;
-        }
+    if( counter_exhausts_moves( char_self, tec_id ) ) {
+        return std::nullopt;
     }
 
     // if critical then select only from critical tecs
@@ -211,7 +224,8 @@ ccb::domains::character::evaluate_technique( const Character &char_self,  const 
     }
 
     // if aoe, check if there are valid targets
-    if( !tec_id->aoe.empty() && !ccb::domains::character::valid_aoe_technique( char_self,  t, tec_id.obj() ) ) {
+    if( !tec_id->aoe.empty() &&
+        !ccb::domains::character::valid_aoe_technique( char_self,  t, tec_id.obj() ) ) {
         add_msg_debug( debugmode::DF_MELEE, "AoE technique witout valid AoE targets, attack discarded" );
         return std::nullopt;
     }
@@ -240,14 +254,16 @@ ccb::domains::character::evaluate_technique( const Character &char_self,  const 
     return std::nullopt;
 }
 
-bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  Creature const &t, const ma_technique &technique )
+bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  Creature const &t,
+        const ma_technique &technique )
 {
     std::vector<Creature *> dummy_targets;
     return ccb::domains::character::valid_aoe_technique( char_self,  t, technique, dummy_targets );
 }
 
-bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  Creature const &t, const ma_technique &technique,
-                                     std::vector<Creature *> &targets )
+bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  Creature const &t,
+        const ma_technique &technique,
+        std::vector<Creature *> &targets )
 {
     map &here = target_map( char_self );
 
@@ -457,9 +473,9 @@ static void apply_technique_damage_and_effects( Character &attacker, Creature &t
         }
 
         ccb::sim::scripting::domain_script_port( attacker.world() ).invoke_technique_application_handler(
-                    technique.id.str(), technique.lua_platform_apply_mod,
-                    technique.lua_platform_apply_handler, attacker, t, i + 1, rep,
-                    di.total_damage(), cur_weapon ? cur_weapon.get_item()->typeId().str() : std::string() );
+            technique.id.str(), technique.lua_platform_apply_mod,
+            technique.lua_platform_apply_handler, attacker, t, i + 1, rep,
+            di.total_damage(), cur_weapon ? cur_weapon.get_item()->typeId().str() : std::string() );
     }
 }
 

@@ -578,6 +578,7 @@ deduped_requirement_data::deduped_requirement_data( const requirement_data &in,
         alternatives_.emplace_back( std::move( tools_unique ), in.get_qualities(), comps );
         return;
     }
+    has_overlapping_components_ = true;
 
     // This constructor works through a requirement_data, converting it into an
     // equivalent set of requirement_data alternatives, where each alternative
@@ -618,6 +619,7 @@ deduped_requirement_data::deduped_requirement_data( const requirement_data &in,
                       "doc/JSON/JSON_INFO.md for more details.  It has %2s alternatives.",
                       context.str(), alternatives_.size() + pending.size() );
             is_too_complex_ = true;
+            has_overlapping_components_ = false;
             alternatives_ = { in };
             return;
         }

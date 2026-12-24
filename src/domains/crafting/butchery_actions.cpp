@@ -110,7 +110,7 @@ static void finish_butchery_splatter_and_report(
     const char *message = action == butcher_type::QUICK ? "harvest_drop_default_quick_butcher" :
                           action == butcher_type::FULL ? "harvest_drop_default_full_butcher" :
                           action == butcher_type::FIELD_DRESS ? ( field_dress_success ?
-                              "harvest_drop_default_field_dress_success" : "harvest_drop_default_field_dress_failed" ) :
+                                  "harvest_drop_default_field_dress_success" : "harvest_drop_default_field_dress_failed" ) :
                           action == butcher_type::SKIN ? "harvest_drop_default_skinning" :
                           action == butcher_type::BLEED ? "harvest_drop_default_bleed" :
                           action == butcher_type::DISMEMBER ? "harvest_drop_default_dismember" :
@@ -309,7 +309,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     bool commit_failed = false;
     std::vector<item_location> blood = collect_carcass_products_and_commit(
                                            bd, you, here, source, target, original, original_state,
-                                           action, owner, continuing, [&]() {
+    action, owner, continuing, [&]() {
         commit_failed = true;
     }, placed, claimed, result, field_dress_success );
     if( commit_failed ) {
@@ -398,76 +398,70 @@ struct butcher_menu_descriptor {
 static const std::array<butcher_menu_descriptor, 8> &butcher_menu_descriptors()
 {
     static const std::array<butcher_menu_descriptor, 8> table = {{
-        {
-            butcher_type::QUICK, "quick", translate_marker( "Quick butchery" ), 'B',
-            translate_marker( "This technique is used when you are in a hurry, "
-                              "but still want to harvest something from the corpse. "
-                              " Yields are lower as you don't try to be precise, "
-                              "but it's useful if you don't want to set up a workshop.  "
-                              "Prevents zombies from raising." ),
-            false
-        },
-        {
-            butcher_type::FULL, "full", translate_marker( "Full butchery" ), 'b',
-            translate_marker( "This technique is used to properly butcher a corpse, "
-                              "and requires a rope & a tree or a butchering rack, "
-                              "a flat surface (for ex. a table, a leather tarp, etc.) "
-                              "and good tools.  Yields are plentiful and varied, "
-                              "but it is time consuming." ),
-            false
-        },
-        {
-            butcher_type::FIELD_DRESS, "field_dress", translate_marker( "Field dress corpse" ), 'f',
-            translate_marker( "Technique that involves removing internal organs and "
-                              "viscera to protect the corpse from rotting from inside.  "
-                              "Yields internal organs.  Carcass will be lighter and will "
-                              "stay fresh longer.  Can be combined with other methods for "
-                              "better effects." ),
-            false
-        },
-        {
-            butcher_type::SKIN, "skin", translate_marker( "Skin corpse" ), 's',
-            translate_marker( "Skinning a corpse is an involved and careful process that "
-                              "usually takes some time.  You need skill and an appropriately "
-                              "sharp and precise knife to do a good job.  Some corpses are "
-                              "too small to yield a full-sized hide and will instead produce "
-                              "scraps that can be used in other ways." ),
-            false
-        },
-        {
-            butcher_type::BLEED, "bleed", translate_marker( "Bleed corpse" ), 'e',
-            translate_marker( "Bleeding involves severing the carotid arteries and jugular "
-                              "veins, or the blood vessels from which they arise.  "
-                              "You need skill and an appropriately sharp and precise knife "
-                              "to do a good job." ),
-            false
-        },
-        {
-            butcher_type::QUARTER, "quarter", translate_marker( "Quarter corpse" ), 'q',
-            translate_marker( "By quartering a previously field dressed corpse you will "
-                              "acquire four parts with reduced weight and volume.  It "
-                              "may help in transporting large game.  This action destroys "
-                              "skin, hide, pelt, etc., so don't use it if you want to "
-                              "harvest them later." ),
-            false
-        },
-        {
-            butcher_type::DISMEMBER, "dismember", translate_marker( "Dismember corpse" ), 'm',
-            translate_marker( "If you're aiming to just destroy a body outright and don't "
-                              "care about harvesting it, dismembering it will hack it apart "
-                              "in a very short amount of time but yields little to no usable flesh." ),
-            false
-        },
-        {
-            butcher_type::DISSECT, "dissect", translate_marker( "Dissect corpse" ), 'd',
-            translate_marker( "By careful dissection of the corpse, you will examine it for "
-                              "possible bionic implants, or discrete organs and harvest them "
-                              "if possible.  Requires scalpel-grade cutting tools, ruins "
-                              "corpse, and consumes a lot of time.  Your medical knowledge "
-                              "is most useful here." ),
-            true
+            {
+                butcher_type::QUICK, "quick", translate_marker( "Quick butchery" ), 'B',
+                translate_marker( "This technique is used when you are in a hurry, "
+                                  "but still want to harvest something from the corpse. "
+                                  " Yields are lower as you don't try to be precise, "
+                                  "but it's useful if you don't want to set up a workshop.  "
+                                  "Prevents zombies from raising." ),
+                false
+            },
+            {
+                butcher_type::FULL, "full", translate_marker( "Full butchery" ), 'b',
+                translate_marker( "This technique is used to properly butcher a corpse, "
+                                  "and requires a rope & a tree or a butchering rack, "
+                                  "a flat surface (for ex. a table, a leather tarp, etc.) "
+                                  "and good tools.  Yields are plentiful and varied, "
+                                  "but it is time consuming." ),
+                false
+            },
+            {
+                butcher_type::FIELD_DRESS, "field_dress", translate_marker( "Field dress corpse" ), 'f',
+                translate_marker( "Technique that involves removing internal organs and "
+                                  "viscera to protect the corpse from rotting from inside.  "
+                                  "Yields internal organs.  Carcass will be lighter and will "
+                                  "stay fresh longer.  Can be combined with other methods for "
+                                  "better effects." ),
+                false
+            },
+            {
+                butcher_type::SKIN, "skin", translate_marker( "Skin corpse" ), 's',
+                translate_marker( "Skinning a corpse is an involved and careful process that "
+                                  "usually takes some time.  You need skill and an appropriately "
+                                  "sharp and precise knife to do a good job.  Some corpses are "
+                                  "too small to yield a full-sized hide and will instead produce "
+                                  "scraps that can be used in other ways." ),
+                false
+            },
+            {
+                butcher_type::BLEED, "bleed", translate_marker( "Bleed corpse" ), 'e',
+                translate_marker( "Bleeding involves severing the carotid arteries and jugular "
+                                  "veins, or the blood vessels from which they arise.  "
+                                  "You need skill and an appropriately sharp and precise knife "
+                                  "to do a good job." ),
+                false
+            },
+            {
+                butcher_type::QUARTER, "quarter", translate_marker( "Quarter corpse" ), 'q',
+                translate_marker( "By quartering a previously field dressed corpse you will "
+                                  "acquire four parts with reduced weight and volume.  It "
+                                  "may help in transporting large game.  This action destroys "
+                                  "skin, hide, pelt, etc., so don't use it if you want to "
+                                  "harvest them later." ),
+                false
+            },
+            {
+                butcher_type::DISSECT, "dissect", translate_marker( "Dissect corpse" ), 'd',
+                translate_marker( "By careful dissection of the corpse, you will examine it for "
+                                  "possible bionic implants, or discrete organs and harvest them "
+                                  "if possible.  Requires scalpel-grade cutting tools, ruins "
+                                  "corpse, and consumes a lot of time.  Your medical knowledge "
+                                  "is most useful here." ),
+                true
+            }
         }
-    }};
+    };
     return table;
 }
 
@@ -517,7 +511,8 @@ std::optional<butcher_type> butcher_submenu( Character &player_character,
             }
         } else {
             for( const map_stack::iterator &it : corpses ) {
-                if( butcher_get_progress( *it, bt ) > 0 && butcher_action_applicable( player_character, *it, bt ) ) {
+                if( butcher_get_progress( *it, bt ) > 0 &&
+                    butcher_action_applicable( player_character, *it, bt ) ) {
                     result = _( "partially complete" );
                 }
             }

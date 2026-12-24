@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "domains/game/action.h"
+#include "domains/systems/achievement.h"
 #include "activities/activity_item_handling.h"
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
@@ -58,6 +59,7 @@
 #include "domains/items/item_wakeup.h"
 #include "domains/items/itype.h"
 #include "domains/iuse/iuse.h"
+#include "domains/combat/kill_statistics.h"
 #include "domains/map/level_cache.h"
 #include "domains/map/line.h"
 #include "sim/scripting/domain_script_port.h"
@@ -66,6 +68,7 @@
 #include "domains/map/map_selector.h"
 #include "domains/map/map_viewpoint.h"
 #include "domains/map/mapbuffer.h"
+#include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
 #include "domains/creatures/monexamine.h"
@@ -94,6 +97,7 @@
 #include "domains/creatures/scent_map.h"
 #include "domains/systems/sounds.h"
 #include "domains/worldgen/start_location.h"
+#include "domains/systems/stats_tracker.h"
 #include "domains/dialogue/talker.h"
 #include "domains/crafting/temp_crafting_inventory.h"
 #include "activities/tool_activity_target.h"
@@ -411,6 +415,23 @@ void assign_starting_missions( const ccb::sim::WorldRuntime &wr, Character &u,
     }
 }
 
+void spawn_starting_pets_and_vehicle( ccb::sim::WorldRuntime &wr, Character &u )
+{
+    for( const mtype_id &elem : ccb::domains::character::starting_pets( u ) ) {
+        if( monster *const mon = ccb::domains::game::place_critter_around( wr, elem, u.pos_bub(), 5 ) ) {
+            mon->friendly = -1;
+            mon->add_effect( effect_pet, 1_turns, true );
+        } else {
+            add_msg_debug( debugmode::DF_GAME, "cannot place starting pet, no space!" );
+        }
+    }
+    if( ccb::domains::character::starting_vehicle( u ) &&
+        !ccb::domains::game::place_vehicle_nearby( wr, ccb::domains::character::starting_vehicle( u ),
+                u.pos_abs_omt().xy(), 1, 30, std::vector<std::string> {} ) ) {
+        debugmsg( "could not place starting vehicle" );
+    }
+}
+
 void finalize_new_game_session( ccb::sim::WorldRuntime &wr, overmapbuffer &omb )
 {
     ccb::sim::SimWorld &world = ccb::internal::game_split::sim_world_ref( wr );
@@ -439,6 +460,20 @@ void finalize_new_game_session( ccb::sim::WorldRuntime &wr, overmapbuffer &omb )
 
 namespace ccb::domains::game
 {
+
+void clear_chargen_transient_state( ccb::sim::WorldRuntime &wr )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    ccb::sim::messages::clear( &wr );
+    if( wr.stats() != nullptr ) {
+        wr.stats()->clear();
+    }
+    ccb::domains::character::get_kill_statistics( sw.u ).clear();
+    if( wr.memorial() != nullptr ) {
+        wr.memorial()->clear();
+    }
+    sw.achievements_tracker_ptr->clear();
+}
 
 // Set up all default values for a new game
 bool start_game( ccb::sim::WorldRuntime &wr )
@@ -484,7 +519,10 @@ bool start_game( ccb::sim::WorldRuntime &wr )
     // Make sure the items are added after the calendar is started
     ccb::domains::character::add_profession_items( sw.u );
     // Move items from the raw inventory to item_location s. See header TODO.
-    ccb::domains::character::migrate_items_to_storage( sw.u,  true );
+    ccb::domains::character::migrate_items_to_storage( sw.u, true );
+    // Discard messages, stats, and memorial/achievement events emitted while toggling traits,
+    // learning/forgetting spells, or equipping starting items during character creation.
+    clear_chargen_transient_state( wr );
 
     const start_location &start_loc = sw.u.identity().random_start_location ?
                                       sw.scen->random_start_location( omb.world() ).obj() :
@@ -520,20 +558,7 @@ bool start_game( ccb::sim::WorldRuntime &wr )
     }
     // Now that we're done handling coordinates, ensure the player's submap is in the center of the map
     update_map( wr, sw.u );
-    // Profession pets
-    for( const mtype_id &elem : ccb::domains::character::starting_pets( sw.u ) ) {
-        if( monster *const mon = place_critter_around( wr, elem, sw.u.pos_bub(), 5 ) ) {
-            mon->friendly = -1;
-            mon->add_effect( effect_pet, 1_turns, true );
-        } else {
-            add_msg_debug( debugmode::DF_GAME, "cannot place starting pet, no space!" );
-        }
-    }
-    if( ccb::domains::character::starting_vehicle( sw.u ) &&
-        !place_vehicle_nearby( wr, ccb::domains::character::starting_vehicle( sw.u ),
-                               sw.u.pos_abs_omt().xy(), 1, 30, std::vector<std::string> {} ) ) {
-        debugmsg( "could not place starting vehicle" );
-    }
+    spawn_starting_pets_and_vehicle( wr, sw.u );
     assign_starting_missions( wr, sw.u, *sw.scen );
     finalize_new_game_session( wr, omb );
     return true;

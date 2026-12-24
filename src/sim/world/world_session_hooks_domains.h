@@ -22,6 +22,7 @@ class scent_map;
 
 struct appliance_conversion_selection;
 struct ground_food_target;
+struct grab_selection;
 struct insert_selection;
 struct item_move_selection;
 struct martial_style_choice;
@@ -151,7 +152,7 @@ class IMpDomainActionHooks
             return {};
         }
         virtual std::vector<std::reference_wrapper<map>> active_maps(
-            const WorldRuntime &rt, map &primary ) const {
+        const WorldRuntime &rt, map &primary ) const {
             static_cast<void>( rt );
             return { std::ref( primary ) };
         }
@@ -167,6 +168,10 @@ class IMpDomainActionHooks
             const std::function<void( const ResidentRegionView & )> &visitor ) const {
             static_cast<void>( rt );
             static_cast<void>( visitor );
+        }
+
+        virtual bool client_creature_throw( WorldRuntime &, const grab_selection & ) const {
+            return false;
         }
 
         // Domain action, throw, activity-view, inventory & vehicle hooks

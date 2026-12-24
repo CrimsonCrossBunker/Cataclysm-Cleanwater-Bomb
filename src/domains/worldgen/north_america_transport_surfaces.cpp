@@ -391,10 +391,10 @@ void paint_surface_cell( mapgendata &dat, point origin, const point_bub_ms &pos,
                                     bridge_grades ? &*bridge_grades : nullptr, 0 );
     const int paint_stripe = static_cast<int>( mark.stripe_distance );
     ter_id pavement = highway_lane_surface( sample.lanes, paint_stripe, dashed,
-                                           sample.controlled_access, false, sample.half_width,
-                                           sample.ramp, sample.auxiliary, mark.stripe_distance,
-                                           mark.step_major, mark.suppress_stripes,
-                                           mark.clear_median );
+                                            sample.controlled_access, false, sample.half_width,
+                                            sample.ramp, sample.auxiliary, mark.stripe_distance,
+                                            mark.step_major, mark.suppress_stripes,
+                                            mark.clear_median );
     if( ramp >= 0 && ramp < 2 && !( sample.controlled_access && paint_stripe < 2 ) ) {
         pavement = ( ramp < 1 ? ter_t_ramp_up_low : ter_t_ramp_up_high ).id();
     }
@@ -450,7 +450,8 @@ void paint_surface_grid( mapgendata &dat, point origin, bool mapped, bool arteri
 void sample_mapped_narrow_surface_sources(
     mapgendata &dat, point origin, bool ordinary_road, bool street_underpass,
     bool grade_surface, const std::optional<wide_bridge_query> &bridge_grades,
-    surface_grid &grid, bool &had_mapped_narrow, std::optional<point> &mapped_junction )
+    surface_grid &grid, bool &had_mapped_narrow, std::optional<point> &mapped_junction,
+    std::vector<wide_route> &narrow_routes )
 {
     if( !dat.region.place_roads ) {
         return;
@@ -459,6 +460,7 @@ void sample_mapped_narrow_surface_sources(
     double junction_distance = std::numeric_limits<double>::max();
     visit_mapped_narrow_routes( dat.pos().xy() - halo, 2 * halo.x + 1, 2 * halo.y + 1,
     [&]( const wide_route & route ) {
+        narrow_routes.push_back( route );
         const std::size_t before = grid.corridors.size();
         sample_surface_route( dat.m.world(), dat.pos().xy(), grade_surface, bridge_grades,
                               route, grid );
@@ -517,60 +519,6 @@ void sample_wide_surface_sources( mapgendata &dat, point origin, bool ordinary_r
 
 namespace
 {
-template<typename SampleFn>
-void sample_ordinary_local_routes(
-    const point &center, const bool had_mapped_narrow, const std::size_t local_links,
-    const std::size_t mapped_narrow_connections, const std::size_t arterial_connections,
-    const bool had_ramp_outlet, const point *mapped_junction,
-    const SampleFn &sample_route )
-{
-    const std::size_t local_arms = had_mapped_narrow ?
-                                   local_links & ~mapped_narrow_connections : local_links;
-    if( local_arms != 0 && had_mapped_narrow && mapped_junction != nullptr &&
-        *mapped_junction != center ) {
-        sample_route( transport_detail::wide_route{ std::min( center, *mapped_junction ),
-                      std::max( center, *mapped_junction ),
-                      2, false, 8 } );
-    }
-    int local_count = 0;
-    for( const om_direction::type dir : om_direction::all ) {
-        if( om_lines::has_segment( local_arms, dir ) ) {
-            ++local_count;
-        }
-    }
-    const bool dead_end = local_count == 1 && arterial_connections == 0 && !had_ramp_outlet;
-    for( const om_direction::type dir : om_direction::all ) {
-        if( om_lines::has_segment( local_arms, dir ) ) {
-            const point edge = center + om_direction::displace( dir ).raw() * SEEX;
-            sample_route( { std::min( center, edge ), std::max( center, edge ), 2, false, 8,
-                            false, false, false, dead_end &&center < edge,
-                            dead_end &&edge < center } );
-        }
-    }
-}
-void sample_local_surface_sources( mapgendata &dat, bool mapped, bool arterials,
-                                   bool grade_surface, const road_cell &road,
-                                   std::size_t local_links, bool had_mapped_narrow,
-                                   bool had_ramp_outlet, const std::optional<point> &mapped_junction,
-                                   const std::optional<transport_detail::wide_bridge_query> &bridge_grades,
-                                   transport_detail::surface_grid &grid )
-{
-    const auto sample_route = [&]( const transport_detail::wide_route & route ) {
-        transport_detail::sample_surface_route( dat.m.world(), dat.pos().xy(), grade_surface,
-                bridge_grades, route, grid );
-    };
-    const point halo( transport_detail::wide_highway_halo, transport_detail::wide_highway_halo );
-    transport_detail::visit_local_road_routes( dat.m.world(), dat.pos().xy() - halo, 2 * halo.x + 1,
-            2 * halo.y + 1, mapped, arterials, true, sample_route );
-    if( local_links != 0 ) {
-        const point center = project_to<coords::ms>( dat.pos().xy() ).raw() + point( SEEX, SEEY );
-        sample_ordinary_local_routes( center, had_mapped_narrow, local_links,
-                                      road.mapped_narrow_connections, road.arterial_connections,
-                                      had_ramp_outlet, mapped_junction ? &*mapped_junction : nullptr,
-                                      sample_route );
-    }
-}
-
 void paint_highway_surface( mapgendata &dat, std::size_t lane_links,
                             std::array<bool, transport_detail::road_span *transport_detail::road_span> &protected_freeway )
 {
@@ -635,9 +583,10 @@ void paint_highway_surface( mapgendata &dat, std::size_t lane_links,
     const bool had_bridge_connection = ( grid.found && !had_wide_route ) || had_ramp_outlet;
     bool had_mapped_narrow = false;
     std::optional<point> mapped_junction;
+    std::vector<transport_detail::wide_route> narrow_routes;
     transport_detail::sample_mapped_narrow_surface_sources(
         dat, origin, ordinary_road, street_underpass, grade_surface, bridge_grades,
-        grid, had_mapped_narrow, mapped_junction );
+        grid, had_mapped_narrow, mapped_junction, narrow_routes );
     if( !grid.found && !grid.has_embankment && !road_end_clean && !superseded_corner &&
         ( ordinary_road || natural_corridor ) &&
         !( bridge_grades && !bridge_grades->candidates.empty() ) ) {
@@ -654,9 +603,13 @@ void paint_highway_surface( mapgendata &dat, std::size_t lane_links,
         }
         return;
     }
-    sample_local_surface_sources( dat, mapped, arterials, grade_surface, road, local_links,
-                                  had_mapped_narrow, had_ramp_outlet, mapped_junction,
-                                  bridge_grades, grid );
+    transport_detail::sample_local_road_sources(
+        dat, mapped, arterials, road, local_links, had_mapped_narrow, had_ramp_outlet,
+        mapped_junction ? &*mapped_junction : nullptr, narrow_routes,
+    [&]( const transport_detail::wide_route & route ) {
+        transport_detail::sample_surface_route( dat.m.world(), dat.pos().xy(), grade_surface,
+                                                bridge_grades, route, grid );
+    } );
     if( !grid.found && !grid.has_embankment && !superseded_corner ) {
         return;
     }

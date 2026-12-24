@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/worldgen/north_america_elevation.h"
 
 static const ter_str_id ter_t_open_air( "t_open_air" );
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
@@ -118,7 +119,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -445,7 +447,13 @@ void ccb::domains::maps::add_tree_tops( map &map_self,  const tripoint_rel_sm &g
         return;
     }
 
-    bool check_tree_tops = grid.z() > map_self.min_z();
+    const bool check_tree_tops = grid.z() > map_self.min_z();
+    // A resident window edge is not the bottom of the world. In particular,
+    // looking upwards must not seal the air at its new lower edge with rock.
+    if( !check_tree_tops && ( map_self.z_origin() != 0 ||
+                              north_america::elevation_active( map_self.world() ) ) ) {
+        return;
+    }
 
     submap *const sub_below = check_tree_tops ? map_self.get_submap_at_grid(
                                   grid + tripoint_rel_sm::below ) :
@@ -554,7 +562,7 @@ void map::on_unload( const tripoint_rel_sm &loc )
         // TODO: The interface here should be "retrieve writable summary" that handles returning a
         // new summary if the existing one is a placeholder.
         std::shared_ptr<map_data_summary> new_summary = std::make_shared<map_data_summary>
-            ( const_summary->passable );
+                ( const_summary->passable );
         tripoint_bub_ms submap_origin = get_bub( project_to<coords::ms>( submap_abs_origin ) );
         point summary_origin = offset_within_omt.raw();
         for( point cursor; cursor.y < 12; cursor.y++ ) {

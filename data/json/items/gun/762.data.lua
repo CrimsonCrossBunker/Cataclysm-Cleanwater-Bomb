@@ -76,6 +76,8 @@ ccb.content.define_item {
         },
     },
     gun = {
+        chamber_capacity = 1,
+        bolt_hold_open = true,
         barrel_length = "520 mm",
         dispersion = 90,
         clip_size = 10,

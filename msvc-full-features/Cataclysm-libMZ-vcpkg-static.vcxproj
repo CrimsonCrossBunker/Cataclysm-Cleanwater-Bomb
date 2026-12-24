@@ -227,6 +227,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_uid.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_use_internal.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_water.h" />
+    <ClInclude Include="..\src\domains\vehicles\vehicle_wood_gasifier.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_work_types.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_position.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_range.h" />
@@ -390,6 +391,7 @@
     <ClInclude Include="..\src\legacy_frontends\menus\ui_profile.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\ui_style_picker.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\uilist.h" />
+    <ClInclude Include="..\src\legacy_frontends\menus\uilist_layout.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\veh_appliance_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\veh_interact.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\veh_interact_internal.h" />
@@ -763,6 +765,8 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_use_locks_hoods.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_use_tools.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_water.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_wood_gasifier.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_wood_gasifier_menu.cpp" />
     <ClCompile Include="..\src\domains\worldgen\ascii_art.cpp" />
     <ClCompile Include="..\src\domains\worldgen\city.cpp" />
     <ClCompile Include="..\src\domains\worldgen\climate_seasons.cpp" />
@@ -810,6 +814,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_crosswalks.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_driveways.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_footprints.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_transport_local_links.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_markings.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpass_exits.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpass_paths.cpp" />
@@ -834,6 +839,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_city_streets.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_connection.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_connections.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_connections_routing.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_debug.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_directions.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_display.cpp" />
@@ -1103,6 +1109,8 @@
     <ClCompile Include="..\src\legacy_frontends\menus\ui_profile.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\ui_style_picker.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\uilist.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\uilist_draw.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\uilist_entries.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\uilist_layout.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\veh_appliance_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\veh_interact_display.cpp" />

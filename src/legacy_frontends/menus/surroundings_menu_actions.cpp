@@ -204,7 +204,8 @@ static std::vector<std::pair<action_id, int>> build_action_menu_weightings( map 
     std::map<action_id, int> action_weightings;
 
     Character &player_character = get_player_character();
-    if( !ccb::domains::character::get_hostile_creatures( player_character,  MAX_VIEW_DISTANCE ).empty() ) {
+    if( !ccb::domains::character::get_hostile_creatures( player_character,
+            MAX_VIEW_DISTANCE ).empty() ) {
         if( !player_character.body_state().controlling_vehicle ) {
             action_weightings[ACTION_CYCLE_MOVE] = 400;
             action_weightings[ACTION_CYCLE_MOVE_REVERSE] = 400;
@@ -419,6 +420,7 @@ static void append_combat_misc_category_entries( const std::string &category,
         REGISTER_ACTION( ACTION_CAST_SPELL );
         REGISTER_ACTION( ACTION_RECAST_SPELL );
         REGISTER_ACTION( ACTION_SELECT_FIRE_MODE );
+        REGISTER_ACTION( ACTION_RELEASE_BOLT );
         REGISTER_ACTION( ACTION_SELECT_DEFAULT_AMMO );
         REGISTER_ACTION( ACTION_THROW );
         REGISTER_ACTION( ACTION_THROW_WIELDED );

@@ -39,6 +39,7 @@ bool capture_geometry( const map &world, snapshot &values )
     if( world.getmapsize() != MAPSIZE ) {
         return false;
     }
+    values.z_origin = world.z_origin();
     values.opaque_passable = {};
     values.terrain.resize( ter_t::count() );
     for( std::size_t i = 0; i < values.terrain.size(); ++i ) {
@@ -53,8 +54,8 @@ bool capture_geometry( const map &world, snapshot &values )
     for( std::size_t i = 0; i < values.furniture_nonblocking.size(); ++i ) {
         values.furniture_nonblocking[i] = furn_id( static_cast<int>( i ) ).obj().movecost >= 0;
     }
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        const int layer = z + OVERMAP_DEPTH;
+    for( int z = world.min_z(); z <= world.max_z(); ++z ) {
+        const int layer = world.layer_for_z( z );
         values.transparent[layer] = world.get_cache_ref( z ).transparent_cache_wo_fields;
         for( int sx = 0; sx < MAPSIZE; ++sx ) {
             for( int sy = 0; sy < MAPSIZE; ++sy ) {
@@ -100,12 +101,13 @@ bool capture_geometry( const map &world, snapshot &values )
 }
 bool geometry_matches( const map &world, const snapshot &values )
 {
-    if( world.getmapsize() != MAPSIZE || values.terrain.size() != ter_t::count() ||
+    if( world.getmapsize() != MAPSIZE || world.z_origin() != values.z_origin ||
+        values.terrain.size() != ter_t::count() ||
         values.furniture_nonblocking.size() != furn_t::count() ) {
         return false;
     }
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        const int layer = z + OVERMAP_DEPTH;
+    for( int z = world.min_z(); z <= world.max_z(); ++z ) {
+        const int layer = world.layer_for_z( z );
         if( values.transparent[layer] != world.get_cache_ref( z ).transparent_cache_wo_fields ) {
             return false;
         }
@@ -127,13 +129,14 @@ geometry_view::geometry_view( const map &world, const snapshot &values ) :
     if( ccb::sim::is_worker_thread() ) {
         return;
     }
-    catalogs_match_ = world.getmapsize() == MAPSIZE && values.terrain.size() == ter_t::count() &&
+    catalogs_match_ = world.getmapsize() == MAPSIZE && world.z_origin() == values.z_origin &&
+                      values.terrain.size() == ter_t::count() &&
                       values.furniture_nonblocking.size() == furn_t::count();
 }
 bool geometry_view::matches_block( int layer, const point_bub_ms &position )
 {
     const tripoint_rel_sm submap_position{ position.x() / SEEX, position.y() / SEEY,
-                                           layer - OVERMAP_DEPTH };
+                                           layer - OVERMAP_DEPTH + values_.z_origin };
     const int index = ( layer * MAPSIZE + submap_position.x() ) * MAPSIZE + submap_position.y();
     unsigned char &checked = checked_[index];
     if( checked == 0 ) {
@@ -150,11 +153,11 @@ bool geometry_view::matches_at( const tripoint_bub_ms &position, int direction )
     if( owner_thread_ != ccb::sim::current_thread_token() || ccb::sim::is_worker_thread() ) {
         return false;
     }
-    if( !catalogs_match_ ) {
+    if( !catalogs_match_ || world_.z_origin() != values_.z_origin ) {
         stale_ = true;
         return false;
     }
-    const int z = position.z() + OVERMAP_DEPTH;
+    const int z = position.z() - values_.z_origin + OVERMAP_DEPTH;
     const point_bub_ms tile_position = position.xy();
     if( z < 0 || z >= OVERMAP_LAYERS || tile_position.x() < 0 || tile_position.x() >= MAPSIZE_X ||
         tile_position.y() < 0 || tile_position.y() >= MAPSIZE_Y ||

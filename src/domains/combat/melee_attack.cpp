@@ -152,14 +152,16 @@ static void melee_train( Character &you, int lo, int hi, int training_level, con
             if( !dmg.first->skill.is_null() ) {
                 const int damage_experience = static_cast<int>(
                                                   std::ceil( dmg.second / total * ccb::sim::random::range( you.world(),  lo, hi ) ) );
-                ccb::domains::character::practice_combat( you,  dmg.first->skill, damage_experience, training_level );
+                ccb::domains::character::practice_combat( you,  dmg.first->skill, damage_experience,
+                        training_level );
             }
         }
     }
 }
 
-bool ccb::domains::character::try_break_relax_gas( Character &char_self,  const std::string &msg_success,
-                                     const std::string &msg_failure )
+bool ccb::domains::character::try_break_relax_gas( Character &char_self,
+        const std::string &msg_success,
+        const std::string &msg_failure )
 {
     const effect &pacify = char_self.get_effect( effect_relax_gas, body_part_mouth.id() );
     if( pacify.is_null() ) {
@@ -202,7 +204,7 @@ damage_instance Creature::modify_damage_dealt_with_enchantments( const damage_in
         if( dmg_mod != 0 ) {
             modified.add_damage( dt.id, dmg_mod );
             modified.add_damage( dt.id, enchantment_cache->modify_value( enchant_vals::mod::MELEE_DAMAGE,
-                    0.0f ) );
+                                 0.0f ) );
         }
     }
 
@@ -235,8 +237,9 @@ bool Character::melee_attack( Creature &t, bool allow_special, const matec_id &f
     body_state_.recoil = MAX_RECOIL;
     mind_.last_target_pos = std::nullopt;
 
-    return ccb::domains::character::melee_attack_abstract( *this,  t, allow_special, force_technique, allow_unarmed, forced_movecost,
-                                  validated_technique );
+    return ccb::domains::character::melee_attack_abstract( *this,  t, allow_special, force_technique,
+            allow_unarmed, forced_movecost,
+            validated_technique );
 }
 
 static const std::set<weapon_category_id> &wielded_weapon_categories( const Character &c )
@@ -248,14 +251,15 @@ static const std::set<weapon_category_id> &wielded_weapon_categories( const Char
     return unarmed;
 }
 
-void ccb::domains::character::reduce_moves_from_attack( Character &char_self,  int forced_movecost, int move_cost )
+void ccb::domains::character::reduce_moves_from_attack( Character &char_self,  int forced_movecost,
+        int move_cost )
 {
     // Weariness handling - 1 / the value, because it returns what % of the normal speed
     // Set the % move speed to the smaller of the modified speed or 100%, to avoid
-    // accelerating baseline attack speed if using a non-1 value for EXTRA_EXERCISE
+    // accelerating baseline attack speed if using a non-1 value for EXPLOSIVE_EXERCISE
     const float weary_mult = std::min( combat_speed_modifier *
-                                       ccb::domains::character::exertion_adjusted_move_multiplier( char_self, 
-                                           EXTRA_EXERCISE ),
+                                       ccb::domains::character::exertion_adjusted_move_multiplier( char_self,
+                                               EXPLOSIVE_EXERCISE ),
                                        1.0f );
     char_self.mod_moves( forced_movecost >= 0 ? -forced_movecost : -move_cost * ( 1 / weary_mult ) );
 }
@@ -336,7 +340,8 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
                                false, false );
     const ma_technique miss_recovery =
         char_self.progression().martial_arts_data->get_miss_recovery( char_self );
-    Character *const player_character = char_self.world() != nullptr ? char_self.world()->primary_character() : nullptr;
+    Character *const player_character = char_self.world() != nullptr ?
+                                        char_self.world()->primary_character() : nullptr;
     const ccb::sim::WorldRuntime *const w = char_self.world();
     if( &char_self == player_character ) {
         if( ccb::sim::random::chance( w,  2 ) ) {
@@ -416,18 +421,54 @@ void apply_melee_venom_traits( Character &char_self, Creature &t, const item_loc
     }
 }
 
+void apply_melee_stance( const Character &char_self, const item &cur_weap, damage_instance &damage )
+{
+    const double stance_mult = ccb::sim::combat::DamagePlan::melee_stance_multiplier(
+                                   ccb::domains::items::reach_range( cur_weap, char_self ).first > 1 &&
+                                   !char_self.body_state().reach_attacking &&
+                                   cur_weap.has_flag( flag_POLEARM ),
+                                   char_self.is_on_ground(),
+                                   char_self.is_crouching(),
+                                   char_self.has_effect( effect_natural_stance ),
+                                   char_self.unarmed_attack(),
+                                   char_self.has_flag( json_flag_PSEUDOPOD_GRASP ) );
+    if( stance_mult != 1.0 ) {
+        damage.mult_damage( stance_mult );
+    }
+
+}
+
+void maybe_learn_melee_style( Character &char_self, Character *player_character )
+{
+    if( ccb::domains::character::has_active_bionic( char_self, bio_cqb ) &&
+        !char_self.progression().martial_arts_data->knows_selected_style() ) {
+        const int learn_boost = char_self.has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
+        if( ccb::sim::random::chance( player_character != nullptr ? player_character->world() :
+                                      char_self.world(),
+                                      ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
+            const ccb::sim::WorldRuntime *const rt = char_self.world();
+            const bool ctrl = rt && rt->controls() ? rt->controls()->controlled( char_self )
+                              : char_self.has_native_player_control();
+            char_self.progression().martial_arts_data->learn_current_style_CQB( ctrl, rt );
+        }
+    }
+
+}
+
 ccb::sim::combat::DamageCommit resolve_melee_hit(
     Character &char_self, map &here, Creature &t, item_location &cur_weapon, item &cur_weap,
     const ccb::sim::combat::HitRoll &hit_roll, const bool allow_special,
     const matec_id &force_technique,
-    const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>> &validated_technique,
+    const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>>
+    &validated_technique,
     const bool can_train_melee, const int skill_training_cap, int &move_cost )
 {
     ccb::sim::combat::DamageCommit commit;
     commit.kind = ccb::sim::combat::CombatKind::melee;
     commit.critical = hit_roll.critical;
     melee::melee_stats.hit_count += 1;
-    Character *const player_character = here.world() != nullptr ? here.world()->primary_character() : nullptr;
+    Character *const player_character = here.world() != nullptr ? here.world()->primary_character() :
+                                        nullptr;
     const bool seen = player_character != nullptr && player_character->sees( here, t );
     if( hit_roll.critical ) {
         melee::melee_stats.actual_crit_count += 1;
@@ -466,36 +507,14 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
         char_self, hit_roll.critical, d, false, cur_weap, vector_id, contact_area, &t, target_bp );
     practice_mounted_melee( char_self, cur_weap );
 
-    const double stance_mult = ccb::sim::combat::DamagePlan::melee_stance_multiplier(
-                                   ccb::domains::items::reach_range( cur_weap, char_self ).first > 1 &&
-                                   !char_self.body_state().reach_attacking &&
-                                   cur_weap.has_flag( flag_POLEARM ),
-                                   char_self.is_on_ground(),
-                                   char_self.is_crouching(),
-                                   char_self.has_effect( effect_natural_stance ),
-                                   char_self.unarmed_attack(),
-                                   char_self.has_flag( json_flag_PSEUDOPOD_GRASP ) );
-    if( stance_mult != 1.0 ) {
-        d.mult_damage( stance_mult );
-    }
+    apply_melee_stance( char_self, cur_weap, d );
 
     const ma_technique &technique = attack_id.obj();
     if( technique.id != tec_none ) {
         char_self.perform_technique( technique, t, d, move_cost, cur_weapon );
     }
 
-    if( ccb::domains::character::has_active_bionic( char_self, bio_cqb ) &&
-        !char_self.progression().martial_arts_data->knows_selected_style() ) {
-        const int learn_boost = char_self.has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
-        if( ccb::sim::random::chance( player_character != nullptr ? player_character->world() :
-                                      char_self.world(),
-                                      ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
-            const ccb::sim::WorldRuntime *const rt = char_self.world();
-            const bool ctrl = rt && rt->controls() ? rt->controls()->controlled( char_self )
-                              : char_self.has_native_player_control();
-            char_self.progression().martial_arts_data->learn_current_style_CQB( ctrl, rt );
-        }
-    }
+    maybe_learn_melee_style( char_self, player_character );
 
     if( !t.is_dead_state() ) {
         std::string specialmsg;
@@ -632,7 +651,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
     if( mech_handled ) {
         return mech_result;
     }
-    ccb::domains::character::set_activity_level( char_self, EXTRA_EXERCISE );
+    ccb::domains::character::set_activity_level( char_self, EXPLOSIVE_EXERCISE );
     item_location cur_weapon = allow_unarmed ? char_self.used_weapon() : char_self.get_wielded_item();
     item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
 
@@ -646,7 +665,8 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
         return false;
     }
     const bool hits = hit_spread >= 0;
-    const int skill_training_cap = t.emit_character_melee_attack_event( char_self, cur_weap.typeId(), hits );
+    const int skill_training_cap = t.emit_character_melee_attack_event( char_self, cur_weap.typeId(),
+                                   hits );
     const bool can_train_melee = !ccb::domains::character::has_active_bionic( char_self, bio_cqb ) &&
                                  !t.is_hallucination() &&
                                  !t.has_flag( json_flag_CANNOT_MOVE ) &&
@@ -671,19 +691,23 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
     return true;
 }
 
-int ccb::domains::character::get_base_melee_stamina_cost( const Character &char_self,  const item *weap )
+int ccb::domains::character::get_base_melee_stamina_cost( const Character &char_self,
+        const item *weap )
 {
     return std::min( -50, ccb::domains::character::get_standard_stamina_cost( char_self,  weap ) );
 }
 
-int ccb::domains::character::get_total_melee_stamina_cost( const Character &char_self,  const item *weap )
+int ccb::domains::character::get_total_melee_stamina_cost( const Character &char_self,
+        const item *weap )
 {
     const int mod_sta = ccb::domains::character::get_standard_stamina_cost( char_self,  weap );
     const int melee = round( char_self.get_skill_level( skill_melee ) );
     // Quadrupeds don't mind crouching, squids and slimes hardly care about even being prone
     const int stance_malus = ( char_self.is_on_ground() &&
-                               !char_self.has_flag( json_flag_PSEUDOPOD_GRASP ) ) ? 50 : ( !char_self.has_flag( json_flag_PSEUDOPOD_GRASP ) &&
-                                   ( !char_self.has_effect( effect_natural_stance ) && ( !char_self.unarmed_attack() ) ) && char_self.is_crouching() ? 20 : 0 );
+                               !char_self.has_flag( json_flag_PSEUDOPOD_GRASP ) ) ? 50 : ( !char_self.has_flag(
+                                           json_flag_PSEUDOPOD_GRASP ) &&
+                                       ( !char_self.has_effect( effect_natural_stance ) && ( !char_self.unarmed_attack() ) ) &&
+                                       char_self.is_crouching() ? 20 : 0 );
 
     float proficiency_multiplier = 1.f;
     for( const weapon_category_id &cat : wielded_weapon_categories( char_self ) ) {
@@ -726,41 +750,5 @@ int Character::emit_character_melee_attack_event( Character &attacker, const ity
         world()->events()->send_with_talker( &attacker, this, e );
     }
     return MAX_SKILL;
-}
-
-void Creature::apply_character_venom( const bool strong )
-{
-    add_effect( effect_venom_dmg, strong ? 15_minutes : 10_minutes );
-    if( strong ) {
-        add_effect( effect_venom_weaken, 5_minutes );
-    }
-}
-
-void monster::apply_character_venom( const bool strong )
-{
-    add_effect( strong ? effect_venom_player2 : effect_venom_player1, 1_minutes );
-}
-
-void Creature::emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const
-{
-    if( world() == nullptr || world()->active_map_context() == nullptr ) {
-        return;
-    }
-    sfx::generate_melee_sound( world(), weapon, attacker_pos, pos_bub(), true, false, "flesh" );
-}
-
-void monster::emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const
-{
-    if( world() == nullptr || world()->active_map_context() == nullptr ) {
-        return;
-    }
-    sfx::generate_melee_sound( world(), weapon, attacker_pos, pos_bub(), true, true,
-                               made_of( material_steel ) ? "steel" : "flesh" );
-}
-
-void Character::on_after_character_melee( map &here, Character &attacker )
-{
-    dealt_projectile_attack dp = dealt_projectile_attack();
-    on_hit( &here, &attacker, bodypart_str_id::NULL_ID().id(), 0.0f, &dp );
 }
 

@@ -24,6 +24,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["3030"] = 8 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "610 mm",
         ammunition = { "3030" },
         dispersion = 180,
@@ -64,6 +65,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["3030"] = 6 } } },
     inheritance = { add = { flags = { "LEVER_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         barrel_length = "514 mm",
         ammunition = { "3030" },
         dispersion = 240,

@@ -24,7 +24,7 @@ struct ActorRef {
     }
 
     static constexpr ActorRef from_monster( const std::uint64_t uid,
-            const std::uint64_t generation = 0 ) noexcept {
+                                            const std::uint64_t generation = 0 ) noexcept {
         return ActorRef{ entity_ref::from_monster( uid ), generation };
     }
 
@@ -65,6 +65,8 @@ struct ChoiceOption {
     std::string id;
     std::string label;
     bool enabled = true;
+    // Optional presentation text; older peers may omit it.
+    std::string description = {};
 
     bool operator==( const ChoiceOption &other ) const noexcept;
     bool operator!=( const ChoiceOption &other ) const noexcept;
@@ -372,7 +374,7 @@ struct InventoryActivityCmd {
     bool operator!=( const InventoryActivityCmd &other ) const noexcept;
 };
 
-using WorldCommandPayload = std::variant<
+using WorldCommandPayload = std::variant <
                             WalkMoveCmd,
                             PickupCmd,
                             ThrowCmd,
@@ -390,7 +392,7 @@ using WorldCommandPayload = std::variant<
                             DriveVehicleCmd,
                             PartnerActionCmd,
                             WaitCmd,
-                            InventoryActivityCmd>;
+                            InventoryActivityCmd >;
 
 struct WorldCommand {
     std::uint64_t sequence = 0;

@@ -94,7 +94,8 @@ class ScopedInteractiveChoiceHandler
 {
     public:
         ScopedInteractiveChoiceHandler( WorldRuntime &rt,
-                                        InteractiveChoiceHandler handler ) noexcept;
+                                        InteractiveChoiceHandler handler,
+                                        bool rich_ui = false ) noexcept;
         ~ScopedInteractiveChoiceHandler() noexcept;
 
         ScopedInteractiveChoiceHandler( const ScopedInteractiveChoiceHandler & ) = delete;
@@ -103,6 +104,7 @@ class ScopedInteractiveChoiceHandler
     private:
         WorldRuntime *rt_ = nullptr;
         InteractiveChoiceHandler prev_;
+        bool prev_rich_ui_ = false;
 };
 
 class ScopedNonBlockingChoices

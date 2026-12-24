@@ -3,16 +3,21 @@
 #define CATA_SRC_OVERMAP_CONNECTIONS_INTERNAL_H
 
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <vector>
 
+#include "domains/map/cube_direction.h"
 #include "domains/map/line.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/point.h"
+#include "domains/map/simple_pathfinding.h"
 #include "domains/systems/coordinates.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/north_america_transport.h"
+#include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_connection.h"
 
 namespace ccb::internal::overmap_connections
 {
@@ -97,6 +102,43 @@ struct atlas_road_cost_grid {
         return score;
     }
 };
+
+struct road_cell_info {
+    std::uint8_t state = 0;
+    bool existing_connection = false;
+    bool is_water = false;
+    bool is_bridge = false;
+    const overmap_connection::subtype *subtype = nullptr;
+    oter_id id;
+};
+
+struct connection_pass_params {
+    const overmap &om;
+    const overmap_connection &connection;
+    point_abs_omt origin;
+    point_om_omt source;
+    point_om_omt dest;
+    int z = 0;
+    bool must_be_unexplored = false;
+    bool protect_highway = false;
+    bool city_streets = false;
+    bool is_road_connection = false;
+    bool grade_roads = false;
+    bool avoid_wet_shore = false;
+    double max_grade = 10.0;
+    bool enforce_grade = false;
+};
+
+bool road_dest_reachable_bfs(
+    const connection_pass_params &params, std::vector<road_cell_info> &road_cells );
+
+pf::directed_path<point_om_omt> lay_out_connection_pass(
+    const connection_pass_params &params, bool &grade_blocked,
+    std::vector<road_cell_info> &road_cells );
+
+bool connect_atlas_urban_special(
+    overmap &om, const tripoint_om_omt &entrance, const overmap_connection &connection,
+    bool must_be_unexplored, cube_direction initial_dir );
 
 } // namespace ccb::internal::overmap_connections
 

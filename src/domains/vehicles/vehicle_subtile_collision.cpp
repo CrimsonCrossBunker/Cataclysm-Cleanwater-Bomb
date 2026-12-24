@@ -10,10 +10,18 @@
 #include <unordered_set>
 #include <utility>
 
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/map.h"
+#include "domains/map/map_destruction_ops.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/mapdata.h"
 #include "domains/systems/type_id.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/vehicles/vehicle_types.h"
+#include "domains/vehicles/vpart_position.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -40,14 +48,144 @@ bool subtile_boxes_touch_2x( const point_rel_ms &ma, const point &sa, const int 
     return ( overlap.x > 0 && overlap.y >= -1 ) || ( overlap.y > 0 && overlap.x >= -1 );
 }
 
-bool part_overlaps_other_vehicle( const vehicle &self, const vehicle_part &va,
-                                   const ccb::domains::vehicles::subtile::obb_2d &box_a,
-                                   const int za, const vehicle &other,
-                                   const double cos_b, const double sin_b,
-                                   const double base_bx, const double base_by )
+struct deck_collision_data {
+    int mount_level = 0;
+    int precalc_z = 0;
+    std::vector<int> hull_parts;
+    std::vector<int> struct_parts;
+};
+
+int part_collision_score( const vehicle &veh, const int part_idx )
 {
-    ( void )self;
-    ( void )va;
+    const vehicle_part &vp = veh.parts.at( part_idx );
+    return veh.effective_part_hardness( part_idx ) +
+           ( veh.part_with_feature( part_idx, VPFLAG_ARMOR, true ) >= 0 ? 500 : 0 ) +
+           ( vp.info().has_flag( "PROTRUSION" ) ? 200 : 0 );
+}
+
+std::optional<ccb::domains::vehicles::subtile::obb_2d> compute_deck_hull_obb(
+    const vehicle &veh, const int idir, const tripoint_rel_ms &dp, const int mount_level )
+{
+    const double inv_scale = 1.0 / std::max( 1, veh.grid_scale );
+    double min_x = HUGE_VAL;
+    double max_x = -HUGE_VAL;
+    double min_y = HUGE_VAL;
+    double max_y = -HUGE_VAL;
+    bool found = false;
+    for( const vehicle_part &vp : veh.parts ) {
+        if( vp.removed || vp.is_fake || vp.mount_level != mount_level ||
+            vp.info().has_flag( VPFLAG_ROTOR ) ) {
+            continue;
+        }
+        const point eff_sz = veh.effective_sub_size( vp );
+        const double cx = static_cast<double>( vp.mount.x() ) * inv_scale;
+        const double cy = static_cast<double>( vp.mount.y() ) * inv_scale;
+        const double hx = 0.5 * std::max( 1, eff_sz.x ) * inv_scale;
+        const double hy = 0.5 * std::max( 1, eff_sz.y ) * inv_scale;
+        min_x = std::min( min_x, cx - hx );
+        max_x = std::max( max_x, cx + hx );
+        min_y = std::min( min_y, cy - hy );
+        max_y = std::max( max_y, cy + hy );
+        found = true;
+    }
+    if( !found ) {
+        return std::nullopt;
+    }
+    const double local_cx = 0.5 * ( min_x + max_x ) -
+                            static_cast<double>( veh.pivot_anchor[idir].x() ) * inv_scale;
+    const double local_cy = 0.5 * ( min_y + max_y ) -
+                            static_cast<double>( veh.pivot_anchor[idir].y() ) * inv_scale;
+    const double cos_a = units::cos( veh.pivot_rotation[idir] );
+    const double sin_a = units::sin( veh.pivot_rotation[idir] );
+    return ccb::domains::vehicles::subtile::obb_2d {
+        static_cast<double>( veh.pos_abs().x() + dp.x() ) + local_cx * cos_a - local_cy * sin_a,
+        static_cast<double>( veh.pos_abs().y() + dp.y() ) + local_cx * sin_a + local_cy * cos_a,
+        cos_a, sin_a, -sin_a, cos_a,
+        0.5 * ( max_x - min_x ),
+        0.5 * ( max_y - min_y )
+    };
+}
+
+int choose_nearest_part( const vehicle &veh, const std::vector<int> &candidates,
+                         const int idir, const tripoint_rel_ms &dp,
+                         const double target_x, const double target_y )
+{
+    const double base_x = static_cast<double>( veh.pos_abs().x() + dp.x() );
+    const double base_y = static_cast<double>( veh.pos_abs().y() + dp.y() );
+    int best_idx = candidates.front();
+    double best_dist_sq = HUGE_VAL;
+    int best_score = -1;
+    for( const int idx : candidates ) {
+        const vehicle_part &vp = veh.parts.at( idx );
+        const double dx = base_x + vp.world_offset[idir].x - target_x;
+        const double dy = base_y + vp.world_offset[idir].y - target_y;
+        const double dist_sq = dx * dx + dy * dy;
+        const int score = part_collision_score( veh, idx );
+        if( dist_sq + 0.05 < best_dist_sq ||
+            ( std::abs( dist_sq - best_dist_sq ) <= 0.05 && score > best_score ) ) {
+            best_dist_sq = dist_sq;
+            best_score = score;
+            best_idx = idx;
+        }
+    }
+    return best_idx;
+}
+
+std::vector<deck_collision_data> collect_hull_decks( const vehicle &veh, const int idir,
+        std::vector<int> *rotor_parts, bool &empty )
+{
+    std::map<int, deck_collision_data> by_level;
+    for( int p = 0; p < veh.part_count(); ++p ) {
+        const vehicle_part &vp = veh.parts.at( p );
+        if( vp.removed || vp.is_fake ) {
+            continue;
+        }
+        empty = false;
+        const vpart_info &info = vp.info();
+        if( info.has_flag( VPFLAG_ROTOR ) ) {
+            if( rotor_parts != nullptr ) {
+                rotor_parts->push_back( p );
+            }
+            continue;
+        }
+        deck_collision_data &deck = by_level[vp.mount_level];
+        if( deck.hull_parts.empty() ) {
+            deck.mount_level = vp.mount_level;
+            deck.precalc_z = vp.precalc[idir].z();
+        }
+        deck.hull_parts.push_back( p );
+        if( info.location == ccb::internal::vehicle_split::vpart_location_structure ) {
+            deck.struct_parts.push_back( p );
+        }
+    }
+    std::vector<deck_collision_data> decks;
+    decks.reserve( by_level.size() );
+    for( auto &[level, data] : by_level ) {
+        ( void )level;
+        decks.push_back( std::move( data ) );
+    }
+    return decks;
+}
+
+bool box_overlaps_other_vehicle( const ccb::domains::vehicles::subtile::obb_2d &box_a,
+                                 const int za, const vehicle &other )
+{
+    if( other.is_subtile() ) {
+        bool other_empty = true;
+        const std::vector<deck_collision_data> other_decks = collect_hull_decks( other, 0, nullptr, other_empty );
+        for( const deck_collision_data &deck_b : other_decks ) {
+            if( other.pos_abs().z() + deck_b.precalc_z != za ) {
+                continue;
+            }
+            const auto box_b = compute_deck_hull_obb( other, 0, tripoint_rel_ms::zero, deck_b.mount_level );
+            if( box_b && ccb::domains::vehicles::subtile::obbs_overlap( box_a, *box_b ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+    const double base_bx = static_cast<double>( other.pos_abs().x() );
+    const double base_by = static_cast<double>( other.pos_abs().y() );
     for( const vehicle_part &vb : other.parts ) {
         if( vb.removed || vb.is_fake ) {
             continue;
@@ -60,16 +198,10 @@ bool part_overlaps_other_vehicle( const vehicle &self, const vehicle_part &va,
         if( other.pos_abs().z() + vb.precalc[0].z() != za ) {
             continue;
         }
-        const point eff_b = other.effective_sub_size( vb );
-        const double hxb = other.is_subtile() ? std::max( 0.0625, eff_b.x / 16.0 ) : 0.49;
-        const double hyb = other.is_subtile() ? std::max( 0.0625, eff_b.y / 16.0 ) : 0.49;
-        const double cbx = base_bx + vb.world_offset[0].x;
-        const double cby = base_by + vb.world_offset[0].y;
-        if( std::abs( box_a.cx - cbx ) > 1.5 || std::abs( box_a.cy - cby ) > 1.5 ) {
-            continue;
-        }
         const ccb::domains::vehicles::subtile::obb_2d box_b {
-            cbx, cby, cos_b, sin_b, -sin_b, cos_b, hxb, hyb
+            base_bx + vb.world_offset[0].x,
+            base_by + vb.world_offset[0].y,
+            1.0, 0.0, 0.0, 1.0, 0.48, 0.48
         };
         if( ccb::domains::vehicles::subtile::obbs_overlap( box_a, box_b ) ) {
             return true;
@@ -78,66 +210,143 @@ bool part_overlaps_other_vehicle( const vehicle &self, const vehicle_part &va,
     return false;
 }
 
+bool rotors_overlap_other_vehicle( const vehicle &self, const tripoint_rel_ms &dp_this,
+                                   const vehicle &other )
+{
+    const double cos_a = units::cos( self.pivot_rotation[1] );
+    const double sin_a = units::sin( self.pivot_rotation[1] );
+    const double base_ax = static_cast<double>( self.pos_abs().x() + dp_this.x() );
+    const double base_ay = static_cast<double>( self.pos_abs().y() + dp_this.y() );
+    for( const vehicle_part &va : self.parts ) {
+        if( va.removed || va.is_fake || !va.info().has_flag( VPFLAG_ROTOR ) ) {
+            continue;
+        }
+        const point eff_a = self.effective_sub_size( va );
+        const ccb::domains::vehicles::subtile::obb_2d box_a {
+            base_ax + va.world_offset[1].x,
+            base_ay + va.world_offset[1].y,
+            cos_a, sin_a, -sin_a, cos_a,
+            self.is_subtile() ? std::max( 0.0625, eff_a.x / 16.0 ) : 0.48,
+            self.is_subtile() ? std::max( 0.0625, eff_a.y / 16.0 ) : 0.48
+        };
+        const int za = self.pos_abs().z() + dp_this.z() + va.precalc[1].z();
+        if( box_overlaps_other_vehicle( box_a, za, other ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int choose_other_vehicle_part( const vehicle &other, const int world_z,
+                               const double target_x, const double target_y )
+{
+    if( other.is_subtile() ) {
+        bool other_empty = true;
+        for( const deck_collision_data &deck : collect_hull_decks( other, 0, nullptr, other_empty ) ) {
+            if( other.pos_abs().z() + deck.precalc_z != world_z ) {
+                continue;
+            }
+            const auto &cands = deck.struct_parts.empty() ? deck.hull_parts : deck.struct_parts;
+            return choose_nearest_part( other, cands, 0, tripoint_rel_ms::zero, target_x, target_y );
+        }
+    }
+    std::vector<int> fallback;
+    for( int p = 0; p < other.part_count(); ++p ) {
+        const vehicle_part &vp = other.parts.at( p );
+        if( !vp.removed && !vp.is_fake && other.pos_abs().z() + vp.precalc[0].z() == world_z ) {
+            fallback.push_back( p );
+        }
+    }
+    return fallback.empty() ? 0 :
+           choose_nearest_part( other, fallback, 0, tripoint_rel_ms::zero, target_x, target_y );
+}
+
+bool obb_overlaps_circle( const ccb::domains::vehicles::subtile::obb_2d &box,
+                          const double cx, const double cy, const double radius )
+{
+    const double dx = cx - box.cx;
+    const double dy = cy - box.cy;
+    const double du = dx * box.ux + dy * box.uy;
+    const double dv = dx * box.vx + dy * box.vy;
+    const double ex = du - std::clamp( du, -box.hx, box.hx );
+    const double ey = dv - std::clamp( dv, -box.hy, box.hy );
+    return ex * ex + ey * ey <= radius * radius;
+}
+
+std::optional<double> layer_circle_radius( const map_data_common_t &data )
+{
+    if( data.coverage <= 0 || data.coverage >= 85 ||
+        data.connect_groups.any() || data.connect_to_groups.any() ||
+        data.has_flag( ter_furn_flag::TFLAG_WALL ) ||
+        data.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL ) ||
+        data.has_flag( ter_furn_flag::TFLAG_DOOR ) ||
+        data.has_flag( ter_furn_flag::TFLAG_WINDOW ) ) {
+        return std::nullopt;
+    }
+    return std::clamp( 0.5 * static_cast<double>( data.coverage ) / 100.0, 0.15, 0.45 );
+}
+
+bool obb_overlaps_map_tile( const vehicle &self, map *here, const int dp_z,
+                            const ccb::domains::vehicles::subtile::obb_2d &box,
+                            const tripoint_abs_ms &tile )
+{
+    if( !ccb::domains::vehicles::subtile::obb_overlaps_tile( box, tile ) ) {
+        return false;
+    }
+    if( here == nullptr || dp_z != 0 ) {
+        return true;
+    }
+    const tripoint_bub_ms pos = here->get_bub( tile );
+    if( !here->inbounds( pos ) ) {
+        return true;
+    }
+    const creature_tracker *creatures = here->world() != nullptr ? here->world()->creatures() : nullptr;
+    if( ( creatures != nullptr && creatures->creature_at( tile, true ) != nullptr ) ||
+        ccb::domains::maps::get_impassable_field_at( *here, pos ).has_value() ) {
+        return true;
+    }
+    if( const optional_vpart_position ovp = here->veh_at( pos ); ovp && &ovp->vehicle() != &self ) {
+        return true;
+    }
+    const ter_t &ter = here->ter( pos ).obj();
+    const bool ter_blocks =
+        ter.movecost == 0 ||
+        ( ter.movecost != 2 && ccb::domains::maps::is_bashable_ter( *here, pos, false ) &&
+          !ter.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) &&
+          !ter.has_flag( ter_furn_flag::TFLAG_TINY ) );
+    const furn_t *furn = here->has_furn( pos ) ? &here->furn( pos ).obj() : nullptr;
+    const bool furn_blocks =
+        furn != nullptr &&
+        ( furn->movecost < 0 ||
+          ( ccb::domains::maps::is_bashable_furn( *here, pos ) &&
+            !furn->has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) &&
+            !furn->has_flag( ter_furn_flag::TFLAG_TINY ) ) );
+    if( !ter_blocks && !furn_blocks ) {
+        return true;
+    }
+    double radius = 0.0;
+    if( ter_blocks ) {
+        const auto r = layer_circle_radius( ter );
+        if( !r ) {
+            return true;
+        }
+        radius = std::max( radius, *r );
+    }
+    if( furn_blocks ) {
+        const auto r = layer_circle_radius( *furn );
+        if( !r ) {
+            return true;
+        }
+        radius = std::max( radius, *r );
+    }
+    return obb_overlaps_circle( box, static_cast<double>( tile.x() ),
+                                static_cast<double>( tile.y() ), radius );
+}
+
 } // namespace
 
 namespace ccb::domains::vehicles::subtile
 {
-
-part_subtile_box local_part_box( const vehicle &veh, const vehicle_part &vp )
-{
-    const double inv_scale = 1.0 / std::max( 1, veh.grid_scale );
-    const point sz = veh.effective_sub_size( vp );
-    const double cx = static_cast<double>( vp.mount.x() ) * inv_scale;
-    const double cy = static_cast<double>( vp.mount.y() ) * inv_scale;
-    const double hx = veh.is_subtile() ? std::max( 0.0625, sz.x / 16.0 ) : 0.5;
-    const double hy = veh.is_subtile() ? std::max( 0.0625, sz.y / 16.0 ) : 0.5;
-    return part_subtile_box{ cx - hx, cx + hx, cy - hy, cy + hy };
-}
-
-obb_2d part_world_obb( const vehicle &veh, const map &/*here*/, const vehicle_part &vp,
-                       const tripoint_rel_ms &dp_veh )
-{
-    const double cos_a = units::cos( veh.pivot_rotation[1] );
-    const double sin_a = units::sin( veh.pivot_rotation[1] );
-    const point eff_sz = veh.effective_sub_size( vp );
-    return obb_2d{
-        static_cast<double>( veh.pos_abs().x() + dp_veh.x() ) + vp.world_offset[1].x,
-        static_cast<double>( veh.pos_abs().y() + dp_veh.y() ) + vp.world_offset[1].y,
-        cos_a, sin_a, -sin_a, cos_a,
-        std::max( 0.0625, static_cast<double>( eff_sz.x ) / 16.0 ),
-        std::max( 0.0625, static_cast<double>( eff_sz.y ) / 16.0 )
-    };
-}
-
-bool obbs_overlap( const obb_2d &a, const obb_2d &b )
-{
-    const double dx = b.cx - a.cx;
-    const double dy = b.cy - a.cy;
-    const std::array<std::pair<double, double>, 4> axes = { {
-            { a.ux, a.uy }, { a.vx, a.vy }, { b.ux, b.uy }, { b.vx, b.vy }
-        }
-    };
-    for( const auto &[ax, ay] : axes ) {
-        const double dist = std::abs( dx * ax + dy * ay );
-        const double ra = a.hx * std::abs( a.ux * ax + a.uy * ay ) +
-                          a.hy * std::abs( a.vx * ax + a.vy * ay );
-        const double rb = b.hx * std::abs( b.ux * ax + b.uy * ay ) +
-                          b.hy * std::abs( b.vx * ax + b.vy * ay );
-        if( dist > ra + rb ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool obb_overlaps_tile( const obb_2d &box, const tripoint_abs_ms &tile )
-{
-    const obb_2d tile_box {
-        static_cast<double>( tile.x() ), static_cast<double>( tile.y() ),
-        1.0, 0.0, 0.0, 1.0, 0.48, 0.48
-    };
-    return obbs_overlap( box, tile_box );
-}
 
 bool subtile_overlaps_vehicle( const vehicle &self, const vehicle &other,
                                const tripoint_rel_ms &dp_this, const map &here )
@@ -151,12 +360,12 @@ bool subtile_overlaps_point( const vehicle &self, const tripoint_abs_ms &world_t
     return self.subtile_overlaps_point( world_tile, dp_this, part_idx );
 }
 
-void collect_collision_candidates( const vehicle &self, std::vector<int> &coll_candidates,
-                                   bool &empty )
+void collect_collision_probes( const vehicle &self, const tripoint_rel_ms &dp,
+                               std::vector<collision_probe> &probes, bool &empty )
 {
-    coll_candidates.clear();
+    probes.clear();
     if( !self.is_subtile() ) {
-        for( int p = 0; p < self.part_count(); p++ ) {
+        for( int p = 0; p < self.part_count(); ++p ) {
             const vehicle_part &vp = self.parts.at( p );
             if( vp.removed || !vp.is_real_or_active_fake() ) {
                 continue;
@@ -168,51 +377,88 @@ void collect_collision_candidates( const vehicle &self, std::vector<int> &coll_c
                 continue;
             }
             empty = false;
-            coll_candidates.push_back( p );
+            probes.push_back( { p, vp.next_pos } );
         }
         return;
     }
 
-    std::map<tripoint_abs_ms, int> best_per_tile;
-    for( int p = 0; p < self.part_count(); p++ ) {
-        const vehicle_part &vp = self.parts.at( p );
-        if( vp.removed || vp.is_fake ) {
+    std::vector<int> rotor_parts;
+    const std::vector<deck_collision_data> decks = collect_hull_decks( self, 1, &rotor_parts, empty );
+    for( const int p : rotor_parts ) {
+        probes.push_back( { p, self.parts.at( p ).next_pos } );
+    }
+    map *const here = ( self.world() != nullptr && self.world()->active_map_context() != nullptr )
+                      ? &self.world()->current_map() : nullptr;
+    for( const deck_collision_data &deck : decks ) {
+        const auto box = compute_deck_hull_obb( self, 1, dp, deck.mount_level );
+        if( !box ) {
             continue;
         }
-        const vpart_info &info = vp.info();
-        if( info.location != ccb::internal::vehicle_split::vpart_location_structure &&
-            !info.has_flag( VPFLAG_ROTOR ) ) {
-            continue;
-        }
-        empty = false;
-        const tripoint_abs_ms dsp = vp.next_pos;
-        if( info.has_flag( VPFLAG_ROTOR ) ) {
-            coll_candidates.push_back( p );
-            continue;
-        }
-        const tripoint_rel_ms dp = dsp - self.pos_abs() - vp.precalc[1];
-        if( !self.subtile_overlaps_point( dsp, dp, p ) ) {
-            continue;
-        }
-        const auto it = best_per_tile.find( dsp );
-        if( it == best_per_tile.end() ) {
-            best_per_tile.emplace( dsp, p );
-            continue;
-        }
-        const int prev_p = it->second;
-        const int cur_score = self.effective_part_hardness( p ) +
-                              ( self.part_with_feature( p, VPFLAG_ARMOR, true ) >= 0 ? 500 : 0 ) +
-                              ( info.has_flag( "PROTRUSION" ) ? 200 : 0 );
-        const int prev_score = self.effective_part_hardness( prev_p ) +
-                               ( self.part_with_feature( prev_p, VPFLAG_ARMOR, true ) >= 0 ? 500 : 0 ) +
-                               ( self.parts.at( prev_p ).info().has_flag( "PROTRUSION" ) ? 200 : 0 );
-        if( cur_score > prev_score ) {
-            it->second = p;
+        const double extent_x = std::abs( box->ux ) * box->hx + std::abs( box->vx ) * box->hy;
+        const double extent_y = std::abs( box->uy ) * box->hx + std::abs( box->vy ) * box->hy;
+        const int tx_min = static_cast<int>( std::floor( box->cx - extent_x - 0.5 ) );
+        const int tx_max = static_cast<int>( std::ceil( box->cx + extent_x + 0.5 ) );
+        const int ty_min = static_cast<int>( std::floor( box->cy - extent_y - 0.5 ) );
+        const int ty_max = static_cast<int>( std::ceil( box->cy + extent_y + 0.5 ) );
+        const int world_z = self.pos_abs().z() + dp.z() + deck.precalc_z;
+        const auto &cands = deck.struct_parts.empty() ? deck.hull_parts : deck.struct_parts;
+        for( int ty = ty_min; ty <= ty_max; ++ty ) {
+            for( int tx = tx_min; tx <= tx_max; ++tx ) {
+                const tripoint_abs_ms tile( tx, ty, world_z );
+                if( !obb_overlaps_map_tile( self, here, dp.z(), *box, tile ) ) {
+                    continue;
+                }
+                const int rep = choose_nearest_part( self, cands, 1, dp, tx, ty );
+                probes.push_back( { rep, tile } );
+            }
         }
     }
-    for( const auto &[dsp, idx] : best_per_tile ) {
-        ( void )dsp;
-        coll_candidates.push_back( idx );
+}
+
+void collect_subtile_vehicle_collisions( const vehicle &self, map &here,
+        const tripoint_rel_ms &dp, std::vector<veh_collision> &colls, const bool just_detect )
+{
+    if( !self.is_subtile() ) {
+        return;
+    }
+    std::unordered_set<const vehicle *> seen_vehs;
+    for( const veh_collision &coll : colls ) {
+        if( coll.type == veh_coll_veh && coll.target != nullptr ) {
+            seen_vehs.insert( static_cast<const vehicle *>( coll.target ) );
+        }
+    }
+    bool self_empty = true;
+    const std::vector<deck_collision_data> self_decks = collect_hull_decks( self, 1, nullptr, self_empty );
+    if( self_decks.empty() ) {
+        return;
+    }
+    for( const wrapped_vehicle &entry : here.get_vehicles() ) {
+        vehicle *const other = entry.v;
+        if( other == nullptr || other == &self || seen_vehs.count( other ) > 0 ) {
+            continue;
+        }
+        for( const deck_collision_data &deck_a : self_decks ) {
+            const auto box_a = compute_deck_hull_obb( self, 1, dp, deck_a.mount_level );
+            const int world_z = self.pos_abs().z() + dp.z() + deck_a.precalc_z;
+            if( !box_a || !box_overlaps_other_vehicle( *box_a, world_z, *other ) ) {
+                continue;
+            }
+            const auto &cands = deck_a.struct_parts.empty() ? deck_a.hull_parts : deck_a.struct_parts;
+            const int self_part = choose_nearest_part( self, cands, 1, dp, box_a->cx, box_a->cy );
+            const int other_part = choose_other_vehicle_part( *other, world_z, box_a->cx, box_a->cy );
+            veh_collision coll;
+            coll.part = self_part;
+            coll.type = veh_coll_veh;
+            coll.target = other;
+            coll.target_part = other_part;
+            coll.target_name = other->disp_name();
+            colls.push_back( coll );
+            seen_vehs.insert( other );
+            if( just_detect ) {
+                return;
+            }
+            break;
+        }
     }
 }
 
@@ -289,15 +535,20 @@ bool vehicle::subtile_overlaps_vehicle( const vehicle &other, const tripoint_rel
     if( !is_subtile() && !other.is_subtile() ) {
         return true;
     }
-    const double cos_a = units::cos( pivot_rotation[1] );
-    const double sin_a = units::sin( pivot_rotation[1] );
-    const double cos_b = units::cos( other.pivot_rotation[0] );
-    const double sin_b = units::sin( other.pivot_rotation[0] );
+    if( is_subtile() ) {
+        bool self_empty = true;
+        const std::vector<deck_collision_data> self_decks = collect_hull_decks( *this, 1, nullptr, self_empty );
+        for( const deck_collision_data &deck_a : self_decks ) {
+            const auto box_a = compute_deck_hull_obb( *this, 1, dp_this, deck_a.mount_level );
+            const int za = pos_abs().z() + dp_this.z() + deck_a.precalc_z;
+            if( box_a && box_overlaps_other_vehicle( *box_a, za, other ) ) {
+                return true;
+            }
+        }
+        return rotors_overlap_other_vehicle( *this, dp_this, other );
+    }
     const double base_ax = static_cast<double>( pos_abs().x() + dp_this.x() );
     const double base_ay = static_cast<double>( pos_abs().y() + dp_this.y() );
-    const double base_bx = static_cast<double>( other.pos_abs().x() );
-    const double base_by = static_cast<double>( other.pos_abs().y() );
-
     for( const vehicle_part &va : parts ) {
         if( va.removed || va.is_fake ) {
             continue;
@@ -307,16 +558,13 @@ bool vehicle::subtile_overlaps_vehicle( const vehicle &other, const tripoint_rel
             !va_info.has_flag( VPFLAG_ROTOR ) ) {
             continue;
         }
-        const point eff_a = effective_sub_size( va );
         const ccb::domains::vehicles::subtile::obb_2d box_a {
             base_ax + va.world_offset[1].x,
             base_ay + va.world_offset[1].y,
-            cos_a, sin_a, -sin_a, cos_a,
-            is_subtile() ? std::max( 0.0625, eff_a.x / 16.0 ) : 0.49,
-            is_subtile() ? std::max( 0.0625, eff_a.y / 16.0 ) : 0.49
+            1.0, 0.0, 0.0, 1.0, 0.48, 0.48
         };
         const int za = pos_abs().z() + dp_this.z() + va.precalc[1].z();
-        if( part_overlaps_other_vehicle( *this, va, box_a, za, other, cos_b, sin_b, base_bx, base_by ) ) {
+        if( box_overlaps_other_vehicle( box_a, za, other ) ) {
             return true;
         }
     }
