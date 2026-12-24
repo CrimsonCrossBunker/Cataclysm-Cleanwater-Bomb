@@ -318,10 +318,11 @@ void submap::rotate( int turns )
         elem->pos = new_pos;
         // turn the steering wheel, vehicle::turn does not actually
         // move the vehicle.
-        ccb::domains::vehicles::kinematics::turn( *(elem),  turns * 90_degrees );
+        ccb::domains::vehicles::kinematics::turn( *( elem ),  turns * 90_degrees );
         // The facing direction and recalculate the positions of the parts
         elem->face = tileray( elem->turn_dir );
-        ccb::domains::vehicles::topology::precalc_mounts( *(elem),  0, elem->turn_dir, elem->pivot_anchor[0] );
+        ccb::domains::vehicles::topology::precalc_mounts( *( elem ),  0, elem->turn_dir,
+                elem->pivot_anchor[0] );
     }
 
     std::map<point_sm_ms, computer> rot_comp;
@@ -519,7 +520,7 @@ void submap::update_lum_rem( const point_sm_ms &p, const item &i )
 namespace
 {
 void merge_submap_tiles( submap &dst, maptile_soa &dst_m, const submap &src,
-                       const maptile_soa &src_m, bool copy_from_is_overlay )
+                         const maptile_soa &src_m, bool copy_from_is_overlay )
 {
     for( int x = 0; x < SEEX; x++ ) {
         for( int y = 0; y < SEEY; y++ ) {
@@ -557,7 +558,7 @@ void merge_submap_tiles( submap &dst, maptile_soa &dst_m, const submap &src,
             }
 
             if( src_m.trp[x][y] != tr_null && ( copy_from_is_overlay ||
-                                               dst_m.trp[x][y] == tr_null ) ) {
+                                                dst_m.trp[x][y] == tr_null ) ) {
                 dst_m.trp[x][y] = src_m.trp[x][y];
             }
 

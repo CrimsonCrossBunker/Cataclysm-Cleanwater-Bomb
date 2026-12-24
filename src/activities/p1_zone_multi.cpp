@@ -379,7 +379,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
     const faction_id fac_id = you.get_faction_id();
     const zone_data *zone =
         mgr.get_zone_at( src, ccb::internal::crafting_split::get_zone_for_act(
-            here, src_loc, mgr, act_id, fac_id, &query ),
+                             here, src_loc, mgr, act_id, fac_id, &query ),
                          fac_id, &query );
 
     const bool needs_to_be_in_zone =
@@ -441,7 +441,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
 
         //begin requirements
         std::optional<requirement_id> activity_requirements = multi_activity_requirements( you, act_info,
-            src_loc, zone );
+                src_loc, zone );
         //end requirements
 
         // requirement check was invalid, skip this location
@@ -450,7 +450,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
         }
         // Remove the requirements already met
         requirement_id what_we_need = multi_activity_actor::remove_met_requirements( *activity_requirements,
-            you );
+                                      you );
 
         bool tool_pickup = multi_activity_actor::activity_reason_picks_up_tools( reason );
         // is it even worth fetching anything if there isn't enough nearby?
@@ -534,7 +534,7 @@ requirement_check_result multi_zone_activity_actor::fetch_requirements( Characte
     }
 
     you.assign_activity( fetch_required_activity_actor( what_we_need, act_info.reason, here.get_abs(
-                candidates[std::max( 0, static_cast<int>( candidates.size() / 2 ) )] ), src ) );
+                             candidates[std::max( 0, static_cast<int>( candidates.size() / 2 ) )] ), src ) );
     return requirement_check_result::RETURN_EARLY;
 }
 
@@ -578,7 +578,7 @@ std::unordered_set<tripoint_abs_ms> fetch_required_activity_actor::multi_activit
     // we previously checked if the items are nearby before we set the fetch task
     // but we will check again later, to be sure nothings changed.
     std::vector<std::tuple<tripoint_bub_ms, itype_id, int>> mental_map =
-        requirements_map( you, MAX_VIEW_DISTANCE );
+                requirements_map( you, MAX_VIEW_DISTANCE );
     for( const auto &elem : mental_map ) {
         const tripoint_bub_ms &elem_point = std::get<0>( elem );
         src_set.insert( here.get_abs( elem_point ) );
@@ -632,8 +632,8 @@ std::unique_ptr<activity_actor> fetch_required_activity_actor::deserialize( Json
                                   reason );
     if( found != do_activity_reason_string.end() ) {
         actor.act_reason = static_cast<do_activity_reason>( std::distance(
-                do_activity_reason_string.begin(),
-                found ) );
+                               do_activity_reason_string.begin(),
+                               found ) );
     }
     data.read( "fetched_item_destination", actor.fetched_item_destination );
     data.read( "fetch_for_activity_position", actor.fetch_for_activity_position );

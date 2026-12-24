@@ -49,7 +49,7 @@ void install_inventory_and_achievement_extras( sol::table &services,
     const auto &require_write = ctx.require_write;
     sol::table inventory = services["inventory"];
     inventory.set_function( "wielded", [require_read, runtime_generation,
-                                        world_generation]( sol::this_state state,
+                                                      world_generation]( sol::this_state state,
     const cata::lua_platform::game_handle & handle ) {
         require_read();
         sol::state_view lua_state( state );
@@ -78,7 +78,7 @@ void install_inventory_and_achievement_extras( sol::table &services,
                            world_generation() ) ) );
     } );
     inventory.set_function( "is_wearing", [require_read, runtime_generation,
-                                           world_generation]( sol::this_state state,
+                                                         world_generation]( sol::this_state state,
                                                    const cata::lua_platform::game_handle & handle,
     const cata::lua_platform::script_game_id & id ) {
         require_read();
@@ -216,9 +216,9 @@ void install_recipe_forget_category( sol::table &recipes, const service_install_
     const auto &world_generation = ctx.world_generation;
     const auto &require_write = ctx.require_write;
     recipes.set_function( "forget_category", [require_write, runtime_generation,
-            world_generation]( sol::this_state state,
-                               const cata::lua_platform::game_handle & handle,
-                               const cata::lua_platform::script_game_id & category,
+                                         world_generation]( sol::this_state state,
+                                  const cata::lua_platform::game_handle & handle,
+                                  const cata::lua_platform::script_game_id & category,
     const sol::optional<std::string> &subcategory ) {
         require_write();
         if( category.kind() != "crafting_category" || !category.is_valid() ) {
@@ -321,7 +321,7 @@ void install_services_sound_extras( sol::table &services,
                                            0.01, static_cast<double>( ccb::domains::character::hearing_ability( player ) ) );
                 const int denominator = std::max(
                                             1, static_cast<int>( std::ceil(
-                                                    2.0 * depth / hearing ) ) );
+                                                        2.0 * depth / hearing ) ) );
                 std::uniform_int_distribution<int> gate( 1, denominator );
                 if( gate( owner->random_engine ) != 1 ) {
                     return false;

@@ -143,7 +143,7 @@ const repair_item_actor *repair_method( const item &tool, const std::string &met
 } // namespace
 
 bool repair_activity_detail::supplies( const vehicle &target, const vehicle_part &part,
-        const repair_tool_source &source )
+                                       const repair_tool_source &source )
 {
     if( part.removed || !part.is_available() || part.get_base().uid().get_value() != source.part ) {
         return false;
@@ -165,7 +165,8 @@ namespace
 bool hardware_present( const vehicle &target, const repair_tool_source &source )
 {
     for( const vpart_reference &part : target.get_all_parts() ) {
-        if( part.pos_abs() == source.position && repair_activity_detail::supplies( target, part.part(), source ) ) {
+        if( part.pos_abs() == source.position &&
+            repair_activity_detail::supplies( target, part.part(), source ) ) {
             return true;
         }
     }
@@ -199,7 +200,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
         }
         result.proxy = std::make_unique<item>( type, calendar::now( who.world() ) );
         result.tool = result.proxy.get();
-        if( ccb::domains::items::uses_firing_requirements( *(result.tool) ) ) {
+        if( ccb::domains::items::uses_firing_requirements( *( result.tool ) ) ) {
             result.tool->set_flag( flag_PSEUDO );
             result.bindings = vehicle::prepare_multimag_pockets( *target, here, *result.tool );
             if( target->is_locked && std::any_of( result.bindings.begin(), result.bindings.end(),
@@ -209,12 +210,14 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
                 return std::nullopt;
             }
         } else {
-            result.fuel = ccb::domains::vehicles::interaction::tool_ammo_available( *(target),  here, type ).first;
+            result.fuel = ccb::domains::vehicles::interaction::tool_ammo_available( *( target ),  here,
+                          type ).first;
             if( target->is_locked && !result.fuel.is_null() && result.fuel->ammo &&
                 result.fuel->ammo->type == ammotype( "battery" ) ) {
                 return std::nullopt;
             }
-            result.initial_ammo = ccb::domains::vehicles::interaction::prepare_tool( *(target),  here, *result.tool );
+            result.initial_ammo = ccb::domains::vehicles::interaction::prepare_tool( *( target ),  here,
+                                  *result.tool );
         }
     } else {
         result.portable = resolve_item_source( who, here, source.portable );
@@ -223,7 +226,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
             result.portable->typeId().str() != source.tool ) {
             return std::nullopt;
         }
-        result.tool = ccb::domains::items::get_usable_item( *(result.portable),  source.method );
+        result.tool = ccb::domains::items::get_usable_item( *( result.portable ),  source.method );
     }
     result.action = result.tool ? repair_method( *result.tool, source.method ) : nullptr;
     if( !result.action || !result.action->can_use_tool( who, *result.tool, false ) ) {
@@ -431,7 +434,8 @@ bool repair_activity_actor::apply_choice( Character &who, const repair_activity_
         preferred_target.reset();
     } else if( preferred_target && preferred_target->source.kind == "vehicle_part" ) {
         auto authorized = *preferred_target;
-        if( !item_repair::authorize_vehicle_work( who, repair_activity_detail::target_map( who ), authorized ) ) {
+        if( !item_repair::authorize_vehicle_work( who, repair_activity_detail::target_map( who ),
+                authorized ) ) {
             return false;
         }
         tool = prepare_tool( who, source );
@@ -449,8 +453,8 @@ bool repair_activity_actor::apply_choice( Character &who, const repair_activity_
 namespace
 {
 void consume_repair_tool_resources( Character &who, prepared_tool &tool,
-                                  const repair_tool_source &saved_source,
-                                  const character_action_guard &lifetime )
+                                    const repair_tool_source &saved_source,
+                                    const character_action_guard &lifetime )
 {
     if( !tool.proxy && !tool.portable ) {
         return;
@@ -585,7 +589,7 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
             return std::nullopt;
         }
         const repair_repeat repeat = query_repair_repeat( who, *tool->tool, *target, *tool->action,
-            previous );
+                                     previous );
         if( repeat == repair_repeat::CANCEL ) {
             return std::nullopt;
         }
@@ -594,8 +598,8 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
             change_target = true;
             continue;
         }
-        const int count = std::max<int>( 1, std::ceil( ccb::domains::items::base_volume( *(target) ) *
-            tool->action->cost_scaling / 250_ml ) );
+        const int count = std::max<int>( 1, std::ceil( ccb::domains::items::base_volume( *( target ) ) *
+                                         tool->action->cost_scaling / 250_ml ) );
         std::vector<item_comp> alternatives;
         for( const itype_id &type : tool->action->get_valid_repair_materials( *target ) ) {
             alternatives.emplace_back( type, count );
@@ -604,9 +608,11 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
         nearby.form_from_map( who.pos_bub(), pickup_range, &who );
         const bool filthy = target->is_filthy();
         const auto filter = [filthy]( const item & candidate ) {
-            return filthy ? ccb::domains::items::allow_crafting_component( candidate ) : is_crafting_component( candidate );
+            return filthy ? ccb::domains::items::allow_crafting_component( candidate ) : is_crafting_component(
+                       candidate );
         };
-        const auto material = ccb::domains::character::select_item_component( who,  alternatives, 1, nearby, true, filter );
+        const auto material = ccb::domains::character::select_item_component( who,  alternatives, 1, nearby,
+                              true, filter );
         if( material.use_from == usage_from::cancel ) {
             return std::nullopt;
         }

@@ -508,7 +508,7 @@ class LegacyVehicleMapPromptPort final : public sp::IVehicleMapPromptPort
         void run_smart_controller_ui(
             bool &enabled, int &battery_lo, int &battery_hi ) override {
             smart_controller_ui( smart_controller_settings( enabled, battery_lo, battery_hi ) )
-                .control();
+            .control();
         }
         sp::VehMenuPromptResult choose_veh_menu_index(
             const sp::VehMenuPromptSpec &spec ) override {
@@ -553,10 +553,10 @@ class LegacyVehicleMapPromptPort final : public sp::IVehicleMapPromptPort
             return from_opt_coord(
                        ::choose_adjacent_highlight(
                            here, message, failure_message,
-                           [&allowed_bub]( const tripoint_bub_ms &p ) {
-                               return allowed_bub && allowed_bub( to_wc( p ) );
-                           },
-                           allow_vertical, allow_autoselect ) );
+            [&allowed_bub]( const tripoint_bub_ms & p ) {
+                return allowed_bub && allowed_bub( to_wc( p ) );
+            },
+            allow_vertical, allow_autoselect ) );
         }
         std::optional<world_coord> choose_adjacent_highlight_from_pred(
             map &here,
@@ -569,10 +569,10 @@ class LegacyVehicleMapPromptPort final : public sp::IVehicleMapPromptPort
             return from_opt_coord(
                        ::choose_adjacent_highlight(
                            here, to_bub( origin_bub ), message, failure_message,
-                           [&allowed_bub]( const tripoint_bub_ms &p ) {
-                               return allowed_bub && allowed_bub( to_wc( p ) );
-                           },
-                           allow_vertical, allow_autoselect ) );
+            [&allowed_bub]( const tripoint_bub_ms & p ) {
+                return allowed_bub && allowed_bub( to_wc( p ) );
+            },
+            allow_vertical, allow_autoselect ) );
         }
         action_id handle_action_menu_ui( map &here ) override {
             return ::handle_action_menu( here );

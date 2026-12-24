@@ -143,9 +143,9 @@ std::optional<int> handle_radiocar_payload( ccb::sim::WorldRuntime *world, Chara
         }
         if( !candidates.empty() ) {
             const ccb::protocol::ChoiceAnswer *const bomb_ans = ccb::sim::ChoiceSession::query_active(
-                world,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "iuse::radiocar_arm", _( "Arm what?" ), std::move( bomb_opts ) ) );
+                        world,
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "iuse::radiocar_arm", _( "Arm what?" ), std::move( bomb_opts ) ) );
             if( bomb_ans && !bomb_ans->cancelled && bomb_ans->selected_index &&
                 *bomb_ans->selected_index >= 0 &&
                 static_cast<std::size_t>( *bomb_ans->selected_index ) < candidates.size() ) {
@@ -230,7 +230,7 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
         return std::nullopt;
     }
     ccb::sim::WorldRuntime *const world = p->world();
-    item *bomb_it = ccb::domains::items::get_item_with( *(it),  []( const item & c ) {
+    item *bomb_it = ccb::domains::items::get_item_with( *( it ),  []( const item & c ) {
         return c.has_flag( flag_RADIOCARITEM );
     } );
     const std::string title = _( "Using RC car:" );
@@ -240,8 +240,8 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
         { bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true },
     };
     const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::select_one( "iuse::radiocar", title, std::move( options ) ) );
+                world,
+                ccb::protocol::ChoiceSpec::select_one( "iuse::radiocar", title, std::move( options ) ) );
     const int choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
                        ? *rc_ans->selected_index : -1;
     if( choice < 0 ) {
@@ -249,7 +249,7 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
     }
 
     if( choice == 0 ) { //Turn car ON
-        if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
             p->add_msg_if_player( _( "The RC car's batteries seem to be dead." ) );
             return std::nullopt;
         }
@@ -284,9 +284,9 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
         for( item &it : here.i_at( point ) ) {
             if( ( it.has_flag( flag_RADIO_ACTIVATION ) && it.has_flag( signal ) ) ||
                 ( !ccb::domains::items::empty_container( it ) &&
-                  ccb::domains::items::get_item_with( it, [&signal]( const item & inside ) {
-                  return inside.has_flag( signal );
-                  } ) ) ) {
+            ccb::domains::items::get_item_with( it, [&signal]( const item & inside ) {
+            return inside.has_flag( signal );
+            } ) ) ) {
                 receivers.emplace_back( map_cursor( here, point ), &it );
             }
         }
@@ -342,7 +342,7 @@ int iuse::query_radiocontrol( const Character *who, const item &controller )
     };
     ccb::sim::WorldRuntime *const world = who != nullptr ? who->world() : nullptr;
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( world,
-        ccb::protocol::ChoiceSpec::select_one( "iuse::radiocontrol", title, std::move( options ) ) );
+            ccb::protocol::ChoiceSpec::select_one( "iuse::radiocontrol", title, std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index ) {
         return -1;
     }
@@ -436,7 +436,7 @@ std::optional<int> iuse::remoteveh_tick( Character *p, item *it, const tripoint_
 
     vehicle *remote = p ? get_remote_vehicle( *p, here ) : nullptr;
     bool stop = false;
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         if( p != nullptr ) {
             p->add_msg_if_player( m_bad, _( "The remote control's battery goes dead." ) );
         }

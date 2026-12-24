@@ -239,14 +239,14 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
         return std::nullopt;
     }
     const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::target_coord(
-            "iuse_actor::place_trap_pos", string_format( _( "Place %s where?" ), it.tname() ) ) );
+                world,
+                ccb::protocol::ChoiceSpec::target_coord(
+                    "iuse_actor::place_trap_pos", string_format( _( "Place %s where?" ), it.tname() ) ) );
     if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
         return std::nullopt;
     }
     tripoint_bub_ms pos = here->get_bub( tripoint_abs_ms(
-        pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
+            pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
 
     if( !is_allowed( *p, pos, it.tname() ) ) {
         return std::nullopt;
@@ -276,8 +276,8 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     if( could_bury && has_shovel && is_diggable ) {
         const std::string bury_msg = bury_question.translated();
         const ccb::protocol::ChoiceAnswer *const bury_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm( "iuse_actor::place_trap_bury", bury_msg ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::confirm( "iuse_actor::place_trap_bury", bury_msg ) );
         if( !bury_ans ) {
             return std::nullopt;
         }
@@ -294,8 +294,8 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
 
     //Total time to set the trap will be determined by player's skills and proficiencies
     int move_cost_final = std::round( ( data.moves * std::min( 1,
-        ( data.practice ^ 2 ) ) ) / ( p->get_skill_level( skill_traps ) <= 1 ? 1 : p->get_skill_level(
-                                          skill_traps ) ) );
+                                        ( data.practice ^ 2 ) ) ) / ( p->get_skill_level( skill_traps ) <= 1 ? 1 : p->get_skill_level(
+                                                skill_traps ) ) );
     if( !p->has_proficiency( proficiency_prof_trapsetting ) ) {
         move_cost_final = move_cost_final * 2;
     }
@@ -353,16 +353,16 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     }
 
     int diam = 2 * radius + 1;
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     ccb::protocol::ChoiceSpec dir_spec = ccb::protocol::ChoiceSpec::target_coord(
-        "iuse_actor::deploy_tent_dir",
-        string_format( _( "Put up the %s where (%dx%d clear area)?" ), it.tname(), diam, diam ) );
+            "iuse_actor::deploy_tent_dir",
+            string_format( _( "Put up the %s where (%dx%d clear area)?" ), it.tname(), diam, diam ) );
     dir_spec.prompt_key = "relative_dir";
     const ccb::protocol::ChoiceAnswer *const dir_ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        std::move( dir_spec ) );
+                world,
+                std::move( dir_spec ) );
     if( !dir_ans || dir_ans->cancelled || !dir_ans->target_coord ) {
         return std::nullopt;
     }
@@ -373,7 +373,7 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     // spaces away from the player.
     // First check there's enough room.
     const tripoint_bub_ms center = p->pos_bub( *here ) + point_rel_ms( ( radius + 1 ) * direction.x(),
-        ( radius + 1 ) * direction.y() );
+                                   ( radius + 1 ) * direction.y() );
     creature_tracker &creatures = *world->creatures();
     for( const tripoint_bub_ms &dest : here->points_in_radius( center, radius ) ) {
         if( const optional_vpart_position vp = here->veh_at( dest ) ) {

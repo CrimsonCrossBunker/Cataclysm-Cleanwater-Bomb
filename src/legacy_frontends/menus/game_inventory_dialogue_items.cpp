@@ -322,10 +322,10 @@ void show_auto_pickup_rule_matches_ui(
         iContentWidth = FULL_SCREEN_WIDTH - 30;
 
         w_test_rule_border = catacurses::newwin( iContentHeight + 2, iContentWidth,
-            iOffset );
+                             iOffset );
         w_test_rule_content = catacurses::newwin( iContentHeight,
-            iContentWidth - 2,
-            iOffset + point::south_east );
+                              iContentWidth - 2,
+                              iOffset + point::south_east );
 
         ui.position_from_window( w_test_rule_border );
     };
@@ -334,8 +334,8 @@ void show_auto_pickup_rule_matches_ui(
 
     int nmatch = matching_items.size();
     const std::string buf = string_format( n_gettext( "%1$d item matches: %2$s",
-        "%1$d items match: %2$s",
-        nmatch ), nmatch, rule_str );
+                                           "%1$d items match: %2$s",
+                                           nmatch ), nmatch, rule_str );
 
     int iLine = 0;
 

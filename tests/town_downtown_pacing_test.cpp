@@ -242,8 +242,12 @@ TEST_CASE( "town_downtown_overmap_seen_matches_naive_and_caches", "[town][pacing
         }
     }
 
-    for( const bool use_trig : { false, true } ) {
-        for( const int zlev : { 0, 1 } ) {
+    for( const bool use_trig : {
+             false, true
+         } ) {
+        for( const int zlev : {
+                 0, 1
+             } ) {
             trigdist = use_trig;
             const tripoint_abs_omt ompos( base_omt.xy(), zlev );
             g->sim_world().u.setpos( get_map(), tripoint_bub_ms( 60, 60, zlev ) );
@@ -426,7 +430,9 @@ TEST_CASE( "town_downtown_spread_gas_respects_deferred_z", "[town][pacing][lazyz
     const tripoint_abs_omt tower_omt( 260, 260, 0 );
     const point_abs_omt east_xy = tower_omt.xy() + point::east;
     prefill_tower_ring( tower_omt, east_xy );
-    for( const point_abs_omt &xy : { tower_omt.xy(), east_xy } ) {
+    for( const point_abs_omt &xy : {
+             tower_omt.xy(), east_xy
+         } ) {
         for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
             overmap_buffer.ter_set( { xy, z }, oter_id( z < 0 ? "solid_earth" : "open_air" ) );
         }
@@ -446,7 +452,8 @@ TEST_CASE( "town_downtown_spread_gas_respects_deferred_z", "[town][pacing][lazyz
     auto box_gas_tile = [&]( const tripoint_bub_ms & p ) -> field_entry * {
         here.ter_set( p + tripoint_rel_ms::below, ter_id( "t_floor" ) );
         here.ter_set( p, ter_id( "t_floor" ) );
-        for( int dx = -1; dx <= 1; ++dx ) {
+        for( int dx = -1; dx <= 1; ++dx )
+        {
             for( int dy = -1; dy <= 1; ++dy ) {
                 if( dx != 0 || dy != 0 ) {
                     here.ter_set( p + point( dx, dy ), ter_id( "t_wall" ) );
@@ -466,8 +473,10 @@ TEST_CASE( "town_downtown_spread_gas_respects_deferred_z", "[town][pacing][lazyz
     REQUIRE( east_fe != nullptr );
 
     const oter_id tower_ter( "apartments_con_tower_111_south" );
-    scent_block west_sblk( tripoint_bub_sm( west_gas.x() / SEEX, west_gas.y() / SEEY, 1 ), get_scent() );
-    scent_block east_sblk( tripoint_bub_sm( east_gas.x() / SEEX, east_gas.y() / SEEY, 1 ), get_scent() );
+    scent_block west_sblk( tripoint_bub_sm( west_gas.x() / SEEX, west_gas.y() / SEEY, 1 ),
+                           get_scent() );
+    scent_block east_sblk( tripoint_bub_sm( east_gas.x() / SEEX, east_gas.y() / SEEY, 1 ),
+                           get_scent() );
 
     // Player far away (> 12 tiles) + no TFLAG_GOES_UP: z=2 must remain deferred.
     get_player_character().setpos( here, west_gas + point( 0, 20 ) );
@@ -510,7 +519,9 @@ TEST_CASE( "town_downtown_frontier_pregen_leading_edge", "[town][pacing][frontie
     }
     get_map().load( origin, true, false );
 
-    for( const point &dir : { point( 1, 0 ), point( -1, 0 ), point( 0, 1 ), point( 0, -1 ) } ) {
+    for( const point &dir : {
+             point( 1, 0 ), point( -1, 0 ), point( 0, 1 ), point( 0, -1 )
+         } ) {
         int generated = 0;
         for( int step = 0; step < 32; ++step ) {
             const int n = ccb::domains::maps::pregenerate_frontier_omts(
@@ -526,7 +537,8 @@ TEST_CASE( "town_downtown_frontier_pregen_leading_edge", "[town][pacing][frontie
     }
 }
 
-TEST_CASE( "town_downtown_sim_thread_bridge_repeat_coalescing", "[town][pacing][sim_thread_bridge]" )
+TEST_CASE( "town_downtown_sim_thread_bridge_repeat_coalescing",
+           "[town][pacing][sim_thread_bridge]" )
 {
     ccb::session::SimThreadBridge bridge;
     bridge.set_top_level_input_state( true, false );

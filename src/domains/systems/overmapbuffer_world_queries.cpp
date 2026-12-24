@@ -108,7 +108,7 @@ std::vector<shared_ptr_fast<npc>> overmapbuffer::get_companion_mission_npcs( int
 }
 
 std::vector<shared_ptr_fast<npc>> overmapbuffer::get_npcs_near( const tripoint_abs_sm &p,
-        int radius )
+                               int radius )
 {
     std::vector<shared_ptr_fast<npc>> result;
     for( overmap *&it : get_overmaps_near( p.xy(), radius ) ) {
@@ -123,7 +123,7 @@ std::vector<shared_ptr_fast<npc>> overmapbuffer::get_npcs_near( const tripoint_a
 }
 
 std::vector<shared_ptr_fast<npc>> overmapbuffer::get_npcs_near_omt( const tripoint_abs_omt &p,
-        int radius )
+                               int radius )
 {
     std::vector<shared_ptr_fast<npc>> result;
     for( overmap *&it : get_overmaps_near( project_to<coords::sm>( p.xy() ), radius ) ) {
@@ -455,7 +455,8 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
     const mod_manager *const mman =
         ( world() != nullptr && world()->worlds() != nullptr ) ?
         &world()->worlds()->get_mod_manager() : nullptr;
-    const std::string origin = draw_origin ? get_origin( oter->get_type_id()->src, mman ) : std::string();
+    const std::string origin = draw_origin ? get_origin( oter->get_type_id()->src,
+                               mman ) : std::string();
 
     if( where.z() != 0 ) {
         return !origin.empty() ? ter_name + "\n" + origin : ter_name;

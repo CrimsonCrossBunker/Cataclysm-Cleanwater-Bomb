@@ -253,8 +253,9 @@ struct reachability_predicate {
                    bitmap[here.layer_for_z( loc.z() )][loc.x()][loc.y()];
         }
         if( prepared && geometry->matches_at( loc, direction ) ) {
-            return direction == 1 ? prepared->up[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()] :
-                   prepared->down[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()];
+            const int layer = here.layer_for_z( loc.z() );
+            return direction == 1 ? prepared->up[layer][loc.x()][loc.y()] :
+                   prepared->down[layer][loc.x()][loc.y()];
         }
         const auto check_passable_down = [loc, this]( const maptile & mt, const ter_t & ter ) {
             return ( ( ter.movecost != 0 && mt.get_furn_t().movecost >= 0 ) ||

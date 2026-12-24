@@ -94,7 +94,8 @@ void draw_proficiency_row( Character &ch, const proficiency &pr )
         ImGui::TextDisabled( "%s", "learned" );
     } else {
         const int max_turns = to_turns<int>( pr.time_to_learn() );
-        const int cur_turns = to_turns<int>( ccb::domains::character::get_proficiency_practiced_time( ch,  pid ) );
+        const int cur_turns = to_turns<int>( ccb::domains::character::get_proficiency_practiced_time( ch,
+                                             pid ) );
         int pct = max_turns > 0 ? cur_turns * 100 / max_turns : 0;
         ImGui::SetNextItemWidth( -1.0f );
         if( ImGui::SliderInt( ( "##p_" + pid.str() ).c_str(), &pct, 0, 100, "%d%%" ) ) {

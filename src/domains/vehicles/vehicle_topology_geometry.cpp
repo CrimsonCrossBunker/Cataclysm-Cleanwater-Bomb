@@ -69,56 +69,81 @@ using namespace ccb::internal::vehicle_split;
 
 static const std::string flag_FLAT_TIRE( "FLAT_TIRE" );
 
-point_rel_ms ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,  const point_rel_ms &p )
+point_rel_ms ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,
+        const point_rel_ms &p )
 {
     tripoint_rel_ms q;
-    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.pivot_rotation[0], point_rel_ms( veh_self.pivot_anchor[0] ), p, q );
+    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.pivot_rotation[0],
+            point_rel_ms( veh_self.pivot_anchor[0] ), p, q );
     return q.xy();
 }
 
-void ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,  const units::angle &dir, const point_rel_ms &pivot,
-                               const point_rel_ms &p,
-                               tripoint_rel_ms &q )
+void ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,
+        const units::angle &dir, const point_rel_ms &pivot,
+        const point_rel_ms &p,
+        tripoint_rel_ms &q )
 {
-    const point_rel_ms rotated = ccb::domains::vehicles::subtile::rotate_mount_to_tile( veh_self.grid_scale, dir, pivot, p );
+    if( !veh_self.is_subtile() ) {
+        ccb::domains::vehicles::topology::coord_translate( veh_self, tileray( dir ), pivot, p, q );
+        return;
+    }
+    const point_rel_ms rotated = ccb::domains::vehicles::subtile::rotate_mount_to_tile(
+                                     veh_self.grid_scale, dir, pivot, p );
     q.x() = rotated.x();
     q.y() = rotated.y();
 }
 
-void ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,  tileray tdir, const point_rel_ms &pivot, const point_rel_ms &p,
-                               tripoint_rel_ms &q )
+void ccb::domains::vehicles::topology::coord_translate( const vehicle &veh_self,  tileray tdir,
+        const point_rel_ms &pivot, const point_rel_ms &p,
+        tripoint_rel_ms &q )
 {
+    if( !veh_self.is_subtile() ) {
+        tdir.clear_advance();
+        tdir.advance( p.x() - pivot.x() );
+        q.x() = tdir.dx() + tdir.ortho_dx( p.y() - pivot.y() );
+        q.y() = tdir.dy() + tdir.ortho_dy( p.y() - pivot.y() );
+        return;
+    }
     ccb::domains::vehicles::topology::coord_translate( veh_self, tdir.dir(), pivot, p, q );
 }
 
-tripoint_bub_ms ccb::domains::vehicles::topology::mount_to_tripoint( const vehicle &veh_self,  map *here, const point_rel_ms &mount )
+tripoint_bub_ms ccb::domains::vehicles::topology::mount_to_tripoint( const vehicle &veh_self,
+        map *here, const point_rel_ms &mount )
 {
-    return ccb::domains::vehicles::topology::mount_to_tripoint( veh_self,  here, mount, point_rel_ms::zero );
+    return ccb::domains::vehicles::topology::mount_to_tripoint( veh_self,  here, mount,
+            point_rel_ms::zero );
 }
 
-tripoint_abs_ms ccb::domains::vehicles::topology::mount_to_tripoint_abs( const vehicle &veh_self,  const point_rel_ms &mount )
+tripoint_abs_ms ccb::domains::vehicles::topology::mount_to_tripoint_abs( const vehicle &veh_self,
+        const point_rel_ms &mount )
 {
-    return ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh_self,  mount, point_rel_ms::zero );
+    return ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh_self,  mount,
+            point_rel_ms::zero );
 }
 
-tripoint_bub_ms ccb::domains::vehicles::topology::mount_to_tripoint( const vehicle &veh_self,  map *here, const point_rel_ms &mount,
+tripoint_bub_ms ccb::domains::vehicles::topology::mount_to_tripoint( const vehicle &veh_self,
+        map *here, const point_rel_ms &mount,
         const point_rel_ms &offset )
 {
     tripoint_rel_ms mnt_translated;
-    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.pivot_rotation[0], veh_self.pivot_anchor[0], mount + offset, mnt_translated );
+    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.pivot_rotation[0],
+            veh_self.pivot_anchor[0], mount + offset, mnt_translated );
     return veh_self.pos_bub( *here ) + mnt_translated;
 }
 
-tripoint_abs_ms ccb::domains::vehicles::topology::mount_to_tripoint_abs( const vehicle &veh_self,  const point_rel_ms &mount,
+tripoint_abs_ms ccb::domains::vehicles::topology::mount_to_tripoint_abs( const vehicle &veh_self,
+        const point_rel_ms &mount,
         const point_rel_ms &offset )
 {
     tripoint_rel_ms mnt_translated;
-    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.pivot_rotation[0], veh_self.pivot_anchor[0], mount + offset, mnt_translated );
+    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.pivot_rotation[0],
+            veh_self.pivot_anchor[0], mount + offset, mnt_translated );
     return veh_self.pos_abs() + mnt_translated;
 }
 
-void ccb::domains::vehicles::topology::precalc_mounts( vehicle &veh_self,  int idir, const units::angle &dir,
-                              const point_rel_ms &pivot )
+void ccb::domains::vehicles::topology::precalc_mounts( vehicle &veh_self,  int idir,
+        const units::angle &dir,
+        const point_rel_ms &pivot )
 {
     if( idir < 0 || idir > 1 ) {
         idir = 0;
@@ -128,16 +153,31 @@ void ccb::domains::vehicles::topology::precalc_mounts( vehicle &veh_self,  int i
         rl_vec2d world_offset;
     };
     std::unordered_map<tripoint_rel_ms, cached_precalc_entry> mount_to_precalc;
+    const bool is_subtile = veh_self.is_subtile();
+    tileray tdir( dir );
     for( vehicle_part &p : veh_self.parts ) {
         if( p.removed ) {
             continue;
         }
         const auto q = mount_to_precalc.find( p.mount_pos3() );
         if( q == mount_to_precalc.end() ) {
-            const point_rel_ms rotated = ccb::domains::vehicles::subtile::rotate_mount_to_tile( veh_self.grid_scale, dir, pivot, p.mount );
-            p.precalc[idir].x() = rotated.x();
-            p.precalc[idir].y() = rotated.y();
-            p.world_offset[idir] = ccb::domains::vehicles::subtile::coord_translate_exact( veh_self, dir, pivot, p.mount );
+            if( !is_subtile ) {
+                tdir.clear_advance();
+                tdir.advance( p.mount.x() - pivot.x() );
+                const int precalc_x = tdir.dx() + tdir.ortho_dx( p.mount.y() - pivot.y() );
+                const int precalc_y = tdir.dy() + tdir.ortho_dy( p.mount.y() - pivot.y() );
+                p.precalc[idir].x() = precalc_x;
+                p.precalc[idir].y() = precalc_y;
+                p.world_offset[idir] = rl_vec2d( static_cast<float>( precalc_x ),
+                                                 static_cast<float>( precalc_y ) );
+            } else {
+                const point_rel_ms rotated = ccb::domains::vehicles::subtile::rotate_mount_to_tile(
+                                                 veh_self.grid_scale, dir, pivot, p.mount );
+                p.precalc[idir].x() = rotated.x();
+                p.precalc[idir].y() = rotated.y();
+                p.world_offset[idir] = ccb::domains::vehicles::subtile::coord_translate_exact(
+                                           veh_self, dir, pivot, p.mount );
+            }
             mount_to_precalc.emplace( p.mount_pos3(),
                                       cached_precalc_entry{ p.precalc[idir], p.world_offset[idir] } );
         } else {
@@ -213,11 +253,13 @@ point_rel_ms ccb::domains::vehicles::kinematics::pivot_displacement( const vehic
 
     // rotate the old pivot point around the new pivot point with the old rotation angle
     tripoint_rel_ms dp;
-    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.pivot_rotation[0], veh_self.pivot_anchor[1], veh_self.pivot_anchor[0], dp );
+    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.pivot_rotation[0],
+            veh_self.pivot_anchor[1], veh_self.pivot_anchor[0], dp );
     return dp.xy();
 }
 
-vpart_edge_info ccb::domains::vehicles::topology::get_edge_info( const vehicle &veh_self,  const tripoint_rel_ms &mount )
+vpart_edge_info ccb::domains::vehicles::topology::get_edge_info( const vehicle &veh_self,
+        const tripoint_rel_ms &mount )
 {
     const auto neighbor = [&]( const point & offset ) {
         const auto found = veh_self.parts_at_relative( mount + offset, true );
@@ -232,7 +274,8 @@ vpart_edge_info ccb::domains::vehicles::topology::get_edge_info( const vehicle &
                             right >= 0 && veh_self.parts[right].info().has_flag( "PROTRUSION" ) );
 }
 
-const point_rel_ms &ccb::domains::vehicles::kinematics::pivot_point( const vehicle &veh_self,  map &here )
+const point_rel_ms &ccb::domains::vehicles::kinematics::pivot_point( const vehicle &veh_self,
+        map &here )
 {
     if( veh_self.pivot_dirty ) {
         ccb::domains::vehicles::kinematics::refresh_pivot( veh_self,  here );
@@ -246,7 +289,8 @@ void ccb::domains::vehicles::kinematics::refresh_pivot( const vehicle &veh_self,
     // Const method, but messes with mutable fields
     veh_self.pivot_dirty = false;
 
-    if( veh_self.wheelcache.empty() || !ccb::domains::vehicles::kinematics::valid_wheel_config( veh_self,  here ) ) {
+    if( veh_self.wheelcache.empty() ||
+        !ccb::domains::vehicles::kinematics::valid_wheel_config( veh_self,  here ) ) {
         // No usable wheels, use CoM (dragging)
         veh_self.pivot_cache = ccb::domains::vehicles::kinematics::local_center_of_mass( veh_self,  here );
         return;
@@ -341,21 +385,23 @@ void ccb::domains::vehicles::kinematics::refresh_pivot( const vehicle &veh_self,
     }
 }
 
-bool ccb::domains::vehicles::topology::is_external_part( const vehicle &veh_self,  map *here, const tripoint_bub_ms &part_pt )
+bool ccb::domains::vehicles::topology::is_external_part( const vehicle &veh_self,  map *here,
+        const tripoint_bub_ms &part_pt )
 {
     for( const tripoint_bub_ms &elem : here->points_in_radius( part_pt, 1 ) ) {
         const optional_vpart_position vp = here->veh_at( elem );
         if( !vp ) {
             return true;
         }
-        if( &vp->vehicle() != (&veh_self) ) {
+        if( &vp->vehicle() != ( &veh_self ) ) {
             return true;
         }
     }
     return false;
 }
 
-bool ccb::domains::vehicles::topology::is_external_part( const vehicle &veh_self,  const point_rel_ms &mount )
+bool ccb::domains::vehicles::topology::is_external_part( const vehicle &veh_self,
+        const point_rel_ms &mount )
 {
     for( int x = -1; x <= 1; x++ ) {
         for( int y = -1; y <= 1; y++ ) {
@@ -450,7 +496,8 @@ void vehicle::refresh_insides()
  * (0, 0) part is always present.
  * @param delta How much to shift along each axis
  */
-void ccb::domains::vehicles::topology::shift_parts( vehicle &veh_self,  map &here, const point_rel_ms &delta )
+void ccb::domains::vehicles::topology::shift_parts( vehicle &veh_self,  map &here,
+        const point_rel_ms &delta )
 {
     // Don't invalidate the active item cache's location!
     veh_self.active_items.subtract_locations( delta );
@@ -530,7 +577,8 @@ const std::set < tripoint_abs_ms > &vehicle::get_points( const bool force_refres
     return occupied_points;
 }
 
-void ccb::domains::vehicles::topology::part_project_points( vehicle &veh_self,  const tripoint_rel_ms &dp )
+void ccb::domains::vehicles::topology::part_project_points( vehicle &veh_self,
+        const tripoint_rel_ms &dp )
 {
     for( int p = 0; p < veh_self.part_count(); p++ ) {
         vehicle_part &vp = veh_self.parts.at( p );
@@ -548,7 +596,8 @@ void ccb::domains::vehicles::topology::part_project_points( vehicle &veh_self,  
     }
 }
 
-std::set < tripoint_abs_ms > ccb::domains::vehicles::topology::get_projected_part_points( const vehicle &veh_self )
+std::set < tripoint_abs_ms > ccb::domains::vehicles::topology::get_projected_part_points(
+    const vehicle &veh_self )
 {
     std::set < tripoint_abs_ms > projected_points;
 
@@ -559,7 +608,8 @@ std::set < tripoint_abs_ms > ccb::domains::vehicles::topology::get_projected_par
     return projected_points;
 }
 
-bounding_box ccb::domains::vehicles::topology::get_bounding_box( vehicle &veh_self,  bool use_precalc, bool no_fake )
+bounding_box ccb::domains::vehicles::topology::get_bounding_box( vehicle &veh_self,
+        bool use_precalc, bool no_fake )
 {
     int min_x = INT_MAX;
     int max_x = INT_MIN;
@@ -568,7 +618,8 @@ bounding_box ccb::domains::vehicles::topology::get_bounding_box( vehicle &veh_se
 
     veh_self.face.init( veh_self.turn_dir );
 
-    ccb::domains::vehicles::topology::precalc_mounts( veh_self,  0, veh_self.turn_dir, point_rel_ms::zero );
+    ccb::domains::vehicles::topology::precalc_mounts( veh_self,  0, veh_self.turn_dir,
+            point_rel_ms::zero );
 
     for( const tripoint_abs_ms &p : veh_self.get_points( true, no_fake ) ) {
         point_rel_ms pt;
@@ -601,7 +652,8 @@ bounding_box ccb::domains::vehicles::topology::get_bounding_box( vehicle &veh_se
     return b;
 }
 
-std::set < int > ccb::domains::vehicles::topology::advance_precalc_mounts( vehicle &veh_self,  const point_sm_ms &new_pos,
+std::set < int > ccb::domains::vehicles::topology::advance_precalc_mounts( vehicle &veh_self,
+        const point_sm_ms &new_pos,
         map *here, const tripoint_bub_ms &src,
         const tripoint_rel_ms &dp, int ramp_offset, const bool adjust_pos,
         std::set < int > parts_to_move )
@@ -636,7 +688,8 @@ std::set < int > ccb::domains::vehicles::topology::advance_precalc_mounts( vehic
     for( vehicle_part &prt : veh_self.parts ) {
         index += 1;
         if( prt.is_real_or_active_fake() ) {
-            ccb::domains::maps::clear_vehicle_point_from_cache( *(here),  (&veh_self), src + prt.precalc[0] );
+            ccb::domains::maps::clear_vehicle_point_from_cache( *( here ), ( &veh_self ),
+                    src + prt.precalc[0] );
         }
         // no parts means this is a normal horizontal or vertical move
         if( parts_to_move.empty() ) {

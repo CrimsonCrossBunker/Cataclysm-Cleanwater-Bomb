@@ -642,7 +642,8 @@ const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_i
     return group->defaultMonster;
 }
 
-bool mongroup::nemesis_targets( const character_id who, const ccb::sim::WorldRuntime *const world ) const
+bool mongroup::nemesis_targets( const character_id who,
+                                const ccb::sim::WorldRuntime *const world ) const
 {
     if( !who.is_valid() || behaviour != horde_behaviour::nemesis ) {
         return false;
@@ -655,7 +656,7 @@ bool mongroup::nemesis_targets( const character_id who, const ccb::sim::WorldRun
     }
     auto *missions = world->missions();
     const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,
-        true ) : nullptr;
+                          true ) : nullptr;
     return task && task->get_type().goal == MGOAL_KILL_NEMESIS &&
            task->get_assigned_player_id() == who;
 }
@@ -667,6 +668,6 @@ bool mongroup::nemesis_orphaned( const ccb::sim::WorldRuntime *const world ) con
     }
     auto *missions = world != nullptr ? world->missions() : nullptr;
     const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,
-        true ) : nullptr;
+                          true ) : nullptr;
     return !task || task->get_type().goal != MGOAL_KILL_NEMESIS || !task->is_assigned();
 }

@@ -156,7 +156,7 @@ TEST_CASE( "creature_tracker_find_monster_by_uid", "[monster][creature_tracker]"
     creature_tracker tracker;
     tracker.bind_world( &g->runtime() );
     const auto live_monster = make_shared_fast<monster>( get_map(), mon_test_zombie,
-        tripoint_bub_ms( 0, 0, 0 ) );
+                              tripoint_bub_ms( 0, 0, 0 ) );
     REQUIRE( tracker.add( live_monster ) );
     REQUIRE( live_monster->uid().is_valid() );
     const int64_t live_uid = live_monster->uid().get_value();
@@ -169,7 +169,7 @@ TEST_CASE( "creature_tracker_find_monster_by_uid", "[monster][creature_tracker]"
     CHECK( tracker.find_by_uid( live_uid ) == nullptr );
 
     const auto dead_monster = make_shared_fast<monster>( get_map(), mon_test_zombie,
-        tripoint_bub_ms( 1, 0, 0 ) );
+                              tripoint_bub_ms( 1, 0, 0 ) );
     REQUIRE( tracker.add( dead_monster ) );
     REQUIRE( dead_monster->uid().is_valid() );
     const int64_t dead_uid = dead_monster->uid().get_value();
@@ -227,9 +227,9 @@ struct track {
 std::ostream &operator<<( std::ostream &os, track const &value )
 {
     os << value.participant <<
-    " l:" << value.location <<
-    " d:" << value.distance <<
-    " m:" << value.moves;
+       " l:" << value.location <<
+       " d:" << value.distance <<
+       " m:" << value.moves;
     return os;
 }
 
@@ -288,8 +288,8 @@ static int can_catch_player( const std::string &monster_type, const tripoint &di
                 // Verify that only the player and one monster are present.
                 REQUIRE( g->num_creatures() == 2 );
             }
-            const int move_cost = ccb::domains::maps::combined_movecost( here, 
-                                      test_player.pos_bub(), test_player.pos_bub() + direction_of_flight, nullptr, 0 );
+            const int move_cost = ccb::domains::maps::combined_movecost( here,
+                                  test_player.pos_bub(), test_player.pos_bub() + direction_of_flight, nullptr, 0 );
             tracker.push_back( {'p', move_cost, rl_dist( test_monster.pos_bub(), test_player.pos_bub() ),
                                 test_player.pos_bub().raw()
                                } );
@@ -328,7 +328,7 @@ static void check_shamble_speed( const std::string &monster_type,
     // Scale the scaling factor based on the ratio of diagonal to cardinal steps.
     const float slope = get_normalized_angle( point::zero, destination.xy().raw() );
     const float diagonal_multiplier = 1.0 + ( get_option<bool>( "CIRCLEDIST" ) ?
-        ( slope * 0.41 ) : 0.0 );
+                                      ( slope * 0.41 ) : 0.0 );
     INFO( monster_type << " " << destination );
     // Wandering makes things nondeterministic, so look at the distribution rather than a target number.
     move_statistics move_stats;
@@ -374,7 +374,7 @@ static void test_moves_to_squares( const std::string &monster_type, const bool w
                 // Scale the scaling factor based on the ratio of diagonal to cardinal steps.
                 const float slope = get_normalized_angle( {50, 50}, {x, y} );
                 const float diagonal_multiplier = 1.0 + ( get_option<bool>( "CIRCLEDIST" ) ?
-                    ( slope * 0.41 ) : 0.0 );
+                                                  ( slope * 0.41 ) : 0.0 );
                 turns_at_angle[angle * 100].new_type();
                 turns_at_slope[slope].new_type();
                 for( int i = 0; i < 5; ++i ) {
@@ -414,7 +414,7 @@ static void test_moves_to_squares( const std::string &monster_type, const bool w
     if( write_data ) {
         std::ofstream data;
         data.open( std::filesystem::u8path( "slope_test_data_" + std::string( (
-                    trigdist ? "trig_" : "square_" ) ) +
+                                                trigdist ? "trig_" : "square_" ) ) +
                                             monster_type ) );
         for( const auto &stat_pair : turns_at_angle ) {
             data << stat_pair.first << " " << stat_pair.second.avg() << "\n";
@@ -783,17 +783,20 @@ TEST_CASE( "pet_equipment_slots_bridge_legacy_and_nested_equipment",
     CHECK( stirrups.type->pet_equipment->fear_multiplier == Approx( 1.0 ) );
 
     REQUIRE_FALSE( ccb::domains::creatures::pet_slot_available( horse,  stirrup_slot ) );
-    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  saddle_slot, item( itype_horse_tack ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  saddle_slot,
+             item( itype_horse_tack ) ) );
     CHECK( horse.tack_item );
     CHECK( horse.has_effect( effect_monster_saddled ) );
     CHECK( ccb::domains::creatures::pet_equipment_mount_threshold_delta( horse ) == -1 );
     CHECK( ccb::domains::creatures::pet_slot_available( horse,  stirrup_slot ) );
 
-    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  stirrup_slot, item( itype_horse_stirrups ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  stirrup_slot,
+             item( itype_horse_stirrups ) ) );
     CHECK( ccb::domains::creatures::pet_equipment_melee_hit_multiplier( horse ) == Approx( 1.1 ) );
     CHECK_FALSE( ccb::domains::creatures::remove_pet_equipment( horse,  saddle_slot ) );
 
-    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  saddlebag_slot, item( itype_saddlebag ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  saddlebag_slot,
+             item( itype_saddlebag ) ) );
     CHECK( ccb::domains::creatures::get_pet_storage( horse ) != nullptr );
     CHECK( horse.has_effect( effect_has_bag ) );
 
@@ -829,13 +832,15 @@ TEST_CASE( "horse_bridle_and_horseshoes_use_independent_equipment_slots",
     CHECK( horseshoes.type->pet_equipment->install_qualities == expected_qualities );
     CHECK( ccb::domains::creatures::pet_equipment_mount_threshold_delta( horse ) == 0 );
     CHECK( ccb::domains::creatures::pet_equipment_spook_multiplier( horse ) == Approx( 1.0 ) );
-    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( horse ) == Approx( 1.0 ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( horse ) == Approx(
+               1.0 ) );
     REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  bridle_slot, bridle ) );
     CHECK( ccb::domains::creatures::pet_equipment_mount_threshold_delta( horse ) == 0 );
     CHECK( ccb::domains::creatures::pet_equipment_spook_multiplier( horse ) == Approx( 0.75 ) );
     CHECK( ccb::domains::creatures::pet_equipment_fear_multiplier( horse ) == Approx( 0.75 ) );
     REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  horseshoes_slot, horseshoes ) );
-    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( horse ) == Approx( 0.9 ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( horse ) == Approx(
+               0.9 ) );
     CHECK( ccb::domains::creatures::get_pet_equipment( horse,  bridle_slot ) != nullptr );
     CHECK( ccb::domains::creatures::get_pet_equipment( horse,  horseshoes_slot ) != nullptr );
 
@@ -847,14 +852,16 @@ TEST_CASE( "horse_bridle_and_horseshoes_use_independent_equipment_slots",
     REQUIRE( ccb::domains::creatures::get_pet_equipment( loaded,  horseshoes_slot ) != nullptr );
     CHECK( ccb::domains::creatures::pet_equipment_fear_multiplier( loaded ) == Approx( 0.75 ) );
     CHECK( ccb::domains::creatures::pet_equipment_spook_multiplier( loaded ) == Approx( 0.75 ) );
-    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( loaded ) == Approx( 0.9 ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( loaded ) == Approx(
+               0.9 ) );
 
     REQUIRE( ccb::domains::creatures::remove_pet_equipment( horse,  bridle_slot ) );
     CHECK( ccb::domains::creatures::pet_equipment_mount_threshold_delta( horse ) == 0 );
     CHECK( ccb::domains::creatures::pet_equipment_fear_multiplier( horse ) == Approx( 1.0 ) );
     CHECK( ccb::domains::creatures::pet_equipment_spook_multiplier( horse ) == Approx( 1.0 ) );
     REQUIRE( ccb::domains::creatures::remove_pet_equipment( horse,  horseshoes_slot ) );
-    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( horse ) == Approx( 1.0 ) );
+    CHECK( ccb::domains::creatures::pet_equipment_mounted_move_cost_multiplier( horse ) == Approx(
+               1.0 ) );
 }
 
 TEST_CASE( "mounted_equipment_slots_only_accept_declared_equipment",
@@ -981,9 +988,12 @@ TEST_CASE( "unrestorable_pet_equipment_survives_loading", "[monster][pet_equipme
 TEST_CASE( "pet_cargo_uses_all_equipped_storage", "[monster][pet_equipment]" )
 {
     monster horse( mon_horse );
-    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_saddle, item( itype_horse_tack ) ) );
-    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_saddlebag, item( itype_saddlebag ) ) );
-    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_storage, item( itype_backpack ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_saddle,
+             item( itype_horse_tack ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_saddlebag,
+             item( itype_saddlebag ) ) );
+    REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_storage,
+             item( itype_backpack ) ) );
     REQUIRE( ccb::domains::creatures::get_pet_storages( horse ).size() == 2 );
 
     item *backpack = ccb::domains::creatures::get_pet_equipment( horse,  pet_slot_storage );
@@ -991,7 +1001,7 @@ TEST_CASE( "pet_cargo_uses_all_equipped_storage", "[monster][pet_equipment]" )
     const item cargo( itype_rock );
     REQUIRE( ccb::domains::creatures::find_pet_storage( horse,  cargo ) == backpack );
     int stored = 0;
-    while( ccb::domains::items::can_contain_directly( *(backpack),  cargo ).success() ) {
+    while( ccb::domains::items::can_contain_directly( *( backpack ),  cargo ).success() ) {
         REQUIRE( ++stored < 200 );
         REQUIRE( backpack->put_in( cargo, pocket_type::CONTAINER ).success() );
     }
@@ -1011,7 +1021,8 @@ TEST_CASE( "pet_cargo_uses_all_equipped_storage", "[monster][pet_equipment]" )
         }
     }
     CHECK( loaded_items == stored + 1 );
-    CHECK( ccb::domains::creatures::find_pet_storage( loaded,  cargo ) == ccb::domains::creatures::get_pet_equipment( loaded,  pet_slot_saddlebag ) );
+    CHECK( ccb::domains::creatures::find_pet_storage( loaded,
+            cargo ) == ccb::domains::creatures::get_pet_equipment( loaded,  pet_slot_saddlebag ) );
 }
 
 TEST_CASE( "athletics_reduces_mounted_movement_cost", "[monster][mount][riding]" )
@@ -1028,12 +1039,14 @@ TEST_CASE( "athletics_reduces_mounted_movement_cost", "[monster][mount][riding]"
     player.set_skill_level( skill_swimming, 0 );
     player.set_movement_mode( move_mode_walk );
     CHECK( ccb::domains::character::mount_speed( player ) == Approx( 200.0 ).epsilon( 0.01 ) );
-    const double walk_kmh = 3.6 * ccb::domains::character::mount_speed( player ) / ccb::domains::character::run_cost( player,  100, false );
+    const double walk_kmh = 3.6 * ccb::domains::character::mount_speed( player ) /
+                            ccb::domains::character::run_cost( player,  100, false );
     CHECK( walk_kmh > 6.0 );
     CHECK( walk_kmh < 9.0 );
     player.set_movement_mode( move_mode_run );
     CHECK( ccb::domains::character::mount_speed( player ) == Approx( 250.0 ).epsilon( 0.01 ) );
-    const double trot_kmh = 3.6 * ccb::domains::character::mount_speed( player ) / ccb::domains::character::run_cost( player,  100, false );
+    const double trot_kmh = 3.6 * ccb::domains::character::mount_speed( player ) /
+                            ccb::domains::character::run_cost( player,  100, false );
     CHECK( trot_kmh > 15.0 );
     CHECK( trot_kmh < 23.0 );
     const int untrained_cost = ccb::domains::character::run_cost( player,  100, false );
@@ -1060,14 +1073,16 @@ TEST_CASE( "athletics_and_bridle_reduce_mount_spook_chance",
 
     player.set_skill_level( skill_swimming, 0 );
     const double untrained_chance = ccb::domains::character::mount_spook_chance( player,  threat );
-    const double tamed_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,  threat );
+    const double tamed_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,
+                                        threat );
     REQUIRE( untrained_chance > 1.0 );
     CHECK( tamed_refusal_chance > 0.0 );
     CHECK( tamed_refusal_chance < 100.0 );
 
     horse.friendly = 0;
     const double untamed_spook_chance = ccb::domains::character::mount_spook_chance( player,  threat );
-    const double untamed_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,  threat );
+    const double untamed_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,
+                                          threat );
     CHECK( untrained_chance ==
            Approx( untamed_spook_chance * get_riding_config().tamed_mount_fear_multiplier ) );
     CHECK( tamed_refusal_chance ==
@@ -1075,15 +1090,18 @@ TEST_CASE( "athletics_and_bridle_reduce_mount_spook_chance",
     horse.friendly = -1;
 
     REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_bridle,
-                                        item( itype_horse_bridle ) ) );
+             item( itype_horse_bridle ) ) );
     const double bridled_chance = ccb::domains::character::mount_spook_chance( player,  threat );
-    const double bridled_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,  threat );
+    const double bridled_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,
+                                          threat );
     CHECK( bridled_chance < untrained_chance );
     CHECK( bridled_refusal_chance < tamed_refusal_chance );
 
     player.set_skill_level( skill_swimming, 10 );
-    const double skilled_bridled_chance = ccb::domains::character::mount_spook_chance( player,  threat );
-    const double skilled_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,  threat );
+    const double skilled_bridled_chance = ccb::domains::character::mount_spook_chance( player,
+                                          threat );
+    const double skilled_refusal_chance = ccb::domains::character::mount_move_refusal_chance( player,
+                                          threat );
     CHECK( skilled_bridled_chance < bridled_chance );
     CHECK( skilled_bridled_chance == Approx( 0.1 ) );
     CHECK( skilled_refusal_chance == Approx( 0.1 ) );
@@ -1105,7 +1123,7 @@ TEST_CASE( "horseshoes_reduce_mounted_movement_cost", "[monster][mount][pet_equi
     const int bare_cost = ccb::domains::character::run_cost( player,  100, false );
 
     REQUIRE( ccb::domains::creatures::equip_pet_equipment( horse,  pet_slot_horseshoes,
-                                        item( itype_fitted_horseshoes ) ) );
+             item( itype_fitted_horseshoes ) ) );
     const int shod_cost = ccb::domains::character::run_cost( player,  100, false );
     CHECK( shod_cost < bare_cost );
 
@@ -1427,7 +1445,7 @@ TEST_CASE( "monster_can_navigate_from_overmap_to_reality_bubble_following_sound"
     horde_entity *test_mon_initial = nullptr;
     capture_debugmsg_during( [&]() {
         test_mon_initial = &overmap_buffer.spawn_monster( entity_spawn_location,
-            mon_test_zombie );
+                           mon_test_zombie );
     } );
     // Assert monster is not wandering
     REQUIRE( test_mon_initial->tracking_intensity == 0 );
@@ -1779,7 +1797,7 @@ TEST_CASE( "obstacles_placed_on_map_are_present_in_overmap", "[map][hordes]" )
     tripoint_bub_ms obstacle_origin{ 30, 30, 0 };
     int obstacle_radius = 10;
     tripoint_abs_ms obstacle_eastern_border = here.get_abs( obstacle_origin + point::east *
-        obstacle_radius );
+            obstacle_radius );
     std::set<tripoint_abs_omt> edited_omts;
     std::set<tripoint_abs_ms> obstacle_locations;
     std::set<tripoint_abs_ms> passable_locations;
@@ -1844,7 +1862,7 @@ TEST_CASE( "dormant_zombie_places_corpse_and_trap", "[monster][map]" )
     dormant_monster.bind_world( here.world() );
     REQUIRE( dormant_monster.can_move_to( spawn_point ) );
     monster *const placed_monster = g->place_critter_at( make_shared_fast<monster>( dormant_monster ),
-        spawn_point );
+                                    spawn_point );
     REQUIRE( placed_monster != nullptr );
     REQUIRE( placed_monster->pos_bub() == spawn_point );
     REQUIRE( placed_monster->type->id == dormant_monster.type->id );
@@ -2134,7 +2152,7 @@ TEST_CASE( "monster_local_cache_caches_missing_helpers_and_has_local_lifetime",
     int queries = 0;
     monster_local_cache<int *, 1, 0> cache;
     for( int i = 0; i < 3; ++i ) {
-        CHECK( cache.get( tripoint::south_west, [&]() -> int* {
+        CHECK( cache.get( tripoint::south_west, [&]() -> int * {
             ++queries;
             return nullptr;
         } ) == nullptr );

@@ -285,7 +285,7 @@ static std::set<tripoint_bub_ms> spell_effect_line_on_map( const map *here,
     const point_rel_ms abs_delta = delta.abs();
     // Primary axis of delta vector
     const point_rel_ms axis_delta = abs_delta.x() > abs_delta.y() ? point_rel_ms( delta.x(),
-        0 ) : point_rel_ms( 0, delta.y() );
+                                    0 ) : point_rel_ms( 0, delta.y() );
     // Clockwise Perpendicular of axis vector
     const point_rel_ms cw_perp_axis( -axis_delta.y(), axis_delta.x() );
     const point_rel_ms unit_cw_perp_axis( sgn( cw_perp_axis.x() ), sgn( cw_perp_axis.y() ) );

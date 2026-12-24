@@ -118,8 +118,10 @@ static std::string full_attack_details( const Character &dude )
     std::stringstream ss;
     ss << "Details for " << dude.disp_name() << std::endl;
     ss << "get_hit() == " << dude.get_hit() << std::endl;
-    ss << "get_melee_hit_base() == " << ccb::domains::character::get_melee_hit_base( dude ) << std::endl;
-    ss << "get_hit_weapon() == " << ccb::domains::character::get_hit_weapon( dude,  *dude.get_wielded_item() ) << std::endl;
+    ss << "get_melee_hit_base() == " << ccb::domains::character::get_melee_hit_base(
+           dude ) << std::endl;
+    ss << "get_hit_weapon() == " << ccb::domains::character::get_hit_weapon( dude,
+            *dude.get_wielded_item() ) << std::endl;
     return ss.str();
 }
 
@@ -260,7 +262,8 @@ TEST_CASE( "Zombie_attacking_a_character", "[.melee]" )
     }
 
     SECTION( "10/10/10/10, 8 all skills, survivor suit" ) {
-        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, { itype_survivor_suit }, 8, 10, 10, 10, 10 );
+        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, { itype_survivor_suit }, 8, 10, 10, 10,
+                           10 );
         const float prob = brute_probability( zed, dude, num_iters );
         INFO( "Has get_dodge() == " + std::to_string( dude.get_dodge() ) );
         check_near( prob, 0.025f, 0.0125f );
@@ -294,7 +297,8 @@ TEST_CASE( "Manhack_attacking_a_character", "[.melee]" )
     }
 
     SECTION( "10/10/10/10, 8 all skills, survivor suit" ) {
-        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, { itype_survivor_suit }, 8, 10, 10, 10, 10 );
+        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, { itype_survivor_suit }, 8, 10, 10, 10,
+                           10 );
         const float prob = brute_probability( manhack, dude, num_iters );
         INFO( "Has get_dodge() == " + std::to_string( dude.get_dodge() ) );
         check_near( prob, 0.25f, 0.05f );
@@ -328,7 +332,8 @@ TEST_CASE( "Hulk_smashing_a_character", "[.], [melee], [monattack]" )
     }
 
     SECTION( "10/10/10/10, 8 all skills, survivor suit" ) {
-        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, { itype_survivor_suit }, 8, 10, 10, 10, 10 );
+        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, { itype_survivor_suit }, 8, 10, 10, 10,
+                           10 );
         const float prob = brute_special_probability( zed, dude, num_iters );
         INFO( "Has get_dodge() == " + std::to_string( dude.get_dodge() ) );
         check_near( prob, 0.2f, 0.05f );

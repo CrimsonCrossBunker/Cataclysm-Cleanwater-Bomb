@@ -485,7 +485,8 @@ std::string installation_denial( const Character &who, const item_location &gun,
     if( !compatible.success() ) {
         return compatible.str();
     }
-    if( !who.has_trait( trait_DEBUG_HS ) && !ccb::domains::character::meets_requirements( who,  mod, *gun ) ) {
+    if( !who.has_trait( trait_DEBUG_HS ) &&
+        !ccb::domains::character::meets_requirements( who,  mod, *gun ) ) {
         return string_format( _( "Requires at least %s." ),
                               ccb::domains::character::enumerate_unmet_requirements( who,  mod, *gun ) );
     }

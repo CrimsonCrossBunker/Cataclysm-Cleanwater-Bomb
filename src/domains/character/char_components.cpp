@@ -143,7 +143,8 @@ PlayerSessionState &CharacterMind::ensure_player_session()
 
 bool CharacterHasMissionItemFilter::operator()( const item &it ) const
 {
-    return it.mission_id == mission_id || ccb::domains::items::has_any_with( it,  [&]( const item & sub ) {
+    return it.mission_id == mission_id ||
+    ccb::domains::items::has_any_with( it,  [&]( const item & sub ) {
         return sub.mission_id == mission_id;
     }, pocket_type::E_FILE_STORAGE );
 }
@@ -203,7 +204,8 @@ std::vector<trait_id> Character::get_mutations( bool include_hidden,
         bool ignore_enchantments, const std::function<bool( const mutation_branch & )> &filter ) const
 {
     std::vector<trait_id> result;
-    result.reserve( body_state_.my_mutations.size() + body_state_.old_mutation_cache->get_mutations().size() );
+    result.reserve( body_state_.my_mutations.size() +
+                    body_state_.old_mutation_cache->get_mutations().size() );
     for( const std::pair<const trait_id, trait_data> &t : body_state_.my_mutations ) {
         const mutation_branch &mut = t.first.obj();
         if( include_hidden || mut.player_display ) {
@@ -233,11 +235,13 @@ std::vector<trait_id> Character::get_mutations( bool include_hidden,
     return result;
 }
 
-std::vector<trait_id> ccb::domains::character::get_functioning_mutations( const Character &char_self,  bool include_hidden,
-        bool ignore_enchantments, const std::function<bool( const mutation_branch & )> &filter )
+std::vector<trait_id> ccb::domains::character::get_functioning_mutations(
+    const Character &char_self,  bool include_hidden,
+    bool ignore_enchantments, const std::function<bool( const mutation_branch & )> &filter )
 {
     std::vector<trait_id> result;
-    const auto &test = ignore_enchantments ? char_self.body_state().my_mutations : char_self.body_state().cached_mutations;
+    const auto &test = ignore_enchantments ? char_self.body_state().my_mutations :
+                       char_self.body_state().cached_mutations;
     result.reserve( test.size() );
     for( const std::pair<const trait_id, Character::trait_data> &t : test ) {
         if( t.second.corrupted == 0 ) {
@@ -252,11 +256,13 @@ std::vector<trait_id> ccb::domains::character::get_functioning_mutations( const 
     return result;
 }
 
-std::vector<trait_and_var> ccb::domains::character::get_mutations_variants( const Character &char_self,  bool include_hidden,
-        bool ignore_enchantments )
+std::vector<trait_and_var> ccb::domains::character::get_mutations_variants(
+    const Character &char_self,  bool include_hidden,
+    bool ignore_enchantments )
 {
     std::vector<trait_and_var> result;
-    const auto &test = ignore_enchantments ? char_self.body_state().my_mutations : char_self.body_state().cached_mutations;
+    const auto &test = ignore_enchantments ? char_self.body_state().my_mutations :
+                       char_self.body_state().cached_mutations;
     result.reserve( test.size() );
     for( const std::pair<const trait_id, Character::trait_data> &t : test ) {
         if( t.second.corrupted == 0 ) {
@@ -278,7 +284,8 @@ void ccb::domains::character::clear_mutations( Character &char_self )
         char_self.body_state().my_mutations.erase( char_self.body_state().my_mutations.begin() );
     }
     while( !char_self.body_state().my_mutations_dirty.empty() ) {
-        char_self.body_state().my_mutations_dirty.erase( char_self.body_state().my_mutations_dirty.begin() );
+        char_self.body_state().my_mutations_dirty.erase(
+            char_self.body_state().my_mutations_dirty.begin() );
     }
     while( !char_self.body_state().cached_mutations.empty() ) {
         const trait_id trait = char_self.body_state().cached_mutations.begin()->first;
@@ -297,9 +304,11 @@ void ccb::domains::character::empty_skills( Character &char_self )
     }
 }
 
-void ccb::domains::character::randomize_cosmetic_trait( Character &char_self,  const std::string &mutation_type )
+void ccb::domains::character::randomize_cosmetic_trait( Character &char_self,
+        const std::string &mutation_type )
 {
-    trait_id trait = ccb::domains::character::get_random_trait( char_self,  [mutation_type]( const mutation_branch & mb ) {
+    trait_id trait = ccb::domains::character::get_random_trait( char_self,  [mutation_type](
+    const mutation_branch & mb ) {
         return mb.points == 0 && mb.types.count( mutation_type );
     } );
 

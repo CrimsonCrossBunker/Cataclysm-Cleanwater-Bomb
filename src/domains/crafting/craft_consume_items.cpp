@@ -94,7 +94,8 @@ static void empty_buckets( Character &p )
 {
     // First grab (remove) all items that are non-empty buckets and not wielded
     auto buckets = p.remove_items_with( [&p]( const item & it ) {
-        return ccb::domains::items::is_bucket_nonempty( it ) && ( !p.get_wielded_item() || &it != &*p.get_wielded_item() );
+        return ccb::domains::items::is_bucket_nonempty( it ) && ( !p.get_wielded_item() ||
+                &it != &*p.get_wielded_item() );
     }, INT_MAX );
     for( item &it : buckets ) {
         for( const item *in : it.all_items_top() ) {
@@ -170,7 +171,7 @@ std::vector < item_location > preview_source_locations( map &here, Character &cr
     };
     std::vector < item_location > locations;
     if( selection.use_from & usage_from::map ) {
-        const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here, 
+        const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here,
                 crafter.pos_bub(), radius, 1, 100 );
         for( const tripoint_bub_ms &point : reachable ) {
             if( !ccb::domains::maps::accessible_items( here,  point ) ) {
@@ -195,7 +196,7 @@ std::vector < item_location > preview_source_locations( map &here, Character &cr
 std::optional < item > preview_infinite_map_charge_source( map &here, Character &crafter,
         const itype_id &type, int radius )
 {
-    const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here, 
+    const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here,
             crafter.pos_bub(), radius, 1, 100 );
     for( const tripoint_bub_ms &point : reachable ) {
         item source = ccb::domains::maps::liquid_from( here,  point );
@@ -216,7 +217,7 @@ void add_vehicle_preview_source( map &here, const tripoint_bub_ms &point, const 
         return;
     }
     const std::optional < vpart_reference > tool_part = vehicle_position->part_with_tool( here,
-        vehicle_tool_type );
+            vehicle_tool_type );
     if( !tool_part ) {
         return;
     }
@@ -382,7 +383,8 @@ bool preview_single_selection( map &here, Character &char_self,
 
 } // namespace
 
-std::optional < item_components > ccb::domains::character::preview_crafting_components( Character &char_self, 
+std::optional < item_components > ccb::domains::character::preview_crafting_components(
+    Character &char_self,
     const std::vector < comp_selection < item_comp>> &selections, int batch,
     const std::function < bool( const item & ) > &filter, int radius )
 {
@@ -485,8 +487,9 @@ std::list < item > Character::consume_items( const comp_selection < item_comp > 
         return ret;
     }
     // populate a grid of spots that can be reached
-    const std::vector < tripoint_bub_ms > &reachable_pts = ccb::domains::maps::reachable_item_points( m,  pos_bub(),
-        pickup_range, 1, 100 );
+    const std::vector < tripoint_bub_ms > &reachable_pts = ccb::domains::maps::reachable_item_points( m,
+            pos_bub(),
+            pickup_range, 1, 100 );
     return consume_items( m, is, batch, filter, reachable_pts, select_ind, disable_preference,
                           preserve_contents );
 }
@@ -501,11 +504,11 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
         return filter( it ) && unreserved_filter( it );
     };
     std::function < bool( const item & ) > active_preferred_filter = [this,
-        &unreserved]( const item & it ) {
+    &unreserved]( const item & it ) {
         return unreserved( it ) && is_preferred_component( it, *this );
     };
     std::function < bool( const item & ) > preferred_filter = disable_preference ? unreserved :
-        active_preferred_filter;
+            active_preferred_filter;
     const std::function < bool( const item & ) > map_filter =
     [this, &unreserved]( const item & candidate ) {
         return candidate.is_owned_by( *this, true ) && unreserved( candidate );
@@ -563,20 +566,22 @@ std::list < item > Character::consume_items( const std::vector < item_comp > &co
 {
     temp_crafting_inventory map_inv;
     map_inv.form_from_map( pos_bub(), pickup_range, this );
-    comp_selection < item_comp > sel = ccb::domains::character::select_item_component( *this,  components, batch, map_inv, can_cancel,
-        filter );
+    comp_selection < item_comp > sel = ccb::domains::character::select_item_component( *this,
+                                       components, batch, map_inv, can_cancel,
+                                       filter );
     return consume_items( sel, batch, filter, select_ind( sel.comp.type ), disable_preference,
                           preserve_contents );
 }
 
-bool ccb::domains::character::consume_software_container( Character &char_self,  const itype_id &software_id )
+bool ccb::domains::character::consume_software_container( Character &char_self,
+        const itype_id &software_id )
 {
     for( item_location it : char_self.all_items_loc() ) {
         if( !it.get_item() ) {
             continue;
         }
-        if( ccb::domains::items::is_estorage( *(it.get_item()) ) ) {
-            for( const item *soft : ccb::domains::items::softwares( *(it.get_item()) ) ) {
+        if( ccb::domains::items::is_estorage( *( it.get_item() ) ) ) {
+            for( const item *soft : ccb::domains::items::softwares( *( it.get_item() ) ) ) {
                 if( soft->typeId() == software_id ) {
                     it.remove_item();
                     return true;

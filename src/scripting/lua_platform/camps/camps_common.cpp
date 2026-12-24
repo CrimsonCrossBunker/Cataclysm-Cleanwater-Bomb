@@ -36,7 +36,7 @@ basecamp *resolve_camp( const game_handle &handle,
                         std::optional<game_handle_error> &error )
 {
     const native_handle_result<basecamp> resolved = handle.resolve_camp(
-            runtime, world_generation );
+                runtime, world_generation );
     if( !resolved ) {
         error = resolved.error;
         return nullptr;

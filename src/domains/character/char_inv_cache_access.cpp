@@ -175,7 +175,7 @@ item ccb::domains::character::reduce_charges( Character &char_self,  item *it, i
     if( it->charges <= quantity ) {
         return char_self.i_rem( it );
     }
-    ccb::domains::items::mod_charges( *(it),  -quantity );
+    ccb::domains::items::mod_charges( *( it ),  -quantity );
     item result( *it );
     result.charges = quantity;
     return result;
@@ -208,31 +208,37 @@ std::vector<const item *> Character::inv_dump() const
 
 
 void ccb::domains::character::cache_visit_items_with( Character &char_self,  const itype_id &type,
-                                        const std::function<void( item_location & )> &do_func )
+        const std::function<void( item_location & )> &do_func )
 {
-    ccb::domains::character::cache_visit_items_with( char_self,  "HAS TYPE " + type.str(), type, {}, nullptr, do_func );
+    ccb::domains::character::cache_visit_items_with( char_self,  "HAS TYPE " + type.str(), type, {},
+            nullptr, do_func );
 }
 
-void ccb::domains::character::cache_visit_items_with( Character &char_self,  const flag_id &type_flag,
-                                        const std::function<void( item_location & )> &do_func )
+void ccb::domains::character::cache_visit_items_with( Character &char_self,
+        const flag_id &type_flag,
+        const std::function<void( item_location & )> &do_func )
 {
-    ccb::domains::character::cache_visit_items_with( char_self,  "HAS FLAG " + type_flag.str(), {}, type_flag, nullptr, do_func );
+    ccb::domains::character::cache_visit_items_with( char_self,  "HAS FLAG " + type_flag.str(), {},
+            type_flag, nullptr, do_func );
 }
 
-void ccb::domains::character::cache_visit_items_with( Character &char_self,  const std::string &key, bool( item::*filter_func )() const,
-                                        const std::function<void( item_location & )> &do_func )
+void ccb::domains::character::cache_visit_items_with( Character &char_self,  const std::string &key,
+        bool( item::*filter_func )() const,
+        const std::function<void( item_location & )> &do_func )
 {
     ccb::domains::character::cache_visit_items_with( char_self,  key, {}, {}, filter_func, do_func );
 }
 
-void ccb::domains::character::cache_visit_items_with( Character &char_self,  const std::string &key, const itype_id &type,
-                                        const flag_id &type_flag, bool( item::*filter_func )() const,
-                                        const std::function<void( item_location & )> &do_func )
+void ccb::domains::character::cache_visit_items_with( Character &char_self,  const std::string &key,
+        const itype_id &type,
+        const flag_id &type_flag, bool( item::*filter_func )() const,
+        const std::function<void( item_location & )> &do_func )
 {
     // If the cache already exists, use it. Remove all invalid item references.
     auto found_cache = char_self.inventory_state().inv_search_caches.find( key );
     if( found_cache != char_self.inventory_state().inv_search_caches.end() ) {
-        char_self.inventory_state().inv_search_caches[key].items.erase( std::remove_if( char_self.inventory_state().inv_search_caches[key].items.begin(),
+        char_self.inventory_state().inv_search_caches[key].items.erase( std::remove_if(
+                    char_self.inventory_state().inv_search_caches[key].items.begin(),
         char_self.inventory_state().inv_search_caches[key].items.end(), [&do_func]( item_location & it ) {
             if( it ) {
                 do_func( it );
@@ -260,33 +266,41 @@ void ccb::domains::character::cache_visit_items_with( Character &char_self,  con
     }
 }
 
-void ccb::domains::character::cache_visit_items_with( const Character &char_self,  const itype_id &type,
-                                        const std::function<void( const item_location & )> &do_func )
+void ccb::domains::character::cache_visit_items_with( const Character &char_self,
+        const itype_id &type,
+        const std::function<void( const item_location & )> &do_func )
 {
-    ccb::domains::character::cache_visit_items_with( char_self,  "HAS TYPE " + type.str(), type, {}, nullptr, do_func );
+    ccb::domains::character::cache_visit_items_with( char_self,  "HAS TYPE " + type.str(), type, {},
+            nullptr, do_func );
 }
 
-void ccb::domains::character::cache_visit_items_with( const Character &char_self,  const flag_id &type_flag,
-                                        const std::function<void( const item_location & )> &do_func )
+void ccb::domains::character::cache_visit_items_with( const Character &char_self,
+        const flag_id &type_flag,
+        const std::function<void( const item_location & )> &do_func )
 {
-    ccb::domains::character::cache_visit_items_with( char_self,  "HAS FLAG " + type_flag.str(), {}, type_flag, nullptr, do_func );
+    ccb::domains::character::cache_visit_items_with( char_self,  "HAS FLAG " + type_flag.str(), {},
+            type_flag, nullptr, do_func );
 }
 
-void ccb::domains::character::cache_visit_items_with( const Character &char_self,  const std::string &key, bool( item::*filter_func )() const,
-                                        const std::function<void( const item_location & )> &do_func )
+void ccb::domains::character::cache_visit_items_with( const Character &char_self,
+        const std::string &key, bool( item::*filter_func )() const,
+        const std::function<void( const item_location & )> &do_func )
 {
     ccb::domains::character::cache_visit_items_with( char_self,  key, {}, {}, filter_func, do_func );
 }
 
-void ccb::domains::character::cache_visit_items_with( const Character &char_self,  const std::string &key, const itype_id &type,
-                                        const flag_id &type_flag, bool( item::*filter_func )() const,
-                                        const std::function<void( const item_location & )> &do_func )
+void ccb::domains::character::cache_visit_items_with( const Character &char_self,
+        const std::string &key, const itype_id &type,
+        const flag_id &type_flag, bool( item::*filter_func )() const,
+        const std::function<void( const item_location & )> &do_func )
 {
     // If the cache already exists, use it. Remove all invalid item references.
     auto found_cache = char_self.inventory_state().inv_search_caches.find( key );
     if( found_cache != char_self.inventory_state().inv_search_caches.end() ) {
-        char_self.inventory_state().inv_search_caches[key].items.erase( std::remove_if( char_self.inventory_state().inv_search_caches[key].items.begin(),
-        char_self.inventory_state().inv_search_caches[key].items.end(), [&do_func]( const item_location & it ) {
+        char_self.inventory_state().inv_search_caches[key].items.erase( std::remove_if(
+                    char_self.inventory_state().inv_search_caches[key].items.begin(),
+                    char_self.inventory_state().inv_search_caches[key].items.end(), [&do_func](
+        const item_location & it ) {
             if( it ) {
                 do_func( it );
                 return false;
@@ -304,7 +318,7 @@ void ccb::domains::character::cache_visit_items_with( const Character &char_self
                 ( !type_flag.is_valid() || it->type->has_flag( type_flag ) ) &&
                 ( filter_func == nullptr || ( it->*filter_func )() ) ) {
 
-                item_location cache_loc = form_loc_recursive( *const_cast<Character *>( (&char_self) ), *it );
+                item_location cache_loc = form_loc_recursive( *const_cast<Character *>( ( &char_self ) ), *it );
                 char_self.inventory_state().inv_search_caches[key].items.push_back( cache_loc );
                 do_func( cache_loc );
             }
@@ -383,42 +397,51 @@ bool Character::has_item_with_flag( const flag_id &flag, bool need_charges ) con
     } );
 }
 
-bool ccb::domains::character::cache_has_item_with_flag( const Character &char_self,  const flag_id &type_flag, bool need_charges )
+bool ccb::domains::character::cache_has_item_with_flag( const Character &char_self,
+        const flag_id &type_flag, bool need_charges )
 {
     return char_self.cache_has_item_with( "HAS FLAG " + type_flag.str(), {}, type_flag, nullptr,
     [&char_self, &need_charges]( const item & it ) {
         return !need_charges || !it.is_tool() || it.type->tool->max_charges == 0 ||
-               it.ammo_remaining( (&char_self) ) > 0;
+               it.ammo_remaining( ( &char_self ) ) > 0;
     } );
 }
 
-std::vector<item_location> ccb::domains::character::cache_get_items_with( Character &char_self,  const itype_id &type,
+std::vector<item_location> ccb::domains::character::cache_get_items_with( Character &char_self,
+        const itype_id &type,
         const std::function<bool( item_location & )> &do_and_check_func )
 {
-    return ccb::domains::character::cache_get_items_with( char_self,  "HAS TYPE " + type.str(), type, {}, nullptr, do_and_check_func );
+    return ccb::domains::character::cache_get_items_with( char_self,  "HAS TYPE " + type.str(), type, {},
+            nullptr, do_and_check_func );
 }
 
-std::vector<item_location> ccb::domains::character::cache_get_items_with( Character &char_self,  const flag_id &type_flag,
+std::vector<item_location> ccb::domains::character::cache_get_items_with( Character &char_self,
+        const flag_id &type_flag,
         const std::function<bool( item_location & )> &do_and_check_func )
 {
-    return ccb::domains::character::cache_get_items_with( char_self,  "HAS FLAG " + type_flag.str(), {}, type_flag, nullptr,
-                                 do_and_check_func );
+    return ccb::domains::character::cache_get_items_with( char_self,  "HAS FLAG " + type_flag.str(), {},
+            type_flag, nullptr,
+            do_and_check_func );
 }
 
-std::vector<item_location> ccb::domains::character::cache_get_items_with( Character &char_self,  const std::string &key,
+std::vector<item_location> ccb::domains::character::cache_get_items_with( Character &char_self,
+        const std::string &key,
         bool( item::*filter_func )() const,
         const std::function<bool( item_location & )> &do_and_check_func )
 {
-    return ccb::domains::character::cache_get_items_with( char_self,  key, {}, {}, filter_func, do_and_check_func );
+    return ccb::domains::character::cache_get_items_with( char_self,  key, {}, {}, filter_func,
+            do_and_check_func );
 }
 
-std::vector<item_location> ccb::domains::character::cache_get_items_with( Character &char_self,  const std::string &key,
+std::vector<item_location> ccb::domains::character::cache_get_items_with( Character &char_self,
+        const std::string &key,
         const itype_id &type,
         const flag_id &type_flag, bool( item::*filter_func )() const,
         const std::function<bool( item_location & )> &do_and_check_func )
 {
     std::vector<item_location> ret;
-    ccb::domains::character::cache_visit_items_with( char_self,  key, type, type_flag, filter_func, [&ret,
+    ccb::domains::character::cache_visit_items_with( char_self,  key, type, type_flag,
+            filter_func, [&ret,
     &do_and_check_func]( item_location & it ) {
         if( do_and_check_func( it ) ) {
             ret.push_back( it );
@@ -427,31 +450,39 @@ std::vector<item_location> ccb::domains::character::cache_get_items_with( Charac
     return ret;
 }
 
-std::vector<item_location> ccb::domains::character::cache_get_items_with( const Character &char_self,  const itype_id &type,
-        const std::function<bool( const item_location & )> &check_func )
+std::vector<item_location> ccb::domains::character::cache_get_items_with(
+    const Character &char_self,  const itype_id &type,
+    const std::function<bool( const item_location & )> &check_func )
 {
-    return ccb::domains::character::cache_get_items_with( char_self,  "HAS TYPE " + type.str(), type, {}, nullptr, check_func );
+    return ccb::domains::character::cache_get_items_with( char_self,  "HAS TYPE " + type.str(), type, {},
+            nullptr, check_func );
 }
 
-std::vector<item_location> ccb::domains::character::cache_get_items_with( const Character &char_self,  const flag_id &type_flag,
-        const std::function<bool( const item_location & )> &check_func )
+std::vector<item_location> ccb::domains::character::cache_get_items_with(
+    const Character &char_self,  const flag_id &type_flag,
+    const std::function<bool( const item_location & )> &check_func )
 {
-    return ccb::domains::character::cache_get_items_with( char_self,  "HAS FLAG " + type_flag.str(), {}, type_flag, nullptr, check_func );
+    return ccb::domains::character::cache_get_items_with( char_self,  "HAS FLAG " + type_flag.str(), {},
+            type_flag, nullptr, check_func );
 }
 
-std::vector<item_location> ccb::domains::character::cache_get_items_with( const Character &char_self,  const std::string &key,
-        bool( item::*filter_func )() const,
-        const std::function<bool( const item_location & )> &check_func )
+std::vector<item_location> ccb::domains::character::cache_get_items_with(
+    const Character &char_self,  const std::string &key,
+    bool( item::*filter_func )() const,
+    const std::function<bool( const item_location & )> &check_func )
 {
-    return ccb::domains::character::cache_get_items_with( char_self,  key, {}, {}, filter_func, check_func );
+    return ccb::domains::character::cache_get_items_with( char_self,  key, {}, {}, filter_func,
+            check_func );
 }
 
-std::vector<item_location> ccb::domains::character::cache_get_items_with( const Character &char_self,  const std::string &key,
-        const itype_id &type, const flag_id &type_flag, bool( item::*filter_func )() const,
-        const std::function<bool( const item_location & )> &check_func )
+std::vector<item_location> ccb::domains::character::cache_get_items_with(
+    const Character &char_self,  const std::string &key,
+    const itype_id &type, const flag_id &type_flag, bool( item::*filter_func )() const,
+    const std::function<bool( const item_location & )> &check_func )
 {
     std::vector<item_location> ret;
-    ccb::domains::character::cache_visit_items_with( char_self,  key, type, type_flag, filter_func, [&ret,
+    ccb::domains::character::cache_visit_items_with( char_self,  key, type, type_flag,
+            filter_func, [&ret,
     &check_func]( const item_location & it ) {
         if( check_func( it ) ) {
             ret.push_back( it );
@@ -478,7 +509,7 @@ void ccb::domains::character::add_to_inv_search_caches( const Character &char_se
             }
         }
 
-        item_location cache_loc = form_loc_recursive( *const_cast<Character *>( (&char_self) ), it );
+        item_location cache_loc = form_loc_recursive( *const_cast<Character *>( ( &char_self ) ), it );
         cache.second.items.push_back( cache_loc );
     }
 }
@@ -497,7 +528,8 @@ bool Character::has_charges( const itype_id &it, int quantity,
     return charges_of( it, quantity, filter ) == quantity;
 }
 
-item ccb::domains::character::find_firestarter_with_charges( const Character &char_self,  const int quantity )
+item ccb::domains::character::find_firestarter_with_charges( const Character &char_self,
+        const int quantity )
 {
     item ret;
     char_self.cache_has_item_with( flag_FIRESTARTER, [&]( const item & it ) {
@@ -511,7 +543,7 @@ item ccb::domains::character::find_firestarter_with_charges( const Character &ch
                     return true;
                 }
             }
-        } else if( ccb::domains::items::ammo_sufficient( it,  (&char_self), quantity ) ) {
+        } else if( ccb::domains::items::ammo_sufficient( it, ( &char_self ), quantity ) ) {
             ret = it;
             return true;
         }
@@ -587,15 +619,17 @@ void ccb::domains::character::on_item_acquire( Character &char_self,  const item
     }
 }
 
-item &ccb::domains::character::best_unreserved_item_with_quality( Character &char_self,  const quality_id &qid )
+item &ccb::domains::character::best_unreserved_item_with_quality( Character &char_self,
+        const quality_id &qid )
 {
     int max_lvl_found = INT_MIN;
-    std::vector<item *> items = char_self.items_with( [qid, &max_lvl_found, &char_self]( const item & it ) {
+    std::vector<item *> items = char_self.items_with( [qid, &max_lvl_found,
+         &char_self]( const item & it ) {
         if( !craft_reservation::usable_by_automation( char_self.world(), it ) ) {
             return false;
         }
         // same metric has_unreserved_quality plans with, so the two can't disagree
-        const int qlvl = provider_quality_level( it, qid, (&char_self), false );
+        const int qlvl = provider_quality_level( it, qid, ( &char_self ), false );
         if( qlvl > max_lvl_found ) {
             max_lvl_found = qlvl;
             return true;
@@ -608,7 +642,8 @@ item &ccb::domains::character::best_unreserved_item_with_quality( Character &cha
     return null_item_reference();
 }
 
-item &ccb::domains::character::best_item_with_quality( Character &char_self,  const quality_id &qid )
+item &ccb::domains::character::best_item_with_quality( Character &char_self,
+        const quality_id &qid )
 {
     int max_lvl_found = INT_MIN;
     std::vector<item *> items = char_self.items_with( [qid, &max_lvl_found]( const item & it ) {
@@ -625,7 +660,8 @@ item &ccb::domains::character::best_item_with_quality( Character &char_self,  co
     return null_item_reference();
 }
 
-const item &ccb::domains::character::best_item_with_quality( const Character &char_self,  const quality_id &qid )
+const item &ccb::domains::character::best_item_with_quality( const Character &char_self,
+        const quality_id &qid )
 {
     int max_lvl_found = INT_MIN;
     std::vector<const item *> items = char_self.items_with( [qid, &max_lvl_found]( const item & it ) {

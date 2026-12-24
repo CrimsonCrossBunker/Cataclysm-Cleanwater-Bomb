@@ -115,7 +115,7 @@ static bool vehicle_activity( Character &you, const tripoint_bub_ms &src_loc, in
         if( type == VEHICLE_REPAIR ) {
             return false;
         } else if( type == VEHICLE_REMOVE ) {
-            vpindex = ccb::domains::vehicles::topology::get_next_shifted_index( *(veh),  vpindex, you );
+            vpindex = ccb::domains::vehicles::topology::get_next_shifted_index( *( veh ),  vpindex, you );
             if( vpindex == -1 ) {
                 return false;
             }
@@ -130,7 +130,7 @@ static bool vehicle_activity( Character &you, const tripoint_bub_ms &src_loc, in
         time_to_take = vpi.removal_time( you );
     }
     you.assign_activity( vehicle_activity_actor( type, time_to_take, veh, here.get_abs( src_loc ),
-            tripoint_rel_ms::zero, veh->index_of_part( &vp ), vpi.id ) );
+                         tripoint_rel_ms::zero, veh->index_of_part( &vp ), vpi.id ) );
     // so , NPCs can remove the last part on a position, then there is no vehicle there anymore,
     // for someone else who stored that position at the start of their activity.
     // so we may need to go looking a bit further afield to find it , at activities end.
@@ -212,7 +212,7 @@ static bool chop_plank_activity( Character &you, const tripoint_bub_ms &src_loc 
             continue;
         }
         const lumber_selection selected{ capture_item_source( you,
-                item_location( map_cursor( here, src_loc ), &value ) ), false };
+                                         item_location( map_cursor( here, src_loc ), &value ) ), false };
         const character_action_guard lifetime( you );
         if( !start_plank_work( you, tool, selected, here.get_abs( src_loc ), true ) ) {
             return false;
@@ -321,7 +321,8 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
         return false;
     }
     map &here = you.world()->current_map();
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return true;
     }
     const zone_manager &mgr = *you.world()->zones();
@@ -342,12 +343,13 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
         return false;
     } else if( reason == do_activity_reason::NEEDS_TILLING &&
                here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, src_loc ) &&
-               ccb::domains::character::has_unreserved_quality( you,  qual_DIG, 1 ) && !here.has_furn( src_loc ) ) {
+               ccb::domains::character::has_unreserved_quality( you,  qual_DIG, 1 ) &&
+               !here.has_furn( src_loc ) ) {
         start_tilling_work( you, item_location(), src, true );
         return false;
     } else if( reason == do_activity_reason::NEEDS_PLANTING ) {
         std::vector<zone_data> zones = mgr.get_zones( zone_type_FARM_PLOT, src,
-            ccb::internal::crafting_split::act_item_fac_id( you ), &query );
+                                       ccb::internal::crafting_split::act_item_fac_id( you ), &query );
         for( const zone_data &zone : zones ) {
             const itype_id seed =
                 zone.options().get_plot_seed();
@@ -357,8 +359,9 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
                 !here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
                 continue;
             }
-            std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,  "is_seed", itype_id( seed ), {},
-                &item::is_seed );
+            std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,
+                                                  "is_seed", itype_id( seed ), {},
+                                                  &item::is_seed );
             seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
             [&you]( const item_location & loc ) {
                 return !loc || !craft_reservation::usable_by_automation( you.world(), *loc );
@@ -391,7 +394,8 @@ bool multi_chop_planks_activity_actor::multi_activity_do( Character &you,
 
     const do_activity_reason &reason = act_info.reason;
 
-    if( reason == do_activity_reason::NEEDS_CHOPPING && ccb::domains::character::has_unreserved_quality( you,  qual_AXE, 1 ) ) {
+    if( reason == do_activity_reason::NEEDS_CHOPPING &&
+        ccb::domains::character::has_unreserved_quality( you,  qual_AXE, 1 ) ) {
         if( chop_plank_activity( you, src_loc ) ) {
             return false;
         }
@@ -454,13 +458,14 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
     }
     map &here = you.world()->current_map();
     const do_activity_reason &reason = act_info.reason;
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return true;
     }
     const zone_manager &mgr = *you.world()->zones();
     const zone_data *zone =
         mgr.get_zone_at( src, ccb::internal::crafting_split::get_zone_for_act( here, src_loc, mgr,
-            ACT_MULTIPLE_CONSTRUCTION, ccb::internal::crafting_split::act_item_fac_id( you ), &query ),
+                         ACT_MULTIPLE_CONSTRUCTION, ccb::internal::crafting_split::act_item_fac_id( you ), &query ),
                          ccb::internal::crafting_split::act_item_fac_id( you ), &query );
 
     if( reason == do_activity_reason::CAN_DO_CONSTRUCTION ) {
@@ -473,8 +478,8 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
                            site->uid, false );
             }
             you.assign_activity( build_construction_activity_actor( src,
-                    &you != you.world()->primary_character() &&
-                    you.mind().activity.execution() == activity_execution::authoritative ? &you : nullptr ) );
+                                 &you != you.world()->primary_character() &&
+                                 you.mind().activity.execution() == activity_execution::authoritative ? &you : nullptr ) );
             return false;
         }
         if( construction_activity( you, here, zone, src_loc, act_info ) ) {
@@ -512,10 +517,11 @@ bool multi_fish_activity_actor::multi_activity_do( Character &you,
         }
         // we don't want to keep repeating the fishing activity, just piggybacking on this functions structure to find requirements.
         you.mind().activity = player_activity();
-        item_location best_rod_loc( you, &ccb::domains::character::best_unreserved_item_with_quality( you,  qual_FISHING_ROD ) );
+        item_location best_rod_loc( you, &ccb::domains::character::best_unreserved_item_with_quality( you,
+                                    qual_FISHING_ROD ) );
         you.assign_activity( fish_activity_actor( best_rod_loc,
-                ccb::domains::game::get_fishable_locations_abs( *you.world(), MAX_VIEW_DISTANCE, src_loc ),
-                5_hours ) );
+                             ccb::domains::game::get_fishable_locations_abs( *you.world(), MAX_VIEW_DISTANCE, src_loc ),
+                             5_hours ) );
         return false;
     }
     return true;
@@ -593,7 +599,8 @@ bool multi_craft_activity_actor::multi_activity_do( Character &you,
         if( p ) {
             item_location to_craft = p->get_item_to_craft();
             if( to_craft && to_craft->is_craft() &&
-                ccb::domains::character::lighting_craft_speed_multiplier( you,  ccb::domains::items::get_making( *(to_craft) ) ) > 0 ) {
+                ccb::domains::character::lighting_craft_speed_multiplier( you,
+                        ccb::domains::items::get_making( *( to_craft ) ) ) > 0 ) {
                 player_activity act = player_activity( craft_activity_actor( to_craft, false ) );
                 you.assign_activity( act );
                 return false;
@@ -621,10 +628,11 @@ bool multi_disassemble_activity_actor::multi_activity_do( Character &you,
                 if( activity_helpers::activity_item_owned_by( elem, you ) ) {
                     const recipe &r = ( elem.typeId() == itype_disassembly ) ? ccb::domains::items::get_making( elem ) :
                                       recipe_dictionary::get_uncraft( elem.typeId() );
-                    int const qty = std::max( 1, elem.typeId() == itype_disassembly ? ccb::domains::items::get_making_batch_size( elem ) :
+                    int const qty = std::max( 1, elem.typeId() == itype_disassembly ?
+                                              ccb::domains::items::get_making_batch_size( elem ) :
                                               elem.charges );
                     player_activity act = player_activity( disassemble_activity_actor( r.time_to_craft_moves( you, {},
-                        recipe_time_flag::ignore_proficiencies ) * qty ) );
+                                                           recipe_time_flag::ignore_proficiencies ) * qty ) );
                     act.targets.emplace_back( map_cursor( here, src_loc ), &elem );
                     act.placement = here.get_abs( src_loc );
                     act.position = qty;

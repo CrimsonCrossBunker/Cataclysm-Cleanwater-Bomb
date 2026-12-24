@@ -249,8 +249,8 @@ bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int
 
     // Hacky way to force electricity fields to become unlit electricity fields
     const field_type_id &converted_type_id = ( type_id == fd_electricity ||
-        type_id == fd_electricity_unlit ) ? ccb::domains::maps::get_applicable_electricity_field( *this,
-            p ) : type_id;
+            type_id == fd_electricity_unlit ) ? ccb::domains::maps::get_applicable_electricity_field( *this,
+                    p ) : type_id;
     const field_type &fd_type = *converted_type_id;
 
     intensity = std::min( intensity, fd_type.get_max_intensity() );
@@ -273,7 +273,8 @@ bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int
     current_submap->ensure_nonuniform();
     ccb::domains::maps::invalidate_max_populated_zlev( *this,  p.z() );
 
-    const field_entry *const prev_entry = current_submap->get_field( l ).find_field( converted_type_id );
+    const field_entry *const prev_entry = current_submap->get_field( l ).find_field(
+            converted_type_id );
     const int prev_intensity =
         ( prev_entry != nullptr && prev_entry->is_field_alive() ) ? prev_entry->get_field_intensity() : 0;
 
@@ -291,9 +292,11 @@ bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int
         }
     }
 
-    const field_entry *const after_entry = current_submap->get_field( l ).find_field( converted_type_id );
+    const field_entry *const after_entry = current_submap->get_field( l ).find_field(
+            converted_type_id );
     const int after_intensity =
-        ( after_entry != nullptr && after_entry->is_field_alive() ) ? after_entry->get_field_intensity() : 0;
+        ( after_entry != nullptr &&
+          after_entry->is_field_alive() ) ? after_entry->get_field_intensity() : 0;
     ccb::domains::maps::on_field_intensity_changed(
         *this, p, fd_type, prev_intensity, after_intensity );
 
@@ -403,21 +406,21 @@ void ccb::domains::maps::on_field_intensity_changed(
 
     if( affects_populated || affects_light || affects_transparency || affects_danger ) {
         ccb::internal::map_split::visit_tile_views(
-            map_self, p, [&]( map & view, const tripoint_bub_ms & local ) {
-                if( affects_populated ) {
-                    ccb::domains::maps::invalidate_max_populated_zlev( view, local.z() );
-                }
-                if( affects_light ) {
-                    ccb::domains::maps::set_lightmap_cache_dirty( view, local.z() );
-                }
-                if( affects_transparency ) {
-                    view.set_transparency_cache_dirty( local, true );
-                    view.set_seen_cache_dirty( local );
-                }
-                if( affects_danger ) {
-                    view.set_pathfinding_cache_dirty( local );
-                }
-            } );
+        map_self, p, [&]( map & view, const tripoint_bub_ms & local ) {
+            if( affects_populated ) {
+                ccb::domains::maps::invalidate_max_populated_zlev( view, local.z() );
+            }
+            if( affects_light ) {
+                ccb::domains::maps::set_lightmap_cache_dirty( view, local.z() );
+            }
+            if( affects_transparency ) {
+                view.set_transparency_cache_dirty( local, true );
+                view.set_seen_cache_dirty( local );
+            }
+            if( affects_danger ) {
+                view.set_pathfinding_cache_dirty( local );
+            }
+        } );
     }
     if( map_self.supports_zlevels() && fd_type.accelerated_decay && affects_populated ) {
         ccb::domains::maps::support_dirty( map_self, p );
@@ -439,7 +442,7 @@ void ccb::domains::maps::on_field_modified( map &map_self,  const tripoint_bub_m
     }
 
     ccb::internal::map_split::visit_tile_views( map_self, p, [&]( map & view,
-            const tripoint_bub_ms & local ) {
+    const tripoint_bub_ms & local ) {
         ccb::domains::maps::invalidate_max_populated_zlev( view,  local.z() );
         if( affects_light ) {
             ccb::domains::maps::set_lightmap_cache_dirty( view,  local.z() );

@@ -230,10 +230,10 @@ TEST_CASE( "overlapping_async_quicksaves_preserve_master_commit_barrier",
     std::mutex log_mu;
     std::vector<std::filesystem::path> renamed_targets;
     ccb::session::set_async_save_before_rename_hook_for_test(
-        *writer, [&]( const std::filesystem::path &, const std::filesystem::path & target ) {
-            std::lock_guard<std::mutex> lock( log_mu );
-            renamed_targets.push_back( target );
-        } );
+    *writer, [&]( const std::filesystem::path &, const std::filesystem::path & target ) {
+        std::lock_guard<std::mutex> lock( log_mu );
+        renamed_targets.push_back( target );
+    } );
     ccb::session::pause_async_save_writer_for_test( *writer );
     on_out_of_scope cleanup_hooks( [writer]() {
         ccb::session::set_async_save_before_rename_hook_for_test( *writer, {} );
@@ -320,13 +320,14 @@ TEST_CASE( "failed_async_write_never_advances_committed_generation",
 
     std::atomic<bool> fail_payload{ true };
     ccb::session::set_async_save_failure_injector_for_test(
-        *writer, [&]( const std::filesystem::path & target ) -> std::string {
-            const std::string fname = target.filename().u8string();
-            if( fail_payload.load() && fname.find( ".sav" ) != std::string::npos ) {
-                return "injected save payload failure";
-            }
-            return std::string();
-        } );
+    *writer, [&]( const std::filesystem::path & target ) -> std::string {
+        const std::string fname = target.filename().u8string();
+        if( fail_payload.load() && fname.find( ".sav" ) != std::string::npos )
+        {
+            return "injected save payload failure";
+        }
+        return std::string();
+    } );
     on_out_of_scope clear_injector( [writer]() {
         ccb::session::set_async_save_failure_injector_for_test( *writer, {} );
     } );

@@ -66,6 +66,8 @@
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/npc/npc.h"
+#include "domains/items/item_reload.h"
+#include "domains/items/item_thermal_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -85,18 +87,88 @@ turret_cpu &turret_cpu::operator=( const turret_cpu & )
 
 turret_cpu::turret_cpu( const turret_cpu & ) {}
 
-bool vehicle::is_auto_cookable( const item &it )
+namespace
 {
-    return it.is_comestible() && !it.get_comestible()->cook_result.is_null() &&
-           !it.get_comestible()->cook_result.is_empty();
+enum class thermal_appliance_kind {
+    cooker,
+    dryer
+};
+
+bool is_auto_dryable_item( const item &it )
+{
+    return ccb::domains::items::is_smokable( it ) && !it.has_flag( flag_SMOKED ) &&
+           !it.get_comestible()->smoking_result.is_empty() &&
+           !ccb::domains::items::rotten( it );
 }
 
-static item *find_unfinished_cookable( item &it )
+int dryer_target_energy_kj( const item &it )
 {
-    if( vehicle::is_auto_cookable( it ) ) {
-        const islot_comestible &comest = *it.get_comestible();
-        const int target_energy_kj = units::to_kilojoule < int > ( comest.cook_cost_energy );
-        const int energy_done = std::stoi( it.get_var( "cook_energy_done", "0" ) );
+    const std::int64_t weight_grams = std::max<std::int64_t>( 0,
+                                      units::to_gram<std::int64_t>( it.weight() ) );
+    const std::int64_t energy_kj = ( weight_grams * 25 ) / 10;
+    return static_cast<int>( std::clamp<std::int64_t>( energy_kj, 100, 1000000000LL ) );
+}
+
+const char *thermal_progress_var( thermal_appliance_kind kind )
+{
+    return kind == thermal_appliance_kind::cooker ? "cook_energy_done" : "dry_energy_done";
+}
+
+bool is_thermal_target( const item &it, thermal_appliance_kind kind )
+{
+    return kind == thermal_appliance_kind::cooker ?
+           vehicle::is_auto_cookable( it ) :
+           is_auto_dryable_item( it );
+}
+
+int thermal_target_energy_kj( const item &it, thermal_appliance_kind kind )
+{
+    return kind == thermal_appliance_kind::cooker ?
+           units::to_kilojoule<int>( it.get_comestible()->cook_cost_energy ) :
+           dryer_target_energy_kj( it );
+}
+
+void finish_auto_dried_item( item &it, const islot_comestible &comest, const time_point &now )
+{
+    item result( comest.smoking_result, now );
+    if( it.count_by_charges() ) {
+        result.charges = it.charges;
+    }
+
+    result.set_flag( flag_PROCESSING_RESULT );
+    ccb::domains::items::set_relative_rot( result, ccb::domains::items::get_relative_rot( it ), now );
+    result.unset_flag( flag_PROCESSING_RESULT );
+
+    recipe rec;
+    ccb::domains::items::inherit_flags( result, it, rec );
+    if( !result.has_flag( flag_NUTRIENT_OVERRIDE ) ) {
+        if( !comest.cooks_like.is_empty() ) {
+            item component( comest.cooks_like, ccb::domains::items::birthday( it ), 1 );
+            result.components.add( component );
+        } else {
+            result.components.add( it );
+        }
+        result.recipe_charges = it.count();
+    }
+
+    it = result;
+}
+
+void finish_thermal_item( item &it, const time_point &now, thermal_appliance_kind kind )
+{
+    const islot_comestible &comest = *it.get_comestible();
+    if( kind == thermal_appliance_kind::cooker ) {
+        vehicle::finish_auto_cooked_item( it, comest, now );
+    } else {
+        finish_auto_dried_item( it, comest, now );
+    }
+}
+
+item *find_unfinished_thermal_item( item &it, thermal_appliance_kind kind )
+{
+    if( is_thermal_target( it, kind ) ) {
+        const int target_energy_kj = thermal_target_energy_kj( it, kind );
+        const int energy_done = std::stoi( it.get_var( thermal_progress_var( kind ), "0" ) );
 
         if( energy_done < target_energy_kj ) {
             return &it;
@@ -104,7 +176,7 @@ static item *find_unfinished_cookable( item &it )
     }
 
     for( item *content : it.all_items_top( pocket_type::CONTAINER ) ) {
-        item *found = find_unfinished_cookable( *content );
+        item *found = find_unfinished_thermal_item( *content, kind );
         if( found != nullptr ) {
             return found;
         }
@@ -112,17 +184,185 @@ static item *find_unfinished_cookable( item &it )
     return nullptr;
 }
 
-item *ccb::domains::vehicles::interaction::auto_cooker_current_item( vehicle &veh_self,
-        vehicle_part &vp )
+item *current_thermal_item( vehicle &veh_self, vehicle_part &vp, thermal_appliance_kind kind )
 {
     vehicle_stack items = veh_self.get_items( vp );
     for( item &it : items ) {
-        item *found = find_unfinished_cookable( it );
+        item *found = find_unfinished_thermal_item( it, kind );
         if( found != nullptr ) {
             return found;
         }
     }
     return nullptr;
+}
+
+bool advance_thermal_item_once( item &it, int energy_per_turn_kj, const time_point &now,
+                                thermal_appliance_kind kind )
+{
+    const int target_energy_kj = thermal_target_energy_kj( it, kind );
+    const char *var_name = thermal_progress_var( kind );
+    int energy_done = std::stoi( it.get_var( var_name, "0" ) );
+    const int energy_remaining = target_energy_kj - energy_done;
+    if( energy_remaining > 0 ) {
+        energy_done += std::min( energy_per_turn_kj, energy_remaining );
+    }
+    it.set_var( var_name, std::to_string( energy_done ) );
+    const bool finished = energy_done >= target_energy_kj;
+    if( finished ) {
+        finish_thermal_item( it, now, kind );
+    }
+    return finished;
+}
+
+void process_thermal_part( vehicle &veh_self, map &here, int p, thermal_appliance_kind kind )
+{
+    vehicle_part &vp = veh_self.parts[p];
+    item *current = current_thermal_item( veh_self, vp, kind );
+
+    if( current == nullptr ) {
+        vp.enabled = false;
+        ccb::sim::messages::push( here.world(), m_info,
+                                  kind == thermal_appliance_kind::cooker ?
+                                  _( "The electric cooker has finished and turns off." ) :
+                                  _( "The food dryer cabinet has finished and turns off." ) );
+        return;
+    }
+
+    // The part's epower is drained by power_parts(); here we just advance thermal progress.
+    const units::power draw_power = -vp.info().epower;
+    const int energy_per_turn_kj = std::max( 1,
+                                   ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self, draw_power, 1_turns ) );
+    advance_thermal_item_once( *current, energy_per_turn_kj, calendar::now( veh_self.world() ), kind );
+}
+
+void catch_up_thermal_part( vehicle &veh_self, map &here, int p,
+                            const time_duration &elapsed, thermal_appliance_kind kind,
+                            bool pay_standby = true )
+{
+    const vpart_bitflags required_flag = kind == thermal_appliance_kind::cooker ?
+                                         VPFLAG_AUTO_COOKER : VPFLAG_AUTO_DRYER;
+    vehicle_part &vp = veh_self.parts[p];
+    if( !vp.enabled || !vp.info().has_flag( required_flag ) ) {
+        return;
+    }
+
+    if( to_turns<int>( elapsed ) <= 0 ) {
+        return;
+    }
+
+    if( pay_standby ) {
+        // Pay the standby/accessory cost for all enabled drains over the elapsed period.
+        const units::power standby_power = ccb::domains::vehicles::power_grid::total_accessory_epower(
+                                               veh_self );
+        if( standby_power < 0_W ) {
+            const int standby_energy = std::abs( ccb::domains::vehicles::power_grid::power_to_energy_bat(
+                    veh_self, standby_power, elapsed ) );
+            const int standby_deficit = ccb::domains::vehicles::power_grid::discharge_battery( veh_self, here,
+                                        standby_energy );
+            if( standby_deficit > 0 ) {
+                // Battery couldn't even cover standby drain. Shut everything down,
+                // matching power_parts() behavior when the battery dies.
+                for( const vpart_reference &drain_vp : veh_self.get_enabled_parts(
+                         VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
+                    vehicle_part &pt = drain_vp.part();
+                    if( pt.info().epower < 0_W ) {
+                        pt.enabled = false;
+                        pt.power_disabled = true;
+                    }
+                }
+                return;
+            }
+        }
+    }
+
+    struct pending_item {
+        item *it;
+        int target_energy_kj;
+        int energy_done;
+    };
+    std::vector<pending_item> pending;
+    pending.reserve( 64 );
+
+    const char *var_name = thermal_progress_var( kind );
+    const auto gather_pending = [&]( item & it, auto & gather ) -> void {
+        if( is_thermal_target( it, kind ) )
+        {
+            const int target_energy_kj = thermal_target_energy_kj( it, kind );
+            const int energy_done = std::stoi( it.get_var( var_name, "0" ) );
+
+            if( energy_done < target_energy_kj ) {
+                pending.push_back( { &it, target_energy_kj, energy_done } );
+            }
+        }
+        for( item *content : it.all_items_top( pocket_type::CONTAINER ) )
+        {
+            gather( *content, gather );
+        }
+    };
+
+    {
+        vehicle_stack items = veh_self.get_items( vp );
+        for( item &it : items ) {
+            gather_pending( it, gather_pending );
+        }
+    }
+
+    if( pending.empty() ) {
+        vp.enabled = false;
+        return;
+    }
+
+    const units::power draw_power = -vp.info().epower;
+    int energy_remaining = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,
+                           draw_power, elapsed );
+    const time_point now = calendar::now( veh_self.world() );
+
+    for( pending_item &pi : pending ) {
+        const int needed = pi.target_energy_kj - pi.energy_done;
+        const int applied = std::min( needed, energy_remaining );
+        pi.energy_done += applied;
+        energy_remaining -= applied;
+
+        pi.it->set_var( var_name, std::to_string( pi.energy_done ) );
+        if( pi.energy_done >= pi.target_energy_kj ) {
+            finish_thermal_item( *pi.it, now, kind );
+        }
+        if( energy_remaining <= 0 ) {
+            break;
+        }
+    }
+}
+
+void catch_up_thermal_appliances( vehicle &veh_self, map &here, const time_duration &elapsed )
+{
+    bool pay_standby = true;
+    for( const vpart_reference &vp : veh_self.get_all_parts() ) {
+        if( !vp.part().enabled ) {
+            continue;
+        }
+        if( vp.info().has_flag( VPFLAG_AUTO_COOKER ) ) {
+            catch_up_thermal_part( veh_self, here, vp.part_index(), elapsed,
+                                   thermal_appliance_kind::cooker, pay_standby );
+            pay_standby = false;
+        } else if( vp.info().has_flag( VPFLAG_AUTO_DRYER ) ) {
+            catch_up_thermal_part( veh_self, here, vp.part_index(), elapsed,
+                                   thermal_appliance_kind::dryer, pay_standby );
+            pay_standby = false;
+        }
+    }
+}
+} // namespace
+
+bool vehicle::is_auto_cookable( const item &it )
+{
+    return it.is_comestible() && !it.get_comestible()->cook_result.is_null() &&
+           !it.get_comestible()->cook_result.is_empty();
+}
+
+item *ccb::domains::vehicles::interaction::auto_cooker_current_item( vehicle &veh_self,
+        vehicle_part &vp )
+{
+    return current_thermal_item( veh_self, vp, thermal_appliance_kind::cooker );
 }
 
 void vehicle::finish_auto_cooked_item( item &it, const islot_comestible &comest,
@@ -150,141 +390,31 @@ void vehicle::finish_auto_cooked_item( item &it, const islot_comestible &comest,
 bool vehicle::advance_auto_cooker_item_once( item &it, int energy_per_turn_kj,
         const time_point &now )
 {
-    const islot_comestible &comest = *it.get_comestible();
-    const int target_energy_kj = units::to_kilojoule < int > ( comest.cook_cost_energy );
-
-    int energy_done = std::stoi( it.get_var( "cook_energy_done", "0" ) );
-    const int energy_remaining = target_energy_kj - energy_done;
-    if( energy_remaining > 0 ) {
-        energy_done += std::min( energy_per_turn_kj, energy_remaining );
-    }
-
-    it.set_var( "cook_energy_done", std::to_string( energy_done ) );
-
-    const bool finished = energy_done >= target_energy_kj;
-    if( finished ) {
-        finish_auto_cooked_item( it, comest, now );
-    }
-    return finished;
+    return advance_thermal_item_once( it, energy_per_turn_kj, now, thermal_appliance_kind::cooker );
 }
 
 void ccb::domains::vehicles::interaction::process_auto_cooker_part( vehicle &veh_self,  map &here,
         int p )
 {
-    static_cast < void >( here );
-    vehicle_part &vp = veh_self.parts[p];
-    item *current = ccb::domains::vehicles::interaction::auto_cooker_current_item( veh_self,  vp );
-
-    if( current == nullptr ) {
-        vp.enabled = false;
-        ccb::sim::messages::push( here.world(),  m_info,
-                                  _( "The electric cooker has finished and turns off." ) );
-        return;
-    }
-
-    // The part's epower is drained by power_parts(); here we just advance cooking progress.
-    const units::power cook_power = -vp.info().epower;
-    const int energy_per_turn_kj = std::max( 1,
-                                   ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  cook_power, 1_turns ) );
-    vehicle::advance_auto_cooker_item_once( *current, energy_per_turn_kj,
-                                            calendar::now( veh_self.world() ) );
+    process_thermal_part( veh_self, here, p, thermal_appliance_kind::cooker );
 }
 
 void ccb::domains::vehicles::interaction::catch_up_auto_cooker( vehicle &veh_self,  map &here,
         int p, const time_duration &elapsed )
 {
-    vehicle_part &vp = veh_self.parts[p];
-    if( !vp.enabled || !vp.info().has_flag( VPFLAG_AUTO_COOKER ) ) {
-        return;
-    }
+    catch_up_thermal_part( veh_self, here, p, elapsed, thermal_appliance_kind::cooker );
+}
 
-    if( to_turns < int > ( elapsed ) <= 0 ) {
-        return;
-    }
+void ccb::domains::vehicles::interaction::process_auto_dryer_part( vehicle &veh_self, map &here,
+        int p )
+{
+    process_thermal_part( veh_self, here, p, thermal_appliance_kind::dryer );
+}
 
-    // Pay the standby/accessory cost for all enabled drains over the elapsed period.
-    // The auto-cooker's epower is included here, so its cooking energy is already paid.
-    const units::power standby_power = ccb::domains::vehicles::power_grid::total_accessory_epower(
-                                           veh_self );
-    if( standby_power < 0_W ) {
-        const int standby_energy = std::abs( ccb::domains::vehicles::power_grid::power_to_energy_bat(
-                veh_self,  standby_power, elapsed ) );
-        const int standby_deficit = ccb::domains::vehicles::power_grid::discharge_battery( veh_self,  here,
-                                    standby_energy );
-        if( standby_deficit > 0 ) {
-            // Battery couldn't even cover standby drain. Shut everything down,
-            // matching power_parts() behavior when the battery dies.
-            for( const vpart_reference &drain_vp : veh_self.get_enabled_parts(
-                     VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
-                vehicle_part &pt = drain_vp.part();
-                if( pt.info().epower < 0_W ) {
-                    pt.enabled = false;
-                    pt.power_disabled = true;
-                }
-            }
-            return;
-        }
-    }
-
-    // Gather all unfinished cookable items in one scan (including items inside containers).
-    struct pending_item {
-        item *it;
-        int target_energy_kj;
-        int energy_done;
-    };
-    std::vector < pending_item > pending;
-    pending.reserve( 64 );
-
-    const auto gather_pending = [&]( item & it, auto & gather ) -> void {
-        if( vehicle::is_auto_cookable( it ) )
-        {
-            const islot_comestible &comest = *it.get_comestible();
-            const int target_energy_kj = units::to_kilojoule < int > ( comest.cook_cost_energy );
-            const int energy_done = std::stoi( it.get_var( "cook_energy_done", "0" ) );
-
-            if( energy_done < target_energy_kj ) {
-                pending.push_back( { &it, target_energy_kj, energy_done } );
-            }
-        }
-        for( item *content : it.all_items_top( pocket_type::CONTAINER ) )
-        {
-            gather( *content, gather );
-        }
-    };
-
-    {
-        vehicle_stack items = veh_self.get_items( vp );
-        for( item &it : items ) {
-            gather_pending( it, gather_pending );
-        }
-    }
-
-    if( pending.empty() ) {
-        vp.enabled = false;
-        return;
-    }
-
-    // Cooking energy available over the elapsed time (already paid via the standby drain above).
-    const units::power cook_power = -vp.info().epower;
-    int energy_remaining = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,
-                           cook_power, elapsed );
-
-    // Apply energy to items in order until exhausted.
-    for( pending_item &pi : pending ) {
-        const int needed = pi.target_energy_kj - pi.energy_done;
-        const int applied = std::min( needed, energy_remaining );
-        pi.energy_done += applied;
-        energy_remaining -= applied;
-
-        pi.it->set_var( "cook_energy_done", std::to_string( pi.energy_done ) );
-        if( pi.energy_done >= pi.target_energy_kj ) {
-            vehicle::finish_auto_cooked_item( *pi.it, *pi.it->get_comestible(),
-                                              calendar::now( veh_self.world() ) );
-        }
-        if( energy_remaining <= 0 ) {
-            break;
-        }
-    }
+void ccb::domains::vehicles::interaction::catch_up_auto_dryer( vehicle &veh_self, map &here,
+        int p, const time_duration &elapsed )
+{
+    catch_up_thermal_part( veh_self, here, p, elapsed, thermal_appliance_kind::dryer );
 }
 
 namespace
@@ -420,17 +550,8 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
     // TODO: Have it wash cars from blood?
     update_vehicle_weather_generation( veh_self, here, update_from, update_to, elapsed );
 
-    // Catch up auto cookers that were running while the vehicle was off-map.
-    for( size_t idx = 0; idx < veh_self.parts.size(); ++idx ) {
-        const vehicle_part &vp = veh_self.parts[idx];
-        if( vp.removed || vp.is_fake || !vp.enabled ) {
-            continue;
-        }
-        if( vp.info().has_flag( VPFLAG_AUTO_COOKER ) ) {
-            ccb::domains::vehicles::interaction::catch_up_auto_cooker(
-                veh_self, here, static_cast<int>( idx ), elapsed );
-        }
-    }
+    // Catch up auto cookers and food dryers that were running while the vehicle was off-map.
+    catch_up_thermal_appliances( veh_self, here, elapsed );
 }
 
 int ccb::domains::vehicles::power_grid::catchup_off_map_renewables( vehicle &veh_self,

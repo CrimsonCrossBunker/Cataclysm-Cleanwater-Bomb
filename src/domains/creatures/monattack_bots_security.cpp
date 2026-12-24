@@ -137,7 +137,8 @@ bool mattack::photograph( monster *z )
                               : _( "a robotic voice boom, \"Citizen <female_full_name>!\"" ),
                               player_character.world() );
     } else if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
-        msg = string_format( _( "a robotic voice boom, \"Citizen %s!\"" ), player_character.identity().name );
+        msg = string_format( _( "a robotic voice boom, \"Citizen %s!\"" ),
+                             player_character.identity().name );
     } else {
         msg = _( "a robotic voice boom, \"Citizen… database connection lost!\"" );
     }

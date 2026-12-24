@@ -79,7 +79,8 @@ bool ma_requirements::is_valid_character( const Character &u ) const
     bool is_armed = u.is_armed();
     bool forced_unarmed = u.progression().martial_arts_data->selected_force_unarmed();
     bool weapon_ok = melee_allowed && weapon && is_valid_weapon( *weapon );
-    bool style_weapon = weapon && u.progression().martial_arts_data->selected_has_weapon( weapon->typeId() );
+    bool style_weapon = weapon &&
+                        u.progression().martial_arts_data->selected_has_weapon( weapon->typeId() );
     bool all_weapons = u.progression().martial_arts_data->selected_allow_all_weapons();
 
     bool melee_ok = weapon_ok && ( style_weapon || all_weapons );

@@ -114,10 +114,67 @@ const recipe &recipe_dictionary::get_craft( const itype_id &id )
 }
 
 
+recipe_subset::recipe_subset( const recipe_subset &other )
+    : recipes( other.recipes ),
+      recipe_ids( other.recipe_ids ),
+      difficulties( other.difficulties ),
+      category( other.category ),
+      component_dirty( !other.recipes.empty() )
+{
+}
+
+recipe_subset &recipe_subset::operator=( const recipe_subset &other )
+{
+    if( this == &other ) {
+        return *this;
+    }
+    recipes = other.recipes;
+    recipe_ids = other.recipe_ids;
+    difficulties = other.difficulties;
+    category = other.category;
+    component.clear();
+    component_dirty = !recipes.empty();
+    return *this;
+}
+
+void recipe_subset::rebuild_component_index() const
+{
+    component.clear();
+    for( const recipe *r : recipes ) {
+        for( const auto &opts : r->simple_requirements().get_components() ) {
+            for( const item_comp &comp : opts ) {
+                component[comp.type].insert( r );
+            }
+        }
+    }
+    component_dirty = false;
+}
+
 const std::set<const recipe *> &recipe_subset::of_component( const itype_id &id ) const
 {
+    if( component_dirty ) {
+        rebuild_component_index();
+    }
     auto iter = component.find( id );
     return iter != component.end() ? iter->second : null_match;
+}
+
+bool recipe_subset::has_category( const crafting_category_id &cat ) const
+{
+    const auto iter = category.find( cat );
+    if( iter == category.end() ) {
+        return false;
+    }
+    return std::any_of( iter->second.begin(), iter->second.end(), []( const recipe * e ) {
+        return !e->obsolete;
+    } );
+}
+
+const std::set<const recipe *> &recipe_subset::in_category_set(
+    const crafting_category_id &cat ) const
+{
+    const auto iter = category.find( cat );
+    return iter != category.end() ? iter->second : null_match;
 }
 
 void recipe_dictionary::load_recipe( const JsonObject &jo, const std::string &src )

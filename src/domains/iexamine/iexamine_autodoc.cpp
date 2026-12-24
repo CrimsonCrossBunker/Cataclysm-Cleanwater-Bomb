@@ -204,8 +204,8 @@ void autodoc_execute_install_cbm( map &here, Character &you, Character &patient,
                                   Character &null_player, const bool needs_anesthesia )
 {
     item_location bionic = ccb::internal::iexamine_split::query_nearby_or_inv_item(
-            you, here, "iexamine::autodoc_install_bionic",
-            _( "Install which bionic?" ), 5, _( "You have no bionics to install." ),
+                               you, here, "iexamine::autodoc_install_bionic",
+                               _( "Install which bionic?" ), 5, _( "You have no bionics to install." ),
     []( const item_location & cand ) {
         return ccb::domains::items::is_bionic( *cand ) && cand->type->bionic != nullptr;
     },
@@ -223,7 +223,7 @@ void autodoc_execute_install_cbm( map &here, Character &you, Character &patient,
     std::vector<item_comp> progs;
     bool has_install_program = false;
     std::vector<const item *> install_programs = you.crafting_inventory().items_with( [itemtype](
-            const item & it ) -> bool { return it.typeId() == itemtype->bionic->installation_data; } );
+                const item & it ) -> bool { return it.typeId() == itemtype->bionic->installation_data; } );
     if( !install_programs.empty() ) {
         has_install_program = true;
         progs.emplace_back( install_programs[0]->typeId(), 1 );
@@ -236,7 +236,8 @@ void autodoc_execute_install_cbm( map &here, Character &you, Character &patient,
     anesth_in.patient_weight_kg = units::to_kilogram( ccb::domains::character::bodyweight( patient ) );
     const ccb::sim::behaviors::AnesthesiaPlan anesth_plan =
         ccb::sim::behaviors::evaluate_anesthesia_plan( anesth_in );
-    const requirement_data req_anesth = *requirement_data_anesthetic * anesth_plan.install_req_multiplier;
+    const requirement_data req_anesth = *requirement_data_anesthetic *
+                                        anesth_plan.install_req_multiplier;
 
     if( ccb::domains::character::can_install_bionics( patient, ( *itemtype ), installer, true,
             has_install_program ? 10 : -1 ) && bionic ) {
@@ -255,8 +256,9 @@ void autodoc_execute_install_cbm( map &here, Character &you, Character &patient,
             you.invalidate_crafting_inventory();
         }
         installer.mod_moves( -to_moves<int>( 1_minutes ) );
-        ccb::domains::character::install_bionics( patient,  ( *itemtype ), installer, true, has_install_program ? 10 : -1,
-                                 source_item );
+        ccb::domains::character::install_bionics( patient, ( *itemtype ), installer, true,
+                has_install_program ? 10 : -1,
+                source_item );
         if( has_install_program ) {
             you.consume_items( progs );
         }
@@ -436,7 +438,7 @@ void autodoc_execute_rad_away( Character &patient )
                                            _( "The Autodoc detected an anti-radiation drug in <npcname>'s bloodstream, so it decided not to administer them another dose right now." ) );
         } else {
             ccb::sim::messages::push( patient.world(),  m_good,
-                     _( "The Autodoc administered an anti-radiation drug to treat radiation poisoning." ) );
+                                      _( "The Autodoc administered an anti-radiation drug to treat radiation poisoning." ) );
             patient.mod_pain( 3 );
             patient.add_effect( effect_pblue, 1_hours );
         }

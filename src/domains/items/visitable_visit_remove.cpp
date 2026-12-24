@@ -55,7 +55,7 @@ static VisitResponse visit_internal( const std::function<VisitResponse( item *, 
             return VisitResponse::ABORT;
 
         case VisitResponse::NEXT:
-            if( ccb::domains::items::visit_contents( *(m_node),  func, m_node ) == VisitResponse::ABORT ) {
+            if( ccb::domains::items::visit_contents( *( m_node ),  func, m_node ) == VisitResponse::ABORT ) {
                 return VisitResponse::ABORT;
             }
             [[fallthrough]];
@@ -68,8 +68,9 @@ static VisitResponse visit_internal( const std::function<VisitResponse( item *, 
     return VisitResponse::ABORT;
 }
 
-VisitResponse ccb::domains::items::visit_contents( item &item_self,  const std::function<VisitResponse( item *, item * )>
-                                    &func, item *parent )
+VisitResponse ccb::domains::items::visit_contents( item &item_self,
+        const std::function<VisitResponse( item *, item * )>
+        &func, item *parent )
 {
     return item_self.get_contents().visit_contents( func, parent );
 }
@@ -358,7 +359,7 @@ std::list<item> inventory::remove_items_with( const
                 }
 
             } else {
-                ccb::domains::items::remove_internal( *(istack_iter),  filter, count, res );
+                ccb::domains::items::remove_internal( *( istack_iter ),  filter, count, res );
                 ++istack_iter;
             }
         }
@@ -456,13 +457,13 @@ std::list<item> outfit::remove_items_with( Character &guy,
     std::list<item> res;
     for( auto iter = worn.begin(); iter != worn.end(); ) {
         if( filter( *iter ) ) {
-            ccb::domains::items::on_takeoff( *(iter),  guy );
+            ccb::domains::items::on_takeoff( *( iter ),  guy );
             res.splice( res.end(), worn, iter++ );
             if( --count == 0 ) {
                 return res;
             }
         } else {
-            ccb::domains::items::remove_internal( *(iter),  filter, count, res );
+            ccb::domains::items::remove_internal( *( iter ),  filter, count, res );
             if( count == 0 ) {
                 return res;
             }
@@ -551,7 +552,7 @@ std::list<item> map_cursor::remove_items_with( const
                 break;
             }
         } else {
-            ccb::domains::items::remove_internal( *(iter),  filter, count, res );
+            ccb::domains::items::remove_internal( *( iter ),  filter, count, res );
             if( count == 0 ) {
                 break;
             }
@@ -609,7 +610,7 @@ std::list<item> vehicle_cursor::remove_items_with( const
                 return res;
             }
         } else {
-            ccb::domains::items::remove_internal( *(iter),  filter, count, res );
+            ccb::domains::items::remove_internal( *( iter ),  filter, count, res );
             if( count == 0 ) {
                 return res;
             }

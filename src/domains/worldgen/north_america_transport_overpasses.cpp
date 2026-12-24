@@ -278,7 +278,8 @@ void precompute_controlled_candidates( std::size_t mapped_count,
     }
 }
 
-bool has_synthetic_exit_candidate( const std::map<std::size_t, std::vector<exit_candidate>> &city_exits )
+bool has_synthetic_exit_candidate( const std::map<std::size_t, std::vector<exit_candidate>>
+                                   &city_exits )
 {
     for( const auto &pair : city_exits ) {
         for( const exit_candidate &cand : pair.second ) {
@@ -297,7 +298,7 @@ int evaluate_through_connections( point center, const highway_stroke &axis,
     int connected = 0;
     for( const int s : {
              -1, 1
-         } ) {
+             } ) {
         const point sample = center + point( std::lround( s * 120 * axis.east ),
                                              std::lround( s * 120 * axis.south ) );
         const auto &nearby = route_index.nearby_routes( sample );
@@ -444,16 +445,16 @@ void append_narrow_rural_routes( point_abs_omt origin, int side,
 }
 
 void run_overpass_crossing_passes( const ccb::sim::WorldRuntime *const world,
-                                 std::size_t mapped_count,
-                                 const std::vector<wide_route> &routes,
-                                 const highway_route_index &route_index,
-                                 const std::vector<std::vector<std::size_t>> &cands_per_route,
-                                 const urban_viaduct_registry &viaduct_reg,
-                                 const std::set<point> &approved_perimeter_ramps,
-                                 const std::map<point, synthetic_exit_plan> &synthetic_exits,
-                                 const std::function<bool( point )> &dry,
-                                 std::vector<wide_bridge_span> &spans,
-                                 std::vector<overpass_span_meta> &meta )
+                                   std::size_t mapped_count,
+                                   const std::vector<wide_route> &routes,
+                                   const highway_route_index &route_index,
+                                   const std::vector<std::vector<std::size_t>> &cands_per_route,
+                                   const urban_viaduct_registry &viaduct_reg,
+                                   const std::set<point> &approved_perimeter_ramps,
+                                   const std::map<point, synthetic_exit_plan> &synthetic_exits,
+                                   const std::function<bool( point )> &dry,
+                                   std::vector<wide_bridge_span> &spans,
+                                   std::vector<overpass_span_meta> &meta )
 {
     const auto through = [&routes, &route_index]( point center, const highway_stroke & axis ) {
         return evaluate_through_connections( center, axis, routes, route_index );

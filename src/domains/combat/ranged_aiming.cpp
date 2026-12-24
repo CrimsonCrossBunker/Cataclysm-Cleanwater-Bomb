@@ -298,7 +298,7 @@ double aim_turning_recoil( const Character &you, const tripoint_bub_ms &src,
         double lateral_ratio = 1.0;
         if( aim_length > 0.0 && move_length > 0.0 ) {
             const double dot_product = static_cast < double >( aim_vec.x() * move_vec.x() +
-                aim_vec.y() * move_vec.y() );
+                                       aim_vec.y() * move_vec.y() );
             const double cos_theta = clamp( dot_product / ( aim_length * move_length ),
                                             -1.0, 1.0 );
             lateral_ratio = std::sqrt( std::max( 0.0, 1.0 - cos_theta * cos_theta ) );
@@ -318,12 +318,14 @@ static bool aim_gun_until_recoil( Character &you, const item &weapon,
                                   const tripoint_bub_ms &dst, int aim_threshold,
                                   bool require_aim_move )
 {
-    const double sight_dispersion = ccb::domains::character::most_accurate_aiming_method_limit( you,  weapon );
+    const double sight_dispersion = ccb::domains::character::most_accurate_aiming_method_limit( you,
+                                    weapon );
     const Target_attributes target( you.world(), you.pos_bub(), dst );
     const double min_recoil = calculate_aim_cap( you, dst );
     const auto aimed = [&]() {
         // Aim to the requested threshold or the best the sights and target allow.
-        return you.body_state().recoil <= aim_threshold || you.body_state().recoil - sight_dispersion <= min_recoil;
+        return you.body_state().recoil <= aim_threshold ||
+               you.body_state().recoil - sight_dispersion <= min_recoil;
     };
     if( require_aim_move ) {
         do_aim( you, weapon, target, min_recoil );

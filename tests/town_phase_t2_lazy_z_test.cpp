@@ -58,7 +58,8 @@ void setup_clean_test_world()
 void prefill_field_ring( const tripoint_abs_omt &center_omt,
                          const point_abs_omt *const extra_skip_omt = nullptr )
 {
-    const tripoint_abs_sm center_sm = project_to<coords::sm>( center_omt ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    const tripoint_abs_sm center_sm = project_to<coords::sm>( center_omt ) - point( HALF_MAPSIZE,
+                                      HALF_MAPSIZE );
     for( int gx = 0; gx < MAPSIZE; ++gx ) {
         for( int gy = 0; gy < MAPSIZE; ++gy ) {
             const tripoint_abs_sm sm_xy = center_sm + point( gx, gy );
@@ -72,7 +73,8 @@ void prefill_field_ring( const tripoint_abs_omt &center_omt,
                                         oter_id( z == 0 ? "field" : ( z < 0 ? "solid_earth" : "open_air" ) ) );
                 const tripoint_abs_sm sm_z( sm_xy.xy(), z );
                 if( MAPBUFFER.get_submap_if_loaded( sm_z ) == nullptr ) {
-                    MAPBUFFER.generate_uniform( sm_z, ter_str_id( z == 0 ? "t_grass" : ( z < 0 ? "t_rock" : "t_open_air" ) ) );
+                    MAPBUFFER.generate_uniform( sm_z,
+                                                ter_str_id( z == 0 ? "t_grass" : ( z < 0 ? "t_rock" : "t_open_air" ) ) );
                 }
             }
         }
@@ -193,7 +195,9 @@ TEST_CASE( "town_phase_t2_lazy_z_materializes_in_place_without_invalidating_mapt
     const tripoint_abs_omt tower_omt( 260, 260, 0 );
     const point_abs_omt east_xy = tower_omt.xy() + point::east;
     prefill_field_ring( tower_omt, &east_xy );
-    for( const point_abs_omt &xy : { tower_omt.xy(), east_xy } ) {
+    for( const point_abs_omt &xy : {
+             tower_omt.xy(), east_xy
+         } ) {
         for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
             overmap_buffer.ter_set( { xy, z }, oter_id( z < 0 ? "solid_earth" : "open_air" ) );
         }
@@ -272,7 +276,9 @@ TEST_CASE( "town_phase_t3_saved_omt_restores_missing_uniform_levels_without_mapg
     map &here = get_map();
     const tripoint_abs_omt saved_omt( 280, 280, 0 );
     const tripoint_abs_omt fresh_omt( 284, 280, 0 );
-    for( const tripoint_abs_omt &omt : { saved_omt, fresh_omt } ) {
+    for( const tripoint_abs_omt &omt : {
+             saved_omt, fresh_omt
+         } ) {
         for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
             overmap_buffer.ter_set( { omt.xy(), z },
                                     oter_id( z == 0 ? "field" : ( z < 0 ? "solid_earth" : "open_air" ) ) );

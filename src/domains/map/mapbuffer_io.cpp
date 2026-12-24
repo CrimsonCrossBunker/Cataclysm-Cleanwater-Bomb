@@ -232,9 +232,12 @@ bool dispatch_uncompressed_quads_async(
                          on_drained );
         }
         record_dispatched_quad_hashes(
-        saved_quad_hashes,
-        { { quad.om_addr, payload_hash, payload_size, quad.clean_slots,
-            quad.clean_eligible, quad.remove } },
+        saved_quad_hashes, {
+            {
+                quad.om_addr, payload_hash, payload_size, quad.clean_slots,
+                quad.clean_eligible, quad.remove
+            }
+        },
         target, false, failed_ops, queued );
         if( !queued ) {
             all_queued = false;

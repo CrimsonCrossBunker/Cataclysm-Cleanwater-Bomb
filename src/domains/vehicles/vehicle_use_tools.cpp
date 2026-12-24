@@ -104,7 +104,8 @@ void vpart_position::form_inventory( map &here, temp_crafting_inventory &inv,
             if( craft_reservation::contains_reserved( here.world(), it ) ) {
                 continue;
             }
-            if( ccb::domains::items::empty_container( it ) && ccb::domains::items::is_watertight_container( it ) ) {
+            if( ccb::domains::items::empty_container( it ) &&
+                ccb::domains::items::is_watertight_container( it ) ) {
                 const int count = it.count_by_charges() ? it.charges : 1;
                 inv.update_liq_container_count( it.typeId(), count );
             }
@@ -177,7 +178,8 @@ void prepare_multimag_battery_pocket( vehicle &veh, map &here, item &tool,
         }
         item mag( mag_type );
         ccb::domains::items::clear_items( mag );
-        const int cap = ccb::domains::items::ammo_capacity( mag, ccb::internal::vehicle_use_split::ammo_battery_id(), false, here.world() );
+        const int cap = ccb::domains::items::ammo_capacity( mag,
+                        ccb::internal::vehicle_use_split::ammo_battery_id(), false, here.world() );
         const int set_qty = std::min( batt_avail, cap );
         mag.ammo_set( itype_battery, set_qty );
         if( pkt->insert_item( mag ).success() ) {
@@ -386,7 +388,8 @@ void vehicle::drain_back_multimag( vehicle &veh, map &here, const item &tool,
     }
 }
 
-int ccb::domains::vehicles::interaction::run_legacy_charge_tool_uses( vehicle &veh_self,  map &here, const itype_id &tool_type, int uses )
+int ccb::domains::vehicles::interaction::run_legacy_charge_tool_uses( vehicle &veh_self,  map &here,
+        const itype_id &tool_type, int uses )
 {
     if( uses <= 0 || !tool_type->tool ) {
         return 0;
@@ -403,16 +406,18 @@ int ccb::domains::vehicles::interaction::run_legacy_charge_tool_uses( vehicle &v
         return 0;
     }
     const int got_uses = ccb::domains::items::consume_tool_uses( tool,  do_uses, here,
-        tripoint_bub_ms::zero, nullptr );
-    const int consumed = ammo_in_tool - ccb::domains::items::ammo_remaining_linked( tool,  here, nullptr );
+                         tripoint_bub_ms::zero, nullptr );
+    const int consumed = ammo_in_tool - ccb::domains::items::ammo_remaining_linked( tool,  here,
+                         nullptr );
     if( consumed > 0 ) {
         ccb::domains::vehicles::power_grid::discharge_battery( veh_self,  here, consumed );
     }
     return got_uses;
 }
 
-std::pair<const itype_id &, int> ccb::domains::vehicles::interaction::tool_ammo_available( const vehicle &veh_self,  map &here,
-        const itype_id &tool_type )
+std::pair<const itype_id &, int> ccb::domains::vehicles::interaction::tool_ammo_available(
+    const vehicle &veh_self,  map &here,
+    const itype_id &tool_type )
 {
     if( !tool_type->tool ) {
         return { itype_id::NULL_ID(), 0 };
@@ -430,7 +435,8 @@ std::pair<const itype_id &, int> ccb::domains::vehicles::interaction::tool_ammo_
     }
 }
 
-int ccb::domains::vehicles::interaction::prepare_tool( const vehicle &veh_self,  map &here, item &tool )
+int ccb::domains::vehicles::interaction::prepare_tool( const vehicle &veh_self,  map &here,
+        item &tool )
 {
     tool.set_flag( json_flag_PSEUDO );
 
@@ -446,7 +452,8 @@ int ccb::domains::vehicles::interaction::prepare_tool( const vehicle &veh_self, 
         return total;
     }
 
-    const auto &[ammo_itype_id, ammo_amount] = ccb::domains::vehicles::interaction::tool_ammo_available( veh_self,  here, tool.typeId() );
+    const auto &[ammo_itype_id, ammo_amount] = ccb::domains::vehicles::interaction::tool_ammo_available(
+                veh_self,  here, tool.typeId() );
     if( ammo_itype_id.is_null() ) {
         return 0; // likely tool needs no ammo
     }
@@ -513,7 +520,8 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
             return false;
         }
     } else {
-        const auto &[type_id, amount] = ccb::domains::vehicles::interaction::tool_ammo_available( veh,  *here, tool_type );
+        const auto &[type_id, amount] = ccb::domains::vehicles::interaction::tool_ammo_available( veh,
+                                        *here, tool_type );
         ammo_type_id = type_id;
         avail_ammo_amount = amount;
         ammo_in_tool = ccb::domains::vehicles::interaction::prepare_tool( veh,  *here, tool );
@@ -521,7 +529,8 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
             return false;
         }
     }
-    const bool is_battery_tool = !ammo_type_id.is_null() && ammo_type_id->ammo->type == ccb::internal::vehicle_use_split::ammo_battery_id();
+    const bool is_battery_tool = !ammo_type_id.is_null() &&
+                                 ammo_type_id->ammo->type == ccb::internal::vehicle_use_split::ammo_battery_id();
     if( !no_invoke ) {
         // TODO: pass map or go abs
         if( method.empty() ) {
@@ -546,7 +555,8 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
     if( is_multimag ) {
         vehicle::drain_back_multimag( veh, *here, tool, mm_bindings );
     } else {
-        const int used_charges = ammo_in_tool - ccb::domains::items::ammo_remaining_linked( tool,  *here, nullptr );
+        const int used_charges = ammo_in_tool - ccb::domains::items::ammo_remaining_linked( tool,  *here,
+                                 nullptr );
         if( used_charges > 0 ) {
             if( is_battery_tool ) {
                 // if tool has less battery charges than it started with - discharge from vehicle batteries

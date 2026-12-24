@@ -45,21 +45,25 @@ static const mutation_category_id mutation_category_ANY( "ANY" );
 static const trait_id trait_CHAOTIC( "CHAOTIC" );
 static const trait_id trait_CHAOTIC_BAD( "CHAOTIC_BAD" );
 
-bool ccb::domains::character::mutation_ok( const Character &char_self,  const trait_id &mutation, bool allow_good, bool allow_bad,
-                             bool allow_neutral,
-                             const vitamin_id &mut_vit )
+bool ccb::domains::character::mutation_ok( const Character &char_self,  const trait_id &mutation,
+        bool allow_good, bool allow_bad,
+        bool allow_neutral,
+        const vitamin_id &mut_vit )
 {
-    if( mut_vit != vitamin_id::NULL_ID() && char_self.vitamin_get( mut_vit ) < mutation->vitamin_cost ) {
+    if( mut_vit != vitamin_id::NULL_ID() &&
+        char_self.vitamin_get( mut_vit ) < mutation->vitamin_cost ) {
         // We don't have the required mutagen vitamins
         add_msg_debug( debugmode::DF_MUTATION, "mutation_ok( %s ) failed: not enough vitamins",
                        mutation.c_str() );
         return false;
     }
-    return ccb::domains::character::mutation_ok( char_self,  mutation, allow_good, allow_bad, allow_neutral );
+    return ccb::domains::character::mutation_ok( char_self,  mutation, allow_good, allow_bad,
+            allow_neutral );
 }
 
-bool ccb::domains::character::mutation_ok( const Character &char_self,  const trait_id &mutation, bool allow_good, bool allow_bad,
-                             bool allow_neutral )
+bool ccb::domains::character::mutation_ok( const Character &char_self,  const trait_id &mutation,
+        bool allow_good, bool allow_bad,
+        bool allow_neutral )
 {
     if( !ccb::domains::character::is_category_allowed( char_self,  mutation->category ) ) {
         return false;
@@ -67,7 +71,8 @@ bool ccb::domains::character::mutation_ok( const Character &char_self,  const tr
     if( mutation_branch::trait_is_blacklisted( mutation ) ) {
         return false;
     }
-    if( ccb::domains::character::has_permanent_trait( char_self,  mutation ) || ccb::domains::character::has_child_flag( char_self,  mutation ) ) {
+    if( ccb::domains::character::has_permanent_trait( char_self,  mutation ) ||
+        ccb::domains::character::has_child_flag( char_self,  mutation ) ) {
         // We already have this mutation or something that replaces it.
         add_msg_debug( debugmode::DF_MUTATION, "mutation_ok( %s ): failed, trait or child already present",
                        mutation.c_str() );
@@ -107,7 +112,8 @@ bool ccb::domains::character::mutation_ok( const Character &char_self,  const tr
     return true;
 }
 
-bool ccb::domains::character::roll_bad_mutation( const Character &char_self,  const mutation_category_id &categ )
+bool ccb::domains::character::roll_bad_mutation( const Character &char_self,
+        const mutation_category_id &categ )
 {
     // We will never have worse odds than this no matter our instability
     float MAX_BAD_CHANCE = 0.67;
@@ -116,7 +122,8 @@ bool ccb::domains::character::roll_bad_mutation( const Character &char_self,  co
     bool ret = false;
 
     // The following values are, respectively, the total number of non-bad traits in a category and
-    int muts_max = ccb::domains::character::get_total_in_category( char_self,  categ, mut_count_type::POSITIVE );
+    int muts_max = ccb::domains::character::get_total_in_category( char_self,  categ,
+                   mut_count_type::POSITIVE );
     // how many good mutations we have in total. Mutations which don't belong to the tree we're mutating towards count double for this value. Starting traits don't count at all.
     int insta_actual = ccb::domains::character::get_instability_per_category( char_self,  categ );
 
@@ -135,7 +142,8 @@ bool ccb::domains::character::roll_bad_mutation( const Character &char_self,  co
     }
 }
 
-namespace {
+namespace
+{
 
 void collect_category_mutation_candidates( const Character &ch, const mutation_category_id &cat,
         const vitamin_id &mut_vit, const bool allow_good, const bool allow_bad,
@@ -167,7 +175,8 @@ void collect_category_mutation_candidates( const Character &ch, const mutation_c
             // ...consider the mutations that replace it.
             for( const trait_id &mutation : base_mdata.replacements ) {
                 if( mutation->valid &&
-                    ccb::domains::character::mutation_ok( ch, mutation, allow_good, allow_bad, allow_neutral, mut_vit ) &&
+                    ccb::domains::character::mutation_ok( ch, mutation, allow_good, allow_bad, allow_neutral,
+                            mut_vit ) &&
                     mutation_is_in_category( mutation, cat ) ) {
                     add_msg_debug( debugmode::DF_MUTATION,
                                    "mutate: trait %s found, replacement trait %s pushed to upgrades list", base_mutation.c_str(),
@@ -179,7 +188,8 @@ void collect_category_mutation_candidates( const Character &ch, const mutation_c
             // ...consider the mutations that add to it.
             for( const trait_id &mutation : base_mdata.additions ) {
                 if( mutation->valid &&
-                    ccb::domains::character::mutation_ok( ch, mutation, allow_good, allow_bad, allow_neutral, mut_vit ) &&
+                    ccb::domains::character::mutation_ok( ch, mutation, allow_good, allow_bad, allow_neutral,
+                            mut_vit ) &&
                     mutation_is_in_category( mutation, cat ) ) {
                     add_msg_debug( debugmode::DF_MUTATION,
                                    "mutate: trait %s found, addition trait %s pushed to upgrades list",
@@ -193,7 +203,8 @@ void collect_category_mutation_candidates( const Character &ch, const mutation_c
     // Remove anything we already have, that we have a child of, that
     // goes against our intention of a good/bad mutation, or that we lack resources for
     for( size_t i = 0; i < valid.size(); i++ ) {
-        if( ( !ccb::domains::character::mutation_ok( ch, valid[i], allow_good, allow_bad, allow_neutral, mut_vit ) ) ||
+        if( ( !ccb::domains::character::mutation_ok( ch, valid[i], allow_good, allow_bad, allow_neutral,
+                mut_vit ) ) ||
             ( !valid[i]->valid ) ) {
             add_msg_debug( debugmode::DF_MUTATION, "mutate: trait %s removed from valid trait list",
                            ( valid.begin() + i )->c_str() );
@@ -419,8 +430,9 @@ void Character::mutate( )
     mutate( 1, false );
 }
 
-void ccb::domains::character::mutate_category( Character &char_self,  const mutation_category_id &cat, const bool use_vitamins,
-                                 const bool true_random )
+void ccb::domains::character::mutate_category( Character &char_self,
+        const mutation_category_id &cat, const bool use_vitamins,
+        const bool true_random )
 {
     // Hacky ID comparison is better than separate hardcoded branch used before
     // TODO: Turn it into the null id
@@ -430,7 +442,8 @@ void ccb::domains::character::mutate_category( Character &char_self,  const muta
         return;
     }
 
-    bool select_mutation = char_self.world() != nullptr && (&char_self) == &char_self.world()->player() &&
+    bool select_mutation = char_self.world() != nullptr &&
+                           ( &char_self ) == &char_self.world()->player() &&
                            ( options_manager::get_option<bool>( char_self.world()->options(), "SHOW_MUTATION_SELECTOR" ) ||
                              char_self.calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
     const bool has_choice_session = ccb::sim::active_choice_session( char_self.world() ) != nullptr;
@@ -461,7 +474,8 @@ void ccb::domains::character::mutate_category( Character &char_self,  const muta
     // Remove anything we already have, that we have a child of, or that
     // goes against our intention of a good/bad mutation
     for( size_t i = 0; i < valid.size(); i++ ) {
-        if( !ccb::domains::character::mutation_ok( char_self,  valid[i], allow_good, allow_bad, allow_neutral, mut_vit ) ) {
+        if( !ccb::domains::character::mutation_ok( char_self,  valid[i], allow_good, allow_bad,
+                allow_neutral, mut_vit ) ) {
             add_msg_debug( debugmode::DF_MUTATION, "mutate_category: trait %s excluded from valid trait list",
                            ( valid.begin() + i )->c_str() );
             valid.erase( valid.begin() + i );
@@ -470,7 +484,8 @@ void ccb::domains::character::mutate_category( Character &char_self,  const muta
     }
 
     add_msg_debug( debugmode::DF_MUTATION, "mutate_category: mutate_towards category %s", cat.c_str() );
-    if( select_mutation && ccb::domains::character::mutation_selector( char_self,  valid, cat, use_vitamins ) ) {
+    if( select_mutation &&
+        ccb::domains::character::mutation_selector( char_self,  valid, cat, use_vitamins ) ) {
         if( has_choice_session &&
             ccb::sim::active_choice_session( char_self.world() )->has_pending_choice() ) {
             ccb::sim::random::engine( char_self.world() ) = saved_rng;
@@ -481,12 +496,15 @@ void ccb::domains::character::mutate_category( Character &char_self,  const muta
     char_self.mutate_towards( valid, cat, 2, use_vitamins );
 }
 
-void ccb::domains::character::mutate_category( Character &char_self,  const mutation_category_id &cat )
+void ccb::domains::character::mutate_category( Character &char_self,
+        const mutation_category_id &cat )
 {
-    ccb::domains::character::mutate_category( char_self, cat, !mutation_category_trait::get_category( cat ).vitamin.is_null() );
+    ccb::domains::character::mutate_category( char_self, cat,
+            !mutation_category_trait::get_category( cat ).vitamin.is_null() );
 }
 
-namespace {
+namespace
+{
 
 std::vector<trait_id> filter_selectable_mutations(
     const Character &char_self, const std::vector<trait_id> &prospective_traits )
@@ -618,12 +636,13 @@ std::vector<trait_id> select_additional_mutation_window(
 
 } // namespace
 
-bool ccb::domains::character::mutation_selector( Character &char_self,  const std::vector<trait_id> &prospective_traits,
-                                   const mutation_category_id &cat, const bool &use_vitamins )
+bool ccb::domains::character::mutation_selector( Character &char_self,
+        const std::vector<trait_id> &prospective_traits,
+        const mutation_category_id &cat, const bool &use_vitamins )
 {
     if( char_self.has_trait( trait_CHAOTIC ) || char_self.has_trait( trait_CHAOTIC_BAD ) ) {
         char_self.add_msg_if_player( m_bad,
-                           _( "Your genetic degeneration prevents you from selecting a mutation directly!" ) );
+                                     _( "Your genetic degeneration prevents you from selecting a mutation directly!" ) );
         return false;
     }
 
@@ -642,7 +661,7 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
 
     if( ccb::domains::character::can_cross_threshold( char_self,  cat ) ) {
         const mutation_category_trait &m_category = mutation_category_trait::get_category(
-                cat );
+                    cat );
         const trait_id &mutation_thresh = m_category.threshold_mut;
         traits.push_back( mutation_thresh );
 
@@ -659,7 +678,7 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
 
     const auto saved_rng = ccb::sim::random::engine( char_self.world() );
     int additional_options = char_self.calculate_by_enchantment( 0,
-        enchant_vals::mod::MUT_ADDITIONAL_OPTIONS );
+                             enchant_vals::mod::MUT_ADDITIONAL_OPTIONS );
     int traits_size = traits.size();
 
     if( !options_manager::get_option<bool>( char_self.world() != nullptr ?
@@ -691,7 +710,8 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
             ccb::domains::character::cross_threshold( char_self,  cat );
         } else {
             if( char_self.mutate_towards( chosen, cat, nullptr, use_vitamins ) ) {
-                char_self.add_msg_if_player( m_mixed, mutation_category_trait::get_category( cat ).mutagen_message() );
+                char_self.add_msg_if_player( m_mixed,
+                                             mutation_category_trait::get_category( cat ).mutagen_message() );
             }
         }
         return true;

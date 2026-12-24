@@ -109,7 +109,8 @@ double learned_mounted_damage_fraction( const Character &character, const item &
 
 void practice_mounted_melee( Character &character, const item &weapon )
 {
-    if( !character.is_mounted() || ccb::domains::character::get_steed_type( character ) != steed_type::ANIMAL ) {
+    if( !character.is_mounted() ||
+        ccb::domains::character::get_steed_type( character ) != steed_type::ANIMAL ) {
         return;
     }
 
@@ -135,7 +136,7 @@ void practice_mounted_melee( Character &character, const item &weapon )
             continue;
         }
         const int seconds = std::max( 1, static_cast<int>( std::round(
-                config.proficiency_practice_seconds * amount / total ) ) );
+                                          config.proficiency_practice_seconds * amount / total ) ) );
         character.practice_proficiency( proficiency, time_duration::from_seconds( seconds ) );
     }
 }
@@ -312,7 +313,8 @@ void player_hit_message( Character *attacker, const std::string &message,
     std::string sSCTmod;
     game_message_type gmtSCTcolor = m_good;
 
-    Character *const player_character = here.world() != nullptr ? here.world()->primary_character() : nullptr;
+    Character *const player_character = here.world() != nullptr ? here.world()->primary_character() :
+                                        nullptr;
     if( dam <= 0 ) {
         if( !( attacker->world() != nullptr &&
                attacker->world()->controls() != nullptr ? attacker->world()->controls()->controlled(
@@ -388,7 +390,8 @@ bool pl_sees( const Creature &cr )
     const map &here = target_map( cr );
 
     const Character *const u = here.world() != nullptr ? here.world()->primary_character() : nullptr;
-    return u != nullptr && ( u->sees( here, cr ) || ccb::domains::character::sees_with_specials( *u, cr ) );
+    return u != nullptr && ( u->sees( here, cr ) ||
+                             ccb::domains::character::sees_with_specials( *u, cr ) );
 }
 
 // Whether player character knows vehicle's position and can roughly track it with the aim cursor

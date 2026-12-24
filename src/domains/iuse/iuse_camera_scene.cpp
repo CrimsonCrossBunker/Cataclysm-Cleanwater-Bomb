@@ -196,7 +196,8 @@ std::string colorized_item_name( const item &item, const Character *const viewer
     return damtext + colorize( item.tname( 1, false ), color );
 }
 
-std::string colorized_item_description( const item &item, const ccb::sim::WorldRuntime *const world )
+std::string colorized_item_description( const item &item,
+                                        const ccb::sim::WorldRuntime *const world )
 {
     std::vector<iteminfo> dummy;
     iteminfo_query query = iteminfo_query(
@@ -295,7 +296,7 @@ static std::string format_object_pair( const std::pair<std::string, int> &pair,
 std::string format_object_pair_article( const std::pair<std::string, int> &pair )
 {
     return format_object_pair( pair, pgettext( "Article 'a', replace it with empty "
-                                               "string if it is not used in language", "a " ) );
+                               "string if it is not used in language", "a " ) );
 }
 
 std::string format_object_pair_no_article( const std::pair<std::string, int> &pair )
@@ -303,7 +304,8 @@ std::string format_object_pair_no_article( const std::pair<std::string, int> &pa
     return format_object_pair( pair, "" );
 }
 
-std::string effects_description_for_creature( map &here, Creature *const creature, std::string &pose,
+std::string effects_description_for_creature( map &here, Creature *const creature,
+        std::string &pose,
         const std::string &pronoun_gender )
 {
     struct ef_con { // effect constraint
@@ -374,7 +376,7 @@ std::string effects_description_for_creature( map &here, Creature *const creatur
         float pain = creature->get_pain() / 10.f;
         if( pain > 3 ) {
             figure_effects += pronoun_gender + pgettext( "Someone",
-                " is writhing in <color_red>pain</color>.  " );
+                              " is writhing in <color_red>pain</color>.  " );
         }
         if( creature->has_effect( effect_riding ) ) {
             pose = _( "rides" );
@@ -387,7 +389,7 @@ std::string effects_description_for_creature( map &here, Creature *const creatur
                                  : nullptr;
             if( mon != nullptr ) {
                 figure_effects += pronoun_gender + string_format( _( " is riding %s.  " ),
-                    colorize( mon->name(), c_light_blue ) );
+                                  colorize( mon->name(), c_light_blue ) );
             }
         }
         if( creature->has_effect( effect_glowy_led ) ) {
@@ -432,14 +434,14 @@ object_names_collection enumerate_objects_around_point( map &here, const Charact
                                          min_visible_volume;
 
         std::string furn_desc = colorized_feature_description_at( here, viewer, point_around_figure,
-            item_found, volume_to_search );
+                                item_found, volume_to_search );
 
         const item item = get_top_item_at_point( here, point_around_figure, volume_to_search );
 
         const optional_vpart_position veh_part_pos = here.veh_at( point_around_figure );
         std::string unusual_ter_desc = colorized_ter_name_flags_at( here, point_around_figure,
-            camera_ter_whitelist_flags,
-            camera_ter_whitelist_types );
+                                       camera_ter_whitelist_flags,
+                                       camera_ter_whitelist_types );
         std::string ter_desc = colorized_ter_name_flags_at( here, point_around_figure );
 
         const std::string trap_name = colorized_trap_name_at( here, viewer, point_around_figure );
@@ -469,7 +471,7 @@ object_names_collection enumerate_objects_around_point( map &here, const Charact
                 // point is center
                 //~ %1$s: vehicle part name, %2$s: vehicle name
                 description_part_on_figure = string_format( pgettext( "vehicle part", "%1$s from %2$s" ),
-                    veh_part_pos.part_displayed()->part().name(), veh_name );
+                                             veh_part_pos.part_displayed()->part().name(), veh_name );
                 if( ret_obj.vehicles.find( veh_name ) != ret_obj.vehicles.end() &&
                     local_vehicles_recorded.find( veh_hash ) != local_vehicles_recorded.end() ) {
                     // remove vehicle name only if we previously added THIS vehicle name (in case of same name)
@@ -487,7 +489,7 @@ object_names_collection enumerate_objects_around_point( map &here, const Charact
             if( point == point_around_figure && create_figure_desc ) {
                 //~ %1$s: terrain description, %2$s: item name
                 description_terrain_on_figure = string_format( pgettext( "terrain and item", "%1$s with a %2$s" ),
-                    ter_desc, item_name );
+                                                ter_desc, item_name );
             } else {
                 ret_obj.items[ item_name ] ++;
             }
@@ -543,7 +545,7 @@ object_names_collection enumerate_objects_around_point( map &here, const Charact
             // store objects to description_figures_status
             std::string objects_text = enumerate_as_string( objects_combined_desc );
             ret_obj.obj_nearby_text = string_format( n_gettext( "Nearby is %s.", "Nearby are %s.",
-                objects_combined_num ), objects_text );
+                                      objects_combined_num ), objects_text );
         }
     }
     return ret_obj;

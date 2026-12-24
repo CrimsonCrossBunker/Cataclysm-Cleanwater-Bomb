@@ -18,6 +18,7 @@
 #include "sim/prompts/prompt_types.h"
 
 class Character;
+class dialogue_window;
 class game;
 
 namespace ccb::legacy_frontends::menus
@@ -162,6 +163,8 @@ void prompt_portal_storm_ack( const std::string &text );
 void show_blood_test_results( const std::vector<std::string> &effect_descriptions,
                               const std::vector<nc_color> &colors );
 void show_gameplay_scrollable_text( const std::string &title, const std::string &text );
+
+std::shared_ptr<dialogue_window> active_mp_dialogue_window();
 
 ccb::sim::prompts::MpDialoguePromptResult run_active_mp_dialogue_prompt_ui(
     bool is_computer,

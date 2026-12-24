@@ -127,7 +127,7 @@ void veh_interact::cache_tool_availability()
     Character &player_character = get_player_character();
     crafting_inv = &player_character.crafting_inventory();
     install_requirements_available = installation_requirement_availability( player_character,
-        *crafting_inv );
+                                     *crafting_inv );
     install_candidates_by_name.clear();
     for( const vpart_info &vpi : vehicles::parts::get_all() ) {
         if( !vpi.has_flag( "NO_INSTALL_HIDDEN" ) && !vpi.has_flag( VPFLAG_APPLIANCE ) ) {
@@ -141,7 +141,7 @@ void veh_interact::cache_tool_availability()
 
     cache_tool_availability_update_lifting( player_character.pos_bub() );
     max_jack = lifting_quality_to_mass( available_vehicle_jack_quality( player_character, here,
-        *veh ) );
+                                        *veh ) );
 }
 
 void veh_interact::cache_tool_availability_update_lifting( const tripoint_bub_ms &world_cursor_pos )
@@ -274,7 +274,7 @@ bool veh_interact::update_service_part_requirements( map &here )
         return eligible > 0;
     }
     const std::optional<std::string> denial = service_installation_denial(
-            *veh, -cursor_vp_mount, *sel_vpart_info, cursor_level );
+                *veh, -cursor_vp_mount, *sel_vpart_info, cursor_level );
     if( denial ) {
         nmsg += _( "<color_white>Cannot install due to:</color>\n> " );
         nmsg += colorize( *denial, c_red ) + "\n";
@@ -309,14 +309,14 @@ bool veh_interact::check_install_preconditions( std::string &deny_msg ) const
         return false;
     }
     if( sel_vpart_info->has_flag( "FUNNEL" ) &&
-        std::none_of( parts_here.begin(), parts_here.end(), [&]( const int e ) {
+    std::none_of( parts_here.begin(), parts_here.end(), [&]( const int e ) {
     return veh->part( e ).is_tank();
     } ) ) {
         deny_msg = _( "Funnels need to be installed over a tank." );
         return false;
     }
     if( sel_vpart_info->has_flag( "TURRET" ) &&
-        std::any_of( parts_here.begin(), parts_here.end(), [&]( const int e ) {
+    std::any_of( parts_here.begin(), parts_here.end(), [&]( const int e ) {
     return veh->part( e ).is_turret();
     } ) ) {
         deny_msg = _( "Can't install turret on another turret." );
@@ -605,7 +605,8 @@ std::pair<bool, std::string> veh_interact::calc_lift_requirements( map &here,
 
     std::string str_suffix;
     int lift_strength = ccb::domains::character::get_lift_str( player_character );
-    int total_lift_strength = lift_strength + ccb::domains::character::get_lift_assist( player_character );
+    int total_lift_strength = lift_strength + ccb::domains::character::get_lift_assist(
+                                  player_character );
     int total_base_strength = ccb::domains::character::get_arm_str( player_character ) +
                               ccb::domains::character::get_lift_assist( player_character );
 

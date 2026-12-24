@@ -40,7 +40,7 @@ std::vector<std::string> npc::extended_description() const
                                      colorize( npc_attitude_name( get_attitude() ), symbol_color() ) ) );
 
     tmp.emplace_back( sees( here, player_character ) ? colorize( _( "Aware of your presence" ),
-            c_yellow ) :
+                      c_yellow ) :
                       colorize( _( "Unaware of you" ), c_green ) );
 
     if( is_player_ally() && !autonomy.reason.empty() ) {
@@ -233,7 +233,7 @@ int npc::attack_air_move_cost()
     item_location cur_weapon = used_weapon();
     item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
     return attack_speed( cur_weap ) * ( 1 /
-           ccb::domains::character::exertion_adjusted_move_multiplier( *this, EXTRA_EXERCISE ) );
+                                        ccb::domains::character::exertion_adjusted_move_multiplier( *this, EXPLOSIVE_EXERCISE ) );
 }
 
 bool npc::is_turret_hostile_target( const Character & ) const
@@ -320,7 +320,7 @@ bool npc::allows_local_disassembly_prep() const
 }
 
 void npc::complain_if_autonomous( const std::string &issue, const time_duration &dur,
-                                   const std::string &snippet, const bool force )
+                                  const std::string &snippet, const bool force )
 {
     complain_about( issue, dur, snippet, force );
 }

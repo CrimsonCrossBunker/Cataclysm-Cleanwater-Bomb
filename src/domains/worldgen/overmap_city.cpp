@@ -554,7 +554,7 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
     const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
     const std::shared_ptr<const std::vector<unsigned char>> blocked_shared =
-        cached_building_blocked_road_grid( mapped_highways, city_streets );
+                cached_building_blocked_road_grid( mapped_highways, city_streets );
     std::vector<unsigned char> blocked_owned;
     reserve_atlas_bridgehead_lots( *this, blocked_shared, blocked_owned );
     const std::vector<unsigned char> &blocked_roads =

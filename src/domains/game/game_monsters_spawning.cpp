@@ -230,7 +230,7 @@ monster *place_critter_within( ccb::sim::WorldRuntime &wr, const shared_ptr_fast
 {
     mon->bind_world( &wr );
     const std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( wr, *mon,
-        range );
+            range );
     if( !where ) {
         return nullptr;
     }
@@ -252,7 +252,7 @@ monster *place_critter_at_or_within( ccb::sim::WorldRuntime &wr,
     tripoint_range<tripoint_bub_ms> center_range = points_in_radius( center, 0 );
 
     std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( wr, *mon, here,
-        center_range );
+                                           center_range );
 
     if( !where ) {
         where = choose_where_to_place_monster( wr, *mon, here, range );

@@ -139,7 +139,8 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
         return std::nullopt;
     }
     item round = single_round( *ammo );
-    if( *target == who.pos_bub() || rl_dist( who.pos_bub(), *target ) > ccb::domains::character::throw_range( who,  round ) ) {
+    if( *target == who.pos_bub() ||
+        rl_dist( who.pos_bub(), *target ) > ccb::domains::character::throw_range( who,  round ) ) {
         return std::nullopt;
     }
 
@@ -150,8 +151,8 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
     const float stamina_multiplier = ccb::domains::character::throw_stamina_multiplier( who,  round );
     ccb::sim::WorldRuntime *const wr = who.world();
     const int dispersion = ccb::domains::character::throwing_dispersion( who,  round,
-        wr != nullptr && wr->creatures() != nullptr ? wr->creatures()->creature_at( *target ) : nullptr,
-        false );
+                           wr != nullptr && wr->creatures() != nullptr ? wr->creatures()->creature_at( *target ) : nullptr,
+                           false );
     projectile proj = ccb::domains::character::thrown_item_projectile( who,  round );
     proj.impact = damage_instance( damage_bash,
                                    ccb::domains::character::thrown_item_total_damage_raw( who,  round ) );
@@ -179,7 +180,7 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
         return std::nullopt;
     }
     if( ammo->count_by_charges() && ammo->charges > 1 ) {
-        ccb::domains::items::mod_charges( *(ammo),  -1 );
+        ccb::domains::items::mod_charges( *( ammo ),  -1 );
         ammo.on_contents_changed();
     } else {
         ammo.remove_item();

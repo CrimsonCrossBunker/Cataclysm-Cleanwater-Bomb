@@ -285,7 +285,7 @@ std::string serialize_vehicle_parts( remote_player_session &recipient, const veh
                                &ops->legacy_front( base ) : nullptr;
         const int64_t liquid_uid = contents ? contents->uid().get_value() : 0;
         part_identities.push_back( { base.uid().get_value(), liquid_uid,
-                                     contents && contents->made_of( phase_id::LIQUID ) } );
+                                     contents &&contents->made_of( phase_id::LIQUID ) } );
         if( !psfirst ) {
             parts_json += ',';
         }
@@ -664,7 +664,7 @@ std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &world_r
     const peek_authorization *peek = active_peek( rt, recipient );
     const std::string peek_state = peek ? serialize( *peek ) : "null";
     const std::string tile_changes = build_all_tile_changes( rt, recipient, pos, host_pos,
-        changed_tiles, peek );
+                                     changed_tiles, peek );
 
     // Per-bodypart HP for accurate client sidebar display.
     std::string bp_log;
@@ -679,7 +679,7 @@ std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &world_r
 
     std::string removed_vehicles_json;
     const std::string vehicles_json = serialize_vehicles_state( rt, recipient,
-        removed_vehicles_json );
+                                      removed_vehicles_json );
 
     std::ostringstream character_turn;
     JsonOut character_out( character_turn );
@@ -728,22 +728,22 @@ std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &world_r
            ( controlled_vehicle( *remote, ( remote->world() != nullptr &&
                                             remote->world()->active_map_context() != nullptr ) ?
                                  remote->world()->current_map() : rt.current_map() ) ?
-    "true" : "false" ) +
+             "true" : "false" ) +
            build_client_veh_pos_json( rt, *remote ) +
-    ",\"peek\":" + peek_state +
-    ",\"monsters\":" + monsters +
-    ",\"removed_monsters\":" + removed_monsters_json +
-    ",\"tile_changes\":" + tile_changes +
-    ",\"vehicles\":" + vehicles_json +
-    ",\"removed_vehicles\":" + removed_vehicles_json +
-    ",\"message_specs\":" + take_observer_messages( recipient ) +
-    ",\"player_feedback\":" + take_player_feedback( recipient ) +
-    ",\"craft_notices\":" + take_craft_notifications( recipient.inventory_activity ) +
-    ",\"group_fast_forward\":" + ( should_fast_forward( rt ) ? std::string( "true" ) :
-                                  std::string( "false" ) ) +
-    ",\"grant_seq\":" + std::to_string( recipient.turn.grant_seq ) +
-    ",\"sfx\":" + take_sfx_json( recipient ) +
-    ",\"map\":" + viewport + "}";
+           ",\"peek\":" + peek_state +
+           ",\"monsters\":" + monsters +
+           ",\"removed_monsters\":" + removed_monsters_json +
+           ",\"tile_changes\":" + tile_changes +
+           ",\"vehicles\":" + vehicles_json +
+           ",\"removed_vehicles\":" + removed_vehicles_json +
+           ",\"message_specs\":" + take_observer_messages( recipient ) +
+           ",\"player_feedback\":" + take_player_feedback( recipient ) +
+           ",\"craft_notices\":" + take_craft_notifications( recipient.inventory_activity ) +
+           ",\"group_fast_forward\":" + ( should_fast_forward( rt ) ? std::string( "true" ) :
+                                          std::string( "false" ) ) +
+           ",\"grant_seq\":" + std::to_string( recipient.turn.grant_seq ) +
+           ",\"sfx\":" + take_sfx_json( recipient ) +
+           ",\"map\":" + viewport + "}";
 }
 } // namespace cata_mp
 

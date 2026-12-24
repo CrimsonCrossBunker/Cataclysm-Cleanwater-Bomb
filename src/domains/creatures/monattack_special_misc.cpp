@@ -234,9 +234,9 @@ bool mattack::tindalos_teleport( monster *z )
     }
     if( ccb::sim::random::chance( rt, 7 ) ) {
         if( monster *const afterimage = ccb::domains::game::place_critter_around( *rt,
-                                         mon_hound_tindalos_afterimage,
-                                         z->pos_bub( here ),
-                                         1 ) ) {
+                                        mon_hound_tindalos_afterimage,
+                                        z->pos_bub( here ),
+                                        1 ) ) {
             z->mod_moves( -to_moves<int>( 1_seconds ) * 1.4 );
             ccb::domains::creatures::make_ally( *afterimage,  *z );
             afterimage->nickname = z->nickname;

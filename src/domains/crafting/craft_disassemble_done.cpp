@@ -97,7 +97,7 @@ void ccb::domains::character::complete_disassemble( Character &char_self,  item_
     if( !target || target->typeId() != itype_disassembly ) {
         return;
     }
-    const recipe &rec = ccb::domains::items::get_making( *(target) );
+    const recipe &rec = ccb::domains::items::get_making( *( target ) );
     if( rec ) {
         ccb::domains::character::complete_disassemble( char_self,  target, rec );
     }
@@ -252,7 +252,8 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
         return {};
     }
     map &here = char_self.world()->current_map();
-    if( !target || target->typeId() != itype_disassembly || !accessible_disassembly( char_self, target ) ) {
+    if( !target || target->typeId() != itype_disassembly ||
+        !accessible_disassembly( char_self, target ) ) {
         return {};
     }
     const character_action_guard lifetime( char_self );
@@ -303,7 +304,8 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
         return {};
     }
 
-    disassembly_roll_output rolled = roll_disassembly_recovery( char_self, dis, dis_item, components, loc );
+    disassembly_roll_output rolled = roll_disassembly_recovery( char_self, dis, dis_item, components,
+                                     loc );
     std::vector<item_location> solids;
     std::vector<item_location> liquids;
 
@@ -331,7 +333,8 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
         return liquids;
     }
     for( const auto &tool : tools ) {
-        ccb::domains::character::consume_tools( char_self, here, tool, 1, here.get_bub( origin ), pickup_range );
+        ccb::domains::character::consume_tools( char_self, here, tool, 1, here.get_bub( origin ),
+                                                pickup_range );
         if( !lifetime || !context ) {
             return liquids;
         }
@@ -372,7 +375,8 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
                                              dis_item.tname() );
             }
         } else {
-            char_self.add_msg_if_player( m_info, _( "If you had better skills, you might learn a recipe next time." ) );
+            char_self.add_msg_if_player( m_info,
+                                         _( "If you had better skills, you might learn a recipe next time." ) );
         }
     }
     if( !selected_tools && continuing() ) {
@@ -401,8 +405,9 @@ void drop_or_handle( const item &newit, Character &p )
 void remove_ammo( item &dis_item, Character &p )
 {
     dis_item.remove_items_with( [&p]( const item & it ) {
-        if( ccb::domains::items::is_irremovable( it ) || !( it.is_gunmod() || ccb::domains::items::is_toolmod( it ) || ( it.is_magazine() &&
-                !it.is_tool() ) ) ) {
+        if( ccb::domains::items::is_irremovable( it ) || !( it.is_gunmod() ||
+                ccb::domains::items::is_toolmod( it ) || ( it.is_magazine() &&
+                        !it.is_tool() ) ) ) {
             return false;
         }
         drop_or_handle( it, p );

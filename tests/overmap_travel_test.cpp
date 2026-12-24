@@ -53,7 +53,7 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
     const tripoint_abs_omt dest_omt = next_omt + tripoint_rel_omt( step.raw() );
     const tripoint_abs_ms start_mid = midpoint( project_bounds<coords::ms>( start_omt ) );
     const tripoint_bub_ms waypoint = here.get_bub( clamp( start_mid,
-        project_bounds<coords::ms>( next_omt ) ) );
+                                     project_bounds<coords::ms>( next_omt ) ) );
     const bool final_waypoint = GENERATE( false, true );
     const tripoint_bub_ms target = final_waypoint ?
                                    here.get_bub( midpoint( project_bounds<coords::ms>( next_omt ) ) ) : waypoint;
@@ -74,7 +74,8 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
     ccb::domains::maps::build_map_cache( here,  0, true );
 
     const tripoint_bub_ms reachable = target + step;
-    REQUIRE_FALSE( ccb::domains::maps::route( here,  dummy, pathfinding_target::point( reachable ) ).empty() );
+    REQUIRE_FALSE( ccb::domains::maps::route( here,  dummy,
+                   pathfinding_target::point( reachable ) ).empty() );
 
     dummy.mind().omt_path = { dest_omt, next_omt, start_omt };
     if( final_waypoint ) {
@@ -104,9 +105,9 @@ TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overm
     const restore_on_out_of_scope restore_safe_mode( g->sim_world().safe_mode );
     g->sim_world().safe_mode = SAFE_MODE_OFF;
     const tripoint_rel_ms direction = GENERATE( tripoint_rel_ms::north,
-        tripoint_rel_ms::east, tripoint_rel_ms::south, tripoint_rel_ms::west,
-        tripoint_rel_ms::north_east, tripoint_rel_ms::south_east,
-        tripoint_rel_ms::south_west, tripoint_rel_ms::north_west );
+                                      tripoint_rel_ms::east, tripoint_rel_ms::south, tripoint_rel_ms::west,
+                                      tripoint_rel_ms::north_east, tripoint_rel_ms::south_east,
+                                      tripoint_rel_ms::south_west, tripoint_rel_ms::north_west );
     const int start = GENERATE( 66, 71 );
     const int distance = GENERATE( 1, 2, 30 );
     CAPTURE( direction, start, distance );
@@ -122,7 +123,8 @@ TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overm
     for( int step = 0; step < distance; ++step ) {
         CAPTURE( step );
         REQUIRE( traveler.has_destination() );
-        const tripoint_abs_ms target = here.get_abs( ccb::domains::character::get_auto_move_route( traveler ).front() );
+        const tripoint_abs_ms target = here.get_abs( ccb::domains::character::get_auto_move_route(
+                                           traveler ).front() );
         REQUIRE( ccb::domains::character::get_next_auto_move_direction( traveler ) != ACTION_NULL );
         const std::optional<automove_step> pending = capture_automove_step( traveler, here, target );
         REQUIRE( pending );
@@ -136,7 +138,8 @@ TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overm
             CHECK_FALSE( pending->context );
         }
         pending->finish( traveler, here, !moved );
-        CHECK( ccb::domains::character::get_auto_move_route( traveler ).size() == static_cast<size_t>( distance - step - 1 ) );
+        CHECK( ccb::domains::character::get_auto_move_route( traveler ).size() == static_cast<size_t>
+               ( distance - step - 1 ) );
     }
     CHECK( traveler.pos_abs() == destination );
     CHECK_FALSE( traveler.has_destination() );
@@ -160,7 +163,8 @@ TEST_CASE( "automove_map_context_checks_preserve_cancellation_and_replacement",
     const tripoint_abs_ms origin = traveler.pos_abs();
     const tripoint_abs_ms target = origin + tripoint_rel_ms::east;
     ccb::domains::character::set_destination( traveler,  { here.get_bub( target ),
-                                here.get_bub( target + tripoint_rel_ms::east ) } );
+            here.get_bub( target + tripoint_rel_ms::east )
+                                                         } );
     REQUIRE( ccb::domains::character::get_next_auto_move_direction( traveler ) != ACTION_NULL );
     const std::optional<automove_step> pending = capture_automove_step( traveler, here, target );
     REQUIRE( pending );

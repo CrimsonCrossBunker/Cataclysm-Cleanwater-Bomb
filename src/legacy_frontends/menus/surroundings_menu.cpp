@@ -115,7 +115,7 @@ void surroundings_menu::draw_examine_info()
             std::vector<iteminfo> selected_info;
             std::vector<iteminfo> dummy_info;
             const item *selected_item = item_data.selected_entry->get_selected_entity();
-            ccb::domains::items::info( *(selected_item), true, selected_info,
+            ccb::domains::items::info( *( selected_item ), true, selected_info,
                                        g != nullptr ? &g->runtime() : nullptr );
             item_info_data dummy( selected_item->tname(), selected_item->type_name(), selected_info,
                                   dummy_info );
@@ -462,7 +462,7 @@ bool surroundings_menu::is_monster_hotkey_hidden( const tab_data *tab,
 }
 
 std::vector<std::unordered_set<std::string>> surroundings_menu::get_shown_hotkeys(
-    const tab_data *tab )
+            const tab_data *tab )
 {
     std::vector<std::unordered_set<std::string>> ret;
     for( const std::unordered_set<std::string> &group : tab->hotkey_groups ) {

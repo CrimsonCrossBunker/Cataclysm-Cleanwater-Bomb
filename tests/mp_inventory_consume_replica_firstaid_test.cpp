@@ -114,7 +114,7 @@ TEST_CASE( "consumption_results_restore_needs_without_client_ingestion_or_stale_
     npc &remote = fixture.remote();
     remote.set_wielded_item( item( itype_id( "chocolate" ), calendar::turn, 2 ) );
     const std::string started = fixture.run( remote, consume_request( fixture, remote,
-        remote.get_wielded_item() ) );
+                                remote.get_wielded_item() ) );
     REQUIRE( remote.mind().activity );
     const std::string finished = finish_consumption( remote, &fixture ).response;
     REQUIRE_FALSE( remote.mind().activity );
@@ -244,7 +244,8 @@ TEST_CASE( "rejoining_player_restores_saved_inventory_and_needs_without_stale_ro
     cata_mp::set_client_mode( true );
     local.set_wielded_item( item( itype_id( "rock" ) ) );
     local.set_str_base( 8 );
-    REQUIRE_FALSE( ccb::domains::character::has_trait_flag( local,  json_character_flag( "CARNIVORE_DIET" ) ) );
+    REQUIRE_FALSE( ccb::domains::character::has_trait_flag( local,
+                   json_character_flag( "CARNIVORE_DIET" ) ) );
     const auto identity = local.getID();
     const auto position = local.pos_abs();
     local.mind().activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
@@ -285,7 +286,7 @@ TEST_CASE( "rejoining_player_restores_saved_inventory_and_needs_without_stale_ro
     remote.get_wielded_item()->charges = 2;
     remote.set_thirst( 24 );
     REQUIRE( cata_mp::client_apply_message( cata_mp::make_player_resume_result( remote,
-            fixture.inventory ) ) );
+                                            fixture.inventory ) ) );
     REQUIRE( cata_mp::client_apply_message( resumed ) );
     CHECK( local.get_wielded_item()->charges == 2 );
     CHECK( local.get_thirst() == 24 );
@@ -344,7 +345,8 @@ TEST_CASE( "authoritative_character_turn_frames_preserve_replica_ownership",
     replica.mind().activity = player_activity( activity_id( "ACT_WAIT" ), 400 );
     replica.set_moves( 37 );
     replica.add_effect( efftype_id( "poison" ), 10_minutes );
-    REQUIRE_FALSE( ccb::domains::character::has_trait_flag( replica,  json_character_flag( "CARNIVORE_DIET" ) ) );
+    REQUIRE_FALSE( ccb::domains::character::has_trait_flag( replica,
+                   json_character_flag( "CARNIVORE_DIET" ) ) );
     const auto rng = rng_get_engine();
     REQUIRE( cata_mp::client_apply_message( first ) );
     CHECK( replica.get_part_hp_cur( bodypart_id( "arm_l" ) ) == 17 );
@@ -363,7 +365,8 @@ TEST_CASE( "authoritative_character_turn_frames_preserve_replica_ownership",
     CHECK( replica.get_effect( efftype_id( "bleed" ), bodypart_id( "arm_l" ) ).get_intensity() ==
            owner.get_effect( efftype_id( "bleed" ), bodypart_id( "arm_l" ) ).get_intensity() );
     CHECK_FALSE( replica.has_effect( efftype_id( "poison" ) ) );
-    CHECK( ccb::domains::character::has_trait_flag( replica,  json_character_flag( "CARNIVORE_DIET" ) ) );
+    CHECK( ccb::domains::character::has_trait_flag( replica,
+            json_character_flag( "CARNIVORE_DIET" ) ) );
     CHECK( replica.getID() == identity );
     CHECK( replica.pos_abs() == position );
     CHECK( replica.mind().activity.id() == activity_id( "ACT_WAIT" ) );
@@ -429,7 +432,7 @@ TEST_CASE( "current_item_replica_preserves_zero_charges_and_timers",
     CHECK( encode( restored ) == wire );
 
     CHECK_THROWS_AS( item::from_current_state( json_loader::from_string(
-                R"({"typeid":"556","uid":0})" ).get_object() ), JsonError );
+                         R"({"typeid":"556","uid":0})" ).get_object() ), JsonError );
     item rock( itype_id( "rock" ), calendar::turn, -1, &g->runtime() );
     rock.charges = -1;
     const std::string rock_wire = encode( rock );
@@ -563,9 +566,9 @@ TEST_CASE( "item_delta_rejects_gaps_and_duplicate_ids_before_modifying_items",
     client.revision = 1;
     const auto rng = rng_get_engine();
     CHECK_THROWS_AS( cata_mp::apply_inventory_turn_update( replica,
-            json_loader::from_string( request( 0, false ) ).get_object(), client ), JsonError );
+                     json_loader::from_string( request( 0, false ) ).get_object(), client ), JsonError );
     CHECK_THROWS_AS( cata_mp::apply_inventory_turn_update( replica,
-            json_loader::from_string( request( 1, true ) ).get_object(), client ), JsonError );
+                     json_loader::from_string( request( 1, true ) ).get_object(), client ), JsonError );
     CHECK( rounds->charges == 3 );
     CHECK( client.revision == 1 );
     CHECK( rng_get_engine() == rng );
@@ -713,7 +716,7 @@ TEST_CASE( "client_medication_activation_submits_without_obtaining_or_consuming"
     local.metabolism().stomach.empty();
     local.set_moves( 100 );
     item_location source = get_map().add_item_or_charges_ret_loc( local.pos_bub(),
-        item( itype_id( "aspirin" ), calendar::turn, 2 ) );
+                           item( itype_id( "aspirin" ), calendar::turn, 2 ) );
     REQUIRE( source );
     const int64_t uid = source->uid().get_value();
     const auto rng = rng_get_engine();
@@ -778,7 +781,8 @@ TEST_CASE( "owned_firstaid_treats_the_selected_patient_and_part_once",
                 REQUIRE( patient.has_effect( effect, arm ) );
                 CHECK_FALSE( patient.has_effect( effect, torso ) );
                 CHECK( practice_state( host ) == untouched_practice );
-                CHECK( ccb::domains::character::get_proficiency_practiced_time( healer,  proficiency_id( "prof_wound_care" ) ) >
+                CHECK( ccb::domains::character::get_proficiency_practiced_time( healer,
+                        proficiency_id( "prof_wound_care" ) ) >
                        0_turns );
                 if( !self ) {
                     CHECK_FALSE( healer.has_effect( effect, arm ) );
@@ -838,7 +842,8 @@ TEST_CASE( "owned_firstaid_revalidates_tools_patients_and_cancellation",
     fixture.run( healer, request );
     CHECK_FALSE( healer.mind().activity );
     CHECK_FALSE( patient.has_effect( efftype_id( "disinfected" ), arm ) );
-    CHECK( ccb::domains::character::get_proficiency_practiced_time( healer,  proficiency_id( "prof_wound_care" ) ) == 0_turns );
+    CHECK( ccb::domains::character::get_proficiency_practiced_time( healer,
+            proficiency_id( "prof_wound_care" ) ) == 0_turns );
     CHECK( events.finishes == 1 );
     if( source ) {
         CHECK( source->charges == 2 );
@@ -888,7 +893,7 @@ TEST_CASE( "firstaid_results_restore_body_and_practice_without_replaying_treatme
     healer.set_wielded_item( item( itype_id( "bfipowder" ), calendar::turn, 2 ) );
     item_location source = healer.get_wielded_item();
     const std::string started = fixture.run( healer, firstaid_request( fixture, healer, healer,
-        source ) );
+                                source ) );
     REQUIRE( cata_mp::owns_inventory_activity( healer ) );
     healer.set_moves( 100000 );
     const std::string finished = fixture.run( healer, fixture.request( healer, "step" ) );

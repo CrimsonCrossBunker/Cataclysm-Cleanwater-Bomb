@@ -121,7 +121,7 @@ void memorize_clear_decoration( Character &who, const tripoint_abs_ms &p,
 std::vector<point_of_interest> get_points_of_interest( const Character &who )
 {
     const PlayerSessionState *const ps = player_session_ptr( who );
-    return ps != nullptr ? ps->points_of_interest : std::vector<point_of_interest>{};
+    return ps != nullptr ? ps->points_of_interest : std::vector<point_of_interest> {};
 }
 
 point_of_interest get_active_point_of_interest( const Character &who )
@@ -219,7 +219,8 @@ void refresh_grab_memory( Character &who, const bool erase )
         }
         map &m = wr->current_map();
         if( gtype == object_type::VEHICLE ) {
-            if( const optional_vpart_position ovp = ccb::domains::maps::veh_at( m, who.pos_bub( m ) + gpoint ) ) {
+            if( const optional_vpart_position ovp = ccb::domains::maps::veh_at( m,
+                                                    who.pos_bub( m ) + gpoint ) ) {
                 for( const tripoint_abs_ms &target : ovp->vehicle().get_points() ) {
                     if( erase_flag ) {
                         memorize_clear_decoration( who, target, /* prefix = */ "vp_" );
@@ -255,7 +256,8 @@ void rebuild_aim_cache( const Character &who )
 
     ps->aim_cache_dirty = false;
     const double pi = 2 * acos( 0.0 );
-    const tripoint_bub_ms local_last_target = ccb::domains::maps::get_bub( here, who.mind().last_target_pos.value() );
+    const tripoint_bub_ms local_last_target = ccb::domains::maps::get_bub( here,
+            who.mind().last_target_pos.value() );
     const tripoint_bub_ms pos = who.pos_bub( here );
     float base_angle = atan2f( local_last_target.y() - pos.y(),
                                local_last_target.x() - pos.x() );

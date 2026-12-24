@@ -256,7 +256,8 @@ bool equipment_worn_item_conflicts(
         !existing.has_flag( flag_AURA ) ) {
         return true;
     }
-    if( !ccb::domains::items::is_power_armor( incoming ) && ccb::domains::items::is_power_armor( existing ) &&
+    if( !ccb::domains::items::is_power_armor( incoming ) &&
+        ccb::domains::items::is_power_armor( existing ) &&
         !incoming.has_flag( flag_POWERARMOR_COMPATIBLE ) &&
         !incoming.has_flag( flag_AURA ) ) {
         return true;

@@ -259,13 +259,14 @@ void Character::set_gender( const bool is_male, const bool notify )
     }
 }
 
-void ccb::domains::character::notify_gender_change( Character &char_self,  const bool previous_gender )
+void ccb::domains::character::notify_gender_change( Character &char_self,
+        const bool previous_gender )
 {
     const ccb::sim::WorldRuntime *const rt = char_self.world();
     if( previous_gender == char_self.get_gender() || rt == nullptr ) {
         return;
     }
-    const bool in_world = ( !char_self.is_npc() && rt->primary_character() == (&char_self) ) ||
+    const bool in_world = ( !char_self.is_npc() && rt->primary_character() == ( &char_self ) ) ||
                           ( rt->creatures() != nullptr && rt->creatures()->shared_from( char_self ) );
     if( !in_world ) {
         return;
@@ -303,7 +304,8 @@ void Character::bind_world( ccb::sim::WorldRuntime *const w ) noexcept
 void ccb::domains::character::setID( Character &char_self,  character_id i, bool force )
 {
     if( char_self.identity().id.is_valid() && !force ) {
-        debugmsg( "tried to set id of an npc/player, but has already a id: %d", char_self.identity().id.get_value() );
+        debugmsg( "tried to set id of an npc/player, but has already a id: %d",
+                  char_self.identity().id.get_value() );
     } else if( !i.is_valid() && !force ) {
         debugmsg( "tried to set invalid id of an npc/player: %d", i.get_value() );
     } else {
@@ -346,7 +348,8 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
         size_t step = 0;
         while( remaining != static_cast<int>( tmp.size() ) && remaining > 0 && !tmp.empty() ) {
             //~ Select components from inventory to consume. %d = number of components left to consume.
-            const std::string title = string_format( _( "Select which component to use (%d left)" ), remaining );
+            const std::string title = string_format( _( "Select which component to use (%d left)" ),
+                                      remaining );
             std::vector<ccb::protocol::ChoiceOption> opts;
             opts.reserve( tmp.size() );
             for( size_t i = 0; i < tmp.size(); ++i ) {
@@ -395,7 +398,8 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
     return ret;
 }
 
-bool ccb::domains::character::use_charges_if_avail( Character &char_self,  const itype_id &it, int quantity )
+bool ccb::domains::character::use_charges_if_avail( Character &char_self,  const itype_id &it,
+        int quantity )
 {
     if( char_self.has_charges( it, quantity ) ) {
         char_self.use_charges( it, quantity );
@@ -450,7 +454,8 @@ bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_
         ccb::sim::random::chance( who.world(),  1 + who.get_dex() / 4 ) ) {
         const item &hammer = ccb::domains::character::best_item_with_quality( who,  qual_HAMMER );
         who.add_msg_if_player( colorize( _( "You swing your %s wildly!" ), c_red ), hammer.tname() );
-        const int smashskill = ccb::domains::character::get_arm_str( who ) + ccb::domains::items::damage_melee( hammer,  damage_bash );
+        const int smashskill = ccb::domains::character::get_arm_str( who ) +
+                               ccb::domains::items::damage_melee( hammer,  damage_bash );
         ccb::sim::WorldRuntime *const wr = who.world();
         cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
         map &here = wr->current_map();
@@ -485,7 +490,8 @@ uint64_t ccb::domains::character::grab_generation( const Character &char_self )
     return char_self.body_state().grab_generation_;
 }
 
-const ccb::sim::ModifierStack &ccb::domains::character::get_stat_modifiers( const Character &char_self )
+const ccb::sim::ModifierStack &ccb::domains::character::get_stat_modifiers(
+    const Character &char_self )
 {
     return char_self.body_state().stat_modifiers;
 }
@@ -517,7 +523,8 @@ void ccb::domains::character::set_time_died( Character &char_self,  const time_p
     }
 }
 
-const std::bitset<NUM_VISION_MODES> &ccb::domains::character::get_vision_modes( const Character &char_self )
+const std::bitset<NUM_VISION_MODES> &ccb::domains::character::get_vision_modes(
+    const Character &char_self )
 {
     return char_self.body_state().vision_mode_cache;
 }

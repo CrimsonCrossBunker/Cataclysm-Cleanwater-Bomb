@@ -31,9 +31,9 @@ TEST_CASE( "personal_zone_queries_keep_each_operator_origin_and_scope_independen
     REQUIRE( zones.add( "Shared static", type, fac, false, true, shared, shared,
                         nullptr, true, nullptr, false ) );
     auto first_query = zone_query_context::for_character( first, first.pos_abs(),
-        zone_scope::personal_only );
+                       zone_scope::personal_only );
     auto second_query = zone_query_context::for_character( second, second.pos_abs(),
-        zone_scope::personal_only );
+                        zone_scope::personal_only );
     std::ostringstream saved;
     JsonOut saved_out( saved );
     zones.get_zones( fac ).front().get().serialize( saved_out );
@@ -44,7 +44,7 @@ TEST_CASE( "personal_zone_queries_keep_each_operator_origin_and_scope_independen
     CHECK_FALSE( restored.matches_query( second_query ) );
     const auto first_points = zones.get_near( type, first.pos_abs(), 20, nullptr, fac, &first_query );
     const auto second_points = zones.get_near( type, second.pos_abs(), 20, nullptr, fac,
-        &second_query );
+                               &second_query );
     CHECK( first_points == std::unordered_set<tripoint_abs_ms> { first.pos_abs() + first_offset } );
     CHECK( second_points == std::unordered_set<tripoint_abs_ms> { second.pos_abs() + second_offset } );
     first_query.scope = zone_scope::static_only;
@@ -261,7 +261,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     }
     SECTION( "cart replaced at the old handhold" ) {
         deliver = false;
-        ccb::domains::vehicles::topology::precalc_mounts( *(cart),  1, 0_degrees, point_rel_ms::zero );
+        ccb::domains::vehicles::topology::precalc_mounts( *( cart ),  1, 0_degrees, point_rel_ms::zero );
         REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 10, 0, 0 ) ) );
         live_hold += tripoint( 10, 0, 0 );
         replacement = here.add_vehicle( vproto_id( "test_shopping_cart" ), source, 0_degrees, 0,
@@ -280,7 +280,8 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     SECTION( "the held cart already contains the batch at its destination" ) {
         deliver = false; // Finish in the cargo, without creating a ground copy.
         REQUIRE( ccb::domains::character::grab_matches( who,  here ) );
-        ccb::domains::vehicles::topology::precalc_mounts( *(cart),  1, cart->face.dir(), ccb::domains::vehicles::kinematics::pivot_point( *(cart),  here ) );
+        ccb::domains::vehicles::topology::precalc_mounts( *( cart ),  1, cart->face.dir(),
+                ccb::domains::vehicles::kinematics::pivot_point( *( cart ),  here ) );
         REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 4, 0, 0 ) ) );
         live_hold = destination;
         who.setpos( here, destination + tripoint::west, false );
@@ -331,7 +332,7 @@ TEST_CASE( "saved_vehicle_item_locations_follow_identity_after_a_cart_moves",
     location.serialize( out );
     bool exists = true;
     SECTION( "the old cell now contains a different cart" ) {
-        ccb::domains::vehicles::topology::precalc_mounts( *(cart),  1, 0_degrees, point_rel_ms::zero );
+        ccb::domains::vehicles::topology::precalc_mounts( *( cart ),  1, 0_degrees, point_rel_ms::zero );
         REQUIRE( ccb::domains::maps::displace_vehicle( here,  *cart, tripoint_rel_ms( 3, 0, 0 ) ) );
         REQUIRE( here.add_vehicle( vproto_id( "test_shopping_cart" ), source, 0_degrees, 0,
                                    veh_spawn_status::UNDAMAGED ) );
@@ -381,7 +382,8 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
     const auto source_pos = who.pos_bub() + tripoint::east;
     const auto destination = who.pos_bub() + tripoint::south;
     item ammunition( itype_id( "556" ), calendar::turn, 20 );
-    const int capacity = ccb::domains::items::charges_per_volume( ammunition,  ccb::domains::maps::free_volume( here,  destination ), true );
+    const int capacity = ccb::domains::items::charges_per_volume( ammunition,
+                         ccb::domains::maps::free_volume( here,  destination ), true );
     REQUIRE( capacity > 20 );
     int reserved_space = 10;
     SECTION( "only part of the source fits" ) {}
@@ -393,12 +395,15 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
     here.add_item( destination, filler );
     // Individual stacks round up to whole milliliters, so the filler can
     // leave room for fewer charges than subtracting their counts suggests.
-    const int room = ccb::domains::items::charges_per_volume( ammunition,  ccb::domains::maps::free_volume( here,  destination ), true );
+    const int room = ccb::domains::items::charges_per_volume( ammunition,
+                     ccb::domains::maps::free_volume( here,  destination ), true );
     CHECK( room < ammunition.charges );
     CHECK( ( room > 0 ) == ( reserved_space > 0 ) );
-    item_location source( map_cursor( get_map(), source_pos ), &here.add_item( source_pos, ammunition ) );
+    item_location source( map_cursor( get_map(), source_pos ), &here.add_item( source_pos,
+                          ammunition ) );
     REQUIRE( source );
-    const int placed = ccb::domains::maps::transfer_item_or_charges( here,  destination, source, *source, who );
+    const int placed = ccb::domains::maps::transfer_item_or_charges( here,  destination, source,
+                       *source, who );
     CHECK( placed == room );
     REQUIRE( source );
     CHECK( source->charges == 20 - room );
@@ -408,7 +413,8 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
         destination_count += entry.charges;
     }
     CHECK( destination_count + source->charges == filler.charges + 20 );
-    CHECK( ccb::domains::maps::stored_volume( here,  destination ) <= ccb::domains::maps::max_volume( here,  destination ) );
+    CHECK( ccb::domains::maps::stored_volume( here,
+            destination ) <= ccb::domains::maps::max_volume( here,  destination ) );
 }
 
 
@@ -464,7 +470,8 @@ TEST_CASE( "sorting_drop_callbacks_cannot_commit_a_replaced_or_modified_source",
         }
         return std::nullopt;
     } );
-    CHECK( ccb::domains::maps::transfer_item_or_charges( here,  destination, source, *source, who ) == expected );
+    CHECK( ccb::domains::maps::transfer_item_or_charges( here,  destination, source, *source,
+            who ) == expected );
     CHECK( static_cast<bool>( source ) == original_survives );
     CHECK( here.i_at( destination ).empty() );
     if( expected == 0 ) {
@@ -503,7 +510,7 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
     item_location original;
     SECTION( "adjacent ground transfer" ) {
         original = item_location( map_cursor( get_map(), source ), &here.add_item( source,
-            item( itype_id( "rock" ) ) ) );
+                                  item( itype_id( "rock" ) ) ) );
     }
     SECTION( "saved pending cargo transfer" ) {
         destination = who.pos_bub() + tripoint( 5, 0, 0 );
@@ -545,8 +552,8 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
         actor->set_value( "sorting_drop_seen", "yes" );
         actor->cancel_activity();
         if( actor->get_value( "sorting_drop_restart" ).str() == "yes" )
-    {
-        actor->assign_activity( zone_sort_activity_actor( zone_scope::static_only ) );
+        {
+            actor->assign_activity( zone_sort_activity_actor( zone_scope::static_only ) );
         } else
         {
             actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
@@ -691,7 +698,7 @@ TEST_CASE( "zone_edit_draft_does_not_mutate_world_options_or_cache",
     REQUIRE( live );
     const zone_edit_definition original = zone_edit_definition::capture( *live );
     const auto original_points = manager.get_near( zone_type_id( "LOOT_CUSTOM" ), position, 5,
-        nullptr, who.get_faction_id() );
+                                 nullptr, who.get_faction_id() );
     {
         zone_edit_session editor( who, manager );
         REQUIRE( editor.finish().empty() );
@@ -1024,7 +1031,8 @@ TEST_CASE( "vehicle_zone_edits_resolve_exact_cargo_and_do_not_replay_creation",
         const vpart_id part_type = car.part( cargo_index ).info().id;
         const point_rel_ms mount = car.part( cargo_index ).mount;
         ccb::domains::vehicles::topology::remove_part( car,  car.part( cargo_index ) );
-        const int replacement = ccb::domains::vehicles::topology::install_part( car,  here, mount, part_type );
+        const int replacement = ccb::domains::vehicles::topology::install_part( car,  here, mount,
+                                part_type );
         REQUIRE( replacement >= 0 );
         REQUIRE( car.part( replacement ).get_base().uid().get_value() != part_id );
         CHECK_FALSE( zone_edit_session::apply( who, manager, batch ) );
@@ -1113,7 +1121,7 @@ TEST_CASE( "zone_fetch_preserves_parent_origin_and_runtime_requirements_across_s
     const requirement_id requirement = multi_activity_actor::hash_and_cache_requirement_data(
                                            requirements );
     who.assign_activity( fetch_required_activity_actor( requirement, do_activity_reason::NO_COMPONENTS,
-            destination, origin ) );
+                         destination, origin ) );
     REQUIRE( who.mind().backlog.size() == 1 );
     REQUIRE( who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CONSTRUCTION" ) );
     CHECK( active_zone_query( who ).origin == origin );
@@ -1220,7 +1228,7 @@ TEST_CASE( "zone_unload_rechecks_owner_and_zone_after_planning",
     REQUIRE( bag.put_in( item( itype_id( "rock" ) ), pocket_type::CONTAINER ).success() );
     const item_location owned = here.add_item_or_charges_ret_loc( here.get_bub( origin + mine ), bag );
     const item_location foreign = here.add_item_or_charges_ret_loc( here.get_bub( origin + theirs ),
-        bag );
+                                  bag );
     REQUIRE( owned );
     REQUIRE( foreign );
     REQUIRE( start_owned_zone_work( who, "unload" ) );
@@ -1258,7 +1266,8 @@ TEST_CASE( "local_zone_construction_completion_resumes_the_original_work_order",
     ccb::domains::maps::partial_con_set( here,  target, site );
     who.assign_activity( build_construction_activity_actor( here.get_abs( target ) ) );
     REQUIRE( who.mind().backlog.size() == 1 );
-    auto *building = dynamic_cast<build_construction_activity_actor *>( who.mind().activity.actor.get() );
+    auto *building = dynamic_cast<build_construction_activity_actor *>
+                     ( who.mind().activity.actor.get() );
     REQUIRE( building );
     building->complete_construction( who.mind().activity, who );
     CHECK_FALSE( ccb::domains::maps::partial_con_at( here,  target ) );
@@ -1287,10 +1296,14 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
                                             veh_spawn_status::UNDAMAGED );
         REQUIRE( result );
         result->set_owner( who.get_faction_id() );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(result),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(result),  here, point_rel_ms( 1, 0 ), vpart_id( "frame" ) ) >= 0 );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(result),  here, point_rel_ms::zero, tank_type ) >= 0 );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(result),  here, point_rel_ms( 1, 0 ), tank_type ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( result ),  here, point_rel_ms::zero,
+                 vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( result ),  here, point_rel_ms( 1, 0 ),
+                 vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( result ),  here, point_rel_ms::zero,
+                 tank_type ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( result ),  here, point_rel_ms( 1, 0 ),
+                 tank_type ) >= 0 );
         result->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  result );
         return result;
@@ -1303,20 +1316,21 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
     REQUIRE( ccb::domains::items::fill_with( container,  fuel, 100 ) == 100 );
     const item_location source = here.add_item_or_charges_ret_loc( who.pos_bub(), container );
     who.assign_activity( vehicle_activity_actor( VEHICLE_REFILL, 1_seconds, target,
-            target->abs_part_pos( original_index ), tripoint_rel_ms::zero, original_index,
-            tank_type, source ) );
+                         target->abs_part_pos( original_index ), tripoint_rel_ms::zero, original_index,
+                         tank_type, source ) );
     who.mind().activity.set_execution( activity_execution::authoritative );
     save_reload_activity( who );
     bool should_refill = false;
     SECTION( "earlier_part_removed_and_indexes_compacted" ) {
-        ccb::domains::vehicles::topology::remove_part( *(target),  target->part( original_index - 1 ) );
-        ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );
+        ccb::domains::vehicles::topology::remove_part( *( target ),  target->part( original_index - 1 ) );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *( target ),  here );
         should_refill = true;
     }
     SECTION( "selected_part_replaced_with_same_type" ) {
-        ccb::domains::vehicles::topology::remove_part( *(target),  target->part( original_index ) );
-        ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms( 1, 0 ), tank_type ) >= 0 );
+        ccb::domains::vehicles::topology::remove_part( *( target ),  target->part( original_index ) );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *( target ),  here );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( target ),  here, point_rel_ms( 1, 0 ),
+                 tank_type ) >= 0 );
         target->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  target );
     }
@@ -1361,8 +1375,8 @@ TEST_CASE( "vehicle_work_saved_operator_cannot_be_reassigned_to_another_player",
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     const int index = 0;
     who.assign_activity( vehicle_activity_actor( VEHICLE_REPAIR, 1_seconds, &target,
-            target.abs_part_pos( index ), tripoint_rel_ms::zero, index,
-            target.part( index ).info().id ) );
+                         target.abs_part_pos( index ), tripoint_rel_ms::zero, index,
+                         target.part( index ).info().id ) );
     who.mind().activity.set_execution( activity_execution::authoritative );
     save_reload_activity( who );
     player_activity stolen = who.mind().activity;
@@ -1380,9 +1394,9 @@ TEST_CASE( "batch_butchery_skips_a_disappeared_corpse_before_initializing_it",
     bind_feedback_player( who, 'a', 701 );
     map &here = get_map();
     item_location remaining = here.add_item_or_charges_ret_loc( who.pos_bub(),
-        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+                              item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     item_location vanished = here.add_item_or_charges_ret_loc( who.pos_bub() + tripoint::east,
-        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+                             item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     butchery_data continuing( remaining, butcher_type::QUICK );
     continuing.progress = 1_seconds;
     continuing.time_to_butcher = 10_seconds;
@@ -1414,7 +1428,7 @@ TEST_CASE( "zone_item_claims_distinguish_same_named_players_and_survive_renaming
     map &here = get_map();
     const auto at = first.pos_bub() + tripoint::east;
     item_location corpse = here.add_item_or_charges_ret_loc( at,
-        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+                           item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     activity_helpers::reserve_activity_item( first, corpse );
     multi_butchery_activity_actor planner;
     CHECK( planner.multi_activity_can_do( second, at ).reason == do_activity_reason::NO_COMPONENTS );
@@ -1550,7 +1564,8 @@ TEST_CASE( "owned_reading_skims_then_learns_for_the_remote_player_only",
     JsonOut out( knowledge );
     ccb::domains::character::store_practice_state( who,  out, true );
     const auto rng = rng_get_engine();
-    ccb::domains::character::load_practice_state( get_avatar(),  json_loader::from_string( knowledge.str() ).get_object() );
+    ccb::domains::character::load_practice_state( get_avatar(),
+            json_loader::from_string( knowledge.str() ).get_object() );
     CHECK( get_avatar().has_identified( book->typeId() ) );
     CHECK( get_avatar().progression().book_chapters == who.progression().book_chapters );
     CHECK( get_avatar().get_skill_level_object( skill ).knowledgeExperience() ==
@@ -1678,7 +1693,7 @@ TEST_CASE( "owned_study_rechecks_preferences_and_zone_before_starting_a_child",
     REQUIRE( manager.add( "Study", zone_type_id( "STUDY_ZONE" ), who.get_faction_id(), false, true,
                           position, position, options, true, nullptr, false ) );
     const item_location book = here.add_item_or_charges_ret_loc( who.pos_bub(),
-        item( itype_id( "test_textbook_fabrication" ) ) );
+                               item( itype_id( "test_textbook_fabrication" ) ) );
     who.set_moves( 100 );
     REQUIRE( start_owned_zone_work( who, "study" ) );
     auto *planner = dynamic_cast<multi_study_activity_actor *>( who.mind().activity.actor.get() );
@@ -1757,7 +1772,8 @@ TEST_CASE( "zone_item_movement_cost_uses_the_operator_capacity",
     const tripoint_bub_ms source = who.pos_bub();
     const tripoint_bub_ms destination = source + tripoint( 5, 0, 0 );
     const int empty_capacity = activity_helpers::move_cost( who, load, source, destination );
-    get_avatar().inventory_state().worn.wear_item( get_avatar(), item( itype_id( "backpack" ) ), false, false );
+    get_avatar().inventory_state().worn.wear_item( get_avatar(), item( itype_id( "backpack" ) ), false,
+            false );
     CHECK( activity_helpers::move_cost( who, load, source, destination ) == empty_capacity );
     who.inventory_state().worn.wear_item( who, item( itype_id( "backpack" ) ), false, false );
     CHECK( activity_helpers::move_cost( who, load, source, destination ) < empty_capacity );

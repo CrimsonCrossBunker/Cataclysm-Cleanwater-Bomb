@@ -172,7 +172,7 @@ bool are_requirements_nearby(
                id == ACT_MULTIPLE_MOP;
     };
     const bool check_weight = check_weight_if( activity_to_restore ) || ( !you.mind().backlog.empty() &&
-        check_weight_if( you.mind().backlog.front().id() ) );
+                              check_weight_if( you.mind().backlog.front().id() ) );
 
     if( check_weight ) {
         volume_allowed = ccb::domains::character::free_space( you );
@@ -220,7 +220,7 @@ bool are_requirements_nearby(
         int radius = pickup_range - 1;
         for( const tripoint_bub_ms &elem : here.points_in_radius( src_loc, radius, radius ) ) {
             const std::optional<vpart_reference> &vp = here.veh_at( elem ).part_with_unreserved_tool( here,
-                itype_welder );
+                    itype_welder );
 
             if( vp ) {
                 const int veh_battery = vp->vehicle().fuel_left( here, itype_battery );
@@ -380,7 +380,7 @@ requirement_id synthesize_requirements(
 {
 
     requirement_data reqs_data = requirement_data( tool_comp_vector, quality_comp_vector,
-        requirement_comp_vector );
+                                 requirement_comp_vector );
 
     return hash_and_cache_requirement_data( reqs_data );
 }
@@ -426,8 +426,8 @@ requirement_id remove_met_requirements( requirement_id base_req_id, Character &y
     }
 
     requirement_data reduced_reqs = requirement_data( reduced_tool_reqs_vector,
-        reduced_quality_reqs_vector,
-        component_reqs_vector );
+                                    reduced_quality_reqs_vector,
+                                    component_reqs_vector );
     return hash_and_cache_requirement_data( reduced_reqs );
 }
 
@@ -525,8 +525,8 @@ std::optional<requirement_id> multi_farm_activity_actor::multi_activity_requirem
                 return;
             }
             if( std::none_of( seed_comps.begin(), seed_comps.end(), [&seed]( const item_comp & comp ) {
-                return comp.type == seed;
-            } ) ) {
+            return comp.type == seed;
+        } ) ) {
                 seed_comps.emplace_back( seed, 1 );
             }
         };

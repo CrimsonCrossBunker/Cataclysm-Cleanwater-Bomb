@@ -247,7 +247,7 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
     // Check if the locked thing is a lockable door part.
     if( veh ) {
         std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
-                &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
+                    &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
         for( vehicle_part *const vp_cand : parts_at_target ) {
             if( !vp_cand->open && vp_cand->locked ) {
                 const int idx = veh->vehicle().index_of_part( vp_cand );
@@ -326,7 +326,7 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
 
     if( veh ) {
         const std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
-                &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
+                    &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
         const vehicle_part *locked_vp = nullptr;
         for( vehicle_part *const vp_cand : parts_at_target ) {
             if( !vp_cand->open && vp_cand->locked ) {

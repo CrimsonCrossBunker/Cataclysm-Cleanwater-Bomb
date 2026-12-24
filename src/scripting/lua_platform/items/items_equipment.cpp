@@ -330,7 +330,7 @@ static std::optional<game_handle_error> prepare_equipment_transaction(
     }
 
     const native_handle_result<item> resolved_item = item_handle.resolve_item(
-            runtime_generation, world_generation );
+                runtime_generation, world_generation );
     if( !resolved_item ) {
         return resolved_item.error;
     }

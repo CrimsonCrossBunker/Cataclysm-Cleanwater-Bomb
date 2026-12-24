@@ -232,7 +232,7 @@ std::vector<std::string> talker_npc::get_topics( bool radio_contact ) const
             add_topics.emplace_back( "TALK_DEAF" );
         }
     }
-    if( interlocutor_char != nullptr && ccb::domains::character::is_mute( *(interlocutor_char) ) ) {
+    if( interlocutor_char != nullptr && ccb::domains::character::is_mute( *( interlocutor_char ) ) ) {
         if( add_topics.back() == me_npc->chatbin.talk_mug ||
             add_topics.back() == me_npc->chatbin.talk_stranger_aggressive ) {
             me_npc->make_angry();
@@ -341,9 +341,9 @@ int talker_npc_const::trial_chance_mod( const std::string &trial_type ) const
 {
     int chance = 0;
     if( trial_type == "lie" ) {
-        chance += - ccb::domains::character::lie_skill( *(me_npc) ) + opinion().trust * 3;
+        chance += - ccb::domains::character::lie_skill( *( me_npc ) ) + opinion().trust * 3;
     } else if( trial_type == "persuade" ) {
-        chance += - static_cast<int>( ccb::domains::character::persuade_skill( *(me_npc) ) * 0.5 ) +
+        chance += - static_cast<int>( ccb::domains::character::persuade_skill( *( me_npc ) ) * 0.5 ) +
                   opinion().trust * 2 + opinion().value;
     } else if( trial_type == "intimidate" ) {
         chance += - ccb::domains::character::intimidation( *me_npc ) + opinion().fear * 2 -
@@ -489,7 +489,7 @@ std::string talker_npc_const::evaluation_by( const_talker const &alpha ) const
         int per_min = static_cast<int>( me_npc->get_per_base() / per_range ) * per_range;
         info += string_format( _( "  Per %d - %d" ), per_min, per_min + per_range );
     }
-    needs_rates rates = ccb::domains::character::calc_needs_rates( *(me_npc) );
+    needs_rates rates = ccb::domains::character::calc_needs_rates( *( me_npc ) );
     if( ability >= 100 - ( get_sleepiness() / 10 ) ) {
         std::string how_tired;
         if( get_sleepiness() > sleepiness_levels::EXHAUSTED ) {

@@ -1,3 +1,4 @@
+#include "domains/movement/grappling.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_assert.h"
 #include "mon_internal.h"
@@ -126,7 +127,13 @@ static bool monster_try_escape_grabs( monster &mon, map &here, const bool u_see_
     const options_manager *const opts = rt->options();
     creature_tracker &creatures = *rt->creatures();
     const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( mon.pos_bub(), 1, 0 );
+    if( !ccb::domains::grappling::escape( mon ) ) {
+        return false;
+    }
     for( const effect &grab : mon.get_effects_with_flag( json_flag_GRAB ) ) {
+        if( grab.get_id() == efftype_id( "grappled" ) ) {
+            continue;
+        }
         monster *grabber = nullptr;
         for( const tripoint_bub_ms loc : surrounding ) {
             if( loc == mon.pos_bub() ) {

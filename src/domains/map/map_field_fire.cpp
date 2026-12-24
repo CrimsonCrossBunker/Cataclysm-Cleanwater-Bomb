@@ -67,7 +67,8 @@ static const ter_str_id ter_t_pit( "t_pit" );
 
 using namespace map_field_processing;
 
-void map_field_processing::field_processor_fd_electricity_impl( const tripoint_bub_ms &p, field_entry &cur,
+void map_field_processing::field_processor_fd_electricity_impl( const tripoint_bub_ms &p,
+        field_entry &cur,
         field_proc_data &pd )
 {
     // Higher chance of spreading for intense fields
@@ -88,7 +89,8 @@ void map_field_processing::field_processor_fd_electricity_impl( const tripoint_b
             continue;
         }
         // Skip tiles with intense fields
-        const field_type_str_id &field_type = ccb::domains::maps::get_applicable_electricity_field( pd.here,  dst );
+        const field_type_str_id &field_type = ccb::domains::maps::get_applicable_electricity_field( pd.here,
+                                              dst );
         if( field_entry *field = pd.here.get_field( dst, field_type ) ) {
             if( field->get_field_intensity() >= spread_intensity_cap ) {
                 continue;
@@ -156,8 +158,8 @@ void map_field_processing::field_processor_fd_electricity_impl( const tripoint_b
         auto target_it = target_vector->begin() + vector_index;
         tripoint_bub_ms target_point = *target_it;
 
-        const field_type_str_id &field_type = ccb::domains::maps::get_applicable_electricity_field( pd.here, 
-                target_point );
+        const field_type_str_id &field_type = ccb::domains::maps::get_applicable_electricity_field( pd.here,
+                                              target_point );
 
         // Intensify target field if it exists, create a new one otherwise
         if( field_entry *target_field = pd.here.get_field( target_point, field_type ) ) {
@@ -499,7 +501,8 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
                 damage_heat, true );
         }
     }
-    if( can_burn && fire_burn_terrain_and_fall( here, p, cur, ter, frn, windpower, smoke, time_added ) ) {
+    if( can_burn &&
+        fire_burn_terrain_and_fall( here, p, cur, ter, frn, windpower, smoke, time_added ) ) {
         return;
     }
 
@@ -538,5 +541,6 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
     }
     fire_spread_to_neighbors( here, p, cur, neighs, neighbour_vec, sheltered, windpower, can_spread,
                               in_pit );
-    fire_emit_smoke_and_hot_air( here, p, cur, ter, frn, wood_boiler, windpower, smoke, adjacent_fires );
+    fire_emit_smoke_and_hot_air( here, p, cur, ter, frn, wood_boiler, windpower, smoke,
+                                 adjacent_fires );
 }

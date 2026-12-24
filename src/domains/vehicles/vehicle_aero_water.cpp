@@ -169,7 +169,8 @@ static double accumulate_drag_columns( const std::vector<drag_column> &drag,
     for( const drag_column &dc : drag ) {
         double c_air_drag_c = c_air_base;
         c_air_drag_c += ( dc.pro > dc.hboard ) ? c_air_mod : 0;
-        c_air_drag_c += ( std::max( { dc.hboard, dc.fboard, dc.shield } ) != dc.hboard ) ? 2 * c_air_mod : 0;
+        c_air_drag_c += ( std::max( { dc.hboard, dc.fboard, dc.shield } ) != dc.hboard ) ? 2 * c_air_mod :
+                        0;
         c_air_drag_c += ( dc.shield < dc.seat ) ? 3 * c_air_mod : 0;
         c_air_drag_c += ( dc.exposed > minrow ) ? 3 * c_air_mod : 0;
         c_air_drag_c -= ( length >= 2 * width ) ? c_air_mod : 0;
@@ -206,7 +207,7 @@ double ccb::domains::vehicles::kinematics::coeff_air_drag( const vehicle &veh_se
     std::vector<int> structure_indices = veh_self.all_parts_at_location( vpart_location_structure );
     const int width = veh_self.mount_max.y() - veh_self.mount_min.y() + 1;
     const int length = veh_self.mount_max.x() - veh_self.mount_min.x() + 1;
-    const auto d_exposed = [&]( const vehicle_part &p ) {
+    const auto d_exposed = [&]( const vehicle_part & p ) {
         if( p.info().location != vpart_location_center ) {
             return false;
         }
@@ -219,10 +220,10 @@ double ccb::domains::vehicles::kinematics::coeff_air_drag( const vehicle &veh_se
         }
         return veh_self.parts[parts_at.front()].info().has_flag( "PROTRUSION" );
     };
-    const auto d_check_min = [&]( int &value, const vehicle_part &p, bool test ) {
+    const auto d_check_min = [&]( int &value, const vehicle_part & p, bool test ) {
         value = std::min( value, test ? p.mount.x() - veh_self.mount_min.x() : maxrow );
     };
-    const auto d_check_max = [&]( int &value, const vehicle_part &p, bool test ) {
+    const auto d_check_max = [&]( int &value, const vehicle_part & p, bool test ) {
         value = std::max( value, test ? p.mount.x() - veh_self.mount_min.x() : minrow );
     };
 
@@ -232,7 +233,8 @@ double ccb::domains::vehicles::kinematics::coeff_air_drag( const vehicle &veh_se
             continue;
         }
         const int col = veh_self.parts[p].mount.y() - veh_self.mount_min.y();
-        const std::vector<int> parts_at = veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(), true );
+        const std::vector<int> parts_at = veh_self.parts_at_relative( veh_self.parts[p].mount_pos3(),
+                                          true );
         d_check_min( drag[col].pro, veh_self.parts[p], d_protrusion( parts_at ) );
         for( const int pa_index : parts_at ) {
             const vehicle_part &pa = veh_self.parts[pa_index];
@@ -316,7 +318,8 @@ double ccb::domains::vehicles::kinematics::coeff_rolling_drag( const vehicle &ve
         wheel_factor *= wheel_ratio /
                         ( base_wheels * wheel_ratio - base_wheels + veh_self.wheelcache.size() );
     }
-    veh_self.coefficient_rolling_resistance = newton_ratio * wheel_factor * to_kilogram( veh_self.total_mass( here ) );
+    veh_self.coefficient_rolling_resistance = newton_ratio * wheel_factor * to_kilogram(
+                veh_self.total_mass( here ) );
     veh_self.coeff_rolling_dirty = false;
     return veh_self.coefficient_rolling_resistance;
 }
@@ -359,7 +362,8 @@ double vehicle::lift_thrust_of_rotorcraft( map &here, const bool fuelled, const 
     return rotor_lift_at_altitude( here, fuelled, safe, operating_altitude( here ), rotor_disk_area() );
 }
 
-double ccb::domains::vehicles::kinematics::foward_thrust_of_propellers( const vehicle &veh_self,  map &here, const bool fuelled, const bool safe )
+double ccb::domains::vehicles::kinematics::foward_thrust_of_propellers( const vehicle &veh_self,
+        map &here, const bool fuelled, const bool safe )
 {
     double propeller_area_in_feet = 0.0;
     for( const int propeller : veh_self.propellers ) {
@@ -381,7 +385,8 @@ double ccb::domains::vehicles::kinematics::foward_thrust_of_propellers( const ve
                propeller_area_in_feet, altitude_m );
 }
 
-double ccb::domains::vehicles::kinematics::total_aircraft_thrust( const vehicle &veh_self,  map &here, const bool fuelled, const bool safe )
+double ccb::domains::vehicles::kinematics::total_aircraft_thrust( const vehicle &veh_self,
+        map &here, const bool fuelled, const bool safe )
 {
     return veh_self.lift_thrust_of_rotorcraft( here, fuelled, safe ) +
            ccb::domains::vehicles::kinematics::foward_thrust_of_propellers( veh_self,  here, fuelled, safe );
@@ -463,17 +468,19 @@ int ccb::domains::vehicles::kinematics::get_z_change( const vehicle &veh_self )
     return veh_self.requested_z_change;
 }
 
-bool ccb::domains::vehicles::kinematics::would_install_prevent_flyable( const vehicle &veh_self,  const vpart_info &vpinfo, const Character &pc )
+bool ccb::domains::vehicles::kinematics::would_install_prevent_flyable( const vehicle &veh_self,
+        const vpart_info &vpinfo, const Character &pc )
 {
     if( veh_self.flyable && !veh_self.rotors.empty() && !( vpinfo.has_flag( "SIMPLE_PART" ) ||
-                                         vpinfo.has_flag( "AIRCRAFT_REPAIRABLE_NOPROF" ) ) ) {
+            vpinfo.has_flag( "AIRCRAFT_REPAIRABLE_NOPROF" ) ) ) {
         return !pc.has_proficiency( proficiency_prof_aircraft_mechanic );
     } else {
         return false;
     }
 }
 
-bool ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( const vehicle &veh_self,  const vehicle_part &vp, const Character &pc )
+bool ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( const vehicle &veh_self,
+        const vehicle_part &vp, const Character &pc )
 {
     if( veh_self.flyable && !veh_self.rotors.empty() ) {
         if( vp.info().has_flag( "SIMPLE_PART" ) ||
@@ -487,7 +494,8 @@ bool ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( const veh
     }
 }
 
-bool ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( const vehicle &veh_self,  const vehicle_part &vp, const Character &pc )
+bool ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( const vehicle &veh_self,
+        const vehicle_part &vp, const Character &pc )
 {
     if( veh_self.flyable && !veh_self.rotors.empty() && !vp.info().has_flag( "SIMPLE_PART" ) ) {
         return !pc.has_proficiency( proficiency_prof_aircraft_mechanic );
@@ -519,7 +527,8 @@ bool vehicle::is_in_water( bool deep_water ) const
     return deep_water ? in_deep_water : in_water;
 }
 
-bool ccb::domains::vehicles::kinematics::can_control_in_air( const vehicle &veh_self,  const Character &pc )
+bool ccb::domains::vehicles::kinematics::can_control_in_air( const vehicle &veh_self,
+        const Character &pc )
 {
     for( const int index : veh_self.control_req_parts ) {
         for( const proficiency_id prof : veh_self.parts[index].info().control_air.proficiencies ) {
@@ -527,7 +536,8 @@ bool ccb::domains::vehicles::kinematics::can_control_in_air( const vehicle &veh_
                 return false;
             }
         }
-        for( const std::pair < string_id < Skill>, int > &skill : veh_self.parts[index].info().control_air.skills ) {
+        for( const std::pair < string_id < Skill>, int > &skill :
+             veh_self.parts[index].info().control_air.skills ) {
             if( pc.get_skill_level( skill.first ) < skill.second ) {
                 return false;
             }
@@ -536,7 +546,8 @@ bool ccb::domains::vehicles::kinematics::can_control_in_air( const vehicle &veh_
     return true;
 }
 
-bool ccb::domains::vehicles::kinematics::can_control_on_land( const vehicle &veh_self,  const Character &pc )
+bool ccb::domains::vehicles::kinematics::can_control_on_land( const vehicle &veh_self,
+        const Character &pc )
 {
     for( const int index : veh_self.control_req_parts ) {
         for( const proficiency_id prof : veh_self.parts[index].info().control_land.proficiencies ) {
@@ -608,7 +619,8 @@ double ccb::domains::vehicles::kinematics::coeff_water_drag( const vehicle &veh_
     veh_self.hull_height = 0.3 + 0.5 * hull_coverage;
     // F_water_drag = c_water_drag * cross_area * 1/2 * water_density * v^2
     // coeff_water_resistance = c_water_drag * cross_area * 1/2 * water_density
-    veh_self.coefficient_water_resistance = c_water_drag * width_m * veh_self.draft_m * 0.5 * water_density;
+    veh_self.coefficient_water_resistance = c_water_drag * width_m * veh_self.draft_m * 0.5 *
+                                            water_density;
     veh_self.coeff_water_dirty = false;
     return veh_self.coefficient_water_resistance;
 }

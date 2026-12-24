@@ -441,12 +441,14 @@ TEST_CASE( "determining_book_mastery", "[reading][book][mastery]" )
     SECTION( "you cannot determine mastery for non-book items" ) {
         item_location sheet_cotton = dummy.i_add( item( itype_sheet_cotton ) );
         REQUIRE_FALSE( sheet_cotton->is_book() );
-        CHECK( ccb::domains::character::get_book_mastery( dummy,  *sheet_cotton ) == book_mastery::CANT_DETERMINE );
+        CHECK( ccb::domains::character::get_book_mastery( dummy,
+                *sheet_cotton ) == book_mastery::CANT_DETERMINE );
     }
     SECTION( "you cannot determine mastery for unidentified books" ) {
         REQUIRE( alpha->is_book() );
         REQUIRE_FALSE( dummy.has_identified( alpha->typeId() ) );
-        CHECK( ccb::domains::character::get_book_mastery( dummy,  *child ) == book_mastery::CANT_DETERMINE );
+        CHECK( ccb::domains::character::get_book_mastery( dummy,
+                *child ) == book_mastery::CANT_DETERMINE );
     }
     GIVEN( "some identified books" ) {
         dummy.identify( *child );
@@ -465,7 +467,8 @@ TEST_CASE( "determining_book_mastery", "[reading][book][mastery]" )
 
             THEN( "you won't understand it if your skills are too low" ) {
                 dummy.set_knowledge_level( skill_chemistry, 5 );
-                CHECK( ccb::domains::character::get_book_mastery( dummy,  *alpha ) == book_mastery::CANT_UNDERSTAND );
+                CHECK( ccb::domains::character::get_book_mastery( dummy,
+                        *alpha ) == book_mastery::CANT_UNDERSTAND );
             }
             THEN( "you can learn from it with enough skill" ) {
                 dummy.set_knowledge_level( skill_chemistry, 6 );
@@ -519,9 +522,11 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
     THEN( "player can read the book" ) {
         dummy.identify( *booklc );
         REQUIRE( dummy.get_int() >= booklc->type->book->intel );
-        const time_duration chapter_time = booklc->type->book->time * ccb::domains::character::read_speed( dummy ) / 100;
+        const time_duration chapter_time = booklc->type->book->time * ccb::domains::character::read_speed(
+                                               dummy ) / 100;
         CHECK( ccb::domains::character::time_to_read( dummy,  *booklc, dummy ) == chapter_time );
-        read_activity_actor actor( ccb::domains::character::time_to_read( dummy,  *booklc, dummy ), booklc, ereader, true,
+        read_activity_actor actor( ccb::domains::character::time_to_read( dummy,  *booklc, dummy ), booklc,
+                                   ereader, true,
                                    dummy.getID().get_value() );
         dummy.mind().activity = player_activity( actor );
 
@@ -577,7 +582,7 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
             CHECK( ereader->ammo_remaining( ) == 98 );
 
             AND_THEN( "ereader runs out of battery" ) {
-                ccb::domains::items::ammo_consume( *(ereader),  ereader->ammo_remaining( ), get_map(),
+                ccb::domains::items::ammo_consume( *( ereader ),  ereader->ammo_remaining( ), get_map(),
                                                    dummy.pos_bub(), &dummy );
                 dummy.mind().activity.do_turn( dummy );
 
@@ -655,7 +660,8 @@ TEST_CASE( "ebook_reading_ignores_only_ambient_darkness", "[reading][book][eread
     npc_reader.set_body();
     npc_reader.set_int_base( 8 );
     npc_reader.setpos( get_map(), dummy.pos_bub() );
-    REQUIRE( ccb::domains::character::read_speed( npc_reader ) == ccb::domains::character::read_speed( dummy ) );
+    REQUIRE( ccb::domains::character::read_speed( npc_reader ) == ccb::domains::character::read_speed(
+                 dummy ) );
     REQUIRE( npc_reader.fine_detail_vision_mod() > 4 );
 
     REQUIRE_FALSE( book.has_flag( flag_CAN_USE_IN_DARK ) );
@@ -691,7 +697,7 @@ TEST_CASE( "reading_a_book_with_an_ebook_reader", "[reading][book][ereader]" )
         ereader->put_in( book, pocket_type::E_FILE_STORAGE );
         REQUIRE( ereader->has_flag( flag_CAN_USE_IN_DARK ) );
 
-        item *ebook = ccb::domains::items::get_item_with( *(ereader),  [&]( const item & it ) {
+        item *ebook = ccb::domains::items::get_item_with( *( ereader ),  [&]( const item & it ) {
             return it.typeId() == book.typeId();
         } );
         REQUIRE_FALSE( ebook->is_null() );

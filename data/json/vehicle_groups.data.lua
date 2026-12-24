@@ -1270,6 +1270,7 @@ ccb.content.define_vehicle_group {
         { id = "car_shootingbrake_v8_40tt", weight = 4 },
         { id = "car_shootingbrake_v12", weight = 50 },
         { id = "car_shootingbrake_electric", weight = 50 },
+        { id = "pickup_woodgas", weight = 8 },
         { id = "car_shootingbrake_long_v8", weight = 50 },
         { id = "car_shootingbrake_long_v12", weight = 50 },
         { id = "car_shootingbrake_long_electric", weight = 50 },

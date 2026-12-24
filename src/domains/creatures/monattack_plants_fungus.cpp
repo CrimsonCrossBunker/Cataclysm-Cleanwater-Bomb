@@ -273,7 +273,8 @@ bool mattack::spit_sap( monster *z )
     proj.impact.add_damage( damage_acid,
                             ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  5, 10 ) );
     dealt_projectile_attack atk;
-    projectile_attack( atk, proj, &here, z->pos_bub(), target->pos_bub(), dispersion_sources{ 150 }, z );
+    projectile_attack( atk, proj, &here, z->pos_bub(), target->pos_bub(), dispersion_sources{ 150 },
+                       z );
 
     return true;
 }
@@ -744,13 +745,13 @@ bool mattack::leech_spawner( monster *z )
                                      z->pos_bub( here ), 1 ) ) {
             if( u_see ) {
                 ccb::sim::messages::push( here.world(),  m_warning,
-                         _( "An egg pod ruptures and a %s crawls out from the remains!" ), new_mon->name() );
+                                          _( "An egg pod ruptures and a %s crawls out from the remains!" ), new_mon->name() );
             }
             if( ccb::sim::random::chance( here.world(),  25 ) ) {
                 z->poly( mon_leech_stalk );
                 if( u_see ) {
                     ccb::sim::messages::push( here.world(),  m_warning,
-                             _( "Resplendent fronds emerge from the still intact pods!" ) );
+                                              _( "Resplendent fronds emerge from the still intact pods!" ) );
                 }
             }
         }

@@ -186,10 +186,10 @@ void collect_pocket_prompt_options( item_location il, const std::string &depth,
             next_idx,
             string_format( "pocket_%d", next_idx ),
             string_format( "%s%s %s/%s",
-            depth,
-            temp,
-            vol_to_info( "", "", it_pocket->contents_volume() ).sValue,
-            vol_to_info( "", "", it_pocket->volume_capacity() ).sValue ),
+                           depth,
+                           temp,
+                           vol_to_info( "", "", it_pocket->contents_volume() ).sValue,
+                           vol_to_info( "", "", it_pocket->volume_capacity() ).sValue ),
             true
         } );
         ++next_idx;
@@ -307,10 +307,10 @@ void pocket_favorite_callback::add_pockets( item_location il,
         std::string temp = string_format( "%d -", pocket_num );
 
         pocket_selector.addentry( 0, true, '\0', string_format( "%s%s %s/%s",
-                depth,
-                temp,
-                vol_to_info( "", "", it_pocket->contents_volume() ).sValue,
-                vol_to_info( "", "", it_pocket->volume_capacity() ).sValue ) );
+                                  depth,
+                                  temp,
+                                  vol_to_info( "", "", it_pocket->contents_volume() ).sValue,
+                                  vol_to_info( "", "", it_pocket->volume_capacity() ).sValue ) );
         saved_pockets.emplace_back( it_pocket, pocket_num - 1, item_entry, il );
         pocket_num++;
 
@@ -492,19 +492,24 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
     } else if( action == "FAV_SAVE_PRESET" ) {
         ccb::legacy_frontends::menus::game_inv_detail::handle_fav_save_preset( selected_pocket );
     } else if( action == "FAV_APPLY_PRESET" || action == "FAV_DEL_PRESET" ) {
-        ccb::legacy_frontends::menus::game_inv_detail::handle_fav_apply_or_del_preset( selected_pocket, action == "FAV_DEL_PRESET" );
+        ccb::legacy_frontends::menus::game_inv_detail::handle_fav_apply_or_del_preset( selected_pocket,
+                action == "FAV_DEL_PRESET" );
     } else if( action == "FAV_WHITELIST_CONTENTS" ) {
         ccb::internal::item_sub_split::whitelist_pocket_contents( selected_pocket );
     } else if( action == "FAV_CLEAR" ) {
         const std::string msg = string_format(
                                     _( "Are you sure you want to clear settings for pocket %d?" ), pocket_num );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( "item_contents::fav_clear", msg );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( "item_contents::fav_clear",
+                                        msg );
         if( ans ? *ans : query_yn( msg ) ) {
             selected_pocket->settings.clear();
             selected_pocket->settings.set_was_edited();
         }
     } else if( action == "FAV_CONTEXT_MENU" ) {
-        return ccb::legacy_frontends::menus::game_inv_detail::handle_fav_context_menu( ctxt, [&]( const input_event &ev ) { return key( ctxt, ev, -1, menu ); } );
+        return ccb::legacy_frontends::menus::game_inv_detail::handle_fav_context_menu( ctxt, [&](
+        const input_event & ev ) {
+            return key( ctxt, ev, -1, menu );
+        } );
     } else {
         return false;
     }

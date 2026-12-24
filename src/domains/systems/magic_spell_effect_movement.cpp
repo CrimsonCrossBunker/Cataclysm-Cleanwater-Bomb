@@ -302,7 +302,7 @@ void spell_effect::remove_field( const spell &sp, Creature &caster, const tripoi
 {
     const field_type_id &target_field_type_id = field_type_id( sp.effect_data() );
     std::pair<field, tripoint_bub_ms> field_removed = spell_remove_field( sp, target_field_type_id,
-        center, caster );
+            center, caster );
 
     for( const std::pair<const field_type_id, field_entry> &fd : std::get<0>( field_removed ) ) {
         if( fd.first.is_valid() && !fd.first.id().is_null() ) {
@@ -323,7 +323,8 @@ void spell_effect::area_pull( const spell &sp, Creature &caster, const tripoint_
     area_expander expander;
 
     expander.max_range = sp.aoe( caster );
-    run_area_expander( expander, ccb::internal::magic_spell_effect_split::target_map( &caster ), center );
+    run_area_expander( expander, ccb::internal::magic_spell_effect_split::target_map( &caster ),
+                       center );
     expander.sort_ascending();
 
     for( const area_expander::node &node : expander.area ) {
@@ -341,7 +342,8 @@ void spell_effect::area_push( const spell &sp, Creature &caster, const tripoint_
     area_expander expander;
 
     expander.max_range = sp.aoe( caster );
-    run_area_expander( expander, ccb::internal::magic_spell_effect_split::target_map( &caster ), center );
+    run_area_expander( expander, ccb::internal::magic_spell_effect_split::target_map( &caster ),
+                       center );
     expander.sort_descending();
 
     for( const area_expander::node &node : expander.area ) {
@@ -357,7 +359,8 @@ void spell_effect::area_push( const spell &sp, Creature &caster, const tripoint_
 static void character_push_effects( Creature *caster, Character &guy, tripoint_bub_ms &push_dest,
                                     const int push_distance, const std::vector<tripoint_bub_ms> &push_vec )
 {
-    map &here = ccb::internal::magic_spell_effect_split::target_map( caster != nullptr ? caster : &guy );
+    map &here = ccb::internal::magic_spell_effect_split::target_map( caster != nullptr ? caster :
+                &guy );
 
     int dist_left = std::abs( push_distance );
     tripoint_bub_ms old_pushed_point = guy.pos_bub( here );
@@ -421,7 +424,8 @@ static bool is_valid_push_target( const spell &sp, const Creature &caster,
 
 void spell_effect::directed_push( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp,
+                                     target, caster );
     // this group of variables is for deferring movement of the avatar
     int pushed_distance = 0;
     tripoint_bub_ms push_to;
@@ -552,9 +556,10 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
 
     spell_effect::override_parameters params( sp, caster );
     params.range = sp.aoe( caster );
-    const std::set<tripoint_bub_ms> hit_area = ccb::internal::magic_spell_effect_split::spell_effect_cone_range_override( &here, params,
-        here.get_bub( source_abs ),
-        far_target );
+    const std::set<tripoint_bub_ms> hit_area =
+        ccb::internal::magic_spell_effect_split::spell_effect_cone_range_override( &here, params,
+                here.get_bub( source_abs ),
+                far_target );
     ccb::internal::magic_spell_effect_split::damage_targets( sp, caster, hit_area );
 }
 
@@ -600,13 +605,15 @@ static bool drain_caster_hp_for_banishment( const spell &sp, Creature &caster, i
 
 void spell_effect::banishment( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    class map &here = ccb::internal::magic_spell_effect_split::target_map( &caster ); // "map" is overridden by a spell_effect operation...
+    class map &here = ccb::internal::magic_spell_effect_split::target_map(
+                              &caster ); // "map" is overridden by a spell_effect operation...
     int total_dam = sp.damage( caster );
     if( total_dam <= 0 ) {
         debugmsg( "ERROR: Banishment has negative or 0 damage value" );
     }
 
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
 
     std::vector<monster *> target_mons;
     ccb::sim::WorldRuntime *const wr = caster.world();
@@ -651,7 +658,8 @@ void spell_effect::pickup( const spell &sp, Creature &caster,
         // Only characters can loot items.
         return;
     }
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     std::set<tripoint_bub_ms> valid_targets = {};
     for( const tripoint_bub_ms &potential_target : area ) {
         if( sp.is_valid_target( caster, potential_target ) ) {
@@ -661,14 +669,17 @@ void spell_effect::pickup( const spell &sp, Creature &caster,
 
     int extra_moves_per_pickup = sp.damage( caster );
     Pickup::pick_info pickup_info = Pickup::pick_info( extra_moves_per_pickup >= 0 ?
-        extra_moves_per_pickup : 0, -1_ml, -1_gram );
+                                    extra_moves_per_pickup : 0, -1_ml, -1_gram );
     std::vector<ccb::protocol::world_coord> target_coords;
     target_coords.reserve( valid_targets.size() );
     for( const tripoint_bub_ms &pt : valid_targets ) {
         target_coords.push_back( { pt.x(), pt.y(), pt.z() } );
     }
     drop_locations picked;
-    ccb::sim::prompts::inv_pickup_into( target_coords, {}, &pickup_info, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
+    ccb::sim::prompts::inv_pickup_into( target_coords, {}, &pickup_info, [&picked](
+    const item_location & loc, const int qty ) {
+        picked.emplace_back( loc, qty );
+    } );
     ( *c ).pick_up( picked, pickup_info );
 
 }
@@ -677,7 +688,8 @@ void spell_effect::for_each_impact( const spell &sp, Creature &caster,
                                     const tripoint_bub_ms &target,
                                     const std::function<void( const tripoint_bub_ms &, Creature * )> &callback )
 {
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     ccb::sim::WorldRuntime *const wr = caster.world();
     if( wr == nullptr || wr->creatures() == nullptr ) {
         return;

@@ -339,7 +339,8 @@ void resolve_projectile_creature_hit( const ballistics_shot_context &ctx,
     }
     const field_type_id blood_type = critter.bloodType();
     if( blood_type ) {
-        const size_t bt_len = ccb::internal::ballistics_split::blood_trail_len( attack.dealt_dam.total_damage() );
+        const size_t bt_len = ccb::internal::ballistics_split::blood_trail_len(
+                                  attack.dealt_dam.total_damage() );
         if( bt_len > 0 ) {
             const tripoint_bub_ms &dest = move_along_line( tp, t_copy, bt_len );
             ccb::domains::maps::add_splatter_trail( *here, blood_type, tp, dest );
@@ -366,7 +367,8 @@ void render_projectile_flight_and_vfx( const ballistics_shot_context &ctx, map *
                                        const weakpoint_attack &wp_attack )
 {
     if( ctx.do_animation && ctx.do_draw_line && traj_len > 2 ) {
-        const size_t draw_len = ccb::sim::combat::BallisticsTrace::clipped_draw_length( traj_len, stop_idx );
+        const size_t draw_len = ccb::sim::combat::BallisticsTrace::clipped_draw_length( traj_len,
+                                stop_idx );
         t_copy.erase( t_copy.begin() );
         t_copy.resize( draw_len );
         std::vector<ccb::protocol::world_coord> t_wc;
@@ -467,8 +469,8 @@ void maybe_draw_step_tracer( const ballistics_shot_context &ctx, const map *here
             traj_wc.push_back( { pt.x(), pt.y(), pt.z() } );
         }
         ccb::sim::session::draw_bullet(
-            { tp.x(), tp.y(), tp.z() }, static_cast<int>( step_idx ),
-            traj_wc, ctx.bullet, ctx.custom_bullet_sprite );
+        { tp.x(), tp.y(), tp.z() }, static_cast<int>( step_idx ),
+        traj_wc, ctx.bullet, ctx.custom_bullet_sprite );
     }
     projectile_skip_current_frame = 0;
     const float projectile_skip_multiplier = 0.1f;
@@ -521,7 +523,8 @@ bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projecti
         if( critter->is_underwater() &&
             here->has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, critter->pos_bub() ) &&
             !here->has_flag( ter_furn_flag::TFLAG_THIN_ICE, critter->pos_bub() ) ) {
-            const double it = ccb::domains::maps::shoot( *here, tp, proj, !ctx.no_item_damage && tp == target_c );
+            const double it = ccb::domains::maps::shoot( *here, tp, proj, !ctx.no_item_damage &&
+                              tp == target_c );
             if( it > 0 ) {
                 rescale_projectile_damage( proj, it, first, distance, point_blank_rescale );
             }
@@ -531,7 +534,7 @@ bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projecti
             return true;
         }
         const ccb::sim::WorldRuntime *const rt = critter->world() != nullptr ? critter->world() :
-            ( here != nullptr ? here->world() : nullptr );
+                ( here != nullptr ? here->world() : nullptr );
         if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh &&
             rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *critter ) ) {
             return true;
@@ -547,7 +550,8 @@ bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projecti
                ( crossed_cabin_window && veh_pointer_or_null( here->veh_at( tp ) ) == ctx.cabin_vehicle ) ) {
         // Do not damage shooter's own vehicle
     } else {
-        const double it = ccb::domains::maps::shoot( *here, tp, proj, !ctx.no_item_damage && tp == target_c );
+        const double it = ccb::domains::maps::shoot( *here, tp, proj, !ctx.no_item_damage &&
+                          tp == target_c );
         if( it > 0 ) {
             rescale_projectile_damage( proj, it, first, distance, point_blank_rescale );
         } else {
@@ -639,7 +643,7 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
         }
         bool crossed_cabin_window = false;
         if( !step_cabin_window_penetration( here, source, tp, proj, ctx.cabin_vehicle,
-                                             cabin_windows, next_cabin_window, crossed_cabin_window ) ) {
+                                            cabin_windows, next_cabin_window, crossed_cabin_window ) ) {
             has_momentum = false;
             stop_idx = i;
             break;
@@ -664,9 +668,11 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
         tp = prev_point;
     }
     if( first ) {
-        render_projectile_flight_and_vfx( ctx, here, source, tp, t_copy, traj_len, stop_idx, proj, wp_attack );
+        render_projectile_flight_and_vfx( ctx, here, source, tp, t_copy, traj_len, stop_idx, proj,
+                                          wp_attack );
     }
-    ccb::internal::ballistics_split::drop_or_embed_projectile( here, attack, proj, wp_attack.is_thrown );
+    ccb::internal::ballistics_split::drop_or_embed_projectile( here, attack, proj,
+            wp_attack.is_thrown );
     apply_ammo_effects( here->world(), ctx.null_source ? nullptr : origin, tp, proj.proj_effects,
                         attack.dealt_dam.total_damage() );
     const explosion_data &expl = proj.get_custom_explosion();

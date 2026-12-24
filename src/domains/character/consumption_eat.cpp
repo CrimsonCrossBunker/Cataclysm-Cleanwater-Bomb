@@ -113,7 +113,7 @@ static const vitamin_id vitamin_human_flesh_vitamin( "human_flesh_vitamin" );
 namespace
 {
 std::optional<ret_val<edible_rating>> check_can_eat_tools_and_drugs(
-    const Character &char_self, const item &food, const islot_comestible &comest )
+                                       const Character &char_self, const item &food, const islot_comestible &comest )
 {
     const use_function *consume_drug = food.type->get_use( "consume_drug" );
 
@@ -219,7 +219,8 @@ ret_val<edible_rating> check_can_eat_diet_traits(
 }
 } // namespace
 
-ret_val<edible_rating> ccb::domains::character::can_eat( const Character &char_self,  const item &food )
+ret_val<edible_rating> ccb::domains::character::can_eat( const Character &char_self,
+        const item &food )
 {
     if( !food.is_comestible() ) {
         return ret_val<edible_rating>::make_failure( _( "That doesn't look edible." ) );
@@ -261,8 +262,10 @@ ret_val<edible_rating> ccb::domains::character::can_eat( const Character &char_s
     // TODO: This condition occurs way too often. Unify it.
     // update Sep. 26 2018: this apparently still occurs way too often. yay!
     if( char_self.is_underwater() &&
-        ( ( !char_self.has_trait( trait_WATERSLEEP ) && !char_self.has_trait( trait_UNDINE_SLEEP_WATER ) ) ||
-          ( ( char_self.has_trait( trait_WATERSLEEP ) || char_self.has_trait( trait_UNDINE_SLEEP_WATER ) ) && drinkable ) ) ) {
+        ( ( !char_self.has_trait( trait_WATERSLEEP ) &&
+            !char_self.has_trait( trait_UNDINE_SLEEP_WATER ) ) ||
+          ( ( char_self.has_trait( trait_WATERSLEEP ) || char_self.has_trait( trait_UNDINE_SLEEP_WATER ) ) &&
+            drinkable ) ) ) {
         return ret_val<edible_rating>::make_failure( _( "You can't do that while underwater." ) );
     }
 
@@ -334,7 +337,8 @@ bool confirm_will_eat_consequences( const Character &char_self, const item &food
 }
 } // namespace
 
-ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_self,  const item &food, bool interactive )
+ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_self,
+        const item &food, bool interactive )
 {
     ret_val<edible_rating> ret = ccb::domains::character::can_eat( char_self,  food );
     if( !ret.success() ) {
@@ -382,16 +386,19 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
     }
 
     const bool carnivore = char_self.has_flag( json_flag_CARNIVORE_DIET );
-    const bool food_is_human_flesh = ccb::domains::items::has_vitamin( food,  vitamin_human_flesh_vitamin ) ||
+    const bool food_is_human_flesh = ccb::domains::items::has_vitamin( food,
+                                     vitamin_human_flesh_vitamin ) ||
                                      ( food.has_flag( flag_STRICT_HUMANITARIANISM ) &&
                                        !char_self.has_flag( json_flag_STRICT_HUMANITARIAN ) );
-    if( ( food_is_human_flesh && ccb::domains::character::empathizes_with_species( char_self,  species_HUMAN ) ) &&
+    if( ( food_is_human_flesh &&
+          ccb::domains::character::empathizes_with_species( char_self,  species_HUMAN ) ) &&
         ( !food.has_flag( flag_HEMOVORE_FUN ) || ( !char_self.has_flag( json_flag_BLOODFEEDER ) ) ) ) {
         add_consequence( _( "The thought of eating human flesh makes you feel sick." ), CANNIBALISM );
     }
 
     if( food.get_comestible()->parasites > 0 && !food.has_flag( flag_NO_PARASITES ) &&
-        !char_self.has_flag( json_flag_PARAIMMUNE ) && !saprophage && !char_self.has_trait( trait_SAPROVORE ) &&
+        !char_self.has_flag( json_flag_PARAIMMUNE ) && !saprophage &&
+        !char_self.has_trait( trait_SAPROVORE ) &&
         ( !food.has_flag( flag_HEMOVORE_FUN ) ||
           ( !char_self.has_flag( json_flag_HEMOVORE ) && !char_self.has_flag( json_flag_BLOODFEEDER ) ) ) ) {
         add_consequence( string_format( _( "Consuming this %s probably isn't very healthy." ),
@@ -405,13 +412,15 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
         add_consequence( _( "You still feel nauseous and will probably puke it all up again." ), NAUSEA );
     }
 
-    if( ( ccb::domains::character::allergy_type( char_self,  food ) != morale_type::NULL_ID() ) || ( carnivore &&
-            food.has_flag( flag_ALLERGEN_JUNK ) &&
-            !food.has_flag( flag_CARNIVORE_OK ) ) ) {
+    if( ( ccb::domains::character::allergy_type( char_self,  food ) != morale_type::NULL_ID() ) ||
+        ( carnivore &&
+          food.has_flag( flag_ALLERGEN_JUNK ) &&
+          !food.has_flag( flag_CARNIVORE_OK ) ) ) {
         add_consequence( _( "Your stomach won't be happy (allergy)." ), ALLERGY );
     }
 
-    if( saprophage && edible && !ccb::domains::items::rotten( food ) && !food.has_flag( flag_FERTILIZER ) ) {
+    if( saprophage && edible && !ccb::domains::items::rotten( food ) &&
+        !food.has_flag( flag_FERTILIZER ) ) {
         // Note: We're allowing all non-solid "food". This includes drugs
         // Hard-coding fertilizer for now - should be a separate flag later
         //~ No, we don't eat "rotten" food. We eat properly aged food, like a normal person.
@@ -420,9 +429,11 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
     }
 
     units::volume in_stomach_volume =
-        food.volume( false, false, 1 ) * ccb::domains::character::compute_effective_food_volume_ratio( char_self,  food );
+        food.volume( false, false, 1 ) * ccb::domains::character::compute_effective_food_volume_ratio(
+            char_self,  food );
     if( food.is_food() &&
-        ( char_self.metabolism().stomach.would_be_engorged_with( char_self, in_stomach_volume, ccb::domains::character::has_calorie_deficit( char_self ) ) ||
+        ( char_self.metabolism().stomach.would_be_engorged_with( char_self, in_stomach_volume,
+                ccb::domains::character::has_calorie_deficit( char_self ) ) ||
           char_self.has_effect( effect_hunger_full ) || char_self.has_effect( effect_hunger_engorged ) ) ) {
         if( edible ) {
             add_consequence( _( "You're full already and will be forcing yourself to eat." ), TOO_FULL );
@@ -455,7 +466,7 @@ void emit_eat_consumption_message( Character &you, const item &food, bool amorph
             !spoiled && ccb::domains::items::goes_bad( food ) && !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
-                                                      ( tname::segments::FOOD_STATUS ) ) ) );
+                                                          ( tname::segments::FOOD_STATUS ) ) ) );
 
             you.add_msg_if_player( m_bad, _( "Ick, this %s (rotten) doesn't taste so good…" ), tname );
             you.add_msg_if_player( _( "You drink your %s (rotten)." ), tname );
@@ -470,7 +481,7 @@ void emit_eat_consumption_message( Character &you, const item &food, bool amorph
             !spoiled && ccb::domains::items::goes_bad( food ) && !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
-                                                      ( tname::segments::FOOD_STATUS ) ) ) );
+                                                          ( tname::segments::FOOD_STATUS ) ) ) );
             you.add_msg_if_player( m_bad, _( "Ick, this %s (rotten) doesn't taste so good…" ), tname );
             you.add_msg_if_player( _( "You eat your %s (rotten)." ), tname );
         } else {
@@ -565,10 +576,10 @@ bool consumption_detail::eat( item &food, Character &you, bool force )
     }
 
     const auto ret = force ? ccb::domains::character::can_eat( you,
-        food ) : ccb::domains::character::will_eat( you,
-            food, ( you.world() != nullptr &&
-                    you.world()->controls() != nullptr ? you.world()->controls()->controlled(
-                        you ) : you.has_native_player_control() ) );
+                     food ) : ccb::domains::character::will_eat( you,
+                             food, ( you.world() != nullptr &&
+                                     you.world()->controls() != nullptr ? you.world()->controls()->controlled(
+                                         you ) : you.has_native_player_control() ) );
     if( !ret.success() ) {
         return false;
     }

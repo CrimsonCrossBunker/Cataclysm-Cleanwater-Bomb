@@ -31,7 +31,7 @@ creature_teleport_outcome perform_creature_teleport(
     const tripoint_abs_ms before = creature.pos_abs();
     const bool was_in_vehicle = character && character->body_state().in_vehicle;
     const bool accepted = teleport::teleport_to_point( creature, *target_local, true, false, false,
-        options.force, options.force_safe );
+                          options.force, options.force_safe );
     Creature *moved = reference.get();
     if( !moved ) {
         bump_map_mutation_epoch();
@@ -63,9 +63,9 @@ sol::table teleport_creature_to_position(
                                       any_creature ? "services.relocation.teleport_creature" :
                                       "services.relocation.teleport_character";
     const std::string supported = std::string( api_name ) + ( avatar_only ?
-        " supports only an exact Avatar handle" : any_creature ?
-        " supports only an exact Creature handle" :
-        " supports only an exact Avatar or NPC handle" );
+                                  " supports only an exact Avatar handle" : any_creature ?
+                                  " supports only an exact Creature handle" :
+                                  " supports only an exact Avatar or NPC handle" );
     sol::state_view state( lua );
     const character_teleport_options options =
         read_character_teleport_options( requested_options, api_name );
@@ -94,8 +94,8 @@ sol::table teleport_creature_to_position(
         return make_game_error_result( state, error.value_or( game_handle_error{
             "invalid_handle",
             std::string( api_name ) + ( avatar_only ? " could not resolve the Avatar handle" :
-            any_creature ? " could not resolve the Creature handle" :
-            " could not resolve the Character handle" )
+                                        any_creature ? " could not resolve the Creature handle" :
+                                        " could not resolve the Character handle" )
         } ) );
     }
 

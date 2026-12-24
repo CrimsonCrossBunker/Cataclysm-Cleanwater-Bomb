@@ -36,8 +36,8 @@
 #include "domains/systems/json_loader.h"
 #include "scripting/lua_platform/lua_platform_loader.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "scripting/lua_platform/lua_platform_runtime.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
+    #include "scripting/lua_platform/lua_platform_runtime.h"
+    #include "scripting/lua_platform/lua_platform_sol.h"
 #endif
 #include "domains/systems/magic_enchantment.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -211,7 +211,8 @@ TEST_CASE( "active_technique_accuracy_bonus_modifies_the_attack_roll",
     target.set_dodge_bonus( 1000 );
     melee::clear_stats();
 
-    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, test_active_accurate_strike ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target,
+             test_active_accurate_strike ) );
     CHECK( melee::combat_stats().attack_count == 1 );
     CHECK( melee::combat_stats().hit_count == 1 );
 }
@@ -268,25 +269,32 @@ TEST_CASE( "active_technique_cooldown_tracks_execution_and_game_time",
     target.set_dodge_bonus( 10000 );
     dude.set_moves( 1000 );
     const int moves_before = dude.get_moves();
-    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  dude, test_manual_cooldown_strike ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  dude,
+                 test_manual_cooldown_strike ) );
     target.setpos( get_map(), dude_pos + tripoint( 3, 0, 0 ) );
-    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, test_manual_cooldown_strike ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target,
+                 test_manual_cooldown_strike ) );
     target.setpos( get_map(), dude_pos + tripoint::east );
     dude.progression().martial_arts_data->reset_style();
-    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, test_manual_cooldown_strike ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target,
+                 test_manual_cooldown_strike ) );
     dude.progression().martial_arts_data->set_style( test_style_ma1 );
-    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,  test_manual_cooldown_strike ) == 0_turns );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,
+            test_manual_cooldown_strike ) == 0_turns );
     CHECK( dude.get_moves() == moves_before );
     ccb::domains::character::start_technique_cooldown( dude,  RAPID );
     CHECK( ccb::domains::character::active_technique_cooldowns( dude ).empty() );
 
     melee::clear_stats();
-    REQUIRE( ccb::domains::character::use_active_technique( dude,  target, test_manual_cooldown_strike ) );
+    REQUIRE( ccb::domains::character::use_active_technique( dude,  target,
+             test_manual_cooldown_strike ) );
     CHECK( melee::combat_stats().attack_count == 1 );
     CHECK( melee::combat_stats().hit_count == 0 );
-    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,  test_manual_cooldown_strike ) == 10_seconds );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,
+            test_manual_cooldown_strike ) == 10_seconds );
     const int moves_after = dude.get_moves();
-    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, test_manual_cooldown_strike ) );
+    CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target,
+                 test_manual_cooldown_strike ) );
     CHECK( dude.get_moves() == moves_after );
     const std::vector<matec_id> available = ccb::domains::character::active_techniques( dude );
     CHECK( std::find( available.begin(), available.end(),
@@ -297,17 +305,22 @@ TEST_CASE( "active_technique_cooldown_tracks_execution_and_game_time",
     CHECK_FALSE( test_manual_cooldown_strike->activation_allowed( dude, "start" ) );
 
     calendar::turn += 4_seconds;
-    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,  test_manual_cooldown_strike ) == 6_seconds );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,
+            test_manual_cooldown_strike ) == 6_seconds );
     dude.progression().martial_arts_data->reset_style();
     dude.remove_weapon();
-    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,  test_manual_cooldown_strike ) == 6_seconds );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,
+            test_manual_cooldown_strike ) == 6_seconds );
     dude.set_wielded_item( item( itype_test_weapon1 ) );
     dude.progression().martial_arts_data->set_style( test_style_ma1 );
     calendar::turn += 6_seconds;
-    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,  test_manual_cooldown_strike ) == 0_turns );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,
+            test_manual_cooldown_strike ) == 0_turns );
     CHECK( ccb::domains::character::active_technique_cooldowns( dude ).empty() );
-    CHECK( ccb::domains::character::use_active_technique( dude,  target, test_manual_cooldown_strike ) );
-    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,  test_manual_cooldown_strike ) == 10_seconds );
+    CHECK( ccb::domains::character::use_active_technique( dude,  target,
+            test_manual_cooldown_strike ) );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( dude,
+            test_manual_cooldown_strike ) == 10_seconds );
     CHECK( RAPID->cooldown == 0_turns );
 }
 
@@ -328,12 +341,14 @@ TEST_CASE( "active_technique_cooldown_survives_save_load",
         avatar restored;
         restored.bind_world( dude.world() );
         restored.deserialize( json_loader::from_string( saved ).get_object() );
-        CHECK( ccb::domains::character::technique_cooldown_remaining( restored,  test_manual_cooldown_strike ) == 7_seconds );
+        CHECK( ccb::domains::character::technique_cooldown_remaining( restored,
+                test_manual_cooldown_strike ) == 7_seconds );
         calendar::turn += 7_seconds;
         avatar expired;
         expired.bind_world( dude.world() );
         expired.deserialize( json_loader::from_string( saved ).get_object() );
-        CHECK( ccb::domains::character::technique_cooldown_remaining( expired,  test_manual_cooldown_strike ) == 0_turns );
+        CHECK( ccb::domains::character::technique_cooldown_remaining( expired,
+                test_manual_cooldown_strike ) == 0_turns );
         CHECK( ccb::domains::character::active_technique_cooldowns( expired ).empty() );
     }
     SECTION( "older saves start with no cooldowns" ) {
@@ -348,7 +363,8 @@ TEST_CASE( "active_technique_cooldown_survives_save_load",
         restored.bind_world( dude.world() );
         ccb::domains::character::start_technique_cooldown( restored,  test_manual_cooldown_strike );
         restored.deserialize( json_loader::from_string( saved ).get_object() );
-        CHECK( ccb::domains::character::technique_cooldown_remaining( restored,  test_manual_cooldown_strike ) == 0_turns );
+        CHECK( ccb::domains::character::technique_cooldown_remaining( restored,
+                test_manual_cooldown_strike ) == 0_turns );
         CHECK( ccb::domains::character::active_technique_cooldowns( restored ).empty() );
     }
 }
@@ -405,7 +421,7 @@ TEST_CASE( "martial_art_tech_effect_conditions", "[martial_arts][tech_effect]" )
         tech_effect_data effect = load_effect(
                                       R"({ "id": "stunned", "duration": 10, "on_damage": false })" );
         const auto is_npc = dialogue_data::actor_state( "is_npc", false );
-        effect.condition = [is_npc]( const const_dialogue &d ) {
+        effect.condition = [is_npc]( const const_dialogue & d ) {
             return !is_npc( d );
         };
         effect.has_condition = true;
@@ -479,55 +495,65 @@ TEST_CASE( "Attack_vector_test", "[martial_arts][limb]" )
     monster &target_1 = spawn_test_monster( "mon_zombie_fat", dude_pos + tripoint::east );
     const matec_id &tec = *test_style_ma1->techniques.find( test_vector_tech_1 );
     const matec_id &tec2 = *test_style_ma1->techniques.find( test_vector_tech_2 );
-    REQUIRE( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                       false ) );
-    REQUIRE( ccb::domains::character::evaluate_technique( dude,  tec2, target_1, dude.used_weapon(), false, false,
-                                      false ) );
+    REQUIRE( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(),
+             false, false,
+             false ) );
+    REQUIRE( ccb::domains::character::evaluate_technique( dude,  tec2, target_1, dude.used_weapon(),
+             false, false,
+             false ) );
     REQUIRE( dude.get_all_body_parts_of_type( bp_type::tail ).empty() );
 
     SECTION( "Limb requirements" ) {
         // Grow a tail, suddenly we can use it
         dude.toggle_trait( trait_DEBUG_TAIL );
-        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                        false ) );
+        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false,
+                false,
+                false ) );
         // Unless our tail breaks
         REQUIRE( body_part_debug_tail->health_limit == 5 );
         dude.set_part_hp_cur( body_part_debug_tail, 1 );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                         false ) );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(),
+                false, false,
+                false ) );
     }
     SECTION( "Missing contact" ) {
         // Lose our vector limb
         dude.toggle_trait( trait_DEBUG_TAIL );
-        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                        false ) );
+        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false,
+                false,
+                false ) );
         dude.enchantment_cache->force_add( *enchantment_ENCH_TEST_BIRD_PARTS, dude );
         dude.recalculate_bodyparts();
         REQUIRE( !dude.has_part( body_part_hand_l ) );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                         false ) );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(),
+                false, false,
+                false ) );
     }
     SECTION( "Limb HP" ) {
         dude.toggle_trait( trait_DEBUG_TAIL );
-        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                        false ) );
+        CHECK( ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false,
+                false,
+                false ) );
         // Check bp hp limit (hands don't have HP so we check arms)
         dude.set_part_hp_cur( body_part_arm_l, 1 );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                         false ) );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(),
+                false, false,
+                false ) );
     }
     SECTION( "Encumbrance" ) {
         REQUIRE( dude.get_all_body_parts_of_type( bp_type::tail ).empty() );
         item test_eoc_armor_suit( itype_test_eoc_armor_suit );
         REQUIRE( dude.wear_item( test_eoc_armor_suit, false ) );
-        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(), false, false,
-                                         false ) );
+        CHECK( !ccb::domains::character::evaluate_technique( dude,  tec, target_1, dude.used_weapon(),
+                false, false,
+                false ) );
     }
     SECTION( "Limb substitution" ) {
         dude.enchantment_cache->force_add( *enchantment_ENCH_TEST_BIRD_PARTS, dude );
         dude.recalculate_bodyparts();
-        CHECK( ccb::domains::character::evaluate_technique( dude,  tec2, target_1, dude.used_weapon(), false, false,
-                                        false ) );
+        CHECK( ccb::domains::character::evaluate_technique( dude,  tec2, target_1, dude.used_weapon(),
+                false, false,
+                false ) );
     }
 }
 

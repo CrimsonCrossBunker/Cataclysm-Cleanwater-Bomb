@@ -49,7 +49,7 @@
 #include "domains/vehicles/vehicle.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "sim/scripting/domain_script_port.h"
+    #include "sim/scripting/domain_script_port.h"
 #endif
 
 static const efftype_id effect_HACK_camp_vision_for_npc( "HACK_camp_vision_for_npc" );
@@ -106,9 +106,11 @@ bool confirm_leader_method( ccb::sim::WorldRuntime *const rt, const int choice )
                      ( choice == 1 ? "basecamp::choose_new_leader::sortition" :
                        "basecamp::choose_new_leader::democratic" );
     const std::string prompt = choice == 0 ?
-                               _( "As an experienced leader, only you know what will be required of future leaders.  You will choose.\n\nIs this acceptable?" ) :
+                               _( "As an experienced leader, only you know what will be required of future leaders.  You will choose.\n\nIs this acceptable?" )
+                               :
                                ( choice == 1 ?
-                                 _( "You will allow fate to choose the next leader.  Whether it's by dice, drawing straws, or picking names out of a hat, it will be purely random.\n\nIs this acceptable?" ) :
+                                 _( "You will allow fate to choose the next leader.  Whether it's by dice, drawing straws, or picking names out of a hat, it will be purely random.\n\nIs this acceptable?" )
+                                 :
                                  _( "A leader can only lead those willing to follow.  Everyone must get a say in choosing the new leader.\n\nIs this acceptable?" ) );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
                 rt, ccb::protocol::ChoiceSpec::confirm( id, prompt ) );
@@ -180,7 +182,8 @@ void build_camp_crafting_dummy( const basecamp &camp, ccb::sim::WorldRuntime *co
 void basecamp::choose_new_leader()
 {
     ccb::sim::WorldRuntime *const rt = world();
-    cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->primary_character() != nullptr &&
+    cata_assert( rt != nullptr && rt->primary_avatar() != nullptr &&
+                 rt->primary_character() != nullptr &&
                  rt->global_vars() != nullptr && rt->overmaps() != nullptr );
     Character &u = rt->u();
     Character &player_character = rt->player();
@@ -188,7 +191,7 @@ void basecamp::choose_new_leader()
                                           u.get_value( var_timer_time_of_last_succession ).dbl() );
     time_duration succession_cooldown = time_duration::from_turns(
                                             rt->global_vars()->get_global_value(
-                                                var_time_between_succession ).dbl() );
+                                                    var_time_between_succession ).dbl() );
     time_point next_succession_chance = last_succession_time + succession_cooldown;
     int current_time_int = to_seconds<int>( calendar::now( world() ) - calendar::turn_zero );
     if( next_succession_chance >= calendar::now( world() ) ) {
@@ -302,15 +305,15 @@ npc_ptr basecamp::start_mission( const mission_id &miss_id, time_duration total_
         return nullptr;
     }
     npc_ptr comp = ccb::internal::mission_split::individual_mission(
-        world(), omt_pos, base_camps::id, desc, miss_id,
-        false, equipment, required_skills, false, preselected_choice );
+                       world(), omt_pos, base_camps::id, desc, miss_id,
+                       false, equipment, required_skills, false, preselected_choice );
     if( comp != nullptr ) {
         comp->companion_mission_time_ret = calendar::now( world() ) + total_time;
         comp->companion_mission_exertion = exertion_level;
         if( must_feed ) {
             // TODO update spent food after assigning a specific worker to the mission and recalculating travel time
             feed_workers( *comp, time_to_food( total_time, exertion_level,
-                          travel_time ) );
+                                               travel_time ) );
         }
         if( !equipment.empty() ) {
             map &target_map = get_camp_map();
@@ -511,7 +514,8 @@ void basecamp::remove_camp( bool remove_from_overmap )
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     ccb::sim::scripting::domain_script_port( rt ).retire_camp_handle_identity( *this );
 #endif
-    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->active_map_context() != nullptr );
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr &&
+                 rt->active_map_context() != nullptr );
     std::set<tripoint_abs_omt> &known_camps = rt->player().identity().camps;
     known_camps.erase( omt_pos );
 
@@ -658,7 +662,7 @@ void basecamp::start_crafting( const mission_id &miss_id )
     }
 
     time_duration work_days = base_camps::to_workdays( making->batch_duration( *guy_to_send,
-        crafting_cost_context::for_recipe( *guy_to_send, *making ), num_to_make ) );
+                              crafting_cost_context::for_recipe( *guy_to_send, *making ), num_to_make ) );
 
     int kcal_consumed = time_to_food( work_days, making->exertion_level() );
     int kcal_have = fac()->food_supply().kcal();
@@ -718,9 +722,9 @@ int basecamp::recipe_batch_max( const recipe &making ) const
     for( size_t batch_size = 1000; batch_size > 0; batch_size /= 10 ) {
         for( int iter = 0; iter < max_checks; iter++ ) {
             const time_duration &work_days = base_camps::to_workdays( making.batch_duration(
-                    who,
-                    crafting_cost_context::for_recipe( who, making ),
-                    max_batch + batch_size ) );
+                                                 who,
+                                                 crafting_cost_context::for_recipe( who, making ),
+                                                 max_batch + batch_size ) );
             int food_req = time_to_food( work_days );
             bool can_make = making.deduped_requirements().can_make_with_inventory(
                                 nullptr, _inv, making.get_component_filter(), max_batch + batch_size );

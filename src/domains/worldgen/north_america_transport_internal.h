@@ -526,6 +526,12 @@ bool draw_wide_bridge( mapgendata &dat );
 void draw_bridge_water( mapgendata &dat );
 void draw_curve_support( mapgendata &dat, const oter_id &deck );
 void draw_raised_deck( mapgendata &dat );
+void sample_local_road_sources( mapgendata &dat, bool mapped, bool arterials,
+                                const road_cell &road, std::size_t local_links,
+                                bool had_mapped_narrow, bool had_ramp_outlet,
+                                const point *mapped_junction,
+                                const std::vector<wide_route> &narrow_routes,
+                                const std::function<void( const wide_route & )> &sample_route );
 marking_adjustment resolve_corridor_markings( const std::vector<active_corridor> &corridors,
         std::size_t chosen_idx, point absolute, const route_projection &chosen_proj,
         const wide_bridge_query *bridges, int zlevel );

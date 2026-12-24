@@ -378,13 +378,13 @@ void save_cyborg( ccb::sim::WorldRuntime &wr, item *cyborg, const tripoint_bub_m
     int chance_of_success = bionic_success_chance( true, -1, difficulty, installer );
 
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            &wr,
-            ccb::protocol::ChoiceSpec::confirm(
-                "game::save_cyborg",
-                string_format(
-                    _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),
-                    100 - static_cast<int>( chance_of_success ) ),
-                false ) );
+                &wr,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game::save_cyborg",
+                    string_format(
+                        _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),
+                        100 - static_cast<int>( chance_of_success ) ),
+                    false ) );
     if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
         return;
     }
@@ -421,20 +421,20 @@ void save_cyborg( ccb::sim::WorldRuntime &wr, item *cyborg, const tripoint_bub_m
 
     } else {
         const int failure_level = static_cast<int>( std::sqrt( std::abs( success ) * 4.0 * difficulty /
-            ccb::domains::character::bionics_adjusted_skill( installer,  true, 12 ) ) );
+                                  ccb::domains::character::bionics_adjusted_skill( installer,  true, 12 ) ) );
         const int fail_type = std::min( 5, failure_level );
         switch( fail_type ) {
             case 1:
             case 2:
                 ccb::sim::messages::push( here.world(),  m_info, _( "The removal fails." ) );
                 ccb::sim::messages::push( here.world(),  m_bad, _( "The body is damaged." ) );
-                ccb::domains::items::mod_damage( *(cyborg),  1000 );
+                ccb::domains::items::mod_damage( *( cyborg ),  1000 );
                 break;
             case 3:
             case 4:
                 ccb::sim::messages::push( here.world(),  m_info, _( "The removal fails badly." ) );
                 ccb::sim::messages::push( here.world(),  m_bad, _( "The body is badly damaged!" ) );
-                ccb::domains::items::mod_damage( *(cyborg),  2000 );
+                ccb::domains::items::mod_damage( *( cyborg ),  2000 );
                 break;
             case 5:
                 ccb::sim::messages::push( here.world(),  m_info, _( "The removal is a catastrophe." ) );

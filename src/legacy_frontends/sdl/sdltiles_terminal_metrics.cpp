@@ -125,7 +125,9 @@ void prewarm_all_fonts( const SDL_Renderer_Ptr &target_renderer )
     }
     const std::vector<std::string> ui_glyphs = collect_ui_non_ascii_glyphs();
     std::unordered_set<Font *> warmed;
-    for( const Font_Ptr *const fp : { &font, &gui_font, &map_font, &overmap_font } ) {
+    for( const Font_Ptr *const fp : {
+             &font, &gui_font, &map_font, &overmap_font
+         } ) {
         if( fp == nullptr || !*fp ) {
             continue;
         }

@@ -240,7 +240,7 @@ sol::table attack_character(
             "services.characters.attack requires a valid martial-art technique id" );
     }
     const character_attack_options options = read_character_attack_options(
-            requested_options );
+                requested_options );
     sol::state_view state( lua );
     std::optional<game_handle_error> attacker_error;
     Character *attacker = resolve_exact_character(
@@ -250,7 +250,7 @@ sol::table attack_character(
         return make_game_error_result( state, *attacker_error );
     }
     const native_handle_result<Creature> target = target_handle.resolve_creature(
-            runtime_generation, world_generation );
+                runtime_generation, world_generation );
     if( !target ) {
         return make_game_error_result( state, *target.error );
     }
@@ -285,14 +285,14 @@ sol::table choose_character_technique(
         return make_game_error_result( state, *attacker_error );
     }
     const native_handle_result<Creature> target = target_handle.resolve_creature(
-            runtime_generation, world_generation );
+                runtime_generation, world_generation );
     if( !target ) {
         return make_game_error_result( state, *target.error );
     }
     const auto [technique, attack_vector, contact_area] =
-        ccb::domains::character::pick_technique( *attacker, 
-            *target.value, attacker->used_weapon(), options.critical,
-            options.dodge_counter, options.block_counter, options.blacklist );
+        ccb::domains::character::pick_technique( *attacker,
+                *target.value, attacker->used_weapon(), options.critical,
+                options.dodge_counter, options.block_counter, options.blacklist );
 
     sol::table value = state.create_table();
     const bool found = !technique.is_empty() && technique != tec_none;
@@ -325,7 +325,7 @@ sol::table ranged_attack_character(
         return make_game_error_result( state, *attacker_error );
     }
     const native_handle_result<Creature> target = target_handle.resolve_creature(
-            runtime_generation, world_generation );
+                runtime_generation, world_generation );
     if( !target ) {
         return make_game_error_result( state, *target.error );
     }
@@ -439,8 +439,8 @@ sol::table knockback_character(
         direction += random_direction;
     }
     rt->sim_ops()->knockback( { direction.x(), direction.y(), direction.z() },
-                              { target.x(), target.y(), target.z() },
-                              options.force, options.stun, options.dam_mult );
+    { target.x(), target.y(), target.z() },
+    options.force, options.stun, options.dam_mult );
     sol::table value = state.create_table();
     value["target"] = script_tripoint_coord::from_native(
                           coords::origin::abs, coords::scale::map_square,

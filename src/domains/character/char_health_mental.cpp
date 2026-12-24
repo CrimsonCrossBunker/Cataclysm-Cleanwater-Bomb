@@ -94,7 +94,8 @@ void Character::prevent_death()
     body_state_.cached_dead_state.reset();
 }
 
-int ccb::domains::character::focus_equilibrium_sleepiness_cap( const Character &char_self,  int equilibrium )
+int ccb::domains::character::focus_equilibrium_sleepiness_cap( const Character &char_self,
+        int equilibrium )
 {
     if( char_self.get_sleepiness() >= sleepiness_levels::MASSIVE_SLEEPINESS && equilibrium > 20 ) {
         return 20;
@@ -182,7 +183,8 @@ int ccb::domains::character::calc_focus_equilibrium( const Character &char_self,
 
 int ccb::domains::character::calc_focus_change( const Character &char_self )
 {
-    return ccb::domains::character::focus_equilibrium_sleepiness_cap( char_self,  ccb::domains::character::calc_focus_equilibrium( char_self ) ) - char_self.get_focus();
+    return ccb::domains::character::focus_equilibrium_sleepiness_cap( char_self,
+            ccb::domains::character::calc_focus_equilibrium( char_self ) ) - char_self.get_focus();
 }
 
 void ccb::domains::character::update_mental_focus( Character &char_self )
@@ -224,7 +226,8 @@ void ccb::domains::character::calc_discomfort( Character &char_self )
 
 void ccb::domains::character::apply_murder_penalties( Character &char_self,  Creature *victim )
 {
-    cata_assert( char_self.world() != nullptr && ( &char_self ) == char_self.world()->primary_character() );
+    cata_assert( char_self.world() != nullptr &&
+                 ( &char_self ) == char_self.world()->primary_character() );
     if( char_self.world() == nullptr || char_self.world()->primary_character() == nullptr ) {
         return;
     }
@@ -277,7 +280,8 @@ void ccb::domains::character::apply_murder_penalties( Character &char_self,  Cre
 
 void ccb::domains::character::update_sensitive( Character &char_self )
 {
-    const int gap = ccb::domains::character::get_sensitive_mod_total( char_self ) - char_self.metabolism().sensitive;
+    const int gap = ccb::domains::character::get_sensitive_mod_total( char_self ) -
+                    char_self.metabolism().sensitive;
     if( gap == 0 ) {
         return;
     }
@@ -315,7 +319,7 @@ void ccb::domains::character::update_sensitive_per_effects( Character &char_self
     } else {
         if( !char_self.has_effect( effect_dulled_senses ) ) {
             char_self.add_effect( effect_dulled_senses, 1_minutes, bodypart_str_id::NULL_ID(), true,
-                        want_dulled );
+                                  want_dulled );
         }
         effect &eff = char_self.get_effect( effect_dulled_senses );
         if( eff.get_int_dur_factor() > 0_turns ) {
@@ -329,7 +333,7 @@ void ccb::domains::character::update_sensitive_per_effects( Character &char_self
     } else {
         if( !char_self.has_effect( effect_heightened_senses ) ) {
             char_self.add_effect( effect_heightened_senses, 1_minutes, bodypart_str_id::NULL_ID(), true,
-                        want_heightened );
+                                  want_heightened );
         }
         effect &eff = char_self.get_effect( effect_heightened_senses );
         if( eff.get_int_dur_factor() > 0_turns ) {
@@ -365,7 +369,8 @@ void ccb::domains::character::set_sensitive( Character &char_self,  int nsensiti
 void ccb::domains::character::mod_sensitive( Character &char_self,  int mod )
 {
     const long long next = static_cast<long long>( char_self.metabolism().sensitive ) + mod;
-    ccb::domains::character::set_sensitive( char_self,  static_cast<int>( clamp( next, 0LL, static_cast<long long>( INT_MAX ) ) ) );
+    ccb::domains::character::set_sensitive( char_self,  static_cast<int>( clamp( next, 0LL,
+                                            static_cast<long long>( INT_MAX ) ) ) );
 }
 
 int ccb::domains::character::get_sensitive( const Character &char_self )
@@ -385,7 +390,8 @@ void ccb::domains::character::set_sensitive_mod( Character &char_self,  int nsen
 void ccb::domains::character::mod_sensitive_mod( Character &char_self,  int mod )
 {
     const long long next = static_cast<long long>( char_self.metabolism().sensitive_mod ) + mod;
-    ccb::domains::character::set_sensitive_mod( char_self,  static_cast<int>( clamp( next, 0LL, 500LL ) ) );
+    ccb::domains::character::set_sensitive_mod( char_self,  static_cast<int>( clamp( next, 0LL,
+            500LL ) ) );
 }
 
 int ccb::domains::character::get_sensitive_mod( const Character &char_self )
@@ -398,11 +404,13 @@ int ccb::domains::character::get_sensitive_mod_total( const Character &char_self
     const double base = 100.0;
 
     // Stimulants raise equilibrium sensitivity, depressants lower it.
-    double stim_effect = 25.0 * std::copysign( std::log( 1.0 + std::abs( char_self.metabolism().stim ) / 25.0 ),
-        char_self.metabolism().stim );
+    double stim_effect = 25.0 * std::copysign( std::log( 1.0 + std::abs( char_self.metabolism().stim ) /
+                         25.0 ),
+                         char_self.metabolism().stim );
 
     // Painkillers dull sensitivity, saturating at -15 around 200 pkill.
-    double pkill_effect = -std::min( 15.0, 18.0 * std::log( 1.0 + char_self.get_painkiller() / 150.0 ) );
+    double pkill_effect = -std::min( 15.0,
+                                     18.0 * std::log( 1.0 + char_self.get_painkiller() / 150.0 ) );
 
     // When both dull sensitivity, only half of the weaker effect stacks.
     if( stim_effect < 0 && pkill_effect < 0 ) {
@@ -413,8 +421,9 @@ int ccb::domains::character::get_sensitive_mod_total( const Character &char_self
     }
 
     // Sleep deprivation dulls sensitivity, saturating at -10.
-    const double sleep_effect = -10.0 * std::min( 1.0, std::log( 1.0 + char_self.get_sleep_deprivation() /
-        1000.0 ) / std::log( 21.0 ) );
+    const double sleep_effect = -10.0 * std::min( 1.0,
+                                std::log( 1.0 + char_self.get_sleep_deprivation() /
+                                          1000.0 ) / std::log( 21.0 ) );
 
     double total = char_self.metabolism().sensitive_mod + stim_effect + pkill_effect + sleep_effect;
 
@@ -430,7 +439,7 @@ int Character::get_effective_focus() const
 {
     int effective_focus = get_focus();
     effective_focus = enchantment_cache->modify_value( enchant_vals::mod::LEARNING_FOCUS,
-        effective_focus );
+                      effective_focus );
     const options_manager *const opts = world() != nullptr ? world()->options() : nullptr;
     effective_focus *= 1.0 + ( 0.01f * ( get_int() -
                                          options_manager::get_option<int>( opts, "INT_BASED_LEARNING_BASE_VALUE" ) ) *
@@ -446,55 +455,65 @@ float ccb::domains::character::adjust_for_focus( const Character &char_self,  fl
 
 bool ccb::domains::character::has_unfulfilled_pyromania( const Character &char_self )
 {
-    return char_self.has_trait( trait_PYROMANIA ) && !char_self.has_morale( morale_pyromania_startfire );
+    return char_self.has_trait( trait_PYROMANIA ) &&
+           !char_self.has_morale( morale_pyromania_startfire );
 }
 
 void ccb::domains::character::fulfill_pyromania( Character &char_self,  int bonus, int max_bonus,
-                                   const time_duration &duration, const time_duration &decay_start )
+        const time_duration &duration, const time_duration &decay_start )
 {
     char_self.add_morale( morale_pyromania_startfire, bonus, max_bonus, duration, decay_start );
     ccb::domains::character::rem_morale( char_self,  morale_pyromania_nofire );
 }
 
-void ccb::domains::character::fulfill_pyromania_msg( Character &char_self,  const std::string &message, int bonus, int max_bonus,
-                                       const time_duration &duration, const time_duration &decay_start )
+void ccb::domains::character::fulfill_pyromania_msg( Character &char_self,
+        const std::string &message, int bonus, int max_bonus,
+        const time_duration &duration, const time_duration &decay_start )
 {
     char_self.add_msg_if_player( m_good, message );
     ccb::domains::character::fulfill_pyromania( char_self,  bonus, max_bonus, duration, decay_start );
 }
 
-void ccb::domains::character::fulfill_pyromania_msg_std( Character &char_self,  const std::string &target_name, int bonus, int max_bonus,
+void ccb::domains::character::fulfill_pyromania_msg_std( Character &char_self,
+        const std::string &target_name, int bonus, int max_bonus,
         const time_duration &duration, const time_duration &decay_start )
 {
     if( target_name.empty() ) {
-        ccb::domains::character::fulfill_pyromania_msg( char_self,  _( "You feel a surge of euphoria as flames burst out!" ), bonus, max_bonus,
-                               duration, decay_start );
+        ccb::domains::character::fulfill_pyromania_msg( char_self,
+                _( "You feel a surge of euphoria as flames burst out!" ), bonus, max_bonus,
+                duration, decay_start );
     } else {
-        ccb::domains::character::fulfill_pyromania_msg( char_self,  string_format( _( "You feel a surge of euphoria as flame engulfs %s!" ),
-                                              target_name ), bonus, max_bonus, duration, decay_start );
+        ccb::domains::character::fulfill_pyromania_msg( char_self,
+                string_format( _( "You feel a surge of euphoria as flame engulfs %s!" ),
+                               target_name ), bonus, max_bonus, duration, decay_start );
     }
 }
 
-bool ccb::domains::character::fulfill_pyromania_sees( Character &char_self,  const map &here, const Creature &target,
-                                        int bonus, int max_bonus,
-                                        const time_duration &duration, const time_duration &decay_start )
+bool ccb::domains::character::fulfill_pyromania_sees( Character &char_self,  const map &here,
+        const Creature &target,
+        int bonus, int max_bonus,
+        const time_duration &duration, const time_duration &decay_start )
 {
     if( char_self.sees( here, target ) ) {
-        ccb::domains::character::fulfill_pyromania_msg_std( char_self,  target.get_name(), bonus, max_bonus, duration, decay_start );
+        ccb::domains::character::fulfill_pyromania_msg_std( char_self,  target.get_name(), bonus, max_bonus,
+                duration, decay_start );
         return true;
     }
     return false;
 }
 
-bool ccb::domains::character::fulfill_pyromania_sees( Character &char_self,  const map &here, const tripoint_bub_ms &target,
-                                        const std::string &target_str, bool std_msg, int bonus, int max_bonus,
-                                        const time_duration &duration, const time_duration &decay_start )
+bool ccb::domains::character::fulfill_pyromania_sees( Character &char_self,  const map &here,
+        const tripoint_bub_ms &target,
+        const std::string &target_str, bool std_msg, int bonus, int max_bonus,
+        const time_duration &duration, const time_duration &decay_start )
 {
     if( char_self.sees( here, target ) ) {
         if( std_msg ) {
-            ccb::domains::character::fulfill_pyromania_msg_std( char_self,  target_str, bonus, max_bonus, duration, decay_start );
+            ccb::domains::character::fulfill_pyromania_msg_std( char_self,  target_str, bonus, max_bonus,
+                    duration, decay_start );
         } else {
-            ccb::domains::character::fulfill_pyromania_msg( char_self,  target_str, bonus, max_bonus, duration, decay_start );
+            ccb::domains::character::fulfill_pyromania_msg( char_self,  target_str, bonus, max_bonus, duration,
+                    decay_start );
         }
         return true;
     }

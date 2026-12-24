@@ -21,8 +21,8 @@ std::optional<bool> invoke_spell_condition_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first spell condition unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "spell_condition",
+                          "Lua-first spell condition unavailable" );
         return std::nullopt;
     }
     const const_talker *speaker = dialogue.has_alpha ? dialogue.const_actor( false ) : nullptr;
@@ -40,15 +40,15 @@ std::optional<bool> invoke_spell_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first spell condition '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        report_lua_error( *owner, handler_id, "spell_condition",
+                          "Lua-first spell condition must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -65,8 +65,8 @@ std::optional<double> invoke_spell_stat_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first spell stat unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "spell_stat",
+                          "Lua-first spell stat unavailable" );
         return std::nullopt;
     }
     const const_talker *speaker = dialogue.has_alpha ? dialogue.const_actor( false ) : nullptr;
@@ -84,23 +84,22 @@ std::optional<double> invoke_spell_stat_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::number ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first spell stat '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one finite number";
+        report_lua_error( *owner, handler_id, "spell_stat",
+                          "Lua-first spell stat must return exactly one finite number" );
         return std::nullopt;
     }
     const double value = result.get<double>();
     if( !std::isfinite( value ) ||
         std::abs( value ) > std::numeric_limits<int>::max() ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first spell stat '"
-                                    << mod_id << ':' << handler_id
-                                    << "' returned a value outside the native range";
+        report_lua_error( *owner, handler_id, "spell_stat",
+                          "Lua-first spell stat returned a value outside the native range" );
         return std::nullopt;
     }
     return value;
@@ -117,8 +116,8 @@ static void run_spell_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first spell effect unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "spell_effect",
+                          "Lua-first spell effect unavailable" );
         return;
     }
     const ccb::sim::WorldRuntime *const spell_world =
@@ -138,7 +137,8 @@ static void run_spell_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -173,8 +173,8 @@ std::optional<bool> invoke_mission_condition_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mission condition unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "mission_condition",
+                          "Lua-first mission condition unavailable" );
         return std::nullopt;
     }
     const const_talker *speaker = dialogue.has_alpha ? dialogue.const_actor( false ) : nullptr;
@@ -192,15 +192,15 @@ std::optional<bool> invoke_mission_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mission condition '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        report_lua_error( *owner, handler_id, "mission_condition",
+                          "Lua-first mission condition must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -216,8 +216,8 @@ std::optional<std::int64_t> invoke_mission_deadline_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mission deadline unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "mission_deadline",
+                          "Lua-first mission deadline unavailable" );
         return std::nullopt;
     }
     const const_talker *speaker = dialogue.has_alpha ? dialogue.const_actor( false ) : nullptr;
@@ -235,22 +235,21 @@ std::optional<std::int64_t> invoke_mission_deadline_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || !result.get<sol::object>().is<lua_Integer>() ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mission deadline '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one integer turn count";
+        report_lua_error( *owner, handler_id, "mission_deadline",
+                          "Lua-first mission deadline must return exactly one integer turn count" );
         return std::nullopt;
     }
     const std::int64_t turns = result.get<std::int64_t>();
     if( turns < 0 || !fits_native_int( turns ) ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mission deadline '"
-                                    << mod_id << ':' << handler_id
-                                    << "' returned an invalid turn count";
+        report_lua_error( *owner, handler_id, "mission_deadline",
+                          "Lua-first mission deadline returned an invalid turn count" );
         return std::nullopt;
     }
     return turns;
@@ -280,15 +279,15 @@ std::optional<bool> invoke_mission_place_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mission place handler '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        report_lua_error( *owner, handler_id, "mission_place",
+                          "Lua-first mission place handler must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();
@@ -331,7 +330,8 @@ void invoke_mission_phase_handler(
     }
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner, character_handle );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -347,8 +347,8 @@ void invoke_mutation_lifecycle_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mutation " << phase << " unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "mutation_lifecycle",
+                          std::string( "Lua-first mutation " ) + std::string( phase ) + " unavailable" );
         return;
     }
     sol::table payload = platform_callback_payload( *owner, {
@@ -357,7 +357,8 @@ void invoke_mutation_lifecycle_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope guard( *owner, &character );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
     }
@@ -373,8 +374,8 @@ std::optional<bool> invoke_mutation_condition_handler(
     }
     const auto handler = owner->handlers.find( std::string( handler_id ) );
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mutation condition unavailable for '"
-                                    << mod_id << ':' << handler_id << "'";
+        report_lua_error( *owner, handler_id, "mutation_condition",
+                          "Lua-first mutation condition unavailable" );
         return std::nullopt;
     }
     const const_talker *speaker = dialogue.has_alpha ? dialogue.const_actor( false ) : nullptr;
@@ -391,15 +392,15 @@ std::optional<bool> invoke_mutation_condition_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+            payload );
     if( !result.valid() ) {
         report_callback_error( *owner, handler_id, result );
         return std::nullopt;
     }
     if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first mutation condition '"
-                                    << mod_id << ':' << handler_id
-                                    << "' must return exactly one boolean";
+        report_lua_error( *owner, handler_id, "mutation_condition",
+                          "Lua-first mutation condition must return exactly one boolean" );
         return std::nullopt;
     }
     return result.get<bool>();

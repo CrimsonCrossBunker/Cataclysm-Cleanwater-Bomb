@@ -134,7 +134,8 @@ void vehicle::assign_electronic_key_id()
     if( lock_key_id != 0 ) {
         return;
     }
-    lock_key_id = ( static_cast<std::uint64_t>( ccb::sim::random::range( world(), 1, INT_MAX ) ) << 31 ) |
+    lock_key_id = ( static_cast<std::uint64_t>( ccb::sim::random::range( world(), 1,
+                    INT_MAX ) ) << 31 ) |
                   static_cast<std::uint64_t>( ccb::sim::random::range( world(), 1, INT_MAX ) );
     if( lock_key_id == 0 ) {
         lock_key_id = 1;
@@ -289,8 +290,8 @@ bool vehicle::is_tile_cargo_locked_from( const map &here, const tripoint_bub_ms 
 {
     const tripoint_rel_ms rel = pos - pos_bub( here );
     const optional_vpart_position who_vp = who != nullptr
-                                         ? here.veh_at( who->pos_bub( here ) )
-                                         : optional_vpart_position( std::nullopt );
+                                           ? here.veh_at( who->pos_bub( here ) )
+                                           : optional_vpart_position( std::nullopt );
     const bool inside_this = who_vp && &who_vp->vehicle() == this;
     const std::vector<int> &tile_parts = is_subtile()
                                          ? parts_at_world_tile( rel )
@@ -389,7 +390,8 @@ void apply_init_door_locks( vehicle &veh, map &placed_on, bool had_no_key )
         const tripoint_rel_ms mpos = pt.mount_pos3();
         if( veh.part_with_feature( mpos, lock_flag, true ) < 0 &&
             ccb::domains::vehicles::topology::can_mount( veh, mpos, lock_vpart.obj() ).success() ) {
-            const int installed = ccb::domains::vehicles::topology::install_part( veh, placed_on, mpos, lock_vpart );
+            const int installed = ccb::domains::vehicles::topology::install_part( veh, placed_on, mpos,
+                                  lock_vpart );
             if( installed >= 0 ) {
                 veh.set_hp( veh.parts[installed], lock_vpart->durability, false );
             }

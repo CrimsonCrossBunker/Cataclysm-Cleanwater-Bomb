@@ -12,8 +12,8 @@ namespace
 {
 
 overmapbuffer *camps_overmaps_ptr( const basecamp *camp = nullptr,
-                                     const Character *who = nullptr,
-                                     const ccb::sim::WorldRuntime *world = nullptr )
+                                   const Character *who = nullptr,
+                                   const ccb::sim::WorldRuntime *world = nullptr )
 {
     if( camp != nullptr && camp->world() != nullptr && camp->world()->overmaps() != nullptr ) {
         return camp->world()->overmaps();
@@ -115,7 +115,7 @@ static sol::table list_camps( sol::this_state lua,
                    state, { "unavailable", "No overmap buffer is available" } );
     }
     const std::vector<camp_reference> references = omb->get_camps_near(
-            project_to<coords::sm>( native_center ), options.radius_omt * 2 );
+                project_to<coords::sm>( native_center ), options.radius_omt * 2 );
     sol::state_view state( lua );
     sol::table items = state.create_table();
     int returned = 0;

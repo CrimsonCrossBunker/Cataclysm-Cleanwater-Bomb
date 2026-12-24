@@ -580,7 +580,8 @@ static std::string get_consume_needs_hint( Character &you )
             continue;
         }
 
-        const int &guessed_daily_vit_quantity = ccb::domains::character::get_daily_vitamin( you,  v.id, false );
+        const int &guessed_daily_vit_quantity = ccb::domains::character::get_daily_vitamin( you,  v.id,
+                                                false );
         const int &vit_percent = ccb::domains::character::vitamin_RDA( you,  v.id,
                                  guessed_daily_vit_quantity );
 

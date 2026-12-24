@@ -90,7 +90,7 @@ bool item_pocket::remove_internal( const std::function<bool( item & )> &filter,
                 return true;
             }
         } else {
-            ccb::domains::items::remove_internal( *(it),  filter, count, res );
+            ccb::domains::items::remove_internal( *( it ),  filter, count, res );
             ++it;
         }
     }
@@ -113,7 +113,7 @@ static void move_to_parent_pocket_recursive( map &here, const tripoint_bub_ms &p
         if( parent_pocket && parent_pocket->can_contain( it ).success() ) {
             if( carrier ) {
                 carrier->add_msg_if_player( m_bad, _( "Your %1$s falls into your %2$s." ),
-                                            it.display_name(), ccb::domains::items::label( *(loc.parent_item()),  1 ) );
+                                            it.display_name(), ccb::domains::items::label( *( loc.parent_item() ),  1 ) );
             }
             parent_pocket->insert_item( it );
             return;
@@ -340,11 +340,11 @@ void item_pocket::process( map &here, Character *carrier, const tripoint_bub_ms 
                            temperature_flag flag, float spoil_multiplier_parent, bool watertight_container )
 {
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( ccb::domains::items::process( *(iter),  here, carrier, pos, insulation, flag,
-                           // spoil multipliers on pockets are not additive or multiplicative, they choose the best
-                           std::min( spoil_multiplier_parent, spoil_multiplier() ),
-                           watertight_container || can_contain_liquid( false ) ) ) {
-            ccb::domains::items::spill_contents( *(iter),  &here, pos );
+        if( ccb::domains::items::process( *( iter ),  here, carrier, pos, insulation, flag,
+                                          // spoil multipliers on pockets are not additive or multiplicative, they choose the best
+                                          std::min( spoil_multiplier_parent, spoil_multiplier() ),
+                                          watertight_container || can_contain_liquid( false ) ) ) {
+            ccb::domains::items::spill_contents( *( iter ),  &here, pos );
             iter = contents.erase( iter );
         } else {
             ++iter;
@@ -357,7 +357,7 @@ void item_pocket::leak( map &here, Character *carrier, const tripoint_bub_ms &po
 {
     std::vector<item *> erases;
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( ccb::domains::items::leak( *(iter),  here, carrier, pos, this ) ) {
+        if( ccb::domains::items::leak( *( iter ),  here, carrier, pos, this ) ) {
             if( watertight() ) {
                 ++iter;
                 continue;
@@ -594,7 +594,7 @@ int item_pocket::fill_with( const item &contained, Character &guy, int amount,
     if( allow_unseal ) {
         unseal();
     }
-    ccb::domains::items::on_pickup( *(result.value()),  guy );
+    ccb::domains::items::on_pickup( *( result.value() ),  guy );
     return num_contained;
 }
 

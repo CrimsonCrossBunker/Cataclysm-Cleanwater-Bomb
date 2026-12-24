@@ -119,7 +119,7 @@ const Value *find_sorted_flat_entry(
 {
     const auto it = std::lower_bound(
                         entries.begin(), entries.end(), p,
-    []( const std::pair<tripoint_bub_ms, Value> &entry, const tripoint_bub_ms &key ) {
+    []( const std::pair<tripoint_bub_ms, Value> &entry, const tripoint_bub_ms & key ) {
         return tripoint_bub_ms_less{}( entry.first, key );
     } );
     return ( it != entries.end() && it->first == p ) ? &it->second : nullptr;

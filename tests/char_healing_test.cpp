@@ -112,7 +112,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "REGEN" );
 
 
-        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 2.5f * 0.8f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,
+                awake_rest ) == Approx( normal * 2.5f * 0.8f ) );
         CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 2.5f ) );
     }
 
@@ -122,7 +123,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "MET_RAT" );
 
 
-        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.133f * 1.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,
+                awake_rest ) == Approx( normal * 0.133f * 1.5f ) );
         CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 1.5f ) );
     }
 
@@ -131,7 +133,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "FASTHEALER2" );
 
 
-        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.44f * 1.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,
+                awake_rest ) == Approx( normal * 0.44f * 1.5f ) );
         CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 1.5f ) );
     }
 
@@ -140,7 +143,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "FASTHEALER" );
 
 
-        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.133f * 1.5f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,
+                awake_rest ) == Approx( normal * 0.133f * 1.5f ) );
         CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 1.5f ) );
     }
 
@@ -149,7 +153,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "ROT1" );
 
 
-        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.75f * -0.166f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,
+                awake_rest ) == Approx( normal * 0.75f * -0.166f ) );
         CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 0.75f ) );
     }
 
@@ -185,7 +190,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "ROT2" );
 
 
-        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.75f * -0.266f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,
+                awake_rest ) == Approx( normal * 0.75f * -0.266f ) );
         CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 0.75f ) );
     }
 
@@ -194,7 +200,8 @@ TEST_CASE( "traits_and_mutations_affecting_healing_rate", "[heal][trait][mutatio
         give_one_trait( dummy, "ROT3" );
 
 
-        CHECK( ccb::domains::character::healing_rate( dummy,  awake_rest ) == Approx( normal * 0.75f * -1.0f ) );
+        CHECK( ccb::domains::character::healing_rate( dummy,
+                awake_rest ) == Approx( normal * 0.75f * -1.0f ) );
         CHECK( ccb::domains::character::healing_rate( dummy,  sleep_rest ) == Approx( normal * 0.75f ) );
     }
 }
@@ -259,7 +266,8 @@ static float untreated_rate( const std::string &bp_name, const float rest_qualit
     avatar dummy;
     dummy.bind_world( &g->runtime() );
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
-    return ccb::domains::character::healing_rate_medicine( dummy,  rest_quality, bodypart_id( bp_name ) );
+    return ccb::domains::character::healing_rate_medicine( dummy,  rest_quality,
+            bodypart_id( bp_name ) );
 }
 
 // Return `healing_rate_medicine` for a `bandaged` body part at a given rest quality

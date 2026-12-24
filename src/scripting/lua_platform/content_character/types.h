@@ -296,7 +296,7 @@ struct enchantment_definition_data {
     std::vector<enchantment_fake_spell_definition_data> hit_you_effects;
     std::vector<enchantment_fake_spell_definition_data> hit_me_effects;
     std::vector<std::pair<std::int64_t, enchantment_fake_spell_definition_data>>
-    intermittent_effects;
+            intermittent_effects;
     std::vector<enchantment_vision_definition_data> visions;
     bool registered = false;
 };

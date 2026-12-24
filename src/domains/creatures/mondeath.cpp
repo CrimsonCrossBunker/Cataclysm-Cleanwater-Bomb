@@ -96,7 +96,7 @@ static void scatter_chunks( map *here, const itype_id &chunk_name, int chunk_amt
         tripoint_bub_ms tarp( z.pos_bub( *here ) + point( ccb::sim::random::range( (
                                   here != nullptr ? here->world() : nullptr ),  -distance, distance ),
                               ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  -distance,
-                                   distance ) ) );
+                                      distance ) ) );
         const std::vector<tripoint_bub_ms> traj = line_to( z.pos_bub( *here ), tarp );
 
         for( size_t j = 0; j < traj.size(); j++ ) {
@@ -109,7 +109,7 @@ static void scatter_chunks( map *here, const itype_id &chunk_name, int chunk_amt
                                                   ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  1, j + 1 ) );
             }
             if( here->impassable( tarp ) ) {
-                ccb::domains::maps::bash( *(here),  tarp, distance );
+                ccb::domains::maps::bash( *( here ),  tarp, distance );
                 if( here->impassable( tarp ) ) {
                     // Target is obstacle, not destroyed by bashing,
                     // stop trajectory in front of it, if this is the first
@@ -326,7 +326,8 @@ item_location make_mon_corpse( map *here, monster &z, int damageLvl )
     } else if( z.is_warm() ) {
         ccb::domains::items::set_item_temperature( corpse,  units::from_celsius( 37 ) );
     }
-    corpse.set_damage( z.get_value( "frozen_shattered" ).str() == "yes" ? corpse.max_damage() : damageLvl );
+    corpse.set_damage( z.get_value( "frozen_shattered" ).str() == "yes" ? corpse.max_damage() :
+                       damageLvl );
     if( z.has_effect( effect_no_ammo ) ) {
         corpse.set_var( "no_ammo", "no_ammo" );
     }

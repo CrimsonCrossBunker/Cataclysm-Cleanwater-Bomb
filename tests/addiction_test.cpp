@@ -110,7 +110,8 @@ static int suffer_addiction( const addiction_id &aid, const int intens, Characte
         REQUIRE( u.metabolism().addictions.empty() );
         u.metabolism().addictions.emplace_back( aid, intens );
         REQUIRE( ccb::domains::character::addiction_level( u,  aid ) == intens );
-        auto add = std::find_if( u.metabolism().addictions.begin(), u.metabolism().addictions.end(), [&aid]( const addiction & a ) {
+        auto add = std::find_if( u.metabolism().addictions.begin(),
+        u.metabolism().addictions.end(), [&aid]( const addiction & a ) {
             return a.type == aid;
         } );
         REQUIRE( add != u.metabolism().addictions.end() );

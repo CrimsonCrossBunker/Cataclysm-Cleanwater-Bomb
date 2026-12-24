@@ -53,6 +53,7 @@
 #include "domains/systems/enums.h"
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/lua_platform_state.h"
@@ -101,9 +102,10 @@ void retire_invalid_tasks( runtime &owner )
             task.owner_mod_id = owner.mod_id;
         }
         if( task.owner_mod_id != owner.mod_id ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
-                                        << " because its owner Mod does not match runtime '"
-                                        << owner.mod_id << "'";
+            detail::report_lua_error( owner, task.handler_id, "task_retire",
+                                      "Discarding task " + std::to_string( task.id ) +
+                                      " because owner Mod '" + task.owner_mod_id +
+                                      "' does not match runtime '" + owner.mod_id + "'" );
             retired_task_keys.emplace( task.owner, task.id );
             continue;
         }
@@ -113,8 +115,9 @@ void retire_invalid_tasks( runtime &owner )
             static_cast<int>( task.actor_monster_uid.has_value() ) +
             static_cast<int>( task.actor_vehicle_uid.has_value() );
         if( actor_identity_count > 1 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
-                                        << " because it has multiple actor identities";
+            detail::report_lua_error( owner, task.handler_id, "task_retire",
+                                      "Discarding task " + std::to_string( task.id ) +
+                                      " because it has multiple actor identities" );
             retired_task_keys.emplace( task.owner, task.id );
             continue;
         }
@@ -173,9 +176,9 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         if( !actor_item ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_item_task_retry_turns ) {
-                DebugLog( D_ERROR, D_MAIN )
-                        << "Stopping Lua-first Item task " << task.id
-                        << " because its retry due turn would overflow";
+                detail::report_lua_error( owner, task.handler_id, "task",
+                                          "Stopping Item task " + std::to_string( task.id ) +
+                                          " because its retry due turn would overflow" );
             } else {
                 persistent_task retry = task;
                 retry.due_turn = now + persistent_item_task_retry_turns;
@@ -195,9 +198,9 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         if( !actor_monster ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_monster_task_retry_turns ) {
-                DebugLog( D_ERROR, D_MAIN )
-                        << "Stopping Lua-first Monster task " << task.id
-                        << " because its retry due turn would overflow";
+                detail::report_lua_error( owner, task.handler_id, "task",
+                                          "Stopping Monster task " + std::to_string( task.id ) +
+                                          " because its retry due turn would overflow" );
             } else {
                 persistent_task retry = task;
                 retry.due_turn = now + persistent_monster_task_retry_turns;
@@ -217,9 +220,9 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         if( actor_vehicle == nullptr ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_vehicle_task_retry_turns ) {
-                DebugLog( D_ERROR, D_MAIN )
-                        << "Stopping Lua-first Vehicle task " << task.id
-                        << " because its retry due turn would overflow";
+                detail::report_lua_error( owner, task.handler_id, "task",
+                                          "Stopping Vehicle task " + std::to_string( task.id ) +
+                                          " because its retry due turn would overflow" );
             } else {
                 persistent_task retry = task;
                 retry.due_turn = now + persistent_vehicle_task_retry_turns;
@@ -300,9 +303,9 @@ bool resolve_task_participants( runtime &owner, persistent_task &dispatch_task,
     if( participant_missing ) {
         if( now > std::numeric_limits<std::int64_t>::max() -
             persistent_participant_task_retry_turns ) {
-            DebugLog( D_ERROR, D_MAIN )
-                    << "Stopping Lua-first participant task " << dispatch_task.id
-                    << " because its retry due turn would overflow";
+            detail::report_lua_error( owner, dispatch_task.handler_id, "task",
+                                      "Stopping participant task " + std::to_string( dispatch_task.id ) +
+                                      " because its retry due turn would overflow" );
         } else {
             dispatch_task.due_turn = now + persistent_participant_task_retry_turns;
             owner.tasks.push_back( std::move( dispatch_task ) );
@@ -320,9 +323,9 @@ std::optional<std::int64_t> schedule_recurring_next_turn(
         return std::nullopt;
     }
     if( now > std::numeric_limits<std::int64_t>::max() - task.interval_turns ) {
-        DebugLog( D_ERROR, D_MAIN )
-                << "Stopping Lua-first recurring task " << task.id
-                << " because its next due turn would overflow";
+        detail::report_lua_error( owner, task.handler_id, "task",
+                                  "Stopping recurring task " + std::to_string( task.id ) +
+                                  " because its next due turn would overflow" );
         return std::nullopt;
     }
     persistent_task next = dispatch_task;
@@ -402,18 +405,17 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
     owner.tasks.erase( pending );
     const auto handler = owner.handlers.find( task.handler_id );
     if( handler == owner.handlers.end() ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
-                                    << " for missing handler '" << owner.mod_id
-                                    << ":" << task.handler_id << "'";
+        detail::report_lua_error( owner, task.handler_id, "task",
+                                  "Discarding task " + std::to_string( task.id ) +
+                                  " for missing handler" );
         return;
     }
     if( handler->second.payload_version != task.payload_version ) {
-        // Invalid tasks are retired before due selection.  Keep this
-        // guard for corrupted in-memory input copied into the due list.
-        DebugLog( D_ERROR, D_MAIN ) << "Discarding Lua-first task " << task.id
-                                    << " because payload version "
-                                    << task.payload_version << " does not match handler version "
-                                    << handler->second.payload_version;
+        detail::report_lua_error( owner, task.handler_id, "task",
+                                  "Discarding task " + std::to_string( task.id ) +
+                                  " because payload version " + std::to_string( task.payload_version ) +
+                                  " does not match handler version " +
+                                  std::to_string( handler->second.payload_version ) );
         return;
     }
     const auto state_id = task.state_character_id ? task.state_character_id :
@@ -469,7 +471,8 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
                              owner, task, now, next_due_turn,
                              std::move( participant_handles ), actor_handle );
     sol::protected_function callback = handler->second.callback;
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result =
+        detail::call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( owner, task.handler_id, result,
                                "task " + std::to_string( task.id ) +

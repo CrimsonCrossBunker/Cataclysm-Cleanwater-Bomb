@@ -372,6 +372,9 @@ bool vehicle::uses_road_transmission() const
         has_part( "PROPELLER" ) ) {
         return false;
     }
+    if( transmission_part() < 0 && !tags.count( "TRANSMISSION_REQUIRED" ) ) {
+        return false;
+    }
     for( const int p : engines ) {
         const vehicle_part &vp = parts[p];
         if( ccb::domains::vehicles::fuel::is_engine_type_combustion( *this, vp ) &&

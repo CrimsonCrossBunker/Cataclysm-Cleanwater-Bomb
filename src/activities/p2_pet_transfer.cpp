@@ -38,14 +38,16 @@ bool is_transferable_cargo( const item &candidate )
            !candidate.has_var( "DESTROY_ITEM_ON_MON_DEATH" );
 }
 
-ret_val<void> can_pet_carry( const monster &pet, const item &candidate, const item *source = nullptr )
+ret_val<void> can_pet_carry( const monster &pet, const item &candidate,
+                             const item *source = nullptr )
 {
     if( ccb::domains::creatures::get_pet_storage( pet ) == nullptr ) {
         return ret_val<void>::make_failure( _( "Equip a storage item first." ) );
     }
     const bool carried_by_rider = pet.mounted_player != nullptr &&
                                   pet.mounted_player->has_item( source != nullptr ? *source : candidate );
-    if( !carried_by_rider && candidate.weight() > pet.weight_capacity() - ccb::domains::creatures::get_load_weight( pet ) ) {
+    if( !carried_by_rider &&
+        candidate.weight() > pet.weight_capacity() - ccb::domains::creatures::get_load_weight( pet ) ) {
         return ret_val<void>::make_failure( _( "The animal cannot carry that much additional weight." ) );
     }
     if( ccb::domains::creatures::find_pet_storage( pet,  candidate ) == nullptr ) {
@@ -234,7 +236,8 @@ ret_val<void> install_equipment( Character &who, monster &pet, const pet_slot_id
     }
     const units::mass added = pet.mounted_player == &who && who.has_item( *source ) ?
                               0_gram : source->weight();
-    if( added > 0_gram && ccb::domains::creatures::get_load_weight( pet ) + added > pet.weight_capacity() ) {
+    if( added > 0_gram &&
+        ccb::domains::creatures::get_load_weight( pet ) + added > pet.weight_capacity() ) {
         return ret_val<void>::make_failure( _( "That equipment is too heavy for the animal." ) );
     }
     if( const auto missing = missing_install_quality( who, *source ) ) {

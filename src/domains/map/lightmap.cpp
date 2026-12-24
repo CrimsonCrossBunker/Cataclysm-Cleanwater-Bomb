@@ -246,7 +246,7 @@ bool ccb::domains::maps::build_vision_transparency_cache( map &map_self,  int zl
                                ( player_character.has_effect( effect_quadruped_full ) &&
                                  player_character.is_running() ) );
     const std::optional<tripoint_bub_ms> override_origin = is_player_z ?
-        std::make_optional( p ) : std::nullopt;
+            std::make_optional( p ) : std::nullopt;
     const bool observer_changed = override_origin != map_cache.vision_transparency_override_origin ||
                                   low_profile != map_cache.vision_transparency_low_profile;
     if( map_cache.transparency_cache_dirty.none() && !observer_changed ) {

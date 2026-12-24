@@ -191,7 +191,7 @@ void game_tile_info_ui::print_terrain_info(
     const ter_t &terrain = visible
                            ? here.ter( lp ).obj()
                            : ter_str_id( ccb::domains::character::get_memorized_tile(
-                                             get_avatar(), here.get_abs( lp ) ).get_ter_id() ).id().obj();
+                                   get_avatar(), here.get_abs( lp ) ).get_ter_id() ).id().obj();
     // Print OMT type and terrain type on first two lines
     // if can't fit in one line.
     const std::string tile = uppercase_first_letter( terrain.name() );
@@ -266,7 +266,7 @@ void game_tile_info_ui::print_terrain_info(
 
     // Print light level on the selected tile.
     std::pair<std::string, nc_color> ll = get_light_level( std::max( 1.0,
-        LIGHT_AMBIENT_LIT - here.ambient_light_at( lp ) + 1.0 ) );
+                                          LIGHT_AMBIENT_LIT - here.ambient_light_at( lp ) + 1.0 ) );
     mvwprintz( w_look, point( column, ++line ), c_light_gray, _( "Lighting: " ) );
     mvwprintz( w_look, point( column + utf8_width( _( "Lighting: " ) ), line ), ll.second, ll.first );
 
@@ -296,7 +296,7 @@ void game_tile_info_ui::print_furniture_info( const tripoint_bub_ms &lp,
     map &here = get_map();
 
     const furn_str_id &f_memory = furn_str_id( ccb::domains::character::get_memorized_tile(
-        get_avatar(), here.get_abs( lp ) ).get_dec_id() );
+                                      get_avatar(), here.get_abs( lp ) ).get_dec_id() );
     // Do nothing if there is no furniture here
     if( ( visible && !here.has_furn( lp ) ) || ( !visible && !f_memory.is_valid() ) ) {
         return;
@@ -445,7 +445,8 @@ void game_tile_info_ui::print_creature_info( const game &g_inst, const Creature 
     const map &here = get_map();
 
     int vLines = last_line - line;
-    if( creature != nullptr && ( g_inst.sim_world().u.sees( here, *creature ) || creature == &g_inst.sim_world().u ) ) {
+    if( creature != nullptr && ( g_inst.sim_world().u.sees( here, *creature ) ||
+                                 creature == &g_inst.sim_world().u ) ) {
         line = creature_ui::print_info( *creature, w_look, ++line, vLines, column );
     }
 }

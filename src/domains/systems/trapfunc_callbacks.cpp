@@ -358,9 +358,9 @@ void Creature::on_goo_trap_effect( map &here )
         std::vector<bodypart_id> bps = get_ground_contact_bodyparts();
         add_msg_player_or_npc( m_bad,
                                string_format( _( "The acidic goo eats away at your %s!" ),
-                                       string_for_ground_contact_bodyparts( bps ) ),
+                                              string_for_ground_contact_bodyparts( bps ) ),
                                string_format( _( "The acidic goo eats away at <npcname>'s %s!" ),
-                                       string_for_ground_contact_bodyparts( bps ) ) );
+                                              string_for_ground_contact_bodyparts( bps ) ) );
         check_dead_state( &here );
     }
 }

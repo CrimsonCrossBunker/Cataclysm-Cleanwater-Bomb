@@ -117,7 +117,8 @@ void npc::deactivate_or_discharge_bionic_weapon( bool stow_real_weapon )
         return;
     }
 
-    std::optional<bionic *> bio_opt = find_bionic_by_uid( ccb::domains::character::get_weapon_bionic_uid( *this ) );
+    std::optional<bionic *> bio_opt = find_bionic_by_uid(
+                                          ccb::domains::character::get_weapon_bionic_uid( *this ) );
     if( !bio_opt ) {
         debugmsg( "NPC tried to use a non-existent gun bionic with UID %d", body_state_.weapon_bionic_uid );
         return;
@@ -227,7 +228,8 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
     }
 }
 
-ret_val<void> ccb::domains::character::can_deactivate_bionic( const Character &char_self,  bionic &bio, bool eff_only )
+ret_val<void> ccb::domains::character::can_deactivate_bionic( const Character &char_self,
+        bionic &bio, bool eff_only )
 {
 
     if( bio.incapacitated_time > 0_turns ) {
@@ -301,7 +303,8 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     }
     const safe_reference<Creature> character_reference = get_safe_reference();
 
-    const auto can_deactivate = ccb::domains::character::can_deactivate_bionic( *this,  initial_bio, eff_only );
+    const auto can_deactivate = ccb::domains::character::can_deactivate_bionic( *this,  initial_bio,
+                                eff_only );
     body_state_.bio_flag_cache.clear();
     if( !can_deactivate.success() ) {
         if( !can_deactivate.str().empty() ) {

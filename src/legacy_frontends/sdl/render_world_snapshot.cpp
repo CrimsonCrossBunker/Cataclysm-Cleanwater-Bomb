@@ -195,7 +195,7 @@ void capture_frame_header( render_world_snapshot_producer &producer, const map &
 }
 
 std::uint32_t capture_vehicles( render_world_snapshot_producer &producer, map &here,
-                                 const avatar &you, render_world_snapshot &snap )
+                                const avatar &you, render_world_snapshot &snap )
 {
     snap.vehicles.clear();
     snap.header.camera_subtile_dx = 0.0;
@@ -761,9 +761,9 @@ void capture_and_publish_render_world_snapshot(
     }
     snap.sidebar = producer.cached_sidebar;
 
-    const auto sort_by_pos = []( auto &vec ) {
+    const auto sort_by_pos = []( auto & vec ) {
         if( vec.size() > 1U ) {
-            std::sort( vec.begin(), vec.end(), []( const auto &a, const auto &b ) {
+            std::sort( vec.begin(), vec.end(), []( const auto & a, const auto & b ) {
                 return tripoint_bub_ms_less{}( a.first, b.first );
             } );
         }

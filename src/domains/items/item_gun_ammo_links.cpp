@@ -113,49 +113,62 @@ bool item::can_link_up() const
 bool ccb::domains::items::link_has_state( const item &item_self,  link_state state )
 {
     return !ccb::domains::items::has_link_data( item_self ) ? state == link_state::no_link :
-           item_self.runtime_state().link_->source == state || item_self.runtime_state().link_->target == state;
+           item_self.runtime_state().link_->source == state ||
+           item_self.runtime_state().link_->target == state;
 }
 
-bool ccb::domains::items::link_has_states( const item &item_self,  link_state source, link_state target )
+bool ccb::domains::items::link_has_states( const item &item_self,  link_state source,
+        link_state target )
 {
-    return !ccb::domains::items::has_link_data( item_self ) ? source == link_state::no_link && target == link_state::no_link :
-           ( item_self.runtime_state().link_->source == source || item_self.runtime_state().link_->source == link_state::automatic ) &&
-           ( item_self.runtime_state().link_->target == target || item_self.runtime_state().link_->target == link_state::automatic );
+    return !ccb::domains::items::has_link_data( item_self ) ? source == link_state::no_link &&
+           target == link_state::no_link :
+           ( item_self.runtime_state().link_->source == source ||
+             item_self.runtime_state().link_->source == link_state::automatic ) &&
+           ( item_self.runtime_state().link_->target == target ||
+             item_self.runtime_state().link_->target == link_state::automatic );
 }
 
 bool ccb::domains::items::has_no_links( const item &item_self )
 {
     return !ccb::domains::items::has_link_data( item_self ) ? true :
-           item_self.runtime_state().link_->source == link_state::no_link && item_self.runtime_state().link_->target == link_state::no_link;
+           item_self.runtime_state().link_->source == link_state::no_link &&
+           item_self.runtime_state().link_->target == link_state::no_link;
 }
 
 std::string ccb::domains::items::link_name( const item &item_self )
 {
-    return item_self.has_flag( flag_CABLE_SPOOL ) ? ccb::domains::items::label( item_self,  1 ) : string_format( _( " %s's cable" ), ccb::domains::items::label( item_self,  1 ) );
+    return item_self.has_flag( flag_CABLE_SPOOL ) ? ccb::domains::items::label( item_self,
+            1 ) : string_format( _( " %s's cable" ), ccb::domains::items::label( item_self,  1 ) );
 }
 
-ret_val<void> ccb::domains::items::link_to( item &item_self,  const optional_vpart_position &linked_vp, link_state link_type )
+ret_val<void> ccb::domains::items::link_to( item &item_self,
+        const optional_vpart_position &linked_vp, link_state link_type )
 {
-    return linked_vp ? ccb::domains::items::link_to( item_self,  linked_vp->vehicle(), linked_vp->mount_pos3(), link_type ) :
+    return linked_vp ? ccb::domains::items::link_to( item_self,  linked_vp->vehicle(),
+            linked_vp->mount_pos3(), link_type ) :
            ret_val<void>::make_failure();
 }
 
-ret_val<void> ccb::domains::items::link_to( item &item_self,  const optional_vpart_position &first_linked_vp,
-                             const optional_vpart_position &second_linked_vp, link_state link_type )
+ret_val<void> ccb::domains::items::link_to( item &item_self,
+        const optional_vpart_position &first_linked_vp,
+        const optional_vpart_position &second_linked_vp, link_state link_type )
 {
     if( !first_linked_vp || !second_linked_vp ) {
         return ret_val<void>::make_failure();
     }
     // Link up the second vehicle first so, if it's a tow cable, the first vehicle will tow the second.
-    ret_val<void> result = ccb::domains::items::link_to( item_self,  second_linked_vp->vehicle(), second_linked_vp->mount_pos3(),
-                                    link_type );
+    ret_val<void> result = ccb::domains::items::link_to( item_self,  second_linked_vp->vehicle(),
+                           second_linked_vp->mount_pos3(),
+                           link_type );
     if( !result.success() ) {
         return result;
     }
-    return ccb::domains::items::link_to( item_self,  first_linked_vp->vehicle(), first_linked_vp->mount_pos3(), link_type );
+    return ccb::domains::items::link_to( item_self,  first_linked_vp->vehicle(),
+                                         first_linked_vp->mount_pos3(), link_type );
 }
 
-ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, const point_rel_ms &mount, link_state link_type )
+ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh,
+        const point_rel_ms &mount, link_state link_type )
 {
     return ccb::domains::items::link_to( item_self,  veh, tripoint_rel_ms( mount, 0 ), link_type );
 }
@@ -214,7 +227,8 @@ ret_val<void> connect_two_vehicles_with_cable( item &item_self, map &here, vehic
         return ret_val<void>::make_failure();
     }
     if( !ccb::domains::items::link( item_self ).t_veh ) {
-        vehicle *found_veh = vehicle::find_vehicle( here, ccb::domains::items::link( item_self ).t_abs_pos );
+        vehicle *found_veh = vehicle::find_vehicle( here,
+                             ccb::domains::items::link( item_self ).t_abs_pos );
         if( found_veh ) {
             ccb::domains::items::link( item_self ).t_veh = found_veh->get_safe_reference();
         } else {
@@ -229,12 +243,12 @@ ret_val<void> connect_two_vehicles_with_cable( item &item_self, map &here, vehic
 
     // Prepare target tripoints for the cable parts that'll be added to the selected/previous vehicles
     const std::pair<tripoint_abs_ms, tripoint_abs_ms> prev_part_target = std::make_pair(
-            ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh, mount ),
-            veh.pos_abs() );
+                ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh, mount ),
+                veh.pos_abs() );
     const std::pair<tripoint_abs_ms, tripoint_abs_ms> sel_part_target = std::make_pair(
-            ccb::domains::vehicles::topology::mount_to_tripoint_abs( *prev_veh,
-                    ccb::domains::items::link( item_self ).t_mount ),
-            prev_veh->pos_abs() );
+                ccb::domains::vehicles::topology::mount_to_tripoint_abs( *prev_veh,
+                        ccb::domains::items::link( item_self ).t_mount ),
+                prev_veh->pos_abs() );
 
     for( const vpart_reference &vpr : prev_veh->get_any_parts( VPFLAG_POWER_TRANSFER ) ) {
         if( vpr.part().target.first == prev_part_target.first &&
@@ -337,16 +351,20 @@ ret_val<void> ccb::domains::items::link_to( item &item_self, vehicle &veh,
                           link_state::bio_cable );
     if( bio_link || ccb::domains::items::has_no_links( item_self ) ) {
         // No link exists, so start a new link to a vehicle/appliance.
-        ccb::domains::items::link( item_self ).source = bio_link ? link_state::bio_cable : link_state::no_link;
+        ccb::domains::items::link( item_self ).source = bio_link ? link_state::bio_cable :
+                link_state::no_link;
         ccb::domains::items::link( item_self ).target = link_type;
         ccb::domains::items::link( item_self ).t_veh = veh.get_safe_reference();
-        ccb::domains::items::link( item_self ).t_abs_pos = ccb::domains::items::link( item_self ).t_veh->pos_abs();
+        ccb::domains::items::link( item_self ).t_abs_pos = ccb::domains::items::link(
+                    item_self ).t_veh->pos_abs();
         ccb::domains::items::link( item_self ).t_mount = mount;
         const int port = link_type == link_state::vehicle_tow ?
                          tow_port :
                          veh.avail_linkable_part( mount, link_type == link_state::vehicle_port );
-        ccb::domains::items::link( item_self ).t_part_uid = port >= 0 ? veh.part( port ).get_base().uid().get_value() : 0;
-        ccb::domains::items::link( item_self ).s_bub_pos = tripoint_bub_ms::min; // Forces the item to check the length during process_link.
+        ccb::domains::items::link( item_self ).t_part_uid = port >= 0 ? veh.part(
+                    port ).get_base().uid().get_value() : 0;
+        ccb::domains::items::link( item_self ).s_bub_pos =
+            tripoint_bub_ms::min; // Forces the item to check the length during process_link.
 
         ccb::domains::items::update_link_traits( item_self, calendar::now( here.world() ) );
         here.cache_state().appliance_power_dirty = true;
@@ -358,7 +376,8 @@ ret_val<void> ccb::domains::items::link_to( item &item_self, vehicle &veh,
     }
 
     // There's already a link, so connect the previous vehicle/appliance to the new one.
-    const ret_val<void> multi = connect_two_vehicles_with_cable( item_self, here, veh, mount, link_type );
+    const ret_val<void> multi = connect_two_vehicles_with_cable( item_self, here, veh, mount,
+                                link_type );
     if( multi.success() ) {
         here.cache_state().appliance_power_dirty = true;
         if( here.world() != nullptr && here.world()->power_networks() != nullptr ) {
@@ -377,9 +396,11 @@ void ccb::domains::items::update_link_traits( item &item_self, const time_point 
 
     const link_up_actor *it_actor = static_cast<const link_up_actor *>
                                     ( item_self.get_use( "link_up" )->get_actor_ptr() );
-    ccb::domains::items::link( item_self ).max_length = it_actor->cable_length == -1 ? item_self.type->maximum_charges() : it_actor->cable_length;
-    ccb::domains::items::link( item_self ).efficiency = it_actor->efficiency < ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ?
-                        0.0f : it_actor->efficiency;
+    ccb::domains::items::link( item_self ).max_length = it_actor->cable_length == -1 ?
+            item_self.type->maximum_charges() : it_actor->cable_length;
+    ccb::domains::items::link( item_self ).efficiency = it_actor->efficiency <
+            ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ?
+            0.0f : it_actor->efficiency;
     // Reset s_bub_pos to force the item to check the length during process_link.
     ccb::domains::items::link( item_self ).s_bub_pos = tripoint_bub_ms::min;
     ccb::domains::items::link( item_self ).last_processed = now;
@@ -390,19 +411,23 @@ void ccb::domains::items::update_link_traits( item &item_self, const time_point 
         }
         const link_up_actor *actor = static_cast<const link_up_actor *>
                                      ( cable->get_use( "link_up" )->get_actor_ptr() );
-        ccb::domains::items::link( item_self ).max_length += actor->cable_length == -1 ? cable->type->maximum_charges() :
-                             actor->cable_length;
-        ccb::domains::items::link( item_self ).efficiency = ccb::domains::items::link( item_self ).efficiency < ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ? 0.0f :
-                            ccb::domains::items::link( item_self ).efficiency * actor->efficiency;
+        ccb::domains::items::link( item_self ).max_length += actor->cable_length == -1 ?
+                cable->type->maximum_charges() :
+                actor->cable_length;
+        ccb::domains::items::link( item_self ).efficiency = ccb::domains::items::link(
+                    item_self ).efficiency < ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ? 0.0f :
+                ccb::domains::items::link( item_self ).efficiency * actor->efficiency;
     }
 
-    if( ccb::domains::items::link( item_self ).efficiency >= ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
+    if( ccb::domains::items::link( item_self ).efficiency >=
+        ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
         ccb::domains::items::link( item_self ).charge_rate = it_actor->charge_rate.value();
         // Convert charge_rate to how long it takes to charge 1 kW, the unit batteries use.
         // 0 means batteries won't be charged, but it can still provide power to devices unless efficiency is also 0.
         if( it_actor->charge_rate != 0_W ) {
             double charge_rate = std::floor( 1000000.0 / abs( it_actor->charge_rate.value() ) + 0.5 );
-            ccb::domains::items::link( item_self ).charge_interval = std::max( 1, static_cast<int>( charge_rate ) );
+            ccb::domains::items::link( item_self ).charge_interval = std::max( 1,
+                    static_cast<int>( charge_rate ) );
         }
     }
 }
@@ -410,13 +435,15 @@ void ccb::domains::items::update_link_traits( item &item_self, const time_point 
 int ccb::domains::items::link_length( const item &item_self )
 {
     return ccb::domains::items::has_no_links( item_self ) ? -2 :
-           ccb::domains::items::link_has_state( item_self,  link_state::needs_reeling ) ? -1 : ccb::domains::items::link( item_self ).length;
+           ccb::domains::items::link_has_state( item_self,
+                   link_state::needs_reeling ) ? -1 : ccb::domains::items::link( item_self ).length;
 }
 
 int ccb::domains::items::max_link_length( const item &item_self )
 {
     return !ccb::domains::items::has_link_data( item_self ) ? -2 :
-           ccb::domains::items::link( item_self ).max_length != -1 ? ccb::domains::items::link( item_self ).max_length : item_self.type->maximum_charges();
+           ccb::domains::items::link( item_self ).max_length != -1 ? ccb::domains::items::link(
+               item_self ).max_length : item_self.type->maximum_charges();
 }
 
 int ccb::domains::items::link_sort_key( const item &item_self )
@@ -578,7 +605,8 @@ static bool resolve_linked_vehicle_for_process(
     const bool last_t_abs_pos_is_oob, const bool is_eoc_relocation, vehicle *&out_veh )
 {
     if( !ccb::domains::items::link( item_self ).t_veh ) {
-        vehicle *found_veh = vehicle::find_vehicle( here, ccb::domains::items::link( item_self ).t_abs_pos );
+        vehicle *found_veh = vehicle::find_vehicle( here,
+                             ccb::domains::items::link( item_self ).t_abs_pos );
         if( !found_veh ) {
             if( last_t_abs_pos_is_oob || is_eoc_relocation ) {
                 return false;
@@ -596,7 +624,7 @@ static bool resolve_linked_vehicle_for_process(
     vehicle *t_veh = ccb::domains::items::link( item_self ).t_veh.get();
     if( is_eoc_relocation && ccb::domains::items::link( item_self ).t_abs_pos != t_veh->pos_abs() ) {
         if( vehicle *translated_veh = vehicle::find_vehicle( here,
-                ccb::domains::items::link( item_self ).t_abs_pos ) ) {
+                                      ccb::domains::items::link( item_self ).t_abs_pos ) ) {
             ccb::domains::items::link( item_self ).t_veh = translated_veh->get_safe_reference();
             t_veh = translated_veh;
         } else {

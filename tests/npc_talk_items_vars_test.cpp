@@ -57,7 +57,8 @@ TEST_CASE( "npc_talk_items", "[npc_talk]" )
     };
     player_character.identity().cash = 1000;
     player_character.set_int_base( 8 );
-    player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false, false );
+    player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ), false,
+            false );
     d.add_topic( "TALK_TEST_EFFECTS" );
     gen_response_lines( d, 19 );
     // add and remove effect
@@ -454,7 +455,8 @@ TEST_CASE( "trait_description_tags_resolve_character_context", "[npc_talk][regre
     npc &partner = prep_test( d );
     avatar &you = get_avatar();
     you.set_mutation( trait_eye_color, &trait_eye_color->variants.at( "blue" ) );
-    ccb::domains::character::set_mut_variant( you,  trait_eye_color, &trait_eye_color->variants.at( "blue" ) );
+    ccb::domains::character::set_mut_variant( you,  trait_eye_color,
+            &trait_eye_color->variants.at( "blue" ) );
     partner.set_mutation( trait_eye_color, &trait_eye_color->variants.at( "brown" ) );
     monster target( mon_zombie );
     std::string expected;

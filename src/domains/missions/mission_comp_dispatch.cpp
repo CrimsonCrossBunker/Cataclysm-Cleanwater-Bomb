@@ -275,8 +275,8 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
     const int hours = to_hours<int>( time );
     ccb::sim::messages::push( p.world(), m_info, "%s",
                               string_format( n_gettext(
-                                      "The caravan departs with an estimated total travel time of %d hour…",
-                                      "The caravan departs with an estimated total travel time of %d hours…", hours ),
+                                          "The caravan departs with an estimated total travel time of %d hour…",
+                                          "The caravan departs with an estimated total travel time of %d hours…", hours ),
                                       hours ) );
 
     const double uncertainty_multiplier = rng_float( p.world(),  0.9, 1.1 );
@@ -295,7 +295,8 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
 int ccb::internal::mission_split::caravan_dist( const ccb::sim::WorldRuntime *const world,
         const std::string &dest )
 {
-    cata_assert( world != nullptr && world->primary_character() != nullptr && world->overmaps() != nullptr );
+    cata_assert( world != nullptr && world->primary_character() != nullptr &&
+                 world->overmaps() != nullptr );
     const Character &player_character = world->player();
     overmapbuffer &omb = *world->overmaps();
     const tripoint_abs_omt site =
@@ -329,7 +330,7 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     std::vector<npc_ptr> caravan_party;
     std::vector<npc_ptr> bandit_party;
     std::vector<npc_ptr> npc_list = companion_list( p, id,
-        true );  //  contains = true due to backwards compatibility, changed during 0.F
+                                    true );  //  contains = true due to backwards compatibility, changed during 0.F
     const int rand_caravan_size = ccb::sim::random::range( p.world(),  1, 3 );
     caravan_party.reserve( npc_list.size() + rand_caravan_size );
     for( int i = 0; i < rand_caravan_size; i++ ) {
@@ -440,7 +441,8 @@ void talk_function::companion_return( npc &comp )
     comp.companion_mission_time = calendar::before_time_starts;
     comp.companion_mission_time_ret = calendar::before_time_starts;
     ccb::sim::WorldRuntime *const rt = comp.world();
-    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->active_map_context() != nullptr );
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr &&
+                 rt->active_map_context() != nullptr );
     Character &player_character = rt->player();
     map &here = rt->current_map();
     for( size_t i = 0; i < comp.companion_mission_inv.size(); i++ ) {
@@ -590,7 +592,8 @@ npc_ptr ccb::internal::mission_split::companion_choose_return(
     const bool ignore_parameters )
 {
     std::vector<npc_ptr> available;
-    cata_assert( world != nullptr && world->primary_character() != nullptr && world->overmaps() != nullptr );
+    cata_assert( world != nullptr && world->primary_character() != nullptr &&
+                 world->overmaps() != nullptr );
     const Character &player_character = world->player();
     overmapbuffer &omb = *world->overmaps();
     for( npc_ptr &guy : omb.get_companion_mission_npcs() ) {

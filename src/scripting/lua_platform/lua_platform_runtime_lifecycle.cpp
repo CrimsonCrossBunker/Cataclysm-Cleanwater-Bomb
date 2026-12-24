@@ -38,7 +38,7 @@ sol::table make_state_scope_table( const std::weak_ptr<runtime> &weak, sol::stat
 {
     sol::table scope = lua.create_table();
     scope.set_function( "get", [weak, member, name]( sol::this_state state,
-            const std::string & key, const sol::optional<sol::object> &fallback ) {
+    const std::string & key, const sol::optional<sol::object> &fallback ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "state." + name + " is only available after world_ready" );
@@ -46,7 +46,7 @@ sol::table make_state_scope_table( const std::weak_ptr<runtime> &weak, sol::stat
         return get_persistent_value( state_values( *owner, member ), state, key, fallback );
     } );
     scope.set_function( "set", [weak, member, name]( const std::string & key,
-            const sol::object & entry ) {
+    const sol::object & entry ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "state." + name + " is only available after world_ready" );
@@ -61,7 +61,7 @@ sol::table make_state_scope_table( const std::weak_ptr<runtime> &weak, sol::stat
         }
     } );
     scope.set_function( "keys", [weak, member, name]( sol::this_state state,
-            const sol::optional<std::string> &after_key, const sol::optional<std::int64_t> &requested_limit ) {
+    const sol::optional<std::string> &after_key, const sol::optional<std::int64_t> &requested_limit ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "state." + name + " is only available after world_ready" );
@@ -311,7 +311,7 @@ void populate_task_participants( runtime &owner, const sol::table &participants,
     }
     std::sort( task.participants.begin(), task.participants.end(),
                []( const persistent_task_participant & lhs,
-                   const persistent_task_participant & rhs ) {
+    const persistent_task_participant & rhs ) {
         // Participant roles are stable protocol keys, not display text.
         // NOLINTNEXTLINE(cata-use-localized-sorting)
         return lhs.role < rhs.role;
@@ -505,7 +505,7 @@ void schedule_avatar_turn_impl( const std::weak_ptr<runtime> &weak, const std::i
 void register_turn_task_functions( const std::weak_ptr<runtime> &weak, sol::table &tasks )
 {
     tasks.set_function( "has_character_turn", [weak]( const game_handle & handle,
-            const std::string & handler ) {
+    const std::string & handler ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "Character turn tasks require an active world" );
@@ -519,7 +519,7 @@ void register_turn_task_functions( const std::weak_ptr<runtime> &weak, sol::tabl
         return has_character_turn_task( *actor, owner->mod_id, handler );
     } );
     tasks.set_function( "after_character_turn", [weak]( const game_handle & handle,
-            const std::int64_t turns, const std::string & handler, const sol::optional<sol::table> &data ) {
+    const std::int64_t turns, const std::string & handler, const sol::optional<sol::table> &data ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || !owner->world_is_ready || owner->task_migration_active ) {
             throw std::runtime_error( "Character turn tasks require an active world" );
@@ -559,11 +559,11 @@ void register_turn_task_functions( const std::weak_ptr<runtime> &weak, sol::tabl
                               owner->mod_id, handler, copied_data );
     } );
     tasks.set_function( "after_avatar_turn", [weak]( const std::int64_t turns,
-            const std::string & handler ) {
+    const std::string & handler ) {
         schedule_avatar_turn_impl( weak, turns, handler, false );
     } );
     tasks.set_function( "ensure_avatar_turn", [weak]( const std::int64_t turns,
-            const std::string & handler ) {
+    const std::string & handler ) {
         schedule_avatar_turn_impl( weak, turns, handler, true );
     } );
     tasks.set_function( "has_avatar_turn", [weak]( const std::string & handler ) {
@@ -585,7 +585,7 @@ void register_persistent_task_mutation_functions( const std::weak_ptr<runtime> &
                             const sol::optional<std::int64_t> &payload_version,
                             const sol::optional<std::string> &scope,
                             const sol::optional<game_handle> &actor,
-                            const sol::optional<sol::table> &participants ) {
+    const sol::optional<sol::table> &participants ) {
         return schedule_persistent_task_impl(
                    weak, turns, 0, handler_id, read_optional_table( payload, "tasks.after payload" ),
                    payload_version, scope, actor, participants, "tasks.after" );
@@ -597,7 +597,7 @@ void register_persistent_task_mutation_functions( const std::weak_ptr<runtime> &
                             const sol::optional<std::int64_t> &payload_version,
                             const sol::optional<std::string> &scope,
                             const sol::optional<game_handle> &actor,
-                            const sol::optional<sol::table> &participants ) {
+    const sol::optional<sol::table> &participants ) {
         if( interval_turns <= 0 ) {
             throw std::runtime_error( "task interval must be positive" );
         }
@@ -622,7 +622,7 @@ void register_persistent_task_mutation_functions( const std::weak_ptr<runtime> &
         const std::uint64_t task_id = static_cast<std::uint64_t>( id );
         const std::size_t old_size = owner->tasks.size();
         owner->tasks.erase( std::remove_if( owner->tasks.begin(), owner->tasks.end(),
-                                            [&owner, task_id]( const persistent_task & task ) {
+        [&owner, task_id]( const persistent_task & task ) {
             return task.id == task_id && task_belongs_to_callback( *owner, task );
         } ), owner->tasks.end() );
         return owner->tasks.size() != old_size;
@@ -658,7 +658,7 @@ sol::table list_persistent_tasks_impl( const std::weak_ptr<runtime> &weak,
         }
     }
     std::sort( matches.begin(), matches.end(),
-               []( const persistent_task * lhs, const persistent_task * rhs ) {
+    []( const persistent_task * lhs, const persistent_task * rhs ) {
         return std::tie( lhs->due_turn, lhs->id ) < std::tie( rhs->due_turn, rhs->id );
     } );
     const std::size_t returned = std::min(
@@ -698,7 +698,7 @@ void register_persistent_task_query_functions( const std::weak_ptr<runtime> &wea
         const std::uint64_t task_id = static_cast<std::uint64_t>( id );
         const auto found = std::find_if(
                                owner->tasks.begin(), owner->tasks.end(),
-                               [&owner, task_id]( const persistent_task & task ) {
+        [&owner, task_id]( const persistent_task & task ) {
             return task.id == task_id && task_belongs_to_callback( *owner, task );
         } );
         sol::state_view lua_state( state );
@@ -712,7 +712,7 @@ void register_persistent_task_query_functions( const std::weak_ptr<runtime> &wea
         return sol::make_object( lua_state, build_task_snapshot( *owner, snapshot ) );
     } );
     tasks.set_function( "next", [weak]( sol::this_state state, const std::string & handler_id,
-                                        const sol::optional<std::string> &scope ) {
+    const sol::optional<std::string> &scope ) {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "persistent tasks are only available after world_ready" );
@@ -744,7 +744,7 @@ void register_persistent_task_query_functions( const std::weak_ptr<runtime> &wea
     tasks.set_function( "list", [weak]( sol::this_state state,
                                         const sol::optional<std::string> &handler_id,
                                         const sol::optional<std::string> &scope,
-                                        const sol::optional<std::int64_t> &requested_limit ) {
+    const sol::optional<std::int64_t> &requested_limit ) {
         return list_persistent_tasks_impl( weak, state, handler_id, scope, requested_limit );
     } );
 }
@@ -757,7 +757,7 @@ void detail::install_runtime_state_task_api(
     const std::weak_ptr<runtime> weak = value;
     sol::table state_api = lua.create_table();
     state_api["character"] = make_state_scope_table( weak, lua, &runtime::character_state,
-        "character" );
+                             "character" );
     state_api["world"] = make_state_scope_table( weak, lua, &runtime::world_state, "world" );
     ccb["state"] = std::move( state_api );
 

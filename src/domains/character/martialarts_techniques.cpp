@@ -136,7 +136,8 @@ bool load_combat_predicate( const JsonObject &definition, std::string_view sourc
         const Character *const attacker = d.const_actor( false )->get_const_character();
         const Creature *const target = d.const_actor( true )->get_const_creature();
         return attacker && target &&
-               ccb::sim::scripting::active_domain_script_port( attacker->world() ).invoke_technique_combat_predicate(
+               ccb::sim::scripting::active_domain_script_port(
+                   attacker->world() ).invoke_technique_combat_predicate(
                    owner, handler, *attacker, *target );
     };
     return true;
@@ -379,7 +380,8 @@ bool ma_technique::targets_position() const
 bool ma_technique::activation_allowed( const Character &character,
                                        const std::string_view phase, const Creature *target ) const
 {
-    if( phase == "start" && ccb::domains::character::technique_cooldown_remaining( character,  id ) > 0_turns ) {
+    if( phase == "start" &&
+        ccb::domains::character::technique_cooldown_remaining( character,  id ) > 0_turns ) {
         return false;
     }
     if( phase != "menu" && !grapple_action.empty() &&
@@ -395,7 +397,8 @@ bool ma_technique::activation_allowed( const Character &character,
     if( lua_platform_condition_handler.empty() ) {
         return true;
     }
-    return ccb::sim::scripting::active_domain_script_port( character.world() ).invoke_technique_condition_handler(
+    return ccb::sim::scripting::active_domain_script_port(
+               character.world() ).invoke_technique_condition_handler(
                id.str(), lua_platform_mod, lua_platform_condition_handler,
                character, phase, target ).value_or( false );
 }
@@ -406,7 +409,8 @@ time_duration ma_technique::activation_cooldown( const Character &character ) co
         return cooldown;
     }
     const std::optional<double> seconds =
-        ccb::sim::scripting::active_domain_script_port( character.world() ).invoke_technique_cooldown_handler(
+        ccb::sim::scripting::active_domain_script_port(
+            character.world() ).invoke_technique_cooldown_handler(
             id.str(), lua_platform_mod, lua_platform_cooldown_handler, character,
             to_seconds<double>( cooldown ) );
     return seconds ? time_duration::from_seconds( static_cast<int>( std::ceil( *seconds ) ) ) :
@@ -422,7 +426,8 @@ float ma_technique::charge_damage_multiplier( const Character &character,
         return fallback;
     }
     return static_cast<float>(
-               ccb::sim::scripting::active_domain_script_port( character.world() ).invoke_mounted_charge_damage_handler(
+               ccb::sim::scripting::active_domain_script_port(
+                   character.world() ).invoke_mounted_charge_damage_handler(
                    id.str(), lua_platform_mod, lua_platform_charge_damage_handler,
                    character, profile, completed_steps, speed ).value_or( fallback ) );
 }
@@ -436,8 +441,10 @@ bool martial_grapple_blocks_movement( Creature &target )
                                  effect_martial_grapple ).get_source().resolve_creature( target.world() );
     Character *const holder = source ? source->as_character() : nullptr;
     if( holder && !holder->is_dead_state() && target.is_adjacent( holder, false ) &&
-        !holder->is_mounted() && !holder->get_wielded_item() && ccb::domains::character::get_working_arm_count( *holder ) >= 2 &&
-        ccb::domains::character::has_two_arms_lifting( *(holder) ) && !holder->worn_with_flag( flag_RESTRICT_HANDS ) &&
+        !holder->is_mounted() && !holder->get_wielded_item() &&
+        ccb::domains::character::get_working_arm_count( *holder ) >= 2 &&
+        ccb::domains::character::has_two_arms_lifting( *( holder ) ) &&
+        !holder->worn_with_flag( flag_RESTRICT_HANDS ) &&
         !holder->has_effect( effect_incorporeal ) &&
         !holder->has_effect( effect_downed ) && !holder->in_sleep_state() &&
         holder->get_stamina() >= 100 ) {

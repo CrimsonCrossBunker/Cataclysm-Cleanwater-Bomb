@@ -397,7 +397,8 @@ double cardinal_edge_grade_from_corners( const double *corners, int stride, poin
                 corners[cy * stride + cx + 1],
                 corners[( cy + 1 ) * stride + cx],
                 corners[( cy + 1 ) * stride + cx + 1]
-            }};
+            }
+        };
     };
     const auto c_from = cell_corners( p.x, p.y );
     const double h0 = interpolate( interpolate( c_from[0], c_from[1], 0.5 ),

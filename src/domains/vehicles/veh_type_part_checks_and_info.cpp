@@ -338,7 +338,8 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
     if( has_flag( "TURRET" ) ) {
         class::item base( base_item );
         if( ccb::domains::items::ammo_required( base ) && !base.ammo_remaining( ) ) {
-            itype_id default_ammo = ccb::domains::items::magazine_current( base ) ? ccb::domains::items::common_ammo_default( base ) : base.ammo_default();
+            itype_id default_ammo = ccb::domains::items::magazine_current( base ) ?
+                                    ccb::domains::items::common_ammo_default( base ) : base.ammo_default();
             if( !default_ammo.is_null() ) {
                 base.ammo_set( default_ammo );
             } else if( !ccb::domains::items::magazine_default( base ).is_null() ) {

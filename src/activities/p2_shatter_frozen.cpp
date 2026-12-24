@@ -185,7 +185,8 @@ void shatter_frozen_activity_actor::do_turn( player_activity &act, Character &wh
     if( !lifetime || !context || act.identity_generation() != generation || act.actor.get() != this ) {
         return;
     }
-    sounds::sound( here.world(), target->pos_bub( here ), 12, sounds::sound_t::combat, _( "crunch!" ), true );
+    sounds::sound( here.world(), target->pos_bub( here ), 12, sounds::sound_t::combat, _( "crunch!" ),
+                   true );
     if( dealt.total_damage() == 0 ) {
         who.add_msg_if_player( m_info, _( "Your tool cannot break through its frozen armor." ) );
         act.set_to_null();
@@ -227,7 +228,8 @@ std::unique_ptr<activity_actor> shatter_frozen_activity_actor::deserialize( Json
 
 namespace ccb::activities::shatter_frozen
 {
-std::vector<std::pair<std::int64_t, std::string>> collect_targets( const Character &who, const map &here )
+std::vector<std::pair<std::int64_t, std::string>> collect_targets( const Character &who,
+        const map &here )
 {
     std::vector<std::pair<std::int64_t, std::string>> targets;
     const ccb::sim::WorldRuntime *const rt = who.world();
@@ -235,7 +237,8 @@ std::vector<std::pair<std::int64_t, std::string>> collect_targets( const Charact
         return targets;
     }
     for( const monster &mon : rt->creatures()->all_monsters() ) {
-        if( ccb::domains::creatures::is_weather_frozen( mon ) && !mon.is_dead() && mon.posz() == who.posz() &&
+        if( ccb::domains::creatures::is_weather_frozen( mon ) && !mon.is_dead() &&
+            mon.posz() == who.posz() &&
             rl_dist( mon.pos_bub( here ), who.pos_bub( here ) ) <= 1 && who.sees( here, mon ) &&
             here.clear_path( who.pos_bub( here ), mon.pos_bub( here ), 1, 1, 100 ) ) {
             targets.emplace_back( mon.uid().get_value(), mon.name() );
@@ -255,7 +258,8 @@ void report_tool_failure( const Character &who )
     }
 }
 
-void prompt_and_start( Character &who, const std::vector<std::pair<std::int64_t, std::string>> &targets )
+void prompt_and_start( Character &who,
+                       const std::vector<std::pair<std::int64_t, std::string>> &targets )
 {
     if( !shatter_frozen_activity_actor::has_tool( who ) ) {
         report_tool_failure( who );

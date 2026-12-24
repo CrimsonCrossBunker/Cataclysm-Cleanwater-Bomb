@@ -127,7 +127,8 @@ namespace ccb::internal::item_group_split
 
 pocket_type guess_pocket_for( const item &container, const item &payload )
 {
-    if( ccb::domains::items::is_estorage( container ) && ccb::domains::items::is_estorable( payload ) ) {
+    if( ccb::domains::items::is_estorage( container ) &&
+        ccb::domains::items::is_estorable( payload ) ) {
         return pocket_type::E_FILE_STORAGE;
     }
     if( ( container.is_gun() && payload.is_gunmod() ) || ( container.is_tool() &&
@@ -144,22 +145,33 @@ pocket_type guess_pocket_for( const item &container, const item &payload )
 
 static bool try_partial_fit_charges( item &ctr, item &it, pocket_type pk_type )
 {
-    if( !it.count_by_charges() || it.charges <= 1 || !it.get_contents().empty() ) { return false; }
+    if( !it.count_by_charges() || it.charges <= 1 || !it.get_contents().empty() ) {
+        return false;
+    }
     const pocket_type eff_pk = pk_type == pocket_type::LAST ? pocket_type::CONTAINER : pk_type;
     const bool special_pk = eff_pk != pocket_type::CONTAINER &&
                             eff_pk != pocket_type::MAGAZINE && eff_pk != pocket_type::MAGAZINE_WELL;
-    auto match_pk = [eff_pk]( const item_pocket & p ) { return p.is_type( eff_pk ); };
+    auto match_pk = [eff_pk]( const item_pocket & p ) {
+        return p.is_type( eff_pk );
+    };
     while( it.charges > 0 ) {
         item probe = it;
         probe.charges = 1;
         item_pocket *pkt = nullptr;
         for( item_pocket *cand : ctr.get_contents().get_pockets( match_pk ) ) {
-            if( special_pk || cand->can_contain( probe ).success() ) { pkt = cand; break; }
+            if( special_pk || cand->can_contain( probe ).success() ) {
+                pkt = cand;
+                break;
+            }
         }
-        if( pkt == nullptr ) { break; }
+        if( pkt == nullptr ) {
+            break;
+        }
         const int hi = std::min( it.charges, std::min( pkt->charges_per_remaining_volume( probe ),
                                  pkt->charges_per_remaining_weight( probe ) ) );
-        if( hi <= 0 ) { break; }
+        if( hi <= 0 ) {
+            break;
+        }
         int fit = 0;
         probe.charges = hi;
         if( pkt->can_contain( probe ).success() ) {
@@ -168,35 +180,51 @@ static bool try_partial_fit_charges( item &ctr, item &it, pocket_type pk_type )
             for( int lo = 1, r = hi - 1; lo <= r; ) {
                 const int mid = lo + ( r - lo ) / 2;
                 probe.charges = mid;
-                if( pkt->can_contain( probe ).success() ) { fit = mid; lo = mid + 1; } else { r = mid - 1; }
+                if( pkt->can_contain( probe ).success() ) {
+                    fit = mid;
+                    lo = mid + 1;
+                } else {
+                    r = mid - 1;
+                }
             }
         }
-        if( fit <= 0 ) { break; }
+        if( fit <= 0 ) {
+            break;
+        }
         item slice = it;
         slice.charges = fit;
-        if( !ctr.put_in( slice, pk_type, false, nullptr, /*quiet=*/true ).success() ) { break; }
+        if( !ctr.put_in( slice, pk_type, false, nullptr, /*quiet=*/true ).success() ) {
+            break;
+        }
         it.charges -= fit;
     }
     return it.charges == 0;
 }
 
 static bool try_bulk_stack_single_item( const Single_item_creator &creator,
-                                 Item_spawn_data::ItemList &list, const time_point &birthday,
-                                 Item_spawn_data::RecursionList &rec, bool use_rate,
-                                 float spawn_rate, int &cnt, bool &roll_rate,
-                                 const ccb::sim::WorldRuntime *world )
+                                        Item_spawn_data::ItemList &list, const time_point &birthday,
+                                        Item_spawn_data::RecursionList &rec, bool use_rate,
+                                        float spawn_rate, int &cnt, bool &roll_rate,
+                                        const ccb::sim::WorldRuntime *world )
 {
     const itype *it_type = item::find_type( creator.cached_item_id );
-    if( !can_bulk_stack_single_item( creator, it_type ) ) { return false; }
+    if( !can_bulk_stack_single_item( creator, it_type ) ) {
+        return false;
+    }
     int surviving = cnt;
     if( use_rate && !it_type->has_flag( json_flag_MISSION_ITEM ) ) {
         surviving = 0;
-        for( int i = 0; i < cnt; ++i ) { surviving += ( rng_float( world, 0, 1 ) <= spawn_rate ) ? 1 : 0; }
+        for( int i = 0; i < cnt; ++i ) {
+            surviving += ( rng_float( world, 0, 1 ) <= spawn_rate ) ? 1 : 0;
+        }
     }
     cnt = 0;
-    if( surviving <= 0 ) { return true; }
+    if( surviving <= 0 ) {
+        return true;
+    }
     item proto = creator.create_single_without_container( birthday, rec, world );
-    if( !proto.is_null() && proto.count_by_charges() && proto.get_contents().empty() && proto.charges > 0 ) {
+    if( !proto.is_null() && proto.count_by_charges() && proto.get_contents().empty() &&
+        proto.charges > 0 ) {
         std::int64_t remaining = static_cast<std::int64_t>( proto.charges ) * surviving;
         while( remaining > INT_MAX ) {
             item chunk = proto;
@@ -336,19 +364,23 @@ std::size_t create_single_item_entry( const Single_item_creator &creator,
                   ccb::sim::random::range( world, modifier_count.first, modifier_count.second );
         }
     }
-    const bool use_rate = ( flags & spawn_flags::use_spawn_rate ) && creator.type == Single_item_creator::S_ITEM;
+    const bool use_rate = ( flags & spawn_flags::use_spawn_rate ) &&
+                          creator.type == Single_item_creator::S_ITEM;
     const float spawn_rate = use_rate ?
                              options_manager::get_option<float>(
                                  world ? world->options() : DynamicDataLoader::get_instance().options(),
                                  "ITEM_SPAWNRATE" ) : 1.0f;
     bool roll_rate = use_rate;
-    if( allow_bulk_stack && creator.type == Single_item_creator::S_ITEM && cnt > 1 && creator.id != "corpse" ) {
-        try_bulk_stack_single_item( creator, list, birthday, rec, use_rate, spawn_rate, cnt, roll_rate, world );
+    if( allow_bulk_stack && creator.type == Single_item_creator::S_ITEM && cnt > 1 &&
+        creator.id != "corpse" ) {
+        try_bulk_stack_single_item( creator, list, birthday, rec, use_rate, spawn_rate, cnt, roll_rate,
+                                    world );
     }
     for( ; cnt > 0; cnt-- ) {
         if( creator.type == Single_item_creator::S_ITEM ) {
             item itm = creator.create_single_without_container( birthday, rec, world );
-            if( roll_rate && !itm.has_flag( json_flag_MISSION_ITEM ) && rng_float( world, 0, 1 ) > spawn_rate ) {
+            if( roll_rate && !itm.has_flag( json_flag_MISSION_ITEM ) &&
+                rng_float( world, 0, 1 ) > spawn_rate ) {
                 continue;
             }
             if( !itm.is_null() ) {
@@ -378,7 +410,8 @@ std::size_t create_single_item_entry( const Single_item_creator &creator,
     }
     if( creator.artifact ) {
         for( auto it = list.begin() + prev_list_size; it != list.end(); ++it ) {
-            ccb::domains::items::overwrite_relic( *( it ), creator.artifact->generate_relic( it->typeId(), world ) );
+            ccb::domains::items::overwrite_relic( *( it ), creator.artifact->generate_relic( it->typeId(),
+                                                  world ) );
         }
     }
     const std::size_t items_created = list.size() - prev_list_size;

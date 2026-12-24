@@ -108,7 +108,7 @@ void modify_horde_func( tripoint_abs_omt &curs )
 {
     overmap &map_at_cursor = overmap_buffer.get( project_to<coords::om>( curs ).xy() );
     std::vector<std::reference_wrapper<mongroup>> hordes =
-        map_at_cursor.debug_unsafe_get_groups_at( curs );
+                map_at_cursor.debug_unsafe_get_groups_at( curs );
     if( hordes.empty() ) {
         if( query_yn( _( "No hordes there.  Would you like to make a new horde?" ) ) ) {
             debug_menu::wishmonstergroup( curs );

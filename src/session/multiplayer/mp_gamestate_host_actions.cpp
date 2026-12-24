@@ -93,7 +93,7 @@ void handle_monster_name_action( ccb::sim::WorldRuntime &rt, remote_player_sessi
                       remote->world()->active_map_context() != nullptr ) ? remote->world()->current_map() :
                     rt.current_map();
         view_action selected = select_view_action( view_action::kind::rename, *remote, here,
-            subject->pos_bub(), subject );
+                               subject->pos_bub(), subject );
         jo.read( "origin", selected.origin, true );
         jo.read( "target", selected.target, true );
         jo.read( "name", selected.name, true );
@@ -159,7 +159,7 @@ void send_inventory_activity_response( const ccb::sim::WorldRuntime &rt,
             server->post_send( recipient.admission, result + "\n" );
         }
         std::string state = serialize_remote_player_state( rt, recipient,
-            recipient.inventory_activity.changed_tiles );
+                            recipient.inventory_activity.changed_tiles );
         if( recipient.turn.granted_this_turn && !recipient.turn.client_acted_this_turn &&
             !state.empty() && state.back() == '}' ) {
             state.insert( state.size() - 1, ",\"free\":true" );
@@ -237,7 +237,7 @@ void handle_inventory_activity_action( ccb::sim::WorldRuntime &rt,
     recipient.turn.remote_moves = remote->get_moves();
     recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
     recipient.observation.partner_activity = owns_inventory_activity( *remote ) ?
-        remote->mind().activity.id().str() : "";
+            remote->mind().activity.id().str() : "";
     send_inventory_activity_response( rt, recipient, remote, original_z, jo.get_int64( "request" ),
                                       result );
     send_inventory_activity_observers( rt, recipient );
@@ -341,7 +341,7 @@ void handle_door_action( ccb::sim::WorldRuntime &rt, remote_player_session &reci
 }
 
 void notify_partner_action_result( ccb::sim::WorldRuntime &rt, const Character &remote,
-                                 const Character &target, const std::string &action )
+                                   const Character &target, const std::string &action )
 {
     auto *other = rt.multiplayer_session()->find_remote( target.getID() );
     if( action == "swap_with_partner" ) {
@@ -504,7 +504,7 @@ bool handle_lifecycle_action( ccb::sim::WorldRuntime &rt, remote_player_session 
                                       _( "Your partner is leaving.  The shared world has been saved." ) );
         } else {
             ccb::sim::messages::push( &rt,  m_bad,
-                     _( "Your partner is leaving, but saving the shared world failed.  Keep the world open and retry saving." ) );
+                                      _( "Your partner is leaving, but saving the shared world failed.  Keep the world open and retry saving." ) );
         }
         return true;
     }
@@ -517,7 +517,7 @@ bool handle_lifecycle_action( ccb::sim::WorldRuntime &rt, remote_player_session 
                                       _( "Your partner saved — the shared world was saved too." ) );
         } else {
             ccb::sim::messages::push( &rt,  m_bad,
-                     _( "Your partner requested a save, but saving the shared world failed.  Keep the world open and retry saving." ) );
+                                      _( "Your partner requested a save, but saving the shared world failed.  Keep the world open and retry saving." ) );
         }
         if( auto srv = get_active_server( *rt.multiplayer_session() ) ) {
             srv->post_send( recipient.admission, saved ?
@@ -531,7 +531,8 @@ bool handle_lifecycle_action( ccb::sim::WorldRuntime &rt, remote_player_session 
 
 void handle_wait_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient, npc *remote )
 {
-    mp_log( "[cdda-mp] wait recv: ctrl_veh=" + std::to_string( remote->body_state().controlling_vehicle ) +
+    mp_log( "[cdda-mp] wait recv: ctrl_veh=" + std::to_string(
+                remote->body_state().controlling_vehicle ) +
             " g_remote_moves=" + std::to_string( recipient.turn.remote_moves ) );
     ccb::sim::WorldCommandExecContext ctx;
     ctx.actor_override = remote;

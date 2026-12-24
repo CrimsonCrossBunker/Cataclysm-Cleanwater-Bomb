@@ -116,10 +116,10 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
                                          std::max( main_a.half_width, main_b.half_width ) + 32.0 );
     for( const int sa : {
              -1, 1
-         } ) {
+             } ) {
         for( const int sb : {
                  -1, 1
-             } ) {
+                 } ) {
             const int na = sb * ( main_b.south * main_a.east - main_b.east * main_a.south ) < 0 ? -1 : 1;
             const int nb = sa * ( main_a.south * main_b.east - main_a.east * main_b.south ) < 0 ? -1 : 1;
             const point nose_a = auxiliary_taper_nose( center, main_a, sa * slip_anchor, na, 5 );
@@ -175,9 +175,10 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
     const double access_station = slip_anchor + 220.0;
     for( const int normal_side : {
              -1, 1
-         } ) {
+             } ) {
         const double offset = normal_side * ( main_a.half_width + 120.0 );
-        const point local = center + point( std::lround( access_station * main_a.east - offset * main_a.south ),
+        const point local = center + point( std::lround( access_station * main_a.east - offset *
+                                            main_a.south ),
                                             std::lround( access_station * main_a.south + offset * main_a.east ) );
         const auto road = rural_ramp_road( world, local, smeta.a, origin, side, network, water );
         if( road.empty() ) {
@@ -191,7 +192,7 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
         }
         for( const int along : {
                  -1, 1
-             } ) {
+                 } ) {
             const point nose = append_auxiliary_taper( span.connections, center, main_a,
                                access_station + along * 110.0, along, normal_side, 5, 36.0, 72.0 );
             const point control = nose - point( std::lround( along * 70.0 * main_a.east ),
@@ -204,7 +205,7 @@ void build_system_interchange_ramps( const ccb::sim::WorldRuntime *const world,
 }
 
 bool should_build_rural_ramps( std::size_t idx, const overpass_span_meta &smeta,
-                              const std::vector<overpass_span_meta> &meta )
+                               const std::vector<overpass_span_meta> &meta )
 {
     const point_abs_omt center_tile = project_to<coords::omt>( point_abs_ms( smeta.center ) );
     if( in_urban_footprint( center_tile, 2 ) ) {
@@ -251,7 +252,7 @@ void build_service_interchange_ramps( const ccb::sim::WorldRuntime *const world,
     const int sides_mask = smeta.local_sides;
     for( const int exit_side : {
              -1, 1
-         } ) {
+             } ) {
         if( exit_side < 0 ? ( sides_mask & 1 ) == 0 : ( sides_mask & 2 ) == 0 ) {
             continue;
         }
@@ -300,7 +301,8 @@ void build_service_interchange_ramps( const ccb::sim::WorldRuntime *const world,
     }
 }
 
-void build_service_plaza_sites( point_abs_omt bucket, const std::map<point, wide_route> &service_routes,
+void build_service_plaza_sites( point_abs_omt bucket,
+                                const std::map<point, wide_route> &service_routes,
                                 const std::function<bool( point )> &dry,
                                 std::vector<wide_bridge_span> &spans )
 {
@@ -319,7 +321,7 @@ void build_service_plaza_sites( point_abs_omt bucket, const std::map<point, wide
         }
         for( const int side : {
                  -1, 1
-             } ) {
+                 } ) {
             const point normal( std::lround( -main.south * side ), std::lround( main.east * side ) );
             const point facing = std::abs( main.south ) > std::abs( main.east ) ?
                                  point( normal.x > 0 ? -1 : 1, 0 ) : point( 0, normal.y > 0 ? -1 : 1 );
@@ -367,7 +369,7 @@ void build_service_plaza_sites( point_abs_omt bucket, const std::map<point, wide
             const double alignment = plot_axis.x * main.east + plot_axis.y * main.south;
             for( const int along : {
                      -1, 1
-                 } ) {
+                     } ) {
                 const int mouth = along * alignment > 0 ? 1 : 0;
                 const point terminal = site.mouths[mouth].raw();
                 const point outward = plot_axis * ( mouth == 0 ? -1 : 1 );

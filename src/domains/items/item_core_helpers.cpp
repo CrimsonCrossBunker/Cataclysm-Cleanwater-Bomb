@@ -60,7 +60,7 @@ int count_valid_recipes( const std::string_view csv )
 }
 
 std::map<itype_id, std::vector<deferred_material_weight_adjustment>> &
-pending_material_weight_adjustments()
+        pending_material_weight_adjustments()
 {
     static std::map<itype_id, std::vector<deferred_material_weight_adjustment>> adjustments;
     return adjustments;
@@ -78,7 +78,7 @@ void clear_item_blacklist()
 }
 
 std::optional<std::reference_wrapper<const itype>> find_template_list_const(
-    const itype_id &it_id )
+            const itype_id &it_id )
 
 {
     generic_factory<itype> &factory = item_controller->get_generic_factory();
@@ -272,10 +272,10 @@ static units::energy firing_requirement_external_power_available( const item &ho
     }
     units::energy available = 0_kJ;
     if( host.has_flag( flag_USE_UPS ) ) {
-        available += ccb::domains::character::available_ups( *(carrier) );
+        available += ccb::domains::character::available_ups( *( carrier ) );
     }
     if( host.has_flag( flag_USES_BIONIC_POWER ) && !( host.has_flag( flag_USE_UPS ) &&
-            ccb::domains::character::has_active_bionic( *(carrier),  bio_ups ) ) ) {
+            ccb::domains::character::has_active_bionic( *( carrier ),  bio_ups ) ) ) {
         available += carrier->get_power_level();
     }
     return available;
@@ -314,12 +314,12 @@ static external_power_reservation reserve_firing_requirement_external_power(
     int remaining = ceil_kilojoules( ccb::domains::items::get_gun_energy_drain( host ) * uses );
     if( host.has_flag( flag_USE_UPS ) ) {
         reservation.ups_kj = static_cast<int>( std::min<int64_t>(
-                remaining, units::to_kilojoule( ccb::domains::character::available_ups( *(carrier) ) ) ) );
+                remaining, units::to_kilojoule( ccb::domains::character::available_ups( *( carrier ) ) ) ) );
         remaining -= reservation.ups_kj;
     }
     if( host.has_flag( flag_USES_BIONIC_POWER ) ) {
         reservation.bionic_kj = static_cast<int>( std::min<int64_t>(
-                remaining, units::to_kilojoule( carrier->get_power_level() ) ) );
+                                    remaining, units::to_kilojoule( carrier->get_power_level() ) ) );
     }
     return reservation;
 }
@@ -334,11 +334,11 @@ static bool consume_firing_requirement_external_power( item &host, Character *ca
     }
     units::energy qty = ccb::domains::items::get_gun_energy_drain( host ) * uses;
     if( host.has_flag( flag_USE_UPS ) ) {
-        qty -= ccb::domains::character::consume_ups( *(carrier),  qty );
+        qty -= ccb::domains::character::consume_ups( *( carrier ),  qty );
     }
     if( host.has_flag( flag_USES_BIONIC_POWER ) ) {
         const units::energy bio_used = std::min( carrier->get_power_level(), qty );
-        ccb::domains::character::mod_power_level( *(carrier),  -bio_used );
+        ccb::domains::character::mod_power_level( *( carrier ),  -bio_used );
         qty -= bio_used;
     }
     return qty == 0_kJ;
@@ -416,7 +416,8 @@ int multimag_drain( item &host, const std::vector<pocket_consumption_entry> &ent
             qty        -= from_cable;
         }
         if( qty > 0 ) {
-            const int from_local = ccb::domains::items::ammo_consume_in_pocket( host,  e.pocket, qty, here, pos );
+            const int from_local = ccb::domains::items::ammo_consume_in_pocket( host,  e.pocket, qty, here,
+                                   pos );
             qty -= from_local;
         }
         if( battery && qty > 0 ) {
@@ -437,19 +438,23 @@ int multimag_drain( item &host, const std::vector<pocket_consumption_entry> &ent
     const int ups_used = ups_initial - reservation.ups_kj - ups_left;
     const int bionic_used = bionic_initial - reservation.bionic_kj - bionic_left;
     if( cable_used > 0 && ccb::domains::items::has_link_data( host ) ) {
-        if( ccb::domains::items::link( host ).t_veh && ccb::domains::items::link( host ).efficiency >= MIN_LINK_EFFICIENCY ) {
-            ccb::domains::vehicles::power_grid::discharge_battery( *(ccb::domains::items::link( host ).t_veh),  here, cable_used, true );
-        } else if( const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( host ).t_abs_pos ) ) {
+        if( ccb::domains::items::link( host ).t_veh &&
+            ccb::domains::items::link( host ).efficiency >= MIN_LINK_EFFICIENCY ) {
+            ccb::domains::vehicles::power_grid::discharge_battery( *( ccb::domains::items::link( host ).t_veh ),
+                    here, cable_used, true );
+        } else if( const optional_vpart_position vp = here.veh_at( ccb::domains::items::link(
+                       host ).t_abs_pos ) ) {
             ccb::domains::vehicles::power_grid::discharge_battery( vp->vehicle(),  here, cable_used, true );
         }
     }
     if( carrier ) {
         if( ups_used > 0 ) {
-            ccb::domains::character::consume_ups( *(carrier),  units::from_kilojoule( static_cast<int64_t>( ups_used ) ) );
+            ccb::domains::character::consume_ups( *( carrier ),
+                                                  units::from_kilojoule( static_cast<int64_t>( ups_used ) ) );
         }
         if( bionic_used > 0 ) {
-            ccb::domains::character::mod_power_level( *(carrier), 
-                -units::from_kilojoule( static_cast<int64_t>( bionic_used ) ) );
+            ccb::domains::character::mod_power_level( *( carrier ),
+                    -units::from_kilojoule( static_cast<int64_t>( bionic_used ) ) );
         }
     }
     if( !consume_firing_requirement_external_power( host, carrier, allowed ) ) {

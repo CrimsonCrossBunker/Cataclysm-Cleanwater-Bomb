@@ -168,14 +168,14 @@ function M.has_any_trait(actor, trait_ids)
     return false
 end
 
---- Grant a mutation directly by ID string.
+--- Grant a trait directly by ID string using native replace semantics (no gains_mutation event).
 function M.grant_trait(actor, trait_id)
     if not actor then
         return
     end
     local gid = M.safe_id("mutation", trait_id)
     if gid then
-        services.mutations.grant(actor, gid)
+        services.mutations.replace(actor, gid)
     end
 end
 
@@ -508,10 +508,10 @@ function M.store_location(actor, key, terrain_id, wopts, z_override)
             return nil
         end
         local wr = services.world.find_location(base_pos, { kind = "terrain", id = tid }, wopts or {})
-        if not (wr and wr.ok and wr.value and wr.value.position) then
+        if not (wr and wr.found and wr.position) then
             return nil
         end
-        base_pos = wr.value.position
+        base_pos = wr.position
     end
     if z_override ~= nil then
         base_pos = services.coords.tripoint_abs_ms(base_pos.x or 0, base_pos.y or 0, z_override)

@@ -387,8 +387,9 @@ static bool calc_monster_tile_movecost( const monster &mon, const map &here,
     return true;
 }
 
-int ccb::domains::creatures::calc_movecost( const monster &mon,  const map &here, const tripoint_bub_ms &from,
-                            const tripoint_bub_ms &to, const bool force )
+int ccb::domains::creatures::calc_movecost( const monster &mon,  const map &here,
+        const tripoint_bub_ms &from,
+        const tripoint_bub_ms &to, const bool force )
 {
     std::map<tripoint_bub_ms, int> tilecosts = { { from, 0 }, { to, 0 } };
     for( auto &[where, cost] : tilecosts ) {
@@ -456,7 +457,8 @@ bool ccb::domains::creatures::bash_at( monster &mon,  const tripoint_bub_ms &p )
     }
 
     //Hallucinations can't bash stuff.
-    if( mon.is_hallucination() || ( ccb::domains::creatures::can_climb_vehicle_window( mon, here, p ) && mon.can_move_to( p ) ) ) {
+    if( mon.is_hallucination() || ( ccb::domains::creatures::can_climb_vehicle_window( mon, here, p ) &&
+                                    mon.can_move_to( p ) ) ) {
         return false;
     }
 
@@ -528,7 +530,8 @@ static void add_map( std::map<damage_type_id, int> &to, const std::map<damage_ty
     }
 }
 
-std::map<damage_type_id, int> ccb::domains::creatures::group_bash_skill( monster &mon,  const tripoint_bub_ms &target )
+std::map<damage_type_id, int> ccb::domains::creatures::group_bash_skill( monster &mon,
+        const tripoint_bub_ms &target )
 {
     if( !mon.has_flag( mon_flag_GROUP_BASH ) ) {
         return ccb::domains::creatures::bash_skill( mon );
@@ -537,7 +540,8 @@ std::map<damage_type_id, int> ccb::domains::creatures::group_bash_skill( monster
 
     // pileup = more bash skill, but only help bashing mob directly in front of target
     const int max_helper_depth = 5;
-    const std::vector<tripoint_bub_ms> bzone = get_bashing_zone( target, mon.pos_bub(), max_helper_depth );
+    const std::vector<tripoint_bub_ms> bzone = get_bashing_zone( target, mon.pos_bub(),
+            max_helper_depth );
 
     const ccb::sim::WorldRuntime *const rt = mon.world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );

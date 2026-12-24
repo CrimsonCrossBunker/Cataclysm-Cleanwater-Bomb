@@ -150,8 +150,8 @@ void boltcutting_activity_actor::do_turn( player_activity &act, Character &who )
 
     map &here = target_map( who );
 
-    if( ccb::domains::items::ammo_sufficient( *(tool),  &who ) ) {
-        ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
+    if( ccb::domains::items::ammo_sufficient( *( tool ),  &who ) ) {
+        ccb::domains::items::consume_tool_uses( *( tool ),  1, here, tool.pos_bub( here ), &who );
     } else {
         tool_out_of_charges( who, tool->tname() );
     }
@@ -314,7 +314,7 @@ int lockpick_activity_actor::lockpicking_moves(
         debugmsg( "Lost lockpick item for lockpicking activity." );
         qual = 1;
     } else {
-        qual = ccb::domains::items::get_quality( *(lockpick),  qual_LOCKPICK );
+        qual = ccb::domains::items::get_quality( *( lockpick ),  qual_LOCKPICK );
     }
     if( qual < 1 ) {
         debugmsg( "Item %s with 'PICK_LOCK' use action requires LOCKPICK quality of at least 1.",
@@ -423,7 +423,7 @@ bool resolve_lockpick_target( map &here, Character &who, const tripoint_bub_ms &
 {
     if( veh ) {
         std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
-                &here, target, "LOCKABLE_DOOR", part_status_flag::available );
+                    &here, target, "LOCKABLE_DOOR", part_status_flag::available );
         if( !parts_at_target.empty() ) {
             info.locked_part = ccb::domains::vehicles::interaction::next_part_to_unlock( veh->vehicle(),
                                veh->vehicle().index_of_part( parts_at_target.front() ) );
@@ -620,17 +620,21 @@ std::optional<tripoint_bub_ms> lockpick_activity_actor::select_location( Charact
             return false;
         }
         return here.has_flag( ter_furn_flag::TFLAG_PICKABLE, p ) ||
-               ( vpart && ccb::domains::vehicles::interaction::next_part_to_unlock( vpart->vehicle(),  vpart->part_index() ) >= 0 );
+               ( vpart &&
+                 ccb::domains::vehicles::interaction::next_part_to_unlock( vpart->vehicle(),
+                         vpart->part_index() ) >= 0 );
     };
 
     const std::optional<ccb::protocol::world_coord> target_wc =
         ccb::sim::prompts::choose_adjacent_highlight_pred(
             here, _( "Use your lockpick where?" ), _( "There is nothing to lockpick nearby." ),
-            [&is_pickable]( const ccb::protocol::world_coord c ) { return is_pickable( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-            false );
+    [&is_pickable]( const ccb::protocol::world_coord c ) {
+        return is_pickable( tripoint_bub_ms( c.x, c.y, c.z ) );
+    },
+    false );
     std::optional<tripoint_bub_ms> target = target_wc
-        ? std::optional<tripoint_bub_ms>( tripoint_bub_ms( target_wc->x, target_wc->y, target_wc->z ) )
-        : std::nullopt;
+                                            ? std::optional<tripoint_bub_ms>( tripoint_bub_ms( target_wc->x, target_wc->y, target_wc->z ) )
+                                            : std::nullopt;
     if( !target ) {
         return std::nullopt;
     }

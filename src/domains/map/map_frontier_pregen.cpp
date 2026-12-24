@@ -29,7 +29,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = std::strtod( raw, &end );
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -124,7 +125,7 @@ std::vector<FrontierCandidate> collect_candidates(
     }
 
     std::sort( candidates.begin(), candidates.end(),
-               []( const FrontierCandidate & a, const FrontierCandidate & b ) {
+    []( const FrontierCandidate & a, const FrontierCandidate & b ) {
         if( a.forward_score != b.forward_score ) {
             return a.forward_score > b.forward_score;
         }

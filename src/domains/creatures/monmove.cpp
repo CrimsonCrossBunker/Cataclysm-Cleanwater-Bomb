@@ -193,7 +193,8 @@ static bool can_monster_enter_vehicle_tile( const monster &mon, map &here,
     return true;
 }
 
-bool ccb::domains::creatures::can_climb_vehicle_window( const monster &mon,  const map &here, const tripoint_bub_ms &p )
+bool ccb::domains::creatures::can_climb_vehicle_window( const monster &mon,  const map &here,
+        const tripoint_bub_ms &p )
 {
     if( !mon.get_pathfinding_settings().allow_climb_vehicle_windows || !here.passable_ter_furn( p ) ) {
         return false;
@@ -236,7 +237,8 @@ bool monster::will_move_to( map *here, const tripoint_bub_ms &p ) const
         return false;
     }
 
-    if( ( !tile.passable_skip_fields() && !ccb::domains::creatures::can_climb_vehicle_window( *this,  *here, p ) ) ||
+    if( ( !tile.passable_skip_fields() &&
+          !ccb::domains::creatures::can_climb_vehicle_window( *this,  *here, p ) ) ||
         tile.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
         ( has_impassable_fields && !immune_to_impassable_fields() ) ) {
         if( digging() ) {
@@ -478,7 +480,8 @@ float monster::rate_target_impl( Creature &c, float best, bool smart, bool alrea
  * Returns true if the given square presents a possibility of drowning for the monster: it's deep water, it's liquid,
  * the monster can drown, and there is no boardable vehicle part present.
  */
-bool ccb::domains::creatures::is_aquatic_danger( const monster &mon,  const tripoint_bub_ms &at_pos )
+bool ccb::domains::creatures::is_aquatic_danger( const monster &mon,
+        const tripoint_bub_ms &at_pos )
 {
     map &here = target_map( mon );
     return here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, at_pos ) &&
@@ -486,11 +489,13 @@ bool ccb::domains::creatures::is_aquatic_danger( const monster &mon,  const trip
            mon.can_drown() && !here.veh_at( at_pos ).part_with_feature( "BOARDABLE", false );
 }
 
-bool ccb::domains::creatures::die_if_drowning( monster &mon,  const tripoint_bub_ms &at_pos, const int chance )
+bool ccb::domains::creatures::die_if_drowning( monster &mon,  const tripoint_bub_ms &at_pos,
+        const int chance )
 {
     map &here = target_map( mon );
 
-    if( ccb::domains::creatures::is_aquatic_danger( mon, at_pos ) && ccb::sim::random::chance( here.world(),  chance ) ) {
+    if( ccb::domains::creatures::is_aquatic_danger( mon, at_pos ) &&
+        ccb::sim::random::chance( here.world(),  chance ) ) {
         add_msg_if_player_sees( here.world(), at_pos, _( "The %s drowns!" ), mon.name() );
         mon.die( &here, nullptr );
         return true;
@@ -585,17 +590,20 @@ int monster::turns_to_reach( const point_bub_ms &p )
             // the doors intact.
             return 999;
         } else if( i == 0 ) {
-            turns += static_cast<double>( ccb::domains::creatures::calc_movecost( *this,  here, pos_bub(), next ) ) / get_speed();
+            turns += static_cast<double>( ccb::domains::creatures::calc_movecost( *this,  here, pos_bub(),
+                                          next ) ) / get_speed();
         } else {
-            turns += static_cast<double>( ccb::domains::creatures::calc_movecost( *this,  here, path[i - 1], next ) ) / get_speed();
+            turns += static_cast<double>( ccb::domains::creatures::calc_movecost( *this,  here, path[i - 1],
+                                          next ) ) / get_speed();
         }
     }
 
     return static_cast<int>( turns + .9 ); // Halve (to get turns) and round up
 }
 
-void ccb::domains::creatures::shove_vehicle( monster &mon,  const tripoint_bub_ms &remote_destination,
-                             const tripoint_bub_ms &nearby_destination )
+void ccb::domains::creatures::shove_vehicle( monster &mon,
+        const tripoint_bub_ms &remote_destination,
+        const tripoint_bub_ms &nearby_destination )
 {
     map &here = target_map( mon );
     if( !mon.has_flag( mon_flag_PUSH_VEH ) || mon.is_hallucination() ) {

@@ -317,7 +317,7 @@ bool mattack::pull_metal_weapon( monster *z )
                 if( foe->get_str() > min_str ) {
                     ///\EFFECT_MELEE increases resistance to pull_metal_weapon special attack
                     success = std::max( ( 100 * metal_fraction ) - ( 6 * ( foe->get_str() - 6 ) * foe->get_limb_score(
-                            limb_score_grip ) ) - ( 6 * wp_skill ),
+                                            limb_score_grip ) ) - ( 6 * wp_skill ),
                                         0.0f );
                 }
                 game_message_type m_type = ( foe->world() != nullptr &&

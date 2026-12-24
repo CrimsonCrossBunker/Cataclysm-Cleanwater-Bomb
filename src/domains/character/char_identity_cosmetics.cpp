@@ -131,7 +131,8 @@ void ccb::domains::character::randomize_height( Character &char_self )
     // Height distribution data is taken from CDC distributes statistics for the US population
     // https://github.com/CleverRaven/Cataclysm-DDA/pull/49270#issuecomment-861339732
     const int x = std::round( normal_roll( char_self.world(),  168.35, 15.50 ) );
-    char_self.identity().init_height = clamp( x, ccb::domains::character::min_height(), Character::max_height() );
+    char_self.identity().init_height = clamp( x, ccb::domains::character::min_height(),
+                                       Character::max_height() );
 }
 
 int ccb::domains::character::count_threshold_substitute_traits( const Character &char_self )
@@ -219,7 +220,7 @@ void ccb::domains::character::starting_inv_damage_worn( Character &char_self,  i
             int damage_count = ccb::sim::random::range( char_self.world(),  1, 3 );
             bool destroy = false;
             do {
-                destroy = ccb::domains::items::inc_damage( *(to_damage) );
+                destroy = ccb::domains::items::inc_damage( *( to_damage ) );
                 if( destroy ) {
                     //if the clothing was destroyed in a simulated "dangerous situation", all contained items are lost
                     char_self.i_rem( to_damage );
@@ -519,8 +520,8 @@ void ccb::domains::character::mod_base_height( Character &char_self,  int mod )
 std::string ccb::domains::character::height_string( const Character &char_self )
 {
     const bool metric = options_manager::get_option<std::string>( char_self.world() != nullptr ?
-        char_self.world()->options() : nullptr,
-        "DISTANCE_UNITS" ) == "metric";
+                        char_self.world()->options() : nullptr,
+                        "DISTANCE_UNITS" ) == "metric";
 
     if( metric ) {
         std::string metric_string = _( "%d cm" );
@@ -535,7 +536,8 @@ std::string ccb::domains::character::height_string( const Character &char_self )
 
 int Character::height() const
 {
-    const double base_height_deviation = ccb::domains::character::base_height( *this ) / static_cast < double >
+    const double base_height_deviation = ccb::domains::character::base_height(
+            *this ) / static_cast < double >
                                          ( ccb::domains::character::default_height() );
     const HeightLimits &limits = size_category_height_limits.at( get_size() );
     return clamp < int > ( std::round( base_height_deviation * limits.base_height ),
@@ -548,10 +550,12 @@ int ccb::domains::character::base_bmr( const Character &char_self )
     Values are for males, and average!
     */
     const int equation_constant = 5;
-    const int weight_factor = units::to_gram < int > ( ccb::domains::character::bodyweight( char_self ) / 100.0 );
+    const int weight_factor = units::to_gram < int > ( ccb::domains::character::bodyweight(
+                                  char_self ) / 100.0 );
     const int height_factor = 6.25 * char_self.height();
     const int age_factor = 5 * char_self.age();
-    return ccb::domains::character::metabolic_rate_base( char_self ) * ( weight_factor + height_factor - age_factor + equation_constant );
+    return ccb::domains::character::metabolic_rate_base( char_self ) * ( weight_factor + height_factor -
+            age_factor + equation_constant );
 }
 
 
@@ -564,7 +568,8 @@ int ccb::domains::character::intimidation( const Character &char_self )
         ret += 10;
     }
     for( const damage_type &dt : damage_type::get_all() ) {
-        if( dt.melee_only && ccb::domains::items::damage_melee( char_self.inventory_state().weapon,  dt.id ) >= 12 ) {
+        if( dt.melee_only &&
+            ccb::domains::items::damage_melee( char_self.inventory_state().weapon,  dt.id ) >= 12 ) {
             ret += 5;
             break;
         }
@@ -582,7 +587,8 @@ int ccb::domains::character::intimidation( const Character &char_self )
 
 
 
-bool ccb::domains::character::empathizes_with_species( const Character &char_self,  const species_id &species )
+bool ccb::domains::character::empathizes_with_species( const Character &char_self,
+        const species_id &species )
 {
     if( char_self.has_flag( json_flag_CANNIBAL ) || char_self.has_flag( json_flag_PSYCHOPATH ) ||
         char_self.has_flag( json_flag_SAPIOVORE ) ) {
@@ -615,7 +621,8 @@ bool ccb::domains::character::empathizes_with_species( const Character &char_sel
     return false;
 }
 
-bool ccb::domains::character::empathizes_with_monster( const Character &char_self,  const mtype_id &monster )
+bool ccb::domains::character::empathizes_with_monster( const Character &char_self,
+        const mtype_id &monster )
 {
     if( char_self.has_flag( json_flag_CANNIBAL ) || char_self.has_flag( json_flag_PSYCHOPATH ) ||
         char_self.has_flag( json_flag_SAPIOVORE ) ) {
@@ -627,7 +634,8 @@ bool ccb::domains::character::empathizes_with_monster( const Character &char_sel
         }
     }
     // used since this method is called on corpse ids, which are null for npc corpses.
-    if( monster == mtype_id::NULL_ID() && ccb::domains::character::empathizes_with_species( char_self,  species_HUMAN ) ) {
+    if( monster == mtype_id::NULL_ID() &&
+        ccb::domains::character::empathizes_with_species( char_self,  species_HUMAN ) ) {
         return true;
     }
     return false;
@@ -652,12 +660,13 @@ void ccb::domains::character::record_mental_metric_cannibalism( Character &char_
 int ccb::domains::character::insensitivity_score( const Character &char_self )
 {
     const int days_survived = std::max( to_days < int > ( calendar::now( char_self.world() ) -
-        calendar::start_of_cataclysm_for( char_self.world() ) ),
+                                        calendar::start_of_cataclysm_for( char_self.world() ) ),
                                         0 );
     return char_self.mind().mental_metric_guilt_kills * 5 +
            std::max( std::min( char_self.mind().mental_metric_human_dissections, 100 ) * 10,
                      char_self.has_proficiency( proficiency_prof_dissect_humans ) ? 125 : 0 ) +
-           std::min( ccb::domains::character::get_kill_statistics( char_self ).monster_kill_count(), 5000 ) / 10 +
+           std::min( ccb::domains::character::get_kill_statistics( char_self ).monster_kill_count(),
+                     5000 ) / 10 +
            days_survived * 2 +
            std::min( char_self.mind().mental_metric_cannibalism, 100 );
 }
@@ -669,9 +678,10 @@ void ccb::domains::character::maybe_gain_insensitivity( Character &char_self )
     }
 
     const int days_survived = std::max( to_days < int > ( calendar::now( char_self.world() ) -
-        calendar::start_of_cataclysm_for( char_self.world() ) ),
+                                        calendar::start_of_cataclysm_for( char_self.world() ) ),
                                         0 );
-    if( days_survived < 30 || ccb::domains::character::get_kill_statistics( char_self ).monster_kill_count() < 100 ||
+    if( days_survived < 30 ||
+        ccb::domains::character::get_kill_statistics( char_self ).monster_kill_count() < 100 ||
         char_self.mind().mental_metric_guilt_kills < 50 ||
         ( char_self.mind().mental_metric_human_dissections < 1 &&
           !char_self.has_proficiency( proficiency_prof_dissect_humans ) ) ) {

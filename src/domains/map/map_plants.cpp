@@ -50,9 +50,9 @@ void handle_missing_plant_seed( map &map_self, const tripoint_bub_ms &p,
                    << ", map square absolute: " << ms_pos
                    << ", class map map square relative: " << p
                    << ", overmap terrain: " << ot.id().str()
-                   << ", other items: " << enumerate_as_string( items, []( const item & it ) {
-                       return it.display_name();
-                   } );
+    << ", other items: " << enumerate_as_string( items, []( const item & it ) {
+        return it.display_name();
+    } );
     map_self.i_clear( p );
     if( initial_furn.plant ) {
         map_self.furn_set( p, initial_furn.plant->base );
@@ -123,12 +123,12 @@ time_duration simulate_irrigated_plant_growth(
         const float base_mult = current_furn.plant ? current_furn.plant->growth_multiplier : 1.0f;
         const float consumption_mult = iexamine::get_plant_water_consumption_multiplier( current_furn );
         const int daily_consumption = std::max( 1, static_cast<int>( base_daily_consumption *
-            consumption_mult * crop_water_consumption ) );
+                                                consumption_mult * crop_water_consumption ) );
 
         if( !sheltered &&
             map_self.world() != nullptr && map_self.world()->weather() != nullptr ) {
             const weather_type_id w = current_weather( *map_self.world()->weather(),
-                map_self.get_abs( p ), last_check + day * 1_days );
+                                      map_self.get_abs( p ), last_check + day * 1_days );
             const int rain_water = iexamine::rain_water_for_weather( w );
             if( rain_water > 0 ) {
                 current_water = std::min( max_water, current_water + rain_water );
@@ -242,7 +242,8 @@ void scan_submap_sheltered_crops( const map &map_self, const submap &sm,
                                   std::vector<tripoint_bub_ms> &out )
 {
     const tripoint_bub_ms base( sm_grid.x() * SEEX, sm_grid.y() * SEEY, sm_grid.z() );
-    if( regions != nullptr && !regions->owns( map_self, project_to<coords::sm>( map_self.get_abs( base ) ) ) ) {
+    if( regions != nullptr &&
+        !regions->owns( map_self, project_to<coords::sm>( map_self.get_abs( base ) ) ) ) {
         return;
     }
     for( int x = 0; x < SEEX; ++x ) {
@@ -292,7 +293,7 @@ void advance_plant_growth_stages(
         }
         item *current = iexamine::get_seed_at( map_self, p );
         return current && current->uid().get_value() == original_seed &&
-               current->typeId() == original_type ? current : nullptr;
+        current->typeId() == original_type ? current : nullptr;
     };
 
     for( int i = 0; i < stages_to_advance; i++ ) {
@@ -441,7 +442,7 @@ void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Ch
     const furn_t &initial_furn = map_self.furn( p ).obj();
     const islot_seed &seed_data = *seed->type->seed;
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages =
-        seed_data.get_growth_stages();
+                seed_data.get_growth_stages();
     const bool sheltered = indoor_light.has_value() ||
                            ccb::domains::maps::crop_is_sheltered( map_self, p );
     bool should_return = false;
@@ -450,16 +451,18 @@ void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Ch
     if( should_return ) {
         return;
     }
-    const options_manager *const opts = map_self.world() != nullptr ? map_self.world()->options() : nullptr;
+    const options_manager *const opts = map_self.world() != nullptr ? map_self.world()->options() :
+                                        nullptr;
     const float crop_growth_speed = options_manager::get_option<float>( opts, "CROP_GROWTH_SPEED" );
     const float crop_water_consumption = options_manager::get_option<float>( opts,
-        "CROP_WATER_CONSUMPTION" );
-    const bool crop_overgrown_enabled = options_manager::get_option<bool>( opts, "CROP_OVERGROWN_ENABLED" );
+                                         "CROP_WATER_CONSUMPTION" );
+    const bool crop_overgrown_enabled = options_manager::get_option<bool>( opts,
+                                        "CROP_OVERGROWN_ENABLED" );
 
     const time_duration effective_growth_time = compute_plant_effective_growth(
-            map_self, p, *seed, initial_furn, growth_stages,
-            crop_growth_speed, crop_water_consumption,
-            finish_crop_interval, light_exposure, sheltered );
+                map_self, p, *seed, initial_furn, growth_stages,
+                crop_growth_speed, crop_water_consumption,
+                finish_crop_interval, light_exposure, sheltered );
 
     flag_id current_stage = flag_id( io::enum_to_string<ter_furn_flag>
                                      ( ter_furn_flag::TFLAG_GROWTH_SEED ) );

@@ -224,7 +224,8 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
     }
 
     const float cost = stagger_adjustment *
-                       static_cast<float>( ccb::domains::creatures::calc_movecost( *this,  here, pos, destination, force ) );
+                       static_cast<float>( ccb::domains::creatures::calc_movecost( *this,  here, pos, destination,
+                                           force ) );
     if( cost <= 0.0f ) {
         return false;
     }
@@ -364,7 +365,8 @@ bool try_push_critter_onto_dest( monster &pusher, monster &critter, map &here,
 }
 } // namespace
 
-bool ccb::domains::creatures::push_to( monster &mon,  const tripoint_bub_ms &p, const int boost, const size_t depth )
+bool ccb::domains::creatures::push_to( monster &mon,  const tripoint_bub_ms &p, const int boost,
+                                       const size_t depth )
 {
     monster_motion_profile::scope timing( ccb::internal::monmove_split::active_profile( mon ),
                                           monster_motion_profile::stage::push );
@@ -385,7 +387,7 @@ bool ccb::domains::creatures::push_to( monster &mon,  const tripoint_bub_ms &p, 
     creature_tracker &creatures = *rt->creatures();
     // TODO: Generalize this to Creature
     monster *const critter = creatures.creature_at<monster>( p );
-    if( critter == nullptr || critter == (&mon) ||
+    if( critter == nullptr || critter == ( &mon ) ||
         p == mon.pos_bub() || critter->movement_impaired() ) {
         return false;
     }

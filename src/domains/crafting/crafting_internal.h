@@ -118,9 +118,9 @@ bool player_can_build( Character &you, const temp_crafting_inventory &inv,
                        const construction_group_str_id &group );
 bool player_can_see_to_build( Character &you, const construction_group_str_id &group );
 std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction *>>
-valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
-                                 const temp_crafting_inventory &total_inv,
-                                 Character &player_character );
+        valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
+                const temp_crafting_inventory &total_inv,
+                Character &player_character );
 void load_available_constructions(
     std::vector<construction_group_str_id> &available,
     std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,

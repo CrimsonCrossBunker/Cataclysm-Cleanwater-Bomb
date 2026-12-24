@@ -273,7 +273,8 @@ void apply_part_initial_damage( vehicle &veh, const vpart_reference &vp, vehicle
             } while( ccb::sim::random::chance( veh.world(),  3 ) );
         }
 
-    } else if( ( flags.destroy_seats && ( vp.has_feature( "SEAT" ) || vp.has_feature( "SEATBELT" ) ) ) ||
+    } else if( ( flags.destroy_seats && ( vp.has_feature( "SEAT" ) ||
+                                          vp.has_feature( "SEATBELT" ) ) ) ||
                ( flags.destroy_controls && ( vp.has_feature( "CONTROLS" ) || vp.has_feature( "SECURITY" ) ) ) ||
                ( flags.destroy_alarm && vp.has_feature( "SECURITY" ) ) ) {
         veh.set_hp( pt, 0, false );
@@ -415,7 +416,7 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
     if( options_manager::get_option<bool>( opts, "OVERRIDE_VEHICLE_INIT_STATE" ) ) {
         if( !force_status ) {
             init_veh_status = static_cast<veh_spawn_status>( options_manager::get_option<int>
-                ( opts, "VEHICLE_STATUS_AT_SPAWN" ) );
+                              ( opts, "VEHICLE_STATUS_AT_SPAWN" ) );
         }
         init_veh_fuel = options_manager::get_option<int>( opts, "VEHICLE_FUEL_AT_SPAWN" );
     }

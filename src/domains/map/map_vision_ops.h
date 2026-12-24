@@ -35,23 +35,32 @@ void memory_cache_ter_set_dirty( const map &map_self, const tripoint_bub_ms &p, 
 void memory_clear_vehicle_points( const map &map_self, const vehicle &veh );
 void invalidate_map_memory_cache( map &map_self );
 void update_map_memory( map &map_self, Character &you );
-bool has_potential_los( const map &map_self, const tripoint_bub_ms &from, const tripoint_bub_ms &to );
-apparent_light_info apparent_light_helper( const map &here, const level_cache &map_cache, const tripoint_bub_ms &p, bool include_wall_surfaces = false );
+bool has_potential_los( const map &map_self, const tripoint_bub_ms &from,
+                        const tripoint_bub_ms &to );
+apparent_light_info apparent_light_helper( const map &here, const level_cache &map_cache,
+        const tripoint_bub_ms &p, bool include_wall_surfaces = false );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
-apparent_light_info apparent_light_helper( const level_cache &map_cache, const tripoint_bub_ms &p, bool include_wall_surfaces = false );
-lit_level apparent_light_at( const map &map_self, const tripoint_bub_ms &p, const visibility_variables &cache );
-lit_level apparent_light_on_wall_at( const map &map_self, const tripoint_bub_ms &p, const visibility_variables &cache );
-visibility_type get_visibility( const map &map_self, lit_level ll, const visibility_variables &cache );
+apparent_light_info apparent_light_helper( const level_cache &map_cache, const tripoint_bub_ms &p,
+        bool include_wall_surfaces = false );
+lit_level apparent_light_at( const map &map_self, const tripoint_bub_ms &p,
+                             const visibility_variables &cache );
+lit_level apparent_light_on_wall_at( const map &map_self, const tripoint_bub_ms &p,
+                                     const visibility_variables &cache );
+visibility_type get_visibility( const map &map_self, lit_level ll,
+                                const visibility_variables &cache );
 const_maptile maptile_at_internal( const map &map_self, const tripoint_bub_ms &p );
 maptile maptile_at_internal( map &map_self, const tripoint_bub_ms &p );
 point sees_cache_key( const map &map_self, const tripoint_bub_ms &from, const tripoint_bub_ms &to );
-int obstacle_coverage( const map &map_self, const tripoint_bub_ms &loc1, const tripoint_bub_ms &loc2 );
+int obstacle_coverage( const map &map_self, const tripoint_bub_ms &loc1,
+                       const tripoint_bub_ms &loc2 );
 int ledge_coverage( const map &map_self, const Creature &viewer, const tripoint_bub_ms &target_p );
-int ledge_coverage( const map &map_self, const tripoint_bub_ms &viewer_p, const tripoint_bub_ms &target_p, const float &eye_level = 1.0f );
+int ledge_coverage( const map &map_self, const tripoint_bub_ms &viewer_p,
+                    const tripoint_bub_ms &target_p, const float &eye_level = 1.0f );
 int coverage( const map &map_self, const tripoint_bub_ms &p );
 void do_vehicle_caching( map &map_self, int z );
 void build_map_cache( map &map_self, int zlev, bool skip_lightmap = false );
-void build_obstacle_cache( map &map_self, const tripoint_bub_ms &start, const tripoint_bub_ms &end, cata::mdarray<fragment_cloud, point_bub_ms> &obstacle_cache );
+void build_obstacle_cache( map &map_self, const tripoint_bub_ms &start, const tripoint_bub_ms &end,
+                           cata::mdarray<fragment_cloud, point_bub_ms> &obstacle_cache );
 float light_transparency( const map &map_self, const tripoint_bub_ms &p );
 bool is_transparent( const map &map_self, const tripoint_bub_ms &p );
 bool is_transparent_wo_fields( const map &map_self, const tripoint_bub_ms &p );
@@ -62,15 +71,23 @@ void build_outside_cache( map &map_self, int zlev );
 std::bitset<OVERMAP_LAYERS> get_inter_level_visibility( const map &map_self, int origin_zlevel );
 bool build_floor_cache( map &map_self, int zlev );
 void build_floor_caches( map &map_self );
-void seen_cache_process_ledges( const map &map_self, array_of_grids_of<float> &seen_caches, const array_of_grids_of<const bool> &floor_caches, const std::optional<tripoint_bub_ms> &override_p );
+void seen_cache_process_ledges( const map &map_self, array_of_grids_of<float> &seen_caches,
+                                const array_of_grids_of<const bool> &floor_caches,
+                                const std::optional<tripoint_bub_ms> &override_p );
 void generate_lightmap( map &map_self, int zlev );
-void build_seen_cache( map &map_self, const tripoint_bub_ms &origin, int target_z, int extension_range = MAX_VIEW_DISTANCE, bool cumulative = false, bool camera = false, int penalty = 0 );
+void build_seen_cache( map &map_self, const tripoint_bub_ms &origin, int target_z,
+                       int extension_range = MAX_VIEW_DISTANCE, bool cumulative = false, bool camera = false,
+                       int penalty = 0 );
 void apply_character_light( map &map_self, Character &p );
 void apply_light_source( map &map_self, const tripoint_bub_ms &p, float luminance );
-void add_light_source( map &map_self, const tripoint_bub_ms &p, float luminance, const light_color_rgb &color = {} );
-void apply_directional_light( map &map_self, const tripoint_bub_ms &p, int direction, float luminance, const light_color_rgb &color = {} );
-void apply_light_arc( map &map_self, const tripoint_bub_ms &p, const units::angle &angle, float luminance, const units::angle &wideangle = 30_degrees, const light_color_rgb &color = {} );
-void apply_light_ray( map &map_self, cata::mdarray<bool, point_bub_ms, MAPSIZE_X, MAPSIZE_Y> &lit, const tripoint_bub_ms &s, const tripoint_bub_ms &e, float luminance );
+void add_light_source( map &map_self, const tripoint_bub_ms &p, float luminance,
+                       const light_color_rgb &color = {} );
+void apply_directional_light( map &map_self, const tripoint_bub_ms &p, int direction,
+                              float luminance, const light_color_rgb &color = {} );
+void apply_light_arc( map &map_self, const tripoint_bub_ms &p, const units::angle &angle,
+                      float luminance, const units::angle &wideangle = 30_degrees, const light_color_rgb &color = {} );
+void apply_light_ray( map &map_self, cata::mdarray<bool, point_bub_ms, MAPSIZE_X, MAPSIZE_Y> &lit,
+                      const tripoint_bub_ms &s, const tripoint_bub_ms &e, float luminance );
 void add_light_from_items( map &map_self, const tripoint_bub_ms &p, const item_stack &items,
                            bool *emitted = nullptr );
 void add_item_light_recursive( map &map_self, const tripoint_bub_ms &p, const item &it,

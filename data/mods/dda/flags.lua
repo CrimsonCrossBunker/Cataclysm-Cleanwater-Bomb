@@ -26,3 +26,6 @@ end
 register_flags(require("flags.equipment_and_apparel"))
 register_flags(require("flags.items_and_combat"))
 register_flags(require("flags.world_and_ui"))
+
+-- CTLG #26, fairyarmadillo (worm-girl), CC-BY-SA-3.0.
+content.add(content.JsonFlag { id = "NO_GRAB" })

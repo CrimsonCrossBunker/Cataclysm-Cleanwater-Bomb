@@ -184,7 +184,8 @@ nc_color map_entity_stack<T>::get_selected_color( const time_point &now )
 template<>
 void map_entity_stack<item>::make_color_cache( const time_point & )
 {
-    entities[selected_index].cached_color = ccb::domains::items::color_in_inventory( *(get_selected_entity()) );
+    entities[selected_index].cached_color = ccb::domains::items::color_in_inventory( *
+                                            ( get_selected_entity() ) );
 }
 
 template<>
@@ -236,7 +237,7 @@ std::string map_entity_stack<item>::get_category() const
 {
     const item *it = get_selected_entity();
     if( it ) {
-        return ccb::domains::items::get_category_of_contents( *(it) ).name_header();
+        return ccb::domains::items::get_category_of_contents( *( it ) ).name_header();
     }
 
     return std::string();
@@ -303,8 +304,10 @@ bool map_entity_stack<item>::compare( const map_entity_stack<item> &rhs,
         return compare_dist;
     }
 
-    const item_category &lhs_cat = ccb::domains::items::get_category_of_contents( *(get_selected_entity()) );
-    const item_category &rhs_cat = ccb::domains::items::get_category_of_contents( *(rhs.get_selected_entity()) );
+    const item_category &lhs_cat = ccb::domains::items::get_category_of_contents( *
+                                   ( get_selected_entity() ) );
+    const item_category &rhs_cat = ccb::domains::items::get_category_of_contents( *
+                                   ( rhs.get_selected_entity() ) );
 
     if( lhs_cat == rhs_cat ) {
         return compare_dist;

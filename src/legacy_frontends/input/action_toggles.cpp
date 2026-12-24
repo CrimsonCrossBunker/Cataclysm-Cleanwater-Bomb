@@ -341,7 +341,7 @@ void handle_system_toggle_action( game &g_inst, action_id act, avatar &player_ch
         case ACTION_ZOOM_OUT:
 #if defined(TILES)
             if( ccb::sim::session::marshal_to_ui_if_on_sim( [act]() {
-                return cata_tiles::handle_render3d_zoom_action( act == ACTION_ZOOM_IN );
+            return cata_tiles::handle_render3d_zoom_action( act == ACTION_ZOOM_IN );
             } ) ) {
                 g_inst.invalidate_main_ui_adaptor();
                 break;

@@ -209,7 +209,8 @@ bool monster::melee_attack( Creature &target, float accuracy )
     // Note: currently this method must consume move even if attack hasn't actually happen
     // otherwise infinite loop will happen
     mod_moves( -type->attack_cost );
-    if( ccb::domains::creatures::is_weather_frozen( *this ) || ccb::domains::creatures::is_weather_dormant( *this ) || this == &target ||
+    if( ccb::domains::creatures::is_weather_frozen( *this ) ||
+        ccb::domains::creatures::is_weather_dormant( *this ) || this == &target ||
         !is_adjacent( &target, true ) ) {
         return false;
     }
@@ -329,7 +330,8 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
             return;
         }
     }
-    if( !ccb::domains::creatures::is_weather_frozen( *this ) && ( du.type == damage_bullet || du.type->edged ) ) {
+    if( !ccb::domains::creatures::is_weather_frozen( *this ) && ( du.type == damage_bullet ||
+            du.type->edged ) ) {
         time_duration bleed_dur = 1_minutes * ccb::sim::random::range( world(),  0, adjusted_damage );
         if( du.type == damage_cut ) {
             if( const Creature *src_creature = source.resolve_creature( world() ) ) {
@@ -429,7 +431,8 @@ void monster::heal_bp( bodypart_id, int dam )
 
 int monster::get_armor_type( const damage_type_id &dt, bodypart_id /*bp*/ ) const
 {
-    return ccb::domains::creatures::get_worn_armor_val( *this,  dt ) + type->armor.type_resist( dt ) + get_armor_res_bonus( dt );
+    return ccb::domains::creatures::get_worn_armor_val( *this,
+            dt ) + type->armor.type_resist( dt ) + get_armor_res_bonus( dt );
 }
 
 float monster::get_hit_base() const
@@ -489,7 +492,8 @@ float monster::stability_roll() const
 
 float monster::get_dodge() const
 {
-    if( ccb::domains::creatures::is_weather_frozen( *this ) || ccb::domains::creatures::is_weather_dormant( *this ) || has_effect( effect_downed ) ||
+    if( ccb::domains::creatures::is_weather_frozen( *this ) ||
+        ccb::domains::creatures::is_weather_dormant( *this ) || has_effect( effect_downed ) ||
         has_flag( json_flag_CANNOT_MOVE ) ) {
         return 0.0f;
     }

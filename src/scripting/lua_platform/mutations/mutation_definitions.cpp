@@ -321,8 +321,8 @@ mutation_category_id resolve_mutation_category(
 
 std::vector<trait_and_var> mutation_state( const Character &character )
 {
-    std::vector<trait_and_var> result = ccb::domains::character::get_mutations_variants( character, 
-                                            true, false );
+    std::vector<trait_and_var> result = ccb::domains::character::get_mutations_variants( character,
+                                        true, false );
     std::sort(
         result.begin(), result.end(),
     []( const trait_and_var & lhs, const trait_and_var & rhs ) {

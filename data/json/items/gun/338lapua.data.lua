@@ -62,9 +62,10 @@ ccb.content.define_item {
     price = "1 kUSD 109 USD",
     survival_price = "8 USD",
     materials = { "steel", "wood" },
-    flags = { "RELOAD_ONE", "RELOAD_EJECT", "EASY_CLEAN", "NO_TURRET" },
+    flags = { "RELOAD_ONE", "RELOAD_EJECT", "EASY_CLEAN", "NO_TURRET", "BOLT_ACTION" },
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["338lapua"] = 1 } } },
     gun = {
+        chamber_capacity = 0,
         barrel_length = "660 mm",
         ammunition = { "338lapua" },
         dispersion = 50,

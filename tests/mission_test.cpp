@@ -120,7 +120,8 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                     CHECK( ccb::domains::character::get_completed_missions( u ).empty() == true );
                     ccb::domains::character::get_active_mission( u )->process();
                     CHECK( ccb::domains::character::get_completed_missions( u ).empty() == false );
-                    CHECK( ccb::domains::character::get_completed_missions( u ).front()->mission_id() == mission_TEST_MISSION_GOAL_CONDITION1 );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).front()->mission_id() ==
+                           mission_TEST_MISSION_GOAL_CONDITION1 );
                     CHECK( u.has_morale( morale_feeling_good ) == 10 );
                 }
             }
@@ -198,7 +199,8 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                     CHECK( ccb::domains::character::get_active_mission( u )->is_complete( guy_id ) );
                     ccb::domains::character::get_active_mission( u )->wrap_up();
                     CHECK( ccb::domains::character::get_completed_missions( u ).empty() == false );
-                    CHECK( ccb::domains::character::get_completed_missions( u ).front()->mission_id() == mission_TEST_MISSION_GOAL_CONDITION1 );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).front()->mission_id() ==
+                           mission_TEST_MISSION_GOAL_CONDITION1 );
                     CHECK( u.has_morale( morale_feeling_good ) == 10 );
                 }
             }
@@ -238,7 +240,8 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
                     CHECK( ccb::domains::character::get_active_mission( u )->is_complete( guy_id ) );
                     ccb::domains::character::get_active_mission( u )->wrap_up();
                     CHECK( ccb::domains::character::get_completed_missions( u ).empty() == false );
-                    CHECK( ccb::domains::character::get_completed_missions( u ).front()->mission_id() == mission_TEST_MISSION_GOAL_CONDITION2 );
+                    CHECK( ccb::domains::character::get_completed_missions( u ).front()->mission_id() ==
+                           mission_TEST_MISSION_GOAL_CONDITION2 );
                     CHECK( u.has_morale( morale_feeling_good ) == 10 );
                 }
             }

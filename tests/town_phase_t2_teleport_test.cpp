@@ -48,7 +48,8 @@ void setup_clean_test_world()
 
 } // namespace
 
-TEST_CASE( "town_phase_t2_teleport_decouples_from_ui_sync_and_publishes_progress", "[town][t2][teleport]" )
+TEST_CASE( "town_phase_t2_teleport_decouples_from_ui_sync_and_publishes_progress",
+           "[town][t2][teleport]" )
 {
     const restore_on_out_of_scope restore_turn( calendar::turn );
     const override_option no_autosave( "AUTOSAVE", "false" );
@@ -87,7 +88,7 @@ TEST_CASE( "town_phase_t2_teleport_decouples_from_ui_sync_and_publishes_progress
         CHECK( pending->dest == tp_dest );
         g->place_player_overmap( pending->dest, pending->force, pending->auto_safe );
     },
-    [&]( bool &rendered ) {
+    [&]( bool & rendered ) {
         const auto prog = ccb::sim::session::read_loading_progress();
         if( prog.active ) {
             observed_active_progress.store( true, std::memory_order_release );
@@ -110,7 +111,7 @@ TEST_CASE( "town_phase_t2_teleport_decouples_from_ui_sync_and_publishes_progress
 
     // Clearing a queued teleport (e.g. on quit or death) discards it cleanly.
     ccb::legacy_frontends::queue_pending_overmap_teleport(
-    ccb::legacy_frontends::PendingOvermapTeleport{ tripoint_abs_omt( 350, 350, 0 ), true, true } );
+        ccb::legacy_frontends::PendingOvermapTeleport{ tripoint_abs_omt( 350, 350, 0 ), true, true } );
     ccb::legacy_frontends::clear_pending_overmap_teleport();
     CHECK_FALSE( ccb::legacy_frontends::consume_pending_overmap_teleport().has_value() );
 }

@@ -171,22 +171,30 @@ void WorldRuntime::set_random( RandomSource *const rng ) noexcept
     rng_ = rng != nullptr ? rng : &default_rng_;
 }
 
-void WorldRuntime::set_interactive_choice_handler( InteractiveChoiceHandler handler ) noexcept
+void WorldRuntime::set_interactive_choice_handler( InteractiveChoiceHandler handler,
+        const bool rich_ui ) noexcept
 {
     interactive_choice_handler_ = std::move( handler );
+    rich_interactive_ui_ = static_cast<bool>( interactive_choice_handler_ ) && rich_ui;
 }
 
 WorldRuntime::InteractiveChoiceHandler WorldRuntime::swap_interactive_choice_handler(
-    InteractiveChoiceHandler handler ) noexcept
+    InteractiveChoiceHandler handler, const bool rich_ui ) noexcept
 {
     InteractiveChoiceHandler prev = std::move( interactive_choice_handler_ );
     interactive_choice_handler_ = std::move( handler );
+    rich_interactive_ui_ = static_cast<bool>( interactive_choice_handler_ ) && rich_ui;
     return prev;
 }
 
 bool WorldRuntime::has_interactive_choice_handler() const noexcept
 {
     return static_cast<bool>( interactive_choice_handler_ );
+}
+
+bool WorldRuntime::has_rich_interactive_ui() const noexcept
+{
+    return static_cast<bool>( interactive_choice_handler_ ) && rich_interactive_ui_;
 }
 
 bool WorldRuntime::can_invoke_interactive_choice() const noexcept

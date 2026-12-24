@@ -95,7 +95,8 @@ void update_stomach_hunger_value( Character &char_self, const units::volume &sto
             }
         }
     } else {
-        if( char_self.metabolism().stomach.contains() >= stomach_capacity && char_self.get_hunger() > -61 ) {
+        if( char_self.metabolism().stomach.contains() >= stomach_capacity &&
+            char_self.get_hunger() > -61 ) {
             char_self.set_hunger( -61 );
         } else if( char_self.metabolism().stomach.contains() >= stomach_capacity * 3 / 4 &&
                    char_self.get_hunger() > -21 ) {
@@ -103,7 +104,8 @@ void update_stomach_hunger_value( Character &char_self, const units::volume &sto
         } else if( char_self.metabolism().stomach.contains() >= stomach_capacity / 2 &&
                    char_self.get_hunger() > -1 ) {
             char_self.set_hunger( -1 );
-        } else if( char_self.metabolism().stomach.contains() > 0_ml && char_self.get_kcal_percent() > 0.95 ) {
+        } else if( char_self.metabolism().stomach.contains() > 0_ml &&
+                   char_self.get_kcal_percent() > 0.95 ) {
             char_self.set_hunger( 0 );
         }
     }
@@ -308,9 +310,40 @@ void append_body_window_treatments( const Character &char_self, const bodypart_i
     }
 }
 
+struct healable_bp {
+    mutable bool allowed;
+    bodypart_id bp;
+    std::string name; // Translated name as it appears in the menu.
+    int bonus;
+};
+
+bodypart_id query_body_window( const Character &char_self, const std::string &menu_header,
+                               const std::vector<healable_bp> &parts,
+                               std::vector<ccb::protocol::ChoiceOption> choice_opts, const bool is_valid_choice )
+{
+    std::string prompt = menu_header;
+    if( !is_valid_choice ) {
+        choice_opts.clear();
+        prompt = _( "No limb would benefit from it." );
+        choice_opts.push_back( { "cancel", _( "Cancel" ), true } );
+    }
+
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                char_self.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "character_body::body_window", prompt, std::move( choice_opts ), true ) );
+    if( !is_valid_choice || ans == nullptr || ans->cancelled || !ans->selected_index ||
+        *ans->selected_index < 0 || static_cast<size_t>( *ans->selected_index ) >= parts.size() ||
+        !parts[*ans->selected_index].allowed ) {
+        return bodypart_str_id::NULL_ID();
+    }
+    return parts[*ans->selected_index].bp;
+}
+
 } // namespace
 
-void ccb::domains::character::update_stomach( Character &char_self,  const time_point &from, const time_point &to )
+void ccb::domains::character::update_stomach( Character &char_self,  const time_point &from,
+        const time_point &to )
 {
     const needs_rates rates = ccb::domains::character::calc_needs_rates( char_self );
     // No food/thirst/sleepiness clock at all
@@ -324,8 +357,10 @@ void ccb::domains::character::update_stomach( Character &char_self,  const time_
     const units::volume stomach_capacity = char_self.metabolism().stomach.capacity( char_self );
 
     if( five_mins > 0 ) {
-        food_summary digested_to_guts = char_self.metabolism().stomach.digest( char_self, rates, five_mins, half_hours );
-        food_summary digested_to_body = char_self.metabolism().guts.digest( char_self, rates, five_mins, half_hours );
+        food_summary digested_to_guts = char_self.metabolism().stomach.digest( char_self, rates, five_mins,
+                                        half_hours );
+        food_summary digested_to_body = char_self.metabolism().guts.digest( char_self, rates, five_mins,
+                                        half_hours );
         char_self.mod_thirst( -units::to_milliliter<int>( digested_to_guts.water ) / 5 );
         for( const auto &vitamin : digested_to_guts.nutr.vitamins() ) {
             std::map<vitamin_id, int> drug_vitamins;
@@ -333,7 +368,8 @@ void ccb::domains::character::update_stomach( Character &char_self,  const time_
             if( vitamin_type == vitamin_type::DRUG ) {
                 drug_vitamins[vitamin.first] = vitamin.second;
             }
-            ccb::domains::character::vitamins_mod( char_self,  ccb::domains::character::effect_vitamin_mod( char_self,  drug_vitamins ) );
+            ccb::domains::character::vitamins_mod( char_self,
+                                                   ccb::domains::character::effect_vitamin_mod( char_self,  drug_vitamins ) );
         }
 
         const time_point now = calendar::now( char_self.world() );
@@ -365,18 +401,12 @@ void ccb::domains::character::update_stomach( Character &char_self,  const time_
     update_stomach_hunger_effect( char_self );
 }
 
-bodypart_id ccb::domains::character::body_window( const Character &char_self,  const std::string &menu_header,
-                                    bool show_all, bool precise,
-                                    int normal_bonus, int /* head_bonus */, int /* torso_bonus */,
-                                    int bleed, float bite, float infect, float bandage_power, float disinfectant_power )
+bodypart_id ccb::domains::character::body_window( const Character &char_self,
+        const std::string &menu_header,
+        bool show_all, bool precise,
+        int normal_bonus, int /* head_bonus */, int /* torso_bonus */,
+        int bleed, float bite, float infect, float bandage_power, float disinfectant_power )
 {
-    struct healable_bp {
-        mutable bool allowed;
-        bodypart_id bp;
-        std::string name; // Translated name as it appears in the menu.
-        int bonus;
-    };
-
     std::vector<healable_bp> parts;
     for( const bodypart_id &part : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
         parts.push_back( { false, part, part->name.translated(), normal_bonus } );
@@ -401,7 +431,8 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,  c
         const int maximal_hp = char_self.get_part_hp_max( bp );
         const int current_hp = char_self.get_part_hp_cur( bp );
         const float cur_hp_pcnt = current_hp / static_cast<float>( maximal_hp );
-        const nc_color state_col = display::limb_color( char_self, bp, bleed > 0, bite > 0.0f, infect > 0.0f );
+        const nc_color state_col = display::limb_color( char_self, bp, bleed > 0, bite > 0.0f,
+                                   infect > 0.0f );
         const bool has_curable_effect = state_col != c_light_gray;
         const nc_color all_state_col = display::limb_color( char_self, bp, true, true, true );
         const bool limb_is_broken = char_self.is_limb_broken( bp );
@@ -443,24 +474,9 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,  c
         } else {
             is_valid_choice = true;
         }
-        choice_opts.push_back( { bp.id().str(), msg, e.allowed } );
+        choice_opts.push_back( { bp.id().str(), msg, e.allowed, desc } );
     }
 
-    std::string prompt = menu_header;
-    if( !is_valid_choice ) {
-        choice_opts.clear();
-        prompt = _( "No limb would benefit from it." );
-        choice_opts.push_back( { "cancel", _( "Cancel" ), true } );
-    }
-
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                char_self.world(),
-                ccb::protocol::ChoiceSpec::select_one(
-                    "character_body::body_window", prompt, std::move( choice_opts ), true ) );
-    if( !is_valid_choice || ans == nullptr || ans->cancelled || !ans->selected_index ||
-        *ans->selected_index < 0 || static_cast<size_t>( *ans->selected_index ) >= parts.size() ||
-        !parts[*ans->selected_index].allowed ) {
-        return bodypart_str_id::NULL_ID();
-    }
-    return parts[*ans->selected_index].bp;
+    return query_body_window( char_self, menu_header, parts, std::move( choice_opts ),
+                              is_valid_choice );
 }

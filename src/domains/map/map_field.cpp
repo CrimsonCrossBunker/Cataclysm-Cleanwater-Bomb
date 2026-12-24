@@ -78,8 +78,9 @@ static const efftype_id effect_corroding( "corroding" );
 
 using namespace map_field_processing;
 
-void ccb::domains::maps::create_burnproducts( map &map_self,  const tripoint_bub_ms &p, const item &fuel,
-                               const units::mass &burned_mass )
+void ccb::domains::maps::create_burnproducts( map &map_self,  const tripoint_bub_ms &p,
+        const item &fuel,
+        const units::mass &burned_mass )
 {
     const std::map<material_id, int> &all_mats = fuel.made_of();
     if( all_mats.empty() ) {
@@ -109,7 +110,8 @@ void ccb::domains::maps::create_burnproducts( map &map_self,  const tripoint_bub
 }
 
 // Use a helper for a bit less boilerplate
-int ccb::domains::maps::burn_body_part( map &/*map_self*/, Character &you, field_entry &cur, const bodypart_id &bp, const int scale )
+int ccb::domains::maps::burn_body_part( map &/*map_self*/, Character &you, field_entry &cur,
+                                        const bodypart_id &bp, const int scale )
 {
     int total_damage = 0;
     const int intensity = cur.get_field_intensity();
@@ -140,7 +142,8 @@ void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents,
     ccb::domains::maps::process_fields( map_self,  scents, &regions );
 }
 
-void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents, const map_simulation_regions *regions )
+void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents,
+        const map_simulation_regions *regions )
 {
     const int minz = map_self.supports_zlevels() ? map_self.min_z() : map_self.abs_sub.z();
     const int maxz = map_self.supports_zlevels() ? map_self.max_z() : map_self.abs_sub.z();
@@ -177,7 +180,8 @@ static int ter_furn_movecost( const ter_t &ter, const furn_t &furn )
 }
 
 // Wrapper to allow skipping bound checks except at the edges of the map
-std::pair<tripoint_bub_ms, maptile> ccb::domains::maps::maptile_has_bounds( map &map_self,  const tripoint_bub_ms &p,
+std::pair<tripoint_bub_ms, maptile> ccb::domains::maps::maptile_has_bounds( map &map_self,
+        const tripoint_bub_ms &p,
         const bool bounds_checked )
 {
     if( bounds_checked ) {
@@ -188,7 +192,8 @@ std::pair<tripoint_bub_ms, maptile> ccb::domains::maps::maptile_has_bounds( map 
     return { p, map_self.maptile_at( p ) };
 }
 
-std::array<std::pair<tripoint_bub_ms, maptile>, 8> ccb::domains::maps::get_neighbors( map &map_self,  const tripoint_bub_ms &p )
+std::array<std::pair<tripoint_bub_ms, maptile>, 8> ccb::domains::maps::get_neighbors( map &map_self,
+        const tripoint_bub_ms &p )
 {
     // Find out which edges are in the bubble
     // Where possible, do just one bounds check for all the neighbors
@@ -209,7 +214,8 @@ std::array<std::pair<tripoint_bub_ms, maptile>, 8> ccb::domains::maps::get_neigh
     };
 }
 
-bool ccb::domains::maps::gas_can_spread_to( map &/*map_self*/, field_entry &cur, const maptile &dst )
+bool ccb::domains::maps::gas_can_spread_to( map &/*map_self*/, field_entry &cur,
+        const maptile &dst )
 {
     const field_entry *tmpfld = dst.get_field().find_field( cur.get_field_type() );
     // Candidates are existing weaker fields or navigable/flagged tiles with no field.
@@ -222,7 +228,8 @@ bool ccb::domains::maps::gas_can_spread_to( map &/*map_self*/, field_entry &cur,
     return false;
 }
 
-void ccb::domains::maps::gas_spread_to( map &map_self,  field_entry &cur, maptile &dst, const tripoint_bub_ms &p )
+void ccb::domains::maps::gas_spread_to( map &map_self,  field_entry &cur, maptile &dst,
+                                        const tripoint_bub_ms &p )
 {
     const field_type_id current_type = cur.get_field_type();
     const time_duration current_age = cur.get_field_age();
@@ -248,8 +255,9 @@ void ccb::domains::maps::gas_spread_to( map &map_self,  field_entry &cur, maptil
     }
 }
 
-void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tripoint_bub_ms &p, int percent_spread,
-                      const time_duration &outdoor_age_speedup, scent_block &sblk, const oter_id &om_ter )
+void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tripoint_bub_ms &p,
+                                     int percent_spread,
+                                     const time_duration &outdoor_age_speedup, scent_block &sblk, const oter_id &om_ter )
 {
     const int current_intensity = cur.get_field_intensity();
     const field_type_id ft_id = cur.get_field_type();
@@ -295,7 +303,8 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
     if( p.z() > map_self.min_z() ) {
         const tripoint_bub_ms down = p + tripoint_rel_ms::below;
         maptile down_tile = ccb::domains::maps::maptile_at_internal( map_self,  down );
-        if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, down_tile ) && ccb::domains::maps::valid_move( map_self,  p, down, true, true ) ) {
+        if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, down_tile ) &&
+            ccb::domains::maps::valid_move( map_self,  p, down, true, true ) ) {
             ccb::domains::maps::gas_spread_to( map_self,  cur, down_tile, down );
             return;
         }
@@ -359,13 +368,15 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
             }
         }
         maptile up_tile = ccb::domains::maps::maptile_at_internal( map_self,  up );
-        if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, up_tile ) && ccb::domains::maps::valid_move( map_self,  p, up, true, true ) ) {
+        if( ccb::domains::maps::gas_can_spread_to( map_self,  cur, up_tile ) &&
+            ccb::domains::maps::valid_move( map_self,  p, up, true, true ) ) {
             ccb::domains::maps::gas_spread_to( map_self,  cur, up_tile, up );
         }
     }
 }
 
-void ccb::domains::maps::furniture_terrain_emit_fields( map &map_self,  const map_simulation_regions *regions )
+void ccb::domains::maps::furniture_terrain_emit_fields( map &map_self,
+        const map_simulation_regions *regions )
 {
     if( !calendar::once_every( map_self.world(), 10_seconds ) ) {
         return;
@@ -375,7 +386,8 @@ void ccb::domains::maps::furniture_terrain_emit_fields( map &map_self,  const ma
         const auto positions = indexed;
         for( const tripoint_bub_ms &p : positions ) {
             const tripoint_abs_sm submap_position = project_to<coords::sm>( map_self.get_abs( p ) );
-            if( !map_self.has_loaded_submap( p ) || ( regions && !regions->owns( map_self, submap_position ) ) ) {
+            if( !map_self.has_loaded_submap( p ) || ( regions &&
+                    !regions->owns( map_self, submap_position ) ) ) {
                 continue;
             }
             for( const emit_id &source : emissions( p ) ) {
@@ -383,10 +395,12 @@ void ccb::domains::maps::furniture_terrain_emit_fields( map &map_self,  const ma
             }
         }
     };
-    emit_at( ccb::domains::maps::get_furn_field_locations( map_self ), [&]( const tripoint_bub_ms & p ) -> const auto & {
+    emit_at( ccb::domains::maps::get_furn_field_locations( map_self ), [&](
+    const tripoint_bub_ms & p ) -> const auto & {
         return map_self.furn( p )->emissions;
     } );
-    emit_at( ccb::domains::maps::get_ter_field_locations( map_self ), [&]( const tripoint_bub_ms & p ) -> const auto & {
+    emit_at( ccb::domains::maps::get_ter_field_locations( map_self ), [&](
+    const tripoint_bub_ms & p ) -> const auto & {
         return map_self.ter( p )->emissions;
     } );
 }
@@ -448,7 +462,7 @@ void ccb::domains::maps::player_in_field( map &map_self,  Character &you )
         if( cur.get_intensity_level().extra_radiation_min > 0 ) {
             const field_intensity_level &int_level = cur.get_intensity_level();
             const float rads = ccb::sim::random::range( you.world(),  int_level.extra_radiation_min + 1,
-                                    int_level.extra_radiation_max * ( int_level.extra_radiation_max + 1 ) );
+                               int_level.extra_radiation_max * ( int_level.extra_radiation_max + 1 ) );
             const bool rad_proof = !ccb::domains::character::irradiate( you, rads );
             if( int_level.extra_radiation_min > 0 && !rad_proof ) {
                 you.add_msg_if_player( m_bad, int_level.radiation_hurt_message.translated() );
@@ -467,7 +481,8 @@ void ccb::domains::maps::player_in_field( map &map_self,  Character &you )
     }
 }
 
-void ccb::domains::maps::maybe_apply_field_effect( const map &map_self,  const std::vector<field_effect> &vfe, Creature &critter )
+void ccb::domains::maps::maybe_apply_field_effect( const map &map_self,
+        const std::vector<field_effect> &vfe, Creature &critter )
 {
 
     bool in_vehicle = false;
@@ -545,7 +560,8 @@ void ccb::domains::maps::creature_in_field( map &map_self,  Creature &critter )
         const field_type_id cur_field_id = cur_field_entry.get_field_type();
 
         if( !critter.is_immune_field( cur_field_id ) ) {
-            ccb::domains::maps::maybe_apply_field_effect( map_self,  cur_field_entry.get_intensity_level().field_effects, critter );
+            ccb::domains::maps::maybe_apply_field_effect( map_self,
+                    cur_field_entry.get_intensity_level().field_effects, critter );
         }
 
         if( cur_field_id->decrease_intensity_on_contact &&
@@ -574,14 +590,16 @@ void ccb::domains::maps::monster_in_field( map &map_self,  monster &z )
             return;
         }
         if( ctx.dam > 0 ) {
-            z.apply_damage( cur.get_causer( map_self.world() ), z.get_random_body_part_of_type( bp_type::torso ),
+            z.apply_damage( cur.get_causer( map_self.world() ),
+                            z.get_random_body_part_of_type( bp_type::torso ),
                             ctx.dam, true );
             z.check_dead_state( &map_self );
         }
     }
 }
 
-std::tuple<maptile, maptile, maptile> ccb::domains::maps::get_wind_blockers( map &map_self,  const int &winddirection,
+std::tuple<maptile, maptile, maptile> ccb::domains::maps::get_wind_blockers( map &map_self,
+        const int &winddirection,
         const tripoint_bub_ms &pos )
 {
     static const std::array<std::pair<int, std::tuple< point_rel_ms, point_rel_ms, point_rel_ms >>, 9>
@@ -637,12 +655,14 @@ void map::emit_field( const tripoint_bub_ms &pos, const emit_id &src, float mul 
         const int qty = chance > 100.0f ?
                         roll_remainder( world(),  profile.quantity * chance / 100.0f ) :
                         profile.quantity;
-        ccb::domains::maps::propagate_field( *this,  pos, field_type_id( profile.field ), qty, profile.intensity );
+        ccb::domains::maps::propagate_field( *this,  pos, field_type_id( profile.field ), qty,
+                                             profile.intensity );
     }
 }
 
-void ccb::domains::maps::propagate_field( map &map_self,  const tripoint_bub_ms &center, const field_type_id &type, int amount,
-                           int max_intensity )
+void ccb::domains::maps::propagate_field( map &map_self,  const tripoint_bub_ms &center,
+        const field_type_id &type, int amount,
+        int max_intensity )
 {
     using gas_blast = std::pair<float, tripoint_bub_ms>;
     std::priority_queue<gas_blast, std::vector<gas_blast>, pair_greater_cmp_first> open;
@@ -696,7 +716,8 @@ void ccb::domains::maps::propagate_field( map &map_self,  const tripoint_bub_ms 
                     continue;
                 }
 
-                if( map_self.impassable( pt ) && ( not_gas || !map_self.has_flag( ter_furn_flag::TFLAG_PERMEABLE, pt ) ) ) {
+                if( map_self.impassable( pt ) && ( not_gas ||
+                                                   !map_self.has_flag( ter_furn_flag::TFLAG_PERMEABLE, pt ) ) ) {
                     closed.insert( pt );
                     continue;
                 }
@@ -707,7 +728,8 @@ void ccb::domains::maps::propagate_field( map &map_self,  const tripoint_bub_ms 
     }
 }
 
-const field_type_str_id &ccb::domains::maps::get_applicable_electricity_field( const map &map_self,  const tripoint_bub_ms &p )
+const field_type_str_id &ccb::domains::maps::get_applicable_electricity_field( const map &map_self,
+        const tripoint_bub_ms &p )
 {
     return ccb::domains::maps::is_transparent( map_self,  p ) ? fd_electricity : fd_electricity_unlit;
 }

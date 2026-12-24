@@ -134,14 +134,16 @@ units::energy ccb::domains::character::available_ups( const Character &char_self
 {
     units::energy available_charges = 0_kJ;
 
-    if( char_self.is_mounted() && char_self.body_state().mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+    if( char_self.is_mounted() &&
+        char_self.body_state().mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) ) {
         auto *mons = char_self.body_state().mounted_creature.get();
         available_charges += units::from_kilojoule( static_cast < std::int64_t >
-            ( mons->battery_item->ammo_remaining( ) ) );
+                             ( mons->battery_item->ammo_remaining( ) ) );
     }
 
     bool has_bio_powered_ups = false;
-    ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&has_bio_powered_ups]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( char_self,
+    flag_IS_UPS, [&has_bio_powered_ups]( const item_location & it ) {
         if( it->has_flag( flag_USES_BIONIC_POWER ) && !has_bio_powered_ups ) {
             has_bio_powered_ups = true;
         }
@@ -150,24 +152,27 @@ units::energy ccb::domains::character::available_ups( const Character &char_self
         available_charges += char_self.get_power_level();
     }
 
-    ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&available_charges]( const item_location & it ) {
-        if( ccb::domains::items::uses_energy( *(it) ) ) {
-            available_charges += ccb::domains::items::energy_remaining( *(it),  nullptr );
+    ccb::domains::character::cache_visit_items_with( char_self,
+    flag_IS_UPS, [&available_charges]( const item_location & it ) {
+        if( ccb::domains::items::uses_energy( *( it ) ) ) {
+            available_charges += ccb::domains::items::energy_remaining( *( it ),  nullptr );
             return;
         }
         available_charges += units::from_kilojoule( static_cast < std::int64_t >
-            ( it->ammo_remaining( ) ) );
+                             ( it->ammo_remaining( ) ) );
     } );
 
     return available_charges;
 }
 
-units::energy ccb::domains::character::consume_ups( Character &char_self,  units::energy qty, const int radius )
+units::energy ccb::domains::character::consume_ups( Character &char_self,  units::energy qty,
+        const int radius )
 {
     const units::energy wanted_qty = qty;
 
     // UPS from mounted mech
-    if( qty != 0_kJ && char_self.is_mounted() && char_self.body_state().mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) &&
+    if( qty != 0_kJ && char_self.is_mounted() &&
+        char_self.body_state().mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) &&
         char_self.body_state().mounted_creature.get()->battery_item ) {
         auto *mons = char_self.body_state().mounted_creature.get();
         qty -= ccb::domains::creatures::use_mech_power( *mons,  qty );
@@ -175,12 +180,14 @@ units::energy ccb::domains::character::consume_ups( Character &char_self,  units
 
     // UPS from bionic
     bool has_bio_powered_ups = false;
-    ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&has_bio_powered_ups]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( char_self,
+    flag_IS_UPS, [&has_bio_powered_ups]( const item_location & it ) {
         if( it->has_flag( flag_USES_BIONIC_POWER ) && !has_bio_powered_ups ) {
             has_bio_powered_ups = true;
         }
     } );
-    if( qty != 0_kJ && ccb::domains::character::has_power( char_self ) && ( ccb::domains::character::has_active_bionic( char_self,  bio_ups ) || has_bio_powered_ups ) ) {
+    if( qty != 0_kJ && ccb::domains::character::has_power( char_self ) &&
+        ( ccb::domains::character::has_active_bionic( char_self,  bio_ups ) || has_bio_powered_ups ) ) {
         units::energy bio = std::min( char_self.get_power_level(), qty );
         ccb::domains::character::mod_power_level( char_self,  -bio );
         qty -= std::min( qty, bio );
@@ -188,20 +195,23 @@ units::energy ccb::domains::character::consume_ups( Character &char_self,  units
 
     // UPS from inventory
     if( qty != 0_kJ ) {
-        map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+        map *const here = ( char_self.world() != nullptr &&
+                            char_self.world()->active_map_context() != nullptr )
                           ? &char_self.world()->current_map()
                           : nullptr;
-        ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&char_self, &qty, here]( item_location & it ) {
+        ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&char_self, &qty,
+                    here]( item_location & it ) {
             if( it->is_tool() && it->type->tool->fuel_efficiency >= 0 ) {
-                qty -= ccb::domains::items::energy_consume( *(it),  qty, here, tripoint_bub_ms::zero, nullptr,
-                                           it->type->tool->fuel_efficiency );
-            } else if( !ccb::domains::items::uses_energy( *(it) ) ) {
+                qty -= ccb::domains::items::energy_consume( *( it ),  qty, here, tripoint_bub_ms::zero, nullptr,
+                        it->type->tool->fuel_efficiency );
+            } else if( !ccb::domains::items::uses_energy( *( it ) ) ) {
                 const int charges = divide_round_up( units::to_millijoule( qty ),
                                                      units::to_millijoule( 1_kJ ) );
                 const tripoint_bub_ms pos = here != nullptr ? char_self.pos_bub( *here ) : char_self.pos_bub();
-                qty -= std::min( qty, ccb::domains::items::ammo_consume( *(it),  charges, here, pos, nullptr ) * 1_kJ );
+                qty -= std::min( qty, ccb::domains::items::ammo_consume( *( it ),  charges, here, pos,
+                                 nullptr ) * 1_kJ );
             } else {
-                qty -= ccb::domains::items::energy_consume( *(it),  qty, here, tripoint_bub_ms::zero, nullptr );
+                qty -= ccb::domains::items::energy_consume( *( it ),  qty, here, tripoint_bub_ms::zero, nullptr );
             }
         } );
     }
@@ -232,7 +242,8 @@ std::list < item > Character::use_charges( const itype_id &what, int qty, const 
     } else if( what == itype_UPS ) {
         // Fairly sure that nothing comes here. But handle it anyways.
         debugmsg( _( "This UPS use needs updating.  Create issue on github." ) );
-        ccb::domains::character::consume_ups( *this,  units::from_kilojoule( static_cast < std::int64_t >( qty ) ), radius );
+        ccb::domains::character::consume_ups( *this,
+                                              units::from_kilojoule( static_cast < std::int64_t >( qty ) ), radius );
         return res;
     }
 
@@ -272,7 +283,8 @@ std::list < item > Character::use_charges( const itype_id &what, int qty, const 
     }
 
     if( has_tool_with_UPS ) {
-        ccb::domains::character::consume_ups( *this,  units::from_kilojoule( static_cast < std::int64_t >( qty ) ), radius );
+        ccb::domains::character::consume_ups( *this,
+                                              units::from_kilojoule( static_cast < std::int64_t >( qty ) ), radius );
     }
     ccb::domains::character::invalidate_inventory_validity_cache( *this );
 
@@ -295,12 +307,14 @@ void ccb::domains::character::remove_moncam( Character &char_self,  const mtype_
     char_self.body_state().moncams.erase( moncam_id );
 }
 
-void ccb::domains::character::add_moncam( Character &char_self,  const std::pair < mtype_id, int > &moncam )
+void ccb::domains::character::add_moncam( Character &char_self,
+        const std::pair < mtype_id, int > &moncam )
 {
     char_self.body_state().moncams.insert( moncam );
 }
 
-void ccb::domains::character::set_moncams( Character &char_self,  std::map < mtype_id, int > nmoncams )
+void ccb::domains::character::set_moncams( Character &char_self,
+        std::map < mtype_id, int > nmoncams )
 {
     char_self.body_state().moncams = std::move( nmoncams );
 }
@@ -318,7 +332,8 @@ Character::moncam_cache_t ccb::domains::character::get_active_moncams( const Cha
         return ret;
     }
     for( monster const &mon : char_self.world()->creatures()->all_monsters() ) {
-        for( const std::pair < const mtype_id, int > &moncam : ccb::domains::character::get_moncams( char_self ) ) {
+        for( const std::pair < const mtype_id, int > &moncam : ccb::domains::character::get_moncams(
+                 char_self ) ) {
             if( mon.type->id == moncam.first && mon.friendly != 0 &&
                 rl_dist( char_self.world()->primary_character()->pos_abs(), mon.pos_abs() ) < moncam.second ) {
                 ret.insert( { &mon, mon.pos_abs() } );
@@ -345,7 +360,8 @@ void ccb::domains::character::use_fire( Character &char_self,  const int quantit
         return;
     }
 
-    const item firestarter = ccb::domains::character::find_firestarter_with_charges( char_self,  quantity );
+    const item firestarter = ccb::domains::character::find_firestarter_with_charges( char_self,
+                             quantity );
     if( firestarter.is_null() ) {
         return;
     }
@@ -353,13 +369,14 @@ void ccb::domains::character::use_fire( Character &char_self,  const int quantit
         ccb::domains::character::mod_power_level( char_self,  -quantity * 5_kJ );
         return;
     }
-    if( ccb::domains::items::ammo_sufficient( firestarter,  (&char_self), quantity ) ) {
+    if( ccb::domains::items::ammo_sufficient( firestarter, ( &char_self ), quantity ) ) {
         char_self.use_charges( firestarter.typeId(), quantity );
         return;
     }
 }
 
-ret_val < crush_tool_type > ccb::domains::character::can_crush_frozen_liquid( const Character &char_self,  item_location const &loc )
+ret_val < crush_tool_type > ccb::domains::character::can_crush_frozen_liquid(
+    const Character &char_self,  item_location const &loc )
 {
     crush_tool_type tool_type = CRUSH_NO_TOOL;
     bool success = false;
@@ -375,14 +392,14 @@ ret_val < crush_tool_type > ccb::domains::character::can_crush_frozen_liquid( co
             int num_hammer_tools = 0;
             int num_screw_tools = 0;
             int num_both_tools = 0;
-            for( item_location &tool : const_cast < Character * >( (&char_self) )->all_items_loc() ) {
+            for( item_location &tool : const_cast < Character * >( ( &char_self ) )->all_items_loc() ) {
                 bool can_hammer = false;
                 bool can_screw = false;
-                if( ccb::domains::items::has_quality_nonrecursive( *(tool),  qual_HAMMER ) ) {
+                if( ccb::domains::items::has_quality_nonrecursive( *( tool ),  qual_HAMMER ) ) {
                     can_hammer = true;
                     num_hammer_tools++;
                 }
-                if( ccb::domains::items::has_quality_nonrecursive( *(tool),  qual_SCREW ) ) {
+                if( ccb::domains::items::has_quality_nonrecursive( *( tool ),  qual_SCREW ) ) {
                     can_screw = true;
                     num_screw_tools++;
                 }
@@ -436,7 +453,8 @@ void ccb::domains::character::place_corpse( Character &char_self,  map *here )
     here->add_item_or_charges( char_self.pos_bub( *here ), body );
 }
 
-void ccb::domains::character::place_corpse( Character &char_self,  const tripoint_abs_omt &om_target )
+void ccb::domains::character::place_corpse( Character &char_self,
+        const tripoint_abs_omt &om_target )
 {
     ccb::sim::WorldRuntime *rt = char_self.world();
     tinymap bay( rt );
@@ -496,7 +514,8 @@ void ccb::domains::character::echo_pulse( Character &char_self )
                        true, "none", "none" );
     }
     for( tripoint_bub_ms origin : points_in_radius( char_self.pos_bub(), pulse_range ) ) {
-        if( here.move_cost( origin ) == 0 && here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
+        if( here.move_cost( origin ) == 0 &&
+            here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
             sounds::sound( here.world(), origin, 5, sounds::sound_t::sensory, _( "clack." ), true,
                            "none", "none" );
             // This only counts obstacles which can be moved through, so the echo is pretty quiet.
@@ -566,7 +585,8 @@ void ccb::domains::character::echo_pulse( Character &char_self )
                         debugmsg( "ERROR: Invalid echo string." );
                         break;
                 }
-            } else if( !char_self.has_bionic( bio_targeting ) && char_self.has_effect( effect_subaquatic_sonar ) ) {
+            } else if( !char_self.has_bionic( bio_targeting ) &&
+                       char_self.has_effect( effect_subaquatic_sonar ) ) {
                 switch( echo_volume ) {
                     case 1:
                         echo_string = _( "tick." );
@@ -631,7 +651,8 @@ bodypart_id ccb::domains::character::most_staunchable_bp( Character &char_self, 
     // Calculate max staunchable bleed level
     // Top out at 10 intensity for base, unencumbered survivors
     max_staunch = 10;
-    max_staunch *= ccb::domains::character::get_modifier( char_self,  character_modifier_bleed_staunch_mod );
+    max_staunch *= ccb::domains::character::get_modifier( char_self,
+                   character_modifier_bleed_staunch_mod );
     add_msg_debug( debugmode::DF_CHARACTER, "Staunch limit after limb score modifier %d", max_staunch );
 
     // +5 bonus if you know your first aid

@@ -191,8 +191,8 @@ std::optional<game_handle_error> insert_item_into_container_pocket_holder(
     destination.container->on_contents_changed();
     inserted.value = result.value();
     inserted.rollback = [pocket = destination.pocket,
-                         container = destination.container,
-    value = result.value()]() mutable {
+                                container = destination.container,
+           value = result.value()]() mutable {
         const std::optional<item> removed = pocket->remove_item( *value );
         if( removed )
         {
@@ -240,8 +240,8 @@ std::optional<game_handle_error> insert_item_into_vehicle_cargo_holder(
     }
     inserted.value = & **added;
     inserted.rollback = [vehicle = destination.vehicle,
-                         part = destination.part,
-    value = inserted.value]() mutable {
+                                 part = destination.part,
+            value = inserted.value]() mutable {
         return vehicle->remove_item( *part, value );
     };
     return std::nullopt;
@@ -378,21 +378,21 @@ sol::table transfer_item(
         read_item_holder_descriptor( destination_holder_table, api_name );
     sol::state_view state( lua );
     const native_handle_result<item> resolved = item_handle.resolve_item(
-            runtime_generation, world_generation );
+                runtime_generation, world_generation );
     if( !resolved ) {
         return make_game_error_result( state, *resolved.error );
     }
 
     resolved_item_holder source;
     if( const std::optional<game_handle_error> error = resolve_item_holder(
-            source_descriptor, runtime_generation, world_generation,
-            resolved.value, source ) ) {
+                source_descriptor, runtime_generation, world_generation,
+                resolved.value, source ) ) {
         return make_game_error_result( state, *error );
     }
     resolved_item_holder destination;
     if( const std::optional<game_handle_error> error = resolve_item_holder(
-            destination_descriptor, runtime_generation, world_generation,
-            nullptr, destination ) ) {
+                destination_descriptor, runtime_generation, world_generation,
+                nullptr, destination ) ) {
         return make_game_error_result( state, *error );
     }
     if( same_item_holder( source, destination ) ) {
@@ -420,7 +420,7 @@ sol::table transfer_item(
         } );
     }
     if( quantity < available && resolved.value->is_container() &&
-        !ccb::domains::items::container_type_pockets_empty( *(resolved.value) ) ) {
+        !ccb::domains::items::container_type_pockets_empty( *( resolved.value ) ) ) {
         return make_game_error_result( state, {
             "unsupported_transfer",
             "Partial transfer of a container stack with contents is unsupported"
@@ -433,12 +433,12 @@ sol::table transfer_item(
     }
     inserted_item inserted;
     if( const std::optional<game_handle_error> error = insert_item_into_holder(
-            destination, runtime_generation.world_runtime(), source_copy,
-            resolved.value, inserted ) ) {
+                destination, runtime_generation.world_runtime(), source_copy,
+                resolved.value, inserted ) ) {
         return make_game_error_result( state, *error );
     }
     const native_handle_result<item> still_source = item_handle.resolve_item(
-            runtime_generation, world_generation );
+                runtime_generation, world_generation );
     if( !still_source || still_source.value != resolved.value ) {
         const bool rolled_back = inserted.rollback && inserted.rollback();
         if( !rolled_back ) {

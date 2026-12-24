@@ -300,8 +300,8 @@ sol::table grant_state(
         character->add_proficiency(
             id, options.ignore_requirements, options.recursive );
         if( character->has_proficiency( id ) ) {
-            ccb::domains::character::set_proficiency_practiced_time( *character, 
-                id, to_turns<int>( definition.time_to_learn() ) );
+            ccb::domains::character::set_proficiency_practiced_time( *character,
+                    id, to_turns<int>( definition.time_to_learn() ) );
         }
     }
     const bool known_after = character->has_proficiency( id );
@@ -436,8 +436,8 @@ sol::table set_progress_state(
 
     sol::table before =
         snapshot_state( state, *character, definition );
-    ccb::domains::character::set_proficiency_practiced_time( *character, 
-        id, to_turns<int>( progress ) );
+    ccb::domains::character::set_proficiency_practiced_time( *character,
+            id, to_turns<int>( progress ) );
     sol::table value = state.create_table();
     value["before"] = std::move( before );
     value["after"] =

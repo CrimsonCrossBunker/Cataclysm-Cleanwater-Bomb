@@ -108,10 +108,10 @@ bool avatar_action::confirm_non_hostile_melee_attack( Character &you, const mons
         return true;
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            you.world(),
-            ccb::protocol::ChoiceSpec::confirm(
-                "melee::non_hostile",
-                string_format( _( "Really attack %s?" ), critter.name() ) ) );
+                you.world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "melee::non_hostile",
+                    string_format( _( "Really attack %s?" ), critter.name() ) ) );
     return ans != nullptr && ans->confirmed && !ans->cancelled;
 }
 
@@ -127,7 +127,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = std::strtod( raw, &end );
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -342,7 +343,7 @@ static std::string multi_projectile_count_description( const int hit_count )
     };
     return std::find_if(
                impact_count_descriptions.begin(), impact_count_descriptions.end(),
-               [hit_count]( const std::pair<int, std::string> &desc ) {
+    [hit_count]( const std::pair<int, std::string> &desc ) {
         return desc.first >= hit_count;
     } )->second;
 }
@@ -399,11 +400,11 @@ void avatar_action::autoattack( Character &you, map &m )
     }
     const item_location weapon = you.get_wielded_item();
     int reach = weapon ? ccb::domains::items::reach_range( *( weapon ),  you ).first : std::max( 1,
-        static_cast<int>( you.calculate_by_enchantment( 1, enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
+                static_cast<int>( you.calculate_by_enchantment( 1, enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
     std::vector<Creature *> critters = ccb::domains::character::get_targetable_creatures( you,  reach,
-        true );
+                                       true );
     critters.erase( std::remove_if( critters.begin(), critters.end(), [&you,
-            reach]( const Creature * c ) {
+    reach]( const Creature * c ) {
         if( reach == 1 && !you.is_adjacent( c, true ) ) {
             return true;
         }
@@ -423,7 +424,7 @@ void avatar_action::autoattack( Character &you, map &m )
     }
 
     Creature &best = **std::max_element( critters.begin(), critters.end(),
-                                         []( const Creature * l, const Creature * r ) {
+    []( const Creature * l, const Creature * r ) {
         return l->threat_difficulty_rating() > r->threat_difficulty_rating();
     } );
 
@@ -497,9 +498,9 @@ void avatar_action::mounted_charge( Character &you, bool body_charge )
     }
 
     you.assign_activity( mounted_charge_activity_actor( here.get_abs( destination ),
-            you.body_state().mounted_creature->uid().get_value(),
-            body_charge ? 0 : weapon->uid().get_value(), you.pos_abs(),
-            body_charge ? itype_id() : weapon->typeId(), body_charge ) );
+                         you.body_state().mounted_creature->uid().get_value(),
+                         body_charge ? 0 : weapon->uid().get_value(), you.pos_abs(),
+                         body_charge ? itype_id() : weapon->typeId(), body_charge ) );
 }
 
 // TODO: Move data/functions related to targeting out of game class

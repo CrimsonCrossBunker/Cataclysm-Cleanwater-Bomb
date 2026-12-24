@@ -492,7 +492,7 @@ std::vector<const item *> item_contents::softwares() const
     for( const item_pocket &pocket : contents ) {
         if( pocket.is_type( pocket_type::E_FILE_STORAGE ) ) {
             for( const item *it : pocket.all_items_top() ) {
-                if( ccb::domains::items::is_software( *(it) ) ) {
+                if( ccb::domains::items::is_software( *( it ) ) ) {
                     softwares.insert( softwares.end(), it );
                 }
             }

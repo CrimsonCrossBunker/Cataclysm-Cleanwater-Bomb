@@ -148,7 +148,8 @@ void ccb::domains::maps::rotate( map &map_self,  int turns )
         for( std::pair<const std::string, tripoint_abs_ms> &queued_point : temp_points ) {
             const point_abs_omt queued_point_omt( project_to<coords::omt>( queued_point.second.xy() ) );
 
-            if( queued_point_omt != abs_omt.xy() || ( queued_point.second.z() != abs_sub.z() && !map_self.supports_zlevels() ) ) {
+            if( queued_point_omt != abs_omt.xy() || ( queued_point.second.z() != abs_sub.z() &&
+                    !map_self.supports_zlevels() ) ) {
                 continue;
             }
             const point_abs_sm queued_point_sm( project_to<coords::sm>( queued_point.second.xy() ) );
@@ -255,14 +256,15 @@ bool connects_to( const oter_id &there, int dir )
     }
 }
 
-void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &cp, artifact_natural_property prop,
-                          bool create_rubble )
+void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &cp,
+        artifact_natural_property prop,
+        bool create_rubble )
 {
     const int z = cp.z();
     point_bub_ms c( cp.xy() );
     if( create_rubble ) {
-        rough_circle( (&map_self), ccb::internal::mapgen_split::ter_t_dirt, c, 11 );
-        rough_circle_furn( (&map_self), ccb::internal::mapgen_split::furn_f_rubble, c, 5 );
+        rough_circle( ( &map_self ), ccb::internal::mapgen_split::ter_t_dirt, c, 11 );
+        rough_circle_furn( ( &map_self ), ccb::internal::mapgen_split::furn_f_rubble, c, 5 );
         map_self.furn_set( c, furn_str_id::NULL_ID() );
     }
     switch( prop ) {
@@ -286,7 +288,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble &&
                         ccb::sim::random::chance( map_self.world(),  2 ) ) {
-                        mtrap_set( (&map_self), tripoint_bub_ms( i, j, z ), tr_glow );
+                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_glow );
                     }
                 }
             }
@@ -298,7 +300,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble &&
                         ccb::sim::random::chance( map_self.world(),  2 ) ) {
-                        mtrap_set( (&map_self), tripoint_bub_ms( i, j, z ), tr_hum );
+                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_hum );
                     }
                 }
             }
@@ -310,7 +312,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble &&
                         ccb::sim::random::chance( map_self.world(),  3 ) ) {
-                        mtrap_set( (&map_self), tripoint_bub_ms( i, j, z ), tr_shadow );
+                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_shadow );
                     }
                 }
             }
@@ -321,7 +323,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
                 for( int j = c.y() - 1; j <= c.y() + 1; j++ ) {
                     if( i == c.x() && j == c.y() ) {
                         map_self.place_spawns( GROUP_BREATHER_HUB, 1, point_bub_ms( i, j ), point_bub_ms( i, j ), z, 1,
-                                      true );
+                                               true );
                     } else {
                         map_self.place_spawns( GROUP_BREATHER, 1, point_bub_ms( i, j ), point_bub_ms( i, j ), z, 1, true );
                     }
@@ -333,7 +335,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
             for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
-                        mtrap_set( (&map_self), tripoint_bub_ms( i, j, z ), tr_drain );
+                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_drain );
                     }
                 }
             }
@@ -364,7 +366,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
                         map_self.add_field( tripoint_bub_ms{ i, j, map_self.abs_sub.z() }, fd_fire_vent,
-                                   1 + ( rl_dist( c, point_bub_ms( i, j ) ) % 3 ) );
+                                            1 + ( rl_dist( c, point_bub_ms( i, j ) ) % 3 ) );
                     }
                 }
             }
@@ -374,7 +376,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
             for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
-                        mtrap_set( (&map_self), tripoint_bub_ms( i, j, z ), tr_snake );
+                        mtrap_set( ( &map_self ), tripoint_bub_ms( i, j, z ), tr_snake );
                     }
                 }
             }
@@ -407,7 +409,7 @@ void ccb::domains::maps::create_anomaly( map &map_self, const point_bub_ms &cp,
 
 void line( map *m, const ter_id &type, const point_bub_ms &p1, const point_bub_ms &p2, int z )
 {
-    ccb::domains::maps::draw_line_ter( *(m),  type, p1, p2, z );
+    ccb::domains::maps::draw_line_ter( *( m ),  type, p1, p2, z );
 }
 void line( tinymap *m, const ter_id &type, const point_omt_ms &p1, const point_omt_ms &p2 )
 {
@@ -416,7 +418,7 @@ void line( tinymap *m, const ter_id &type, const point_omt_ms &p1, const point_o
 void line_furn( map *m, const furn_id &type, const point_bub_ms &p1, const point_bub_ms &p2,
                 int z )
 {
-    ccb::domains::maps::draw_line_furn( *(m),  type, p1, p2, z );
+    ccb::domains::maps::draw_line_furn( *( m ),  type, p1, p2, z );
 }
 void line_furn( tinymap *m, const furn_id &type, const point_omt_ms &p1,
                 const point_omt_ms &p2 )
@@ -425,20 +427,20 @@ void line_furn( tinymap *m, const furn_id &type, const point_omt_ms &p1,
 }
 void fill_background( map *m, const ter_id &type )
 {
-    ccb::domains::maps::draw_fill_background( *(m),  type );
+    ccb::domains::maps::draw_fill_background( *( m ),  type );
 }
 void fill_background( map *m, ter_id( *f )() )
 {
-    ccb::domains::maps::draw_fill_background( *(m),  f );
+    ccb::domains::maps::draw_fill_background( *( m ),  f );
 }
 void square( map *m, const ter_id &type, const point_bub_ms &p1, const point_bub_ms &p2 )
 {
-    ccb::domains::maps::draw_square_ter( *(m),  type, p1, p2, m->get_abs_sub().z() );
+    ccb::domains::maps::draw_square_ter( *( m ),  type, p1, p2, m->get_abs_sub().z() );
 }
 void square_furn( map *m, const furn_id &type, const point_bub_ms &p1,
                   const point_bub_ms &p2 )
 {
-    ccb::domains::maps::draw_square_furn( *(m),  type, p1, p2, m->get_abs_sub().z() );
+    ccb::domains::maps::draw_square_furn( *( m ),  type, p1, p2, m->get_abs_sub().z() );
 }
 void square_furn( tinymap *m, const furn_id &type, const point_omt_ms &p1,
                   const point_omt_ms &p2 )
@@ -447,34 +449,34 @@ void square_furn( tinymap *m, const furn_id &type, const point_omt_ms &p1,
 }
 void square( map *m, ter_id( *f )(), const point_bub_ms &p1, const point_bub_ms &p2 )
 {
-    ccb::domains::maps::draw_square_ter( *(m),  f, p1, p2 );
+    ccb::domains::maps::draw_square_ter( *( m ),  f, p1, p2 );
 }
 void square( map *m, const weighted_int_list<ter_id> &f, const point_bub_ms &p1,
              const point_bub_ms &p2 )
 {
-    ccb::domains::maps::draw_square_ter( *(m),  f, p1, p2 );
+    ccb::domains::maps::draw_square_ter( *( m ),  f, p1, p2 );
 }
 void rough_circle( map *m, const ter_id &type, const point_bub_ms &p, int rad )
 {
-    ccb::domains::maps::draw_rough_circle_ter( *(m),  type, p, rad );
+    ccb::domains::maps::draw_rough_circle_ter( *( m ),  type, p, rad );
 }
 void rough_circle_furn( map *m, const furn_id &type, const point_bub_ms &p, int rad )
 {
-    ccb::domains::maps::draw_rough_circle_furn( *(m),  type, p, rad );
+    ccb::domains::maps::draw_rough_circle_furn( *( m ),  type, p, rad );
 }
 void circle( map *m, const ter_id &type, double x, double y, double rad )
 {
-    ccb::domains::maps::draw_circle_ter( *(m),  type, rl_vec2d( x, y ), rad );
+    ccb::domains::maps::draw_circle_ter( *( m ),  type, rl_vec2d( x, y ), rad );
 }
 void circle( map *m, const ter_id &type, const point_bub_ms &p, int rad )
 {
-    ccb::domains::maps::draw_circle_ter( *(m),  type, p, rad );
+    ccb::domains::maps::draw_circle_ter( *( m ),  type, p, rad );
 }
 void circle_furn( map *m, const furn_id &type, const point_bub_ms &p, int rad )
 {
-    ccb::domains::maps::draw_circle_furn( *(m),  type, p, rad );
+    ccb::domains::maps::draw_circle_furn( *( m ),  type, p, rad );
 }
 void add_corpse( map *m, const point_bub_ms &p )
 {
-    ccb::domains::maps::add_corpse( *(m),  { p, m->get_abs_sub().z() } );
+    ccb::domains::maps::add_corpse( *( m ),  { p, m->get_abs_sub().z() } );
 }

@@ -208,8 +208,8 @@ void draw_benchmark( int max_difference )
     }
 
     DebugLog( D_INFO, DC_ALL ) << "Draw benchmark:\n" <<
-                                  "\n| USE_TILES |  RENDERER | FRAMEBUFFER_ACCEL | USE_COLOR_MODULATED_TEXTURES | FPS |" <<
-                                  "\n|:---:|:---:|:---:|:---:|:---:|\n| " <<
+                               "\n| USE_TILES |  RENDERER | FRAMEBUFFER_ACCEL | USE_COLOR_MODULATED_TEXTURES | FPS |" <<
+                               "\n|:---:|:---:|:---:|:---:|:---:|\n| " <<
                                get_option<bool>( "USE_TILES" ) << " | " <<
 #if !defined(__ANDROID__)
                                get_option<std::string>( "RENDERER" ) << " | " <<
@@ -253,7 +253,7 @@ void run_shader_tint_self_test()
     }
     const SDL_Texture_Ptr source = CreateTextureFromSurface( renderer, surface );
     const SDL_Texture_Ptr target = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA32,
-        SDL_TEXTUREACCESS_TARGET, st::target_size, st::target_size );
+                                   SDL_TEXTUREACCESS_TARGET, st::target_size, st::target_size );
     if( !source || !target ) {
         add_msg( m_bad, _( "Shader tint self-test did not run.  Details are in debug.log." ) );
         DebugLog( D_INFO, DC_ALL ) << "shader tint self-test: not run: no source or target texture";
@@ -390,19 +390,25 @@ void debug_menu_game_state()
     add_msg( m_info, _( "(you: %d:%d)" ), pos.x(), pos.y() );
     std::string stom =
         _( "Stomach Contents: %d mL / %d mL kcal: %d, Water: %d mL" );
-    add_msg( m_info, stom.c_str(), units::to_milliliter( player_character.metabolism().stomach.contains() ),
+    add_msg( m_info, stom.c_str(),
+             units::to_milliliter( player_character.metabolism().stomach.contains() ),
              units::to_milliliter( player_character.metabolism().stomach.capacity( player_character ) ),
              player_character.metabolism().stomach.get_calories(),
-             units::to_milliliter( player_character.metabolism().stomach.get_water() ), player_character.get_hunger() );
+             units::to_milliliter( player_character.metabolism().stomach.get_water() ),
+             player_character.get_hunger() );
     stom = _( "Guts Contents: %d mL / %d mL kcal: %d, Water: %d mL\nHunger: %d, Thirst: %d, kcal: %d / %d" );
-    add_msg( m_info, stom.c_str(), units::to_milliliter( player_character.metabolism().guts.contains() ),
+    add_msg( m_info, stom.c_str(),
+             units::to_milliliter( player_character.metabolism().guts.contains() ),
              units::to_milliliter( player_character.metabolism().guts.capacity( player_character ) ),
-             player_character.metabolism().guts.get_calories(), units::to_milliliter( player_character.metabolism().guts.get_water() ),
+             player_character.metabolism().guts.get_calories(),
+             units::to_milliliter( player_character.metabolism().guts.get_water() ),
              player_character.get_hunger(), player_character.get_thirst(), player_character.get_stored_kcal(),
              player_character.get_healthy_kcal() );
-    add_msg( m_info, _( "Body Mass Index: %.0f\nBasal Metabolic Rate: %i" ), ccb::domains::character::get_bmi( player_character ),
+    add_msg( m_info, _( "Body Mass Index: %.0f\nBasal Metabolic Rate: %i" ),
+             ccb::domains::character::get_bmi( player_character ),
              ccb::domains::character::get_bmr( player_character ) );
-    add_msg( m_info, _( "Player activity level: %s" ), ccb::domains::character::activity_level_str( player_character ) );
+    add_msg( m_info, _( "Player activity level: %s" ),
+             ccb::domains::character::activity_level_str( player_character ) );
     add_msg( m_info, _( "Is debugger active: %s" ), isDebuggerActive() ? _( "Yes" ) : _( "No" ) );
     g->invalidate_main_ui_adaptor();
     g->disp_NPCs();

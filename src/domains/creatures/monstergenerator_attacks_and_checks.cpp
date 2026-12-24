@@ -158,7 +158,8 @@ void mattack_actor::load( const JsonObject &jo, const std::string &src )
         }
         condition = [owner = src, attack_id = id, handler]( const const_dialogue & d ) {
             const Creature *attacker = d.const_actor( false )->get_const_creature();
-            const Creature *target = d.has_actor( true ) ? d.const_actor( true )->get_const_creature() : nullptr;
+            const Creature *target = d.has_actor( true ) ? d.const_actor( true )->get_const_creature() :
+                                     nullptr;
             return attacker && ccb::sim::scripting::active_domain_script_port(
                        attacker->world() ).invoke_monster_attack_handler(
                        owner, attack_id, handler, *attacker, target ).value_or( false );

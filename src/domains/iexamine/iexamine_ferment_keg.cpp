@@ -210,7 +210,8 @@ void drain_fermentation_liquids( Character &who, map &here, const tripoint_bub_m
     auto command = fermentation_vessel::capture( who, here, pos, operation::drain, &*source );
     const auto choice = query_liquid_destination( who, *source, &*source, command.batch, true );
     if( !still_there() || !source || choice.kind == LD_NULL ||
-        ( choice.kind == LD_CONSUME && !ccb::domains::character::will_eat( who, *source, true ).success() ) ||
+        ( choice.kind == LD_CONSUME &&
+          !ccb::domains::character::will_eat( who, *source, true ).success() ) ||
         !still_there() ) {
         return;
     }
@@ -509,7 +510,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         options.push_back( { "dispense", string_format( _( "Dispense or dump %s" ), batch->tname() ),
                              liquid
                            } );
-        options.push_back( { "drink", _( "Have a drink" ), liquid && batch->is_food() } );
+        options.push_back( { "drink", _( "Have a drink" ), liquid &&batch->is_food() } );
     }
     options.push_back( { batch ? "refill" : "fill", batch ? _( "Refill" ) : _( "Fill" ),
                          can_refill

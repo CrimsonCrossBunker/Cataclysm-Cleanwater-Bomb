@@ -97,7 +97,8 @@ bool can_place_craft( const Character &ch, const item &craft,
     // With empty hands the placement path wields the craft without a menu.
     // Otherwise require a ground/cargo destination before the placement menu
     // offers to put the craft down.
-    if( !target && ccb::domains::character::has_two_arms_lifting( ch ) && !ch.has_wield_conflicts( craft ) &&
+    if( !target && ccb::domains::character::has_two_arms_lifting( ch ) &&
+        !ch.has_wield_conflicts( craft ) &&
         ch.can_wield( craft ).success() ) {
         return true;
     }
@@ -173,8 +174,8 @@ std::optional<craft_placement> query_craft_placement( Character &who, const item
         return std::nullopt;
     }
     const std::string prompt_text = string_format( pgettext( "in progress craft",
-        "What to do with the %s?" ),
-        craft.display_name() );
+                                    "What to do with the %s?" ),
+                                    craft.display_name() );
     const auto enabled = [&]( craft_placement choice ) {
         return can_place_selected_craft( who, craft, target, on_ground, choice );
     };
@@ -185,9 +186,9 @@ std::optional<craft_placement> query_craft_placement( Character &who, const item
         { "drop", _( "Drop it on the ground." ), enabled( craft_placement::drop ) }
     };
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-        who.world(),
-        ccb::protocol::ChoiceSpec::select_one(
-            "crafting::place_craft_or_disassembly", prompt_text, options ) );
+                who.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::place_craft_or_disassembly", prompt_text, options ) );
     if( ans == nullptr || ans->cancelled ) {
         return std::nullopt;
     }
@@ -278,9 +279,10 @@ item_location place_craft_or_disassembly(
             };
 
             const std::string prompt_text = string_format( pgettext( "in progress craft",
-                "What to do with the %s?" ),
-                craft.display_name() );
-            const bool can_wield_craft = ccb::domains::character::can_unwield( ch,  *ch.get_wielded_item() ).success();
+                                            "What to do with the %s?" ),
+                                            craft.display_name() );
+            const bool can_wield_craft = ccb::domains::character::can_unwield( ch,
+                                         *ch.get_wielded_item() ).success();
             const std::string wield_label = string_format(
                                                 _( "Dispose of your wielded %s and start working." ),
                                                 ch.get_wielded_item()->tname() );
@@ -294,9 +296,9 @@ item_location place_craft_or_disassembly(
                 { "drop", _( "Drop it on the ground." ), true }
             };
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                ch.world(),
-                ccb::protocol::ChoiceSpec::select_one(
-                    "crafting::place_craft_or_disassembly", prompt_text, options ) );
+                        ch.world(),
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "crafting::place_craft_or_disassembly", prompt_text, options ) );
             option choice = DROP;
             if( ans != nullptr && !ans->cancelled ) {
                 if( ans->selected_id == "wield_craft" || ans->selected_id == "wield" ||

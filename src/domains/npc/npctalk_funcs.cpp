@@ -39,8 +39,8 @@ std::optional<int> query_option_index( ccb::sim::WorldRuntime *const wr,
                                        std::vector<ccb::protocol::ChoiceOption> options )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            wr,
-            ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ) ) );
+                wr,
+                ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ) {
         return std::nullopt;
     }
@@ -83,7 +83,8 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
                                     _( "Choose a facing direction for the new %s and confirm, or cancel the installation." ),
                                     part.name() );
 
-    const tripoint_bub_ms origin = ccb::domains::vehicles::topology::mount_to_tripoint( veh, &here, mount );
+    const tripoint_bub_ms origin = ccb::domains::vehicles::topology::mount_to_tripoint( veh, &here,
+                                   mount );
     const tripoint_abs_ms origin_abs = here.get_abs( origin );
     ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
                                          "npctalk_funcs::choose_vehicle_part_direction", dir_msg );
@@ -93,7 +94,7 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
     ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
                                        const_cast<ccb::sim::WorldRuntime *>( veh.world() );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            wr, std::move( spec ) );
+                wr, std::move( spec ) );
     if( !ans || ans->cancelled || !ans->target_coord ) {
         return std::nullopt;
     }
@@ -126,9 +127,9 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
         const std::string source = candidate.supplied_by_mechanic ? _( "mechanic" ) : _( "yours" );
         const std::string price = candidate.supplied_by_mechanic ?
                                   string_format( _( "part %1$s + labor %2$s = %3$s" ),
-                                      format_money( candidate.item_cost ),
-                                      format_money( candidate.labor_cost ),
-                                      format_money( candidate.total_cost ) ) :
+                                          format_money( candidate.item_cost ),
+                                          format_money( candidate.labor_cost ),
+                                          format_money( candidate.total_cost ) ) :
                                   string_format( _( "labor %s" ), format_money( candidate.labor_cost ) );
         options.push_back( {
             std::to_string( index ),
@@ -182,17 +183,17 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
     if( install_count < count ) {
         const std::string shortage_prompt = string_format(
                                                 _( "This area needs %1$d parts, but only %2$d are available between you and "
-                                                    "the mechanic.  Installing these would leave %3$d compatible tiles unchanged." ),
+                                                        "the mechanic.  Installing these would leave %3$d compatible tiles unchanged." ),
                                                 count, install_count, count - install_count );
         std::vector<ccb::protocol::ChoiceOption> shortage_options = {
             { "cancel", _( "Cancel installation" ), true },
             { "install", string_format( _( "Install as many as possible (%d parts)" ), install_count ), true }
         };
         const std::optional<int> shortage_ret = query_option_index(
-                                                    const_cast<ccb::sim::WorldRuntime *>( world ),
-                                                    "npctalk_funcs::vehicle_part_shortage",
-                                                    "vehicle_part_shortage", shortage_prompt,
-                                                    std::move( shortage_options ) );
+                const_cast<ccb::sim::WorldRuntime *>( world ),
+                "npctalk_funcs::vehicle_part_shortage",
+                "vehicle_part_shortage", shortage_prompt,
+                std::move( shortage_options ) );
         if( !shortage_ret || *shortage_ret != 1 ) {
             return {};
         }
@@ -222,9 +223,9 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
         const bool valid_cost = total_cost <= std::numeric_limits<int>::max();
         const std::string label = valid_cost ?
                                   string_format( _( "%1$s: %2$d yours, %3$d from mechanic; total %4$s" ),
-                                      shop_first ? _( "Buy from mechanic first" ) : _( "Use your parts first" ),
-                                      install_count - shop_count, shop_count,
-                                      format_money( static_cast<int>( total_cost ) ) ) :
+                                          shop_first ? _( "Buy from mechanic first" ) : _( "Use your parts first" ),
+                                          install_count - shop_count, shop_count,
+                                          format_money( static_cast<int>( total_cost ) ) ) :
                                   _( "The total price is too high.  Choose a smaller area." );
         options.push_back( { shop_first ? "shop_first" : "yours_first", label, valid_cost } );
         orders.push_back( std::move( order ) );
@@ -307,7 +308,8 @@ void talk_function::select_vehicle_part_service( npc &p )
     // so a restock cannot remove reserved stock while its trade-ignore flags are set.
     p.shop_restock();
     ccb::domains::character::drop_invalid_inventory( p );
-    const trade_item_locations trade_items = npc_trading::get_trade_item_locations( player_character, p );
+    const trade_item_locations trade_items = npc_trading::get_trade_item_locations( player_character,
+            p );
 
     std::vector<vehicle_service_selection> selections;
     std::vector<ccb::protocol::ChoiceOption> options;
@@ -340,10 +342,10 @@ void talk_function::select_vehicle_part_service( npc &p )
         return;
     }
     const std::optional<int> picked_idx = query_option_index(
-                                              wr, "npctalk_funcs::select_vehicle_part_service",
-                                              "vehicle_part_service",
-                                              _( "Select vehicle service action:" ),
-                                              std::move( options ) );
+            wr, "npctalk_funcs::select_vehicle_part_service",
+            "vehicle_part_service",
+            _( "Select vehicle service action:" ),
+            std::move( options ) );
     if( !picked_idx || static_cast<std::size_t>( *picked_idx ) >= selections.size() ) {
         return;
     }
@@ -440,12 +442,12 @@ void talk_function::goto_location( npc &p )
         wr != nullptr ? std::make_optional( wr->rng_engine() ) : std::nullopt;
     ETA = ETA * rng_float( player_character.world(),  0.8, 1.2 ); // Add +-20% variance in our estimate
     const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
-            wr,
-            ccb::protocol::ChoiceSpec::confirm(
-                "npctalk_funcs::goto_location_confirm",
-                string_format(
-                    _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
-                    to_string_approx( wr, ETA ), tiles_to_travel ) ) );
+                wr,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "npctalk_funcs::goto_location_confirm",
+                    string_format(
+                        _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
+                        to_string_approx( wr, ETA ), tiles_to_travel ) ) );
     if( confirm_ans == nullptr ) {
         if( saved_rng && wr != nullptr ) {
             wr->rng_engine() = *saved_rng;
@@ -489,7 +491,8 @@ static void bionic_remove_common( npc &p, Character &patient )
             bionic_types.push_back( bio_itype );
             if( item::type_is_defined( bio_itype ) ) {
                 item tmp = item( bio_itype, calendar::turn_zero );
-                bionic_names.push_back( tmp.tname() + " - " + format_money( 5000 + ( ccb::domains::items::price( tmp, true ) / 4 ) ) );
+                bionic_names.push_back( tmp.tname() + " - " + format_money( 5000 + ( ccb::domains::items::price(
+                                            tmp, true ) / 4 ) ) );
             } else {
                 bionic_names.push_back( bio.id.str() + " - " + format_money( 5000 ) );
             }
@@ -503,10 +506,10 @@ static void bionic_remove_common( npc &p, Character &patient )
         bio_options.push_back( { bionic_types[idx].str(), bionic_names[idx], true } );
     }
     const std::optional<int> bionic_index = query_option_index(
-                                                patient.world() != nullptr ? patient.world() : p.world(),
-                                                "npctalk_funcs::bionic_remove", "bionic_remove",
-                                                _( "Which bionic do you wish to uninstall?" ),
-                                                std::move( bio_options ) );
+            patient.world() != nullptr ? patient.world() : p.world(),
+            "npctalk_funcs::bionic_remove", "bionic_remove",
+            _( "Which bionic do you wish to uninstall?" ),
+            std::move( bio_options ) );
     // Did we cancel?
     if( !bionic_index || static_cast<size_t>( *bionic_index ) >= bionics.size() ) {
         notify_or_popup( patient.world(), "npctalk_funcs::bionic_remove",
@@ -516,7 +519,8 @@ static void bionic_remove_common( npc &p, Character &patient )
 
     signed int price;
     if( item::type_is_defined( bionic_types[*bionic_index] ) ) {
-        price = 5000 + ( ccb::domains::items::price( item( bionic_types[*bionic_index], calendar::turn_zero ), true ) / 4 );
+        price = 5000 + ( ccb::domains::items::price( item( bionic_types[*bionic_index],
+                         calendar::turn_zero ), true ) / 4 );
     } else {
         price = 5000;
     }
@@ -525,7 +529,8 @@ static void bionic_remove_common( npc &p, Character &patient )
     }
 
     //Makes the doctor awesome at uninstalling but not perfect
-    if( ccb::domains::character::can_uninstall_bionic( patient, *bionics[*bionic_index], p, false, 20 ) ) {
+    if( ccb::domains::character::can_uninstall_bionic( patient, *bionics[*bionic_index], p, false,
+            20 ) ) {
         ccb::domains::character::uninstall_bionic( patient, *bionics[*bionic_index], p, false, 20 );
     }
 }

@@ -174,28 +174,63 @@ void crafting_ui_impl::recalculate_recipes()
         line = std::clamp( manual_batch - 1, 0,
                            std::max( 0, static_cast<int>( current.size() ) - 1 ) );
     }
-    invalidate_info_panels();
+    invalidate_info_panels( selected_recipe() );
     recalc_unread = highlight_unread;
 }
 
 void crafting_ui_impl::recalculate_category_unread( const std::string &cat )
 {
     is_cat_unread[cat] = false;
-    for( const std::string &sc : crafting_category_id( cat )->subcategories ) {
-        is_subcat_unread[cat][sc] = false;
-        const auto result = recipes_from_cat( *available_recipes,
-                                              crafting_category_id( cat ), sc, crafter->world() );
-        const std::vector<const recipe *> &recipes = result.first;
-        const bool include_hidden = result.second;
-        for( const recipe *const rcp : recipes ) {
-            const recipe_id &rcp_id = rcp->ident();
-            if( ( !include_hidden && uistate.hidden_recipes.count( rcp_id ) ) ||
-                uistate.read_recipes.count( rcp_id ) ) {
-                continue;
+    const crafting_category_id cat_id( cat );
+    auto &subcat_map = is_subcat_unread[cat];
+    const std::vector<std::string> &subcats = cat_id->subcategories;
+    for( const std::string &sc : subcats ) {
+        subcat_map[sc] = false;
+    }
+    if( cat_id->is_wildcard ) {
+        for( const std::string &sc : subcats ) {
+            const auto result = recipes_from_cat( *available_recipes, cat_id, sc, crafter->world() );
+            const bool include_hidden = result.second;
+            for( const recipe *const rcp : result.first ) {
+                const recipe_id &rcp_id = rcp->ident();
+                if( ( !include_hidden && uistate.hidden_recipes.count( rcp_id ) ) ||
+                    uistate.read_recipes.count( rcp_id ) ) {
+                    continue;
+                }
+                is_cat_unread[cat] = true;
+                subcat_map[sc] = true;
+                break;
             }
-            is_cat_unread[cat] = true;
-            is_subcat_unread[cat][sc] = true;
-            break;
+        }
+        return;
+    }
+    size_t remaining_subcats = 0;
+    bool has_all_subcat = false;
+    for( const std::string &sc : subcats ) {
+        if( sc == "CSC_ALL" ) {
+            has_all_subcat = true;
+        } else {
+            ++remaining_subcats;
+        }
+    }
+    for( const recipe *const rcp : available_recipes->in_category_set( cat_id ) ) {
+        if( rcp->obsolete ) {
+            continue;
+        }
+        const recipe_id &rcp_id = rcp->ident();
+        if( uistate.hidden_recipes.count( rcp_id ) || uistate.read_recipes.count( rcp_id ) ) {
+            continue;
+        }
+        is_cat_unread[cat] = true;
+        if( has_all_subcat ) {
+            subcat_map["CSC_ALL"] = true;
+        }
+        auto sc_it = subcat_map.find( rcp->subcategory );
+        if( sc_it != subcat_map.end() && !sc_it->second ) {
+            sc_it->second = true;
+            if( --remaining_subcats == 0 ) {
+                break;
+            }
         }
     }
 }
@@ -222,15 +257,16 @@ void crafting_ui_impl::recalculate_unread()
     }
 }
 
-void crafting_ui_impl::invalidate_info_panels()
+void crafting_ui_impl::invalidate_info_panels( const recipe *const next_recipe )
 {
+    need_scroll_to_selected = true;
+    const bool was_info_nav = info_panel.info_nav_active;
+    if( !info_panel.sync_displayed_recipe( next_recipe ) ) {
+        return;
+    }
     recipe_info_scroll = cataimgui::scroll::begin;
     item_info_scroll = cataimgui::scroll::begin;
-    need_scroll_to_selected = true;
-    expanded_tool_groups.clear();
-    expanded_comp_groups.clear();
-    if( info_nav_active ) {
-        info_nav_active = false;
+    if( was_info_nav ) {
         rebuild_keybinding_tips();
     }
 }
@@ -238,8 +274,8 @@ void crafting_ui_impl::invalidate_info_panels()
 void crafting_ui_impl::apply_pending_ui_intents( std::string &action,
         const bool previously_toggled_unread )
 {
-    if( pending_line_click >= 0 && info_nav_active ) {
-        info_nav_active = false;
+    if( pending_line_click >= 0 && info_panel.info_nav_active ) {
+        info_panel.info_nav_active = false;
         rebuild_keybinding_tips();
     }
     if( pending_line_click >= 0 ) {
@@ -301,17 +337,22 @@ void crafting_ui_impl::apply_pending_ui_intents( std::string &action,
 
 bool crafting_ui_impl::handle_info_nav_action( const std::string &action )
 {
-    if( info_nav_active ) {
+    if( info_panel.release_info_nav_for_action( action ) ) {
+        rebuild_keybinding_tips();
+        return false;
+    }
+    if( info_panel.info_nav_active ) {
         if( action == "DOWN" ) {
-            info_nav_cursor = std::min( info_nav_cursor + 1, std::max( 0, info_nav_count - 1 ) );
+            info_panel.info_nav_cursor =
+                std::min( info_panel.info_nav_cursor + 1, std::max( 0, info_nav_count - 1 ) );
             need_scroll_to_selected_recipe_details = true;
         } else if( action == "UP" ) {
-            info_nav_cursor = std::max( info_nav_cursor - 1, 0 );
+            info_panel.info_nav_cursor = std::max( info_panel.info_nav_cursor - 1, 0 );
             need_scroll_to_selected_recipe_details = true;
         } else if( action == "CONFIRM" ) {
-            info_nav_activated = info_nav_cursor;
+            info_nav_activated = info_panel.info_nav_cursor;
         } else if( action == "TOGGLE_INFO_NAV" || action == "QUIT" ) {
-            info_nav_active = false;
+            info_panel.info_nav_active = false;
             rebuild_keybinding_tips();
         } else if( action == "PAGE_UP" ) {
             recipe_info_scroll = cataimgui::scroll::page_up;
@@ -325,8 +366,8 @@ bool crafting_ui_impl::handle_info_nav_action( const std::string &action )
         return true;
     }
     if( action == "TOGGLE_INFO_NAV" ) {
-        info_nav_active = true;
-        info_nav_cursor = 0;
+        info_panel.info_nav_active = true;
+        info_panel.info_nav_cursor = 0;
         rebuild_keybinding_tips();
         return true;
     }
@@ -405,7 +446,8 @@ void crafting_ui_impl::handle_confirm_action()
             break;
         case craft_confirm_result::ok:
             if( available[line].inv_override == nullptr &&
-                !ccb::domains::character::check_eligible_containers_for_crafting( *( crafter ), *current[line], bs ) ) {
+                !ccb::domains::character::check_eligible_containers_for_crafting( *( crafter ), *current[line],
+                        bs ) ) {
                 break;
             }
             chosen = current[line];
@@ -507,7 +549,7 @@ void crafting_ui_impl::handle_set_batch_size_action()
             recalc = true;
         }
         manual_batch = new_batch;
-        if( batch ) {
+        if( batch && !recalc ) {
             line = manual_batch - 1;
             need_scroll_to_selected = true;
         }
@@ -524,7 +566,7 @@ void crafting_ui_impl::handle_set_batch_size_action()
 void crafting_ui_impl::handle_crafting_command_action( const std::string &action,
         input_context &ctxt )
 {
-    if( action == "CONFIRM" && !info_nav_active ) {
+    if( action == "CONFIRM" && !info_panel.info_nav_active ) {
         handle_confirm_action();
     } else if( action == "HELP_RECIPE" && selection_ok( current, line, false ) ) {
         uistate.read_recipes.insert( current[line]->ident() );
@@ -680,11 +722,12 @@ void crafting_ui_impl::process_action( const std::string &action_in, input_conte
     } else if( line < 0 ) {
         line = static_cast<int>( current.size() ) - 1;
     }
-    if( batch && line != prev_line && line >= 0 && line < static_cast<int>( current.size() ) ) {
+    if( !recalc && batch && line != prev_line && line >= 0 &&
+        line < static_cast<int>( current.size() ) ) {
         manual_batch = line + 1;
     }
-    if( line != prev_line ) {
-        invalidate_info_panels();
+    if( !recalc && line != prev_line ) {
+        invalidate_info_panels( selected_recipe() );
     }
 }
 

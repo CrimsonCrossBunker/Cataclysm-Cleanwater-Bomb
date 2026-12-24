@@ -180,7 +180,8 @@ bool Character::can_use( const item &it, const item &context ) const
     return true;
 }
 
-std::string ccb::domains::character::enumerate_unmet_requirements( const Character &char_self,  const item &it, const item &context )
+std::string ccb::domains::character::enumerate_unmet_requirements( const Character &char_self,
+        const item &it, const item &context )
 {
     std::vector<std::string> unmet_reqs;
 
@@ -190,7 +191,8 @@ std::string ccb::domains::character::enumerate_unmet_requirements( const Charact
         }
     };
 
-    check_req( _( "strength" ),     char_self.get_str(), ccb::domains::items::get_min_str( it, char_self ) );
+    check_req( _( "strength" ),     char_self.get_str(), ccb::domains::items::get_min_str( it,
+               char_self ) );
     check_req( _( "dexterity" ),    char_self.get_dex(), it.type->min_dex );
     check_req( _( "intelligence" ), char_self.get_int(), it.type->min_int );
     check_req( _( "perception" ),   char_self.get_per(), it.type->min_per );
@@ -204,7 +206,8 @@ std::string ccb::domains::character::enumerate_unmet_requirements( const Charact
     return enumerate_as_string( unmet_reqs );
 }
 
-std::string ccb::domains::character::enumerate_unmet_requirements( const Character &char_self, const item &it )
+std::string ccb::domains::character::enumerate_unmet_requirements( const Character &char_self,
+        const item &it )
 {
     static const item null_item;
     return ccb::domains::character::enumerate_unmet_requirements( char_self, it, null_item );
@@ -218,10 +221,12 @@ bool ccb::domains::character::meets_stat_requirements( const Character &char_sel
            char_self.get_per() >= it.type->min_per;
 }
 
-bool ccb::domains::character::meets_requirements( const Character &char_self,  const item &it, const item &context )
+bool ccb::domains::character::meets_requirements( const Character &char_self,  const item &it,
+        const item &context )
 {
     const item &ctx = !context.is_null() ? context : it;
-    return ccb::domains::character::meets_stat_requirements( char_self,  it ) && char_self.meets_skill_requirements( it.type->min_skills, ctx );
+    return ccb::domains::character::meets_stat_requirements( char_self,  it ) &&
+           char_self.meets_skill_requirements( it.type->min_skills, ctx );
 }
 
 bool ccb::domains::character::meets_requirements( const Character &char_self, const item &it )
@@ -230,16 +235,18 @@ bool ccb::domains::character::meets_requirements( const Character &char_self, co
     return ccb::domains::character::meets_requirements( char_self, it, null_item );
 }
 
-bool ccb::domains::character::pour_into( Character &char_self,  item_location &container, item &liquid, bool ignore_settings,
-                           bool silent )
+bool ccb::domains::character::pour_into( Character &char_self,  item_location &container,
+        item &liquid, bool ignore_settings,
+        bool silent )
 {
     if( !liquid.made_of( phase_id::LIQUID ) || liquid.charges <= 0 ) {
         return false;
     }
     rem_cap_return err = rem_cap_return::SUCCESS;
-    int max_remaining_capacity = ccb::domains::items::get_remaining_capacity_for_liquid( *(container),  liquid, char_self, &err );
+    int max_remaining_capacity = ccb::domains::items::get_remaining_capacity_for_liquid( *( container ),
+                                 liquid, char_self, &err );
     // amount of liquid that can be inserted
-    int amount = ccb::domains::items::all_pockets_rigid( *(container) ) ? max_remaining_capacity :
+    int amount = ccb::domains::items::all_pockets_rigid( *( container ) ) ? max_remaining_capacity :
                  std::min( max_remaining_capacity, container.max_charges_by_parent_recursive( liquid ).value() );
 
     const bool desired_liquid_is_in = container->has_item_with( [&liquid]( const item & it ) {
@@ -248,7 +255,7 @@ bool ccb::domains::character::pour_into( Character &char_self,  item_location &c
 
     if( err == rem_cap_return::NO_SPACE && desired_liquid_is_in ) {
         char_self.add_msg_if_player( _( "You filled %1$s to the brim with %2$s." ), container->tname(),
-                           liquid.tname() );
+                                     liquid.tname() );
         return false;
     }
 
@@ -258,19 +265,19 @@ bool ccb::domains::character::pour_into( Character &char_self,  item_location &c
             return false;
         case rem_cap_return::BUCKET_FAIL:
             char_self.add_msg_if_player( m_bad, _( "That %s must be on the ground or held to hold contents!" ),
-                               container->tname() );
+                                         container->tname() );
             return false;
         case rem_cap_return::ANOTHER_LIQUID_INSIDE:
             char_self.add_msg_if_player( m_bad, _( "That %1$s won't hold %2$s." ),
-                               container->tname(), liquid.tname() );
+                                         container->tname(), liquid.tname() );
             return false;
         case rem_cap_return::NO_SPACE:
             char_self.add_msg_if_player( m_bad, _( "Your %1$s can't hold any more %2$s." ),
-                               container->tname(), liquid.tname() );
+                                         container->tname(), liquid.tname() );
             return false;
         case rem_cap_return::NO_SPACE_IN_PARENT:
             char_self.add_msg_if_player( m_bad, _( "That %s doesn't have room to expand." ),
-                               container->tname() );
+                                         container->tname() );
             return false;
         default:
             break;
@@ -278,7 +285,7 @@ bool ccb::domains::character::pour_into( Character &char_self,  item_location &c
 
     if( amount <= 0 ) {
         char_self.add_msg_if_player( _( "The %1$s can't expand to fit any more %2$s." ), container->tname(),
-                           liquid.tname() );
+                                     liquid.tname() );
         return false;
     }
 
@@ -288,14 +295,16 @@ bool ccb::domains::character::pour_into( Character &char_self,  item_location &c
     }
 
     // Capacity and refill permission were checked for this container, not its contents.
-    const int transferred = ccb::domains::items::fill_with( *(container),  liquid, amount, false, false, ignore_settings,
-        /*into_bottom=*/false, /*allow_nested=*/false );
+    const int transferred = ccb::domains::items::fill_with( *( container ),  liquid, amount, false,
+                            false, ignore_settings,
+                            /*into_bottom=*/false, /*allow_nested=*/false );
     if( transferred <= 0 ) {
         return false;
     }
 
     if( !silent ) {
-        char_self.add_msg_if_player( _( "You pour %1$s into the %2$s." ), liquid.tname(), container->tname() );
+        char_self.add_msg_if_player( _( "You pour %1$s into the %2$s." ), liquid.tname(),
+                                     container->tname() );
     }
 
     liquid.charges -= transferred;
@@ -310,7 +319,8 @@ bool ccb::domains::character::pour_into( Character &char_self,  item_location &c
     return true;
 }
 
-bool ccb::domains::character::pour_into( const Character &char_self,  const vpart_reference &vp, item &liquid )
+bool ccb::domains::character::pour_into( const Character &char_self,  const vpart_reference &vp,
+        item &liquid )
 {
     if( !vp.part().fill_with( liquid ) ) {
         return false;
@@ -318,7 +328,7 @@ bool ccb::domains::character::pour_into( const Character &char_self,  const vpar
 
     //~ $1 - vehicle name, $2 - part name, $3 - liquid type
     char_self.add_msg_if_player( _( "You refill the %1$s's %2$s with %3$s." ),
-                       vp.vehicle().name, vp.part().name(), liquid.type_name() );
+                                 vp.vehicle().name, vp.part().name(), liquid.type_name() );
 
     if( liquid.charges > 0 ) {
         char_self.add_msg_if_player( _( "There's some left over!" ) );
@@ -359,13 +369,13 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
         add_msg_if_player( m_bad, _( "Your %s was broken and won't turn on." ), used->tname() );
         return false;
     }
-    if( !ccb::domains::items::ammo_sufficient( *(used),  this, method ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( used ),  this, method ) ) {
         std::string it_name = used->tname();
-        if( ccb::domains::items::uses_firing_requirements( *(used) ) ) {
-            const std::string req = ccb::domains::items::format_consumption_requirements( *(used),  method );
+        if( ccb::domains::items::uses_firing_requirements( *( used ) ) ) {
+            const std::string req = ccb::domains::items::format_consumption_requirements( *( used ),  method );
             add_msg_if_player( m_info, _( "Your %s needs: %s." ), it_name, req );
         } else {
-            int ammo_req = ccb::domains::items::ammo_required( *(used) );
+            int ammo_req = ccb::domains::items::ammo_required( *( used ) );
             if( used->has_flag( flag_USE_UPS ) ) {
                 add_msg_if_player( m_info,
                                    n_gettext( "Your %s needs %d charge from some UPS.",
@@ -391,7 +401,7 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
         return false;
     }
 
-    item *actually_used = ccb::domains::items::get_usable_item( *(used),  method );
+    item *actually_used = ccb::domains::items::get_usable_item( *( used ),  method );
     if( actually_used == nullptr ) {
         debugmsg( "Tried to invoke a method %s on item %s, which doesn't have this method",
                   method.c_str(), used->tname() );
@@ -403,10 +413,10 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
     map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                       &active_map() : nullptr;
     const auto context =
-        here != nullptr ? here->get_context_reference() : decltype( here->get_context_reference() ) {};
+    here != nullptr ? here->get_context_reference() : decltype( here->get_context_reference() ) {};
     const std::uint64_t activity_generation = mind_.activity.identity_generation();
     std::optional < int > charges_used = actually_used->type->invoke( this, *actually_used,
-        here, pt, method, choices );
+                                         here, pt, method, choices );
     if( !lifetime || ( here != nullptr && !context ) ) {
         return false;
     }
@@ -424,9 +434,10 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
         ( ( method == "salvage" || method == "LUMBER" ) && actually_used->typeId() != used_type ) ) {
         return false;
     }
-    ccb::domains::items::activation_consume( *(actually_used),  charges_used.value(), pt, this );
+    ccb::domains::items::activation_consume( *( actually_used ),  charges_used.value(), pt, this );
 
-    if( actually_used->has_flag( flag_SINGLE_USE ) || ccb::domains::items::is_bionic( *(actually_used) ) ) {
+    if( actually_used->has_flag( flag_SINGLE_USE ) ||
+        ccb::domains::items::is_bionic( *( actually_used ) ) ) {
         // For a stackable (count_by_charges) single-use item, only one unit of
         // the stack is spent per activation. Removing the whole item object
         // would destroy the entire stack rather than the single item used.
@@ -496,7 +507,8 @@ bool ccb::domains::character::consume_charges( Character &char_self,  item &used
         return true;
     }
 
-    map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+    map *const here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr )
                       ? &char_self.world()->current_map()
                       : nullptr;
     ccb::domains::items::ammo_consume( used, qty, here,

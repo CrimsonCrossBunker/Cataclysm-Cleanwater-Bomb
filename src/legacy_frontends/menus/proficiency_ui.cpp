@@ -155,7 +155,7 @@ void prof_window::filter()
 
 void prof_window::populate_categories()
 {
-    for( display_proficiency &p : ccb::domains::character::display_proficiencies( *(u) ) ) {
+    for( display_proficiency &p : ccb::domains::character::display_proficiencies( *( u ) ) ) {
         all_profs.push_back( { p, {} } );
     }
     for( const proficiency &p : proficiency::get_all() ) {

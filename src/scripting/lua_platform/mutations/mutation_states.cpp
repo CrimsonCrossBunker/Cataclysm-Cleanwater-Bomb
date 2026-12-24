@@ -127,8 +127,8 @@ std::string mutation_variant_id(
     const bool include_enchantment )
 {
     const std::vector<trait_and_var> mutations =
-        ccb::domains::character::get_mutations_variants( character, 
-            true, !include_enchantment );
+        ccb::domains::character::get_mutations_variants( character,
+                true, !include_enchantment );
     const auto found = std::find_if(
                            mutations.begin(), mutations.end(),
     [&id]( const trait_and_var & entry ) {
@@ -200,9 +200,9 @@ sol::table list_states(
         return make_game_error_result( state, *error );
     }
     std::vector<trait_and_var> mutations =
-        ccb::domains::character::get_mutations_variants( *character, 
-            options.include_hidden,
-            !options.include_enchantment );
+        ccb::domains::character::get_mutations_variants( *character,
+                options.include_hidden,
+                !options.include_enchantment );
     std::sort(
         mutations.begin(), mutations.end(),
         []( const trait_and_var & lhs,
@@ -323,10 +323,10 @@ sol::table category_count(
     const bool permanent_only =
         requested_permanent_only.value_or( false );
     const int count = permanent_only ?
-                      ccb::domains::character::get_total_in_category_char_has( *character, 
-                          category, count_type ) :
-                      ccb::domains::character::get_total_in_category( *character, 
-                          category, count_type );
+                      ccb::domains::character::get_total_in_category_char_has( *character,
+                              category, count_type ) :
+                      ccb::domains::character::get_total_in_category( *character,
+                              category, count_type );
     return make_game_value_result(
                state, sol::make_object( state, count ) );
 }

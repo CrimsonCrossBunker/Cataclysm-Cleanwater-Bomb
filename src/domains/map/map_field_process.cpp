@@ -67,7 +67,7 @@ static const ter_str_id ter_t_dirt( "t_dirt" );
 using namespace map_field_processing;
 
 void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const current_submap,
-                                    const tripoint_bub_sm &submap, scent_map &scents )
+        const tripoint_bub_sm &submap, scent_map &scents )
 {
     if( current_submap == nullptr || current_submap->is_uniform() ) {
         return;
@@ -76,7 +76,7 @@ void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const
     cata_assert( wr != nullptr && wr->overmaps() != nullptr );
     overmapbuffer &omb = *wr->overmaps();
     const oter_id &om_ter = omb.ter( coords::project_to<coords::omt>(
-                                map_self.abs_sub + rebase_rel( submap ) ) );
+                                         map_self.abs_sub + rebase_rel( submap ) ) );
     scent_block sblk( submap, scents );
 
     // Initialize the map tile wrapper
@@ -235,8 +235,9 @@ static void field_processor_apply_slime( const tripoint_bub_ms &p, field_entry &
 void field_processor_spread_gas( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd )
 {
     // if( cur.gas_can_spread() )
-    ccb::domains::maps::spread_gas( pd.here,  cur, p, pd.cur_fd_type->percent_spread, pd.cur_fd_type->outdoor_age_speedup,
-                        pd.sblk, pd.om_ter );
+    ccb::domains::maps::spread_gas( pd.here,  cur, p, pd.cur_fd_type->percent_spread,
+                                    pd.cur_fd_type->outdoor_age_speedup,
+                                    pd.sblk, pd.om_ter );
 }
 
 static void field_processor_fd_fungal_haze( const tripoint_bub_ms &p, field_entry &cur,

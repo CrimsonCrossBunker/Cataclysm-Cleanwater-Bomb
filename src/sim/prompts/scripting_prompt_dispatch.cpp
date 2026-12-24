@@ -281,7 +281,8 @@ bool run_platform_canvas_window_ui(
     const int height,
     const bool allow_quit,
     const std::string &music_asset,
-    const ScriptingCanvasFrameCallback &on_frame )
+    const ScriptingCanvasFrameCallback &on_frame,
+    const int fps )
 {
     if( active_scripted_prompt_driver() != nullptr ) {
         return false;
@@ -289,7 +290,7 @@ bool run_platform_canvas_window_ui(
     if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
         return detail::ui_call( [&]() {
             return port->run_platform_canvas_window_ui(
-                       title, width, height, allow_quit, music_asset, on_frame );
+                       title, width, height, allow_quit, music_asset, on_frame, fps );
         } );
     }
     return false;

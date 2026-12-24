@@ -107,8 +107,9 @@ static void enchantment_info_printer( std::vector<iteminfo> &info,
     }
 }
 
-void ccb::domains::items::enchantment_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                             int /*batch*/, bool /*debug*/ )
+void ccb::domains::items::enchantment_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query *parts,
+        int /*batch*/, bool /*debug*/ )
 {
     if( !parts->test( iteminfo_parts::DESCRIPTION_ENCHANTMENTS ) ) {
         return;
@@ -147,8 +148,9 @@ void ccb::domains::items::enchantment_info( const item &item_self,  std::vector<
     }
 }
 
-void ccb::domains::items::repair_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                        int /*batch*/, bool /*debug*/ )
+void ccb::domains::items::repair_info( const item &item_self,  std::vector<iteminfo> &info,
+                                       const iteminfo_query *parts,
+                                       int /*batch*/, bool /*debug*/ )
 {
     if( !parts->test( iteminfo_parts::DESCRIPTION_REPAIREDWITH ) ) {
         return;
@@ -157,7 +159,7 @@ void ccb::domains::items::repair_info( const item &item_self,  std::vector<itemi
     const std::vector<itype_id> rep = sorted_lex( ccb::domains::items::repaired_with( item_self ) );
     if( !rep.empty() ) {
         info.emplace_back( "DESCRIPTION", string_format( _( "<bold>Repair</bold> using %s." ),
-                enumerate_as_string( rep,
+                           enumerate_as_string( rep,
         []( const itype_id & e ) {
             return item::nname( e );
         }, enumeration_conjunction::or_ ) ) );
@@ -179,22 +181,25 @@ void ccb::domains::items::repair_info( const item &item_self,  std::vector<itemi
     }
 }
 
-void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                                 int /*batch*/, bool /*debug*/, const ccb::sim::WorldRuntime *world )
+void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query *parts,
+        int /*batch*/, bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
-    if( !item_self.components.empty() && parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_MADEFROM ) ) {
+    if( !item_self.components.empty() &&
+        parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_MADEFROM ) ) {
         return;
     }
     if( !parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_DISASSEMBLE ) ) {
         return;
     }
 
-    const recipe &dis = ( item_self.typeId() == itype_disassembly ) ? ccb::domains::items::get_making( item_self ) :
+    const recipe &dis = ( item_self.typeId() == itype_disassembly ) ? ccb::domains::items::get_making(
+                            item_self ) :
                         recipe_dictionary::get_uncraft( item_self.typeId() );
     const requirement_data &req = dis.disassembly_requirements();
     if( !req.is_empty() && world != nullptr && world->primary_avatar() != nullptr ) {
         const std::string approx_time = to_string_approx( world, dis.time_to_craft( world->player(),
-            {}, recipe_time_flag::ignore_proficiencies ) );
+                                        {}, recipe_time_flag::ignore_proficiencies ) );
 
         const requirement_data::alter_item_comp_vector &comps_list = req.get_components();
         const std::string comps_str = enumerate_as_string( comps_list,
@@ -234,8 +239,9 @@ void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<
     }
 }
 
-void ccb::domains::items::qualities_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                           bool /*debug*/, const ccb::sim::WorldRuntime *world )
+void ccb::domains::items::qualities_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query *parts, int /*batch*/,
+        bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
     // Inline function to emplace a given quality (and its level) onto the info vector
     auto name_quality = [&info]( const std::pair<quality_id, int> &q ) {
@@ -257,7 +263,8 @@ void ccb::domains::items::qualities_info( const item &item_self,  std::vector<it
     };
 
     // List all qualities of this item granted by its item type
-    const bool has_any_qualities = !item_self.type->qualities.empty() || !item_self.type->charged_qualities.empty();
+    const bool has_any_qualities = !item_self.type->qualities.empty() ||
+                                   !item_self.type->charged_qualities.empty();
     if( parts->test( iteminfo_parts::QUALITIES ) && has_any_qualities ) {
         insert_separation_line( info );
         // List all inherent (unconditional) qualities
@@ -272,13 +279,15 @@ void ccb::domains::items::qualities_info( const item &item_self,  std::vector<it
 
         if( !item_self.type->qualities.empty() ) {
             info.emplace_back( "QUALITIES", "", _( "<bold>Has qualities</bold>:" ) );
-            for( const std::pair<quality_id, int> &q : sorted_lex( to_level_pairs( item_self.type->qualities ) ) ) {
+            for( const std::pair<quality_id, int> &q : sorted_lex( to_level_pairs(
+                        item_self.type->qualities ) ) ) {
                 name_quality( q );
             }
         }
         // Tools with "charged_qualities" defined may have additional qualities when charged.
         // List them, and show whether there is enough charge to use those qualities.
-        if( !item_self.type->charged_qualities.empty() && ccb::domains::items::needs_charges_to_use( item_self ) ) {
+        if( !item_self.type->charged_qualities.empty() &&
+            ccb::domains::items::needs_charges_to_use( item_self ) ) {
             // Use ammo_sufficient() with player character to include bionic/UPS power
             const Character *const viewer = ( world != nullptr && world->primary_avatar() != nullptr )
                                             ? &world->player() : nullptr;
@@ -323,8 +332,9 @@ void ccb::domains::items::qualities_info( const item &item_self,  std::vector<it
     }
 }
 
-void ccb::domains::items::bionic_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                        bool /*debug*/, const ccb::sim::WorldRuntime *world )
+void ccb::domains::items::bionic_info( const item &item_self,  std::vector<iteminfo> &info,
+                                       const iteminfo_query *parts, int /*batch*/,
+                                       bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
     if( !ccb::domains::items::is_bionic( item_self ) ) {
         return;
@@ -337,8 +347,8 @@ void ccb::domains::items::bionic_info( const item &item_self,  std::vector<itemi
                                            "CBM_SLOTS_ENABLED" )
         && parts->test( iteminfo_parts::DESCRIPTION_CBM_SLOTS ) ) {
         info.emplace_back( "DESCRIPTION", list_occupied_bps( item_self.type->bionic->id,
-                _( "This bionic is installed in the following body "
-                   "part(s):" ) ) );
+                           _( "This bionic is installed in the following body "
+                              "part(s):" ) ) );
     }
 
     if( ccb::domains::items::is_bionic( item_self ) && item_self.has_flag( flag_NO_STERILE ) ) {

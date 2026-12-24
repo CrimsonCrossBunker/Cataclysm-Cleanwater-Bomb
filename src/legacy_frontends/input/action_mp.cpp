@@ -175,8 +175,8 @@ void do_deathcam_action( const action_id &act, avatar &player_character )
             };
             int soffset = get_option<int>( "MOVE_VIEW_OFFSET" );
             player_character.mind().view_offset += ccb::sim::session::is_tileset_isometric()
-                                            ? shift_delta.at( act ).second * soffset
-                                            : shift_delta.at( act ).first * soffset;
+                                                   ? shift_delta.at( act ).second * soffset
+                                                   : shift_delta.at( act ).first * soffset;
         }
         break;
 
@@ -245,7 +245,7 @@ bool should_block_mp_locked_action( action_id act )
         ACTION_USE, ACTION_USE_WIELDED, ACTION_READ,
         ACTION_PASS_ITEM, ACTION_HIGH_FIVE,
         ACTION_CHAT,
-        ACTION_FIRE, ACTION_FIRE_BURST, ACTION_FIRE_SWEEP, ACTION_AUTOATTACK, ACTION_ACTIVE_TECHNIQUE,
+        ACTION_FIRE, ACTION_FIRE_BURST, ACTION_FIRE_SWEEP, ACTION_RELEASE_BOLT, ACTION_AUTOATTACK, ACTION_ACTIVE_TECHNIQUE,
         ACTION_THROW, ACTION_THROW_WIELDED,
         ACTION_CAST_SPELL, ACTION_RECAST_SPELL,
         ACTION_SMASH,
@@ -494,7 +494,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
     if( act == ACTION_ZOOM_IN || act == ACTION_ZOOM_OUT ) {
 #if defined(TILES)
         if( ccb::sim::session::marshal_to_ui_if_on_sim( [act]() {
-            return cata_tiles::handle_render3d_zoom_action( act == ACTION_ZOOM_IN );
+        return cata_tiles::handle_render3d_zoom_action( act == ACTION_ZOOM_IN );
         } ) ) {
             g_inst.invalidate_main_ui_adaptor();
             return false;
@@ -556,7 +556,8 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
                                                        player_character.get_path_avoid() );
             } else {
                 destination_preview =
-                    ccb::domains::maps::route( here,  player_character, pathfinding_target::point( auto_travel_destination ) );
+                    ccb::domains::maps::route( here,  player_character,
+                                               pathfinding_target::point( auto_travel_destination ) );
             }
             if( !destination_preview.empty() ) {
                 destination_preview.erase(
@@ -576,7 +577,7 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
         dest_delta = dest_next;
     }
     const auto pending_move = capture_automove_step( player_character, here,
-        player_character.pos_abs() + tripoint_rel_ms( dest_delta, 0 ) );
+                              player_character.pos_abs() + tripoint_rel_ms( dest_delta, 0 ) );
     const character_action_guard mover( player_character );
     const auto move_context = here.get_context_reference();
     const bool moved = ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {

@@ -8,7 +8,8 @@ namespace ccb::protocol
 
 bool ChoiceOption::operator==( const ChoiceOption &other ) const noexcept
 {
-    return id == other.id && label == other.label && enabled == other.enabled;
+    return id == other.id && label == other.label && enabled == other.enabled &&
+           description == other.description;
 }
 
 bool ChoiceOption::operator!=( const ChoiceOption &other ) const noexcept
@@ -63,7 +64,7 @@ ChoiceSpec ChoiceSpec::target_coord( std::string id, std::string prompt,
 }
 
 ChoiceSpec ChoiceSpec::integer_input( std::string id, std::string prompt, const bool cancelable,
-                                    const std::optional<int> default_val )
+                                      const std::optional<int> default_val )
 {
     ChoiceSpec spec;
     spec.choice_id = std::move( id );
@@ -75,7 +76,7 @@ ChoiceSpec ChoiceSpec::integer_input( std::string id, std::string prompt, const 
 }
 
 ChoiceSpec ChoiceSpec::text_input( std::string id, std::string prompt, const bool cancelable,
-                                 std::string default_val )
+                                   std::string default_val )
 {
     ChoiceSpec spec;
     spec.choice_id = std::move( id );

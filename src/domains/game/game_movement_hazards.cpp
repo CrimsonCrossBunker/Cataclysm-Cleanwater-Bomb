@@ -168,8 +168,8 @@ std::string describe_multiple_spotted_monsters(
 
     const monster *const mon = most_frequent_mon.back();
     const std::string most_frequent_mon_text = colorize( most_frequent_mon.size() > 1 ?
-        string_format( "%d %s",
-                       most_frequent_mon.size(), mon->name( most_frequent_mon.size() ) ) : mon->name(), mon_color );
+            string_format( "%d %s",
+                           most_frequent_mon.size(), mon->name( most_frequent_mon.size() ) ) : mon->name(), mon_color );
 
     const std::string dist_text = min_dist == max_dist ?
                                   //~ %d: Distance to all monsters ("7")
@@ -203,7 +203,7 @@ std::string describe_multiple_spotted_monsters(
         //~ %s: Description of other monster count ("4 others"), %d: How many other monsters there are
         other_mon_text = string_format( _( " and %s" ),
                                         colorize( string_format( n_gettext( _( "%d other" ), _( "%d others" ),
-                                            other_mon_count ), other_mon_count ), mon_color ) );
+                                                other_mon_count ), other_mon_count ), mon_color ) );
     }
 
     sm.lastmon_whitelist = mon->name();
@@ -260,10 +260,10 @@ bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr, bool repeat_safe_mode_
         // Automatic and mandatory safemode.  Make BLOODY sure the player notices!
         if( sw.u.get_int_base() < 5 || sw.u.has_trait( trait_PROF_CHURL ) ) {
             ccb::sim::messages::push( &wr,  game_message_params{ m_warning, gmf_bypass_cooldown },
-                     _( "There's an angry red dot on your body, %s to brush it off." ), msg_ignore );
+                                      _( "There's an angry red dot on your body, %s to brush it off." ), msg_ignore );
         } else {
             ccb::sim::messages::push( &wr,  game_message_params{ m_warning, gmf_bypass_cooldown },
-                     _( "You are being laser-targeted, %s to ignore." ), msg_ignore );
+                                      _( "You are being laser-targeted, %s to ignore." ), msg_ignore );
         }
         sw.safe_mode_warning_logged = true;
         return false;
@@ -291,10 +291,10 @@ bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr, bool repeat_safe_mode_
     } else if( new_seen_mon.size() == 1 ) {
         const shared_ptr_fast<monster> &mon = new_seen_mon.back();
         const std::string dist_text = string_format( _( "%d tiles" ), rl_dist( sw.u.pos_bub(),
-            mon->pos_bub() ) );
+                                      mon->pos_bub() ) );
         //~ %s: Cardinal/ordinal direction ("east")
         const std::string dir_text = string_format( _( "to the %s" ),
-            colorize( direction_name( direction_from( sw.u.pos_bub(), mon->pos_bub() ) ), dir_color ) );
+                                     colorize( direction_name( direction_from( sw.u.pos_bub(), mon->pos_bub() ) ), dir_color ) );
         //~ %1$s: Name of monster spotted ("headless zombie")
         //~ %2$s: Distance to monster ("17 tiles")
         //~ %3$s: Description of where the monster is ("to the east")
@@ -305,7 +305,7 @@ bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr, bool repeat_safe_mode_
         get_safemode( wr ).lastmon_whitelist = mon->name();
     } else {
         spotted_creature_text = describe_multiple_spotted_monsters(
-            sw.u, new_seen_mon, get_safemode( wr ), mon_color, dir_color );
+                                    sw.u, new_seen_mon, get_safemode( wr ), mon_color, dir_color );
     }
 
     std::string whitelist;
@@ -316,8 +316,8 @@ bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr, bool repeat_safe_mode_
 
     const std::string msg_safe_mode = press_x( ACTION_TOGGLE_SAFEMODE );
     ccb::sim::messages::push( &wr,  game_message_params{ m_warning, gmf_bypass_cooldown },
-             _( "Spotted %1$s -- safe mode is on!  (%2$s to turn it off, %3$s to ignore monster%4$s)" ),
-             spotted_creature_text, msg_safe_mode, msg_ignore, whitelist );
+                              _( "Spotted %1$s -- safe mode is on!  (%2$s to turn it off, %3$s to ignore monster%4$s)" ),
+                              spotted_creature_text, msg_safe_mode, msg_ignore, whitelist );
     sw.safe_mode_warning_logged = true;
     return false;
 }
@@ -345,10 +345,10 @@ bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
     const itype_id mon_item_id = critter.type->revert_to_itype;
     if( !mon_item_id.is_empty() ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                &wr,
-                ccb::protocol::ChoiceSpec::confirm(
-                    "game::disable_robot",
-                    string_format( _( "Deactivate the %s?" ), critter.name() ), false ) );
+                    &wr,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "game::disable_robot",
+                        string_format( _( "Deactivate the %s?" ), critter.name() ), false ) );
         if( ans == nullptr ) {
             return false;
         }
@@ -366,14 +366,14 @@ bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
                                       ? _( "Engage targets." )
                                       : _( "Follow me." );
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                &wr,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "game::reprogram_manhack", title,
-                    { ccb::protocol::ChoiceOption{ "0", opt_label, true } }, true ) );
+                    &wr,
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "game::reprogram_manhack", title,
+        { ccb::protocol::ChoiceOption{ "0", opt_label, true } }, true ) );
         if( ans != nullptr && !ans->cancelled &&
             ( ans->selected_id == "0" || ( ans->selected_index && *ans->selected_index == 0 ) ) ) {
             sw.u.assign_activity( disable_activity_actor(
-                                     p, disable_activity_actor::get_disable_turns( sw.u ), true ) );
+                                      p, disable_activity_actor::get_disable_turns( sw.u ), true ) );
         }
     }
     return false;
@@ -424,18 +424,19 @@ bool prompt_dangerous_tile( const ccb::sim::WorldRuntime &wr, Character &who,
         bool proceed = ( &who != &ccb::internal::game_split::sim_world_ref( wr ).u );
         if( !proceed ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    who.world(),
-                    ccb::protocol::ChoiceSpec::confirm(
-                        "game::prompt_dangerous_tile",
-                        string_format( _( "Really step into %s?" ),
-                                       enumerate_as_string( *harmful_stuff ) ), false ) );
+                        who.world(),
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "game::prompt_dangerous_tile",
+                            string_format( _( "Really step into %s?" ),
+                                           enumerate_as_string( *harmful_stuff ) ), false ) );
             proceed = ans != nullptr && !ans->cancelled && ans->confirmed;
         }
         if( !proceed ) {
             return false;
         }
     }
-    if( !harmful_stuff->empty() && who.is_mounted() && ccb::domains::maps::is_open_air( here,  dest_loc ) ) {
+    if( !harmful_stuff->empty() && who.is_mounted() &&
+        ccb::domains::maps::is_open_air( here,  dest_loc ) ) {
         who.add_msg_if_player( m_warning, _( "Your %s refuses to move over that ledge!" ),
                                who.body_state().mounted_creature->get_name() );
         return false;
@@ -556,9 +557,11 @@ void on_move_effects( ccb::sim::WorldRuntime &wr, Character &who )
         const item muscle( fuel_type_muscle );
         for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( who ) ) {
             if( ccb::domains::character::has_active_bionic( who,  bid ) ) {// active power gen
-                ccb::domains::character::mod_power_level( who,  ccb::domains::items::fuel_energy( muscle ) * bid->fuel_efficiency );
+                ccb::domains::character::mod_power_level( who,
+                        ccb::domains::items::fuel_energy( muscle ) * bid->fuel_efficiency );
             } else {// passive power gen
-                ccb::domains::character::mod_power_level( who,  ccb::domains::items::fuel_energy( muscle ) * bid->passive_fuel_efficiency );
+                ccb::domains::character::mod_power_level( who,
+                        ccb::domains::items::fuel_energy( muscle ) * bid->passive_fuel_efficiency );
             }
         }
         if( !lifetime ) {
@@ -632,10 +635,10 @@ void water_affect_items( const ccb::sim::WorldRuntime &, Character &ch )
             // TODO: Maybe different types of wet faults? But I can't think of any.
             // This just means it's still too wet to use.
             // TODO2: add fault types to electronics, remove `force` argument from here
-            ccb::domains::items::set_random_fault_of_type( *(loc),  "wet", true );
+            ccb::domains::items::set_random_fault_of_type( *( loc ),  "wet", true );
             // An electronic item in water is also shorted.
             if( loc->has_flag( flag_ELECTRONIC ) ) {
-                ccb::domains::items::set_random_fault_of_type( *(loc),  "shorted", true );
+                ccb::domains::items::set_random_fault_of_type( *( loc ),  "shorted", true );
             }
         } else if( loc->has_flag( flag_WATER_BREAK_ACTIVE ) && !loc->is_broken()
                    && !loc.protected_from_liquids() ) {
@@ -673,7 +676,8 @@ void start_hauling( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_b
         if( who.inventory_state().hauling_filter.empty() ) {
             target_items.insert( target_items.end(), candidate_items.begin(), candidate_items.end() );
         } else {
-            std::function<bool( const item & )> filter = item_filter_from_string( who.inventory_state().hauling_filter );
+            std::function<bool( const item & )> filter = item_filter_from_string(
+                        who.inventory_state().hauling_filter );
             std::copy_if( candidate_items.begin(), candidate_items.end(), std::back_inserter( target_items ),
             [&filter]( const item_location & item ) {
                 return filter( *item );

@@ -67,7 +67,7 @@ TEST_CASE( "mod_source_display_follows_option_without_debug_mode", "[mod_source]
         const iteminfo_query source_query( { iteminfo_parts::BASE_MOD_SRC } );
         ccb::domains::items::basic_info( rock, core_info, &source_query, 1, false, &g->runtime() );
         std::vector<iteminfo> baseline_info;
-        const iteminfo_query empty_query( std::vector<iteminfo_parts>{} );
+        const iteminfo_query empty_query( std::vector<iteminfo_parts> {} );
         ccb::domains::items::basic_info( rock, baseline_info, &empty_query, 1, false, &g->runtime() );
         const std::string core_text = format_item_info( core_info, {} );
         CHECK( core_text == format_item_info( baseline_info, {} ) );

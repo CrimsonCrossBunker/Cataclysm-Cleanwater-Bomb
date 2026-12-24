@@ -497,7 +497,7 @@ void mutation_branch::load_trait_migration( const JsonObject &jo )
 const trait_replacement &mutation_branch::trait_migration( const trait_id &tid )
 {
     if( const auto *state = DynamicDataLoader::get_instance()
-                          .find_domain_state<ccb::domains::registries::mutation_group_catalog_state>() ) {
+                            .find_domain_state<ccb::domains::registries::mutation_group_catalog_state>() ) {
         auto it = state->trait_migrations.find( tid );
         if( it != state->trait_migrations.end() ) {
             return it->second;
@@ -690,8 +690,8 @@ void mutation_branch::add_entry( Trait_group &tg, const JsonObject &obj )
         ptr = std::make_unique<Single_trait_creator>( id, var, probability );
     } else if( obj.has_member( "group" ) ) {
         ptr = std::make_unique<Trait_group_creator>( trait_group::Trait_group_tag(
-                obj.get_string( "group" ) ),
-            probability );
+                    obj.get_string( "group" ) ),
+                probability );
     }
 
     if( !ptr ) {

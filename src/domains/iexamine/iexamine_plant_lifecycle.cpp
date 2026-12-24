@@ -106,7 +106,7 @@ bool iexamine::is_plant_overgrown( map &here, const tripoint_bub_ms &p )
         return false;
     }
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages =
-        seed->type->seed->get_growth_stages();
+                seed->type->seed->get_growth_stages();
     const int current_stage_idx = get_plant_current_stage_idx( here, p, growth_stages );
     return current_stage_idx >= overgrown_stage_idx;
 }

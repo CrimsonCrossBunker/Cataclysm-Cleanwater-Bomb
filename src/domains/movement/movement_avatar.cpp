@@ -64,7 +64,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -173,7 +174,7 @@ bool prepare_avatar_step_dest( Character &you, map &m, creature_tracker &creatur
     const tripoint_bub_ms you_pos = you.pos_bub( m );
     if( d.z() == 0 && ( you.has_effect( effect_stunned ) || you.has_effect( effect_psi_stunned ) ) ) {
         dest_loc = tripoint_bub_ms( ccb::sim::random::range( you.world(),  you_pos.x() - 1,
-            you_pos.x() + 1 ),
+                                    you_pos.x() + 1 ),
                                     ccb::sim::random::range( you.world(),  you_pos.y() - 1, you_pos.y() + 1 ), you.posz() );
     } else {
         dest_loc = you_pos + d;
@@ -304,8 +305,8 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
                 m.world()->mp_hooks()->is_client_mode( *m.world() ) ) {
                 if( avatar_action::confirm_non_hostile_melee_attack( you, critter ) ) {
                     m.world()->mp_hooks()->client_request_melee(
-                         *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
-                         ccb::protocol::MeleeActionKind::strike );
+                        *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
+                        ccb::protocol::MeleeActionKind::strike );
                 }
                 return false;
             }
@@ -352,8 +353,8 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
         if( m.world() != nullptr && m.world()->mp_hooks() != nullptr &&
             m.world()->mp_hooks()->is_client_mode( *m.world() ) ) {
             m.world()->mp_hooks()->client_request_melee(
-                 *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
-                 ccb::protocol::MeleeActionKind::strike );
+                *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
+                ccb::protocol::MeleeActionKind::strike );
             return false;
         }
         you.melee_attack( np, true );
@@ -386,9 +387,9 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
                 dismount_ok = choices->allow_dismount && choices->confirms( m.get_abs( dest_loc ) );
             } else if( local_input ) {
                 const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                        you.world(),
-                        ccb::protocol::ChoiceSpec::confirm(
-                            "move::dismount", _( "Dive from moving vehicle?" ) ) );
+                            you.world(),
+                            ccb::protocol::ChoiceSpec::confirm(
+                                "move::dismount", _( "Dive from moving vehicle?" ) ) );
                 dismount_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
             }
             if( dismount_ok && at_origin() ) {
@@ -543,7 +544,7 @@ bool try_avatar_door_or_bump( Character &you, map &m, const tripoint_bub_ms &des
     const bool waste_moves = you.is_blind() || you.has_effect( effect_stunned );
     if( waste_moves || dest_loc.z() != you.posz() ) {
         you.add_msg_if_player( _( "You bump into the %s!" ), ccb::domains::maps::obstacle_name( m,
-                dest_loc ) );
+                               dest_loc ) );
         if( waste_moves ) {
             you.mod_moves( -you.get_speed() );
         }
@@ -678,8 +679,8 @@ bool confirm_water_affect_items_for( Character &you )
         prompt = _( "Entering the water will affect carried items.  Dive into the water anyway?" );
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            you.world(),
-            ccb::protocol::ChoiceSpec::confirm( "move::water_affect_items", std::move( prompt ) ) );
+                you.world(),
+                ccb::protocol::ChoiceSpec::confirm( "move::water_affect_items", std::move( prompt ) ) );
     if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
         if( ans != nullptr ) {
             you.add_msg_if_player( _( "You back away from the water." ) );

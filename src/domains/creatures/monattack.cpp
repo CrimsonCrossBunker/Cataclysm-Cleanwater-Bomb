@@ -276,7 +276,7 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
                 ccb::domains::character::mod_power_level( *( foe ), -bio_uncanny_dodge->power_trigger );
             }
             ccb::sim::messages::push( here.world(),  m_good,
-                     _( "You deftly slip out of the handcuffs just as the robot closes them.  The robot didn't seem to notice!" ) );
+                                      _( "You deftly slip out of the handcuffs just as the robot closes them.  The robot didn't seem to notice!" ) );
             foe->i_add( handcuffs );
         } else {
             foe->wield( foe->i_add( handcuffs ) );
@@ -305,7 +305,7 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
     if( choice == ur_trick ) {
         if( !ccb::sim::random::chance( here.world(),  foe->get_int() - 10 ) ) {
             ccb::sim::messages::push( here.world(),  m_good,
-                     _( "You fall to the ground and feign a sudden convulsive attack.  Though you're obviously still alive, the robot cannot tell the difference between your 'attack' and a potentially fatal medical condition.  It backs off, signaling for medical help." ) );
+                                      _( "You fall to the ground and feign a sudden convulsive attack.  Though you're obviously still alive, the robot cannot tell the difference between your 'attack' and a potentially fatal medical condition.  It backs off, signaling for medical help." ) );
             z->mod_moves( -to_moves<int>( 3_seconds ) );
             z->anger = -ccb::sim::random::range( here.world(),  0, 50 );
             return;

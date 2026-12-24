@@ -70,7 +70,7 @@ static int transfer_sorted_item( Character &who, item_location source,
                                  const tripoint_bub_ms &destination, bool vehicle_only,
                                  bool *drop_callback = nullptr )
 {
-    if( !source || source->count() <= 0 || ccb::domains::items::is_bucket_nonempty( *(source) ) ) {
+    if( !source || source->count() <= 0 || ccb::domains::items::is_bucket_nonempty( *( source ) ) ) {
         return 0;
     }
     map &here = target_map( who );
@@ -100,7 +100,8 @@ static int transfer_sorted_item( Character &who, item_location source,
     if( drop_callback ) {
         *drop_callback = static_cast<bool>( copy.type->drop_action );
     }
-    return ccb::domains::maps::transfer_item_or_charges( here,  destination, source, std::move( copy ), who );
+    return ccb::domains::maps::transfer_item_or_charges( here,  destination, source, std::move( copy ),
+            who );
 }
 
 static int sorting_unload_cost( const Character &who, units::mass mass )
@@ -234,7 +235,7 @@ void zone_sort_activity_actor::deliver_picked_items( Character &you,
             // determines the fallback chain: vehicle-only zones skip
             // ground, everything else tries cargo then ground.
             const zone_type_id drop_zt = mgr.get_near_zone_type_for_item( **iter,
-                drop_dest, 0, fac_id, iter->spoil_multiplier(), &query );
+                                         drop_dest, 0, fac_id, iter->spoil_multiplier(), &query );
             if( drop_zt.is_null() ) {
                 ++iter;
                 continue;
@@ -396,7 +397,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
             }
             if( drag_ok ) {
                 std::optional<vehicle_stack::iterator> vehstack = veh.add_item( here, ovp->part(),
-                    copy_thisitem );
+                        copy_thisitem );
                 if( vehstack ) {
                     thisitem_loc = item_location( vehicle_cursor( veh, ovp->part_index() ),
                                                   &*vehstack.value() );
@@ -506,7 +507,7 @@ bool run_stage_do_pickup_loop( Character &you, map &here, const zone_manager &mg
             continue;
         }
         const zone_type_id zt_id = mgr.get_near_zone_type_for_item( thisitem, abspos,
-            MAX_VIEW_DISTANCE, fac_id, spoil_multiplier, &query );
+                                   MAX_VIEW_DISTANCE, fac_id, spoil_multiplier, &query );
         std::unordered_set<tripoint_abs_ms> dest_set =
             mgr.get_near( zt_id, abspos, MAX_VIEW_DISTANCE, &thisitem, fac_id, &query );
         for( auto dit = dest_set.begin(); dit != dest_set.end(); ) {
@@ -519,10 +520,10 @@ bool run_stage_do_pickup_loop( Character &you, map &here, const zone_manager &mg
             }
         }
         std::optional<bool> move_and_reset = zone_sorting::unload_item( you, src,
-            zone_unload_options,
-            it->second ? ccb::internal::crafting_split::zone_cargo_part_from_index(
-                here, src_bub, *it->second ) : std::nullopt,
-            it->first, dest_set, num_processed, &query );
+                                             zone_unload_options,
+                                             it->second ? ccb::internal::crafting_split::zone_cargo_part_from_index(
+                                                     here, src_bub, *it->second ) : std::nullopt,
+                                             it->first, dest_set, num_processed, &query );
         if( !still_sorting() || !source || !move_and_reset || *move_and_reset ) {
             return false;
         }
@@ -557,7 +558,7 @@ bool run_stage_do_pickup_loop( Character &you, map &here, const zone_manager &mg
             continue;
         }
         std::optional<item_location> maybe_picked = pick_up( thisitem, it,
-            flags.cart_or_carry_blocked, flags.drag_gate_fired, flags.knockdown_gate_fired );
+                flags.cart_or_carry_blocked, flags.drag_gate_fired, flags.knockdown_gate_fired );
         if( !still_sorting() ) {
             return false;
         }
@@ -720,19 +721,19 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
         sources.push_back( sorting_source_location( here, src_bub, entry ) );
     }
     zone_sorting::unload_sort_options zone_unload_options = zone_sorting::set_unload_options( you, src,
-        false, &query );
+            false, &query );
     const bool src_has_vehicle_unsorted = mgr.has_vehicle( zone_type_LOOT_UNSORTED, src, fac_id,
-        &query );
+                                          &query );
     const bool skip_cart_cargo = !src_has_vehicle_unsorted && is_cart_at_source( you, here, src_bub );
 
     stage_do_loop_flags flags;
     const bool continue_post_loop = run_stage_do_pickup_loop(
-        you, here, mgr, query, fac_id, src, src_bub, abspos, items, sources, zone_unload_options,
-        skip_cart_cargo, num_processed, other_activity_items, picked_up_stuff, dropoff_coords,
-        stage, picked_up_this_pass, flags, still_sorting,
-    [&]( item & thisitem, const zone_type_id & zt_id,
-         const std::unordered_set<tripoint_abs_ms> &dest_set,
-         zone_sorting::zone_items::iterator it, bool & drop_callback ) {
+                                        you, here, mgr, query, fac_id, src, src_bub, abspos, items, sources, zone_unload_options,
+                                        skip_cart_cargo, num_processed, other_activity_items, picked_up_stuff, dropoff_coords,
+                                        stage, picked_up_this_pass, flags, still_sorting,
+                                        [&]( item & thisitem, const zone_type_id & zt_id,
+                                                const std::unordered_set<tripoint_abs_ms> &dest_set,
+    zone_sorting::zone_items::iterator it, bool & drop_callback ) {
         return try_adjacent_delivery( you, thisitem, zt_id, dest_set, src_bub, it, drop_callback );
     },
     [&]( const std::unordered_set<tripoint_abs_ms> &dest_set, const zone_type_id & zt_id ) {

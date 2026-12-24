@@ -523,7 +523,7 @@ ccb.content.define_furniture {
     color = "brown",
     move_cost_mod = 0,
     deconstruct = { drops = {} },
-    max_volume = "10 L",
+    max_volume = "40 L",
     required_strength = -1,
     flags = { "TRANSPARENT", "CONTAINER", "EASY_DECONSTRUCT", "NOCOLLIDE" },
     builtin_examine = "stook_empty",

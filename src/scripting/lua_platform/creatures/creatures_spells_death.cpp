@@ -107,9 +107,9 @@ sol::table cast_spell_from_handle(
     std::optional<game_handle_error> error;
     Creature *caster = is_monster ?
                        static_cast<Creature *>( resolve_exact_monster(
-                               handle, runtime_generation, world_generation, error ) ) :
+                                   handle, runtime_generation, world_generation, error ) ) :
                        static_cast<Creature *>( resolve_exact_character(
-                               handle, runtime_generation, world_generation, error ) );
+                                   handle, runtime_generation, world_generation, error ) );
     if( caster == nullptr ) {
         return make_game_error_result( state, *error );
     }

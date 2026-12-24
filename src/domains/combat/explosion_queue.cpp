@@ -254,7 +254,7 @@ void process_explosions( ccb::sim::WorldRuntime &rt )
             // to be created without being cut off by the map's boundary. That also means there is no need for the map
             // to actually overlap the reality bubble, so a large explosion can be detonated without blowing up the PC
             // or have a vehicle run into a crater suddenly appearing just in front of it.
-            const auto run_load = [&]( const map_simulation_regions *loaded ) {
+            const auto run_load = [&]( const map_simulation_regions * loaded ) {
                 const restore_on_out_of_scope restore_processing( state->in_progress );
                 state->in_progress = true;
                 m.load( origin, true, false, loaded );

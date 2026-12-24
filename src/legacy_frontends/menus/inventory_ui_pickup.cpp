@@ -279,7 +279,7 @@ inventory_selector::header_stats pickup_selector::get_raw_stats() const
 
 bool inventory_examiner::check_parent_item()
 {
-    return !( ccb::domains::items::is_container_empty( *(parent_item) ) || empty() );
+    return !( ccb::domains::items::is_container_empty( *( parent_item ) ) || empty() );
 }
 
 int inventory_examiner::cleanup() const
@@ -296,7 +296,7 @@ void inventory_examiner::draw_item_details( const item_location &sitem )
     std::vector<iteminfo> vThisItem;
     std::vector<iteminfo> vDummy;
 
-    ccb::domains::items::info( *(sitem), true, vThisItem, u.world() );
+    ccb::domains::items::info( *( sitem ), true, vThisItem, u.world() );
 
     item_info_data data( sitem->tname( 1, tname::unprefixed_tname, true ), sitem->type_name(),
                          vThisItem, vDummy,
@@ -467,7 +467,7 @@ std::pair<item_location, bool> unload_selector::execute()
             if( const std::optional<std::pair<item_location, bool>> res = handle_unload_entry_input(
                         input, u, drag_enabled, dragActive, startDragItem,
             [this]() {
-                clear_items();
+            clear_items();
             },
             [this]( Character & ch ) {
                 add_character_items( ch );

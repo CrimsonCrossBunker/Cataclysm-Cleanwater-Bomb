@@ -53,7 +53,7 @@ TEST_CASE( "mojocycle_controls_allow_small_and_leg_disabled_casters", "[.][magic
     CHECK_FALSE( veh->has_part( you.pos_abs(), "INOPERABLE_SMALL" ) );
     vehicle_part &engine = veh->part( veh->engines.front() );
     engine.enabled = true;
-    REQUIRE( ccb::domains::vehicles::fuel::auto_select_fuel( *(veh),  here, engine ) );
+    REQUIRE( ccb::domains::vehicles::fuel::auto_select_fuel( *( veh ),  here, engine ) );
     CHECK( veh->start_engine( here, engine ) );
 
     // The change must not remove restrictions from ordinary vehicle controls.
@@ -68,7 +68,7 @@ TEST_CASE( "mojocycle_controls_allow_small_and_leg_disabled_casters", "[.][magic
     REQUIRE( ordinary->has_part( you.pos_abs(), "CONTROLS" ) );
     vehicle_part &ordinary_engine = ordinary->part( ordinary->engines.front() );
     ordinary_engine.enabled = true;
-    REQUIRE( ccb::domains::vehicles::fuel::auto_select_fuel( *(ordinary),  here, ordinary_engine ) );
+    REQUIRE( ccb::domains::vehicles::fuel::auto_select_fuel( *( ordinary ),  here, ordinary_engine ) );
     CHECK_FALSE( ordinary->start_engine( here, ordinary_engine ) );
     here.destroy_vehicle( ordinary );
 }

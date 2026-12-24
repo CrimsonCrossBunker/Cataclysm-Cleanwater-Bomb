@@ -200,7 +200,7 @@ inventory_selector::header_stats container_inventory_selector::get_raw_stats() c
     units::volume rigid_capacity = 0_ml;
     units::volume flex_capacity = 0_ml;
     units::volume flex_contents = 0_ml;
-    for( const item_pocket *p : ccb::domains::items::get_container_pockets( *(loc) ) ) {
+    for( const item_pocket *p : ccb::domains::items::get_container_pockets( *( loc ) ) ) {
         pocket_constraint pc( p );
         pc.constrain_by( container_constraints );
         pockets.emplace_back( p, pc );
@@ -215,9 +215,10 @@ inventory_selector::header_stats container_inventory_selector::get_raw_stats() c
 
     std::string weight_label_override = _( "Contents Weight:" );
     return get_pocket_summary_header_stats(
-               ccb::domains::items::get_total_contained_weight( *(loc) ),
-               std::min( ccb::domains::items::get_total_weight_capacity( *(loc) ), container_constraints.weight_capacity ),
-               ccb::domains::items::get_contents_volume( *(loc) ),
+               ccb::domains::items::get_total_contained_weight( *( loc ) ),
+               std::min( ccb::domains::items::get_total_weight_capacity( *( loc ) ),
+                         container_constraints.weight_capacity ),
+               ccb::domains::items::get_contents_volume( *( loc ) ),
                rigid_capacity + std::min( container_constraints.remaining_volume + flex_contents, flex_capacity ),
                pockets, true,
                &weight_label_override, nullptr
@@ -246,9 +247,9 @@ std::vector<reload_target> get_possible_reload_targets( const item_location &tar
     auto append_owner = [&opts]( const item_location & owner ) {
         // pocket_index is the position in contents (stable across empty
         // wells), not the position in magazines_current().
-        const bool multimag = ccb::domains::items::uses_firing_requirements( *(owner) );
+        const bool multimag = ccb::domains::items::uses_firing_requirements( *( owner ) );
         int idx = 0;
-        for( const item_pocket *p : ccb::domains::items::get_pockets( *(owner),  pocket_filter ) ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *( owner ),  pocket_filter ) ) {
             if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
                 reload_target well;
                 well.target = owner;
@@ -304,7 +305,7 @@ std::vector<reload_target> get_possible_reload_targets( const item_location &tar
     };
 
     append_owner( target );
-    for( const item *mod : ccb::domains::items::gunmods( *(target) ) ) {
+    for( const item *mod : ccb::domains::items::gunmods( *( target ) ) ) {
         append_owner( item_location( target, const_cast<item *>( mod ) ) );
     }
 
@@ -321,7 +322,8 @@ static bool reload_target_accepts( const reload_target &rt, const item_location 
             return false;
         }
         int idx = 0;
-        for( const item_pocket *p : ccb::domains::items::get_pockets( *(rt.owner),  []( const item_pocket & ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *( rt.owner ),  [](
+        const item_pocket & ) {
         return true;
     } ) ) {
             if( idx == rt.pocket_index ) {
@@ -383,7 +385,8 @@ void ammo_inventory_selector::set_all_entries_chosen_count()
             if( rt.kind == reload_target::kind::well ) {
                 const item_pocket *well = nullptr;
                 int idx = 0;
-                for( const item_pocket *p : ccb::domains::items::get_pockets( *(rt.owner),  []( const item_pocket & ) {
+                for( const item_pocket *p : ccb::domains::items::get_pockets( *( rt.owner ),  [](
+                const item_pocket & ) {
                 return true;
             } ) ) {
                     if( idx == rt.pocket_index ) {
@@ -530,7 +533,7 @@ void inventory_selector::action_examine( const item_location &sitem )
     std::vector<iteminfo> vThisItem;
     std::vector<iteminfo> vDummy;
 
-    ccb::domains::items::info( *(sitem), true, vThisItem, u.world() );
+    ccb::domains::items::info( *( sitem ), true, vThisItem, u.world() );
     vThisItem.insert( vThisItem.begin(),
     { {}, string_format( _( "Location: %s" ), sitem.describe( &u ) ) } );
 

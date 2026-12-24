@@ -42,7 +42,7 @@ extern "C" {
 namespace cata::lua_platform::trade_detail
 {
 std::unordered_map<std::uint64_t, std::weak_ptr<trade_quote_token::state>>
-trade_quote_registry;
+        trade_quote_registry;
 std::uint64_t next_trade_quote_id = 1;
 std::size_t trade_quote_prune_countdown = trade_quote_prune_min_interval;
 void prune_expired_trade_quotes() noexcept
@@ -237,7 +237,7 @@ void install_trade_api(
     } );
     sol::table trade = lua.create_table();
     trade.set_function( "open", [current_runtime_generation, current_world_generation,
-                                 require_write]( sol::this_state state, const game_handle & seller,
+                                                             require_write]( sol::this_state state, const game_handle & seller,
                                          const game_handle & buyer, const int cost, const std::string & title,
     sol::optional<bool> use_delegate ) {
         require_write();
@@ -245,19 +245,19 @@ void install_trade_api(
                                   current_runtime_generation(), current_world_generation(), use_delegate.value_or( false ) );
     } );
     trade.set_function( "pay", [current_runtime_generation, current_world_generation,
-                                require_write]( sol::this_state state, const game_handle & seller,
+                                                            require_write]( sol::this_state state, const game_handle & seller,
     const game_handle & buyer, const int cost ) {
         require_write();
         return interactive_trade( state, seller, buyer, cost, std::string(), true,
                                   current_runtime_generation(), current_world_generation() );
     } );
     trade.set_function( "selling_offers", [current_runtime_generation, current_world_generation,
-    require_read]( sol::this_state state, const game_handle & seller ) {
+                                require_read]( sol::this_state state, const game_handle & seller ) {
         require_read();
         return selling_offers( state, seller, current_runtime_generation(), current_world_generation() );
     } );
     trade.set_function( "order_price", [current_runtime_generation, current_world_generation,
-                                        require_read]( sol::this_state state, const game_handle & seller,
+                                                                    require_read]( sol::this_state state, const game_handle & seller,
     const game_handle & buyer, const script_game_id & id, const int count ) {
         require_read();
         return order_price( state, seller, buyer, id, count,

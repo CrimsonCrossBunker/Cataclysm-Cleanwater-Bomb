@@ -383,8 +383,8 @@ void refresh_display()
                         sdltiles_shared::renderer, SDL_Rect{ bar_x, bar_y, bar_w, bar_h },
                         SDL_Color{ 40, 48, 66, 220 } );
                     const float ratio = std::clamp(
-                        static_cast<float>( prog.completed ) / static_cast<float>( prog.total ),
-                        0.0f, 1.0f );
+                                            static_cast<float>( prog.completed ) / static_cast<float>( prog.total ),
+                                            0.0f, 1.0f );
                     const int fill_w = std::max( 1, static_cast<int>( bar_w * ratio ) );
                     sdltiles_shared::geometry->rect(
                         sdltiles_shared::renderer, SDL_Rect{ bar_x, bar_y, fill_w, bar_h },

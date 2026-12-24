@@ -52,7 +52,7 @@ ccb.content.define_terrain {
     move_cost = 0,
     connect_groups = "WALL",
     connects_to = "WALL",
-    flags = { "NOITEM", "WALL" },
+    flags = { "NOITEM", "WALL", "UNCLINGABLE" },
 }
 
 ccb.content.define_terrain {

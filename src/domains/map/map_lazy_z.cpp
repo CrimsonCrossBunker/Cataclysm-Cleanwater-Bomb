@@ -579,7 +579,9 @@ void materialize_deferred_around_focus( map &here, const tripoint_bub_ms &center
     for( int dx = -radius_omt; dx <= radius_omt; ++dx ) {
         for( int dy = -radius_omt; dy <= radius_omt; ++dy ) {
             const point_abs_omt oxy = center_omt.xy() + point( dx, dy );
-            for( int dz : { 0, 1 } ) {
+            for( int dz : {
+                     0, 1
+                 } ) {
                 const int z = center.z() + dz;
                 if( z >= -OVERMAP_DEPTH && z <= OVERMAP_HEIGHT ) {
                     materialize_deferred_omt_z( here, tripoint_abs_omt( oxy, z ) );
@@ -588,7 +590,9 @@ void materialize_deferred_around_focus( map &here, const tripoint_bub_ms &center
         }
     }
     if( force_center_adjacent ) {
-        for( int dz : { -1, 1, 2 } ) {
+        for( int dz : {
+                 -1, 1, 2
+                 } ) {
             const int tz = center.z() + dz;
             if( tz >= -OVERMAP_DEPTH && tz <= OVERMAP_HEIGHT ) {
                 materialize_deferred_omt_z( here, tripoint_abs_omt( center_omt.xy(), tz ) );
@@ -609,7 +613,9 @@ void materialize_deferred_around_focus( map &here, const tripoint_bub_ms &center
         }
         if( here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pt ) ) {
             const point_abs_omt pt_oxy = project_to<coords::omt>( here.get_abs( pt ) ).xy();
-            for( int dz : { 1, 2 } ) {
+            for( int dz : {
+                     1, 2
+                 } ) {
                 const int tz = pt.z() + dz;
                 if( tz <= OVERMAP_HEIGHT ) {
                     materialize_deferred_omt_z( here, tripoint_abs_omt( pt_oxy, tz ) );

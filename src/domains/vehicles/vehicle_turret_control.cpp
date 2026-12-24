@@ -126,7 +126,8 @@ std::vector<vehicle_part *> aim_options( vehicle &target, const std::string &ope
             ( operation == "fire_direct" && target.abs_part_pos( *part ) != position ) ) {
             continue;
         }
-        if( ccb::domains::vehicles::interaction::turret_query( target,  *part ).query() == turret_data::status::ready ) {
+        if( ccb::domains::vehicles::interaction::turret_query( target,
+                *part ).query() == turret_data::status::ready ) {
             result.push_back( part );
         }
     }
@@ -243,7 +244,8 @@ bool valid_vehicle_turret_control( Character &who, map &here, vehicle &target,
         }
         if( direct ) {
             std::vector<std::string> messages;
-            if( !gunmode_checks_common( who, here, messages, ccb::domains::items::gun_current_mode( preview.get_base() ) ) ) {
+            if( !gunmode_checks_common( who, here, messages,
+                                        ccb::domains::items::gun_current_mode( preview.get_base() ) ) ) {
                 return false;
             }
         }
@@ -313,7 +315,7 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
         if( !aim ) {
             continue;
         }
-        turret_data data = ccb::domains::vehicles::interaction::turret_query( *(live),  *part );
+        turret_data data = ccb::domains::vehicles::interaction::turret_query( *( live ),  *part );
         if( !data ) {
             continue;
         }
@@ -558,7 +560,7 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
     const bool ok = !aiming( selected_operation ) ?
                     query_turret_mode_changes( here, target, selected_operation, choice ) :
                     query_turret_aim_target( who, here, target, position, selected_operation,
-                                             sweeping, reaiming, choice );
+                            sweeping, reaiming, choice );
     if( !ok || !valid_vehicle_turret_control( who, here, target, choice ) ) {
         return std::nullopt;
     }

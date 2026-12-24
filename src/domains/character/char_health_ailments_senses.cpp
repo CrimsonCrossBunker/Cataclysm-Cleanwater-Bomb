@@ -370,7 +370,8 @@ weighted_int_list<mutation_category_id> ccb::domains::character::get_vitamin_wei
 int ccb::domains::character::vitamin_RDA( const Character &char_self,  const vitamin_id &vitamin,
         int amount )
 {
-    const double multiplier = ccb::domains::character::vitamin_rate( char_self,  vitamin ) * 100 / 1_days;
+    const double multiplier = ccb::domains::character::vitamin_rate( char_self,
+                              vitamin ) * 100 / 1_days;
     return std::lround( amount * multiplier );
 }
 

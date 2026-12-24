@@ -122,7 +122,8 @@ bool outfit::is_wearing_on_bp( const itype_id &clothing, const bodypart_id &bp )
 bool outfit::worn_with_flag( const flag_id &f, const bodypart_id &bp ) const
 {
     return std::any_of( worn.begin(), worn.end(), [&f, bp]( const item & it ) {
-        return it.has_flag( f ) && ( bp == bodypart_str_id::NULL_ID() || ccb::domains::items::covers( it,  bp ) );
+        return it.has_flag( f ) && ( bp == bodypart_str_id::NULL_ID() ||
+                                     ccb::domains::items::covers( it,  bp ) );
     } );
 }
 
@@ -140,8 +141,10 @@ bool outfit::is_worn_item_visible( std::list<item>::const_iterator worn_item,
     [this, &worn_item]( const bodypart_str_id & bp ) {
         // no need to check items that are worn under worn_item in the armor sort order
         for( auto i = std::next( worn_item ), end = worn.end(); i != end; ++i ) {
-            if( ccb::domains::items::covers( *(i),  bp ) && !ccb::domains::items::has_layer( *(i),  { layer_level::BELTED, layer_level::WAIST } ) &&
-                ccb::domains::items::get_coverage( *(i),  bp ) >= ccb::domains::items::get_coverage( *(worn_item),  bp ) ) {
+            if( ccb::domains::items::covers( *( i ),  bp ) && !ccb::domains::items::has_layer( *( i ),  { layer_level::BELTED, layer_level::WAIST } )
+                &&
+                ccb::domains::items::get_coverage( *( i ),
+                                                   bp ) >= ccb::domains::items::get_coverage( *( worn_item ),  bp ) ) {
                 return false;
             }
         }
@@ -153,7 +156,8 @@ item outfit::item_worn_with_flag( const flag_id &f, const bodypart_id &bp ) cons
 {
     item it_with_flag;
     for( const item &it : worn ) {
-        if( it.has_flag( f ) && ( bp == bodypart_str_id::NULL_ID() || ccb::domains::items::covers( it,  bp ) ) ) {
+        if( it.has_flag( f ) && ( bp == bodypart_str_id::NULL_ID() ||
+                                  ccb::domains::items::covers( it,  bp ) ) ) {
             it_with_flag = it;
             break;
         }
@@ -210,7 +214,8 @@ bool outfit::wearing_something_on( const bodypart_id &bp ) const
 bool outfit::wearing_fitting_on( const bodypart_id &bp ) const
 {
     for( const item &i : worn ) {
-        if( ccb::domains::items::covers( i,  bp ) && !i.has_flag( flag_INTEGRATED ) && !i.has_flag( flag_OVERSIZE ) &&
+        if( ccb::domains::items::covers( i,  bp ) && !i.has_flag( flag_INTEGRATED ) &&
+            !i.has_flag( flag_OVERSIZE ) &&
             !i.has_flag( flag_UNRESTRICTED ) ) {
             return true;
         }
@@ -221,8 +226,10 @@ bool outfit::wearing_fitting_on( const bodypart_id &bp ) const
 bool outfit::is_barefoot() const
 {
     for( const item &i : worn ) {
-        if( ( ccb::domains::items::covers( i,  sub_body_part_foot_sole_l ) && !i.has_flag( flag_INTEGRATED ) ) ||
-            ( ccb::domains::items::covers( i,  sub_body_part_foot_sole_r ) && !i.has_flag( flag_INTEGRATED ) ) ) {
+        if( ( ccb::domains::items::covers( i,  sub_body_part_foot_sole_l ) &&
+              !i.has_flag( flag_INTEGRATED ) ) ||
+            ( ccb::domains::items::covers( i,  sub_body_part_foot_sole_r ) &&
+              !i.has_flag( flag_INTEGRATED ) ) ) {
             return false;
         }
     }
@@ -284,10 +291,10 @@ std::list<item> outfit::remove_worn_items_with( const std::function<bool( item &
     std::list<item> result;
     for( auto iter = worn.begin(); iter != worn.end(); ) {
         if( filter( *iter ) ) {
-            if( ccb::domains::items::can_unload( *(iter) ) ) {
-                ccb::domains::items::spill_contents( *(iter),  guy );
+            if( ccb::domains::items::can_unload( *( iter ) ) ) {
+                ccb::domains::items::spill_contents( *( iter ),  guy );
             }
-            ccb::domains::items::on_takeoff( *(iter),  guy );
+            ccb::domains::items::on_takeoff( *( iter ),  guy );
             result.splice( result.begin(), worn, iter++ );
         } else {
             ++iter;
@@ -330,7 +337,8 @@ ret_val<void> outfit::power_armor_conflicts( const item &clothing ) const
     if( ccb::domains::items::is_power_armor( clothing ) ) {
         for( const item &elem : worn ) {
             // Allow power armor with compatible parts and integrated (Subdermal CBM and mutant skin armor)
-            if( ccb::domains::items::get_covered_body_parts( elem ).make_intersection( ccb::domains::items::get_covered_body_parts( clothing ) ).any() &&
+            if( ccb::domains::items::get_covered_body_parts( elem ).make_intersection(
+                    ccb::domains::items::get_covered_body_parts( clothing ) ).any() &&
                 !elem.has_flag( flag_POWERARMOR_COMPATIBLE ) && !elem.has_flag( flag_INTEGRATED ) &&
                 !elem.has_flag( flag_AURA ) ) {
                 return ret_val<void>::make_failure( _( "Can't wear power armor over other gear!" ) );
@@ -359,10 +367,12 @@ ret_val<void> outfit::power_armor_conflicts( const item &clothing ) const
         // You can only wear headgear or non-covering items with power armor, except other power armor components.
         // You can't wear headgear if power armor helmet is already sitting on your head.
         bool has_helmet = false;
-        if( !ccb::domains::items::get_covered_body_parts( clothing ).none() && !clothing.has_flag( flag_POWERARMOR_COMPATIBLE ) &&
+        if( !ccb::domains::items::get_covered_body_parts( clothing ).none() &&
+            !clothing.has_flag( flag_POWERARMOR_COMPATIBLE ) &&
             !clothing.has_flag( flag_AURA ) &&
             ( is_wearing_power_armor( &has_helmet ) &&
-              ( has_helmet || !( ccb::domains::items::covers( clothing,  body_part_head ) || ccb::domains::items::covers( clothing,  body_part_mouth ) ||
+              ( has_helmet || !( ccb::domains::items::covers( clothing,  body_part_head ) ||
+                                 ccb::domains::items::covers( clothing,  body_part_mouth ) ||
                                  ccb::domains::items::covers( clothing,  body_part_eyes ) ) ) ) ) {
             return ret_val<void>::make_failure( _( "Can't wear %s with power armor!" ), clothing.tname() );
         }
@@ -478,7 +488,8 @@ static ret_val<void> rigid_test( const item &clothing, const item &i,
         }
 
         // skip if either item cares only about its layer and they don't match up
-        if( ( ccb::domains::items::is_bp_rigid_selective( i,  sbp ) || ccb::domains::items::is_bp_rigid_selective( clothing,  sbp ) ) &&
+        if( ( ccb::domains::items::is_bp_rigid_selective( i,  sbp ) ||
+              ccb::domains::items::is_bp_rigid_selective( clothing,  sbp ) ) &&
             !ccb::domains::items::has_layer( i,  ccb::domains::items::get_layer( clothing,  sbp ), sbp ) ) {
             continue;
         }
@@ -512,7 +523,8 @@ ret_val<void> outfit::check_rigid_conflicts( const item &clothing, side s ) cons
         item swapped_item( clothing );
         ccb::domains::items::set_side( swapped_item,  s );
         // figure out which sublimbs need to be tested
-        for( const sub_bodypart_id &sbp : ccb::domains::items::get_covered_sub_body_parts( swapped_item ) ) {
+        for( const sub_bodypart_id &sbp : ccb::domains::items::get_covered_sub_body_parts(
+                 swapped_item ) ) {
             if( ccb::domains::items::is_bp_rigid( swapped_item,  sbp ) ) {
                 to_test.emplace( sbp );
             }
@@ -556,12 +568,14 @@ ret_val<void> outfit::check_rigid_conflicts( const item &clothing ) const
 void outfit::one_per_layer_sidedness( item &clothing ) const
 {
     const bool item_one_per_layer = clothing.has_flag( json_flag_ONE_PER_LAYER );
-    if( item_one_per_layer && ccb::domains::items::is_sided( clothing ) && ccb::domains::items::get_side( clothing ) == side::BOTH ) {
+    if( item_one_per_layer && ccb::domains::items::is_sided( clothing ) &&
+        ccb::domains::items::get_side( clothing ) == side::BOTH ) {
         ccb::domains::items::set_side( clothing,  side::LEFT );
     }
 
     for( const item &worn_item : worn ) {
-        const std::optional<side> sidedness_conflict = ccb::domains::items::covers_overlaps( clothing,  worn_item );
+        const std::optional<side> sidedness_conflict = ccb::domains::items::covers_overlaps( clothing,
+                worn_item );
         if( sidedness_conflict && ( item_one_per_layer ||
                                     worn_item.has_flag( json_flag_ONE_PER_LAYER ) ) ) {
             // we can assume both isn't an option because it'll be caught in can_wear
@@ -617,7 +631,7 @@ bool outfit::takeoff( item_location loc, std::list<item> *res, Character &guy )
 
     ccb::domains::items::on_takeoff( it,  guy );
     cata::event e = cata::event::make<event_type::character_takeoff_item>( guy.getID(),
-        it.typeId() );
+                    it.typeId() );
     if( guy.world() != nullptr && guy.world()->events() != nullptr ) {
         guy.world()->events()->send_with_talker( &guy, &loc, e );
     }
@@ -640,7 +654,8 @@ bool outfit::takeoff( item_location loc, std::list<item> *res, Character &guy )
 void outfit::damage_mitigate( const bodypart_id &bp, damage_unit &dam ) const
 {
     for( const item &cloth : worn ) {
-        if( ccb::domains::items::get_coverage( cloth,  bp ) == 100 && ccb::domains::items::covers( cloth,  bp ) ) {
+        if( ccb::domains::items::get_coverage( cloth,  bp ) == 100 &&
+            ccb::domains::items::covers( cloth,  bp ) ) {
             ccb::domains::items::mitigate_damage( cloth,  dam );
         }
     }

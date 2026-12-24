@@ -268,7 +268,8 @@ void view_recipe_crafting_menu( const item &it )
     }
 
     std::string filterstring = string_format( "r:%s", itname );
-    ccb::legacy_frontends::menus::run_with_interactive_choices( you.world() != nullptr ? *you.world() : g->runtime(), [&]() {
+    ccb::legacy_frontends::menus::run_with_interactive_choices( you.world() != nullptr ? *you.world() :
+    g->runtime(), [&]() {
         ccb::domains::character::craft( you, std::nullopt, recipe_id(), filterstring );
     } );
 }
@@ -342,7 +343,8 @@ hint_rating rate_action_read( const avatar &you, const item &it )
     }
 
     std::vector<std::string> dummy;
-    return ccb::domains::character::get_book_reader( you,  it, dummy ) ? hint_rating::good : hint_rating::iffy;
+    return ccb::domains::character::get_book_reader( you,  it,
+            dummy ) ? hint_rating::good : hint_rating::iffy;
 }
 
 hint_rating rate_action_take_off( const avatar &you, const item &it )

@@ -156,7 +156,7 @@ void grave_corpse_rites( map &here, Character &player_character, const item &it 
     }
     if( here.world() != nullptr && here.world()->events() != nullptr ) {
         here.world()->events()->send<event_type::buries_corpse>(
-                player_character.getID(), ccb::domains::items::get_mtype( it )->id, corpse_name );
+            player_character.getID(), ccb::domains::items::get_mtype( it )->id, corpse_name );
     }
 }
 } // namespace
@@ -217,9 +217,9 @@ void construct::done_vehicle( const tripoint_bub_ms &p, Character &who )
         return;
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            who.world(),
-            ccb::protocol::ChoiceSpec::text_input(
-                "construction::done_vehicle", _( "Enter new vehicle name:" ) ) );
+                who.world(),
+                ccb::protocol::ChoiceSpec::text_input(
+                    "construction::done_vehicle", _( "Enter new vehicle name:" ) ) );
     const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
     if( ans == nullptr && cs != nullptr && cs->has_pending_choice() ) {
         return;
@@ -257,8 +257,8 @@ void construct::complete_vehicle( map &here, const tripoint_bub_ms &p,
 
     veh->name = name;
     const int partnum = ccb::domains::vehicles::topology::install_part( *( veh ),  here,
-        point_rel_ms::zero, vpart_from_item( base.typeId() ),
-        item( base ) );
+                        point_rel_ms::zero, vpart_from_item( base.typeId() ),
+                        item( base ) );
     veh->part( partnum ).set_flag( vp_flag::unsalvageable_flag );
 
     // Update the vehicle cache immediately,
@@ -282,9 +282,9 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
         should_reveal = *reveal;
     } else {
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                who.world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "construction::complete_wiring", _( "Also reveal all nearby wirings?" ) ) );
+                    who.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "construction::complete_wiring", _( "Also reveal all nearby wirings?" ) ) );
         const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( who.world() );
         if( ans == nullptr && cs != nullptr && cs->has_pending_choice() ) {
             return;
@@ -350,7 +350,7 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
             // Uses a modified version of the complete_construction formula using 20 minutes with halved yield before the multiplier
             player_character.practice( skill.id,
                                        static_cast<int>( skill.multiplier * ( 5.0 / 6.0 ) * ( 10 + 7.5 * ( skill.min +
-                                           skill.max ) ) ), skill.max );
+                                               skill.max ) ) ), skill.max );
         }
     };
 
@@ -374,7 +374,7 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
             here.spawn_item( p, f.base_item );
         } else {
             drop = here.spawn_items( p, item_group::items_from( f.deconstruct->drop_group,
-                calendar::now( here.world() ) ) );
+                                     calendar::now( here.world() ) ) );
         }
 
         if( f.deconstruct && f.deconstruct->skill.has_value() ) {
@@ -387,7 +387,7 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
                     continue;
                 }
                 item_here.charges -= ccb::domains::items::fill_with( *( it ),  item_here, item_here.charges, false,
-                    true, true );
+                                     true, true );
                 if( item_here.charges <= 0 ) {
                     here.i_rem( p, &item_here );
                     break;
@@ -434,7 +434,7 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
             here.spawn_item( drop_pos, t.base_item );
         } else {
             here.spawn_items( drop_pos, item_group::items_from( t.deconstruct->drop_group,
-                    calendar::now( here.world() ) ) );
+                              calendar::now( here.world() ) ) );
         }
 
         if( t.deconstruct->skill.has_value() ) {

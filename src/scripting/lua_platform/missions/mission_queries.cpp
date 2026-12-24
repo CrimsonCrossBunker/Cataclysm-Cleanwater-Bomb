@@ -269,8 +269,8 @@ sol::table list_instances(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -362,8 +362,8 @@ sol::table selected_instance(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -662,8 +662,8 @@ sol::table select_instance(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }

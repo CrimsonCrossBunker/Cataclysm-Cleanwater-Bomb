@@ -104,8 +104,8 @@ sol::table set_character_demographics(
     sol::table before = character_demographic_state(
                             state, *character );
     if( updates.age ) {
-        ccb::domains::character::mod_base_age( *character, 
-            *updates.age - character->age() );
+        ccb::domains::character::mod_base_age( *character,
+                                               *updates.age - character->age() );
     }
     if( updates.height_cm ) {
         // Mirrors talker_character::set_height and therefore the legacy
@@ -420,7 +420,7 @@ sol::table character_temperature_state(
     result["current_extreme_body_part"] = script_game_id(
             "body_part", current_extreme.id().str() );
     result["convergent_extreme_body_part"] = script_game_id(
-            "body_part", convergent_extreme.id().str() );
+                "body_part", convergent_extreme.id().str() );
     result["current_celsius"] = units::to_celsius( current );
     result["convergent_celsius"] = units::to_celsius( convergent );
     result["legacy_current"] =

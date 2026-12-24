@@ -42,7 +42,7 @@ std::list<item *> item_pocket::all_items_ptr( pocket_type pk_type )
     }
     std::list<item *> all_items_top_level{ all_items_top() };
     for( item *it : all_items_top_level ) {
-        std::list<item *> all_items_internal{ ccb::domains::items::all_items_ptr( *(it),  pk_type ) };
+        std::list<item *> all_items_internal{ ccb::domains::items::all_items_ptr( *( it ),  pk_type ) };
         all_items_top_level.insert( all_items_top_level.end(), all_items_internal.begin(),
                                     all_items_internal.end() );
     }
@@ -56,7 +56,7 @@ std::list<const item *> item_pocket::all_items_ptr( pocket_type pk_type ) const
     }
     std::list<const item *> all_items_top_level{ all_items_top() };
     for( const item *it : all_items_top_level ) {
-        std::list<const item *> all_items_internal{ ccb::domains::items::all_items_ptr( *(it),  pk_type ) };
+        std::list<const item *> all_items_internal{ ccb::domains::items::all_items_ptr( *( it ),  pk_type ) };
         all_items_top_level.insert( all_items_top_level.end(), all_items_internal.begin(),
                                     all_items_internal.end() );
     }
@@ -177,7 +177,7 @@ units::length item_pocket::item_length_modifier() const
     units::length total_length = 0_mm;
     for( const item &it : contents ) {
         total_length = std::max( static_cast<units::length>( it.length() * std::cbrt(
-                data->volume_multiplier ) ),
+                                     data->volume_multiplier ) ),
                                  total_length );
     }
     return total_length;
@@ -463,7 +463,7 @@ bool item_pocket::detonate( const tripoint_bub_ms &pos, std::vector<item> &drops
 void item_pocket::remove_all_ammo( Character &guy )
 {
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( ccb::domains::items::is_irremovable( *(iter) ) ) {
+        if( ccb::domains::items::is_irremovable( *( iter ) ) ) {
             iter++;
             continue;
         }
@@ -475,7 +475,7 @@ void item_pocket::remove_all_ammo( Character &guy )
 void item_pocket::remove_all_mods( Character &guy )
 {
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( ccb::domains::items::is_toolmod( *(iter) ) ) {
+        if( ccb::domains::items::is_toolmod( *( iter ) ) ) {
             guy.i_add_or_drop( *iter );
             iter = contents.erase( iter );
         } else {
@@ -490,7 +490,8 @@ void item_pocket::set_item_defaults()
     for( item &contained_item : contents ) {
         /* for guns and other items defined to have a magazine but don't use "ammo" */
         if( contained_item.is_magazine() ) {
-            if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( contained_item.ammo_default() ) ) {
+            if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of(
+                    contained_item.ammo_default() ) ) {
                 contained_item.ammo_set( contained_item.ammo_default(),
                                          ccb::domains::items::ammo_capacity( contained_item, *at, false,
                                                  contained_item.runtime_state().world ) / 2 );

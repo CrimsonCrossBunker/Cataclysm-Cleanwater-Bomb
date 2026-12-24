@@ -218,7 +218,8 @@ bool item::is_owned_by( const monster &m, bool available_to_take ) const
     return false;
 }
 
-bool ccb::domains::items::is_old_owner( const item &item_self,  const Character &c, bool available_to_take )
+bool ccb::domains::items::is_old_owner( const item &item_self,  const Character &c,
+                                        bool available_to_take )
 {
     if( item_self.get_old_owner().is_null() ) {
         return available_to_take;
@@ -293,10 +294,12 @@ void ccb::domains::items::validate_ownership( const item &item_self,
     if( factions == nullptr ) {
         return;
     }
-    if( !item_self.runtime_state().old_owner.is_null() && !factions->get( item_self.runtime_state().old_owner, false ) ) {
+    if( !item_self.runtime_state().old_owner.is_null() &&
+        !factions->get( item_self.runtime_state().old_owner, false ) ) {
         ccb::domains::items::remove_old_owner( item_self );
     }
-    if( !item_self.runtime_state().owner.is_null() && !factions->get( item_self.runtime_state().owner, false ) ) {
+    if( !item_self.runtime_state().owner.is_null() &&
+        !factions->get( item_self.runtime_state().owner, false ) ) {
         ccb::domains::items::remove_owner( item_self );
     }
 }
@@ -405,7 +408,8 @@ std::optional<nc_color> color_for_bionic_or_activity(
     if( it.has_flag( flag_LEAK_DAM ) && it.has_flag( flag_RADIOACTIVE ) && it.damage() > 0 ) {
         return c_light_green;
     }
-    if( ( it.active && !ccb::domains::items::has_temperature( it ) ) || ( it.is_corpse() && ccb::domains::items::can_revive( it ) ) ) {
+    if( ( it.active && !ccb::domains::items::has_temperature( it ) ) || ( it.is_corpse() &&
+            ccb::domains::items::can_revive( it ) ) ) {
         // Active items show up as yellow (corpses only if reviving)
         return c_yellow;
     }
@@ -516,7 +520,8 @@ std::optional<nc_color> color_for_ranged_or_ammo_or_mag(
         [&it]( const item & other ) {
             return ccb::domains::items::magazine_compatible( other ).count( it.typeId() ) > 0;
         } );
-        bool has_ammo = !ccb::domains::character::find_ammo( *player_character, it, false, -1, false ).empty();
+        bool has_ammo = !ccb::domains::character::find_ammo( *player_character, it, false, -1,
+                        false ).empty();
         if( has_gun && has_ammo ) {
             return c_green;
         }
@@ -549,7 +554,8 @@ std::optional<nc_color> color_for_book_item(
         return c_light_blue;
     }
     if( it.type->can_use( "MA_MANUAL" ) &&
-        !player_character->progression().martial_arts_data->has_martialart( martial_art_learned_from( *it.type ) ) ) {
+        !player_character->progression().martial_arts_data->has_martialart( martial_art_learned_from(
+                    *it.type ) ) ) {
         return c_light_blue;
     }
     if( tmp.skill &&
@@ -565,7 +571,8 @@ std::optional<nc_color> color_for_book_item(
 
 } // namespace
 
-nc_color ccb::domains::items::color_in_inventory( const item &item_self,  const Character *const ch )
+nc_color ccb::domains::items::color_in_inventory( const item &item_self,
+        const Character *const ch )
 {
     const Character *resolved_ch = ch;
     if( resolved_ch == nullptr && item_self.runtime_state().world != nullptr &&
@@ -581,13 +588,15 @@ nc_color ccb::domains::items::color_in_inventory( const item &item_self,  const 
     if( const std::optional<nc_color> c = color_for_status_flags( item_self, resolved_ch ) ) {
         return *c;
     }
-    if( const std::optional<nc_color> c = color_for_bionic_or_activity( item_self, resolved_ch, base ) ) {
+    if( const std::optional<nc_color> c = color_for_bionic_or_activity( item_self, resolved_ch,
+                                          base ) ) {
         return *c;
     }
     if( const std::optional<nc_color> c = color_for_food_item( item_self, resolved_ch, base ) ) {
         return *c;
     }
-    if( const std::optional<nc_color> c = color_for_ranged_or_ammo_or_mag( item_self, resolved_ch, base ) ) {
+    if( const std::optional<nc_color> c = color_for_ranged_or_ammo_or_mag( item_self, resolved_ch,
+                                          base ) ) {
         return *c;
     }
     if( const std::optional<nc_color> c = color_for_book_item( item_self, resolved_ch, base ) ) {
@@ -615,7 +624,7 @@ void ccb::domains::items::handle_pickup_ownership( item &item_self,  Character &
                                              c.has_native_player_control() ) ) {
             const std::vector<Creature *> candidates =
                 c.world()->creatures() != nullptr ?
-                c.world()->creatures()->get_creatures_if( [&c, &here]( const Creature & cr ) {
+            c.world()->creatures()->get_creatures_if( [&c, &here]( const Creature & cr ) {
                 return &cr != &c && rl_dist( cr.pos_abs(), c.pos_abs() ) < MAX_VIEW_DISTANCE &&
                        cr.sees( here, c );
             } ) : std::vector<Creature *> {};
@@ -661,7 +670,7 @@ void ccb::domains::items::handle_pickup_ownership( item &item_self,  Character &
             }
             if( !witnesses.empty() ) {
                 ccb::domains::items::set_old_owner( item_self,  item_self.get_owner() );
-                witnesses[0].creature->witness_thievery( (&item_self) );
+                witnesses[0].creature->witness_thievery( ( &item_self ) );
             }
             item_self.set_owner( c );
         }
@@ -679,7 +688,7 @@ void ccb::domains::items::on_pickup( item &item_self,  Character &p )
         p.world()->primary_character()->getID().is_valid() ) {
         ccb::domains::items::handle_pickup_ownership( item_self,  p );
     }
-    item_self.get_contents().on_pickup( p, (&item_self) );
+    item_self.get_contents().on_pickup( p, ( &item_self ) );
 
     ccb::domains::character::flag_encumbrance( p );
     ccb::domains::character::on_item_acquire( p,  item_self );
@@ -697,7 +706,8 @@ void ccb::domains::items::update_inherited_flags( item &item_self )
         }
     };
 
-    for( const item *e : item_self.is_gun() ? ccb::domains::items::gunmods( item_self ) : ccb::domains::items::toolmods( item_self ) ) {
+    for( const item *e : item_self.is_gun() ? ccb::domains::items::gunmods(
+             item_self ) : ccb::domains::items::toolmods( item_self ) ) {
         // gunmods fired separately do not contribute to base gun flags
         if( !e->is_gun() ) {
             inehrit_flags( e->get_flags() );

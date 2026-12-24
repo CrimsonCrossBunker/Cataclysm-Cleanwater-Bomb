@@ -90,7 +90,7 @@ bool can_wait_here( const Character &who, map &here )
            ( !veh->is_flying_in_air() && !veh->is_falling && !veh->velocity &&
              !( veh->cruise_velocity &&
                 ( ( veh->is_watercraft() && veh->can_float( here ) ) ||
-                  ccb::domains::vehicles::kinematics::sufficient_wheel_config( *(veh) ) ) ) &&
+                  ccb::domains::vehicles::kinematics::sufficient_wheel_config( *( veh ) ) ) ) &&
              !( veh->is_in_water( true ) && !veh->can_float( here ) ) );
 }
 
@@ -117,7 +117,8 @@ bool start_wait( Character &who, map &here, const wait_selection &choice,
     const character_action_guard lifetime( who );
     if( !lifetime || who.is_dead_state() || who.in_sleep_state() || who.mind().activity ||
         who.get_moves() <= 0 || who.pos_abs() != choice.origin || !here.inbounds( choice.origin ) ||
-        !can_wait_here( who, here ) || ( choice.alarm && !ccb::domains::character::has_alarm_clock( who ) ) ) {
+        !can_wait_here( who, here ) || ( choice.alarm &&
+                                         !ccb::domains::character::has_alarm_clock( who ) ) ) {
         return false;
     }
     const bool watch = ccb::domains::character::has_watch( who ) || choice.alarm;
@@ -196,7 +197,8 @@ ret_val<void> can_start_sleep( Character &who, map &here )
     if( !here.inbounds( p ) ) {
         return ret_val<void>::make_failure();
     }
-    if( !here.veh_at( p ) && ccb::domains::character::get_comfort_data_for( who,  p ).human_or_impossible() ) {
+    if( !here.veh_at( p ) &&
+        ccb::domains::character::get_comfort_data_for( who,  p ).human_or_impossible() ) {
         if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
             return ret_val<void>::make_failure( _( "You cannot sleep while swimming." ) );
         }
@@ -236,7 +238,8 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
             return false;
         }
         if( choice.alarm_hours != 0 &&
-            ( choice.alarm_hours < 3 || choice.alarm_hours > 9 || !ccb::domains::character::has_alarm_clock( who ) ) ) {
+            ( choice.alarm_hours < 3 || choice.alarm_hours > 9 ||
+              !ccb::domains::character::has_alarm_clock( who ) ) ) {
             who.add_msg_if_player( m_info, _( "You can't set that alarm." ) );
             return false;
         }
@@ -289,7 +292,8 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
     ccb::domains::character::get_comfort_at( who,  who.pos_bub( here ) ).add_try_msgs( who );
     who.add_msg_if_player( _( "You start trying to fall asleep." ) );
     if( ccb::domains::character::has_active_bionic( who,  bio_soporific ) ) {
-        who.metabolism().bio_soporific_powered_at_last_sleep_check = ccb::domains::character::has_power( who );
+        who.metabolism().bio_soporific_powered_at_last_sleep_check = ccb::domains::character::has_power(
+                    who );
         if( who.metabolism().bio_soporific_powered_at_last_sleep_check ) {
             who.add_msg_if_player( m_good, _( "Your soporific inducer starts working its magic." ) );
         } else {
@@ -380,7 +384,7 @@ bool comfort_data::try_get_sleep_aid_at( map &here, const tripoint_bub_ms &p, it
             result = *item_it;
             return true;
         } else if( item_it->has_flag( flag_SLEEP_AID_CONTAINER ) ) {
-            if( ccb::domains::items::num_item_stacks( *(item_it) ) > 1 ) {
+            if( ccb::domains::items::num_item_stacks( *( item_it ) ) > 1 ) {
                 continue;
             }
             for( const item *it : item_it->all_items_top() ) {

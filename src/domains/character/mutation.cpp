@@ -198,19 +198,23 @@ int ccb::domains::character::get_instability_per_category( const Character &char
     return mut_count;
 }
 
-int ccb::domains::character::get_total_in_category( const Character &char_self,  const mutation_category_id &categ,
-                                      enum mut_count_type count_type )
+int ccb::domains::character::get_total_in_category( const Character &char_self,
+        const mutation_category_id &categ,
+        enum mut_count_type count_type )
 {
-    std::vector<trait_id> list = ccb::domains::character::get_in_category( char_self,  categ, count_type );
+    std::vector<trait_id> list = ccb::domains::character::get_in_category( char_self,  categ,
+                                 count_type );
     return list.size();
 
 }
 
-int ccb::domains::character::get_total_in_category_char_has( const Character &char_self,  const mutation_category_id &categ,
+int ccb::domains::character::get_total_in_category_char_has( const Character &char_self,
+        const mutation_category_id &categ,
         enum mut_count_type count_type )
 {
     int mut_count = 0;
-    std::vector<trait_id> list = ccb::domains::character::get_in_category( char_self,  categ, count_type );
+    std::vector<trait_id> list = ccb::domains::character::get_in_category( char_self,  categ,
+                                 count_type );
     for( const trait_id mut : list ) {
         if( ccb::domains::character::has_permanent_trait( char_self, mut ) ) {
             mut_count++;
@@ -317,7 +321,8 @@ void Character::set_mutation( const trait_id &trait, const mutation_variant *var
     ccb::domains::character::set_mutation_unsafe( *this,  trait, variant );
 }
 
-void ccb::domains::character::set_mut_variant( Character &char_self,  const trait_id &trait, const mutation_variant *variant )
+void ccb::domains::character::set_mut_variant( Character &char_self,  const trait_id &trait,
+        const mutation_variant *variant )
 {
     auto mutit = char_self.body_state().cached_mutations.find( trait );
     if( mutit != char_self.body_state().cached_mutations.end() ) {

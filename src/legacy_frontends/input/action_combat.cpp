@@ -192,7 +192,7 @@ std::optional<bool> handle_action_item_equip_and_mp(
 #endif
                 ccb::protocol::WorldCommand cmd;
                 cmd.actor = ccb::protocol::ActorRef::from_character(
-                    player_character.getID().get_value() );
+                                player_character.getID().get_value() );
                 cmd.authority = ccb::protocol::command_authority::player;
                 cmd.payload = ccb::protocol::WieldItemCmd{
                     loc->typeId().str(),
@@ -341,7 +341,7 @@ std::optional<bool> handle_action_reload_and_throw(
 }
 
 std::optional<bool> handle_action_ranged_and_spell(
-    action_id &act, avatar &player_character, item_location weapon )
+    action_id &act, avatar &player_character, item_location weapon, map &here )
 {
     switch( act ) {
         case ACTION_FIRE:
@@ -390,13 +390,28 @@ std::optional<bool> handle_action_ranged_and_spell(
                 }
             }
             break;
+        case ACTION_RELEASE_BOLT: {
+#ifdef MP_ENABLED
+            const int pre_bolt_moves = player_character.get_moves();
+#endif
+            if( !weapon || !weapon->is_gun() || weapon->is_gunmod() ) {
+                add_msg( m_info, _( "You are not wielding a firearm." ) );
+            } else {
+                ccb::internal::combat_split::manual_release_or_cycle_bolt(
+                    player_character, here, *weapon );
+            }
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_bolt_moves );
+#endif
+            break;
+        }
         case ACTION_SELECT_DEFAULT_AMMO:
             if( weapon && weapon->is_gun() && !weapon->is_gunmod() &&
                 ( weapon->has_flag( flag_RELOAD_ONE ) || weapon->has_flag( flag_RELOAD_AND_SHOOT ) ) ) {
                 item::reload_option opt =
-                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-                        return player_character.select_ammo( weapon, false );
-                    } );
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+                    return player_character.select_ammo( weapon, false );
+                } );
                 if( !opt ) {
                     break;
                 }
@@ -505,7 +520,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
         return *r;
     }
     if( const std::optional<bool> r =
-            handle_action_ranged_and_spell( act, player_character, weapon ) ) {
+            handle_action_ranged_and_spell( act, player_character, weapon, here ) ) {
         return *r;
     }
     return handle_action_char_craft_and_vehicle( g_inst, act, player_character, here );

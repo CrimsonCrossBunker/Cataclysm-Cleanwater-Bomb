@@ -412,7 +412,8 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
         const mission_type_id mission_type( "KILL_YOUR_BEST_FRIEND" );
         mission *first = create_mission( owner, mission_type );
         mission *second = create_mission( owner, mission_type );
-        faction *hunters = g->sim_world().faction_manager_ptr->get( faction_id( "vampire_hunters" ), false );
+        faction *hunters = g->sim_world().faction_manager_ptr->get( faction_id( "vampire_hunters" ),
+                           false );
         REQUIRE( hunters != nullptr );
         const restore_on_out_of_scope restore_likes( hunters->likes_u );
         const restore_on_out_of_scope restore_respects( hunters->respects_u );
@@ -624,7 +625,7 @@ TEST_CASE( "xedra_sky_island_amplifiers_use_native_items_and_recipes",
     CHECK( player.has_trait( werewolf ) == supreme );
     CHECK( count_weaknesses() == before_weaknesses + ( supreme ? 2 : 1 ) );
     const effect &potency = player.get_effect( efftype_id( supreme
-        ? "vampire_virus_post_mortal" : "vampire_virus_ascendant" ) );
+                            ? "vampire_virus_post_mortal" : "vampire_virus_ascendant" ) );
     CHECK( potency.get_intensity() == 1 );
     CHECK( potency.is_permanent() );
 }
@@ -925,7 +926,7 @@ TEST_CASE( "xedra_anathema_sunlight_preserves_burn_and_sunrise_deadlines",
     std::vector<lua_turn_task> &global_tasks = g->sim_world().lua_avatar_turn_tasks;
     const auto move = [&] {
         get_event_bus().send<event_type::avatar_moves>( mtype_id::NULL_ID(), here.ter( tile ).id(),
-        move_mode_id( "walk" ), false, tile.z() );
+                move_mode_id( "walk" ), false, tile.z() );
     };
 
     SECTION( "outdoors rolls separately for six parts and shelter stops the pending tick" ) {
@@ -1063,7 +1064,8 @@ TEST_CASE( "xedra_weakness_reshuffle_preserves_crafting_and_saved_attempts",
         player.learn_recipe( &reshuffle_recipe.obj() );
         ccb::domains::character::make_craft( player,  reshuffle_recipe, 1 );
         REQUIRE( player.mind().activity.id() == activity_id( "ACT_CRAFT" ) );
-        for( int turn = 0; turn < 120 && player.mind().activity.id() == activity_id( "ACT_CRAFT" ); ++turn ) {
+        for( int turn = 0; turn < 120 &&
+             player.mind().activity.id() == activity_id( "ACT_CRAFT" ); ++turn ) {
             player.set_moves( 100 );
             player.mind().activity.do_turn( player );
         }

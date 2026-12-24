@@ -96,7 +96,8 @@ bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
     ccb::sim::WorldRuntime *const wr = who.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
-    if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::validate_grab( who,  here ) ) {
+    if( who.get_grab_type() != object_type::VEHICLE ||
+        !ccb::domains::character::validate_grab( who,  here ) ) {
         who.grab( object_type::NONE );
         return false;
     }
@@ -117,7 +118,7 @@ bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
         return false;
     }
 
-    ccb::domains::vehicles::kinematics::invalidate_mass( *(grabbed_vehicle) );
+    ccb::domains::vehicles::kinematics::invalidate_mass( *( grabbed_vehicle ) );
     const int max_str_req = grabbed_vehicle->total_mass( here ) / 10_kilogram;
     int str = ccb::domains::character::get_arm_str( who );
     const bool going_up_stairs = dp.z() > 0;
@@ -371,7 +372,8 @@ tripoint_rel_ms compute_grabbed_veh_move_dir(
     }
     ccb::domains::vehicles::topology::precalc_mounts( *grabbed_vehicle, 1, precalc_dir,
             ccb::domains::vehicles::kinematics::pivot_point( *grabbed_vehicle, here ) );
-    grabbed_vehicle->pos -= ccb::domains::vehicles::kinematics::pivot_displacement( *grabbed_vehicle ).raw();
+    grabbed_vehicle->pos -= ccb::domains::vehicles::kinematics::pivot_displacement(
+                                *grabbed_vehicle ).raw();
 
     const tripoint_bub_ms new_part_pos = grabbed_vehicle->pos_bub( here ) +
                                          grabbed_vehicle->part( grabbed_part ).precalc[1];
@@ -475,7 +477,8 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
     ccb::sim::WorldRuntime *const wr = who.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
-    if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::validate_grab( who, here ) ) {
+    if( who.get_grab_type() != object_type::VEHICLE ||
+        !ccb::domains::character::validate_grab( who, here ) ) {
         who.grab( object_type::NONE );
         return false;
     }
@@ -498,7 +501,8 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
             who.triggers_grab_theft_prompt() ) || !lifetime ) {
         return true;
     }
-    if( who.pos_abs() != operator_position || ccb::domains::character::grab_generation( who ) != generation ) {
+    if( who.pos_abs() != operator_position ||
+        ccb::domains::character::grab_generation( who ) != generation ) {
         return true;
     }
     grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );

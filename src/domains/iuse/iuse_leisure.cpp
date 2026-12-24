@@ -172,7 +172,7 @@ void iuse::play_music( Character *p, const tripoint_bub_ms &source, const int vo
     std::string sound = "music";
 
     auto lambda_should_do_effects = [&source, &volume]( Character * p ) {
-        return p && ccb::domains::character::can_hear( *(p),  source, volume ) && !p->in_sleep_state();
+        return p && ccb::domains::character::can_hear( *( p ),  source, volume ) && !p->in_sleep_state();
     };
 
     auto lambda_add_music_effects = [&max_morale, &volume]( Character & guy ) {
@@ -228,7 +228,7 @@ void iuse::make_music( Character *p, const tripoint_bub_ms &source, int volume, 
         sounds::sound( p != nullptr ? p->world() : nullptr, source, volume, sounds::sound_t::music,
                        _( "music" ), false, "music", "music" );
     }
-    if( ! p || !ccb::domains::character::can_hear( *(p),  source, volume ) ) {
+    if( ! p || !ccb::domains::character::can_hear( *( p ),  source, volume ) ) {
         return;
     }
     p->add_effect( effect_music, 1_turns );
@@ -256,7 +256,7 @@ std::optional<int> iuse::mp3_on( Character *p, item *it, const tripoint_bub_ms &
 
 std::optional<int> iuse::rpgdie( Character *you, item *die, const tripoint_bub_ms & )
 {
-    if( ccb::domains::character::cant_do_mounted( *(you) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( you ) ) ) {
         return std::nullopt;
     }
     // A stack of dice (count_by_charges) is a single item object; setting the
@@ -293,8 +293,8 @@ std::optional<int> iuse::rpgdie( Character *you, item *die, const tripoint_bub_m
 namespace
 {
 void assign_portable_game_session( Character *p, item *it,
-                                 const std::vector<npc *> &friends_w_game,
-                                 bool w_friends )
+                                   const std::vector<npc *> &friends_w_game,
+                                   bool w_friends )
 {
     const item_location game_loc = locate_cutting_tool( *p, *it );
     if( !game_loc ) {
@@ -309,7 +309,8 @@ void assign_portable_game_session( Character *p, item *it,
             entertain_players.emplace_back( n->getID() );
         }
         for( npc *n : friends_w_game ) {
-            std::vector<item_location> nit = ccb::domains::character::cache_get_items_with( *n, it->typeId(), [](
+            std::vector<item_location> nit = ccb::domains::character::cache_get_items_with( *n,
+                                             it->typeId(), [](
             const item_location & i ) {
                 return ccb::domains::items::ammo_sufficient( *i, nullptr );
             } );
@@ -348,21 +349,23 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
         // Long action
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) || p->cant_do_underwater() ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) || p->cant_do_underwater() ) {
         return std::nullopt;
     }
     if( p->has_trait( trait_ILLITERATE ) ) {
         p->add_msg_if_player( m_info, _( "You can't make sense of the text." ) );
         return std::nullopt;
     }
-    if( it->typeId() != itype_arcade_machine && !ccb::domains::items::ammo_sufficient( *(it), p ) ) {
+    if( it->typeId() != itype_arcade_machine && !ccb::domains::items::ammo_sufficient( *( it ), p ) ) {
         p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it->tname() );
         return std::nullopt;
     }
 
-    std::vector<npc *> friends_w_game = world->creatures()->get_npcs_if( [&it, p, &here]( const npc & n ) {
+    std::vector<npc *> friends_w_game = world->creatures()->get_npcs_if( [&it, p,
+         &here]( const npc & n ) {
         return n.is_player_ally() && p->sees( here, n ) &&
-               ccb::domains::character::can_hear( n, p->pos_bub(), ccb::domains::character::get_shout_volume( *p ) ) &&
+               ccb::domains::character::can_hear( n, p->pos_bub(),
+                       ccb::domains::character::get_shout_volume( *p ) ) &&
         n.has_item_with( [&it]( const item & i ) {
             return i.typeId() == it->typeId() && ccb::domains::items::ammo_sufficient( i, nullptr );
         } );
@@ -382,10 +385,10 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
         game_options.push_back( { "play_alone", _( "Play something alone" ), true } );
     }
     const ccb::protocol::ChoiceAnswer *const game_ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::portable_game", _( "What do you want to play?" ),
-            std::move( game_options ) ) );
+                world,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::portable_game", _( "What do you want to play?" ),
+                    std::move( game_options ) ) );
     const int game_choice = ( game_ans && !game_ans->cancelled && game_ans->selected_index )
                             ? ( *game_ans->selected_index + 1 ) : -1;
 
@@ -412,9 +415,9 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
         std::string msg;
         msg.append( "***  " );
         msg.append( string_format( _( "You check your health metrics on your %s." ), it->tname( 1,
-                false ) ) );
+                                   false ) ) );
         msg.append( "  ***\n\n" );
-        const int bpm = ccb::domains::character::heartrate_bpm( *(p) );
+        const int bpm = ccb::domains::character::heartrate_bpm( *( p ) );
         msg.append( "-> " );
         msg.append( string_format( _( "Your heart rate is %i bpm." ), bpm ) );
         if( bpm > 179 ) {
@@ -422,7 +425,7 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
             msg.append( "-> " );
             msg.append( _( "WARNING!  Slow down!  Your pulse is getting too high, champion!" ) );
         }
-        const std::string exercise = ccb::domains::character::activity_level_str( *(p) );
+        const std::string exercise = ccb::domains::character::activity_level_str( *( p ) );
         msg.append( "\n" );
         msg.append( "-> " );
         if( exercise == "NO_EXERCISE" ) {
@@ -473,7 +476,8 @@ std::optional<int> iuse::vibe( Character *p, item *it, const tripoint_bub_ms & )
         p->add_msg_if_player( m_info, _( "It might be waterproof, but your lungs aren't." ) );
         return std::nullopt;
     }
-    if( ccb::domains::items::uses_energy( *(it) ) && !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( ccb::domains::items::uses_energy( *( it ) ) &&
+        !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it->tname() );
         return std::nullopt;
     }
@@ -505,7 +509,7 @@ std::optional<int> iuse::vibe( Character *p, item *it, const tripoint_bub_ms & )
 
 std::optional<int> iuse::talking_doll( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it->tname() );
         return std::nullopt;
     }
@@ -567,7 +571,9 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     }
 
     std::vector<npc *> followers = world->creatures()->get_npcs_if( [p, &here]( const npc & n ) {
-        return n.is_ally( *p ) && p->sees( here, n ) && ccb::domains::character::can_hear( n,  p->pos_bub(), ccb::domains::character::get_shout_volume( *(p) ) );
+        return n.is_ally( *p ) && p->sees( here, n ) &&
+               ccb::domains::character::can_hear( n,  p->pos_bub(),
+                       ccb::domains::character::get_shout_volume( *( p ) ) );
     } );
     int fcount = followers.size();
     const bool w_friends = fcount > 0;
@@ -580,9 +586,9 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     int winner_index = -1;
 
     auto assign_game_activity = [&play_time, &entertain_item, &entertain_players,
-    &winner_index]( Character * p ) {
+                &winner_index]( Character * p ) {
         tabletop_game_activity_actor tabletop_game_act( play_time, entertain_item, entertain_players,
-            winner_index );
+                winner_index );
         p->assign_activity( tabletop_game_act );
     };
 
@@ -594,10 +600,10 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
             { "ME", _( "Play alone" ), true },
         };
         const ccb::protocol::ChoiceAnswer *const f_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::entertain_friends", string_format( qstr, it->tname() ),
-                std::move( friend_opts ) ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::entertain_friends", string_format( qstr, it->tname() ),
+                        std::move( friend_opts ) ) );
         const std::string res = ( f_ans && !f_ans->cancelled ) ? f_ans->selected_id : "";
         if( res == "FRIENDS" ) {
             if( fcount > 1 ) {
@@ -627,8 +633,8 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
 
     const std::string play_prompt = string_format( _( "Play a game with the %s?" ), it->tname() );
     const ccb::protocol::ChoiceAnswer *const alone_ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::confirm( "iuse::entertain_alone", play_prompt ) );
+                world,
+                ccb::protocol::ChoiceSpec::confirm( "iuse::entertain_alone", play_prompt ) );
     if( alone_ans && !alone_ans->cancelled && alone_ans->confirmed ) {
         p->add_msg_if_player( _( "You start playing." ) );
         assign_game_activity( p );

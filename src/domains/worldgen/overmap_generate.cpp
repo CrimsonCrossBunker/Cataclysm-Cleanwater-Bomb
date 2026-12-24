@@ -55,17 +55,24 @@ class ScopedOvermapGenContext
                                  const std::unordered_map<tripoint_om_omt, overmap_special_id> &existing,
                                  const std::unordered_set<tripoint_om_omt> &existing_safe )
             : slot_( slot ), prev_scratch_( *slot ) {
-            for( const auto &kv : existing ) { scratch_.placed_special_ids.insert( kv.second ); }
+            for( const auto &kv : existing ) {
+                scratch_.placed_special_ids.insert( kv.second );
+            }
             scratch_.placed_specials_valid = true;
             scratch_.rebuild_safe_worldgen( existing_safe );
             *slot_ = &scratch_;
-            if( !atlas ) { return; }
-            const std::uint64_t world_seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : rng_get_first_seed();
+            if( !atlas ) {
+                return;
+            }
+            const std::uint64_t world_seed = wr != nullptr ? ccb::domains::game::get_seed(
+                                                 *wr ) : rng_get_first_seed();
             const std::uint64_t mixed = mix_worldgen_seed( world_seed, loc );
             om_rng_.emplace( static_cast<unsigned int>( mixed ^ ( mixed >> 32 ) ) );
             rng_guard_.emplace( *om_rng_ );
         }
-        ~ScopedOvermapGenContext() { *slot_ = prev_scratch_; }
+        ~ScopedOvermapGenContext() {
+            *slot_ = prev_scratch_;
+        }
         ScopedOvermapGenContext( const ScopedOvermapGenContext & ) = delete;
         ScopedOvermapGenContext &operator=( const ScopedOvermapGenContext & ) = delete;
 
@@ -508,11 +515,12 @@ void overmap::populate_connections_out_from_neighbors( const std::vector<const o
         }
     };
     const auto side_connections = [&]( const om_direction::type dir )
-        -> const std::map<string_id<overmap_connection>, std::vector<tripoint_om_omt>> * {
+    -> const std::map<string_id<overmap_connection>, std::vector<tripoint_om_omt>>* {
         const std::size_t idx = static_cast<std::size_t>( dir );
-        if( spec_ctx_ != nullptr ) {
+        if( spec_ctx_ != nullptr )
+        {
             return ( spec_ctx_->neighbor_mask & static_cast<std::uint8_t>( 1U << idx ) ) != 0 ?
-                   &spec_ctx_->neighbor_connections_out[idx] : nullptr;
+            &spec_ctx_->neighbor_connections_out[idx] : nullptr;
         }
         return neighbor_overmaps[idx] != nullptr ? &neighbor_overmaps[idx]->connections_out : nullptr;
     };

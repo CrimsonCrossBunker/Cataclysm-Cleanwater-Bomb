@@ -360,7 +360,8 @@ void vehicle::autodrive_controller::precompute_data( map &here )
         // initialize car and driver properties
         data.land_ok = ccb::domains::vehicles::kinematics::valid_wheel_config( driven_veh,  here );
         data.water_ok = driven_veh.can_float( here );
-        data.is_flying = ccb::domains::vehicles::kinematics::is_aircraft( driven_veh,  here ) && driven_veh.is_flying_in_air();
+        data.is_flying = ccb::domains::vehicles::kinematics::is_aircraft( driven_veh,  here ) &&
+                         driven_veh.is_flying_in_air();
         data.air_ok = data.is_flying;
         data.max_cautious_speed_tps = std::min(
                                           data.is_flying ? MAX_AIR_SPEED_TPS : MAX_CAUTIOUS_SPEED_TPS,

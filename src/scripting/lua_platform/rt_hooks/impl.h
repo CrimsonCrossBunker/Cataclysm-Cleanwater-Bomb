@@ -43,6 +43,7 @@
 #include "domains/map/field.h" // IWYU pragma: export
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "domains/items/item_uid.h" // IWYU pragma: export
+#include "scripting/lua_platform/lua_error_reporter.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_creatures.h" // IWYU pragma: export

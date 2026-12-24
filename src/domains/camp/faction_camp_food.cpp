@@ -155,7 +155,7 @@ std::string basecamp::craft_description( const recipe_id &itm )
     const requirement_data &req = making.simple_requirements();
     auto tools = req.get_folded_tools_list( nullptr, pane, c_white, _inv, 1 );
     auto comps = req.get_folded_components_list( nullptr, pane, c_white, _inv,
-        making.get_component_filter(), 1 );
+                 making.get_component_filter(), 1 );
 
     component_print_buffer.insert( component_print_buffer.end(), tools.begin(), tools.end() );
     component_print_buffer.insert( component_print_buffer.end(), comps.begin(), comps.end() );
@@ -170,9 +170,9 @@ std::string basecamp::craft_description( const recipe_id &itm )
     comp = string_format( _( "Skill used: %s\nDifficulty: %d\n%s\nTime: %s\nCalories per craft: %s\n" ),
                           making.skill_used.obj().name(), making.difficulty, comp,
                           to_string( world(), base_camps::to_workdays( making.batch_duration(
-                                  who, camp_ctx ) ) ),
+                                         who, camp_ctx ) ) ),
                           time_to_food( base_camps::to_workdays( making.batch_duration(
-                                  who, camp_ctx ) ),
+                                            who, camp_ctx ) ),
                                         itm.obj().exertion_level() ) );
     return comp;
 }
@@ -418,7 +418,7 @@ int basecamp::time_to_food( time_duration total_time, float work_exertion_level,
     // logic here reverses base_camps::to_workdays
     const int days = to_days<int>( total_time );
     const time_duration work_and_travel_time = days * work_day_hours * 1_hours + total_time - days *
-        24_hours;
+            24_hours;
     const time_duration work_time = work_and_travel_time - travel_time;
 
     float effective_hours = work_time * work_exertion_level / 1_hours +
@@ -448,7 +448,7 @@ static time_point rot_time( const item &it, item *const container,
     }
     float spoil_mod = base_spoil_multiplier;
     if( container ) {
-        if( item_pocket *const pocket = ccb::domains::items::contained_where( *(container),  it ) ) {
+        if( item_pocket *const pocket = ccb::domains::items::contained_where( *( container ),  it ) ) {
             spoil_mod *= pocket->spoil_multiplier();
         }
     }
@@ -457,7 +457,8 @@ static time_point rot_time( const item &it, item *const container,
         return calendar::turn_zero;
     }
     // @TODO: this does not handle fridges or things like root cellar, but maybe it shouldn't.
-    const time_duration rots_in = ( ccb::domains::items::get_shelf_life( it ) - ccb::domains::items::get_rot( it ) ) / spoil_mod;
+    const time_duration rots_in = ( ccb::domains::items::get_shelf_life( it ) -
+                                    ccb::domains::items::get_rot( it ) ) / spoil_mod;
 
     // truncate to nearest day (gross)
     return ( ( now + rots_in ) / 1_days ) * 1_days;

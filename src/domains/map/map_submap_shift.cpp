@@ -6,6 +6,7 @@
 #include "domains/items/item_contents.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle.h"
+#include "domains/worldgen/north_america_elevation.h"
 
 static const ter_str_id ter_t_open_air( "t_open_air" );
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
@@ -461,7 +462,13 @@ void ccb::domains::maps::add_tree_tops( map &map_self,  const tripoint_rel_sm &g
         return;
     }
 
-    bool check_tree_tops = grid.z() > map_self.min_z();
+    const bool check_tree_tops = grid.z() > map_self.min_z();
+    // A resident window edge is not the bottom of the world. In particular,
+    // looking upwards must not seal the air at its new lower edge with rock.
+    if( !check_tree_tops && ( map_self.z_origin() != 0 ||
+                              north_america::elevation_active( map_self.world() ) ) ) {
+        return;
+    }
 
     submap *const sub_below = check_tree_tops ? map_self.get_submap_at_grid(
                                   grid + tripoint_rel_sm::below ) :

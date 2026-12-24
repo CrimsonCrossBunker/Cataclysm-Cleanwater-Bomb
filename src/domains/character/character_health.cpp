@@ -258,15 +258,17 @@ void ccb::domains::character::recalc_hp( Character &char_self )
     // Mutated toughness stacks with starting, by design.
     float hp_mod = 1.0f + char_self.enchantment_cache->get_value_multiply( enchant_vals::mod::MAX_HP );
     float hp_adjustment = char_self.enchantment_cache->get_value_add( enchant_vals::mod::MAX_HP );
-    ccb::domains::character::calc_all_parts_hp( char_self,  hp_mod, hp_adjustment, char_self.get_str_base(),
-                                 char_self.get_dex_base(), char_self.get_per_base(),
-                                 char_self.get_int_base(), char_self.get_lifestyle(),
-                                 ccb::domains::character::get_fat_to_hp( char_self ) );
+    ccb::domains::character::calc_all_parts_hp( char_self,  hp_mod, hp_adjustment,
+            char_self.get_str_base(),
+            char_self.get_dex_base(), char_self.get_per_base(),
+            char_self.get_int_base(), char_self.get_lifestyle(),
+            ccb::domains::character::get_fat_to_hp( char_self ) );
     char_self.body_state().cached_dead_state.reset();
 }
 
-void ccb::domains::character::calc_all_parts_hp( Character &char_self,  float hp_mod, float hp_adjustment, int str_max, int dex_max,
-                                   int per_max, int int_max, int healthy_mod, int fat_to_max_hp )
+void ccb::domains::character::calc_all_parts_hp( Character &char_self,  float hp_mod,
+        float hp_adjustment, int str_max, int dex_max,
+        int per_max, int int_max, int healthy_mod, int fat_to_max_hp )
 {
     for( const std::pair<const bodypart_str_id, bodypart> &part : char_self.get_body() ) {
         bodypart *part_mut = char_self.get_part( part.first.id() );
@@ -384,8 +386,10 @@ std::pair<int, int> ccb::domains::character::climate_control_strength( const Cha
     // In warmth points
     const int DEFAULT_STRENGTH = 50;
 
-    int power_heat = char_self.enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_HEAT );
-    int power_chill = char_self.enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_CHILL );
+    int power_heat = char_self.enchantment_cache->get_value_add(
+                         enchant_vals::mod::CLIMATE_CONTROL_HEAT );
+    int power_chill = char_self.enchantment_cache->get_value_add(
+                          enchant_vals::mod::CLIMATE_CONTROL_CHILL );
 
     ccb::sim::WorldRuntime *const wr = char_self.world();
     if( wr == nullptr || wr->active_map_context() == nullptr ) {

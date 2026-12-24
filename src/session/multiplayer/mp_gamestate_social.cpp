@@ -369,9 +369,9 @@ void mp_handle_pass_item( ccb::sim::WorldRuntime &rt, character_id target )
         opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            &rt,
-            ccb::protocol::ChoiceSpec::select_one(
-                "mp::pass_item", _( "Pass what?" ), std::move( opts ) ) );
+                &rt,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mp::pass_item", _( "Pass what?" ), std::move( opts ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||
         *ans->selected_index < 0 ||
         static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {
@@ -429,13 +429,13 @@ void mp_high_five( ccb::sim::WorldRuntime &rt, character_id target )
     // just whiffs with flavor (same restraint as tap-on-shoulder).
     if( mp_partner_is_busy( rt, target ) ) {
         const std::string verb = mp_activity_verb_phrase( mp_partner_observation(
-                rt, target ).partner_activity );
+                                     rt, target ).partner_activity );
         if( verb.empty() ) {
             ccb::sim::messages::push( &rt, m_info, _( "%s is busy and leaves you hanging." ),
                                       partner->get_name() );
         } else {
             ccb::sim::messages::push( &rt, m_info, _( "%s is busy %s and leaves you hanging." ),
-                     partner->get_name(), verb );
+                                      partner->get_name(), verb );
         }
         return;
     }
@@ -514,9 +514,9 @@ void mp_sync_note_add( world_session &session, const tripoint_abs_omt &pos, std:
         }
     }
     std::string payload = R"({"type":"note_sync","op":"add","x":)" + std::to_string( pos.x() ) + ","
-                           "\"y\":" + std::to_string( pos.y() ) + ","
-                           "\"z\":" + std::to_string( pos.z() ) + ","
-                           "\"text\":\"" + escaped + "\"}";
+                          "\"y\":" + std::to_string( pos.y() ) + ","
+                          "\"z\":" + std::to_string( pos.z() ) + ","
+                          "\"text\":\"" + escaped + "\"}";
     mp_send_note_msg( session, payload );
     mp_log( "[cdda-mp] note_sync send: add at " + std::to_string( pos.x() ) + ","
             + std::to_string( pos.y() ) );
@@ -531,8 +531,8 @@ void mp_sync_note_delete( world_session &session, const tripoint_abs_omt &pos )
         return;
     }
     std::string payload = R"({"type":"note_sync","op":"delete","x":)" + std::to_string( pos.x() ) + ","
-                           "\"y\":" + std::to_string( pos.y() ) + ","
-                           "\"z\":" + std::to_string( pos.z() ) + "}";
+                          "\"y\":" + std::to_string( pos.y() ) + ","
+                          "\"z\":" + std::to_string( pos.z() ) + "}";
     mp_send_note_msg( session, payload );
     mp_log( "[cdda-mp] note_sync send: delete at " + std::to_string( pos.x() ) + ","
             + std::to_string( pos.y() ) );
@@ -548,10 +548,10 @@ void mp_sync_note_danger( world_session &session, const tripoint_abs_omt &pos, i
         return;
     }
     std::string payload = R"({"type":"note_sync","op":"danger","x":)" + std::to_string( pos.x() ) + ","
-                           "\"y\":" + std::to_string( pos.y() ) + ","
-                           "\"z\":" + std::to_string( pos.z() ) + ","
-                           "\"radius\":" + std::to_string( radius ) + ","
-                           "\"dangerous\":" + ( dangerous ? "true" : "false" ) + "}";
+                          "\"y\":" + std::to_string( pos.y() ) + ","
+                          "\"z\":" + std::to_string( pos.z() ) + ","
+                          "\"radius\":" + std::to_string( radius ) + ","
+                          "\"dangerous\":" + ( dangerous ? "true" : "false" ) + "}";
     mp_send_note_msg( session, payload );
     mp_log( "[cdda-mp] note_sync send: danger at " + std::to_string( pos.x() ) + ","
             + std::to_string( pos.y() ) + " r=" + std::to_string( radius ) );

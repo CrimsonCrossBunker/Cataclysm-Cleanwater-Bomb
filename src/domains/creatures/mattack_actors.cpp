@@ -111,7 +111,8 @@ void leap_actor::load_internal( const JsonObject &obj, const std::string & )
               to_translation( "The %s leaps!" ) );
 
     if( obj.has_member( "condition" ) ) {
-        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
+        obj.throw_error_at( "condition",
+                            "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 
     if( obj.has_array( "self_effects" ) ) {
@@ -178,7 +179,8 @@ std::vector<tripoint_bub_ms> filter_leap_options(
     return options;
 }
 
-void apply_leap_self_effects( monster &z, map &here, const std::vector<mon_effect_data> &self_effects )
+void apply_leap_self_effects( monster &z, map &here,
+                              const std::vector<mon_effect_data> &self_effects )
 {
     for( const mon_effect_data &eff : self_effects ) {
         if( ccb::sim::random::ratio( here.world(), eff.chance, 100 ) ) {
@@ -260,7 +262,8 @@ bool leap_actor::call( monster &z ) const
         candidates.emplace( candidate_dist, candidate );
     }
 
-    const std::vector<tripoint_bub_ms> options = filter_leap_options( here, z, candidates, random_leap );
+    const std::vector<tripoint_bub_ms> options = filter_leap_options( here, z, candidates,
+            random_leap );
     if( options.empty() ) {
         add_msg_debug( debugmode::DF_MATTACK, "No acceptable leap candidates" );
         return false;    // Nowhere to leap!
@@ -305,7 +308,8 @@ void mon_action_actor::load_internal( const JsonObject &obj, const std::string &
     allow_no_target = obj.get_bool( "allow_no_target", false );
 
     if( obj.has_member( "condition" ) ) {
-        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
+        obj.throw_error_at( "condition",
+                            "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 
 }
@@ -364,7 +368,8 @@ void mon_spellcasting_actor::load_internal( const JsonObject &obj, const std::st
     optional( obj, was_loaded, "allow_no_target", allow_no_target, false );
 
     if( obj.has_member( "condition" ) ) {
-        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
+        obj.throw_error_at( "condition",
+                            "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 
 }
@@ -400,7 +405,8 @@ bool mon_spellcasting_actor::call( monster &mon ) const
     if( !spell_data.self && !allow_no_target ) {
         Creature *tgt_creature = rt->creatures()->creature_at( target );
         if( tgt_creature && mon.is_underwater() && !tgt_creature->is_underwater() &&
-            ccb::internal::mattack_actors_split::target_map( mon ).has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIM_UNDER, mon.pos_bub() ) ) {
+            ccb::internal::mattack_actors_split::target_map( mon ).has_flag_ter_or_furn(
+                ter_furn_flag::TFLAG_SWIM_UNDER, mon.pos_bub() ) ) {
             return false;
         }
     }

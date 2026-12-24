@@ -136,7 +136,7 @@ static std::vector<tripoint_bub_ms> route_best_workbench(
                     best_bench_multi_a = wb->multiplier;
                 }
             } else if( const std::optional<vpart_reference> vp = here.veh_at(
-                    adj ).part_with_feature( "WORKBENCH", true ) ) {
+                           adj ).part_with_feature( "WORKBENCH", true ) ) {
                 if( const std::optional<vpslot_workbench> &wb_info = vp->part().info().workbench_info ) {
                     if( wb_info->multiplier > best_bench_multi_a ) {
                         best_bench_multi_a = wb_info->multiplier;
@@ -155,7 +155,7 @@ static std::vector<tripoint_bub_ms> route_best_workbench(
                     best_bench_multi_b = wb->multiplier;
                 }
             } else if( const std::optional<vpart_reference> vp = here.veh_at(
-                    adj ).part_with_feature( "WORKBENCH", true ) ) {
+                           adj ).part_with_feature( "WORKBENCH", true ) ) {
                 if( const std::optional<vpslot_workbench> &wb_info = vp->part().info().workbench_info ) {
                     if( wb_info->multiplier > best_bench_multi_b ) {
                         best_bench_multi_b = wb_info->multiplier;
@@ -317,7 +317,8 @@ std::unordered_set<tripoint_abs_ms> generic_locations( Character &you, const act
     if( !query ) {
         query = &owned_query;
     }
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return {};
     }
     map &here = you.world()->current_map();
@@ -325,8 +326,8 @@ std::unordered_set<tripoint_abs_ms> generic_locations( Character &you, const act
     std::unordered_set<tripoint_abs_ms> src_set;
 
     zone_type_id zone_type = ccb::internal::crafting_split::get_zone_for_act(
-        here, tripoint_bub_ms::zero, mgr, act_id,
-        ccb::internal::crafting_split::act_item_fac_id( you ), query );
+                                 here, tripoint_bub_ms::zero, mgr, act_id,
+                                 ccb::internal::crafting_split::act_item_fac_id( you ), query );
     src_set = mgr.get_near( zone_type, you.pos_abs(), MAX_VIEW_DISTANCE, nullptr,
                             ccb::internal::crafting_split::act_item_fac_id( you ),
                             query );
@@ -343,7 +344,7 @@ std::unordered_set<tripoint_abs_ms> no_same_tile_locations( Character &you,
         const activity_id &act_id, const zone_query_context *query )
 {
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
-        act_id, query );
+            act_id, query );
     multi_activity_actor::prune_same_tile_locations( you, src_set );
 
     return src_set;
@@ -364,7 +365,7 @@ multi_build_construction_activity_actor::multi_activity_locations(
 
     // multiple construction will form a list of targets based on blueprint zones and unfinished constructions
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
-        act_id, &query );
+            act_id, &query );
     for( const tripoint_bub_ms &elem : here.points_in_radius( you.pos_bub(), MAX_VIEW_DISTANCE ) ) {
         partial_con *pc = ccb::domains::maps::partial_con_at( here,  elem );
         if( pc ) {
@@ -403,7 +404,8 @@ std::unordered_set<tripoint_abs_ms> multi_study_activity_actor::multi_activity_l
 {
     const auto query = query_for( you );
     const activity_id act_id = get_type();
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return {};
     }
     map &here = you.world()->current_map();
@@ -412,7 +414,7 @@ std::unordered_set<tripoint_abs_ms> multi_study_activity_actor::multi_activity_l
     std::unordered_set<tripoint_abs_ms> src_set;
 
     std::unordered_set<tripoint_abs_ms> all_zone_tiles = mgr.get_near( zone_type_STUDY_ZONE, abspos,
-        MAX_VIEW_DISTANCE, nullptr, ccb::internal::crafting_split::act_item_fac_id( you ), &query );
+            MAX_VIEW_DISTANCE, nullptr, ccb::internal::crafting_split::act_item_fac_id( you ), &query );
     for( const tripoint_abs_ms &zone_pos : all_zone_tiles ) {
         if( ccb::internal::crafting_split::find_study_book( zone_pos, you ) ) {
             src_set.insert( zone_pos );
@@ -453,7 +455,7 @@ std::unordered_set<tripoint_abs_ms> multi_fish_activity_actor::multi_activity_lo
     }
     map &here = you.world()->current_map();
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
-        act_id, &query );
+            act_id, &query );
 
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {
         const tripoint_bub_ms set_pt = here.get_bub( *src_set_iter );
@@ -477,7 +479,7 @@ std::unordered_set<tripoint_abs_ms> multi_mop_activity_actor::multi_activity_loc
     }
     map &here = you.world()->current_map();
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
-        act_id, &query );
+            act_id, &query );
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {
         const tripoint_bub_ms set_pt = here.get_bub( *src_set_iter );
         if( !ccb::domains::maps::mopsafe_field_at( here,  set_pt ) ) {
@@ -498,42 +500,42 @@ void activity_failure_message( Character &you, activity_id new_activity,
 
     if( no_locations ) {
         ccb::sim::messages::push( you.world(),  m_neutral,
-                 _( "%1$s failed to perform the %2$s activity because no suitable locations were found." ),
-                 you.disp_name(), new_activity.c_str() );
+                                  _( "%1$s failed to perform the %2$s activity because no suitable locations were found." ),
+                                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.no_path ) {
         ccb::sim::messages::push( you.world(),  m_neutral,
-                 _( "%1$s failed to perform the %2$s activity because no path to a suitable location could be found." ),
-                 you.disp_name(), new_activity.c_str() );
+                                  _( "%1$s failed to perform the %2$s activity because no path to a suitable location could be found." ),
+                                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_no_zone ) {
         ccb::sim::messages::push( you.world(),  m_neutral,
-                 _( "%1$s failed to perform the %2$s activity because no required zone was found." ),
-                 you.disp_name(), new_activity.c_str() );
+                                  _( "%1$s failed to perform the %2$s activity because no required zone was found." ),
+                                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_blocking ) {
         ccb::sim::messages::push( you.world(),  m_neutral,
-                 _( "%1$s failed to perform the %2$s activity because the target location is blocked or cannot be reached." ),
-                 you.disp_name(), new_activity.c_str() );
+                                  _( "%1$s failed to perform the %2$s activity because the target location is blocked or cannot be reached." ),
+                                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_no_skill ) {
         ccb::sim::messages::push( you.world(),  m_neutral,
                                   _( "%1$s failed to perform the %2$s activity because of insufficient skills." ),
                                   you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_unknown_activity ) {
         ccb::sim::messages::push( you.world(),  m_neutral,
-                 _( "%1$s failed to perform the %2$s activity because the activity couldn't be found.  This is probably an error." ),
-                 you.disp_name(), new_activity.c_str() );
+                                  _( "%1$s failed to perform the %2$s activity because the activity couldn't be found.  This is probably an error." ),
+                                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_no_location ) {
         ccb::sim::messages::push( you.world(),  m_neutral,
-                 _( "%1$s failed to perform the %2$s activity because no suitable location could be found." ),
-                 you.disp_name(), new_activity.c_str() );
+                                  _( "%1$s failed to perform the %2$s activity because no suitable location could be found." ),
+                                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_no_match ) {
         ccb::sim::messages::push( you.world(),  m_neutral,
-                 _( "%1$s failed to perform the %2$s activity because no criteria could be matched." ),
-                 you.disp_name(), new_activity.c_str() );
+                                  _( "%1$s failed to perform the %2$s activity because no criteria could be matched." ),
+                                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location ) {
         // Assumed to have been reported already.
     } else if( fail_reason.no_craft_disassembly_location_route_found ) {
         ccb::sim::messages::push( you.world(),  m_neutral,
-                 _( "%1$s failed to perform the %2$s activity because no path to a suitable crafting/disassembly location could be found." ),
-                 you.disp_name(), new_activity.c_str() );
+                                  _( "%1$s failed to perform the %2$s activity because no path to a suitable crafting/disassembly location could be found." ),
+                                  you.disp_name(), new_activity.c_str() );
     }
 }
 

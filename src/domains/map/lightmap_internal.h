@@ -20,7 +20,8 @@ inline constexpr int LIGHTMAP_CACHE_Y = MAPSIZE_Y;
 inline constexpr point_bub_ms lightmap_boundary_min{};
 inline constexpr point_bub_ms lightmap_boundary_max( LIGHTMAP_CACHE_X, LIGHTMAP_CACHE_Y );
 
-const std::array<std::array<int, MAX_VIEW_DISTANCE + 1>, MAX_VIEW_DISTANCE + 1> &lightmap_trig_dist_2d_lut();
+const std::array < std::array < int, MAX_VIEW_DISTANCE + 1 >,
+      MAX_VIEW_DISTANCE + 1 > &lightmap_trig_dist_2d_lut();
 
 // For a direction vector defined by x, y, return the quadrant that's the
 // source of that direction.  Assumes x != 0 && y != 0
@@ -39,13 +40,13 @@ template<int xx, int xy, int yx, int yy, typename T, typename Out,
          T( *accumulate )( const T &, const T &, const int & ),
          bool with_color = false>
 void castLight( cata::mdarray<Out, point_bub_ms> &output_cache,
-                       const cata::mdarray<T, point_bub_ms> &input_array,
-                       const point_bub_ms &offset, int offsetDistance,
-                       T numerator = VISIBILITY_FULL,
-                       int row = 1, float start = 1.0f, float end = 0.0f,
-                       T cumulative_transparency = T( LIGHT_TRANSPARENCY_OPEN_AIR ),
-                       light_color_rgb source_color = {},
-                       cata::mdarray<light_color_rgb, point_bub_ms> *color_cache = nullptr );
+                const cata::mdarray<T, point_bub_ms> &input_array,
+                const point_bub_ms &offset, int offsetDistance,
+                T numerator = VISIBILITY_FULL,
+                int row = 1, float start = 1.0f, float end = 0.0f,
+                T cumulative_transparency = T( LIGHT_TRANSPARENCY_OPEN_AIR ),
+                light_color_rgb source_color = {},
+                cata::mdarray<light_color_rgb, point_bub_ms> *color_cache = nullptr );
 
 template<int xx, int xy, int yx, int yy, typename T, typename Out,
          T( *calc )( const T &, const T &, const int & ),

@@ -1,3 +1,4 @@
+#include "domains/movement/grappling.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
@@ -168,7 +169,8 @@ void Character::grab( object_type type, const tripoint_rel_ms &point )
     }
 }
 
-void ccb::domains::character::rebind_grab( Character &char_self,  map &here, const tripoint_bub_ms &target )
+void ccb::domains::character::rebind_grab( Character &char_self,  map &here,
+        const tripoint_bub_ms &target )
 {
     if( char_self.body_state().grab_type != object_type::NONE ) {
         char_self.body_state().grab_target = capture_grab( char_self, here, target );
@@ -177,22 +179,27 @@ void ccb::domains::character::rebind_grab( Character &char_self,  map &here, con
 
 bool ccb::domains::character::grab_matches( const Character &char_self,  const map &here )
 {
-    return char_self.body_state().grab_target ? char_self.body_state().grab_target->matches( char_self, here ) :
-           capture_grab( char_self, here, char_self.pos_bub( here ) + char_self.body_state().grab_point ).matches( char_self, here );
+    return char_self.body_state().grab_target ? char_self.body_state().grab_target->matches( char_self,
+            here ) :
+           capture_grab( char_self, here,
+                         char_self.pos_bub( here ) + char_self.body_state().grab_point ).matches( char_self, here );
 }
 
 bool ccb::domains::character::validate_grab( Character &char_self,  map &here )
 {
     // Old saves did not record an identity. Bind once, when their map is ready.
     if( !char_self.body_state().grab_target && char_self.body_state().grab_type != object_type::NONE ) {
-        ccb::domains::character::rebind_grab( char_self,  here, char_self.pos_bub( here ) + char_self.body_state().grab_point );
+        ccb::domains::character::rebind_grab( char_self,  here,
+                                              char_self.pos_bub( here ) + char_self.body_state().grab_point );
     }
     return ccb::domains::character::grab_matches( char_self,  here );
 }
 
 int ccb::domains::character::grabbed_vehicle_part( const Character &char_self,  const map &here )
 {
-    if( !char_self.body_state().grab_target || !char_self.body_state().grab_target->matches( char_self, here ) || char_self.body_state().grab_target->vehicle_id == 0 ) {
+    if( !char_self.body_state().grab_target ||
+        !char_self.body_state().grab_target->matches( char_self, here ) ||
+        char_self.body_state().grab_target->vehicle_id == 0 ) {
         return -1;
     }
     const auto vp = here.veh_at( char_self.pos_bub( here ) + char_self.body_state().grab_point );
@@ -204,10 +211,12 @@ int ccb::domains::character::grabbed_vehicle_part( const Character &char_self,  
     return -1;
 }
 
-void ccb::domains::character::invalidate_grabbed_furniture( Character &char_self,  const tripoint_abs_ms &position )
+void ccb::domains::character::invalidate_grabbed_furniture( Character &char_self,
+        const tripoint_abs_ms &position )
 {
     if( char_self.body_state().grab_type == object_type::FURNITURE &&
-        ( char_self.body_state().grab_target ? char_self.body_state().grab_target->position == position : char_self.pos_abs() + char_self.body_state().grab_point == position ) ) {
+        ( char_self.body_state().grab_target ? char_self.body_state().grab_target->position == position :
+          char_self.pos_abs() + char_self.body_state().grab_point == position ) ) {
         char_self.body_state().grab_target.emplace();
         char_self.body_state().grab_target->position = position;
     }
@@ -217,6 +226,10 @@ void grab_selection::serialize( JsonOut &out ) const
 {
     out.start_object();
     out.member( "release", release );
+    out.member( "monster", monster_id );
+    out.member( "character", character_id );
+    out.member( "attack", attack );
+    out.member( "throw_target", throw_target );
     out.member( "position", position );
     out.member( "vehicle", vehicle_id );
     out.member( "part", part_id );
@@ -230,6 +243,10 @@ void grab_selection::serialize( JsonOut &out ) const
 void grab_selection::deserialize( const JsonObject &data )
 {
     data.read( "release", release );
+    data.read( "monster", monster_id );
+    data.read( "character", character_id );
+    data.read( "attack", attack );
+    data.read( "throw_target", throw_target );
     data.read( "position", position, true );
     data.read( "vehicle", vehicle_id );
     data.read( "part", part_id );
@@ -239,7 +256,7 @@ void grab_selection::deserialize( const JsonObject &data )
     data.read( "allow_theft", allow_theft );
 }
 
-std::optional<grab_selection> query_grab( Character &who, map &here,
+std::optional<grab_selection> query_object_grab( Character &who, map &here,
         const tripoint_bub_ms &target )
 {
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
@@ -349,7 +366,7 @@ std::optional<grab_selection> query_grab( Character &who, map &here,
     return choice;
 }
 
-bool execute_grab( Character &who, map &here, const grab_selection &choice )
+bool execute_object_grab( Character &who, map &here, const grab_selection &choice )
 {
     if( who.mind().activity ) {
         return false;
@@ -409,7 +426,8 @@ bool execute_grab( Character &who, map &here, const grab_selection &choice )
             if( !part || who.mind().activity || who.pos_abs() != operator_position ) {
                 return false;
             }
-            ccb::domains::vehicles::topology::separate_from_grid( part->vehicle(),  here, part->mount_pos(), who );
+            ccb::domains::vehicles::topology::separate_from_grid( part->vehicle(),  here, part->mount_pos(),
+                    who );
             part = selected_grab_part( here, choice, true );
             if( !part ) {
                 return false;

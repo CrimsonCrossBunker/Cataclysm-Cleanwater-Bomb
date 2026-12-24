@@ -67,7 +67,8 @@ void populate_char_edit_menu( uilist &nmenu, const Character &you )
     nmenu.addentry( CHAR_D_ITEMS, true, 'i', "%s", _( "Grant items" ) );
     nmenu.addentry( CHAR_D_DELETE_ITEMS, true, 'd', "%s", _( "Delete (all) items" ) );
     nmenu.addentry( CHAR_D_DROP_ITEMS, true, 'D', "%s", _( "Drop items" ) );
-    nmenu.addentry( CHAR_D_ITEM_WORN, true, 'w', "%s", _( "Wear/wield an item from player's inventory" ) );
+    nmenu.addentry( CHAR_D_ITEM_WORN, true, 'w', "%s",
+                    _( "Wear/wield an item from player's inventory" ) );
     nmenu.addentry( CHAR_D_RADS, true, 'r', "%s", _( "Set radiation" ) );
     nmenu.addentry( CHAR_D_HP, true, 'h', "%s", _( "Set hit points" ) );
     nmenu.addentry( CHAR_D_STAMINA, true, 'S', "%s", _( "Set stamina" ) );
@@ -127,7 +128,7 @@ void apply_char_edit_mutate( Character &you )
         ssmenu.query();
         if( ssmenu.ret >= 0 && ssmenu.ret < static_cast<int>( mutation_categories_list.size() ) ) {
             ccb::domains::character::give_all_mutations( you, mutation_category_trait::get_category(
-                    mutation_categories_list[ssmenu.ret].second ),
+                        mutation_categories_list[ssmenu.ret].second ),
                     query_yn( _( "Include post-threshold traits?" ) ) );
         }
         return;
@@ -141,7 +142,8 @@ void apply_char_edit_healthy( Character &you )
 {
     uilist smenu;
     smenu.addentry( 0, true, 'h', "%s: %d", _( "Health" ), you.get_lifestyle() );
-    smenu.addentry( 1, true, 'm', "%s: %d", _( "Health modifier" ), ccb::domains::character::get_daily_health( you ) );
+    smenu.addentry( 1, true, 'm', "%s: %d", _( "Health modifier" ),
+                    ccb::domains::character::get_daily_health( you ) );
     smenu.addentry( 2, true, 'r', "%s: %d", _( "Radiation" ), you.get_rad() );
     smenu.query();
     int value = 0;

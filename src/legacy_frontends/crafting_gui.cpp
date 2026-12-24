@@ -100,11 +100,12 @@ crafting_ui_impl::crafting_ui_impl( Character *crafter, const recipe_id &goto_re
         sync_crafting_ui_from_world_runtime( *crafter->world() );
     }
     reset_quality_cache();
-    crafting_group = ccb::domains::character::get_crafting_group( *(crafter) );
+    crafting_group = ccb::domains::character::get_crafting_group( *( crafter ) );
     crafter_i = std::find( crafting_group.begin(), crafting_group.end(),
                            crafter ) - crafting_group.begin();
 
-    available_recipes = &ccb::domains::character::get_group_available_recipes( *(crafter),  inventory_override );
+    available_recipes = &ccb::domains::character::get_group_available_recipes( *( crafter ),
+                        inventory_override );
     availability_cache = &guy_availability_cache[crafter->getID()];
 
     result_info = std::make_unique<recipe_result_info_cache>( *crafter );
@@ -114,7 +115,7 @@ crafting_ui_impl::crafting_ui_impl( Character *crafter, const recipe_id &goto_re
         cata::lua_platform::detail::crafting_category_registry();
     crafting_cats.reserve( craft_cats.size() );
     for( const crafting_category &cat : craft_cats.get_all() ) {
-        if( !cat.is_hidden && !available_recipes->in_category( cat.id ).empty() ) {
+        if( !cat.is_hidden && available_recipes->has_category( cat.id ) ) {
             crafting_cats.emplace_back( cat.id.str() );
         }
     }
@@ -237,7 +238,7 @@ void crafting_ui_impl::draw_controls()
         // Section 3: main content table (recipe list + info panels)
         float list_width = 28.f * char_w;
         float item_info_width = is_wide ? std::min( 40.f * char_w,
-            ( window_width - full_screen_width ) ) : 0.f;
+                                ( window_width - full_screen_width ) ) : 0.f;
 
         int num_columns = is_wide ? 3 : 2;
         ImGuiTableFlags main_flags = debug_layout
@@ -256,8 +257,8 @@ void crafting_ui_impl::draw_controls()
 
             ImGui::TableNextColumn();
             draw_recipe_info_panel();
-            if( info_nav_active && info_nav_cursor >= info_nav_count ) {
-                info_nav_cursor = std::max( 0, info_nav_count - 1 );
+            if( info_panel.info_nav_active && info_panel.info_nav_cursor >= info_nav_count ) {
+                info_panel.info_nav_cursor = std::max( 0, info_nav_count - 1 );
             }
 
             if( is_wide ) {
@@ -415,7 +416,7 @@ void crafting_ui_impl::draw_recipe_list()
     }
 
     if( ImGui::BeginChild( "##RECIPES", ImVec2( avail_width,
-            ImGui::GetContentRegionAvail().y ),
+                           ImGui::GetContentRegionAvail().y ),
                            ImGuiChildFlags_FrameStyle, ImGuiWindowFlags_NoNav ) ) {
         ImGuiListClipper clipper;
         clipper.Begin( static_cast<int>( current.size() ) );
@@ -482,15 +483,15 @@ void crafting_ui_impl::draw_recipe_list()
 // Returns true when activated (mouse or keyboard).
 bool crafting_ui_impl::nav_clickable( const char *label, nc_color col )
 {
-    int idx = info_nav_active ? info_nav_count : -1;
+    int idx = info_panel.info_nav_active ? info_nav_count : -1;
     info_nav_count++;
-    if( need_scroll_to_selected_recipe_details && info_nav_cursor == idx ) {
+    if( need_scroll_to_selected_recipe_details && info_panel.info_nav_cursor == idx ) {
         ImGui::SetScrollHereY();
         need_scroll_to_selected_recipe_details = false;
     }
     return clickable_text( label, col, idx,
-                           info_nav_active ? info_nav_cursor : -1,
-                           info_nav_active ? info_nav_activated : -1 );
+                           info_panel.info_nav_active ? info_panel.info_nav_cursor : -1,
+                           info_panel.info_nav_active ? info_nav_activated : -1 );
 }
 
 
@@ -588,7 +589,7 @@ void crafting_ui_impl::rebuild_keybinding_tips()
         act_descs.emplace_back(
             ctxt_ptr->get_desc( act, txt, input_context::allow_all_keys ) );
     };
-    if( info_nav_active ) {
+    if( info_panel.info_nav_active ) {
         add_action_desc( "CONFIRM", pgettext( "crafting gui", "Activate" ) );
         add_action_desc( "TOGGLE_INFO_NAV", pgettext( "crafting gui", "Exit nav" ) );
         add_action_desc( "QUIT", pgettext( "crafting gui", "Back" ) );
@@ -641,8 +642,9 @@ std::pair<Character *, const recipe *> select_crafter_and_crafting_recipe( int &
         return { nullptr, nullptr };
     }
 
-    ccb::legacy_frontends::menus::crafting_detail::crafting_ui_impl impl( crafter, goto_recipe, std::move( filterstring ),
-                           camp_crafting, inventory_override );
+    ccb::legacy_frontends::menus::crafting_detail::crafting_ui_impl impl( crafter, goto_recipe,
+            std::move( filterstring ),
+            camp_crafting, inventory_override );
     input_context ctxt = ccb::legacy_frontends::menus::crafting_detail::make_crafting_context(
                              get_option<bool>( "HIGHLIGHT_UNREAD_RECIPES" ) );
     ctxt.set_timeout( 10 );

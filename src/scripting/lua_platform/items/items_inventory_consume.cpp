@@ -246,7 +246,7 @@ sol::table hand_in_inventory_items(
     sol::table value = raw_value.as<sol::table>();
     const itype_id native_type( type.value() );
     const int display_count = static_cast<int>( std::max<std::int64_t>(
-            1, requested_count ) );
+                                  1, requested_count ) );
     if( display_count == 1 ) {
         value["notice"] = string_format(
                               to_translation( "You give %1$s a %2$s." ).translated(),
@@ -435,7 +435,7 @@ sol::table consume_inventory_sum(
         }
         const std::vector<item_comp> components = {
             item_comp(
-            itype_id( entry.id.value() ), entry.consume )
+                itype_id( entry.id.value() ), entry.consume )
         };
         const std::list<item> removed =
             character->consume_items( components );
@@ -545,8 +545,8 @@ sol::table consume_dialogue_inventory_sum(
     }
     map &here = rt->current_map();
     std::unordered_set<item_location> all_items = here.all_items(
-            legal_to_consume, *character,
-            Access_Inventory | Access_Map_Around | Access_Vehicle );
+                legal_to_consume, *character,
+                Access_Inventory | Access_Map_Around | Access_Vehicle );
     double coverage = 0.0;
     int removed_items = 0;
     int modified_charge_stacks = 0;
@@ -573,7 +573,7 @@ sol::table consume_dialogue_inventory_sum(
                     ++removed_items;
                     changed = true;
                 } else {
-                    ccb::domains::items::mod_charges( *(location),  -amount_to_remove );
+                    ccb::domains::items::mod_charges( *( location ),  -amount_to_remove );
                     ++iter;
                     if( amount_to_remove != 0 ) {
                         ++modified_charge_stacks;

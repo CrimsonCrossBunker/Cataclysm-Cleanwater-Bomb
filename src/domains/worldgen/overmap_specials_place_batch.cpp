@@ -60,15 +60,20 @@ double tower_density_weight( point_abs_omt origin )
 {
     static constexpr double density_weight[] = { 0.18, 0.27, 0.42, 0.60, 0.80, 1.0, 1.0, 1.0 };
     double density = 0.0;
-    for( const int y : { OMAPY / 6, OMAPY / 2, 5 * OMAPY / 6 } ) {
-        for( const int x : { OMAPX / 6, OMAPX / 2, 5 * OMAPX / 6 } ) {
+    for( const int y : {
+             OMAPY / 6, OMAPY / 2, 5 * OMAPY / 6
+         } ) {
+        for( const int x : {
+                 OMAPX / 6, OMAPX / 2, 5 * OMAPX / 6
+             } ) {
             density += density_weight[north_america::population_band( origin + point( x, y ) )];
         }
     }
     return density / 9;
 }
 
-bool limit_atlas_special_slots( const overmap &om, overmap_special_placement &placement, double weight )
+bool limit_atlas_special_slots( const overmap &om, overmap_special_placement &placement,
+                                double weight )
 {
     const overmap_special &special = *placement.special_details;
     const int maximum = special.get_constraints().occurrences.max;
@@ -76,7 +81,7 @@ bool limit_atlas_special_slots( const overmap &om, overmap_special_placement &pl
         // Decline this overmap before drawing from the deck, so the next sector or
         // overmap cannot make up the shortfall by retrying the rejected placement.
         if( ccb::sim::random::ratio( om.world(), static_cast<int>( std::lround( weight * 1000 ) ),
-                                    1000 ) ) {
+                                     1000 ) ) {
             return false;
         }
         placement.instances_placed = maximum;
@@ -151,7 +156,7 @@ void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &e
         if( allows_atlas_military_base( om.world(), *iter->special_details ) ) {
             const int maximum = iter->special_details->get_constraints().occurrences.max;
             const bool eligible = north_america::military_base_region( om.pos(),
-                om.world() != nullptr ? ccb::domains::game::get_seed( *om.world() ) : 0U );
+                                  om.world() != nullptr ? ccb::domains::game::get_seed( *om.world() ) : 0U );
             iter->instances_placed = eligible ? std::max( 0, maximum - 1 ) : maximum;
             ++iter;
             continue;
@@ -224,7 +229,7 @@ void overflow_mandatory_specials_to_neighbor( const overmap &om,
 {
     const bool any_below_minimum =
         std::any_of( custom_overmap_specials.begin(), custom_overmap_specials.end(),
-                     []( const overmap_special_placement & placement ) {
+    []( const overmap_special_placement & placement ) {
         return placement.instances_placed <
                placement.special_details->get_constraints().occurrences.min;
     } );
@@ -430,7 +435,7 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
     filter_and_draw_specials_batch( *this, enabled_specials );
 
     const bool any_candidates = std::any_of( enabled_specials.begin(), enabled_specials.end(),
-        []( const overmap_special_placement & p ) {
+    []( const overmap_special_placement & p ) {
         return p.instances_placed < p.special_details->get_constraints().occurrences.max;
     } );
     if( !any_candidates ) {

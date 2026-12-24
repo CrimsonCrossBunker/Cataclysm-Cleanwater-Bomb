@@ -198,7 +198,7 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
         item *item_ptr = istack.stacks_with( itm );
         if( item_ptr ) {
             ccb::domains::vehicles::kinematics::invalidate_mass( *this );
-            if( !ccb::domains::items::merge_charges( *(item_ptr),  itm ) ) {
+            if( !ccb::domains::items::merge_charges( *( item_ptr ),  itm ) ) {
                 return std::nullopt;
             } else {
                 if( itm.is_emissive() ) {
@@ -296,7 +296,8 @@ const std::vector < item > &vehicle::get_tools( const vehicle_part &vp ) const
     return vp.tools;
 }
 
-std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const vehicle &veh_self,  map &here, const vehicle_part &vp )
+std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const vehicle &veh_self,
+        map &here, const vehicle_part &vp )
 {
     std::map < item, int > res;
     for( const std::pair < itype_id, int > &pair : vp.info().get_pseudo_tools() ) {
@@ -438,7 +439,8 @@ void vehicle::place_zones( map &pmap ) const
         return;
     }
     for( vehicle_prototype::zone_def const &d : type->zone_defs ) {
-        const tripoint_abs_ms pt = ccb::domains::vehicles::topology::mount_to_tripoint_abs( *this,  tripoint_rel_ms( d.pt, d.mount_level ) );
+        const tripoint_abs_ms pt = ccb::domains::vehicles::topology::mount_to_tripoint_abs( *this,
+                                   tripoint_rel_ms( d.pt, d.mount_level ) );
         mapgen_place_zone( pt, pt, d.zone_type, get_owner(), d.name, d.filter, &pmap );
     }
 }
@@ -458,7 +460,8 @@ std::list < item * > ccb::domains::vehicles::fuel::fuel_items_left( vehicle &veh
 {
     std::list < item * > result;
     for( vehicle_part &p : veh_self.parts ) {
-        if( p.is_fuel_store() && !p.ammo_current().is_null() && !ccb::domains::items::is_container_empty( p.base ) &&
+        if( p.is_fuel_store() && !p.ammo_current().is_null() &&
+            !ccb::domains::items::is_container_empty( p.base ) &&
             !p.has_flag( vp_flag::carried_flag ) ) {
             result.push_back( &p.base.only_item() );
         }
@@ -504,8 +507,9 @@ std::list < item > vehicle::use_charges( map &here, const vpart_position &vp, co
     }
 
     if( const std::optional < vpart_reference > cargo_vp = vp.cargo() ) {
-        std::list < item > tmp = cargo_vp->items().use_charges( here, type, quantity, vp.pos_bub( here ), filter,
-            in_tools );
+        std::list < item > tmp = cargo_vp->items().use_charges( here, type, quantity, vp.pos_bub( here ),
+                                 filter,
+                                 in_tools );
         ret.splice( ret.end(), tmp );
         if( quantity <= 0 ) {
             return ret;

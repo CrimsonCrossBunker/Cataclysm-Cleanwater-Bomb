@@ -81,7 +81,8 @@ using namespace ccb::internal::vehicle_split;
 
 static const zone_type_id zone_type_VEHICLE_PATROL( "VEHICLE_PATROL" );
 
-void ccb::domains::vehicles::autopilot::activate_magical_follow( vehicle &veh_self,  Character &who )
+void ccb::domains::vehicles::autopilot::activate_magical_follow( vehicle &veh_self,
+        Character &who )
 {
     for( vehicle_part &vp : veh_self.parts ) {
         if( vp.info().fuel_type == fuel_type_mana ) {
@@ -95,7 +96,8 @@ void ccb::domains::vehicles::autopilot::activate_magical_follow( vehicle &veh_se
     }
 }
 
-void ccb::domains::vehicles::autopilot::activate_animal_follow( vehicle &veh_self,  map &here, Character &who )
+void ccb::domains::vehicles::autopilot::activate_animal_follow( vehicle &veh_self,  map &here,
+        Character &who )
 {
     for( size_t e = 0; e < veh_self.parts.size(); e++ ) {
         vehicle_part &vp = veh_self.parts[ e ];
@@ -174,7 +176,8 @@ void ccb::domains::vehicles::autopilot::autopilot_patrol( vehicle &veh_self,  ma
     }
     zone_manager &mgr = *veh_self.world()->zones();
     const auto &zone_src_set =
-        mgr.get_near( zone_type_VEHICLE_PATROL, veh_self.pos_abs(), MAX_VIEW_DISTANCE, nullptr, veh_self.patrol_faction );
+        mgr.get_near( zone_type_VEHICLE_PATROL, veh_self.pos_abs(), MAX_VIEW_DISTANCE, nullptr,
+                      veh_self.patrol_faction );
     if( zone_src_set.empty() ) {
         ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );
         return;
@@ -209,10 +212,12 @@ void ccb::domains::vehicles::autopilot::autopilot_patrol( vehicle &veh_self,  ma
         chosen_tri = max_tri;
     }
     veh_self.autodrive_local_target = chosen_tri;
-    ccb::domains::vehicles::autopilot::drive_to_local_target( veh_self,  here, veh_self.autodrive_local_target, false );
+    ccb::domains::vehicles::autopilot::drive_to_local_target( veh_self,  here,
+            veh_self.autodrive_local_target, false );
 }
 
-std::set<point_abs_ms> ccb::domains::vehicles::autopilot::immediate_path( vehicle &veh_self,  map *here, const units::angle &rotate )
+std::set<point_abs_ms> ccb::domains::vehicles::autopilot::immediate_path( vehicle &veh_self,
+        map *here, const units::angle &rotate )
 {
     std::set<point_abs_ms> points_to_check;
     const int distance_to_check = 10 + ( veh_self.velocity / 800 );
@@ -221,10 +226,12 @@ std::set<point_abs_ms> ccb::domains::vehicles::autopilot::immediate_path( vehicl
     adjusted_angle = round_to_multiple_of( adjusted_angle, ::vehicles::steer_increment );
     tileray collision_vector;
     collision_vector.init( adjusted_angle );
-    point_bub_ms top_left_actual = veh_self.pos_bub( *here ).xy() + ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.front_left );
-    point_bub_ms top_right_actual = veh_self.pos_bub( *here ).xy() + ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.front_right );
+    point_bub_ms top_left_actual = veh_self.pos_bub( *here ).xy() +
+                                   ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.front_left );
+    point_bub_ms top_right_actual = veh_self.pos_bub( *here ).xy() +
+                                    ccb::domains::vehicles::topology::coord_translate( veh_self,  veh_self.front_right );
     std::vector<point_abs_ms> front_row = line_to( here->get_abs( tripoint_bub_ms{top_left_actual.x(), top_left_actual.y(), here->get_abs_sub().z()} ).xy(),
-        here->get_abs( tripoint_bub_ms{ top_right_actual.x(), top_right_actual.y(), here->get_abs_sub().z()} ).xy() );
+                                          here->get_abs( tripoint_bub_ms{ top_right_actual.x(), top_right_actual.y(), here->get_abs_sub().z()} ).xy() );
     for( const point_abs_ms &elem : front_row ) {
         for( int i = 0; i < distance_to_check; ++i ) {
             collision_vector.advance( i );
@@ -236,10 +243,12 @@ std::set<point_abs_ms> ccb::domains::vehicles::autopilot::immediate_path( vehicl
     return points_to_check;
 }
 
-void ccb::domains::vehicles::autopilot::drive_to_local_target( vehicle &veh_self,  map *here, const tripoint_abs_ms &target,
-                                     bool follow_protocol )
+void ccb::domains::vehicles::autopilot::drive_to_local_target( vehicle &veh_self,  map *here,
+        const tripoint_abs_ms &target,
+        bool follow_protocol )
 {
-    Character *followed = follow_protocol ? ccb::domains::vehicles::autopilot::get_follow_target( veh_self ) : nullptr;
+    Character *followed = follow_protocol ? ccb::domains::vehicles::autopilot::get_follow_target(
+                              veh_self ) : nullptr;
     if( follow_protocol && ( !followed || followed->body_state().in_vehicle ||
                              !here->inbounds( followed->pos_abs() ) ) ) {
         if( here->is_reality_bubble() ) { // TODO: Make sound handling map aware
@@ -255,7 +264,8 @@ void ccb::domains::vehicles::autopilot::drive_to_local_target( vehicle &veh_self
     tripoint_abs_ms vehpos = veh_self.pos_abs();
     units::angle angle = ccb::domains::vehicles::autopilot::get_angle_from_targ( veh_self,  target );
 
-    bool stop = ccb::domains::vehicles::autopilot::precollision_check( veh_self,  angle, *here, follow_protocol );
+    bool stop = ccb::domains::vehicles::autopilot::precollision_check( veh_self,  angle, *here,
+                follow_protocol );
     if( stop ) {
         if( veh_self.autopilot_on ) {
             if( here->is_reality_bubble() ) { // TODO: Make sound handling map aware
@@ -284,7 +294,8 @@ void ccb::domains::vehicles::autopilot::drive_to_local_target( vehicle &veh_self
                         veh_self.mount_max.y() * 3 ) + 4 ) ) {
             accel_y = 1;
         }
-        if( ( veh_self.velocity < std::min( veh_self.safe_velocity( *here ), safe_player_follow_speed ) && turn_x == 0 &&
+        if( ( veh_self.velocity < std::min( veh_self.safe_velocity( *here ), safe_player_follow_speed ) &&
+              turn_x == 0 &&
               rl_dist( vehpos, followed->pos_abs() ) > 8 + ( (
                           veh_self.mount_max.y() * 3 ) + 4 ) ) ||
             veh_self.velocity < 100 ) {
@@ -294,8 +305,9 @@ void ccb::domains::vehicles::autopilot::drive_to_local_target( vehicle &veh_self
         if( ( turn_x > 0 || turn_x < 0 ) && veh_self.velocity > 1000 ) {
             accel_y = 1;
         }
-        if( ( veh_self.velocity < std::min( veh_self.safe_velocity( *here ), ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  *here ) &&
-                                   veh_self.is_flying_in_air() ? 12000 : 32 * 100 ) && turn_x == 0 ) || veh_self.velocity < 500 ) {
+        if( ( veh_self.velocity < std::min( veh_self.safe_velocity( *here ),
+                                            ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  *here ) &&
+                                            veh_self.is_flying_in_air() ? 12000 : 32 * 100 ) && turn_x == 0 ) || veh_self.velocity < 500 ) {
             accel_y = -1;
         }
         if( veh_self.is_patrolling && veh_self.velocity > 400 ) {
@@ -305,17 +317,21 @@ void ccb::domains::vehicles::autopilot::drive_to_local_target( vehicle &veh_self
     ccb::domains::vehicles::kinematics::selfdrive( veh_self,  *here, turn_x, accel_y );
 }
 
-bool ccb::domains::vehicles::autopilot::precollision_check( vehicle &veh_self,  units::angle &angle, map &here, bool follow_protocol )
+bool ccb::domains::vehicles::autopilot::precollision_check( vehicle &veh_self,  units::angle &angle,
+        map &here, bool follow_protocol )
 {
     if( !veh_self.precollision_on ) {
         return false;
     }
-    const Character *followed = follow_protocol ? ccb::domains::vehicles::autopilot::get_follow_target( veh_self ) : nullptr;
+    const Character *followed = follow_protocol ? ccb::domains::vehicles::autopilot::get_follow_target(
+                                    veh_self ) : nullptr;
     // now we got the angle to the target, we can work out when we are heading towards disaster.
     // Check the tileray in the direction we need to head towards.
-    std::set<point_abs_ms> points_to_check = ccb::domains::vehicles::autopilot::immediate_path( veh_self,  &here, angle );
+    std::set<point_abs_ms> points_to_check = ccb::domains::vehicles::autopilot::immediate_path(
+                veh_self,  &here, angle );
     bool stop = false;
-    creature_tracker *const creatures = veh_self.world() != nullptr ? veh_self.world()->creatures() : nullptr;
+    creature_tracker *const creatures = veh_self.world() != nullptr ? veh_self.world()->creatures() :
+                                        nullptr;
     for( const point_abs_ms &pt_elem : points_to_check ) {
         point_bub_ms elem = here.get_bub( pt_elem );
         if( stop ) {
@@ -323,14 +339,16 @@ bool ccb::domains::vehicles::autopilot::precollision_check( vehicle &veh_self,  
         }
         const optional_vpart_position ovp = here.veh_at( { elem, veh_self.sm_pos.z() } );
         if( ccb::domains::maps::impassable_ter_furn( here,  { elem, veh_self.sm_pos.z() } ) || ( ovp &&
-                &ovp->vehicle() != (&veh_self) ) ) {
+                &ovp->vehicle() != ( &veh_self ) ) ) {
             stop = true;
             break;
         }
         bool its_a_pet = false;
-        if( Creature *creature = creatures != nullptr ? creatures->creature_at( {elem, veh_self.sm_pos.z()} ) : nullptr ) {
+        if( Creature *creature = creatures != nullptr ? creatures->creature_at( {elem, veh_self.sm_pos.z()} ) :
+                                 nullptr ) {
             if( creature->is_swap_character_priority() ) {
-                if( creature == followed || ( creature->is_boarded_in_vehicle() && ovp && &ovp->vehicle() == &veh_self ) ) {
+                if( creature == followed || ( creature->is_boarded_in_vehicle() && ovp &&
+                                              &ovp->vehicle() == &veh_self ) ) {
                     continue;
                 }
                 stop = true;
@@ -352,7 +370,8 @@ bool ccb::domains::vehicles::autopilot::precollision_check( vehicle &veh_self,  
     return stop;
 }
 
-units::angle ccb::domains::vehicles::autopilot::get_angle_from_targ( const vehicle &veh_self,  const tripoint_abs_ms &targ )
+units::angle ccb::domains::vehicles::autopilot::get_angle_from_targ( const vehicle &veh_self,
+        const tripoint_abs_ms &targ )
 {
     tripoint_abs_ms vehpos = veh_self.pos_abs();
     rl_vec2d facevec = ccb::domains::vehicles::kinematics::face_vec( veh_self );
@@ -377,13 +396,15 @@ void ccb::domains::vehicles::kinematics::gain_moves( vehicle &veh_self,  map &he
             veh_self.support_check_dirty = false;
         }
     }
-    const bool pl_control = vehicle_operator( veh_self, here ) || veh_self.tags.count( "IN_CONTROL_OVERRIDE" );
+    const bool pl_control = vehicle_operator( veh_self, here ) ||
+                            veh_self.tags.count( "IN_CONTROL_OVERRIDE" );
     if( veh_self.is_moving() || veh_self.is_falling ) {
         if( !veh_self.loose_parts.empty() ) {
             ccb::domains::vehicles::topology::shed_loose_parts( veh_self );
         }
         veh_self.of_turn = 1 + veh_self.of_turn_carry;
-        const int vslowdown = ccb::domains::vehicles::kinematics::slowdown( veh_self,  here, veh_self.velocity );
+        const int vslowdown = ccb::domains::vehicles::kinematics::slowdown( veh_self,  here,
+                              veh_self.velocity );
         if( vslowdown > std::abs( veh_self.velocity ) ) {
             if( veh_self.cruise_velocity && pl_control ) {
                 veh_self.velocity = veh_self.velocity > 0 ? 1 : -1;
@@ -401,8 +422,10 @@ void ccb::domains::vehicles::kinematics::gain_moves( vehicle &veh_self,  map &he
     }
     veh_self.of_turn_carry = 0;
     // Cruise control follows the actual seated or remote operator.
-    if( ( pl_control || veh_self.is_following || veh_self.is_patrolling ) && veh_self.cruise_velocity != veh_self.velocity ) {
-        ccb::domains::vehicles::kinematics::thrust( veh_self,  here, veh_self.cruise_velocity > veh_self.velocity ? 1 : -1 );
+    if( ( pl_control || veh_self.is_following || veh_self.is_patrolling ) &&
+        veh_self.cruise_velocity != veh_self.velocity ) {
+        ccb::domains::vehicles::kinematics::thrust( veh_self,  here,
+                veh_self.cruise_velocity > veh_self.velocity ? 1 : -1 );
     } else if( veh_self.is_rotorcraft( here ) && veh_self.velocity == 0 ) {
         // rotorcraft uses fuel for hover
         // whether it's flying or not is checked inside thrust function
@@ -420,7 +443,8 @@ void ccb::domains::vehicles::kinematics::gain_moves( vehicle &veh_self,  map &he
     }
 
     if( veh_self.check_environmental_effects ) {
-        veh_self.check_environmental_effects = ccb::domains::vehicles::fuel::do_environmental_effects( veh_self,  here );
+        veh_self.check_environmental_effects = ccb::domains::vehicles::fuel::do_environmental_effects(
+                veh_self,  here );
     }
 
     // turrets which are enabled will try to reload and then automatically fire

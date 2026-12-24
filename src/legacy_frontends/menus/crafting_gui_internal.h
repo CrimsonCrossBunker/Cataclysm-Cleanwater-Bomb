@@ -117,7 +117,7 @@ class crafting_ui_impl : public cataimgui::window
             return done;
         }
         bool is_info_nav() const {
-            return info_nav_active;
+            return info_panel.info_nav_active;
         }
         Character *get_crafter() const {
             return crafter;
@@ -216,17 +216,14 @@ class crafting_ui_impl : public cataimgui::window
         std::map<std::pair<const recipe *, int>, int64_t> expected_time_cache;
         int64_t expected_time( const recipe &rec, int batch_size );
 
-        // --- Tool group expansion state ---
-        std::set<int> expanded_tool_groups;
-        std::set<int> expanded_comp_groups;
+        // --- Info panel expansion & keyboard navigation state ---
+        crafting_info_panel_state info_panel;
 
         // Cached because get_byproducts() randomizes via item_group each call
         const recipe *cached_byproduct_recipe = nullptr;
         std::map<itype_id, int> cached_byproducts;
 
-        // --- Info panel keyboard navigation ---
-        bool info_nav_active = false;
-        int info_nav_cursor = 0;
+        // --- Info panel per-frame navigation counters ---
         int info_nav_count = 0;
         int info_nav_activated = -1;
 
@@ -270,10 +267,14 @@ class crafting_ui_impl : public cataimgui::window
         void rebuild_keybinding_tips();
 
         // --- State management ---
+        const recipe *selected_recipe() const {
+            return ( !current.empty() && line >= 0 && static_cast<size_t>( line ) < current.size() )
+                   ? current[line] : nullptr;
+        }
         void recalculate_recipes();
         void recalculate_unread();
         void recalculate_category_unread( const std::string &cat );
-        void invalidate_info_panels();
+        void invalidate_info_panels( const recipe *next_recipe );
         void apply_pending_ui_intents( std::string &action, bool previously_toggled_unread );
         bool handle_info_nav_action( const std::string &action );
         bool handle_list_navigation_action( const std::string &action,

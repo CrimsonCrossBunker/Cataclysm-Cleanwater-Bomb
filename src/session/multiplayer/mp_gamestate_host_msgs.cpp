@@ -76,7 +76,7 @@ void send_inventory_activity_observers( const ccb::sim::WorldRuntime &rt,
             if( &observer != &initiator && observer.connected && !observer.detach_pending &&
                 ( initiator.inventory_activity.refresh_observers || &observer == patient ) ) {
                 server->post_send( observer.admission, serialize_remote_player_state( rt, observer,
-                        initiator.inventory_activity.changed_tiles ) + "\n" );
+                                   initiator.inventory_activity.changed_tiles ) + "\n" );
             }
         }
     }

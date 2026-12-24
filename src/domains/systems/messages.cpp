@@ -348,7 +348,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             const double normal = max_per_msg > 0 ?
                                   std::normal_distribution<double>( max_per_msg / 2, max_per_msg / 4 )( rng ) : 0;
             int smiles_for_this_msg = static_cast<int>( round( std::clamp( normal, 0.0,
-                static_cast<double>( max_per_msg ) ) ) );
+                                      static_cast<double>( max_per_msg ) ) ) );
 
             std::vector<size_t> smiley_locations = collect_smiley_locations( msg );
             if( smiles_for_this_msg >= static_cast<int>( smiley_locations.size() ) ) {
@@ -357,7 +357,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             // then pick one at random
             for( int i = 0; i < smiles_for_this_msg; i++ ) {
                 const size_t index = std::uniform_int_distribution<size_t>( 0,
-                    smiley_locations.size() - 1 )( rng );
+                                     smiley_locations.size() - 1 )( rng );
                 const size_t smiley_location = smiley_locations[index];
                 smiley_locations.erase( smiley_locations.begin() + index );
                 std::string smiley_string = " :)";
@@ -392,13 +392,13 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
                     };
                     if( type == m_good || type == m_critical || type == m_headshot ) {
                         msg += " " + good_exclamations[std::uniform_int_distribution<size_t>( 0,
-                            good_exclamations.size() - 1 )( rng )];
+                                                                                              good_exclamations.size() - 1 )( rng )];
                     } else if( type == m_bad || type == m_grazing ) {
                         msg += " " + bad_exclamations[std::uniform_int_distribution<size_t>( 0,
-                            bad_exclamations.size() - 1 )( rng )];
+                                                                                             bad_exclamations.size() - 1 )( rng )];
                     } else {
                         msg += " " + exclamations[std::uniform_int_distribution<size_t>( 0,
-                            exclamations.size() - 1 )( rng )];
+                                                                                         exclamations.size() - 1 )( rng )];
                     }
                 }
             }
@@ -406,7 +406,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
 
         std::vector<std::pair<std::string, std::string>> recent_messages( size_t count,
                 const bool with_formatting = false,
-                const std::optional<player_id> &recipient = std::nullopt ) const {
+        const std::optional<player_id> &recipient = std::nullopt ) const {
             count = std::min( count, messages.size() );
             std::vector<std::pair<std::string, std::string>> result;
             result.reserve( count );

@@ -343,18 +343,18 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     const item_source original = capture_item_source( you,
-        item_location( map_cursor( here, plot.position ), seed ) );
+                                 item_location( map_cursor( here, plot.position ), seed ) );
     const int current_water = get_plant_water( *seed );
     if( current_water >= max_water ) {
         you.add_msg_if_player( m_info, _( "The %s is already fully watered." ),
-                               ccb::domains::items::get_plant_name( *(seed) ) );
+                               ccb::domains::items::get_plant_name( *( seed ) ) );
         return;
     }
     const auto usable_water = [&you]( const item & it ) {
         return craft_reservation::usable_by_automation( you.world(), it );
     };
     const itype_id water_type = you.has_charges( itype_water_clean, 1,
-        usable_water ) ? itype_water_clean : itype_water;
+                                usable_water ) ? itype_water_clean : itype_water;
     if( you.use_charges( water_type, 1, usable_water ).empty() ) {
         if( lifetime ) {
             you.add_msg_if_player( m_info, _( "You have no water to pour." ) );
@@ -380,7 +380,7 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
     }
     const itype_id seed_type = watered->typeId();
     const int stage_idx = get_plant_current_stage_idx_from_effective( here,
-        here.get_bub( plot.position ) );
+                          here.get_bub( plot.position ) );
     const std::string stage = stage_idx >= 0 ?
                               seed_type->seed->get_growth_stages()[stage_idx].first.str() : "";
     you.add_msg_if_player( m_good, _( "You pour some water on the %s." ),

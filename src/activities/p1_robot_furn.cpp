@@ -138,7 +138,7 @@ void disable_activity_actor::finish( player_activity &act, Character &who )
             critter.remove_effect( effect_docile );
             if( ccb::sim::random::chance( who.world(),  3 ) ) {
                 ccb::sim::messages::push( who.world(),  _( "The %s hovers momentarily as it surveys the area." ),
-                         critter.name() );
+                                          critter.name() );
             }
         } else {
             critter.add_effect( effect_docile, 1_turns, true );
@@ -343,7 +343,8 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
         who.add_msg_if_player( m_warning, _( "Can't drag to there." ) );
         return true;
     }
-    const bool shifting = dp.xy() != who.body_state().grab_point.xy() && dp.xy() != -who.body_state().grab_point.xy();
+    const bool shifting = dp.xy() != who.body_state().grab_point.xy() &&
+                          dp.xy() != -who.body_state().grab_point.xy();
     optional_vpart_position to = here.veh_at( destination );
     const auto tiedown = from->part_with_feature( "FURNITURE_TIEDOWN", true );
     if( !tiedown ) {
@@ -371,7 +372,7 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
     }
     ccb::domains::character::rebind_grab( who,  here, destination );
     if( vehicle *current = vehicle::find_vehicle_by_uid( here, source_vehicle ) ) {
-        ccb::domains::vehicles::kinematics::invalidate_mass( *(current) );
+        ccb::domains::vehicles::kinematics::invalidate_mass( *( current ) );
     }
     if( !lifetime || who.pos_abs() != origin ) {
         return true;
@@ -390,7 +391,8 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
 
 bool move_furniture_activity_actor::owns_grab( const Character &who ) const
 {
-    return operator_id == who.getID() && grab_generation == ccb::domains::character::grab_generation( who ) &&
+    return operator_id == who.getID() &&
+           grab_generation == ccb::domains::character::grab_generation( who ) &&
            source.position == who.pos_abs() + who.body_state().grab_point &&
            who.get_grab_type() == ( source.loaded_furniture ? object_type::FURNITURE_ON_VEHICLE :
                                     object_type::FURNITURE );
@@ -399,7 +401,8 @@ bool move_furniture_activity_actor::owns_grab( const Character &who ) const
 bool move_furniture_activity_actor::target_valid( const Character &who ) const
 {
     map &here = target_map( who );
-    if( !owns_grab( who ) || !ccb::domains::character::grab_matches( who,  here ) || origin != who.pos_abs() ||
+    if( !owns_grab( who ) || !ccb::domains::character::grab_matches( who,  here ) ||
+        origin != who.pos_abs() ||
         !here.inbounds( source.position ) ) {
         return false;
     }

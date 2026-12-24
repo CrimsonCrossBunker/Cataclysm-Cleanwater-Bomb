@@ -161,7 +161,7 @@ std::vector<sim::session::PlayerLight> MpSessionHooksImpl::player_lights(
 }
 
 std::vector<std::reference_wrapper<map>> MpSessionHooksImpl::active_maps(
-    const sim::WorldRuntime &rt, map &primary ) const
+        const sim::WorldRuntime &rt, map &primary ) const
 {
     if( rt.multiplayer_session() == nullptr ) {
         return { std::ref( primary ) };

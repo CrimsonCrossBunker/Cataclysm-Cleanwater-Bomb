@@ -245,7 +245,7 @@ bool unload_craft_components( Character &who, item_location &workpiece,
         }
     }
     const bool pending = craft_has_pending_components( *workpiece );
-    ccb::domains::items::get_craft_results( *(workpiece) ).components_pending = pending;
+    ccb::domains::items::get_craft_results( *( workpiece ) ).components_pending = pending;
     return !pending;
 }
 
@@ -255,7 +255,7 @@ bool deliver_owned_craft( Character &who, item_location &workpiece,
     if( !workpiece || !workpiece->is_craft() || workpiece->item_counter < 10000000 ) {
         return false;
     }
-    craft_result_state &pending = ccb::domains::items::get_craft_results( *(workpiece) );
+    craft_result_state &pending = ccb::domains::items::get_craft_results( *( workpiece ) );
     if( pending.stage == craft_completion_stage::not_started ) {
         pending.inventory_destination = workpiece.where_recursive() == item_location::type::character;
     }
@@ -266,7 +266,8 @@ bool deliver_owned_craft( Character &who, item_location &workpiece,
     // replaces the wielded workpiece. Moving the output state preserves the
     // pending liquid identities that the owner selected in the previous reply.
     item completed = *workpiece;
-    ccb::domains::items::get_craft_results( completed ) = std::move( ccb::domains::items::get_craft_results( *(workpiece) ) );
+    ccb::domains::items::get_craft_results( completed ) = std::move(
+                ccb::domains::items::get_craft_results( *( workpiece ) ) );
     const unload_liquid_choices choices = liquids;
     const bool done = ccb::domains::character::advance_craft_completion( who,  completed,
     [&]( std::vector < item > &results, bool allow_wield ) {
@@ -320,16 +321,19 @@ bool deliver_owned_craft( Character &who, item_location &workpiece,
         }
         workpiece = item_location::nowhere;
     } else if( workpiece ) {
-        ccb::domains::items::get_craft_results( *(workpiece) ) = std::move( ccb::domains::items::get_craft_results( completed ) );
+        ccb::domains::items::get_craft_results( *( workpiece ) ) = std::move(
+                    ccb::domains::items::get_craft_results( completed ) );
     }
     return done;
 }
 
-void ccb::domains::character::complete_craft( Character &char_self,  item &craft, const std::optional < tripoint_bub_ms > &loc )
+void ccb::domains::character::complete_craft( Character &char_self,  item &craft,
+        const std::optional < tripoint_bub_ms > &loc )
 {
     const safe_reference < Creature > actor_lifetime = char_self.get_safe_reference();
     const safe_reference < item > craft_lifetime = craft.get_safe_reference();
-    ccb::domains::character::advance_craft_completion( char_self,  craft, [&]( std::vector < item > &results, bool allow_wield ) {
+    ccb::domains::character::advance_craft_completion( char_self,
+    craft, [&]( std::vector < item > &results, bool allow_wield ) {
         place_craft_results( char_self, results, loc, allow_wield );
         if( !actor_lifetime || !craft_lifetime ) {
             return false;
@@ -403,11 +407,11 @@ bool ccb::domains::character::complete_craft_for_workpiece(
     ccb::domains::items::get_craft_results( completed ) =
         std::move( ccb::domains::items::get_craft_results( *workpiece ) );
     const bool done = ccb::domains::character::advance_craft_completion(
-                          char_self, completed, [&]( std::vector<item> &results, bool allow_wield ) {
-                              return deliver_local_craft_batch(
-                                         char_self, workpiece, completed, loc,
-                                         actor_lifetime, results, allow_wield );
-                          } );
+    char_self, completed, [&]( std::vector<item> &results, bool allow_wield ) {
+        return deliver_local_craft_batch(
+                   char_self, workpiece, completed, loc,
+                   actor_lifetime, results, allow_wield );
+    } );
     if( !actor_lifetime ) {
         return done;
     }
@@ -511,7 +515,8 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
     // Cooking makes marginally old components safer, but a component at or past
     // the salvage threshold is not recoverable (heat-stable toxins).
     double rot_mitigation = 1.0;
-    if( should_heat && ccb::domains::items::max_components_relative_rot( craft ) < COOK_SALVAGE_THRESHOLD ) {
+    if( should_heat &&
+        ccb::domains::items::max_components_relative_rot( craft ) < COOK_SALVAGE_THRESHOLD ) {
         rot_mitigation = COOK_ROT_MITIGATION;
     }
     const bool add_faults_to_results = craft.has_flag( flag_FAULT_ON_COMPLETION );
@@ -582,7 +587,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
     making.apply_positive_morale_mods( char_self );
 
     ccb::sim::scripting::domain_script_port( char_self.world() ).invoke_recipe_completion_handler(
-                making.ident().str(), making.lua_platform_mod,
-                making.lua_platform_result_handler, char_self, batch_size );
+        making.ident().str(), making.lua_platform_mod,
+        making.lua_platform_result_handler, char_self, batch_size );
     return true;
 }

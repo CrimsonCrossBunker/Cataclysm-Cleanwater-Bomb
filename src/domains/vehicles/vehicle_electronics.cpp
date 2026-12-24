@@ -95,9 +95,11 @@ bool motor_controls( const vehicle &target, int index, const vehicle_electronics
         if( ( lock ? part.locked : part.open ) == choice.enabled ) {
             return true;
         }
-        const int next = lock ? ( choice.enabled ? ccb::domains::vehicles::interaction::next_part_to_lock( target,  motor.part_index() ) :
+        const int next = lock ? ( choice.enabled ? ccb::domains::vehicles::interaction::next_part_to_lock(
+                                      target,  motor.part_index() ) :
                                   ccb::domains::vehicles::interaction::next_part_to_unlock( target,  motor.part_index() ) ) :
-                         choice.enabled ? ccb::domains::vehicles::interaction::next_part_to_open( target,  motor.part_index() ) :
+                         choice.enabled ? ccb::domains::vehicles::interaction::next_part_to_open( target,
+                                 motor.part_index() ) :
                          ccb::domains::vehicles::interaction::next_part_to_close( target,  motor.part_index() );
         if( next == index ) {
             return true;
@@ -203,10 +205,14 @@ std::vector<vehicle_electronics_option> vehicle_electronics_options( const Chara
                  string_format( "%s %s", verb, part.name() ), "", target.abs_part_pos( part ) );
         };
         for( const vpart_reference &motor : target.get_avail_parts( "DOOR_MOTOR" ) ) {
-            add_part( ccb::domains::vehicles::interaction::next_part_to_open( target,  motor.part_index() ), false );
-            add_part( ccb::domains::vehicles::interaction::next_part_to_close( target,  motor.part_index() ), false );
-            add_part( ccb::domains::vehicles::interaction::next_part_to_unlock( target,  motor.part_index() ), true );
-            add_part( ccb::domains::vehicles::interaction::next_part_to_lock( target,  motor.part_index() ), true );
+            add_part( ccb::domains::vehicles::interaction::next_part_to_open( target,  motor.part_index() ),
+                      false );
+            add_part( ccb::domains::vehicles::interaction::next_part_to_close( target,  motor.part_index() ),
+                      false );
+            add_part( ccb::domains::vehicles::interaction::next_part_to_unlock( target,  motor.part_index() ),
+                      true );
+            add_part( ccb::domains::vehicles::interaction::next_part_to_lock( target,  motor.part_index() ),
+                      true );
         }
         return options;
     }
@@ -322,14 +328,16 @@ bool execute_vehicle_electronics( Character &who, map &here, vehicle &target,
                                  choice.system == "doors_close" ? "DOOR" : "";
         if( choice.system == "doors_open" ) {
             for( const vpart_reference &motor : target.get_avail_parts( "DOOR_MOTOR" ) ) {
-                const int index = ccb::domains::vehicles::interaction::next_part_to_unlock( target,  motor.part_index() );
+                const int index = ccb::domains::vehicles::interaction::next_part_to_unlock( target,
+                                  motor.part_index() );
                 if( index >= 0 && target.part( index ).info().has_flag( "LOCKABLE_DOOR" ) ) {
                     ccb::domains::vehicles::interaction::unlock( target,  index );
                 }
             }
         }
         for( const vpart_reference &motor : target.get_avail_parts( "DOOR_MOTOR" ) ) {
-            const int index = open ? ccb::domains::vehicles::interaction::next_part_to_open( target,  motor.part_index() ) :
+            const int index = open ? ccb::domains::vehicles::interaction::next_part_to_open( target,
+                              motor.part_index() ) :
                               ccb::domains::vehicles::interaction::next_part_to_close( target,  motor.part_index() );
             if( index >= 0 && ( flag.empty() || target.part( index ).info().has_flag( flag ) ) &&
                 ( open || ccb::domains::vehicles::interaction::can_close( target,  index, who ) ) ) {

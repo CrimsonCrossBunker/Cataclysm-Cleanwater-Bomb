@@ -82,7 +82,8 @@ static const trait_id trait_WATERSLEEP( "WATERSLEEP" );
 bool ccb::domains::character::needs_food( const Character &char_self )
 {
     return !( char_self.respects_npc_needs_option() &&
-              options_manager::get_option<bool>( char_self.world() != nullptr ? char_self.world()->options() : nullptr,
+              options_manager::get_option<bool>( char_self.world() != nullptr ? char_self.world()->options() :
+                      nullptr,
                       "NO_NPC_FOOD" ) );
 }
 
@@ -176,7 +177,7 @@ void apply_asleep_needs_recovery( Character &char_self, effect &sleep, const nee
 
             // Recovered is multiplied by 2 as well, since we spend 1/3 of the day sleeping
             ccb::domains::character::mod_sleep_deprivation( char_self,  -roll_remainder( char_self.world(),
-                                             rest_modifier * ( recovered * 2 ) ) );
+                    rest_modifier * ( recovered * 2 ) ) );
         }
     }
     if( calendar::once_every( char_self.world(), 10_minutes ) &&
@@ -353,7 +354,8 @@ void check_sleep_deprivation_extremes( Character &char_self )
     }
 
     // Stimulants can be used to stay awake a while longer, but after a while you'll just collapse.
-    bool can_pass_out = ( ( char_self.get_stim() < 30 && sleep_deprivation >= SLEEP_DEPRIVATION_MINOR ) ||
+    bool can_pass_out = ( ( char_self.get_stim() < 30 &&
+                            sleep_deprivation >= SLEEP_DEPRIVATION_MINOR ) ||
                           sleep_deprivation >= SLEEP_DEPRIVATION_MAJOR ) &&
                         !char_self.has_flag( json_flag_CANNOT_SLEEP );
 
@@ -429,7 +431,7 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
                 const float deprivation_modifier = 1.0f - std::clamp(
                                                        ( 1.0f - sleepiness_modifier ) * 0.25f, 0.0f, 0.25f );
                 ccb::domains::character::mod_sleep_deprivation( char_self,  roll_remainder( char_self.world(),
-                                                 sleepiness_roll * 5 * deprivation_modifier ) );
+                        sleepiness_roll * 5 * deprivation_modifier ) );
             }
         }
     } else if( asleep ) {
@@ -490,16 +492,17 @@ needs_rates ccb::domains::character::calc_needs_rates( const Character &char_sel
 
     rates.kcal = ccb::domains::character::get_bmr( char_self );
 
-    add_msg_debug_if( char_self.world() != nullptr && char_self.world()->primary_character() == &char_self,
+    add_msg_debug_if( char_self.world() != nullptr &&
+                      char_self.world()->primary_character() == &char_self,
                       debugmode::DF_CHAR_CALORIES, "Metabolic rate: %.2f", rates.hunger );
 
     static const std::string player_thirst_rate( "PLAYER_THIRST_RATE" );
     rates.thirst = options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : nullptr, player_thirst_rate );
+                   char_self.world()->options() : nullptr, player_thirst_rate );
 
     static const std::string player_sleepiness_rate( "PLAYER_SLEEPINESS_RATE" );
     rates.sleepiness = options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : nullptr, player_sleepiness_rate );
+                       char_self.world()->options() : nullptr, player_sleepiness_rate );
 
     if( asleep ) {
         ccb::domains::character::calc_sleep_recovery_rate( char_self,  rates );
@@ -510,7 +513,8 @@ needs_rates ccb::domains::character::calc_needs_rates( const Character &char_sel
     if( char_self.has_activity( ACT_TREE_COMMUNION ) ) {
         // Much of the body's needs are taken care of by the trees.
         // Hair Roots don't provide any bodily needs.
-        if( char_self.has_trait( trait_ROOTS2 ) || char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) {
+        if( char_self.has_trait( trait_ROOTS2 ) || char_self.has_trait( trait_ROOTS3 ) ||
+            char_self.has_trait( trait_CHLOROMORPH ) ) {
             rates.hunger *= 0.5f;
             rates.thirst *= 0.5f;
             rates.sleepiness *= 0.5f;
@@ -521,21 +525,23 @@ needs_rates ccb::domains::character::calc_needs_rates( const Character &char_sel
         char_self.world()->weather() != nullptr ) {
         // Transpiration, the act of moving nutrients with evaporating water, can take a very heavy toll on your thirst when it's really hot.
         rates.thirst *= ( ( units::to_fahrenheit( char_self.world()->weather()->get_temperature(
-            char_self.pos_bub() ) ) - 32.5f ) / 40.0f );
+                                char_self.pos_bub() ) ) - 32.5f ) / 40.0f );
     }
 
     rates.hunger = char_self.enchantment_cache->modify_value( enchant_vals::mod::HUNGER, rates.hunger );
     rates.sleepiness = char_self.enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS,
-        rates.sleepiness );
+                       rates.sleepiness );
     rates.thirst = char_self.enchantment_cache->modify_value( enchant_vals::mod::THIRST, rates.thirst );
 
     return rates;
 }
 
-void ccb::domains::character::calc_sleep_recovery_rate( const Character &char_self,  needs_rates &rates )
+void ccb::domains::character::calc_sleep_recovery_rate( const Character &char_self,
+        needs_rates &rates )
 {
     const effect &sleep = char_self.get_effect( effect_sleep );
-    rates.recovery = char_self.enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS_REGEN, 1 );
+    rates.recovery = char_self.enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS_REGEN,
+                     1 );
 
     // -5% sleep recovery rate for every main part below cold
     float temp_mod = 0.0f;

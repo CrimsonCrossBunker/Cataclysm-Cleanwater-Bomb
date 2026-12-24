@@ -121,7 +121,8 @@ std::vector<equipment_candidate> equipment_candidates( Character &who, const mon
         equipment_candidate entry;
         entry.location = candidate;
         for( const pet_slot_id &slot_id : slots ) {
-            if( ccb::domains::creatures::pet_slot_available( pet,  slot_id ) && !ccb::domains::creatures::has_pet_equipment( pet,  slot_id ) &&
+            if( ccb::domains::creatures::pet_slot_available( pet,  slot_id ) &&
+                !ccb::domains::creatures::has_pet_equipment( pet,  slot_id ) &&
                 slot_id.obj().accepts( *candidate, pet ) ) {
                 entry.compatible_slots.push_back( slot_id );
             }
@@ -210,7 +211,8 @@ bool install_candidate( Character &player, monster &pet, const std::vector<pet_s
 bool remove_from_slot( Character &player, monster &pet, const pet_slot_id &slot_id )
 {
     const pet_slot &slot = slot_id.obj();
-    if( slot.min_storage > 0_ml && ccb::domains::creatures::pet_storage_count( pet ) == 1 && !pet.inv.empty() ) {
+    if( slot.min_storage > 0_ml && ccb::domains::creatures::pet_storage_count( pet ) == 1 &&
+        !pet.inv.empty() ) {
         popup( _( "Move the stored items out of the animal before removing its last storage item." ) );
         return false;
     }
@@ -237,7 +239,7 @@ void draw_equipment_panes( const menu_layout &layout, const avatar &player, cons
         item_rows.push_back( {
             candidate.location->display_name(),
             candidate_slot_names( candidate ),
-            current_slot && candidate_supports_slot( candidate, *current_slot ) ? c_light_green : c_white
+            current_slot &&candidate_supports_slot( candidate, *current_slot ) ? c_light_green : c_white
         } );
     }
 
@@ -293,7 +295,8 @@ void draw_equipment_panes( const menu_layout &layout, const avatar &player, cons
             const std::optional<pet_slot_id> parent = get_pet_slot_parent( *current_slot );
             slot_text = parent ? string_format( _( "Requires %s" ),
                                                 parent->obj().name.translated() ) : _( "Locked" );
-        } else if( const item *equipped = ccb::domains::creatures::get_pet_equipment( pet,  *current_slot ) ) {
+        } else if( const item *equipped = ccb::domains::creatures::get_pet_equipment( pet,
+                                          *current_slot ) ) {
             slot_text = equipment_summary( *equipped );
         } else {
             slot_text = slot.description.translated();
@@ -313,7 +316,8 @@ bool handle_equipment_confirm( avatar &player, monster &pet, const std::vector<p
             return false;
         }
         const equipment_candidate &candidate = candidates[item_cursor.selected];
-        const std::optional<pet_slot_id> target = choose_slot_for_candidate( candidate, slots, slot_cursor );
+        const std::optional<pet_slot_id> target = choose_slot_for_candidate( candidate, slots,
+                slot_cursor );
         return target && install_candidate( player, pet, slots, candidate, *target, slot_cursor, active );
     }
     if( slots.empty() ) {
@@ -379,7 +383,8 @@ void show_equipment( monster &pet )
 
         werase( layout.controls );
         fold_and_print( layout.controls, point::zero, getmaxx( layout.controls ),
-                        ccb::domains::creatures::get_load_weight( pet,  pet.has_flag( mon_flag_PET_MOUNTABLE ) ? &player : nullptr ) >
+                        ccb::domains::creatures::get_load_weight( pet,
+                                pet.has_flag( mon_flag_PET_MOUNTABLE ) ? &player : nullptr ) >
                         pet.weight_capacity() ? c_light_red : c_light_gray,
                         load_summary( pet, player ) );
         center_print( layout.controls, 2, c_light_gray,

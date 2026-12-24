@@ -78,7 +78,7 @@ std::optional<game_handle_error> require_recipe_inventory_destination(
     const sol::table &requested, item_holder_descriptor &descriptor )
 {
     if( const std::optional<game_handle_error> error = recipe_character_holder(
-            requested, "services.camps.tasks.recipe_work", descriptor ) ) {
+                requested, "services.camps.tasks.recipe_work", descriptor ) ) {
         return error;
     }
     if( descriptor.slot != "inventory" ) {
@@ -159,18 +159,18 @@ std::optional<game_handle_error> prepare_recipe_escrow_entries(
     for( const platform_recipe_item_request &request : requests ) {
         item_holder_descriptor descriptor;
         if( const std::optional<game_handle_error> error = recipe_character_holder(
-                request.source_holder, "services.camps.tasks.start", descriptor ) ) {
+                    request.source_holder, "services.camps.tasks.start", descriptor ) ) {
             return error;
         }
         const native_handle_result<item> resolved = request.item_handle.resolve_item(
-                current_runtime, current_world_generation );
+                    current_runtime, current_world_generation );
         if( !resolved ) {
             return resolved.error;
         }
         resolved_item_holder holder;
         if( const std::optional<game_handle_error> error = resolve_item_holder(
-                descriptor, current_runtime, current_world_generation,
-                resolved.value, holder ) ) {
+                    descriptor, current_runtime, current_world_generation,
+                    resolved.value, holder ) ) {
             return error;
         }
         if( holder.character == nullptr || resolved.value == nullptr ||
@@ -301,7 +301,7 @@ std::optional<game_handle_error> stage_platform_recipe_items(
     std::vector<prepared_recipe_item> prepared;
     prepared.reserve( requests.size() );
     if( const std::optional<game_handle_error> error = prepare_recipe_escrow_entries(
-            requests, current_runtime, current_world_generation, prepared ) ) {
+                requests, current_runtime, current_world_generation, prepared ) ) {
         return error;
     }
 
@@ -417,8 +417,8 @@ std::optional<game_handle_error> restore_platform_recipe_items(
     for( const basecamp_platform_recipe_escrow_item &entry : items ) {
         platform_recipe_item_transaction current;
         if( const std::optional<game_handle_error> error = restore_platform_recipe_item(
-                entry, destination_holder, current_runtime,
-                current_world_generation, current ) ) {
+                    entry, destination_holder, current_runtime,
+                    current_world_generation, current ) ) {
             bool rolled_back = true;
             for( auto it = inserted.rbegin(); it != inserted.rend(); ++it ) {
                 if( it->rollback ) {

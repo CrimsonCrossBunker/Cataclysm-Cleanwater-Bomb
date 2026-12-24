@@ -454,7 +454,8 @@ TEST_CASE( "north_america_transport_cache_isolates_elevation_active_worlds",
     ccb::domains::game::reset_game_state( *na_env.runtime );
     CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_elevation_dem ) == nullptr );
     CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_elevation_surface ) == nullptr );
-    CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_elevation_hydrology ) == nullptr );
+    CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_elevation_hydrology ) ==
+           nullptr );
     CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_shore_hydrology ) == nullptr );
     CHECK( na_env.runtime->domain_slot( ccb::sim::WorldDomainSlot::na_transport ) == nullptr );
     CHECK_FALSE( na_env.runtime->overmaps()->has_ready_speculative_overmap( point_abs_om( 0, 2 ) ) );
@@ -470,7 +471,9 @@ TEST_CASE( "overmap_connection_copy_safety_and_special_flag_cache_refresh",
     overmap_connection assigned;
     assigned = orig;
 
-    for( const char *ter_name : { "road_ew", "field", "river_center" } ) {
+    for( const char *ter_name : {
+             "road_ew", "field", "river_center"
+         } ) {
         const oter_id tid( ter_name );
         const bool orig_has = orig.has( tid );
         CHECK( copied.has( tid ) == orig_has );

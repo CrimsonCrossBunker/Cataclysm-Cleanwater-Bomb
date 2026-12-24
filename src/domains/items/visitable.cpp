@@ -101,7 +101,7 @@ static int has_quality_internal( const T &self, const quality_id &qual, int leve
     int qty = 0;
 
     self.visit_items( [&qual, level, &limit, &qty, &measure, &count]( item * e, item * ) {
-        const int supplied = measure ? measure( *e ) : ccb::domains::items::get_quality( *(e),  qual );
+        const int supplied = measure ? measure( *e ) : ccb::domains::items::get_quality( *( e ),  qual );
         if( supplied >= level ) {
             qty = visitable_sum_no_wrap( qty, count ? count( *e ) : static_cast<int>( e->count() ) );
             if( qty >= limit ) {
@@ -251,14 +251,15 @@ bool Character::has_quality( const quality_id &qual, int level, int qty ) const
     return qty <= 0 ? true : has_quality_internal( *this, qual, level, qty ) == qty;
 }
 
-bool ccb::domains::character::has_unreserved_quality( const Character &char_self,  const quality_id &qual, int level, int qty )
+bool ccb::domains::character::has_unreserved_quality( const Character &char_self,
+        const quality_id &qual, int level, int qty )
 {
     // intrinsic branches are not filtered: a bionic or mutation is shared, so no craft can
     // take one.  only the item walk is, and per item rather than by ancestry, since the
     // selector returns one item and the action is node-local.
     for( const bionic &bio : *char_self.body_state().my_bionics ) {
         // Crafter-aware, or a charged bionic quality resolves through the avatar.
-        if( provider_quality_level( bio.get_weapon(), qual, (&char_self),
+        if( provider_quality_level( bio.get_weapon(), qual, ( &char_self ),
                                     false ) >= level ) {
             if( qty <= 1 ) {
                 return true;
@@ -281,7 +282,8 @@ bool ccb::domains::character::has_unreserved_quality( const Character &char_self
     for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
         for( const bp_qualities_provided &bp_q : bp->qualities ) {
             if( bp_q.quality == qual && bp_q.level >= level &&
-                float( char_self.get_part_hp_cur( bp ) ) / float( char_self.get_part_hp_max( bp ) ) >= bp_q.disable_percent ) {
+                float( char_self.get_part_hp_cur( bp ) ) / float( char_self.get_part_hp_max(
+                            bp ) ) >= bp_q.disable_percent ) {
                 return true;
             }
         }
@@ -294,15 +296,17 @@ bool ccb::domains::character::has_unreserved_quality( const Character &char_self
     // selector would then decline to return.
     const auto measure = [&qual, &char_self]( const item & it ) {
         return craft_reservation::usable_by_automation( char_self.world(), it )
-               ? provider_quality_level( it, qual, (&char_self), false )
+               ? provider_quality_level( it, qual, ( &char_self ), false )
                : INT_MIN;
     };
     return has_quality_internal( char_self, qual, level, qty, measure ) == qty;
 }
 
-bool ccb::domains::character::has_intrinsic_quality( const Character &char_self,  const quality_id &qual, int level, int qty )
+bool ccb::domains::character::has_intrinsic_quality( const Character &char_self,
+        const quality_id &qual, int level, int qty )
 {
-    return static_cast<int>( ccb::domains::character::intrinsic_quality_sources( char_self,  qual, level ).size() ) >= qty;
+    return static_cast<int>( ccb::domains::character::intrinsic_quality_sources( char_self,  qual,
+                             level ).size() ) >= qty;
 }
 
 bool read_only_visitable::has_tools( const itype_id &it, int quantity,
@@ -328,7 +332,7 @@ static int max_quality_internal( const T &self, const quality_id &qual )
 {
     int res = INT_MIN;
     self.visit_items( [&res, &qual]( item * e, item * ) {
-        res = std::max( res, ccb::domains::items::get_quality( *(e),  qual ) );
+        res = std::max( res, ccb::domains::items::get_quality( *( e ),  qual ) );
         return VisitResponse::NEXT;
     } );
     return res;

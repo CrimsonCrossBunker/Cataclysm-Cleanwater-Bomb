@@ -25,12 +25,13 @@ int ccb::domains::creatures::get_worn_armor_val( const monster &mon,  const dama
         return 0;
     }
     if( mon.armor_item ) {
-        return ccb::domains::items::resist( *(mon.armor_item),  dt );
+        return ccb::domains::items::resist( *( mon.armor_item ),  dt );
     }
     return 0;
 }
 
-const item *ccb::domains::creatures::get_pet_equipment( const monster &mon,  const pet_slot_id &slot )
+const item *ccb::domains::creatures::get_pet_equipment( const monster &mon,
+        const pet_slot_id &slot )
 {
     if( slot == pet_slot_saddle ) {
         return mon.tack_item.get();
@@ -47,7 +48,8 @@ const item *ccb::domains::creatures::get_pet_equipment( const monster &mon,  con
 
 item *ccb::domains::creatures::get_pet_equipment( monster &mon,  const pet_slot_id &slot )
 {
-    return const_cast<item *>( ccb::domains::creatures::get_pet_equipment( std::as_const( mon ),  slot ) );
+    return const_cast<item *>( ccb::domains::creatures::get_pet_equipment( std::as_const( mon ),
+                               slot ) );
 }
 
 const item *ccb::domains::creatures::get_pet_storage( const monster &mon )
@@ -98,7 +100,7 @@ std::vector<item *> ccb::domains::creatures::get_pet_storages( monster &mon )
 const item *ccb::domains::creatures::find_pet_storage( const monster &mon,  const item &cargo )
 {
     for( const item *storage : ccb::domains::creatures::get_pet_storages( mon ) ) {
-        if( ccb::domains::items::can_contain_directly( *(storage),  cargo ).success() ) {
+        if( ccb::domains::items::can_contain_directly( *( storage ),  cargo ).success() ) {
             return storage;
         }
     }
@@ -107,7 +109,8 @@ const item *ccb::domains::creatures::find_pet_storage( const monster &mon,  cons
 
 item *ccb::domains::creatures::find_pet_storage( monster &mon,  const item &cargo )
 {
-    return const_cast<item *>( ccb::domains::creatures::find_pet_storage( std::as_const( mon ),  cargo ) );
+    return const_cast<item *>( ccb::domains::creatures::find_pet_storage( std::as_const( mon ),
+                               cargo ) );
 }
 
 std::optional<pet_slot_id> ccb::domains::creatures::get_pet_storage_slot( const monster &mon )
@@ -151,9 +154,11 @@ bool ccb::domains::creatures::pet_slot_available( const monster &mon,  const pet
     return !parent || ccb::domains::creatures::has_pet_equipment( mon, *parent );
 }
 
-bool ccb::domains::creatures::equip_pet_equipment( monster &mon,  const pet_slot_id &slot, const item &equipment )
+bool ccb::domains::creatures::equip_pet_equipment( monster &mon,  const pet_slot_id &slot,
+        const item &equipment )
 {
-    if( !ccb::domains::creatures::pet_slot_available( mon, slot ) || ccb::domains::creatures::has_pet_equipment( mon, slot ) ||
+    if( !ccb::domains::creatures::pet_slot_available( mon, slot ) ||
+        ccb::domains::creatures::has_pet_equipment( mon, slot ) ||
         !slot.obj().accepts( equipment, mon ) ) {
         return false;
     }
@@ -182,7 +187,8 @@ bool ccb::domains::creatures::equip_pet_equipment( monster &mon,  const pet_slot
     return true;
 }
 
-cata::value_ptr<item> ccb::domains::creatures::remove_pet_equipment( monster &mon,  const pet_slot_id &slot )
+cata::value_ptr<item> ccb::domains::creatures::remove_pet_equipment( monster &mon,
+        const pet_slot_id &slot )
 {
     if( !slot.is_valid() || !ccb::domains::creatures::has_pet_equipment( mon, slot ) ) {
         return {};
@@ -336,7 +342,8 @@ units::energy ccb::domains::creatures::use_mech_power( monster &mon,  units::ene
     const int consumption = std::min( static_cast<int>( units::to_kilojoule( amt ) ), max_drain );
     map *const here = ( mon.world() != nullptr && mon.world()->active_map_context() != nullptr ) ?
                       &mon.world()->current_map() : nullptr;
-    ccb::domains::items::ammo_consume( *(mon.battery_item), consumption, here, mon.pos_bub(), nullptr );
+    ccb::domains::items::ammo_consume( *( mon.battery_item ), consumption, here, mon.pos_bub(),
+                                       nullptr );
     return units::from_kilojoule( static_cast<std::int64_t>( consumption ) );
 }
 
@@ -425,7 +432,8 @@ units::mass ccb::domains::creatures::get_load_weight( const monster &mon,  const
     if( rider == nullptr && mon.has_effect( effect_ridden ) ) {
         rider = mon.mounted_player;
     }
-    return ccb::domains::creatures::get_carried_weight( mon ) + ( rider != nullptr ? rider->get_weight() : 0_gram );
+    return ccb::domains::creatures::get_carried_weight( mon ) + ( rider != nullptr ? rider->get_weight()
+            : 0_gram );
 }
 
 units::volume ccb::domains::creatures::get_carried_volume( const monster &mon )

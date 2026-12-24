@@ -17,6 +17,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/movement/grappling.h"
 #include "domains/movement/movement_system.h"
 #include "domains/character/effect.h"
 #include "domains/systems/enums.h"
@@ -139,8 +140,8 @@ std::optional<walk_move_choices> query_walk( avatar &you, map &m, const tripoint
         choices.allow_swimming = already_swimming ||
                                  menus::run_with_interactive_choices(
         g->runtime(), [&]() {
-                                     return ccb::domains::movement::confirm_water_affect_items_for( you );
-                                 } );
+            return ccb::domains::movement::confirm_water_affect_items_for( you );
+        } );
         if( !choices.allow_swimming || !unchanged() ) {
             return std::nullopt;
         }
@@ -148,7 +149,8 @@ std::optional<walk_move_choices> query_walk( avatar &you, map &m, const tripoint
         auto dangers = g->get_dangerous_tile( you, destination );
         if( !dangers.empty() ) {
             const std::string policy = get_option<std::string>( "DANGEROUS_TERRAIN_WARNING_PROMPT" );
-            const move_mode_id mode = ccb::domains::character::can_switch_to( you,  ccb::domains::character::get_desired_move_mode( you ) ) ?
+            const move_mode_id mode = ccb::domains::character::can_switch_to( you,
+                                      ccb::domains::character::get_desired_move_mode( you ) ) ?
                                       ccb::domains::character::get_desired_move_mode( you ) : you.current_movement_mode();
             if( ( ( policy == "RUNNING" || policy == "NEVER" ) &&
                   mode->type() != move_mode_type::RUNNING ) ||
@@ -158,9 +160,9 @@ std::optional<walk_move_choices> query_walk( avatar &you, map &m, const tripoint
                 return std::nullopt;
             }
             choices.allow_danger = policy == "NEVER" ||
-                                   menus::run_with_interactive_choices( g->runtime(), [&]() {
-                                       return g->prompt_dangerous_tile( you, destination, &dangers );
-                                   } );
+            menus::run_with_interactive_choices( g->runtime(), [&]() {
+                return g->prompt_dangerous_tile( you, destination, &dangers );
+            } );
             if( !choices.allow_danger ) {
                 return std::nullopt;
             }
@@ -199,8 +201,8 @@ void execute_targeted_active_technique( avatar &you, map &m, const matec_id &tec
         }
     } else {
         target_pos = ::choose_adjacent_highlight(
-            m, _( "Use the technique on whom?" ), _( "No eligible creature is adjacent." ),
-            eligible_target, false, false );
+                         m, _( "Use the technique on whom?" ), _( "No eligible creature is adjacent." ),
+                         eligible_target, false, false );
     }
     if( !target_pos || !eligible_target( *target_pos ) ) {
         return;
@@ -266,12 +268,13 @@ void active_technique( avatar &you, map &m )
     menu.hilight_disabled = true;
     for( size_t i = 0; i < available.size(); ++i ) {
         const matec_id technique = available[i];
-        const ret_val<void> status = ccb::domains::character::active_technique_availability( you,  technique );
+        const ret_val<void> status = ccb::domains::character::active_technique_availability( you,
+                                     technique );
         const bool is_charge = technique == tec_mounted_charge || technique == tec_wild_charge;
         bool enabled = status.success() && ( !is_charge ||
                                              ( !cata_mp::is_client_mode() &&
                                                avatar_action::mounted_charge_available(
-                                                   you, technique == tec_wild_charge ) ) );
+                                                       you, technique == tec_wild_charge ) ) );
         const std::string state = status.success() ? _( "Ready" ) : status.str();
         std::string description = technique->get_description() + "\n" + state;
         if( !technique->grapple_action.empty() ) {
@@ -306,15 +309,15 @@ void active_technique( avatar &you, map &m )
             return ccb::domains::character::can_use_active_technique_at( you, position, technique );
         };
         const std::optional<tripoint_bub_ms> position = ::choose_adjacent_highlight(
-            m, _( "Use the technique where?" ), _( "No eligible position is adjacent." ),
-            eligible_position, false, false );
+                    m, _( "Use the technique where?" ), _( "No eligible position is adjacent." ),
+                    eligible_position, false, false );
         if( position && eligible_position( *position ) &&
             ccb::domains::character::try_break_relax_gas(
                 you, _( "Your willpower asserts itself, and so do you!" ),
                 _( "You're too pacified to strike anything." ) ) &&
-            !menus::run_with_interactive_choices( g->runtime(), [&]() {
-                return ccb::domains::character::use_active_technique( you, *position, technique );
-            } ) ) {
+        !menus::run_with_interactive_choices( g->runtime(), [&]() {
+        return ccb::domains::character::use_active_technique( you, *position, technique );
+        } ) ) {
             add_msg( m_info, _( "You cannot use that technique at this position right now." ) );
         }
         return;
@@ -377,6 +380,12 @@ void use_item_interactive( Character &you )
 
 void plthrow_interactive( avatar &you )
 {
+    if( ccb::domains::grappling::holding( you ) ) {
+        menus::run_with_interactive_choices( g->runtime(), [&]() {
+            avatar_action::plthrow( you, item_location() );
+        } );
+        return;
+    }
     item_location loc = game_menus::inv::titled_menu(
                             you, _( "Throw item" ), _( "You don't have any items to throw." ) );
     if( !loc ) {

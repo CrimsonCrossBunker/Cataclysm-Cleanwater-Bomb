@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -104,8 +105,9 @@ void emit_placed_arterial_tile( const ccb::sim::WorldRuntime *const world,
 {
     std::size_t links = cell.arterial_connections;
     bool underpass = false;
+    oter_id terrain;
     if( use_placed_streets && omb != nullptr ) {
-        const oter_id &terrain = omb->ter_existing( tripoint_abs_omt( tile, 0 ) );
+        terrain = omb->ter_existing( tripoint_abs_omt( tile, 0 ) );
         underpass = terrain && is_viaduct_underpass( world, tile, terrain );
         links = filter_placed_arterial_links( world, omb, tile, links, terrain, underpass );
     }
@@ -130,12 +132,29 @@ void emit_placed_arterial_tile( const ccb::sim::WorldRuntime *const world,
                            false, sq_a, sq_b } );
     };
     if( count == 2 && ( edges[0].x == edges[1].x || edges[0].y == edges[1].y ) ) {
-        emit( edges[0], edges[1], false, false );
+        // Square straight segment ends so neighboring corners do not inherit a bulging round cap.
+        emit( edges[0], edges[1], true, true );
     } else if( count == 1 && !use_placed_streets ) {
         emit( center, edges[0], false, false );
     } else if( count == 1 ) {
         const point step = om_direction::displace( dirs[0] ).raw();
-        emit( center + step * 2, edges[0], true, false );
+        const std::size_t raw_local = ( terrain && terrain->get_type_id() == oter_type_road ) ?
+                                      ( terrain->get_line() & ~links ) : 0;
+        const std::size_t local_arms = ( raw_local != 0 && omb != nullptr ) ?
+                                       without_service_lane_links( *omb, tripoint_abs_omt( tile, 0 ), raw_local ) : raw_local;
+        const bool corner_with_branch = std::bitset<4>( local_arms ).count() == 1 &&
+                                        ( om_lines::has_segment( local_arms, om_direction::turn_left( dirs[0] ) ) ||
+                                          om_lines::has_segment( local_arms, om_direction::turn_right( dirs[0] ) ) );
+        if( corner_with_branch ) {
+            constexpr int local_street_half_width = 8;
+            const bool wide_ns = dirs[0] == om_direction::type::north ||
+                                 dirs[0] == om_direction::type::south;
+            const point junction_center = tile.raw() * road_span +
+                                          point( wide_ns ? 2 * SEEX : SEEX, wide_ns ? SEEY : 2 * SEEY );
+            emit( junction_center - step * local_street_half_width, edges[0], true, true );
+        } else {
+            emit( center + step * 2, edges[0], true, false );
+        }
     } else {
         for( int i = 0; i < count; ++i ) {
             emit( center, edges[i], false, false );

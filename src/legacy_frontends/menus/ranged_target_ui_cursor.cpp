@@ -357,12 +357,13 @@ void target_ui::update_target_list()
 
     // Get targets in range and sort them by distance (targets[0] is the closest)
     if( targeting_Mode == LegalTargets::Both || targeting_Mode == LegalTargets::Vehicles ) {
-        for( vehicle *target : ccb::domains::character::get_visible_vehicles( *(you),  range ) ) {
+        for( vehicle *target : ccb::domains::character::get_visible_vehicles( *( you ),  range ) ) {
             targets.push_back( target->pos_bub( get_map() ) );
         }
     }
     if( targeting_Mode == LegalTargets::Both || targeting_Mode == LegalTargets::Creatures ) {
-        for( Creature *target : ccb::domains::character::get_targetable_creatures( *(you),  range, mode == TargetMode::Reach ) ) {
+        for( Creature *target : ccb::domains::character::get_targetable_creatures( *( you ),  range,
+                mode == TargetMode::Reach ) ) {
             targets.push_back( target->pos_bub() );
         }
     }
@@ -450,15 +451,19 @@ void target_ui::update_status()
         // None of the turrets are in range
         status = Status::OutOfRange;
     } else if( mode == TargetMode::Fire &&
-               ( ccb::domains::items::firing_mode_blocked( *(relevant),  ccb::domains::items::gun_get_mode_id( *(relevant) ) ) ||
-                 !gunmode_checks_common( *you, get_map(), msgbuf, ccb::domains::items::gun_current_mode( *(relevant) ) ) ||
-                 !gunmode_checks_weapon( *you, get_map(), msgbuf, ccb::domains::items::gun_current_mode( *(relevant) ) ) )
+               ( ccb::domains::items::firing_mode_blocked( *( relevant ),
+                       ccb::domains::items::gun_get_mode_id( *( relevant ) ) ) ||
+                 !gunmode_checks_common( *you, get_map(), msgbuf,
+                                         ccb::domains::items::gun_current_mode( *( relevant ) ) ) ||
+                 !gunmode_checks_weapon( *you, get_map(), msgbuf,
+                                         ccb::domains::items::gun_current_mode( *( relevant ) ) ) )
              ) { // NOLINT(bugprone-branch-clone)
         // Selected gun mode is empty
         // TODO: it might be some other error, but that's highly unlikely to happen, so a catch-all 'Out of ammo' is fine
         status = Status::OutOfAmmo;
     } else if( mode == TargetMode::TurretManual && ( turret->query() != turret_data::status::ready ||
-            !gunmode_checks_common( *you, get_map(), msgbuf, ccb::domains::items::gun_current_mode( *(relevant) ) ) ) ) {
+               !gunmode_checks_common( *you, get_map(), msgbuf,
+                                       ccb::domains::items::gun_current_mode( *( relevant ) ) ) ) ) {
         status = Status::OutOfAmmo;
     } else if( ( src == dst ) && !( mode == TargetMode::Spell &&
                                     casting->is_valid_target( spell_target::self ) ) ) {
@@ -483,9 +488,10 @@ void target_ui::update_status()
 // Matches can_reach_attack and the cursor-movement check in set_cursor_pos.
 bool target_ui::reach_z_in_range( const tripoint_bub_ms &p )
 {
-    int vert_reach = relevant ? ccb::domains::items::current_reach_range( *(relevant),  *you ).second :
+    int vert_reach = relevant ? ccb::domains::items::current_reach_range( *( relevant ),
+                     *you ).second :
                      ccb::domains::items::current_reach_range( null_item_reference(),  *you ).second;
-    const int horiz_reach = relevant ? ccb::domains::items::reach_range( *(relevant),  *you ).first :
+    const int horiz_reach = relevant ? ccb::domains::items::reach_range( *( relevant ),  *you ).first :
                             ccb::domains::items::reach_range( null_item_reference(),  *you ).first;
     if( horiz_reach > 1 && vert_reach < 1 ) {
         vert_reach = 1;
@@ -671,7 +677,7 @@ void target_ui::update_turrets_in_range()
 
     turrets_in_range.clear();
     for( vehicle_part *t : *vturrets ) {
-        turret_data td = ccb::domains::vehicles::interaction::turret_query( *(veh),  *t );
+        turret_data td = ccb::domains::vehicles::interaction::turret_query( *( veh ),  *t );
         if( td.in_range( here.get_abs( dst ) ) ) {
             tripoint_bub_ms src = veh->bub_part_pos( here, *t );
             turrets_in_range.push_back( {t, line_to( src, dst )} );

@@ -281,7 +281,7 @@ item_location inv_internal( Character &u, const inventory_selector_preset &prese
             collated ? std::vector<item_location> { location, inv_s.get_collation_next() }
 :
             inv_s.get_highlighted().locations,
-                 inv_s.get_filter(), collated, cm_uistate.consume_menu_comestype
+            inv_s.get_filter(), collated, cm_uistate.consume_menu_comestype
         };
         uistate.consume_uistate = new_state;
         if( u.world() != nullptr ) {
@@ -447,15 +447,16 @@ class armor_inventory_preset: public inventory_selector_preset
         armor_inventory_preset( Character &pl, const std::string &color_in ) :
             you( pl ), color( color_in ) {
             append_cell( [ this ]( const item_location & loc ) {
-                return get_number_string( ccb::domains::items::get_avg_encumber( *(loc),  you ) );
+                return get_number_string( ccb::domains::items::get_avg_encumber( *( loc ),  you ) );
             }, _( "AVG ENCUMBRANCE" ) );
 
             append_cell( [ this ]( const item_location & loc ) {
-                return string_format( "<%s>%d%%</color>", color, ccb::domains::items::get_avg_coverage( *( loc ), you ) );
+                return string_format( "<%s>%d%%</color>", color, ccb::domains::items::get_avg_coverage( *( loc ),
+                                      you ) );
             }, _( "AVG COVERAGE" ) );
 
             append_cell( [ this ]( const item_location & loc ) {
-                return get_number_string( ccb::domains::items::get_warmth( *(loc) ) );
+                return get_number_string( ccb::domains::items::get_warmth( *( loc ) ) );
             }, _( "WARMTH" ) );
 
             for( const damage_type &dt : damage_type::get_all() ) {
@@ -464,18 +465,18 @@ class armor_inventory_preset: public inventory_selector_preset
                 }
                 const damage_type_id &dtid = dt.id;
                 append_cell( [ this, dtid ]( const item_location & loc ) {
-                    return get_decimal_string( ccb::domains::items::resist( *(loc),  dtid ) );
+                    return get_decimal_string( ccb::domains::items::resist( *( loc ),  dtid ) );
                 }, to_upper_case( dt.name.translated() ) );
             }
 
             append_cell( [ this ]( const item_location & loc ) {
-                return get_number_string( ccb::domains::items::get_env_resist( *(loc) ) );
+                return get_number_string( ccb::domains::items::get_env_resist( *( loc ) ) );
             }, _( "ENV" ) );
 
             // Show total storage capacity in user's preferred volume units, to 2 decimal places
             append_cell( [ this ]( const item_location & loc ) {
                 const int storage_ml = to_milliliter(
-                                           ccb::domains::items::get_volume_capacity( *(loc),  item_pocket::ok_default_containers )
+                                           ccb::domains::items::get_volume_capacity( *( loc ),  item_pocket::ok_default_containers )
                                        );
                 return get_decimal_string( round_up( convert_volume( storage_ml ), 2 ) );
             }, string_format( _( "STORAGE (%s)" ), volume_units_abbr() ) );
@@ -508,7 +509,7 @@ class wear_inventory_preset: public armor_inventory_preset
             return loc->is_armor() &&
                    ( !loc.has_parent() || !is_worn_ablative( loc.parent_item(), loc ) ) &&
                    !you.is_worn( *loc ) &&
-                   ( bp != bodypart_str_id::NULL_ID() ? ccb::domains::items::covers( *(loc),  bp ) : true );
+                   ( bp != bodypart_str_id::NULL_ID() ? ccb::domains::items::covers( *( loc ),  bp ) : true );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -595,7 +596,8 @@ class liquid_inventory_selector_preset : public inventory_selector_preset
 
             append_cell( []( const item_location & loc ) {
                 if( loc.get_item() ) {
-                    return string_format( "%s %s", format_volume( ccb::domains::items::max_containable_volume( *(loc.get_item()) ) ),
+                    return string_format( "%s %s",
+                                          format_volume( ccb::domains::items::max_containable_volume( *( loc.get_item() ) ) ),
                                           volume_units_abbr() );
                 }
                 return std::string();
@@ -608,10 +610,12 @@ class liquid_inventory_selector_preset : public inventory_selector_preset
             }
             Character *carrier = location.carrier();
             if( carrier != nullptr ) {
-                return ccb::domains::items::get_remaining_capacity_for_liquid( *(location),  liquid, *carrier ) > 0;
+                return ccb::domains::items::get_remaining_capacity_for_liquid( *( location ),  liquid,
+                        *carrier ) > 0;
             }
             const bool allow_buckets = location.where() == item_location::type::map;
-            return ccb::domains::items::get_remaining_capacity_for_liquid( *(location),  liquid, allow_buckets ) > 0;
+            return ccb::domains::items::get_remaining_capacity_for_liquid( *( location ),  liquid,
+                    allow_buckets ) > 0;
         }
 
     private:

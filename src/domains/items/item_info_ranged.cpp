@@ -73,7 +73,7 @@ bool resolve_gun_info_ammo( const item &item_self, const item *mod, std::vector<
         itype_id default_bore_type_id = itype_id::NULL_ID();
         for( const itype_id &bore_type_id : item_self.type->gun->default_mods ) {
             std::map<ammotype, std::set<itype_id>> magazine_adaptor = item::find_type(
-                    bore_type_id )->mod->magazine_adaptor;
+                                                    bore_type_id )->mod->magazine_adaptor;
             if( !magazine_adaptor.empty() && !magazine_adaptor.begin()->second.empty() ) {
                 default_bore_type_id = bore_type_id;
                 item tmp_mod( bore_type_id );
@@ -146,10 +146,12 @@ void append_gun_damage_and_range_info( const item *mod, const item *loaded_mod,
         insert_separation_line( info );
     }
     if( ccb::domains::items::ammo_required( *( mod ) ) ) {
-        const int gun_damage = ccb::domains::items::gun_damage( *( loaded_mod ), true, false ).total_damage();
+        const int gun_damage = ccb::domains::items::gun_damage( *( loaded_mod ), true,
+                               false ).total_damage();
         const bool pellets = curammo->ammo->count > 1;
         const int pellet_count = curammo->ammo->count;
-        const int pellet_damage = ccb::domains::items::gun_damage( *( loaded_mod ), true, true ).total_damage();
+        const int pellet_damage = ccb::domains::items::gun_damage( *( loaded_mod ), true,
+                                  true ).total_damage();
 
         if( parts->test( iteminfo_parts::GUN_DAMAGE_PELLETS ) && pellets ) {
             info.emplace_back( "GUN", colorize( _( "Point blank damage" ), c_bold ) + ": ", "<num>",
@@ -207,7 +209,8 @@ void append_gun_handling_info( const item *mod, const item *loaded_mod, const it
                                std::vector<iteminfo> &info, const iteminfo_query *parts,
                                const ccb::sim::WorldRuntime *world )
 {
-    double gun_dispersion = ccb::domains::items::gun_dispersion( *( mod ), world, false, false ) / 100.0;
+    double gun_dispersion = ccb::domains::items::gun_dispersion( *( mod ), world, false,
+                            false ) / 100.0;
     if( ccb::domains::items::ammo_required( *( mod ) ) ) {
         gun_dispersion = ccb::domains::items::gun_dispersion( *( loaded_mod ), world, true, false ) / 100.0;
     }
@@ -220,7 +223,8 @@ void append_gun_handling_info( const item *mod, const item *loaded_mod, const it
 
     std::pair<int, int> disp = ccb::domains::items::sight_dispersion( *( mod ), player_character );
     const int eff_disp = disp.second;
-    const int point_shooting_limit = ccb::domains::character::point_shooting_limit( player_character, *mod );
+    const int point_shooting_limit = ccb::domains::character::point_shooting_limit( player_character,
+                                     *mod );
     if( parts->test( iteminfo_parts::GUN_DISPERSION_SIGHT ) ) {
         if( point_shooting_limit <= eff_disp ) {
             info.emplace_back( "GUN", _( "Sight dispersion (point shooting): " ), _( "<num> MOA" ),
@@ -265,7 +269,8 @@ void append_gun_handling_info( const item *mod, const item *loaded_mod, const it
                            iteminfo::lower_is_better, ccb::domains::items::get_reload_time( *( mod ) ) );
     }
     if( parts->test( iteminfo_parts::GUN_CURRENT_LOUDNESS ) ) {
-        const bool is_default_fire_mode = ccb::domains::items::gun_current_mode( *( loaded_mod ) ).tname() == "DEFAULT";
+        const bool is_default_fire_mode = ccb::domains::items::gun_current_mode( *
+                                          ( loaded_mod ) ).tname() == "DEFAULT";
         const item::sound_data data = ( ccb::domains::items::ammo_required( *( mod ) ) &&
                                         !ccb::domains::items::has_ammo_data( *( mod ) ) ) ?
                                       ccb::domains::items::gun_noise( tmp, is_default_fire_mode ) :
@@ -308,19 +313,42 @@ void append_gun_chamber_info( const item *mod, std::vector<iteminfo> &info,
     if( !ccb::domains::items::supports_chamber( *mod ) ) {
         return;
     }
-    info.emplace_back( "GUN", _( "Action: " ), _( "closed bolt (+1 chamber)" ) );
+    if( mod->type->gun->open_bolt_auto ) {
+        info.emplace_back( "GUN", _( "Action: " ),
+                           ccb::domains::items::has_bolt_hold_open( *mod )
+                           ? _( "closed bolt semi / open bolt auto (+1 chamber, bolt hold-open)" )
+                           : _( "closed bolt semi / open bolt auto (+1 chamber)" ) );
+    } else if( ccb::domains::items::has_bolt_hold_open( *mod ) ) {
+        info.emplace_back( "GUN", _( "Action: " ),
+                           _( "closed bolt (+1 chamber, bolt hold-open)" ) );
+    } else {
+        info.emplace_back( "GUN", _( "Action: " ), _( "closed bolt (+1 chamber)" ) );
+    }
+    static const flag_id json_flag_PUMP_ACTION( "PUMP_ACTION" );
+    static const flag_id json_flag_LEVER_ACTION( "LEVER_ACTION" );
+    const bool is_pump = mod->has_flag( json_flag_PUMP_ACTION );
+    const bool is_lever = mod->has_flag( json_flag_LEVER_ACTION );
     if( ccb::domains::items::has_spent_chamber_casing( *mod ) ) {
         info.emplace_back( "GUN", _( "Chamber: " ),
+                           is_pump ? _( "<bad>spent casing (needs pumping)</bad>" ) :
+                           is_lever ? _( "<bad>spent casing (lever needs cycling)</bad>" ) :
                            _( "<bad>spent casing (bolt needs cycling)</bad>" ) );
     } else if( ccb::domains::items::has_chamber_round( *mod ) ) {
         const itype_id ch = ccb::domains::items::chambered_ammo_id( *mod );
         info.emplace_back( "GUN", _( "Chamber: " ),
                            string_format( "<stat>%s</stat>", ch->nname( 1 ) ) );
+    } else if( ccb::domains::items::is_bolt_locked_open( *mod ) ) {
+        info.emplace_back( "GUN", _( "Chamber: " ),
+                           _( "<info>empty (bolt locked open)</info>" ) );
     } else {
         info.emplace_back( "GUN", _( "Chamber: " ), _( "empty" ) );
     }
     if( ccb::domains::items::is_manual_bolt_action( *mod ) ) {
-        info.emplace_back( "GUN", _( "Bolt cycle time: " ), _( "<num> moves" ),
+        info.emplace_back( "GUN",
+                           is_pump ? _( "Pump cycle time: " ) :
+                           is_lever ? _( "Lever cycle time: " ) :
+                           _( "Bolt cycle time: " ),
+                           _( "<num> moves" ),
                            iteminfo::lower_is_better,
                            ccb::domains::items::bolt_cycle_moves( world->u(), *mod ) );
     }
@@ -477,11 +505,13 @@ void append_gun_modes_and_mods_info( const item &item_self, const item *mod, con
             }
             const std::string tag = "GUN_" + type.name;
             info.emplace_back( tag, string_format( "<info>%s</info>", type.name ) );
-            int max_dispersion = ccb::domains::character::get_weapon_dispersion( player_character, *loaded_mod ).max();
+            int max_dispersion = ccb::domains::character::get_weapon_dispersion( player_character,
+                                 *loaded_mod ).max();
             int range = range_with_even_chance_of_good_hit( max_dispersion + type.threshold );
             info.emplace_back( tag, _( "Even chance of good hit at range: " ), _( "<num>" ),
                                iteminfo::no_flags, range );
-            int aim_mv = ccb::domains::character::gun_engagement_moves( player_character, *mod, type.threshold );
+            int aim_mv = ccb::domains::character::gun_engagement_moves( player_character, *mod,
+                         type.threshold );
             info.emplace_back( tag, _( "Time to reach aim level: " ), _( "<num> moves" ),
                                iteminfo::lower_is_better, aim_mv );
         }
@@ -517,7 +547,8 @@ void append_gun_modes_and_mods_info( const item &item_self, const item *mod, con
             if( iternum != 0 ) {
                 mod_str += "\n";
             }
-            const int free_slots = elem.second - ccb::domains::items::get_free_mod_locations( item_self, elem.first );
+            const int free_slots = elem.second - ccb::domains::items::get_free_mod_locations( item_self,
+                                   elem.first );
             mod_str += string_format( "<color_cyan># </color>%s:", elem.first.name() );
             for( const item *gmod : ccb::domains::items::gunmods( item_self ) ) {
                 if( gmod->type->gunmod->location == elem.first ) {
@@ -613,7 +644,8 @@ void append_gunmod_stat_modifiers( const item &item_self, const islot_gunmod &mo
                            iteminfo::lower_is_better, mod.reload_modifier );
     }
     if( mod.min_str_required_mod > 0 && parts->test( iteminfo_parts::GUNMOD_STRENGTH ) ) {
-        info.emplace_back( "GUNMOD", _( "Minimum strength required modifier: " ), mod.min_str_required_mod );
+        info.emplace_back( "GUNMOD", _( "Minimum strength required modifier: " ),
+                           mod.min_str_required_mod );
     }
 }
 
@@ -675,7 +707,8 @@ void append_gunmod_compatibility_info( const islot_gunmod &mod, std::vector<item
 
 } // namespace
 
-void ccb::domains::items::gun_info( const item &item_self, const item *mod, std::vector<iteminfo> &info,
+void ccb::domains::items::gun_info( const item &item_self, const item *mod,
+                                    std::vector<iteminfo> &info,
                                     const iteminfo_query *parts, int /* batch */, bool /* debug */,
                                     const ccb::sim::WorldRuntime *world )
 {
@@ -695,7 +728,8 @@ void ccb::domains::items::gun_info( const item &item_self, const item *mod, std:
     append_gun_handling_info( mod, loaded_mod, tmp, skill, player_character, info, parts, world );
     append_gun_magazine_capacity_info( item_self, mod, info, parts, world );
     append_gun_ammo_usage_info( mod, info, parts );
-    append_gun_modes_and_mods_info( item_self, mod, loaded_mod, gun, player_character, info, parts, world );
+    append_gun_modes_and_mods_info( item_self, mod, loaded_mod, gun, player_character, info, parts,
+                                    world );
 }
 
 void ccb::domains::items::gunmod_info( const item &item_self, std::vector<iteminfo> &info,
@@ -710,7 +744,8 @@ void ccb::domains::items::gunmod_info( const item &item_self, std::vector<itemin
                            _( "This mod <info>must be attached to a gun</info>, "
                               "it can not be fired separately." ) );
     }
-    if( item_self.has_flag( flag_REACH_ATTACK ) && parts->test( iteminfo_parts::DESCRIPTION_GUNMOD_REACH ) ) {
+    if( item_self.has_flag( flag_REACH_ATTACK ) &&
+        parts->test( iteminfo_parts::DESCRIPTION_GUNMOD_REACH ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "When attached to a gun, <good>allows</good> making "
                               "<info>reach melee attacks</info> with it." ) );

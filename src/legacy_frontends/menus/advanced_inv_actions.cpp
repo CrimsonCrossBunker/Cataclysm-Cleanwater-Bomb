@@ -548,7 +548,9 @@ void advanced_inventory::process_action( const std::string &input_action )
     if( action == "CATEGORY_SELECTION" ) {
         inCategoryMode = !inCategoryMode;
     } else if( action == "ITEMS_DEFAULT" ) {
-        for( side cside : { left, right } ) {
+        for( side cside : {
+                 left, right
+             } ) {
             advanced_inventory_pane &pane = panes[cside];
             int i_location = cside == left ? save_state->saved_area : save_state->saved_area_right;
             aim_location location = static_cast<aim_location>( i_location );

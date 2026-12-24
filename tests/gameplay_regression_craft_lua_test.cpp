@@ -54,11 +54,11 @@
 #include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "lua_platform_test_support.h"
-#include "scripting/lua_platform/lua_platform_loader.h"
-#include "scripting/lua_platform/lua_platform_runtime.h"
-#include "scripting/lua_platform/lua_platform_runtime_internal.h"
-#include "scripting/lua_platform/lua_platform_sol.h"
+    #include "lua_platform_test_support.h"
+    #include "scripting/lua_platform/lua_platform_loader.h"
+    #include "scripting/lua_platform/lua_platform_runtime.h"
+    #include "scripting/lua_platform/lua_platform_runtime_internal.h"
+    #include "scripting/lua_platform/lua_platform_sol.h"
 #endif
 
 namespace
@@ -282,7 +282,7 @@ TEST_CASE( "stage_e_p0_07_p0_08_clean_water_craft_and_unload_container",
 
         int unload_prompts = 0;
         const ccb::sim::ScopedInteractiveChoiceHandler handler(
-            g->runtime(), [&]( const ccb::protocol::ChoiceSpec & spec ) {
+        g->runtime(), [&]( const ccb::protocol::ChoiceSpec & spec ) {
             ccb::protocol::ChoiceAnswer ans;
             ans.choice_id = spec.choice_id;
             if( spec.choice_id == "game::unload_container" ) {
@@ -330,7 +330,8 @@ TEST_CASE( "stage_e_p0_06_nearby_book_recipe_and_batch_crafting",
     you.identify( cookbook );
     here.add_item( center, cookbook );
     you.invalidate_crafting_inventory();
-    REQUIRE_FALSE( ccb::domains::character::get_learned_recipes( you ).contains( &recipe_test_tallow.obj() ) );
+    REQUIRE_FALSE( ccb::domains::character::get_learned_recipes( you ).contains(
+                       &recipe_test_tallow.obj() ) );
 
     bool saw_book_recipe = false;
     const ccb::sim::ScopedInteractiveChoiceHandler handler(

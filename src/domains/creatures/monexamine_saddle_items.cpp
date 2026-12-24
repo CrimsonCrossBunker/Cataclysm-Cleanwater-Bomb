@@ -85,7 +85,7 @@ int choose_monexamine_menu( ccb::sim::WorldRuntime *const world,
         retvals.push_back( effective_retval );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world, ccb::protocol::ChoiceSpec::select_one( source, title, options ) );
+                world, ccb::protocol::ChoiceSpec::select_one( source, title, options ) );
     if( ans == nullptr || ans->cancelled ) {
         return -1;
     }
@@ -120,7 +120,7 @@ item_location pick_character_item_loc( ccb::sim::WorldRuntime *const world, Char
         return item_location();
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world, ccb::protocol::ChoiceSpec::select_one( choice_id, title, opts ) );
+                world, ccb::protocol::ChoiceSpec::select_one( choice_id, title, opts ) );
     if( ans == nullptr || ans->cancelled ) {
         return item_location();
     }
@@ -182,7 +182,7 @@ void bandage_animal( monster &z )
     if( usage == nullptr ) {
         //~ %1$s - item name, %2$s - animal name
         ccb::sim::messages::push( z.world(),  _( "This %1$s won't help you stop the %2$s's bleeding." ),
-                 wieldede_item.get_item()->display_name(), z.name() );
+                                  wieldede_item.get_item()->display_name(), z.name() );
         return;
     }
     const iuse_actor *actor = usage->get_actor_ptr();
@@ -194,7 +194,7 @@ void bandage_animal( monster &z )
     } else {
         //~ %1$s - item name, %2$s - animal name
         ccb::sim::messages::push( z.world(),  _( "This %1$s won't help you stop the %2$s's bleeding." ),
-                 wieldede_item.get_item()->display_name(), z.name() );
+                                  wieldede_item.get_item()->display_name(), z.name() );
     }
 }
 
@@ -203,7 +203,8 @@ void remove_saddle_from( monster &z )
     if( !z.has_effect( effect_monster_saddled ) ) {
         return;
     }
-    cata::value_ptr<item> removed = ccb::domains::creatures::remove_pet_equipment( z,  pet_slot_saddle );
+    cata::value_ptr<item> removed = ccb::domains::creatures::remove_pet_equipment( z,
+                                    pet_slot_saddle );
     if( removed ) {
         const ccb::sim::WorldRuntime *const rt = z.world();
         cata_assert( rt != nullptr && rt->primary_character() != nullptr );
@@ -278,9 +279,9 @@ void push( monster &z )
 void rename_pet( monster &z )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            z.world(),
-            ccb::protocol::ChoiceSpec::text_input(
-                "monexamine::rename_pet", _( "Enter new pet name:" ), true, z.unique_name ) );
+                z.world(),
+                ccb::protocol::ChoiceSpec::text_input(
+                    "monexamine::rename_pet", _( "Enter new pet name:" ), true, z.unique_name ) );
     if( ans != nullptr && !ans->cancelled ) {
         z.unique_name = ans->text_value;
     }
@@ -291,7 +292,8 @@ void attach_bag_to( monster &z )
     std::string pet_name = z.get_name();
 
     auto filter = []( const item & it ) {
-        return it.is_armor() && ccb::domains::items::get_volume_capacity( it ) > 0_ml && !it.has_flag( flag_INTEGRATED );
+        return it.is_armor() && ccb::domains::items::get_volume_capacity( it ) > 0_ml &&
+               !it.has_flag( flag_INTEGRATED );
     };
 
     ccb::sim::WorldRuntime *const rt = z.world();
@@ -375,7 +377,8 @@ bool give_items_to( monster &z )
 
     item &storage = *storage_ptr;
     units::mass max_weight = z.weight_capacity() - ccb::domains::creatures::get_carried_weight( z );
-    units::volume max_volume = ccb::domains::items::get_volume_capacity( storage ) - ccb::domains::creatures::get_carried_volume( z );
+    units::volume max_volume = ccb::domains::items::get_volume_capacity( storage ) -
+                               ccb::domains::creatures::get_carried_volume( z );
     units::length max_length = ccb::domains::items::max_containable_length( storage );
     ccb::sim::WorldRuntime *const rt = z.world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
@@ -391,8 +394,8 @@ bool give_items_to( monster &z )
     drop_locations items;
     if( !candidates.empty() ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                rt, ccb::protocol::ChoiceSpec::select_many(
-                    "monexamine::give_items", _( "Drop what?" ), std::move( opts ) ) );
+                    rt, ccb::protocol::ChoiceSpec::select_many(
+                        "monexamine::give_items", _( "Drop what?" ), std::move( opts ) ) );
         if( ans == nullptr ) {
             return false;
         }

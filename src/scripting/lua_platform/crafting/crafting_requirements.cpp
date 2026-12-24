@@ -94,8 +94,8 @@ sol::table requirement_group_page(
         const auto &group = groups[group_index];
         const std::size_t alternative_count = group.size();
         const std::size_t alternative_returned = std::min(
-                alternative_count,
-                maximum_requirement_alternatives );
+                    alternative_count,
+                    maximum_requirement_alternatives );
         sol::table alternatives = lua.create_table(
                                       static_cast<int>(
                                           alternative_returned ), 0 );

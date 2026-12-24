@@ -467,7 +467,7 @@ void npc::execute_action( npc_action action )
                  rt->active_map_context() != nullptr );
     Character &player_character = rt->player();
     map &here = rt->current_map();
-    const auto could_move_fn = [this]( const tripoint_bub_ms &p ) {
+    const auto could_move_fn = [this]( const tripoint_bub_ms & p ) {
         return could_move_onto( p );
     };
 

@@ -293,8 +293,9 @@ void milk_source( monster &source_mon )
 
         switch( liquid_target.dest_opt ) {
             case LD_ITEM:
-                target_volume = ccb::domains::items::max_containable_volume( *(liquid_target.item_loc.get_item()) ) -
-                                ccb::domains::items::get_contents_volume( *(liquid_target.item_loc.get_item()) );
+                target_volume = ccb::domains::items::max_containable_volume( *
+                                ( liquid_target.item_loc.get_item() ) ) -
+                                ccb::domains::items::get_contents_volume( *( liquid_target.item_loc.get_item() ) );
 
                 if( target_volume < milk.volume() ) {
                     const item single_unit( milked_item, calendar::now( source_mon.world() ), 1 );
@@ -325,7 +326,7 @@ void milk_source( monster &source_mon )
             source_mon.add_effect( effect_tied, 1_turns, true );
         }
         player_character.assign_activity( milk_activity_actor( moves, moves_per_unit, coords, liquid_target,
-                temp_tie ) );
+                                          temp_tie ) );
 
         ccb::sim::messages::push( player_character.world(),  _( "You milk the %s." ),
                                   source_mon.get_name() );

@@ -118,7 +118,8 @@ bool decode_choice_answers( const JsonObject &root, std::vector<ChoiceAnswer> &o
             }
             ans.int_value = static_cast<int>( *n );
         }
-        if( const JsonVal *sis = find_field( *ao, "selected_indices" ); sis != nullptr && !sis->is_null() ) {
+        if( const JsonVal *sis = find_field( *ao, "selected_indices" ); sis != nullptr &&
+            !sis->is_null() ) {
             std::vector<std::int64_t> tmp;
             if( !decode_int_array( *sis, tmp, err ) ) {
                 return false;
@@ -127,7 +128,8 @@ bool decode_choice_answers( const JsonObject &root, std::vector<ChoiceAnswer> &o
                 ans.selected_indices.push_back( static_cast<int>( idx ) );
             }
         }
-        if( const JsonVal *sitems = find_field( *ao, "selected_items" ); sitems != nullptr && !sitems->is_null() ) {
+        if( const JsonVal *sitems = find_field( *ao, "selected_items" ); sitems != nullptr &&
+            !sitems->is_null() ) {
             const JsonArray *iarr = sitems->as_array();
             if( iarr == nullptr ) {
                 err = "invalid selected_items";
@@ -271,7 +273,8 @@ bool decode_choice_spec( const JsonVal &v, ChoiceSpec &out, std::string &err )
         ChoiceOption opt;
         if( oo == nullptr || !read_req_str( *oo, "id", opt.id, err ) ||
             !read_req_str( *oo, "label", opt.label, err ) ||
-            !read_req_bool( *oo, "enabled", opt.enabled, err ) ) {
+            !read_req_bool( *oo, "enabled", opt.enabled, err ) ||
+            !read_opt_str( *oo, "description", opt.description, err ) ) {
             return false;
         }
         out.options.push_back( std::move( opt ) );

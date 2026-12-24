@@ -77,7 +77,7 @@ TEST_CASE( "offline_mission_failure_runs_the_saved_owner_phase_once_after_return
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
     const restore_on_out_of_scope restore_failure( definition.fail );
     const restore_on_out_of_scope restore_rewards( definition.likely_rewards );
-    definition.fail = []( mission *, Character &who ) {
+    definition.fail = []( mission *, Character & who ) {
         who.add_morale( morale_feeling_good, -10, -50, 60_minutes, 60_minutes );
     };
     mission *task = get_missions().reserve_new( definition.id, character_id() );
@@ -559,7 +559,7 @@ TEST_CASE( "dead_mission_giver_still_runs_the_surviving_owners_failure_phase",
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
     const restore_on_out_of_scope restore_failure( definition.fail );
     const restore_on_out_of_scope restore_rewards( definition.likely_rewards );
-    definition.fail = []( mission *, Character &who ) {
+    definition.fail = []( mission *, Character & who ) {
         who.add_morale( morale_feeling_good, -10, -50, 60_minutes, 60_minutes );
     };
     mission *task = get_missions().reserve_new( definition.id, giver.getID() );

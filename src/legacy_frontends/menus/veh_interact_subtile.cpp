@@ -59,6 +59,17 @@ void record_ascii_cell( const catacurses::window &w_disp, std::map<point, ascii_
     }
 }
 
+bool subtile_footprint_contains( const vehicle &veh, const vehicle_part &vp,
+                                 const point_rel_ms &mount )
+{
+    const point esz = veh.effective_sub_size( vp );
+    const int hx = std::max( 1, esz.x );
+    const int hy = std::max( 1, esz.y );
+    const int dx = mount.x() - vp.mount.x();
+    const int dy = mount.y() - vp.mount.y();
+    return std::abs( 2 * dx ) <= hx && std::abs( 2 * dy ) <= hy;
+}
+
 void stamp_subtile_part_cells( const vehicle &veh, const catacurses::window &w_disp,
                                const point &h_size, const point_rel_ms &cursor_vp_mount,
                                const std::optional<std::pair<point_rel_ms, point_rel_ms>> &area,
@@ -68,10 +79,11 @@ void stamp_subtile_part_cells( const vehicle &veh, const catacurses::window &w_d
     const vpart_info &vpi = vp.info();
     const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile(
                                  veh, vp.mount_pos3(), false, false );
-    const point half_size( std::max( 0, ( vpi.sub_size.x - 1 ) / 2 ),
-                           std::max( 0, ( vpi.sub_size.y - 1 ) / 2 ) );
-    const point offset( std::max( 0, vpi.sub_size.x - 1 - half_size.x ),
-                        std::max( 0, vpi.sub_size.y - 1 - half_size.y ) );
+    const point esz = veh.effective_sub_size( vp );
+    const point half_size( std::max( 0, ( esz.x - 1 ) / 2 ),
+                           std::max( 0, ( esz.y - 1 ) / 2 ) );
+    const point offset( std::max( 0, esz.x - 1 - half_size.x ),
+                        std::max( 0, esz.y - 1 - half_size.y ) );
     const int z_ord = vpi.location->z_order;
     for( int lx = vp.mount.x() - half_size.x; lx <= vp.mount.x() + offset.x; ++lx ) {
         for( int ly = vp.mount.y() - half_size.y; ly <= vp.mount.y() + offset.y; ++ly ) {
@@ -80,7 +92,7 @@ void stamp_subtile_part_cells( const vehicle &veh, const catacurses::window &w_d
                                               divide_round_down( q.y() + grid_step / 2, grid_step ) );
             const bool is_ctr = lx == vp.mount.x() && ly == vp.mount.y();
             int cell_sym = vd.symbol_curses;
-            if( !is_ctr && !vd.is_open && vpi.sub_size.x > 1 && vpi.sub_size.y > 1 &&
+            if( !is_ctr && !vd.is_open && esz.x > 1 && esz.y > 1 &&
                 ( vpi.has_flag( "SEAT" ) || vpi.has_flag( "BED" ) ||
                   vpi.has_flag( VPFLAG_ROOF ) ) ) {
                 cell_sym = '.';
@@ -215,23 +227,29 @@ int veh_interact::part_at_mount( const vehicle &veh, const tripoint_rel_ms &moun
     if( veh.is_subtile() ) {
         int best_idx = -1;
         int best_z = INT_MIN;
-        const point center = 2 * mount.xy().raw();
+        int best_dist_sq = INT_MAX;
+        bool best_visible = false;
         for( int idx = 0; idx < veh.part_count(); ++idx ) {
             const vehicle_part &vp = veh.part( idx );
             if( vp.removed || vp.is_fake || vp.mount_level != mount.z() ) {
                 continue;
             }
-            const vpart_info &vpi = vp.info();
-            const int ax1 = 2 * vp.mount.x() - vpi.sub_size.x;
-            const int ax2 = 2 * vp.mount.x() + vpi.sub_size.x;
-            const int ay1 = 2 * vp.mount.y() - vpi.sub_size.y;
-            const int ay2 = 2 * vp.mount.y() + vpi.sub_size.y;
-            if( center.x >= ax1 && center.x <= ax2 && center.y >= ay1 && center.y <= ay2 ) {
-                const int z_ord = vpi.location->z_order;
-                if( z_ord > best_z ) {
-                    best_z = z_ord;
-                    best_idx = idx;
-                }
+            if( !subtile_footprint_contains( veh, vp, mount.xy() ) ) {
+                continue;
+            }
+            const int z_ord = vp.info().location->z_order;
+            const bool visible = z_ord >= 0 && !vp.hidden && !veh.part_hidden_by_hood( idx );
+            const point d = mount.xy().raw() - vp.mount.raw();
+            const int dist_sq = d.x * d.x + d.y * d.y;
+            const bool better = ( visible && !best_visible ) ||
+                                ( visible == best_visible &&
+                                  ( z_ord > best_z ||
+                                    ( z_ord == best_z && dist_sq < best_dist_sq ) ) );
+            if( better ) {
+                best_visible = visible;
+                best_z = z_ord;
+                best_dist_sq = dist_sq;
+                best_idx = idx;
             }
         }
         return best_idx;
@@ -275,7 +293,7 @@ void veh_interact::draw_service_area_background( const point &h_size ) const
 }
 
 void veh_interact::display_veh_subtile( const point &h_size, nc_color &col_at_cursor,
-        int &sym_at_cursor )
+                                        int &sym_at_cursor )
 {
     std::optional<std::pair<point_rel_ms, point_rel_ms>> area;
     if( service_area_start ) {
@@ -289,7 +307,7 @@ void veh_interact::display_veh_subtile( const point &h_size, nc_color &col_at_cu
             continue;
         }
         stamp_subtile_part_cells( *veh, w_disp, h_size, cursor_vp_mount, area, idx, vp,
-                                 coarse_preview ? veh->grid_scale : 1, grid );
+                                  coarse_preview ? veh->grid_scale : 1, grid );
         if( ( vp.mount + cursor_vp_mount ).rotate( 3 ) == point_rel_ms::zero ) {
             cpart = idx;
         }

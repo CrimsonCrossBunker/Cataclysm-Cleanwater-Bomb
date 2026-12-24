@@ -125,7 +125,8 @@ void ccb::domains::character::regen( Character &char_self,  int rate_multiplier 
 
     // include healing effects
     for( const bodypart_id &bp : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
-        float healing = ccb::domains::character::healing_rate_medicine( char_self,  rest, bp ) * to_turns<int>( 5_minutes );
+        float healing = ccb::domains::character::healing_rate_medicine( char_self,  rest,
+                        bp ) * to_turns<int>( 5_minutes );
         int healing_apply = roll_remainder( char_self.world(),  healing );
         char_self.mod_part_healed_total( bp, healing_apply );
         char_self.heal( bp, healing_apply );
@@ -290,7 +291,8 @@ float ccb::domains::character::healing_rate( const Character &char_self,  float 
     return final_rate;
 }
 
-float ccb::domains::character::healing_rate_medicine( const Character &char_self,  float at_rest_quality, const bodypart_id &bp )
+float ccb::domains::character::healing_rate_medicine( const Character &char_self,
+        float at_rest_quality, const bodypart_id &bp )
 {
     float rate_medicine = 0.0f;
 
@@ -319,7 +321,8 @@ float ccb::domains::character::healing_rate_medicine( const Character &char_self
     rate_medicine *= 1.0f + std::max( at_rest_quality, -1.0f );
 
     // Increase healing if character has both effects on this body part.
-    if( char_self.has_effect( effect_bandaged, bp ) && char_self.has_effect( effect_disinfected, bp ) ) {
+    if( char_self.has_effect( effect_bandaged, bp ) &&
+        char_self.has_effect( effect_disinfected, bp ) ) {
         rate_medicine *= 1.25;
     }
 

@@ -78,7 +78,7 @@ ccb::domains::registries::overmap_special_migration_registry()
 }
 
 std::vector<std::pair<std::string, std::string>>
-ccb::domains::registries::overmap_special_migration_snapshot()
+        ccb::domains::registries::overmap_special_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
     result.reserve( migrations.size() );
@@ -131,7 +131,7 @@ void overmap_specials::check_consistency()
 {
     const size_t max_count = ( OMAPX / OMSPEC_FREQ ) * ( OMAPY / OMSPEC_FREQ );
     const size_t actual_count = std::accumulate( specials.get_all().begin(), specials.get_all().end(),
-        static_cast< size_t >( 0 ),
+                                static_cast< size_t >( 0 ),
     []( size_t sum, const overmap_special & elem ) {
         size_t min_occur = static_cast<size_t>( std::max( elem.get_constraints().occurrences.min, 0 ) );
         const bool unique = elem.has_flag( "OVERMAP_UNIQUE" ) || elem.has_flag( "GLOBALLY_UNIQUE" );
@@ -374,8 +374,8 @@ void overmap_special::load( const JsonObject &jo, const std::string_view )
                 std::dynamic_pointer_cast<const fixed_overmap_special_data>( data_ ).get();
             // then initialize loaded data correctly
             shared_ptr_fast<fixed_overmap_special_data> fixed_data = !!existing ?
-                make_shared_fast<fixed_overmap_special_data>( *existing ) :
-                make_shared_fast<fixed_overmap_special_data>();
+                    make_shared_fast<fixed_overmap_special_data>( *existing ) :
+                    make_shared_fast<fixed_overmap_special_data>();
             optional( jo, was_loaded, "overmaps", fixed_data->terrains );
             optional( jo, was_loaded, "connections", fixed_data->connections );
             data_ = std::move( fixed_data );
@@ -387,8 +387,8 @@ void overmap_special::load( const JsonObject &jo, const std::string_view )
                 std::dynamic_pointer_cast<const mutable_overmap_special_data>( data_ ).get();
             // then initialize loaded data correctly
             shared_ptr_fast<mutable_overmap_special_data> mutable_data = !!existing ?
-                make_shared_fast<mutable_overmap_special_data>( *existing ) :
-                make_shared_fast<mutable_overmap_special_data>( id );
+                    make_shared_fast<mutable_overmap_special_data>( *existing ) :
+                    make_shared_fast<mutable_overmap_special_data>( id );
             // If existing, then id may have changed on this load
             mutable_data->parent_id = id;
             mutable_data->load( jo, was_loaded );

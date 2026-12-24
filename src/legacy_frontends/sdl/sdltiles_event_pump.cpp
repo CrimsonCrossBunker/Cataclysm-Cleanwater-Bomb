@@ -584,7 +584,8 @@ bool dispatch_top_level_sdl_event(
         return false;
     }
     if( ev.type == CATA_KEYDOWN || ev.type == CATA_KEYUP || ev.type == CATA_TEXTINPUT ) {
-        if( ev.type == CATA_KEYDOWN && get_option<std::string>( "HIDE_CURSOR" ) != "show" && IsCursorVisible() ) {
+        if( ev.type == CATA_KEYDOWN && get_option<std::string>( "HIDE_CURSOR" ) != "show" &&
+            IsCursorVisible() ) {
             HideCursor();
         }
         const keyboard_mode mode = input_manager::actual_keyboard_mode( keyboard_mode::keycode );
@@ -607,7 +608,8 @@ bool dispatch_top_level_sdl_event(
     }
     if( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) {
         const bool down = ev.type == CATA_MOUSEBUTTONDOWN;
-        const bool imgui_owns = imgui_buttons.process( ev.button.button, down, cataimgui::client::want_capture_mouse() );
+        const bool imgui_owns = imgui_buttons.process( ev.button.button, down,
+                                cataimgui::client::want_capture_mouse() );
         if( !cata::options::mouse.enabled || imgui_owns ) {
             return true;
         }

@@ -74,9 +74,12 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), at, 0_degrees, 0,
                                      veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh != nullptr );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "controls" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+             vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+             vpart_id( "seat" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+             vpart_id( "controls" ) ) >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     player.setpos( here, at );
@@ -109,7 +112,8 @@ TEST_CASE( "monster_plan_can_select_a_cloaked_moving_vehicle_driver", "[monster]
     REQUIRE( source.sees( here, driver_pos ) );
     // A single controls tile makes this a driver-sensing test, independent of
     // random part selection or additional prototype geometry.
-    const auto targets = ccb::domains::maps::get_moving_vehicle_targets( here,  source, MAX_VIEW_DISTANCE );
+    const auto targets = ccb::domains::maps::get_moving_vehicle_targets( here,  source,
+                         MAX_VIEW_DISTANCE );
     REQUIRE( targets.size() == 1 );
     REQUIRE( *targets.begin() == driver_pos );
     REQUIRE( here.veh_at( *targets.begin() ) );

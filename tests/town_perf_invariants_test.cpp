@@ -125,7 +125,8 @@ void connect_cord( map &here, const tripoint_bub_ms &a, const tripoint_bub_ms &b
     const optional_vpart_position vp_b = here.veh_at( b );
     REQUIRE( vp_a.has_value() );
     REQUIRE( vp_b.has_value() );
-    const ret_val<void> res = ccb::domains::items::link_to( cord, vp_b, vp_a, link_state::vehicle_port );
+    const ret_val<void> res = ccb::domains::items::link_to( cord, vp_b, vp_a,
+                              link_state::vehicle_port );
     REQUIRE( res.success() );
 }
 
@@ -427,14 +428,15 @@ TEST_CASE( "town_solar_weather_gen_sleeping_matches_active_turn_exact", "[town][
         calendar::turn = base_turn;
 
         vehicle *const solar = here.add_vehicle(
-                                   vproto_id( "solar_panel_test" ), tripoint_bub_ms( 60, 60, 0 ),
-                                   0_degrees, 0, veh_spawn_status::UNDAMAGED );
+            vproto_id( "solar_panel_test" ), tripoint_bub_ms( 60, 60, 0 ),
+            0_degrees, 0, veh_spawn_status::UNDAMAGED );
         REQUIRE( solar != nullptr );
         const itype_id fuel_battery( "battery" );
         ccb::domains::vehicles::power_grid::update_time( *solar, here, calendar::turn );
         ccb::domains::vehicles::power_grid::discharge_battery( *solar, here, 100000000 );
 
-        for( int i = 0; i < 2; ++i ) {
+        for( int i = 0; i < 2; ++i )
+        {
             calendar::turn += 1_turns;
             if( keep_awake ) {
                 ccb::domains::vehicles::sleep::wake_vehicle( here, *solar, true );
@@ -442,14 +444,16 @@ TEST_CASE( "town_solar_weather_gen_sleeping_matches_active_turn_exact", "[town][
             }
             ccb::domains::maps::vehmove( here );
         }
-        if( !keep_awake ) {
+        if( !keep_awake )
+        {
             REQUIRE( solar->sim_sleeping );
             REQUIRE( here.access_cache( 0 ).weather_gen_vehicles.count( solar ) == 1 );
         }
         ccb::domains::vehicles::power_grid::discharge_battery( *solar, here, 100000000 );
 
         rng_get_engine() = saved_rng; // NOLINT(cata-determinism)
-        for( int t = 0; t < 125; ++t ) {
+        for( int t = 0; t < 125; ++t )
+        {
             calendar::turn += 1_turns;
             if( keep_awake ) {
                 ccb::domains::vehicles::sleep::wake_vehicle( here, *solar, true );

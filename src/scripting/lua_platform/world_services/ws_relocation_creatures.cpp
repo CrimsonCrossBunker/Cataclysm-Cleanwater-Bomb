@@ -515,7 +515,7 @@ sol::table travel_avatar_to_omt(
 
     std::optional<game_handle_error> error;
     Character *value = resolve_exact_avatar(
-                        handle, runtime_generation, world_generation, error );
+                           handle, runtime_generation, world_generation, error );
     if( value == nullptr ) {
         if( error && ( error->code == "wrong_subtype" ||
                        error->code == "wrong_kind" ) ) {

@@ -42,7 +42,7 @@ int total_price( const_talker const &seller, const itype_id &item_type )
             return item_type == e.type->get_id();
         } );
         for( const item *it : items ) {
-            price += ccb::domains::items::price( *(it),  true );
+            price += ccb::domains::items::price( *( it ),  true );
         }
     }
     return price;
@@ -181,7 +181,7 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
 
     auto resolve_map = [&d]() -> map & {
         ccb::sim::WorldRuntime *const rt = d.world();
-        cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+        cata_assert( rt != nullptr &&rt->active_map_context() != nullptr );
         return rt->current_map();
     };
 
@@ -245,7 +245,7 @@ void receive_item_group( const item_group_id &group_id, const dialogue &d, bool 
     new_items = item_group::items_from( group_id, calendar::now( d.world() ) );
     auto resolve_map = [&d]() -> map & {
         ccb::sim::WorldRuntime *const rt = d.world();
-        cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+        cata_assert( rt != nullptr &&rt->active_map_context() != nullptr );
         return rt->current_map();
     };
     std::string popup_message;
@@ -314,7 +314,8 @@ int calc_skill_training_cost_char( const Character &teacher, const Character &st
 time_duration calc_proficiency_training_time( const Character &, const Character &student,
         const proficiency_id &proficiency )
 {
-    return std::min( 30_minutes, ccb::domains::character::proficiency_training_needed( student,  proficiency ) );
+    return std::min( 30_minutes, ccb::domains::character::proficiency_training_needed( student,
+                     proficiency ) );
 }
 
 int calc_proficiency_training_cost( const Character &teacher, const Character &student,
@@ -356,7 +357,8 @@ time_duration calc_spell_training_time( const Character &, const Character &stud
     if( student.progression().magic->knows_spell( id ) ) {
         return 1_hours;
     } else {
-        const int learn_moves = to_moves < int > ( student.progression().magic->time_to_learn_spell( student, id ) ) / 50;
+        const int learn_moves = to_moves < int > ( student.progression().magic->time_to_learn_spell(
+                                    student, id ) ) / 50;
         return time_duration::from_seconds( clamp( learn_moves, 7200, 21600 ) );
     }
 }
@@ -383,7 +385,8 @@ int calc_spell_training_cost( const Character &teacher, const Character &student
                                                  student.world() ) );
 }
 
-int ccb::domains::character::calc_spell_training_cost( const Character &char_self,  const bool knows, int difficulty, int level )
+int ccb::domains::character::calc_spell_training_cost( const Character &char_self,
+        const bool knows, int difficulty, int level )
 {
     if( char_self.is_player_ally_character() ) {
         return 0;

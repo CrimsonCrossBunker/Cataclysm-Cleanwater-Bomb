@@ -136,7 +136,9 @@ void build_walled_town_rooms( map &here )
     }
     // Create sealed perimeter buildings along the outer ring (dist > 22 from center (66, 66))
     // so occluded horde monsters sit behind opaque walls across Z=0, Z=+1, Z=-1.
-    for( int ring_y : { 12, 100 } ) {
+    for( int ring_y : {
+             12, 100
+         } ) {
         for( int bx = 12; bx < 120; bx += 18 ) {
             for( int x = bx; x <= bx + 14; ++x ) {
                 for( int y = ring_y; y <= ring_y + 14; ++y ) {
@@ -149,7 +151,9 @@ void build_walled_town_rooms( map &here )
             }
         }
     }
-    for( int ring_x : { 12, 100 } ) {
+    for( int ring_x : {
+             12, 100
+         } ) {
         for( int by = 32; by < 92; by += 18 ) {
             for( int x = ring_x; x <= ring_x + 14; ++x ) {
                 for( int y = by; y <= by + 14; ++y ) {
@@ -181,7 +185,9 @@ void spawn_town_horde( map &/*here*/, const tripoint_bub_ms &center )
     }
     // 140 distant occluded zombies across Z=0, +1, -1
     int placed = 0;
-    for( int ring_y : { 15, 103 } ) {
+    for( int ring_y : {
+             15, 103
+         } ) {
         for( int bx = 15; bx < 120 && placed < 96; bx += 18 ) {
             for( int z = -1; z <= 1 && placed < 96; ++z ) {
                 for( int k = 0; k < 2 && placed < 96; ++k ) {
@@ -196,7 +202,9 @@ void spawn_town_horde( map &/*here*/, const tripoint_bub_ms &center )
             }
         }
     }
-    for( int ring_x : { 15, 103 } ) {
+    for( int ring_x : {
+             15, 103
+         } ) {
         for( int by = 35; by < 92 && placed < 140; by += 18 ) {
             for( int z = -1; z <= 1 && placed < 140; ++z ) {
                 for( int k = 0; k < 3 && placed < 140; ++k ) {
@@ -217,7 +225,8 @@ void spawn_town_horde( map &/*here*/, const tripoint_bub_ms &center )
 void setup_multi_z_column( const tripoint_abs_omt &base, const bool tower )
 {
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        overmap_buffer.ter_set( tripoint_abs_omt( base.xy(), z ), oter_id( z < 0 ? "solid_earth" : "open_air" ) );
+        overmap_buffer.ter_set( tripoint_abs_omt( base.xy(), z ),
+                                oter_id( z < 0 ? "solid_earth" : "open_air" ) );
     }
     if( tower ) {
         overmap_buffer.ter_set( { base.xy(), 0 }, oter_id( "apartments_con_tower_110_south" ) );
@@ -237,7 +246,8 @@ void setup_multi_z_column( const tripoint_abs_omt &base, const bool tower )
 
 void prefill_uniform_field_neighbors( const tripoint_abs_omt &center_omt )
 {
-    const tripoint_abs_sm center_sm = project_to<coords::sm>( center_omt ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
+    const tripoint_abs_sm center_sm = project_to<coords::sm>( center_omt ) - point( HALF_MAPSIZE,
+                                      HALF_MAPSIZE );
     for( int gx = 0; gx < MAPSIZE; ++gx ) {
         for( int gy = 0; gy < MAPSIZE; ++gy ) {
             const tripoint_abs_sm sm_xy = center_sm + point( gx, gy );
@@ -247,10 +257,12 @@ void prefill_uniform_field_neighbors( const tripoint_abs_omt &center_omt )
             }
             for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
                 const tripoint_abs_omt omt_z( omt_xy.xy(), z );
-                overmap_buffer.ter_set( omt_z, oter_id( z == 0 ? "field" : ( z < 0 ? "solid_earth" : "open_air" ) ) );
+                overmap_buffer.ter_set( omt_z,
+                                        oter_id( z == 0 ? "field" : ( z < 0 ? "solid_earth" : "open_air" ) ) );
                 const tripoint_abs_sm sm_z( sm_xy.xy(), z );
                 if( MAPBUFFER.get_submap_if_loaded( sm_z ) == nullptr ) {
-                    MAPBUFFER.generate_uniform( sm_z, ter_str_id( z == 0 ? "t_grass" : ( z < 0 ? "t_rock" : "t_open_air" ) ) );
+                    MAPBUFFER.generate_uniform( sm_z,
+                                                ter_str_id( z == 0 ? "t_grass" : ( z < 0 ? "t_rock" : "t_open_air" ) ) );
                 }
             }
         }
@@ -330,9 +342,12 @@ TEST_CASE( "town_phase_t2_benchmarks", "[.][town][t2][perf][bench]" )
         }
     }
     for( int col = 0; col < MAPSIZE; ++col ) {
-        for( int sy : { 2, 7 } ) {
+        for( int sy : {
+                 2, 7
+             } ) {
             const tripoint_bub_ms vpos( col * SEEX + 5, sy * SEEY + 5, 0 );
-            REQUIRE( here.add_vehicle( vproto_id( "car" ), vpos, 0_degrees, 0, veh_spawn_status::UNDAMAGED ) != nullptr );
+            REQUIRE( here.add_vehicle( vproto_id( "car" ), vpos, 0_degrees, 0,
+                                       veh_spawn_status::UNDAMAGED ) != nullptr );
         }
     }
     std::vector<double> actualize_col_ms;

@@ -352,7 +352,7 @@ TEST_CASE( "mission_dialogue_rejects_freed_objects_and_same_id_substitutes",
     } );
     auto speaker = std::make_unique<npc>();
     speaker->normalize();
-    ccb::domains::character::setID( *(speaker),  get_avatar().getID() );
+    ccb::domains::character::setID( *( speaker ),  get_avatar().getID() );
     dialogue conversation( get_talker_for( *speaker ), get_talker_for( provider ) );
     CHECK( mission_dialogue::resolve_dialogue_character( conversation ) == speaker.get() );
     mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );

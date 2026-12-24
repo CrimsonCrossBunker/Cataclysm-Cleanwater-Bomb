@@ -184,7 +184,8 @@ inline units::temperature_delta const_talker::get_body_temp_delta() const
     return 0_C_delta;
 }
 
-inline std::vector<bodypart_id> const_talker::get_all_body_parts( get_body_part_flags /* flags */ ) const
+inline std::vector<bodypart_id> const_talker::get_all_body_parts( get_body_part_flags /* flags */ )
+const
 {
     return std::vector<bodypart_id>();
 }
@@ -199,7 +200,8 @@ inline int const_talker::get_part_hp_max( const bodypart_id & ) const
     return 0;
 }
 
-inline matec_id const_talker::get_random_technique( Creature const &, bool, bool, bool, const std::vector<matec_id> & ) const
+inline matec_id const_talker::get_random_technique( Creature const &, bool, bool, bool,
+        const std::vector<matec_id> & ) const
 {
     return matec_id();
 }
@@ -374,7 +376,8 @@ inline zone_data *talker::get_zone()
     return nullptr;
 }
 
-inline void talker::add_effect( const efftype_id &, const time_duration &, const std::string &, bool, bool, int )
+inline void talker::add_effect( const efftype_id &, const time_duration &, const std::string &,
+                                bool, bool, int )
 {
 }
 

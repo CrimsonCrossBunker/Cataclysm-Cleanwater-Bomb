@@ -137,7 +137,7 @@ struct speedlist_entry {
 
 bool is_cqb_skill( const skill_id &id );
 std::vector<std::pair<bodypart_id, bool>> list_and_combine_bps( const Character &p,
-        const item *selected_clothing );
+                                       const item *selected_clothing );
 
 void draw_x_info( const catacurses::window &w_info, const std::string &description,
                   unsigned info_line );
@@ -209,81 +209,81 @@ std::pair<unsigned, unsigned> calculate_shared_column_win_height(
     unsigned available_height, unsigned first_win_size_y_max, unsigned second_win_size_y_max );
 
 struct player_display_windows {
-    border_helper borders;
+        border_helper borders;
 
-    catacurses::window w_tip;
-    ui_adaptor ui_tip;
+        catacurses::window w_tip;
+        ui_adaptor ui_tip;
 
-    catacurses::window w_stats;
-    catacurses::window w_stats_border;
-    border_helper::border_info &border_stats;
-    ui_adaptor ui_stats;
+        catacurses::window w_stats;
+        catacurses::window w_stats_border;
+        border_helper::border_info &border_stats;
+        ui_adaptor ui_stats;
 
-    unsigned trait_win_size_y = 0;
-    unsigned bionics_win_size_y = 0;
-    catacurses::window w_traits;
-    catacurses::window w_traits_border;
-    border_helper::border_info &border_traits;
-    ui_adaptor ui_traits;
+        unsigned trait_win_size_y = 0;
+        unsigned bionics_win_size_y = 0;
+        catacurses::window w_traits;
+        catacurses::window w_traits_border;
+        border_helper::border_info &border_traits;
+        ui_adaptor ui_traits;
 
-    catacurses::window w_bionics;
-    catacurses::window w_bionics_border;
-    border_helper::border_info &border_bionics;
-    ui_adaptor ui_bionics;
+        catacurses::window w_bionics;
+        catacurses::window w_bionics_border;
+        border_helper::border_info &border_bionics;
+        ui_adaptor ui_bionics;
 
-    catacurses::window w_encumb;
-    catacurses::window w_encumb_border;
-    border_helper::border_info &border_encumb;
-    ui_adaptor ui_encumb;
+        catacurses::window w_encumb;
+        catacurses::window w_encumb_border;
+        border_helper::border_info &border_encumb;
+        ui_adaptor ui_encumb;
 
-    unsigned effect_win_size_y = 0;
-    unsigned proficiency_win_size_y = 0;
-    catacurses::window w_effects;
-    catacurses::window w_effects_border;
-    border_helper::border_info &border_effects;
-    ui_adaptor ui_effects;
+        unsigned effect_win_size_y = 0;
+        unsigned proficiency_win_size_y = 0;
+        catacurses::window w_effects;
+        catacurses::window w_effects_border;
+        border_helper::border_info &border_effects;
+        ui_adaptor ui_effects;
 
-    catacurses::window w_proficiencies;
-    catacurses::window w_proficiencies_border;
-    border_helper::border_info &border_proficiencies;
-    ui_adaptor ui_proficiencies;
+        catacurses::window w_proficiencies;
+        catacurses::window w_proficiencies_border;
+        border_helper::border_info &border_proficiencies;
+        ui_adaptor ui_proficiencies;
 
-    unsigned int skill_win_size_y = 0;
-    catacurses::window w_skills;
-    catacurses::window w_skills_border;
-    border_helper::border_info &border_skills;
-    ui_adaptor ui_skills;
+        unsigned int skill_win_size_y = 0;
+        catacurses::window w_skills;
+        catacurses::window w_skills_border;
+        border_helper::border_info &border_skills;
+        ui_adaptor ui_skills;
 
-    catacurses::window w_info;
-    catacurses::window w_info_border;
-    border_helper::border_info &border_info;
-    ui_adaptor ui_info;
+        catacurses::window w_info;
+        catacurses::window w_info_border;
+        border_helper::border_info &border_info;
+        ui_adaptor ui_info;
 
-    catacurses::window w_speed;
-    catacurses::window w_speed_border;
-    border_helper::border_info &border_speed;
-    ui_adaptor ui_speed;
-    ui_adaptor::screen_resize_callback_t speed_resize_cb;
-    ui_adaptor::redraw_callback_t speed_redraw_cb;
+        catacurses::window w_speed;
+        catacurses::window w_speed_border;
+        border_helper::border_info &border_speed;
+        ui_adaptor ui_speed;
+        ui_adaptor::screen_resize_callback_t speed_resize_cb;
+        ui_adaptor::redraw_callback_t speed_redraw_cb;
 
-    player_display_windows();
+        player_display_windows();
 
-    void init_top_windows( Character &you, const std::string &race, const input_context &ctxt,
-                           bool customize_character, int &tip_btn_highlight, unsigned int &line,
-                           player_display_tab &curtab,
-                           const std::vector<speedlist_entry> &speedlist, const int &move_cost );
+        void init_top_windows( Character &you, const std::string &race, const input_context &ctxt,
+                               bool customize_character, int &tip_btn_highlight, unsigned int &line,
+                               player_display_tab &curtab,
+                               const std::vector<speedlist_entry> &speedlist, const int &move_cost );
 
-    void init_shared_columns( Character &you, const input_context &ctxt,
-                              unsigned int &line, unsigned int &info_line,
-                              player_display_tab &curtab,
-                              const std::vector<trait_and_var> &traitslist,
-                              const std::vector<bionic_grouping> &bionicslist,
-                              const std::vector<std::pair<std::string, std::string>> &effect_name_and_text,
-                              std::vector<HeaderSkill> &skillslist,
-                              const std::vector<speedlist_entry> &speedlist,
-                              unsigned int trait_win_size_y_max, unsigned int bionics_win_size_y_max,
-                              unsigned int effect_win_size_y_max, unsigned int proficiency_win_size_y_max,
-                              unsigned int skill_win_size_y_max );
+        void init_shared_columns( Character &you, const input_context &ctxt,
+                                  unsigned int &line, unsigned int &info_line,
+                                  player_display_tab &curtab,
+                                  const std::vector<trait_and_var> &traitslist,
+                                  const std::vector<bionic_grouping> &bionicslist,
+                                  const std::vector<std::pair<std::string, std::string>> &effect_name_and_text,
+                                  std::vector<HeaderSkill> &skillslist,
+                                  const std::vector<speedlist_entry> &speedlist,
+                                  unsigned int trait_win_size_y_max, unsigned int bionics_win_size_y_max,
+                                  unsigned int effect_win_size_y_max, unsigned int proficiency_win_size_y_max,
+                                  unsigned int skill_win_size_y_max );
 
     private:
         void init_trait_bionic_columns( Character &you, const input_context &ctxt,

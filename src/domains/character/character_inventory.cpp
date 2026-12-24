@@ -85,7 +85,8 @@
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
-void ccb::domains::character::handle_contents_changed( Character &char_self,  const std::vector<item_location> &containers )
+void ccb::domains::character::handle_contents_changed( Character &char_self,
+        const std::vector<item_location> &containers )
 {
     if( containers.empty() ) {
         return;
@@ -143,7 +144,7 @@ void ccb::domains::character::handle_contents_changed( Character &char_self,  co
         loc->on_contents_changed();
         const bool handle_drop = loc.where() != item_location::type::map && !char_self.is_wielding( *loc );
         bool drop_unhandled = false;
-        for( item_pocket *const pocket : ccb::domains::items::get_container_pockets( *(loc) ) ) {
+        for( item_pocket *const pocket : ccb::domains::items::get_container_pockets( *( loc ) ) ) {
             if( pocket && !pocket->sealed() ) {
                 // pockets are unsealed but on_contents_changed is not called
                 // in contents_change_handler::unseal_pocket_containing
@@ -387,7 +388,8 @@ static void append_holster_dispositions( std::vector<native_disposition> &opts,
     for( item *entry : worn_items ) {
         item &e = *entry;
         // check for attachable subpockets first (the parent item may be defined as a holster)
-        if( e.get_contents().has_additional_pockets() && ccb::domains::items::can_contain( e,  *obj ).success() ) {
+        if( e.get_contents().has_additional_pockets() &&
+            ccb::domains::items::can_contain( e,  *obj ).success() ) {
             append_disposition( opts, item_disposition{ "container", e.uid().get_value(), 0 }, dispose_option{
                 string_format( _( "Store in %s" ), e.tname() ), true, e.invlet,
                 ccb::domains::character::item_store_cost( guy,  *obj, e, false, ccb::domains::items::insert_cost( e,  *obj ) ),
@@ -406,10 +408,10 @@ static void append_holster_dispositions( std::vector<native_disposition> &opts,
                 append_disposition( opts, item_disposition{ "pocket", e.uid().get_value(), it->uid().get_value() },
                 dispose_option{
                     string_format( "  >%s", it->tname() ), true, it->invlet,
-                    ccb::domains::character::item_store_cost( guy,  *obj, *it, false, ccb::domains::items::insert_cost( *(it),  *obj ) ),
+                    ccb::domains::character::item_store_cost( guy,  *obj, *it, false, ccb::domains::items::insert_cost( *( it ),  *obj ) ),
                     [&guy, it, con, obj] {
                         item &i = *item_location( obj );
-                        guy.store( con, i, false, ccb::domains::items::insert_cost( *(it),  i ) );
+                        guy.store( con, i, false, ccb::domains::items::insert_cost( *( it ),  i ) );
                         return !guy.has_item( i );
                     }
                 } );
@@ -437,24 +439,25 @@ std::vector<native_disposition> item_disposition_options( Character &who, item_l
         return opts;
     }
     Character *owner = &who;
-    const bool bucket = ccb::domains::items::will_spill( *(obj) ) && !ccb::domains::items::is_container_empty( *(obj) );
+    const bool bucket = ccb::domains::items::will_spill( *( obj ) ) &&
+                        !ccb::domains::items::is_container_empty( *( obj ) );
 
     append_disposition( opts, item_disposition{ "inventory", 0, 0 }, dispose_option{
         bucket ? _( "Spill contents and store in inventory" ) : _( "Store in inventory" ),
-        ccb::domains::character::can_stash( *(owner),  *obj ), '1',
-        ccb::domains::character::item_handling_cost( *(owner),  *obj ),
+        ccb::domains::character::can_stash( *( owner ),  *obj ), '1',
+        ccb::domains::character::item_handling_cost( *( owner ),  *obj ),
         [owner, bucket, obj]() mutable {
-            if( bucket && !ccb::domains::items::spill_open_pockets( *(obj),  *owner, obj.get_item() ) )
-        {
-            return false;
-        }
+            if( bucket && !ccb::domains::items::spill_open_pockets( *( obj ),  *owner, obj.get_item() ) )
+            {
+                return false;
+            }
 
-        owner->mod_moves( -ccb::domains::character::item_handling_cost( *(owner),  *obj ) );
-        craft_relocated( owner->i_add( *obj, true, &*obj, &*obj ) );
-        obj.remove_item();
-        return true;
-    }
-} );
+            owner->mod_moves( -ccb::domains::character::item_handling_cost( *( owner ),  *obj ) );
+            craft_relocated( owner->i_add( *obj, true, &*obj, &*obj ) );
+            obj.remove_item();
+            return true;
+        }
+    } );
 
     append_disposition( opts, item_disposition{ "drop", 0, 0 }, dispose_option{
         _( "Drop item" ), true, '2', 0, [owner, obj]() mutable {
@@ -466,19 +469,19 @@ std::vector<native_disposition> item_disposition_options( Character &who, item_l
 
     append_disposition( opts, item_disposition{ "wear", 0, 0 }, dispose_option{
         bucket ? _( "Spill contents and wear item" ) : _( "Wear item" ),
-        owner->can_wear( *obj ).success(), '3', ccb::domains::character::item_wear_cost( *(owner),  *obj ),
+        owner->can_wear( *obj ).success(), '3', ccb::domains::character::item_wear_cost( *( owner ),  *obj ),
         [owner, bucket, obj]() mutable {
-            if( bucket && !ccb::domains::items::spill_contents( *(obj),  *owner ) )
-        {
-            return false;
-        }
+            if( bucket && !ccb::domains::items::spill_contents( *( obj ),  *owner ) )
+            {
+                return false;
+            }
 
-        item it = *obj;
-        obj.remove_item();
-        const std::optional<std::list<item>::iterator> worn_it = owner->wear_item( it );
-        if( worn_it )
-        {
-            craft_relocated( item_location( *owner, & **worn_it ) );
+            item it = *obj;
+            obj.remove_item();
+            const std::optional<std::list<item>::iterator> worn_it = owner->wear_item( it );
+            if( worn_it )
+            {
+                craft_relocated( item_location( *owner, & **worn_it ) );
             }
             return !!worn_it;
         }
@@ -607,7 +610,8 @@ bool Character::dispose_item( item_location &&obj, const std::string &prompt )
 
 
 
-void ccb::domains::character::toolmod_add( Character &char_self,  item_location tool, item_location mod )
+void ccb::domains::character::toolmod_add( Character &char_self,  item_location tool,
+        item_location mod )
 {
     if( !tool || !mod ) {
         debugmsg( "Tried toolmod installation but mod/tool not available" );
@@ -623,14 +627,14 @@ void ccb::domains::character::toolmod_add( Character &char_self,  item_location 
         return;
     }
 
-    if( ccb::domains::items::is_irremovable( *(mod) ) ) {
+    if( ccb::domains::items::is_irremovable( *( mod ) ) ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
                     char_self.world(),
                     ccb::protocol::ChoiceSpec::confirm(
                         "character_inventory::toolmod_add",
                         string_format( _( "Permanently install your %1$s in your %2$s?" ),
-                                       colorize( mod->tname(), ccb::domains::items::color_in_inventory( *(mod), &char_self ) ),
-                                       colorize( tool->tname(), ccb::domains::items::color_in_inventory( *(tool), &char_self ) ) ),
+                                       colorize( mod->tname(), ccb::domains::items::color_in_inventory( *( mod ), &char_self ) ),
+                                       colorize( tool->tname(), ccb::domains::items::color_in_inventory( *( tool ), &char_self ) ) ),
                         false ) );
         if( ans == nullptr || !ans->confirmed ) {
             if( ans != nullptr || ccb::sim::active_choice_session( char_self.world() ) == nullptr ) {

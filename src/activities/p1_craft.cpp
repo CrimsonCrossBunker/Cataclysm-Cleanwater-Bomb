@@ -58,7 +58,7 @@ bool craft_activity_actor::prepare_owned_turn( Character &who )
         input_needed = "components";
         return true;
     }
-    ccb::domains::items::get_craft_results( *(craft_item) ).components_pending = false;
+    ccb::domains::items::get_craft_results( *( craft_item ) ).components_pending = false;
     if( input_needed == "components" ) {
         input_needed.clear();
     }
@@ -73,11 +73,13 @@ bool craft_activity_actor::prepare_owned_turn( Character &who )
         input_needed = "resume";
         return true;
     }
-    if( !ccb::domains::items::get_making( *(craft_item) ).character_has_required_proficiencies( who ) ) {
+    if( !ccb::domains::items::get_making( *( craft_item ) ).character_has_required_proficiencies(
+            who ) ) {
         return false;
     }
-    if( input_needed.empty() && ( !ccb::domains::items::get_continue_reqs( *(craft_item) ).is_empty() ||
-                                  !ccb::domains::items::has_tools_to_continue( *(craft_item) ) ) ) {
+    if( input_needed.empty() &&
+        ( !ccb::domains::items::get_continue_reqs( *( craft_item ) ).is_empty() ||
+          !ccb::domains::items::has_tools_to_continue( *( craft_item ) ) ) ) {
         input_needed = "repair";
     }
     return true;
@@ -91,22 +93,23 @@ bool craft_activity_actor::apply_owned_choice( Character &who, const JsonObject 
     if( input_needed == "repair" || input_needed == "resume" ) {
         std::optional<std::vector<attention_plan>> plans;
         if( input_needed == "resume" ) {
-            if( !who.has_recipe( &ccb::domains::items::get_making( *(craft_item) ) ) ) {
+            if( !who.has_recipe( &ccb::domains::items::get_making( *( craft_item ) ) ) ) {
                 return false;
             }
-            plans = read_craft_plans( who, ccb::domains::items::get_making( *(craft_item) ), ccb::domains::items::get_making_batch_size( *(craft_item) ),
+            plans = read_craft_plans( who, ccb::domains::items::get_making( *( craft_item ) ),
+                                      ccb::domains::items::get_making_batch_size( *( craft_item ) ),
                                       choice.get_array( "plans" ), &*craft_item );
             if( !plans ) {
                 return false;
             }
         }
         const auto selected = craft_resume_selection::from_selection( who, *craft_item,
-            choice.get_object( "selection" ) );
+                              choice.get_object( "selection" ) );
         if( !selected || !selected->apply( who, *craft_item ) ) {
             return false;
         }
         if( plans ) {
-            ccb::domains::items::set_step_plans( *(craft_item),  std::move( *plans ) );
+            ccb::domains::items::set_step_plans( *( craft_item ),  std::move( *plans ) );
             craft_apply_resume_replan( craft_item );
             resume_planning = false;
         }
@@ -157,14 +160,14 @@ void craft_activity_actor::deliver_owned_results( Character &who,
     if( craft_item->item_counter < 10000000 ) {
         return;
     }
-    const recipe &rec = ccb::domains::items::get_making( *(craft_item) );
+    const recipe &rec = ccb::domains::items::get_making( *( craft_item ) );
     if( !practice_choice_made && rec.is_practice() && !is_long &&
-        ccb::domains::items::get_making_batch_size( *(craft_item) ) == 1 ) {
+        ccb::domains::items::get_making_batch_size( *( craft_item ) ) == 1 ) {
         input_needed = "practice_continue";
         return;
     }
     next_recipe = rec.ident();
-    next_batch = ccb::domains::items::get_making_batch_size( *(craft_item) );
+    next_batch = ccb::domains::items::get_making_batch_size( *( craft_item ) );
     next_location = craft_item.where_recursive() == item_location::type::character ?
                     std::nullopt : std::make_optional( craft_item.pos_abs() );
     const safe_reference<Creature> lifetime = who.get_safe_reference();
@@ -178,7 +181,7 @@ void craft_activity_actor::deliver_owned_results( Character &who,
     }
     craft_item = workpiece;
     who.mind().activity.targets = workpiece ? std::vector<item_location> { workpiece } :
-                           std::vector<item_location> {};
+                                  std::vector<item_location> {};
     if( done ) {
         if( is_long ) {
             input_needed = "repeat";
@@ -215,9 +218,10 @@ bool craft_activity_actor::check_if_craft_okay( item_location &craft_item, Chara
         return false;
     }
     if( !cached_continuation_requirements ) {
-        cached_continuation_requirements = ccb::domains::items::get_continue_reqs( *(craft) );
+        cached_continuation_requirements = ccb::domains::items::get_continue_reqs( *( craft ) );
     }
-    return ccb::domains::character::can_continue_craft( crafter, *craft, *cached_continuation_requirements );
+    return ccb::domains::character::can_continue_craft( crafter, *craft,
+            *cached_continuation_requirements );
 }
 
 void craft_activity_actor::start( player_activity &act, Character &crafter )
@@ -231,10 +235,10 @@ void craft_activity_actor::start( player_activity &act, Character &crafter )
         return;
     }
     if( server_owned ) {
-        ccb::domains::items::set_crafter_id( *(craft_item),  owner_id );
-        ccb::domains::items::get_craft_results( *(craft_item) ).owner_selects_destination = true;
+        ccb::domains::items::set_crafter_id( *( craft_item ),  owner_id );
+        ccb::domains::items::get_craft_results( *( craft_item ) ).owner_selects_destination = true;
     }
-    activity_override = ccb::domains::items::get_making( *(craft_item.get_item()) ).exertion_level();
+    activity_override = ccb::domains::items::get_making( *( craft_item.get_item() ) ).exertion_level();
     cached_crafting_speed = 0;
     cached_workbench_multiplier = 0;
     use_cached_workbench_multiplier = false;
@@ -254,11 +258,11 @@ void migrate_legacy_craft_step_progress( item &craft, const recipe &rec, Charact
     const crafting_cost_context migration_ctx{
         ccb::domains::character::book_bonuses_nearby( crafter ), compute_tool_speeds( rec, crafter ) };
     const double migration_base = std::max( 1.0, static_cast<double>( rec.batch_time(
-        crafter, ccb::domains::items::get_making_batch_size( craft ), 1.0f, 0, migration_ctx ) ) );
+            crafter, ccb::domains::items::get_making_batch_size( craft ), 1.0f, 0, migration_ctx ) ) );
     double accumulated = craft.item_counter * migration_base / 10000000.0;
     for( size_t i = 0; i < rec.steps().size(); ++i ) {
         const double budget = rec.step_budget_moves(
-            crafter, i, ccb::domains::items::get_making_batch_size( craft ), migration_ctx );
+                                  crafter, i, ccb::domains::items::get_making_batch_size( craft ), migration_ctx );
         if( accumulated < budget || i == rec.steps().size() - 1 ) {
             ccb::domains::items::set_current_step( craft, static_cast<int>( i ) );
             ccb::domains::items::set_step_progress( craft, accumulated );
@@ -359,7 +363,8 @@ bool commit_craft_turn_transaction(
     const int old_counter = craft.item_counter;
     const int old_moves = crafter.get_moves();
     const int old_step = rec.has_steps() ? ccb::domains::items::get_current_step( craft ) : 0;
-    const double old_step_progress = rec.has_steps() ? ccb::domains::items::get_step_progress( craft ) : 0.0;
+    const double old_step_progress = rec.has_steps() ? ccb::domains::items::get_step_progress(
+                                         craft ) : 0.0;
 
     ccb::sim::items::InventoryTransaction tx;
     tx.add_reservation(
@@ -418,13 +423,15 @@ bool commit_craft_turn_transaction(
     } );
 
     tx.add_commit_step( "precheck_character_resources", [&]() {
-        return ccb::domains::character::craft_consume_character_resources( crafter, craft, craft.item_counter, false );
+        return ccb::domains::character::craft_consume_character_resources( crafter, craft,
+                craft.item_counter, false );
     }, nullptr );
     tx.add_commit_step( "consume_step_tools", [&]() {
         return ccb::domains::character::craft_consume_step_tools( crafter, craft, &cost_ctx );
     }, nullptr );
     tx.add_commit_step( "debit_character_resources", [&]() {
-        return ccb::domains::character::craft_consume_character_resources( crafter, craft, craft.item_counter );
+        return ccb::domains::character::craft_consume_character_resources( crafter, craft,
+                craft.item_counter );
     }, nullptr );
     return tx.commit().ok;
 }
@@ -439,8 +446,8 @@ bool handle_practice_stop_choice( Character &crafter, bool &pending_flag )
     }
     const std::optional<ccb::protocol::ChoiceAnswer> ans =
         ccb::sim::ChoiceSession::consume_active( crafter.world(),
-            ccb::protocol::ChoiceSpec::confirm(
-                "activity::stop_practicing", _( "Your proficiency has increased.  Stop practicing?" ) ) );
+                ccb::protocol::ChoiceSpec::confirm(
+                    "activity::stop_practicing", _( "Your proficiency has increased.  Stop practicing?" ) ) );
     ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( crafter.world() );
     if( !ans && session != nullptr && session->has_pending_choice() ) {
         pending_flag = true;
@@ -462,8 +469,8 @@ void complete_local_craft_turn(
     if( rec.is_practice() && !is_long && ccb::domains::items::get_making_batch_size( craft ) == 1 &&
         crafter.world() != nullptr && &crafter == crafter.world()->primary_character() ) {
         const auto ans = ccb::sim::ChoiceSession::consume_active(
-            crafter.world(), ccb::protocol::ChoiceSpec::confirm(
-                "activity::keep_practicing", _( "Keep practicing until proficiency increases?" ) ) );
+                             crafter.world(), ccb::protocol::ChoiceSpec::confirm(
+                                 "activity::keep_practicing", _( "Keep practicing until proficiency increases?" ) ) );
         ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( crafter.world() );
         if( !ans && session != nullptr && session->has_pending_choice() ) {
             pending_keep_practicing_query = true;
@@ -473,7 +480,7 @@ void complete_local_craft_turn(
         if( ans && ans->confirmed && !ans->cancelled ) {
             is_long = true;
             *( crafter.inventory_state().last_craft ) = craft_command(
-                &ccb::domains::items::get_making( craft ), 1, is_long, &crafter, location );
+                        &ccb::domains::items::get_making( craft ), 1, is_long, &crafter, location );
         }
     }
     pending_keep_practicing_query = false;
@@ -514,7 +521,8 @@ void complete_local_craft_turn(
     crafter.cancel_activity();
 }
 
-std::optional<tripoint_bub_ms> resolve_craft_location( const item_location &craft_item, const map &here )
+std::optional<tripoint_bub_ms> resolve_craft_location( const item_location &craft_item,
+        const map &here )
 {
     return craft_item.where() == item_location::type::character
            ? std::optional<tripoint_bub_ms>() : std::optional<tripoint_bub_ms>( craft_item.pos_bub( here ) );
@@ -542,7 +550,8 @@ float update_craft_timing_cache(
     const int assistants = ccb::domains::character::available_assistant_count( crafter, rec );
     if( !cost_ctx_ready ) {
         cached_cost_ctx = { ccb::domains::character::book_bonuses_nearby( crafter ),
-                            compute_tool_speeds( rec, crafter ) };
+                            compute_tool_speeds( rec, crafter )
+                          };
         cost_ctx_ready = true;
     }
     if( cached_crafting_speed != crafting_speed || cached_assistants != assistants ) {
@@ -550,9 +559,9 @@ float update_craft_timing_cache(
         cached_assistants = assistants;
         const int batch_sz = ccb::domains::items::get_making_batch_size( craft );
         cached_base_total_moves = std::max<int64_t>(
-            1, rec.batch_time( crafter, batch_sz, 1.0f, 0, cached_cost_ctx ) );
+                                      1, rec.batch_time( crafter, batch_sz, 1.0f, 0, cached_cost_ctx ) );
         cached_cur_total_moves = std::max<int64_t>(
-            1, rec.batch_time( crafter, batch_sz, crafting_speed, assistants, cached_cost_ctx ) );
+                                     1, rec.batch_time( crafter, batch_sz, crafting_speed, assistants, cached_cost_ctx ) );
     }
     return crafting_speed;
 }
@@ -621,10 +630,10 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     }
 
     const float crafting_speed = update_craft_timing_cache(
-        crafter, craft, rec, location, use_cached_workbench_multiplier,
-        cached_workbench_multiplier, cost_ctx_ready, cached_cost_ctx,
-        cached_crafting_speed, cached_assistants, cached_base_total_moves,
-        cached_cur_total_moves );
+                                     crafter, craft, rec, location, use_cached_workbench_multiplier,
+                                     cached_workbench_multiplier, cost_ctx_ready, cached_cost_ctx,
+                                     cached_crafting_speed, cached_assistants, cached_base_total_moves,
+                                     cached_cur_total_moves );
     if( crafting_speed <= 0.0f ) {
         craft.erase_var( "crafter" );
         crafter.cancel_activity();
@@ -632,12 +641,12 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
     }
 
     const int spent_moves = crafter.get_moves() *
-        ccb::domains::character::exertion_adjusted_move_multiplier( crafter, exertion_level() );
+                            ccb::domains::character::exertion_adjusted_move_multiplier( crafter, exertion_level() );
     const double total_practice_ticks = rec.time_to_craft_moves(
-        crafter, {}, recipe_time_flag::ignore_proficiencies ) / 100.0;
+                                            crafter, {}, recipe_time_flag::ignore_proficiencies ) / 100.0;
     const ccb::sim::items::CraftProgressDelta progress = ccb::sim::items::compute_craft_turn_progress(
-        craft.item_counter, spent_moves, cached_base_total_moves, cached_cur_total_moves,
-        total_practice_ticks );
+                craft.item_counter, spent_moves, cached_base_total_moves, cached_cur_total_moves,
+                total_practice_ticks );
 
     if( !commit_craft_turn_transaction( crafter, craft, rec, cached_cost_ctx, progress ) ) {
         return;

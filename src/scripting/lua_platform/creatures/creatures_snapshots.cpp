@@ -175,7 +175,8 @@ static sol::table snapshot_character(
     environment["safe_space"] =
         omb != nullptr && omb->is_safe( character.pos_abs_omt() ) &&
         character.is_in_safe_space();
-    const std::pair<int, int> climate_control = ccb::domains::character::climate_control_strength( character );
+    const std::pair<int, int> climate_control = ccb::domains::character::climate_control_strength(
+                character );
     environment["climate_control_heat"] = climate_control.first;
     environment["climate_control_chill"] = climate_control.second;
     result["environment"] = std::move( environment );

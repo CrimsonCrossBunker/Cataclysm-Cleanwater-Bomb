@@ -187,7 +187,8 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
 
     const std::string space = "  ";
     if( parts->test( iteminfo_parts::BASE_MATERIAL ) ) {
-        const std::vector<const material_type *> mat_types = ccb::domains::items::made_of_types( item_self );
+        const std::vector<const material_type *> mat_types = ccb::domains::items::made_of_types(
+                    item_self );
         if( !mat_types.empty() ) {
             const std::string material_list = enumerate_as_string( mat_types,
             []( const material_type * material ) {
@@ -209,13 +210,14 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
                            iteminfo::lower_is_better,
                            convert_length( item_self.length() ), item_self.length().value() );
     }
-    if( parts->test( iteminfo_parts::BASE_EMEMORY ) && ccb::domains::items::ememory_size( item_self ) > 0_KB ) {
+    if( parts->test( iteminfo_parts::BASE_EMEMORY ) &&
+        ccb::domains::items::ememory_size( item_self ) > 0_KB ) {
         info.emplace_back( "BASE", string_format( "%s %s", _( "Memory:" ),
-                units::display( ccb::domains::items::ememory_size( item_self ) ) ) );
+                           units::display( ccb::domains::items::ememory_size( item_self ) ) ) );
     }
     if( parts->test( iteminfo_parts::BASE_OWNER ) && !item_self.runtime_state().owner.is_null() ) {
         info.emplace_back( "BASE", string_format( _( "Owner: %s" ),
-                ccb::domains::items::get_owner_name( item_self, world ) ) );
+                           ccb::domains::items::get_owner_name( item_self, world ) ) );
     }
     if( parts->test( iteminfo_parts::BASE_CATEGORY ) ) {
         info.emplace_back( "BASE", _( "Category: " ),
@@ -234,21 +236,22 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
 
     if( item_self.has_var( "contained_name" ) && parts->test( iteminfo_parts::BASE_CONTENTS ) ) {
         info.emplace_back( "BASE", string_format( _( "Contains: %s" ),
-                item_self.get_var( "contained_name" ) ) );
+                           item_self.get_var( "contained_name" ) ) );
     }
 }
 
-void ccb::domains::items::debug_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
-                       bool debug, const ccb::sim::WorldRuntime *world )
+void ccb::domains::items::debug_info( const item &item_self,  std::vector<iteminfo> &info,
+                                      const iteminfo_query *parts, int /* batch */,
+                                      bool debug, const ccb::sim::WorldRuntime *world )
 {
     if( debug && parts->test( iteminfo_parts::BASE_DEBUG ) ) {
         if( world != nullptr ) {
             const time_point now = calendar::now( *world );
             info.emplace_back( "BASE", string_format( "itype_id: %s",
-                    item_self.typeId().str() ) );
+                               item_self.typeId().str() ) );
             if( !item_self.runtime_state().old_owner.is_null() ) {
                 info.emplace_back( "BASE", string_format( _( "Old owner: %s" ),
-                        ccb::domains::items::get_old_owner_name( item_self, world ) ) );
+                                   ccb::domains::items::get_old_owner_name( item_self, world ) ) );
             }
             info.emplace_back( "BASE", _( "age (hours): " ), "", iteminfo::lower_is_better,
                                to_hours<int>( ccb::domains::items::age( item_self, now ) ) );
@@ -328,9 +331,10 @@ void ccb::domains::items::debug_info( const item &item_self,  std::vector<itemin
 
             std::string faults;
             for( const std::pair<fault_id, int> &fault : item_self.type->faults ) {
-                const int weight_percent = static_cast<float>( fault.second ) / item_self.type->faults.get_weight() * 100;
+                const int weight_percent = static_cast<float>( fault.second ) / item_self.type->faults.get_weight()
+                                           * 100;
                 faults += colorize( fault.first.str() + string_format( " (%d, %d%%)\n", fault.second,
-                    weight_percent ), ccb::domains::items::has_fault( item_self,  fault.first ) ? c_yellow : c_white );
+                                    weight_percent ), ccb::domains::items::has_fault( item_self,  fault.first ) ? c_yellow : c_white );
             }
             info.emplace_back( "BASE", string_format( _( "faults: %s" ), faults ) );
 
@@ -339,22 +343,24 @@ void ccb::domains::items::debug_info( const item &item_self,  std::vector<itemin
                 sum_of_components_weight += c.type->weight * c.count;
             }
             info.emplace_back( "BASE", string_format( _( "weight of uncraft components: %d grams" ),
-                    static_cast<int>( std::round( to_gram( sum_of_components_weight ) ) ) ) );
+                               static_cast<int>( std::round( to_gram( sum_of_components_weight ) ) ) ) );
         }
     }
 }
 
 
-void ccb::domains::items::ascii_art_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query * /* parts */,
-                           int  /* batch */,
-                           bool /* debug */ )
+void ccb::domains::items::ascii_art_info( const item &item_self,  std::vector<iteminfo> &info,
+        const iteminfo_query * /* parts */,
+        int  /* batch */,
+        bool /* debug */ )
 {
     if( item_self.is_null() ) {
         return;
     }
 
     ascii_art_id art = item_self.type->picture_id;
-    if( ccb::domains::items::has_itype_variant( item_self ) && ccb::domains::items::itype_variant( item_self ).art.is_valid() ) {
+    if( ccb::domains::items::has_itype_variant( item_self ) &&
+        ccb::domains::items::itype_variant( item_self ).art.is_valid() ) {
         art = ccb::domains::items::itype_variant( item_self ).art;
     }
     if( art.is_valid() ) {
@@ -371,7 +377,8 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  boo
     return ccb::domains::items::get_info( item_self, showtext, 1, world );
 }
 
-std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  bool showtext, int batch,
+std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  bool showtext,
+        int batch,
         const ccb::sim::WorldRuntime *world )
 {
     return ccb::domains::items::get_info( item_self,
@@ -379,7 +386,8 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  boo
                                           batch, world );
 }
 
-std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  const iteminfo_query *parts, int batch,
+std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,
+        const iteminfo_query *parts, int batch,
         const ccb::sim::WorldRuntime *world )
 {
     std::vector<iteminfo> info = {};
@@ -469,13 +477,15 @@ std::string ccb::domains::items::info( const item &item_self,  bool showtext,
     return ccb::domains::items::info( item_self, showtext, dummy, world );
 }
 
-std::string ccb::domains::items::info( const item &item_self,  bool showtext, std::vector<iteminfo> &iteminfo,
+std::string ccb::domains::items::info( const item &item_self,  bool showtext,
+                                       std::vector<iteminfo> &iteminfo,
                                        const ccb::sim::WorldRuntime *world )
 {
     return ccb::domains::items::info( item_self, showtext, iteminfo, 1, world );
 }
 
-std::string ccb::domains::items::info( const item &item_self,  bool showtext, std::vector<iteminfo> &iteminfo,
+std::string ccb::domains::items::info( const item &item_self,  bool showtext,
+                                       std::vector<iteminfo> &iteminfo,
                                        int batch, const ccb::sim::WorldRuntime *world )
 {
     return ccb::domains::items::info( item_self, iteminfo,

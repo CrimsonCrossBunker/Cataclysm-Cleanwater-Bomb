@@ -580,7 +580,8 @@ void user_interface::show_imgui()
 
     while( true ) {
         const rule_list &rules = tabs[selected_tab].new_rules;
-        selected_row = rules.empty() ? 0 : std::clamp( selected_row, 0, static_cast<int>( rules.size() ) - 1 );
+        selected_row = rules.empty() ? 0 : std::clamp( selected_row, 0,
+                       static_cast<int>( rules.size() ) - 1 );
         viewer.set_snapshot( build_autopickup_snapshot( title, tabs, selected_tab, selected_row ) );
         ui_manager::redraw();
 
@@ -591,7 +592,8 @@ void user_interface::show_imgui()
             }
             continue;
         }
-        if( !handle_autopickup_imgui_action( *ui_action, tabs, selected_tab, selected_row, bStuffChanged ) ) {
+        if( !handle_autopickup_imgui_action( *ui_action, tabs, selected_tab, selected_row,
+                                             bStuffChanged ) ) {
             break;
         }
     }

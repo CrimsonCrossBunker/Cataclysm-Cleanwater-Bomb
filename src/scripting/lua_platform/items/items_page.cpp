@@ -267,7 +267,7 @@ sol::table items_on_map(
             game_handle_locator locator = map_item_locator( tile );
             locator.stable_id = entry.uid().get_value();
             handles[++count] = game_handle::from_item( entry, std::move( locator ),
-                runtime_generation, world_generation );
+                               runtime_generation, world_generation );
         }
     }
     return make_game_value_result( state, sol::make_object( state, std::move( handles ) ) );
@@ -290,15 +290,15 @@ sol::table item_page(
     std::optional<item_query_cursor_state> prior;
     if( requested_continuation ) {
         if( const std::optional<game_handle_error> error = consume_item_page_continuation(
-                *requested_continuation, descriptor, options,
-                runtime_generation, world_generation, prior ) ) {
+                    *requested_continuation, descriptor, options,
+                    runtime_generation, world_generation, prior ) ) {
             return make_game_error_result( state, *error );
         }
     }
 
     item_query_root root;
     if( const std::optional<game_handle_error> error = build_item_query_root(
-            descriptor, runtime_generation, world_generation, root ) ) {
+                descriptor, runtime_generation, world_generation, root ) ) {
         return make_game_error_result( state, *error );
     }
 
@@ -306,8 +306,8 @@ sol::table item_page(
     std::set<std::int64_t> seen_item_uids;
     bool depth_limited = false;
     if( const std::optional<game_handle_error> error = resume_item_page_path(
-            prior, root, runtime_generation, world_generation,
-            path, seen_item_uids, depth_limited ) ) {
+                prior, root, runtime_generation, world_generation,
+                path, seen_item_uids, depth_limited ) ) {
         return make_game_error_result( state, *error );
     }
 
@@ -338,8 +338,8 @@ sol::table item_page(
     value["recursive"] = options.recursive;
 
     if( const std::optional<game_handle_error> error = attach_item_page_continuation(
-            state, value, root, descriptor, options, scan, seen_item_uids, depth_limited,
-            runtime_generation, world_generation ) ) {
+                state, value, root, descriptor, options, scan, seen_item_uids, depth_limited,
+                runtime_generation, world_generation ) ) {
         return make_game_error_result( state, *error );
     }
     return make_game_value_result(

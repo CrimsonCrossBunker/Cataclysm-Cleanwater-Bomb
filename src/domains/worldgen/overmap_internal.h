@@ -105,7 +105,7 @@ struct overmap_gen_scratch {
     bool placed_specials_valid = true;
     std::unordered_set<overmap_special_id> placed_special_ids;
     std::uint32_t safe_worldgen_z_mask = 0;
-    std::array<std::unique_ptr<std::bitset<OMAPX * OMAPY>>, OVERMAP_LAYERS> safe_worldgen_bits;
+    std::array<std::unique_ptr<std::bitset<OMAPX *OMAPY>>, OVERMAP_LAYERS> safe_worldgen_bits;
 
     void mark_safe_worldgen( const tripoint_om_omt &p ) {
         const int z_idx = p.z() + OVERMAP_DEPTH;
@@ -113,9 +113,9 @@ struct overmap_gen_scratch {
             p.x() < 0 || p.x() >= OMAPX || p.y() < 0 || p.y() >= OMAPY ) {
             return;
         }
-        std::unique_ptr<std::bitset<OMAPX * OMAPY>> &bits = safe_worldgen_bits[z_idx];
+        std::unique_ptr<std::bitset<OMAPX *OMAPY>> &bits = safe_worldgen_bits[z_idx];
         if( !bits ) {
-            bits = std::make_unique<std::bitset<OMAPX * OMAPY>>();
+            bits = std::make_unique<std::bitset<OMAPX *OMAPY>>();
         }
         bits->set( static_cast<std::size_t>( p.y() * OMAPX + p.x() ) );
         safe_worldgen_z_mask |= ( 1U << static_cast<unsigned>( z_idx ) );

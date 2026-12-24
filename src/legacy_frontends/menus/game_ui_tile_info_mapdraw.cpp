@@ -136,7 +136,7 @@
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdl_utils.h"
-#include "domains/creatures/monster_ops.h"
+    #include "domains/creatures/monster_ops.h"
 #endif
 
 enum class om_vision_level : int8_t;
@@ -514,7 +514,7 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
     const ter_t &curr_ter = curr_tile.get_ter_t();
     const furn_id actual_furn = curr_tile.get_furn();
     const std::optional<furn_id> vehicle_ladder_furn = !actual_furn ?
-        ccb::domains::maps::vehicle_ladder_furniture_at( here,  p ) : std::nullopt;
+            ccb::domains::maps::vehicle_ladder_furniture_at( here,  p ) : std::nullopt;
     const furn_t *curr_furn = vehicle_ladder_furn ? &vehicle_ladder_furn->obj() :
                               &curr_tile.get_furn_t();
     int part_below;
@@ -528,7 +528,8 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
         tercol = curr_furn->color( now );
     } else if( ( veh = ccb::domains::maps::veh_at_internal( here,  p, part_below ) ) != nullptr ) {
         const vpart_position vpp( const_cast<vehicle &>( *veh ), part_below );
-        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( *(veh),  vpp.mount_pos3(), true, true, true );
+        const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( *( veh ),
+                                 vpp.mount_pos3(), true, true, true );
         const int roof = veh->roof_at_part( part_below );
         sym = vd.symbol_curses;
         tercol = roof >= 0 || vpp.obstacle_at_part() ? c_light_gray : c_light_gray_cyan;
@@ -560,7 +561,8 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
         sym = ccb::domains::maps::determine_wall_corner( here,  p );
     }
 
-    const std::bitset<NUM_VISION_MODES> &u_vision = ccb::domains::character::get_vision_modes( get_player_character() );
+    const std::bitset<NUM_VISION_MODES> &u_vision = ccb::domains::character::get_vision_modes(
+                get_player_character() );
     if( u_vision[BOOMERED] ) {
         tercol = c_magenta;
     } else if( u_vision[NV_GOGGLES] ) {
@@ -650,7 +652,7 @@ int creature_ui::print_monster_info( const monster &m, const catacurses::window 
 
     if( !m.mission_fused.empty() ) {
         const std::string fused_desc = string_format( _( "Parts of %s protrude from its body." ),
-            enumerate_as_string( m.mission_fused ) );
+                                       enumerate_as_string( m.mission_fused ) );
         lines = foldstring( fused_desc, max_width );
         numlines = lines.size();
         for( int i = 0; i < numlines && vStart < vEnd; i++ ) {
@@ -766,7 +768,7 @@ void monster::print_info_imgui() const
 
     if( !mission_fused.empty() ) {
         const std::string fused_desc = string_format( _( "Parts of %s protrude from its body." ),
-            enumerate_as_string( mission_fused ) );
+                                       enumerate_as_string( mission_fused ) );
         ImGui::TextWrapped( "%s", fused_desc.c_str() );
     }
 

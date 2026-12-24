@@ -46,7 +46,8 @@ static void prepare_material_inspection()
     clear_avatar();
     clear_map_without_vision();
     avatar &you = get_avatar();
-    recipe_subset &known = const_cast<recipe_subset &>( ccb::domains::character::get_learned_recipes( you ) );
+    recipe_subset &known = const_cast<recipe_subset &>( ccb::domains::character::get_learned_recipes(
+                               you ) );
     known.clear();
     for( const auto &entry : recipe_dict ) {
         if( !entry.second.result().is_null() ) {
@@ -80,7 +81,8 @@ static std::string exhaustive_recipe_info( const itype_id &type )
     avatar &you = get_avatar();
     const temp_crafting_inventory &inv = you.crafting_inventory();
     scoped_provider_quality_cache qualities( inv );
-    const std::set<const recipe *> &recipes = ccb::domains::character::get_group_available_recipes( you ).of_component( type );
+    const std::set<const recipe *> &recipes = ccb::domains::character::get_group_available_recipes(
+                you ).of_component( type );
     std::vector<std::string> names;
     for( const recipe *r : recipes ) {
         const bool can_make = r->deduped_requirements().can_make_with_inventory(
@@ -106,7 +108,8 @@ TEST_CASE( "material_recipe_preview_matches_the_exhaustive_listing",
     const itype_id type = GENERATE( itype_sinew, itype_leather, itype_plant_fibre );
     CAPTURE( type.str() );
     prepare_material_inspection();
-    REQUIRE( ccb::domains::character::get_group_available_recipes( get_avatar() ).of_component( type ).size() > 15 );
+    REQUIRE( ccb::domains::character::get_group_available_recipes( get_avatar() ).of_component(
+                 type ).size() > 15 );
     const std::string expected = exhaustive_recipe_info( type );
     calendar::turn += 1_turns;
     CHECK( material_recipe_info( type ) == expected );
@@ -179,7 +182,8 @@ TEST_CASE( "boolean_recipe_queries_preserve_results_and_random_state",
     avatar &you = get_avatar();
     const temp_crafting_inventory &inv = you.crafting_inventory();
     scoped_provider_quality_cache qualities( inv );
-    for( const recipe *r : ccb::domains::character::get_group_available_recipes( you ).of_component( type ) ) {
+    for( const recipe *r : ccb::domains::character::get_group_available_recipes( you ).of_component(
+             type ) ) {
         CAPTURE( type.str(), r->ident().str() );
         const std::string initial_rng = capture_rng_state();
         const bool complete = r->deduped_requirements().can_make_with_inventory(
@@ -196,7 +200,8 @@ BENCHMARK_TEST_CASE( "material_recipe_preview_cold_inventory_benchmark", "[mater
 {
     const itype_id type = GENERATE( itype_sinew, itype_leather, itype_plant_fibre );
     prepare_material_inspection();
-    CAPTURE( type.str(), ccb::domains::character::get_group_available_recipes( get_avatar() ).of_component( type ).size() );
+    CAPTURE( type.str(), ccb::domains::character::get_group_available_recipes(
+                 get_avatar() ).of_component( type ).size() );
     BENCHMARK( type.str() + " preview with 1300 distinct nearby items" ) {
         // Advancing time invalidates the existing per-turn craftability cache.
         calendar::turn += 1_turns;

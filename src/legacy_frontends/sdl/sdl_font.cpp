@@ -27,9 +27,9 @@
 #define dbg(x) DebugLog((x),D_SDL) << __FILE__ << ":" << __LINE__ << ": "
 
 
-// bitmap font size test
-// return face index that has this size or below
-static int test_face_size( const std::string &f, int size, int faceIndex )
+    // bitmap font size test
+    // return face index that has this size or below
+    static int test_face_size( const std::string &f, int size, int faceIndex )
 {
     const TTF_Font_Ptr fnt = OpenFontIndex( f.c_str(), size, faceIndex );
     if( !fnt ) {
@@ -87,18 +87,18 @@ std::unique_ptr<Font> Font::load_font( SDL_Renderer_Ptr &renderer, Uint32 pixel_
         // Try to load as bitmap font from user font dir, then from font dir.
         try {
             return std::unique_ptr<Font>( std::make_unique<BitmapFont>( renderer, pixel_format, width, height,
-                    palette,
-                    typeface ) );
+                                          palette,
+                                          typeface ) );
         } catch( std::exception & ) {
             try {
                 return std::unique_ptr<Font>( std::make_unique<BitmapFont>( renderer, pixel_format, width, height,
-                        palette,
-                        PATH_INFO::user_font() + typeface ) );
+                                              palette,
+                                              PATH_INFO::user_font() + typeface ) );
             } catch( std::exception & ) {
                 try {
                     return std::unique_ptr<Font>( std::make_unique<BitmapFont>( renderer, pixel_format, width, height,
-                            palette,
-                            PATH_INFO::fontdir() + typeface ) );
+                                                  palette,
+                                                  PATH_INFO::fontdir() + typeface ) );
                 } catch( std::exception &err ) {
                     dbg( D_ERROR ) << "Failed to load font " << typeface << ": " << err.what();
                     // Continue to load as truetype font
@@ -109,7 +109,7 @@ std::unique_ptr<Font> Font::load_font( SDL_Renderer_Ptr &renderer, Uint32 pixel_
     // Not loaded as bitmap font (or it failed), try to load as truetype
     try {
         return std::unique_ptr<Font>( std::make_unique<CachedTTFFont>( width, height,
-                palette, typeface, fontsize, fontblending ) );
+                                      palette, typeface, fontsize, fontblending ) );
     } catch( std::exception &err ) {
         dbg( D_ERROR ) << "Failed to load font " << typeface << ": " << err.what();
     }
@@ -681,8 +681,8 @@ FontFallbackList::FontFallbackList(
 {
     for( const font_config &font_config : typefaces ) {
         std::unique_ptr<Font> font = Font::load_font( renderer, pixel_format, font_config.path, fontsize, w,
-            h,
-            palette, fontblending );
+                                     h,
+                                     palette, fontblending );
         if( !font ) {
             throw std::runtime_error( "Cannot load font " + font_config.path );
         }

@@ -166,7 +166,7 @@ void update_overmap_seen( ccb::sim::WorldRuntime &wr, const bool force )
     std::size_t om_cache_next = 0;
     const int half_dist = static_cast<int>( std::floor( dist / 2 ) );
     const auto set_seen = [&omb, &om_cache, &om_cache_next, outlying_z](
-                              const tripoint_abs_omt & p, om_vision_level level ) {
+    const tripoint_abs_omt & p, om_vision_level level ) {
         if( p.z() >= 0 && !outlying_z ) {
             const auto [om_pos, local_xy] = project_remain<coords::om>( p.xy() );
             overmap *const om = lookup_cached_overmap( omb, p, om_pos, om_cache, om_cache_next );

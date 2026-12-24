@@ -291,7 +291,8 @@ void place_sound_marker( SoundWorldState &state, Character *you, const map &here
 
     // Then place the sound marker in a random one.
     if( !unseen_points.empty() ) {
-        state.sound_markers.emplace( random_entry( ( you != nullptr ? you->world() : nullptr ),  unseen_points ),
+        state.sound_markers.emplace( random_entry( ( you != nullptr ? you->world() : nullptr ),
+                                     unseen_points ),
                                      sound );
     }
 }
@@ -434,7 +435,8 @@ void sounds::reset_markers( const ccb::sim::WorldRuntime &world )
     reset_markers( &world );
 }
 
-std::vector<tripoint_bub_ms> sounds::get_footstep_markers( const ccb::sim::WorldRuntime *const world )
+std::vector<tripoint_bub_ms> sounds::get_footstep_markers( const ccb::sim::WorldRuntime *const
+        world )
 {
     if( world == nullptr ) {
         return {};
@@ -592,7 +594,8 @@ void sfx::play_variant_sound( const ccb::sim::WorldRuntime *const world, std::st
         id, variant, seas_str, indoors, night, volume, to_degrees( angle ), pitch_min, pitch_max );
 }
 
-void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
+void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *const world,
+                                      std::string_view id,
                                       std::string_view variant, const int volume,
                                       channel channel, int fade_in_duration, double pitch, int loops )
 {

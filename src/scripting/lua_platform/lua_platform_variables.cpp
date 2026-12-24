@@ -134,8 +134,8 @@ std::optional<game_handle> try_extract_variable_handle(
         return std::nullopt;
     }
     return game_handle::from_computer(
-    *comp, { "computer", 0, pos.x(), pos.y(), pos.z(), {} },
-    runtime_generation, world_generation );
+               *comp, { "computer", 0, pos.x(), pos.y(), pos.z(), {} },
+               runtime_generation, world_generation );
 }
 
 game_handle require_variable_handle(

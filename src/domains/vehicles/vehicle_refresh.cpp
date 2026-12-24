@@ -258,7 +258,8 @@ void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size
     } else if( !veh.camera_on && vpi.has_flag( "CAMERA" ) ) {
         vp.part().enabled = false;
     }
-    if( vpi.has_flag( "TURRET" ) && !veh.has_part( veh.abs_part_pos( vp.part() ), "TURRET_CONTROLS" ) ) {
+    if( vpi.has_flag( "TURRET" ) &&
+        !veh.has_part( veh.abs_part_pos( vp.part() ), "TURRET_CONTROLS" ) ) {
         vp.part().enabled = false;
     }
     index_vehicle_aux_part( veh, vp, p, vpi );

@@ -142,7 +142,7 @@ int ccb::domains::character::get_working_arm_count( const Character &char_self )
     for( const bodypart_id &part : char_self.get_all_body_parts_of_type( arm_type ) ) {
         // Almost broken or overencumbered arms don't count
         if( char_self.get_part( part )->get_limb_score( char_self,
-                                              limb_score_lift ) * part->limbtypes.at( arm_type ) >= 0.1 &&
+                limb_score_lift ) * part->limbtypes.at( arm_type ) >= 0.1 &&
             !char_self.get_part( part )->is_limb_overencumbered( char_self ) ) {
             limb_count++;
         }

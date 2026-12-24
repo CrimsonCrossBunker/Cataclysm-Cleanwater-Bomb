@@ -64,7 +64,8 @@ int vmiph_to_cmps( int vmiph )
     return vmiph / mps_to_miph;
 }
 
-int ccb::domains::vehicles::kinematics::slowdown( const vehicle &veh_self,  map &here, int at_velocity )
+int ccb::domains::vehicles::kinematics::slowdown( const vehicle &veh_self,  map &here,
+        int at_velocity )
 {
     double mps = vmiph_to_mps( std::abs( at_velocity ) );
 
@@ -74,21 +75,24 @@ int ccb::domains::vehicles::kinematics::slowdown( const vehicle &veh_self,  map 
         // same with water resistance
         f_total_drag += ccb::domains::vehicles::kinematics::coeff_water_drag( veh_self,  here ) * mps * mps;
     } else if( !veh_self.is_falling && !veh_self.is_flying ) {
-        double f_rolling_drag = ccb::domains::vehicles::kinematics::coeff_rolling_drag( veh_self,  here ) * ( ::vehicles::rolling_constant_to_variable +
-                                mps );
+        double f_rolling_drag = ccb::domains::vehicles::kinematics::coeff_rolling_drag( veh_self,
+                                here ) * ( ::vehicles::rolling_constant_to_variable +
+                                           mps );
         // increase rolling resistance by up to 25x if the vehicle is skidding at right angle to facing
-        const double skid_factor = 1 + 24 * std::abs( units::sin( veh_self.face.dir() - veh_self.move.dir() ) );
+        const double skid_factor = 1 + 24 * std::abs( units::sin( veh_self.face.dir() -
+                                   veh_self.move.dir() ) );
         f_total_drag += f_rolling_drag * skid_factor;
     }
     // check mass to make sure it's not 0 which happens for some reason
-    double accel_slowdown = veh_self.total_mass( here ).value() > 0 ? f_total_drag / to_kilogram( veh_self.total_mass(
-                                here ) ) : 0;
+    double accel_slowdown = veh_self.total_mass( here ).value() > 0 ? f_total_drag / to_kilogram(
+                                veh_self.total_mass(
+                                    here ) ) : 0;
     // converting m/s^2 to vmiph/s
     int slowdown = mps_to_vmiph( accel_slowdown );
     if( veh_self.is_towing() ) {
         vehicle *other_veh = veh_self.tow_data.get_towed();
         if( other_veh ) {
-            slowdown += ccb::domains::vehicles::kinematics::slowdown( *(other_veh),  here,  at_velocity );
+            slowdown += ccb::domains::vehicles::kinematics::slowdown( *( other_veh ),  here,  at_velocity );
         }
     }
     if( slowdown < 0 ) {
@@ -96,9 +100,11 @@ int ccb::domains::vehicles::kinematics::slowdown( const vehicle &veh_self,  map 
     }
     add_msg_debug( debugmode::DF_VEHICLE_MOVE,
                    "%s at %d vimph, f_drag %3.2f, drag accel %d vmiph - extra drag %d",
-                   veh_self.name, at_velocity, f_total_drag, slowdown, units::to_watt( ccb::domains::vehicles::kinematics::static_drag( veh_self ) ) );
+                   veh_self.name, at_velocity, f_total_drag, slowdown,
+                   units::to_watt( ccb::domains::vehicles::kinematics::static_drag( veh_self ) ) );
     // plows slow rolling vehicles, but not falling or floating vehicles
-    if( !( veh_self.is_falling || ( veh_self.is_watercraft() && veh_self.can_float( here ) ) || veh_self.is_flying ) ) {
+    if( !( veh_self.is_falling || ( veh_self.is_watercraft() && veh_self.can_float( here ) ) ||
+           veh_self.is_flying ) ) {
         slowdown -= units::to_watt( ccb::domains::vehicles::kinematics::static_drag( veh_self ) );
     }
 
@@ -127,7 +133,8 @@ bool can_vehicle_thrust_on_surface( vehicle &veh_self, map &here,
     if( !ccb::domains::vehicles::kinematics::valid_wheel_config( veh_self,  here ) && z == 0 ) {
         veh_self.stop( here );
         if( operator_character ) {
-            operator_character->add_msg_if_player( _( "The %s doesn't have enough wheels to move!" ), veh_self.name );
+            operator_character->add_msg_if_player( _( "The %s doesn't have enough wheels to move!" ),
+                                                   veh_self.name );
         }
         return false;
     }
@@ -143,7 +150,8 @@ int compute_thrust_load_and_vel_inc( vehicle &veh_self, map &here, int thd, int 
     //pos or neg if accelerator or brake
     vel_inc = ( accel + ( thrusting ? 0 : max_brake ) ) * thd;
     // Reverse is only 60% acceleration, unless an electric motor is in use
-    if( thd == -1 && thrusting && !ccb::domains::vehicles::fuel::has_engine_type( veh_self,  fuel_type_battery, true ) ) {
+    if( thd == -1 && thrusting &&
+        !ccb::domains::vehicles::fuel::has_engine_type( veh_self,  fuel_type_battery, true ) ) {
         vel_inc = .6 * vel_inc;
     }
     if( thrusting && veh_self.uses_road_transmission() ) {
@@ -179,7 +187,8 @@ int compute_thrust_load_and_vel_inc( vehicle &veh_self, map &here, int thd, int 
     } else {
         load = ( thrusting ? 1000 : 0 );
     }
-    if( ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  here ) && ( z > 0 || veh_self.is_flying_in_air() ) ) {
+    if( ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  here ) && ( z > 0 ||
+            veh_self.is_flying_in_air() ) ) {
         if( veh_self.is_rotorcraft( here ) ) {
             load = std::max( load, z > 0 ? 300 : 150 );
         }
@@ -203,7 +212,6 @@ int compute_thrust_load_and_vel_inc( vehicle &veh_self, map &here, int thd, int 
 bool check_road_drivetrain_for_thrust( vehicle &veh_self, map &here, Character *operator_character,
                                        int thd, bool thrusting, int accel, float traction )
 {
-    veh_self.update_transmission( here, thrusting );
     const int gearbox = veh_self.transmission_part();
     if( thrusting && veh_self.engine_on && veh_self.uses_road_transmission() &&
         ( ( gearbox < 0 && veh_self.tags.count( "TRANSMISSION_REQUIRED" ) ) ||
@@ -268,7 +276,7 @@ bool check_road_drivetrain_for_thrust( vehicle &veh_self, map &here, Character *
             if( operator_character ) {
                 operator_character->add_msg_if_player( m_warning,
                                                        _( "The %s's engine shudders and stalls: gear %d is too high to pull away.  "
-                                                          "Select a lower gear and restart the engine." ),
+                                                               "Select a lower gear and restart the engine." ),
                                                        veh_self.name, veh_self.transmission_gear );
             }
             veh_self.engine_load = 0;
@@ -286,18 +294,22 @@ bool consume_thrust_engine_resources( vehicle &veh_self, map &here,
                                       int z, int accel, float traction, int &load )
 {
     //abort if engines not operational
-    if( ccb::domains::vehicles::kinematics::total_power( veh_self,  here ) <= 0_W || !veh_self.engine_on || ( z == 0 && accel == 0 ) ) {
+    if( ccb::domains::vehicles::kinematics::total_power( veh_self,  here ) <= 0_W ||
+        !veh_self.engine_on || ( z == 0 && accel == 0 ) ) {
         if( operator_character && !ccb::domains::vehicles::kinematics::is_aircraft( veh_self,  here ) ) {
             if( ccb::domains::vehicles::kinematics::total_power( veh_self,  here, false ) <= 0_W ) {
-                operator_character->add_msg_if_player( m_info, _( "The %s doesn't have an engine!" ), veh_self.name );
+                operator_character->add_msg_if_player( m_info, _( "The %s doesn't have an engine!" ),
+                                                       veh_self.name );
             } else if( ccb::domains::vehicles::fuel::has_engine_type( veh_self,  fuel_type_muscle, true ) ) {
-                operator_character->add_msg_if_player( m_info, _( "The %s's mechanism is out of reach!" ), veh_self.name );
+                operator_character->add_msg_if_player( m_info, _( "The %s's mechanism is out of reach!" ),
+                                                       veh_self.name );
             } else if( !veh_self.engine_on ) {
                 operator_character->add_msg_if_player( _( "The %s's engine isn't on!" ), veh_self.name );
             } else if( traction < 0.01f ) {
                 operator_character->add_msg_if_player( _( "The %s is stuck." ), veh_self.name );
             } else {
-                operator_character->add_msg_if_player( _( "The %s's engine emits a sneezing sound." ), veh_self.name );
+                operator_character->add_msg_if_player( _( "The %s's engine emits a sneezing sound." ),
+                                                       veh_self.name );
             }
         }
         veh_self.cruise_velocity = 0;
@@ -321,12 +333,14 @@ bool consume_thrust_engine_resources( vehicle &veh_self, map &here,
     //make noise and consume fuel
     ccb::domains::vehicles::fuel::noise_and_smoke( veh_self,  here, load + veh_self.alternator_load );
     ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh_self,  here );
-    ccb::domains::vehicles::fuel::consume_fuel( veh_self,  here, load + veh_self.alternator_load, false );
+    ccb::domains::vehicles::fuel::consume_fuel( veh_self,  here, load + veh_self.alternator_load,
+            false );
     if( !lifetime ) {
         return false;
     }
     // Non-road engines retain their existing strain model.
-    const int strn = static_cast<int>( ccb::domains::vehicles::kinematics::strain( veh_self,  here ) * ccb::domains::vehicles::kinematics::strain( veh_self,  here ) * 100 );
+    const int strn = static_cast<int>( ccb::domains::vehicles::kinematics::strain( veh_self,
+                                       here ) * ccb::domains::vehicles::kinematics::strain( veh_self,  here ) * 100 );
     for( const int p : veh_self.engines ) {
         if( !veh_self.uses_road_transmission() ) {
             ccb::domains::vehicles::fuel::do_engine_damage( veh_self,  here, veh_self.parts[p], strn );
@@ -435,7 +449,8 @@ void ccb::domains::vehicles::kinematics::thrust( vehicle &veh_self,  map &here, 
     float traction = ( ccb::domains::vehicles::kinematics::is_aircraft( veh_self, here ) &&
                        ( z != 0 || veh_self.is_flying ) )
                      ? 1.0f
-                     : ccb::domains::vehicles::kinematics::k_traction( veh_self,  here, ccb::domains::maps::vehicle_wheel_traction( here,  veh_self ) );
+                     : ccb::domains::vehicles::kinematics::k_traction( veh_self,  here,
+                             ccb::domains::maps::vehicle_wheel_traction( here,  veh_self ) );
 
     apply_thick_ice_skid_check( veh_self, here );
 
@@ -443,12 +458,14 @@ void ccb::domains::vehicles::kinematics::thrust( vehicle &veh_self,  map &here, 
         ccb::domains::vehicles::power_grid::smart_controller_handle_turn( veh_self,  here, traction );
     }
 
+    veh_self.update_transmission( here, thrusting );
     int accel = ( ccb::domains::vehicles::kinematics::is_aircraft( veh_self, here ) &&
                   ( z != 0 || veh_self.is_flying )
                   ? ccb::domains::vehicles::kinematics::rotor_acceleration( veh_self, here, true,
                           std::abs( veh_self.velocity ) )
                   : ccb::domains::vehicles::kinematics::current_acceleration( veh_self, here ) ) * traction;
-    if( !check_road_drivetrain_for_thrust( veh_self, here, operator_character, thd, thrusting, accel, traction ) ) {
+    if( !check_road_drivetrain_for_thrust( veh_self, here, operator_character, thd, thrusting, accel,
+                                           traction ) ) {
         return;
     }
     // A balloon craft can glide on its buoyancy: without propellers or rotors
@@ -489,7 +506,8 @@ void ccb::domains::vehicles::kinematics::thrust( vehicle &veh_self,  map &here, 
     }
 
     //change vehicles velocity
-    if( ( veh_self.velocity > 0 && veh_self.velocity + vel_inc < 0 ) || ( veh_self.velocity < 0 && veh_self.velocity + vel_inc > 0 ) ) {
+    if( ( veh_self.velocity > 0 && veh_self.velocity + vel_inc < 0 ) || ( veh_self.velocity < 0 &&
+            veh_self.velocity + vel_inc > 0 ) ) {
         //velocity within braking distance of 0
         veh_self.stop( here );
     } else {
@@ -511,7 +529,8 @@ void ccb::domains::vehicles::kinematics::cruise_thrust( vehicle &veh_self,  map 
         return;
     }
     int safe_vel = veh_self.safe_velocity( here );
-    int max_vel = veh_self.autopilot_on ? veh_self.safe_velocity( here ) : veh_self.max_velocity( here );
+    int max_vel = veh_self.autopilot_on ? veh_self.safe_velocity( here ) : veh_self.max_velocity(
+                      here );
     int max_rev_vel = veh_self.max_reverse_velocity( here );
 
     //if the safe velocity is between the cruise velocity and its next value, set to safe velocity
@@ -519,7 +538,8 @@ void ccb::domains::vehicles::kinematics::cruise_thrust( vehicle &veh_self,  map 
         ( veh_self.cruise_velocity > safe_vel && safe_vel > ( veh_self.cruise_velocity + amount ) ) ) {
         veh_self.cruise_velocity = safe_vel;
     } else {
-        if( amount < 0 && ( veh_self.cruise_velocity == safe_vel || veh_self.cruise_velocity == max_vel ) ) {
+        if( amount < 0 && ( veh_self.cruise_velocity == safe_vel ||
+                            veh_self.cruise_velocity == max_vel ) ) {
             // If coming down from safe_velocity or max_velocity decrease by one so
             // the rounding below will drop velocity to a multiple of amount.
             veh_self.cruise_velocity += -1;

@@ -575,7 +575,8 @@ void install_activity_api(
     activities.set_function( "dismount", [ctx]( sol::this_state s, const game_handle & h ) {
         return handle_dismount( ctx, s, h );
     } );
-    activities.set_function( "drop_nonfavorite_items", [ctx]( sol::this_state s, const game_handle & h ) {
+    activities.set_function( "drop_nonfavorite_items", [ctx]( sol::this_state s,
+    const game_handle & h ) {
         return handle_drop_nonfavorite_items( ctx, s, h );
     } );
     activities.set_function( "revert_npc_job", [ctx]( sol::this_state s, const game_handle & h ) {
@@ -586,13 +587,13 @@ void install_activity_api(
         return handle_socialize( ctx, s, ch, ph, d );
     } );
     activities.set_function( "read", [ctx]( sol::this_state s, const game_handle & ch,
-    const game_handle & bh, const script_time_duration & d,
-    const sol::optional<game_handle> &eh, const sol::optional<bool> &cont,
+                                            const game_handle & bh, const script_time_duration & d,
+                                            const sol::optional<game_handle> &eh, const sol::optional<bool> &cont,
     const sol::optional<game_handle> &lh ) {
         return handle_read( ctx, s, ch, bh, d, eh, cont, lh );
     } );
     activities.set_function( "drop_item", [ctx]( sol::this_state s, const game_handle & ch,
-    const game_handle & ih, const std::int64_t qty,
+                             const game_handle & ih, const std::int64_t qty,
     const sol::optional<script_tripoint_coord> &p, const sol::optional<bool> &fg ) {
         return activities_detail::handle_drop_item( ctx, s, ch, ih, qty, p, fg );
     } );

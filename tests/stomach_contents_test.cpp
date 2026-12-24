@@ -213,7 +213,8 @@ TEST_CASE( "vitamin_equilibrium", "[vitamins]" )
     item f( itype_debug_orange );
 
     // check that 100% of daily vit C is by default 96 units
-    CHECK( ccb::domains::character::compute_effective_nutrients( subject,  f ).get_vitamin( vitamin_vitC ) == 96 );
+    CHECK( ccb::domains::character::compute_effective_nutrients( subject,
+            f ).get_vitamin( vitamin_vitC ) == 96 );
     ccb::domains::character::consume( subject,  f );
 
     pass_time( subject, 1_days );
@@ -264,7 +265,8 @@ TEST_CASE( "vitamin_daily", "[vitamins]" )
     reset_time();
     clear_stomach( subject );
     //  there isn't yet a set_health_tally function, so reset it to 0 like this
-    ccb::domains::character::mod_health_tally( subject,  -ccb::domains::character::get_health_tally( subject ) );
+    ccb::domains::character::mod_health_tally( subject,
+            -ccb::domains::character::get_health_tally( subject ) );
 
     set_all_vitamins( -100, subject );
     reset_daily_vitamins( subject );

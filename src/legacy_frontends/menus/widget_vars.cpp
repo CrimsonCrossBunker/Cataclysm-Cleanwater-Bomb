@@ -249,7 +249,8 @@ void widget::set_default_var_range( const avatar &ava )
         case widget_var::oxygen:
             _var_min = 0;
             _var_max = ccb::domains::character::get_oxygen_max( ava );
-            _var_norm = std::make_pair( ccb::domains::character::get_oxygen_max( ava ), ccb::domains::character::get_oxygen_max( ava ) );
+            _var_norm = std::make_pair( ccb::domains::character::get_oxygen_max( ava ),
+                                        ccb::domains::character::get_oxygen_max( ava ) );
             break;
         case widget_var::pain:
             _var_min = 0;

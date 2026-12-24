@@ -122,7 +122,7 @@ void client_start_firearm_activity( ccb::sim::WorldRuntime &rt, unsigned int bio
         session.client_firearm = {};
         firearm_view_state &view = session.client_firearm;
         const item *installed = bionic_uid ? bionic_firearm_source( rt.u(),
-            bionic_uid ) : nullptr;
+                                bionic_uid ) : nullptr;
         view.weapon = installed ? installed->uid().get_value() : weapon->uid().get_value();
         view.phase = firearm_view_phase::preparing;
         view.bionic = bionic_uid;

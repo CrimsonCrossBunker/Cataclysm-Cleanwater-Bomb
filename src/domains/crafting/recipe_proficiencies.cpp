@@ -268,7 +268,7 @@ float best_quality_speed_modifier( const temp_crafting_inventory &inv,
     inv.visit_items( [&]( item * e, item * ) {
         // Crafter-aware: a charged quality otherwise resolves through the avatar.
         if( provider_quality_level( *e, qual, &crafter, false ) >= level ) {
-            float s = ccb::domains::items::get_quality_speed( *(e),  qual, level, &crafter );
+            float s = ccb::domains::items::get_quality_speed( *( e ),  qual, level, &crafter );
             if( !found || s < best ) {
                 best = s;
                 found = true;
@@ -384,7 +384,8 @@ std::string recipe::missing_proficiencies_string( const Character *crafter ) con
     }
     std::vector<prof_penalty> missing_profs;
 
-    const book_proficiency_bonuses book_bonuses = ccb::domains::character::book_bonuses_nearby( *(crafter) );
+    const book_proficiency_bonuses book_bonuses = ccb::domains::character::book_bonuses_nearby( *
+            ( crafter ) );
     for( const recipe_proficiency &prof : get_proficiencies() ) {
         if( !prof.required ) {
             if( !( crafter->has_proficiency( prof.id ) || helpers_have_proficiencies( *crafter, prof.id ) ) ) {
@@ -402,7 +403,8 @@ std::string recipe::missing_proficiencies_string( const Character *crafter ) con
     std::string color = "dark_gray";
     std::string missing = enumerate_as_string( missing_profs.begin(),
     missing_profs.end(), [&]( const prof_penalty & prof ) {
-        return profstring( prof, color, ccb::domains::character::has_prof_prereqs( *crafter,  prof.id ) ? "cyan" : "red" );
+        return profstring( prof, color, ccb::domains::character::has_prof_prereqs( *crafter,
+                           prof.id ) ? "cyan" : "red" );
     } );
 
     return missing;
@@ -633,7 +635,7 @@ std::function<bool( const item & )> recipe::get_component_filter(
     }
 
     return [ rotten_filter, favorite_filter, frozen_filter,
-    magazine_filter ]( const item & component ) {
+                   magazine_filter ]( const item & component ) {
         return is_crafting_component( component ) &&
                rotten_filter( component ) &&
                favorite_filter( component ) &&

@@ -170,7 +170,8 @@ bool pulp_activity_actor::can_pulp( item &corpse, Character &you )
         return false;
     }
 
-    add_msg_debug( debugmode::DF_ACTIVITY, "corpse: %s\ntime to pulp: %s", ccb::domains::items::get_corpse_name( corpse ),
+    add_msg_debug( debugmode::DF_ACTIVITY, "corpse: %s\ntime to pulp: %s",
+                   ccb::domains::items::get_corpse_name( corpse ),
                    to_string_writable( time_duration::from_seconds( pd.time_to_pulp ) ) );
 
     // 10 minutes
@@ -491,7 +492,7 @@ void butchery_activity_actor::start( player_activity &act, Character &who )
     for( butchery_data &work : bd ) {
         if( accessible_butchery_corpse( who, work.corpse ) ) {
             if( !work.corpse_type ) {
-                work.corpse_type = ccb::domains::items::get_mtype( *(work.corpse) )->id;
+                work.corpse_type = ccb::domains::items::get_mtype( *( work.corpse ) )->id;
             }
         }
     }
@@ -504,17 +505,17 @@ void butchery_activity_actor::calculate_butchery_data( Character &you, butchery_
 {
     item_location &target = this_bd.corpse;
     item &corpse_item = *target;
-    const mtype &corpse = *ccb::domains::items::get_mtype( *(target.get_item()) );
+    const mtype &corpse = *ccb::domains::items::get_mtype( *( target.get_item() ) );
 
     std::pair<float, requirement_id> butchery_reqs =
         corpse.harvest->get_butchery_requirements().get_fastest_requirements( &you,
-            you.crafting_inventory(),
-            corpse.size, this_bd.b_type );
+                you.crafting_inventory(),
+                corpse.size, this_bd.b_type );
     this_bd.req_speed_bonus = butchery_reqs.first;
     this_bd.req = butchery_reqs.second;
     this_bd.time_to_butcher = time_duration::from_moves( butcher_time_to_cut( you,
-        *this_bd.corpse.get_item(),
-        this_bd.b_type ) * this_bd.req_speed_bonus );
+                              *this_bd.corpse.get_item(),
+                              this_bd.b_type ) * this_bd.req_speed_bonus );
     this_bd.progress = time_duration::from_seconds(
                            corpse_item.get_var( butcher_progress_var( this_bd.b_type ), 0 ) * this_bd.time_to_butcher );
 
@@ -540,7 +541,8 @@ bool butchery_activity_actor::initiate_butchery( player_activity &act, Character
         this_bd.corpse->get_owner() ) {
         ccb::domains::game::on_witness_theft( *you.world(), *this_bd.corpse, you );
         if( !unchanged() || !accessible_butchery_corpse( you, this_bd.corpse ) ||
-            ( this_bd.corpse_type && ccb::domains::items::get_mtype( *(this_bd.corpse) )->id != *this_bd.corpse_type ) ) {
+            ( this_bd.corpse_type &&
+              ccb::domains::items::get_mtype( *( this_bd.corpse ) )->id != *this_bd.corpse_type ) ) {
             return false;
         }
     }
@@ -550,14 +552,16 @@ bool butchery_activity_actor::initiate_butchery( player_activity &act, Character
     }
     const bool ready = set_up_butchery( you, this_bd );
     if( !unchanged() || !ready || !accessible_butchery_corpse( you, this_bd.corpse ) ||
-        ( this_bd.corpse_type && ccb::domains::items::get_mtype( *(this_bd.corpse) )->id != *this_bd.corpse_type ) ) {
+        ( this_bd.corpse_type &&
+          ccb::domains::items::get_mtype( *( this_bd.corpse ) )->id != *this_bd.corpse_type ) ) {
         return false;
     }
     // Requirements and consent precede any corpse mutation.
     activity_helpers::reserve_activity_item( you, this_bd.corpse );
-    ccb::domains::items::spill_contents( *(this_bd.corpse),  &here, this_bd.corpse.pos_bub( here ) );
+    ccb::domains::items::spill_contents( *( this_bd.corpse ),  &here, this_bd.corpse.pos_bub( here ) );
     if( !unchanged() || !accessible_butchery_corpse( you, this_bd.corpse ) ||
-        ( this_bd.corpse_type && ccb::domains::items::get_mtype( *(this_bd.corpse) )->id != *this_bd.corpse_type ) ) {
+        ( this_bd.corpse_type &&
+          ccb::domains::items::get_mtype( *( this_bd.corpse ) )->id != *this_bd.corpse_type ) ) {
         return false;
     }
     act.moves_total = to_moves<int>( this_bd.time_to_butcher );
@@ -654,14 +658,15 @@ void butchery_activity_actor::do_turn( player_activity &act, Character &you )
     };
     if( !accessible_butchery_corpse( you, this_bd->corpse ) ||
         !butcher_action_applicable( you, *this_bd->corpse, this_bd->b_type ) ||
-        ( this_bd->corpse_type && ccb::domains::items::get_mtype( *(this_bd->corpse) )->id != *this_bd->corpse_type ) ) {
+        ( this_bd->corpse_type &&
+          ccb::domains::items::get_mtype( *( this_bd->corpse ) )->id != *this_bd->corpse_type ) ) {
         you.add_msg_if_player( m_info, _( "There's no corpse to butcher!" ) );
         discard_current();
         return;
     }
     activity_helpers::reserve_activity_item( you, this_bd->corpse );
     if( !this_bd->corpse_type ) {
-        this_bd->corpse_type = ccb::domains::items::get_mtype( *(this_bd->corpse) )->id;
+        this_bd->corpse_type = ccb::domains::items::get_mtype( *( this_bd->corpse ) )->id;
     }
     if( this_bd->progress == 0_seconds ) {
         const bool ready = initiate_butchery( act, you, *this_bd );
@@ -719,7 +724,8 @@ void butchery_activity_actor::canceled( player_activity &, Character &who )
     if( !bd.empty() ) {
         butchery_data &work = bd.back();
         if( work.corpse && work.corpse->is_corpse() &&
-            ( !work.corpse_type || ccb::domains::items::get_mtype( *(work.corpse) )->id == *work.corpse_type ) &&
+            ( !work.corpse_type ||
+              ccb::domains::items::get_mtype( *( work.corpse ) )->id == *work.corpse_type ) &&
             activity_helpers::activity_item_owned_by( *work.corpse, who ) &&
             work.time_to_butcher > 0_seconds ) {
             work.corpse->set_var( butcher_progress_var( work.b_type ),

@@ -39,7 +39,8 @@ entity_render_view capture_character_render_view( const Character &ch,
     view.color_grading = ch.get_color_grading_mask();
     view.rotation = rotation_for( facing_override == FacingDirection::NONE ? ch.facing :
                                   facing_override );
-    const std::vector<trait_id> mutations = ccb::domains::character::get_functioning_mutations( ch,  true,
+    const std::vector<trait_id> mutations = ccb::domains::character::get_functioning_mutations( ch,
+                                            true,
     false, []( const mutation_branch & mut ) {
         return mut.override_look.has_value();
     } );
@@ -125,7 +126,8 @@ void monster::populate_render_view( creature_render_view &view,
 std::optional<creature_render_view> capture_creature_render_view( const map &here,
         Character &you, const Creature *critter, const tripoint_bub_ms &p, bool invisible )
 {
-    ccb::sim::WorldRuntime *const wr = ccb::sim::map_world( here ) != nullptr ? ccb::sim::map_world( here ) : you.world();
+    ccb::sim::WorldRuntime *const wr = ccb::sim::map_world( here ) != nullptr ? ccb::sim::map_world(
+                                           here ) : you.world();
     if( critter && critter->is_underwater() &&
         ccb::domains::maps::has_flag( here, ter_furn_flag::TFLAG_SWIM_UNDER, p ) && !you.is_underwater() ) {
         critter = you.pos_bub() == p ? &you :

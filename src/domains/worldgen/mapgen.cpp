@@ -87,7 +87,8 @@ double mapgen_slow_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -201,13 +202,22 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
     overmapbuffer &omb = *wr->overmaps();
     const region_settings_map_extras &settings_mx =
         omb.get_settings( p ).get_settings_map_extras();
-    const bool highway = north_america::active( wr ) && gridz == 0 &&
-                         !omb.overmap_special_at( dat.pos() ) &&
+    const bool mapped_roads = dat.region.place_roads || dat.region.overmap_highway.has_value();
+    const bool city_streets = dat.region.city_spec && dat.region.get_settings_city().city_size > 0;
+    const bool atlas_z0 = north_america::active( wr ) && gridz == 0 &&
+                          !omb.overmap_special_at( dat.pos() );
+    const bool highway = atlas_z0 &&
                          north_america::wide_highway_at( wr, dat.pos().xy(),
-                             dat.region.place_roads || dat.region.overmap_highway.has_value(),
-                             dat.region.city_spec && dat.region.get_settings_city().city_size > 0 );
+                                 mapped_roads, city_streets );
+    // Skip non-road map extras (e.g. berry patches, ponds, clearcuts) when a mapped diagonal road
+    // crosses this tile, so ERASE_ALL_BEFORE_PLACING_TERRAIN extras cannot carve notches out of it.
+    const bool skip_non_road_extras = atlas_z0 && !highway && dat.region.place_roads &&
+                                      terrain_type->get_extras() != "road" &&
+                                      north_america::mapped_road_footprint(
+                                          dat.pos().xy(), 1, 1, 0 ).front();
     const map_extra_collection_id extras( highway ? "road" : terrain_type->get_extras() );
-    auto mx_iter = settings_mx.extras.find( extras );
+    auto mx_iter = skip_non_road_extras ? settings_mx.extras.end() :
+                   settings_mx.extras.find( extras );
     if( mx_iter != settings_mx.extras.end() ) {
         const map_extra_collection &this_ex = **mx_iter;
         map_extra_collection ex = this_ex.filtered_by( dat );
@@ -250,18 +260,18 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
 
     if( spawns.group && ccb::sim::random::ratio( m.world(),  odds_after_density, 100 ) ) {
         int pop = spawn_count * ccb::sim::random::range( m.world(),  spawns.population.min,
-            spawns.population.max );
+                  spawns.population.max );
         for( ; pop > 0; pop-- ) {
             std::vector<MonsterGroupResult> spawn_details =
                 MonsterGroupManager::GetResultFromGroup( spawns.group, &pop, nullptr, false, nullptr, false,
-                    m.world() );
+                        m.world() );
             for( const MonsterGroupResult &mgr : spawn_details ) {
                 if( !mgr.id ) {
                     continue;
                 }
                 if( const std::optional<tripoint_bub_ms> pt =
-                        random_point_on_level( m, gridz, [&m]( const tripoint_bub_ms & n ) {
-                    return m.passable_through( n );
+                random_point_on_level( m, gridz, [&m]( const tripoint_bub_ms & n ) {
+                return m.passable_through( n );
                 } ) ) {
                     const tripoint_bub_ms pnt = pt.value();
                     m.add_spawn( mgr, pnt );
@@ -301,7 +311,7 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
     } else if( !omt->get_post_process_generators().empty() ) {
         for( const pp_generator_id &gen_id : omt->get_post_process_generators() ) {
             std::vector<pp_sub_decision> *gen_decisions = find_pp_gen_decisions(
-                    stored_decisions, gen_id );
+                        stored_decisions, gen_id );
             const bool affected = gen_id.obj().execute( m, omt_point, gen_decisions );
             if( gen_id == pp_generator_riot_damage || gen_id == pp_generator_riot_damage_road ) {
                 riot_damaged |= affected;
@@ -335,7 +345,8 @@ void generate_omt_level(
     const int gridz = p_sm_base.z();
     m.set_abs_sub( p_sm_base );
 
-    const bool any_missing = !generated.at( m.get_nonant( tripoint_rel_sm{ point_rel_sm::zero, gridz } ) ) ||
+    const bool any_missing = !generated.at( m.get_nonant( tripoint_rel_sm{ point_rel_sm::zero, gridz } ) )
+                             ||
                              !generated.at( m.get_nonant( tripoint_rel_sm{ point_rel_sm::east, gridz } ) ) ||
                              !generated.at( m.get_nonant( tripoint_rel_sm{ point_rel_sm::south_east, gridz } ) ) ||
                              !generated.at( m.get_nonant( tripoint_rel_sm{ point_rel_sm::south, gridz } ) );
@@ -425,7 +436,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
     const north_america::scoped_regional_loot loot( wr, project_to<coords::ms>( p.xy() ) +
             point( SEEX, SEEY ) );
     dbg( D_INFO ) << "map::generate( world[" << wr << "], p[" << p << "], "
-                     "when[" << to_string( wr, when ) << "] )";
+                  "when[" << to_string( wr, when ) << "] )";
     restore_on_out_of_scope generation_mode( cache_state_.mapgen_in_progress );
     cache_state_.mapgen_in_progress = true;
 
@@ -451,7 +462,9 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
                             saved_overlay, deferred_z_levels, soil_col, probe );
     }
     if( save_results && lazy_focus_z.has_value() && allow_defer && !deferred_z_levels.empty() ) {
-        for( const int upper_z : { *lazy_focus_z, *lazy_focus_z + 1 } ) {
+        for( const int upper_z : {
+                 *lazy_focus_z, *lazy_focus_z + 1
+             } ) {
             const int below_z = upper_z - 1;
             if( std::find( deferred_z_levels.begin(), deferred_z_levels.end(), below_z ) !=
                 deferred_z_levels.end() &&
@@ -652,7 +665,7 @@ void ccb::domains::maps::draw_map( map &map_self,  mapgendata &dat )
         debugmsg( "Error: tried to generate map for omtype %s, \"%s\" (id_mapgen %s)",
                   terrain_type.id().c_str(), terrain_type->get_name( om_vision_level::full ), function_key.c_str() );
         const oter_id &default_oter = dat.region.default_oter[OVERMAP_DEPTH +
-            std::clamp( dat.zlevel(), -OVERMAP_DEPTH, OVERMAP_HEIGHT )].id();
+                                                    std::clamp( dat.zlevel(), -OVERMAP_DEPTH, OVERMAP_HEIGHT )].id();
         if( terrain_type == default_oter || !run_mapgen_func( default_oter->get_mapgen_id(), dat ) ) {
             fill_background( ( &map_self ), ccb::internal::mapgen_split::ter_t_grass );
         }
@@ -679,7 +692,7 @@ void debug_palettes::debug_view_all_palettes()
     cfg.title = _( "Viewing all palettes" );
     std::vector<palette_id> all_palettes = ccb::internal::mapgen_split::get_all_palette_ids();
     std::sort( all_palettes.begin(), all_palettes.end(), [](
-                   const palette_id & lhs, const palette_id & rhs ) {
+    const palette_id & lhs, const palette_id & rhs ) {
         return localized_compare( lhs.str(), rhs.str() );
     } );
     std::vector<ccb::sim::prompts::PromptMenuOption> palette_opts;
@@ -702,7 +715,7 @@ void debug_palettes::debug_view_all_palettes()
     }
 
     std::sort( symbols_list.begin(), symbols_list.end(), [](
-                   const map_key & lhs, const map_key & rhs ) {
+    const map_key & lhs, const map_key & rhs ) {
         return localized_compare( lhs.str, rhs.str );
     } );
 

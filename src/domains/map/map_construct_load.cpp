@@ -240,6 +240,7 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
         grid_view_ = ccb::sim::SubmapGridView<submap>(
                          grid_view_.mapsize(), grid_view_.zlevels(),
                          min_z(), max_z(), SEEX, SEEY );
+        set_draw_points_cache_dirty();
     }
     set_abs_sub( w );
     std::fill( grid_view_.raw_grid().begin(), grid_view_.raw_grid().end(), nullptr );
@@ -348,7 +349,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 

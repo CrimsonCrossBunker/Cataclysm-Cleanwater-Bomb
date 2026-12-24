@@ -127,12 +127,12 @@ void overmap::place_forest_trails()
                 *std::min_element( forest_points.begin(), forest_points.end(),
             [&center_point]( const point_om_omt & lhs, const point_om_omt & rhs ) {
                 return square_dist( lhs, center_point ) < square_dist( rhs,
-                    center_point );
+                        center_point );
             } );
 
             std::vector<point_om_omt> chosen_points = choose_forest_trail_points(
-                world(), forest_trail, forest_points, actual_center_point,
-                northmost, southmost, westmost, eastmost );
+                        world(), forest_trail, forest_points, actual_center_point,
+                        northmost, southmost, westmost, eastmost );
 
             // Finally, connect all the points and make a forest trail out of them.
             const overmap_connection_id &overmap_connection_forest_trail =
@@ -199,7 +199,7 @@ void overmap::place_forests()
     const oter_id default_oter_id( settings->default_oter[OVERMAP_DEPTH] );
     const point_abs_omt origin = global_base_point();
     const om_noise::om_noise_layer_forest f( origin,
-        world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
+            world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
     const bool geographic_forest = north_america::active( world() );
 
     if( !geographic_forest ) {
@@ -282,7 +282,7 @@ bool is_omt_lake_noise( const ccb::sim::WorldRuntime *const rt,
                         const double noise_threshold )
 {
     const om_noise::om_noise_layer_lake noise_func( origin,
-        rt != nullptr ? ccb::domains::game::get_seed( *rt ) : 0U );
+            rt != nullptr ? ccb::domains::game::get_seed( *rt ) : 0U );
     // credit to ehughsbaird for thinking up this inbounds solution to infinite flood fill lag.
     bool inbounds = offset.x() > -5 && offset.y() > -5 && offset.x() < OMAPX + 5 &&
                     offset.y() < OMAPY + 5;
@@ -330,7 +330,7 @@ void overmap::place_swamps()
     // time it's included in a buffer. It's a floodplain that we'll then intersect later with some
     // noise to adjust how frequently it occurs.
     std::unique_ptr<cata::mdarray<int, point_om_omt>> floodptr =
-        std::make_unique<cata::mdarray<int, point_om_omt>>( 0 );
+                std::make_unique<cata::mdarray<int, point_om_omt>>( 0 );
     cata::mdarray<int, point_om_omt> &floodplain = *floodptr;
     for( int x = 0; x < OMAPX; x++ ) {
         for( int y = 0; y < OMAPY; y++ ) {
@@ -346,7 +346,7 @@ void overmap::place_swamps()
                     closest_points_first(
                         pos.xy(),
                         ccb::sim::random::range( world(),  settings_forest.river_floodplain_buffer_distance_min,
-                             settings_forest.river_floodplain_buffer_distance_max ) );
+                                                 settings_forest.river_floodplain_buffer_distance_max ) );
                 for( const point_om_omt &p : buffered_points )  {
                     if( !inbounds( p ) ) {
                         continue;
@@ -359,7 +359,7 @@ void overmap::place_swamps()
 
     // Get a layer of noise to use in conjunction with our river buffered floodplain.
     const om_noise::om_noise_layer_floodplain f( global_base_point(),
-        world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
+            world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
 
     std::vector<uint8_t> is_forest_tile( OMAPX * OMAPY, 0 );
     std::vector<float> swamp_noise( OMAPX * OMAPY, -1.0f );
@@ -435,7 +435,7 @@ void overmap::place_ravines()
 
     for( int n = 0; n < settings_ravine.num_ravines; n++ ) {
         const point_rel_omt offset( ccb::sim::random::range( world(),  -ravine_range,
-                                         ravine_range ),
+                                    ravine_range ),
                                     ccb::sim::random::range( world(),  -ravine_range, ravine_range ) );
         const point_om_omt origin( ccb::sim::random::range( world(),  0, OMAPX ),
                                    ccb::sim::random::range( world(),  0, OMAPY ) );

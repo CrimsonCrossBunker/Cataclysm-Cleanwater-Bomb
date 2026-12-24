@@ -420,7 +420,8 @@ static void fill_funnels( map &here, double rain_depth_mm_per_hour, const trap &
 {
     const double turns_per_charge = tr.funnel_turns_per_charge( rain_depth_mm_per_hour );
     // Give each funnel on the map a chance to collect the rain.
-    const std::vector<tripoint_bub_ms> &funnel_locs = ccb::domains::maps::trap_locations( here,  tr.loadid );
+    const std::vector<tripoint_bub_ms> &funnel_locs = ccb::domains::maps::trap_locations( here,
+            tr.loadid );
     for( const tripoint_bub_ms &loc : funnel_locs ) {
         if( regions && !regions->owns( here, project_to<coords::sm>( here.get_abs( loc ) ) ) ) {
             continue;
@@ -568,8 +569,8 @@ void handle_weather_effects( weather_manager &weather, const weather_type_id &w 
     map &here = wr->current_map();
     const ccb::sim::session::IMpSessionHooks *const hooks = wr->mp_hooks();
     if( hooks != nullptr && hooks->has_regions( *wr ) ) {
-        hooks->with_simulation_regions( *wr, here, [&]( const map_simulation_regions *const regions ) {
-            hooks->visit_resident_maps( *wr, here, [&]( map &terrain ) {
+        hooks->with_simulation_regions( *wr, here, [&]( const map_simulation_regions * const regions ) {
+            hooks->visit_resident_maps( *wr, here, [&]( map & terrain ) {
                 if( terrain.get_abs_sub().z() >= 0 ) {
                     const swap_map context( terrain );
                     apply_rain_to_map( terrain, w, regions );

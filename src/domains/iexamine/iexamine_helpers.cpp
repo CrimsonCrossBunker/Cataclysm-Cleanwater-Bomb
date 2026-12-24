@@ -328,7 +328,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     if( has_bionic_firestarter && !firestarters.empty() ) {
         const std::string cbm_prompt = _( "Use a CBM to start a fire" );
         const std::optional<bool> cbm_ans = query_confirm(
-                you.world(), "iexamine::firestarter_cbm", cbm_prompt );
+                                                you.world(), "iexamine::firestarter_cbm", cbm_prompt );
         if( !cbm_ans ) {
             return;
         }
@@ -374,7 +374,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
         }
     } else if( st == firestarter_actor::start_type::KILN ) {
         const auto command = charcoal_kiln::capture( you, here, examp,
-            charcoal_kiln::operation::fire_bionic );
+                             charcoal_kiln::operation::fire_bionic );
         if( !( you.world() != nullptr && &you == &you.world()->player() &&
                you.world()->mp_hooks() != nullptr ) ||
             !you.world()->mp_hooks()->client_kiln_command( *you.world(), command ) ) {
@@ -382,7 +382,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
         }
     } else {
         submit_smoking_rack_choice( you, here, smoking_rack::capture( you, here, examp,
-                smoking_rack::operation::fire_bionic ) );
+                                    smoking_rack::operation::fire_bionic ) );
     }
 }
 
@@ -391,7 +391,7 @@ Character &player_on_couch( Character &you, const tripoint_bub_ms &autodoc_loc,
 {
     map &here = target_map( you );
     const std::vector<npc *> allies = you.world() != nullptr ?
-                                      ccb::domains::game::allies( *you.world() ) : std::vector<npc *>{};
+                                      ccb::domains::game::allies( *you.world() ) : std::vector<npc *> {};
     for( const tripoint_bub_ms &couch_loc : here.points_in_radius( autodoc_loc, 1 ) ) {
         if( here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, couch_loc ) ) {
             adjacent_couch = true;
@@ -414,7 +414,7 @@ Character &operator_present( Character &you, const tripoint_bub_ms &autodoc_loc,
 {
     map &here = target_map( you );
     const std::vector<npc *> allies = you.world() != nullptr ?
-                                      ccb::domains::game::allies( *you.world() ) : std::vector<npc *>{};
+                                      ccb::domains::game::allies( *you.world() ) : std::vector<npc *> {};
     for( const tripoint_bub_ms &loc : here.points_in_radius( autodoc_loc, 1 ) ) {
         if( !here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, loc ) ) {
             if( you.pos_bub() == loc ) {
@@ -437,7 +437,8 @@ item &cyborg_on_couch( map &here, const tripoint_bub_ms &couch_pos, item &null_c
             return it;
         }
         if( it.typeId() == itype_corpse ) {
-            if( ccb::domains::items::get_mtype( it )->id == mon_broken_cyborg || ccb::domains::items::get_mtype( it )->id == mon_prototype_cyborg ) {
+            if( ccb::domains::items::get_mtype( it )->id == mon_broken_cyborg ||
+                ccb::domains::items::get_mtype( it )->id == mon_prototype_cyborg ) {
                 return it;
             }
         }
@@ -553,8 +554,8 @@ drop_locations query_nearby_or_inv_items_multi(
         options.push_back( { std::to_string( i ), label, true } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            you.world(), ccb::protocol::ChoiceSpec::select_many(
-                choice_id, title, std::move( options ), true ) );
+                you.world(), ccb::protocol::ChoiceSpec::select_many(
+                    choice_id, title, std::move( options ), true ) );
     if( ans == nullptr || ans->cancelled ) {
         return {};
     }

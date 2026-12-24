@@ -88,7 +88,7 @@ void scan_fetch_spot_matches(
     for( const tripoint_bub_ms &point_elem : spots_to_scan ) {
         const bool is_already_there = !pickup_task &&
                                       std::find( already_there_spots.begin(), already_there_spots.end(),
-                                                 point_elem ) != already_there_spots.end();
+                                              point_elem ) != already_there_spots.end();
         std::map<itype_id, int> temp_map;
         for( const item &stack_elem : here.i_at( point_elem ) ) {
             if( craft_reservation::contains_reserved( here.world(), stack_elem ) ) {
@@ -187,8 +187,8 @@ void winnow_typed_fetch_requirement(
 } // namespace
 
 std::vector<std::tuple<tripoint_bub_ms, itype_id, int>>
-fetch_required_activity_actor::requirements_map( Character &you,
-        const int distance )
+        fetch_required_activity_actor::requirements_map( Character &you,
+                const int distance )
 {
     const auto query = query_for( you );
     std::vector<fetch_entry> requirement_map;
@@ -201,7 +201,8 @@ fetch_required_activity_actor::requirements_map( Character &you,
     std::vector<std::vector<item_comp>> req_comps = things_to_fetch.get_components();
     std::vector<std::vector<tool_comp>> tool_comps = things_to_fetch.get_tools();
     std::vector<std::vector<quality_requirement>> quality_comps = things_to_fetch.get_qualities();
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return requirement_map;
     }
     zone_manager &mgr = *you.world()->zones();
@@ -308,7 +309,7 @@ bool fetch_required_activity_actor::fetch_activity(
         return false;
     }
     const std::vector<std::tuple<tripoint_bub_ms, itype_id, int>> mental_item_map =
-        requirements_map( you, distance );
+                requirements_map( you, distance );
     int pickup_count = 1;
     map_stack items_there = here.i_at( src_loc );
     const units::volume volume_allowed = ccb::domains::character::free_space( you );

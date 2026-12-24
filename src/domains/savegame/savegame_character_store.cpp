@@ -396,7 +396,9 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
     json.member( "skills" );
     json.start_object();
     for( const auto *pair : sorted_map_entry_ptrs( *prog._skills,
-    []( const auto * a, const auto * b ) { return a->first.str() < b->first.str(); } ) ) {
+    []( const auto * a, const auto * b ) {
+    return a->first.str() < b->first.str();
+    } ) ) {
         json.member( pair->first.str(), pair->second );
     }
     json.end_object();
@@ -411,7 +413,9 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
         json.member( "overmap_time" );
         json.start_array();
         for( const auto *pr : sorted_map_entry_ptrs( prog.overmap_time,
-        []( const auto * a, const auto * b ) { return a->first < b->first; } ) ) {
+        []( const auto * a, const auto * b ) {
+        return a->first < b->first;
+    } ) ) {
             json.write( pr->first );
             json.write( pr->second );
         }
@@ -423,7 +427,9 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
     json.member( "known_traps" );
     json.start_array();
     for( const auto *elem : sorted_map_entry_ptrs( prog.known_traps,
-    []( const auto * a, const auto * b ) { return a->first < b->first; } ) ) {
+    []( const auto * a, const auto * b ) {
+    return a->first < b->first;
+} ) ) {
         json.start_object();
         json.member( "x", elem->first.x() );
         json.member( "y", elem->first.y() );
@@ -509,7 +515,9 @@ void store_character_inventory_and_tasks( const Character &ch, JsonOut &json )
     json.member( "faction_warnings" );
     json.start_array();
     for( const auto *elem : sorted_map_entry_ptrs( ident.warning_record,
-    []( const auto * a, const auto * b ) { return a->first.str() < b->first.str(); } ) ) {
+    []( const auto * a, const auto * b ) {
+    return a->first.str() < b->first.str();
+    } ) ) {
         json.start_object();
         json.member( "fac_warning_id", elem->first );
         json.member( "fac_warning_num", elem->second.first );

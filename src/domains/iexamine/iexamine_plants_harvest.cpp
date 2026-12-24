@@ -148,7 +148,8 @@ bool iexamine_helper::can_drink_nectar( const Character &you )
 {
     return ( you.has_active_mutation( trait_PROBOSCIS )  ||
              you.has_active_mutation( trait_BEAK_HUM ) ) &&
-           ( you.get_hunger() > 0 ) && ( !ccb::domains::character::wearing_something_on( you,  bodypart_id( "mouth" ) ) );
+           ( you.get_hunger() > 0 ) &&
+           ( !ccb::domains::character::wearing_something_on( you,  bodypart_id( "mouth" ) ) );
 }
 
 /**
@@ -207,7 +208,8 @@ void iexamine_helper::handle_harvest( Character &you, item_location source, bool
         const trinary result = ccb::domains::character::consume( you,  portion );
         source = item_location();
         if( context && result != trinary::ALL ) {
-            item &rest = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ), std::move( portion ) );
+            item &rest = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ),
+                         std::move( portion ) );
             if( !rest.is_null() ) {
                 source = item_location( map_cursor( here, origin ), &rest );
             }
@@ -333,7 +335,7 @@ void query_gathering( Character &who, const tripoint_bub_ms &position, bool auto
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const farming_command choice = capture_farming_command( who, here,
-        here.get_abs( position ), farming_action::gather );
+                                   here.get_abs( position ), farming_action::gather );
     if( !automatic && !query_pick( who, position ) ) {
         return;
     }
@@ -417,7 +419,7 @@ void iexamine::fertilize_terrain( Character &you, const tripoint_bub_ms &examp )
         }
     }
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
-        farming_action::fertilize );
+                             farming_action::fertilize );
     choice.material = choose_fertilizer( you, here.ter( examp )->name(), true );
     if( lifetime && context && !choice.material.is_empty() ) {
         submit_farming_choice( you, choice );
@@ -446,5 +448,5 @@ void iexamine::fungus( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     submit_farming_choice( you, capture_farming_command( you, here, here.get_abs( examp ),
-            farming_action::fungus ) );
+                           farming_action::fungus ) );
 }

@@ -125,7 +125,8 @@ double mid_step_slow_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -308,7 +309,7 @@ void game::publish_gameplay_render_snapshot( const bool map_cache_ready,
     const auto t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
                     : std::chrono::steady_clock::time_point{};
     auto stage = t0;
-    auto mark = [&]( double &slot ) {
+    auto mark = [&]( double & slot ) {
         if( slow_ms > 0.0 ) {
             const auto now = std::chrono::steady_clock::now();
             slot += std::chrono::duration<double, std::milli>( now - stage ).count();

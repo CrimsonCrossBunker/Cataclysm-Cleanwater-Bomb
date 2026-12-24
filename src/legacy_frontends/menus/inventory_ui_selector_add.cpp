@@ -127,7 +127,7 @@ inventory_entry *inventory_selector::add_shown_entry( inventory_column &target_c
                            true, chosen_count,
                            entry_generation_number++, topmost_parent, chevron );
 
-    entry.collapsed = ccb::domains::items::is_collapsed( *(locations.front()) );
+    entry.collapsed = ccb::domains::items::is_collapsed( *( locations.front() ) );
     inventory_entry *const ret = target_column.add_entry( entry );
 
     shared_ptr_fast<ui_adaptor> current_ui = ui.lock();
@@ -148,7 +148,7 @@ bool inventory_selector::add_entry_rec( inventory_column &entry_column,
     const bool shown = preset.is_shown( loc );
     inventory_column temp_children( preset );
     bool vis_contents;
-    if( add_efiles && ccb::domains::items::is_estorage( *(loc) ) ) {
+    if( add_efiles && ccb::domains::items::is_estorage( *( loc ) ) ) {
         vis_contents = add_contained_efiles( loc );
     } else {
         vis_contents =
@@ -175,7 +175,7 @@ bool inventory_selector::drag_drop_item( item *sourceItem, item *destItem )
     if( sourceItem == destItem ) {
         return false;
     }
-    auto pockets = ccb::domains::items::get_container_pockets( *(destItem) );
+    auto pockets = ccb::domains::items::get_container_pockets( *( destItem ) );
     if( pockets.empty() ) {
         popup( _( "Destination has no pockets." ) );
         return false;
@@ -183,7 +183,7 @@ bool inventory_selector::drag_drop_item( item *sourceItem, item *destItem )
     int base_move_cost = 0;
     auto parentContainers = u.parents( *sourceItem );
     for( item *parent : parentContainers ) {
-        base_move_cost += ccb::domains::items::obtain_cost( *(parent),  *sourceItem );
+        base_move_cost += ccb::domains::items::obtain_cost( *( parent ),  *sourceItem );
     }
     std::vector<item_pocket *> containable_pockets;
     uilist action_menu;
@@ -270,7 +270,7 @@ void inventory_selector::add_contained_gunmods( Character &you, item &gun )
         gunmods.erase(
             std::remove_if(
         gunmods.begin(), gunmods.end(), []( const item * i ) {
-            return ccb::domains::items::is_irremovable( *(i) );
+            return ccb::domains::items::is_irremovable( *( i ) );
         } ),
         gunmods.end() );
     };
@@ -289,7 +289,7 @@ void inventory_selector::add_contained_gunmods( Character &you, item &gun )
 bool inventory_selector::add_contained_ebooks( item_location &container )
 {
     bool ret = false;
-    if( !ccb::domains::items::is_estorage( *(container) ) ) {
+    if( !ccb::domains::items::is_estorage( *( container ) ) ) {
         return ret;
     }
 
@@ -304,11 +304,11 @@ bool inventory_selector::add_contained_ebooks( item_location &container )
 bool inventory_selector::add_contained_efiles( item_location &container )
 {
     bool ret = false;
-    if( !ccb::domains::items::is_estorage( *(container) ) ) {
+    if( !ccb::domains::items::is_estorage( *( container ) ) ) {
         return ret;
     }
 
-    for( item *it : ccb::domains::items::efiles( *(container) ) ) {
+    for( item *it : ccb::domains::items::efiles( *( container ) ) ) {
         item_location child( container, it );
         add_entry( own_inv_column, std::vector<item_location>( 1, child ) );
         ret = true;

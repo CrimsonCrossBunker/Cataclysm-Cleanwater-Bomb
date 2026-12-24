@@ -84,6 +84,7 @@ class target_ui
         bool defer_target_effects = false;
         bool abort_if_no_targets = false;
         int range = 0;
+        std::optional<tripoint_abs_ms> origin;
         int sling_moves = 0;
         const itype *ammo = nullptr;
         turret_data *turret = nullptr;
@@ -207,6 +208,7 @@ class target_ui
             std::vector<tripoint_bub_ms> &new_traj );
         void update_cursor_facing_and_cache();
         void update_spell_aoe_for_cursor();
+        void set_initial_source( map &here );
         bool prepare_run_initial_aim(
             std::string &action, bool &attack_was_confirmed );
         bool handle_fire_or_aim_action(

@@ -75,7 +75,7 @@ item::reload_option npc::autonomous_reload_option( const item_location &base, bo
             continue;
         }
         if( combat && opt.ammo->is_ammo() && opt.target->ammo_remaining() == 0 ) {
-            opt.qty( std::min( opt.qty(), std::max( 1, ccb::domains::items::ammo_required( *(base) ) ) ) );
+            opt.qty( std::min( opt.qty(), std::max( 1, ccb::domains::items::ammo_required( *( base ) ) ) ) );
         }
         const bool ready = opt.ammo->is_magazine() && opt.ammo->ammo_remaining() > 0;
         const bool best_ready = best && best.ammo->is_magazine() && best.ammo->ammo_remaining() > 0;
@@ -91,7 +91,7 @@ bool npc::autonomous_gun_readiness( const item_location &gun, item &prepared,
 {
     move_cost = 0;
     if( !gun || !gun->is_gun() || !rules.has_flag( ally_rule::use_guns ) ||
-        ( rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *(gun) ) ) ) {
+        ( rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *( gun ) ) ) ) {
         return false;
     }
     prepared = *gun;
@@ -99,7 +99,8 @@ bool npc::autonomous_gun_readiness( const item_location &gun, item &prepared,
         return true;
     }
     const item::reload_option opt = autonomous_reload_option( gun, combat );
-    if( !opt || ( opt.target != gun && &*opt.target != ccb::domains::items::magazine_current( *(gun) ) ) ||
+    if( !opt || ( opt.target != gun &&
+                  &*opt.target != ccb::domains::items::magazine_current( *( gun ) ) ) ||
         opt.ammo->ammo_current().is_null() ) {
         return false;
     }
@@ -135,7 +136,8 @@ bool npc::autonomous_carried_weapon_step()
         return false;
     }
     const item_location held = get_wielded_item();
-    if( held && ( held->is_favorite || !ccb::domains::character::can_unwield( *this,  *held ).success() ||
+    if( held && ( held->is_favorite ||
+                  !ccb::domains::character::can_unwield( *this,  *held ).success() ||
                   craft_reservation::contains_reserved( world(), *held ) ||
                   craft_reservation::contains_live_craft( *held ) ) ) {
         return false;
@@ -144,7 +146,7 @@ bool npc::autonomous_carried_weapon_step()
     const auto range = [this]( const item & weapon ) {
         return weapon.is_gun() && ccb::domains::items::ammo_sufficient( weapon,  this ) ?
                std::max( 1, confident_shoot_range( weapon,
-                   ccb::domains::character::most_accurate_aiming_method_limit( *this,  weapon ) ) ) :
+                         ccb::domains::character::most_accurate_aiming_method_limit( *this,  weapon ) ) ) :
                std::max( 1, ccb::domains::items::reach_range( weapon,  *this ).first );
     };
     mind_.cached_info.erase( "weapon_value" );
@@ -158,18 +160,20 @@ bool npc::autonomous_carried_weapon_step()
         const item_location &loc = entry.second;
         if( loc == held || ( calendar::now( world() ) < autonomy.failed_weapon_until &&
                              loc == autonomy.failed_weapon ) ||
-            !loc->is_gun() || !ccb::domains::items::ammo_sufficient( *(loc),  this ) ||
+            !loc->is_gun() || !ccb::domains::items::ammo_sufficient( *( loc ),  this ) ||
             !accessible_source( *this, loc ) || !can_wield( *loc ).success() ||
             !rules.has_flag( ally_rule::use_guns ) ||
-            ( rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *(loc) ) ) ) {
+            ( rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *( loc ) ) ) ) {
             continue;
         }
-        const int cost = loc.obtain_cost( *this ) + ( held ? ccb::domains::character::item_handling_cost( *this,  *held ) : 0 );
+        const int cost = loc.obtain_cost( *this ) + ( held ? ccb::domains::character::item_handling_cost(
+                             *this,  *held ) : 0 );
         if( !autonomous_action_window( cost ) ) {
             continue;
         }
-        const double score = npc_autonomy::combat_weapon_value( ccb::domains::character::evaluate_weapon( *this,  *loc ),
-            distance, range( *loc ), cost );
+        const double score = npc_autonomy::combat_weapon_value( ccb::domains::character::evaluate_weapon(
+                                 *this,  *loc ),
+                             distance, range( *loc ), cost );
         if( score > best_score ) {
             best = loc;
             best_score = score;
@@ -206,13 +210,13 @@ bool npc::autonomous_reload_step()
     std::vector<item_location> guns;
     const item_location held = get_wielded_item();
     if( held && held->is_gun() && accessible_source( *this, held ) &&
-        ( !rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( *(held) ) ) ) {
+        ( !rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( *( held ) ) ) ) {
         guns.push_back( held );
     }
     for( const auto &entry : locations ) {
         const item_location &loc = entry.second;
         if( loc != held && loc->is_gun() && accessible_source( *this, loc ) &&
-            ( !rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( *(loc) ) ) ) {
+            ( !rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( *( loc ) ) ) ) {
             guns.push_back( loc );
         }
     }
@@ -221,18 +225,18 @@ bool npc::autonomous_reload_step()
         const item_location &loc = entry.second;
         if( loc->is_magazine() && accessible_source( *this, loc ) &&
         std::any_of( guns.begin(), guns.end(), [&loc]( const item_location & gun ) {
-        return ccb::domains::items::can_reload_with( *(gun),  *loc, false );
+        return ccb::domains::items::can_reload_with( *( gun ),  *loc, false );
         } ) ) {
             targets.push_back( loc );
         }
     }
     for( const item_location &base : targets ) {
-        int required_rounds = std::max( 1, ccb::domains::items::ammo_required( *(base) ) );
+        int required_rounds = std::max( 1, ccb::domains::items::ammo_required( *( base ) ) );
         if( combat && base->is_magazine() ) {
             required_rounds = 0;
             for( const item_location &gun : guns ) {
-                if( ccb::domains::items::can_reload_with( *(gun),  *base, false ) ) {
-                    const int required = std::max( 1, ccb::domains::items::ammo_required( *(gun) ) );
+                if( ccb::domains::items::can_reload_with( *( gun ),  *base, false ) ) {
+                    const int required = std::max( 1, ccb::domains::items::ammo_required( *( gun ) ) );
                     required_rounds = required_rounds == 0 ? required : std::min( required_rounds, required );
                 }
             }
@@ -240,9 +244,9 @@ bool npc::autonomous_reload_step()
                 continue;
             }
         }
-        if( combat && ( ( base->is_gun() && ccb::domains::items::ammo_sufficient( *(base),  this ) ) ||
+        if( combat && ( ( base->is_gun() && ccb::domains::items::ammo_sufficient( *( base ),  this ) ) ||
                         ( base->is_magazine() && base->ammo_remaining() >= required_rounds ) ||
-                        ( held && held->is_gun() && ccb::domains::items::ammo_sufficient( *(held),  this ) ) ) ) {
+                        ( held && held->is_gun() && ccb::domains::items::ammo_sufficient( *( held ),  this ) ) ) ) {
             continue;
         }
         item::reload_option opt = autonomous_reload_option( base, combat );
@@ -257,7 +261,8 @@ bool npc::autonomous_reload_step()
             }
         }
         const int cost = std::max( 1, opt.moves() );
-        int followup_cost = 100 + ( held ? ccb::domains::character::item_handling_cost( *this,  *held ) : 0 );
+        int followup_cost = 100 + ( held ? ccb::domains::character::item_handling_cost( *this,
+                                    *held ) : 0 );
         if( base->is_gun() && base != held ) {
             followup_cost += base.obtain_cost( *this );
         }
@@ -265,7 +270,7 @@ bool npc::autonomous_reload_step()
             // A filled spare is not useful until it is inserted into a compatible gun.
             int insertion = -1;
             for( const item_location &gun : guns ) {
-                if( ccb::domains::items::can_reload_with( *(gun),  *base, false ) ) {
+                if( ccb::domains::items::can_reload_with( *( gun ),  *base, false ) ) {
                     const int moves = ccb::domains::character::item_reload_cost( *this,  *gun, *base, 1 ) +
                                       ( gun == held ? 0 : gun.obtain_cost( *this ) );
                     insertion = insertion < 0 ? moves : std::min( insertion, moves );
@@ -280,7 +285,8 @@ bool npc::autonomous_reload_step()
             continue;
         }
         autonomous_announce( "reload", _( "我先准备弹药，再掩护你。" ) );
-        if( ccb::domains::items::reload( *(opt.target),  *this, opt.ammo, opt.qty(), opt.pocket_index ) ) {
+        if( ccb::domains::items::reload( *( opt.target ),  *this, opt.ammo, opt.qty(),
+                                         opt.pocket_index ) ) {
             mod_moves( -cost );
             body_state_.recoil = MAX_RECOIL;
             invalidate_range_cache();
@@ -309,7 +315,7 @@ bool npc::autonomous_organize_step()
             return VisitResponse::ABORT;
         }
         if( ( !node->is_ammo() && !node->get_use( "heal" ) ) || node->is_favorite || node->active ||
-            ccb::domains::items::is_dangerous( *(node) ) ||
+            ccb::domains::items::is_dangerous( *( node ) ) ||
             craft_reservation::contains_reserved( world(), *node ) ||
             craft_reservation::contains_live_craft( *node ) || !node->is_owned_by( *this, true ) ) {
             return VisitResponse::NEXT;
@@ -330,7 +336,8 @@ bool npc::autonomous_organize_step()
             return VisitResponse::NEXT;
         }
         const int old_cost = source.obtain_cost( *this );
-        const int new_cost = ccb::domains::character::item_handling_cost( *this,  *node, true, target.second->moves() );
+        const int new_cost = ccb::domains::character::item_handling_cost( *this,  *node, true,
+                             target.second->moves() );
         if( old_cost < new_cost + 50 ) {
             return VisitResponse::NEXT;
         }
@@ -386,7 +393,7 @@ bool try_plan_supply_share( npc &who, const item &part, const item_location &sou
         who.autonomy.plan.recipient = other->getID();
         who.autonomy.plan.quantity = need;
         who.autonomy.plan.work_required = std::max( 1, source.obtain_cost( who, need ) +
-                                                    ccb::domains::character::item_handling_cost( *other, transfer ) );
+                                          ccb::domains::character::item_handling_cost( *other, transfer ) );
         who.autonomy.plan.expires = calendar::now( who.world() ) + 1_minutes;
         return true;
     }
@@ -426,7 +433,7 @@ bool try_plan_supply_deposit( npc &who, map &here, ccb::sim::WorldRuntime *wr, c
         who.autonomy.plan.destination = here.get_abs( p );
         who.autonomy.plan.quantity = deposit_quantity;
         who.autonomy.plan.work_required = std::max( 1, source.obtain_cost( who, deposit_quantity ) +
-                                                    ccb::domains::character::item_handling_cost( who, part ) );
+                                          ccb::domains::character::item_handling_cost( who, part ) );
         who.autonomy.plan.expires = calendar::now( who.world() ) + 1_minutes;
         return true;
     }
@@ -466,7 +473,8 @@ bool npc::autonomous_supply_step()
             return VisitResponse::ABORT;
         }
         if( is_worn( *node ) || ( get_wielded_item() && &*get_wielded_item() == node ) ||
-            !node->made_of_from_type( phase_id::SOLID ) || !ccb::domains::items::empty_container( *(node) ) ) {
+            !node->made_of_from_type( phase_id::SOLID ) ||
+            !ccb::domains::items::empty_container( *( node ) ) ) {
             return VisitResponse::NEXT;
         }
         const int spare = spare_quantity( *this, *node, true );
@@ -489,7 +497,7 @@ bool npc::autonomous_supply_step()
             return VisitResponse::ABORT;
         }
         if( try_plan_supply_deposit( *this, here, wr, *node, part, source,
-        [this]( const tripoint_bub_ms &p ) {
+        [this]( const tripoint_bub_ms & p ) {
         return sees_dangerous_field( p );
         } ) ) {
             return VisitResponse::ABORT;

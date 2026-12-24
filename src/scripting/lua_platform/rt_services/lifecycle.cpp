@@ -132,7 +132,7 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
     }
     std::uint64_t state = fnv1a( content_fingerprint );
     const auto hash_variations = [&state](
-                                     const std::vector<mod_tileset_sprite_variation> &variations ) {
+    const std::vector<mod_tileset_sprite_variation> &variations ) {
         hash_part( state, std::to_string( variations.size() ) );
         for( const mod_tileset_sprite_variation &variation : variations ) {
             hash_part( state, std::to_string( variation.weight ) );
@@ -144,7 +144,7 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
     };
     std::function<void( const mod_tileset_tile_definition & )> hash_tile;
     hash_tile = [&state, &hash_variations, &hash_tile](
-                    const mod_tileset_tile_definition & tile ) {
+    const mod_tileset_tile_definition & tile ) {
         hash_part( state, std::to_string( tile.ids.size() ) );
         for( const std::string &id : tile.ids ) {
             hash_part( state, id );

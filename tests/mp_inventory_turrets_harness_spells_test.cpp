@@ -11,8 +11,9 @@ TEST_CASE( "owned_turret_configuration_is_explicit_and_does_not_take_another_dri
     npc &who = fixture.remote();
     vehicle &car = fixture.rig( who );
     const int index = fixture.install( car );
-    const int control = ccb::domains::vehicles::topology::install_part( car,  get_map(), point_rel_ms::zero,
-                                          vpart_id( "controls_turret" ) );
+    const int control = ccb::domains::vehicles::topology::install_part( car,  get_map(),
+                        point_rel_ms::zero,
+                        vpart_id( "controls_turret" ) );
     REQUIRE( control >= 0 );
     avatar &driver = get_avatar();
     driver.setpos( get_map(), who.pos_bub() );
@@ -35,7 +36,8 @@ TEST_CASE( "owned_turret_configuration_is_explicit_and_does_not_take_another_dri
     choice = fixture.choice( who, car, index, "mode" );
     choice.turret->turrets.front().mode = gun_mode_id( "BURST" );
     fixture.run( who, control_request( fixture, who, choice ) );
-    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "BURST" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) ==
+           gun_mode_id( "BURST" ) );
     CHECK( driver.body_state().controlling_vehicle );
     CHECK_FALSE( who.body_state().controlling_vehicle );
     CHECK( driver.get_moves() == driver_moves );
@@ -70,7 +72,8 @@ TEST_CASE( "owned_console_turrets_bill_the_operator_and_selected_vehicle_once",
     const int consumed = 15 - car.part( first ).get_base().ammo_remaining() +
                          ( second < 0 ? 0 : 15 - car.part( second ).get_base().ammo_remaining() );
     REQUIRE( consumed > 0 );
-    CHECK( battery - ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == consumed * 5 );
+    CHECK( battery - ccb::domains::vehicles::power_grid::battery_left( car,
+            get_map() ) == consumed * 5 );
     CHECK( car.part( first ).target.first == car.part( first ).target.second );
     CHECK( get_avatar().get_moves() == 321 );
     CHECK( get_avatar().mind().last_target_pos == host_target );
@@ -99,13 +102,16 @@ TEST_CASE( "owned_direct_turret_fire_uses_the_shooters_selected_mode_and_native_
     const auto rng = rng_get_engine();
     REQUIRE( valid_vehicle_turret_control( who, get_map(), car, *choice.turret ) );
     CHECK( rng_get_engine() == rng );
-    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "DEFAULT" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) ==
+           gun_mode_id( "DEFAULT" ) );
     fixture.run( who, control_request( fixture, who, choice ) );
     REQUIRE( who.get_moves() < 100 );
-    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "BURST" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) ==
+           gun_mode_id( "BURST" ) );
     const int consumed = 15 - car.part( index ).get_base().ammo_remaining();
     REQUIRE( consumed > 0 );
-    CHECK( battery - ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == consumed * 5 );
+    CHECK( battery - ccb::domains::vehicles::power_grid::battery_left( car,
+            get_map() ) == consumed * 5 );
     CHECK( get_avatar().get_moves() == host_moves );
     CHECK( get_avatar().body_state().recoil == host_recoil );
     CHECK_FALSE( who.has_effect( efftype_id( "on_roof" ) ) );
@@ -131,7 +137,8 @@ TEST_CASE( "owned_automatic_turret_override_schedules_native_fire_without_firing
     CHECK( car.part( index ).target.second == *choice.turret->target );
     CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == battery );
     CHECK( car.part( index ).get_base().ammo_remaining() == 15 );
-    REQUIRE( ccb::domains::vehicles::interaction::automatic_fire_turret( car,  car.part( index ) ) > 0 );
+    REQUIRE( ccb::domains::vehicles::interaction::automatic_fire_turret( car,
+             car.part( index ) ) > 0 );
     CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) < battery );
     CHECK( car.part( index ).target.first == car.part( index ).target.second );
 }
@@ -168,7 +175,8 @@ TEST_CASE( "owned_turret_rejects_stale_hardware_targets_roles_and_resources_befo
     } else if( fault == "duplicate" ) {
         choice.turret->turrets.push_back( selected );
     } else if( fault == "power" ) {
-        ccb::domains::vehicles::power_grid::discharge_battery( car,  get_map(), ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) );
+        ccb::domains::vehicles::power_grid::discharge_battery( car,  get_map(),
+                ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) );
     } else if( fault == "trait" ) {
         who.set_mutation( trait_id( "BRAWLER" ) );
     } else if( fault == "automatic" ) {
@@ -206,7 +214,8 @@ TEST_CASE( "owned_turret_configuration_validates_the_whole_selection_before_appl
     }
     const auto rng = rng_get_engine();
     CHECK_FALSE( execute_vehicle_control( who, get_map(), choice ) );
-    CHECK( ccb::domains::items::gun_get_mode_id( car.part( first ).get_base() ) == gun_mode_id( "DEFAULT" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( first ).get_base() ) ==
+           gun_mode_id( "DEFAULT" ) );
     CHECK( rng_get_engine() == rng );
 }
 
@@ -233,7 +242,8 @@ TEST_CASE( "client_turret_choices_do_not_fire_or_change_live_modes_ammo_and_targ
     who.mind().activity.do_turn( who );
     CHECK( ccb::domains::vehicles::power_grid::battery_left( car,  get_map() ) == battery );
     CHECK( car.part( index ).get_base().ammo_remaining() == 15 );
-    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "DEFAULT" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) ==
+           gun_mode_id( "DEFAULT" ) );
     CHECK( car.part( index ).target == previous_target );
     CHECK( rng_get_engine() == rng );
     CHECK( g->multiplayer_session().client_inventory_activity.pending_request != 0 );
@@ -556,7 +566,8 @@ TEST_CASE( "owned_spell_waits_for_its_caster_and_finishes_once_after_save_restor
     REQUIRE( cata_mp::is_client_mode() );
     REQUIRE( host.progression().magic->knows_spell( id ) );
     CHECK_FALSE( host.progression().magic->knows_spell( spell_id( "test_spell_pew" ) ) );
-    CHECK( host.progression().magic->get_spell( id ).xp() == who.progression().magic->get_spell( id ).xp() );
+    CHECK( host.progression().magic->get_spell( id ).xp() == who.progression().magic->get_spell(
+               id ).xp() );
     CHECK( rng_get_engine() == rng_before_apply );
     cata_mp::set_client_mode( false );
 }
@@ -821,7 +832,7 @@ TEST_CASE( "owned_metal_cutting_reloads_bills_only_operator_and_cancels_competin
     CHECK_FALSE( who.mind().activity );
     const auto result = furn_str_id( torch ? "test_f_oxytorch1" : "test_f_boltcut1" ).id();
     CHECK( here.furn( target ) == result );
-    CHECK( tool->ammo_remaining() == fuel - ccb::domains::items::ammo_required( *(tool) ) );
+    CHECK( tool->ammo_remaining() == fuel - ccb::domains::items::ammo_required( *( tool ) ) );
     CHECK( host_tool->ammo_remaining() == host_fuel );
     CHECK( host.get_moves() == host_moves );
     const auto after_rng = rng_get_engine();
@@ -890,7 +901,7 @@ TEST_CASE( "owned_torch_uses_an_in_place_ground_source_and_requires_operator_gla
     torch.ammo_set( itype_id( "oxyacetylene" ) );
     item &placed = here.add_item_or_charges( who.pos_bub( here ), std::move( torch ) );
     const item_location source( map_cursor( get_map(), who.pos_abs() ), &placed );
-    REQUIRE( ccb::domains::items::ammo_sufficient( *(source),  &who ) );
+    REQUIRE( ccb::domains::items::ammo_sufficient( *( source ),  &who ) );
     const tripoint_bub_ms target( 61, 60, 0 );
     here.furn_set( target, furn_str_id( "test_f_oxytorch2" ) );
     // The host's welding protection must never authorize the other player.
@@ -910,6 +921,6 @@ TEST_CASE( "owned_torch_uses_an_in_place_ground_source_and_requires_operator_gla
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
     CHECK( here.furn( target ) == furn_str_id( "test_f_oxytorch1" ).id() );
-    CHECK( source->ammo_remaining() == fuel - ccb::domains::items::ammo_required( *(source) ) );
+    CHECK( source->ammo_remaining() == fuel - ccb::domains::items::ammo_required( *( source ) ) );
     CHECK( host_tool->ammo_remaining() == host_fuel );
 }

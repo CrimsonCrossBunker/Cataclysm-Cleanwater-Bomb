@@ -560,6 +560,12 @@ content.upsert_ammunition_type(content.AmmunitionType {
 })
 
 content.upsert_ammunition_type(content.AmmunitionType {
+    id = "wood_gas",
+    name = ccb.content.text("wood gas"),
+    default_item = "wood_gas",
+})
+
+content.upsert_ammunition_type(content.AmmunitionType {
     id = "conc_alcohol",
     name = ccb.content.text("concentrated alcohol"),
     default_item = "denat_alcohol",

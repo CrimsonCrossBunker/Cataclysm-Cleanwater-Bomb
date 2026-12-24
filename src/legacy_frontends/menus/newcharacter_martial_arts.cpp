@@ -260,7 +260,7 @@ void ma_details_ui_impl::draw_ma_details_text()
 
     if( !buffs_text.empty() &&
         ImGui::CollapsingHeader( string_format( _( "Buffs (%d in %d categories)" ),
-                buffs_total, buffs_text.size() ).c_str(),
+                                 buffs_total, buffs_text.size() ).c_str(),
                                  buffs_group_collapsed ? ImGuiTreeNodeFlags_None : ImGuiTreeNodeFlags_DefaultOpen ) ) {
         for( const auto &entry : buffs_text ) {
             cataimgui::TextColoredParagraph( c_header, entry.first );
@@ -291,7 +291,7 @@ void ma_details_ui_impl::draw_ma_details_text()
 
     if( !weapons_text.empty() &&
         ImGui::CollapsingHeader( string_format( _( "Weapons (%d in %d categories)" ),
-                weapons_total, weapons_text.size() ).c_str(),
+                                 weapons_total, weapons_text.size() ).c_str(),
                                  weapons_group_collapsed ? ImGuiTreeNodeFlags_None : ImGuiTreeNodeFlags_DefaultOpen ) ) {
         for( const auto &entry : weapons_text ) {
             cataimgui::TextColoredParagraph( c_header, entry.first );
@@ -399,12 +399,12 @@ std::optional<martial_style_choice> query_martial_style_choice( const Character 
     kmenu.desc_enabled = true;
     kmenu.addentry_desc( KEEP_HANDS_FREE, true, 'h',
                          arts.keep_hands_free ? _( "Keep hands free (on)" ) : _( "Keep hands free (off)" ),
-                         wrap60( _( "When this is enabled, player won't wield things unless explicitly told to." ) ) );
+                         _( "When this is enabled, player won't wield things unless explicitly told to." ) );
 
     kmenu.addentry_desc( AUTO_STYLE, true, 'a',
                          arts.auto_style ? _( "Switch style with weapon (on)" ) :
                          _( "Switch style with weapon (off)" ),
-                         wrap60( _( "Automatically select a learned style for your weapon.  While enabled, selecting a style remembers it as the preference for this weapon type (or for empty hands)." ) ) );
+                         _( "Automatically select a learned style for your weapon.  While enabled, selecting a style remembers it as the preference for this weapon type (or for empty hands)." ) );
 
     kmenu.selected = STYLE_OFFSET;
 
@@ -424,7 +424,7 @@ std::optional<martial_style_choice> query_martial_style_choice( const Character 
             entry_text = colorize( entry_text, c_pink );
         }
         kmenu.addentry_desc( i + STYLE_OFFSET, true, -1, entry_text,
-                             wrap60( style.description.translated() ) );
+                             style.description.translated() );
     }
 
     kmenu.query();

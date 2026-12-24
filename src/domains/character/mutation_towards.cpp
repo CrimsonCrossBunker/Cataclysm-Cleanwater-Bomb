@@ -79,7 +79,8 @@ bool Character::mutate_towards( std::vector<trait_id> muts, const mutation_categ
     return false;
 }
 
-namespace {
+namespace
+{
 
 enum class mutate_step_result {
     proceed,
@@ -255,7 +256,8 @@ mutate_step_result check_mutation_bionic_and_threshold_gates(
             add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: vitamin %s level %d, vitamin cost %.1f",
                            mut_vit.c_str(), ch.vitamin_get( mut_vit ), vitamin_cost );
             ch.vitamin_mod( mut_vit, -vitamin_cost );
-            add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: vitamin level %d", ch.vitamin_get( mut_vit ) );
+            add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: vitamin level %d",
+                           ch.vitamin_get( mut_vit ) );
         } else {
             add_msg_debug( debugmode::DF_MUTATION, "mutate_towards: vitamin %s level %d below vitamin cost %d",
                            mut_vit.c_str(), ch.vitamin_get( mut_vit ), vitamin_cost );

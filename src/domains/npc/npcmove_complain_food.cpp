@@ -56,14 +56,15 @@ bool npc::consume_food_from_camp( consume_filter filter )
     if( filter == consume_filter::drink_only ) {
         return false;
     }
-    int current_kcals = get_stored_kcal() + metabolism_.stomach.get_calories() + metabolism_.guts.get_calories();
+    int current_kcals = get_stored_kcal() + metabolism_.stomach.get_calories() +
+                        metabolism_.guts.get_calories();
     int kcal_threshold = get_healthy_kcal() * 19 / 20;
     if( ( get_hunger() > 0 || ccb::domains::character::has_calorie_deficit( *this ) ) &&
         current_kcals < kcal_threshold && bcp->allowed_access_by( *this ) ) {
         // Try to eat a bit more than the bare minimum so that we're not eating every 5 minutes
         // but also don't try to eat a week's worth of food in one sitting
         int desired_kcals = std::min( static_cast<int>( base_metabolic_rate ), std::max( 0,
-            kcal_threshold + 100 - current_kcals ) );
+                                      kcal_threshold + 100 - current_kcals ) );
         int kcals_to_eat = std::min( desired_kcals,
                                      bcp->fac() != nullptr ? bcp->fac()->food_supply().kcal() : 0 );
 
@@ -101,7 +102,8 @@ bool npc::consume_food( consume_filter filter )
     }
     int want_quench = ( filter == consume_filter::food_only ) ? 0 : std::max( 0, get_thirst() );
 
-    std::vector<item_location> inv_food = ccb::domains::character::cache_get_items_with( *this,  "is_food", &item::is_food );
+    std::vector<item_location> inv_food = ccb::domains::character::cache_get_items_with( *this,
+                                          "is_food", &item::is_food );
     // Eating consumes the item it names, so per-item predicate is the right one
     inv_food.erase( std::remove_if( inv_food.begin(), inv_food.end(),
     [this]( const item_location & loc ) {
@@ -129,9 +131,10 @@ bool npc::consume_food( consume_filter filter )
                 }
             }
             float cur_weight = ccb::internal::npc_split::rate_food( *this, *food_item, want_hunger,
-                want_quench );
+                               want_quench );
             // Note: will_eat is expensive, avoid calling it if possible
-            if( cur_weight > best_weight && ccb::domains::character::will_eat( *this,  *food_item ).success() ) {
+            if( cur_weight > best_weight &&
+                ccb::domains::character::will_eat( *this,  *food_item ).success() ) {
                 best_weight = cur_weight;
                 best_food = food_item;
             }
@@ -241,8 +244,8 @@ void npc::warn_about( const std::string &type, const time_duration &d, const std
     } else {
         const std::string range_str = range < 1 ? "<punc>" :
                                       string_format( _( " %s, %s" ),
-                                          direction_name( direction_from( pos_bub(), danger_pos ) ),
-                                          distance_string( range ) );
+                                              direction_name( direction_from( pos_bub(), danger_pos ) ),
+                                              distance_string( range ) );
         const std::string speech = string_format( _( "%s %s%s" ), snip, _( name ), range_str );
         complain_about( warning_name, d, speech, is_enemy(), spriority );
     }
@@ -420,7 +423,8 @@ bool npc::wear_warmest_item()
         return false;
     }
     item_location loc = form_loc_recursive( *this, *best );
-    const int cost = std::max( 1, loc.obtain_cost( *this ) + ccb::domains::character::item_wear_cost( *this,  *best ) );
+    const int cost = std::max( 1, loc.obtain_cost( *this ) + ccb::domains::character::item_wear_cost(
+                                   *this,  *best ) );
     autonomous_announce( "warmth", _( "I'm cold; I'll put on something warmer." ) );
     if( !wear( loc, false, false ) ) {
         return false;
@@ -494,12 +498,14 @@ bool outfit::adjust_worn( npc &guy )
         }
 
         if( !covers_broken( elem, ccb::domains::items::get_side( elem ) ) ) {
-            const bool needs_change = covers_broken( elem, opposite_side( ccb::domains::items::get_side( elem ) ) );
+            const bool needs_change = covers_broken( elem,
+                                      opposite_side( ccb::domains::items::get_side( elem ) ) );
             //create an item_location for takeoff() to handle.
             item_location loc_for_takeoff = item_location( guy, &elem );
             // Try to change side (if it makes sense), or take off.
             std::list<item> temp_list;
-            if( ( needs_change && ccb::domains::character::change_side( guy,  elem ) ) || takeoff( loc_for_takeoff, &temp_list, guy ) ) {
+            if( ( needs_change && ccb::domains::character::change_side( guy,  elem ) ) ||
+                takeoff( loc_for_takeoff, &temp_list, guy ) ) {
                 return true;
             }
         }

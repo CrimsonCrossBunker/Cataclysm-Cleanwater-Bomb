@@ -94,7 +94,8 @@ static const flag_id json_flag_SINGLE_ACTION( "SINGLE_ACTION" );
 static const skill_id skill_gun( "gun" );
 static const std::string gun_mechanical_simple( "gun_mechanical_simple" );
 
-dispersion_sources ccb::domains::character::total_gun_dispersion( const Character &char_self,  const item &gun, double recoil,
+dispersion_sources ccb::domains::character::total_gun_dispersion( const Character &char_self,
+        const item &gun, double recoil,
         int spread )
 {
     dispersion_sources dispersion = ccb::domains::character::get_weapon_dispersion( char_self,  gun );
@@ -103,14 +104,16 @@ dispersion_sources ccb::domains::character::total_gun_dispersion( const Characte
     return dispersion;
 }
 
-int ccb::domains::character::gun_engagement_moves( const Character &char_self,  const item &gun, int target, int start,
-                                     const Target_attributes &attributes )
+int ccb::domains::character::gun_engagement_moves( const Character &char_self,  const item &gun,
+        int target, int start,
+        const Target_attributes &attributes )
 {
     int mv = 0;
     double penalty = start;
     const aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( char_self,  gun );
     while( penalty > target ) {
-        const double adj = ccb::domains::character::aim_per_move( char_self,  gun, penalty, attributes, aim_cache );
+        const double adj = ccb::domains::character::aim_per_move( char_self,  gun, penalty, attributes,
+                           aim_cache );
         if( adj <= MIN_RECOIL_IMPROVEMENT ) {
             break;
         }
@@ -158,10 +161,10 @@ int action_time( const Character &p, const item &gun )
     if( !gun.is_gun() ) {
         return 0;
     }
+    if( ccb::domains::items::is_manual_bolt_action( gun ) ) {
+        return 0;
+    }
     if( gun.has_flag( json_flag_BOLT_ACTION ) ) {
-        if( ccb::domains::items::is_manual_bolt_action( gun ) ) {
-            return 0;
-        }
         float operation_time = 160.f;
         const float operation_skill =
             std::min( p.get_skill_level( skill_gun ) + p.get_skill_level( gun.type->gun->skill_used ),
@@ -429,8 +432,8 @@ bool ccb::domains::character::handle_gun_overheat( Character &char_self,  item &
         if( ccb::domains::items::faults_potential( it ).count( fault_overheat_safety ) &&
             !ccb::sim::random::chance( char_self.world(),  gun_type.durability ) ) {
             char_self.add_msg_if_player( m_bad,
-                               _( "Your %s displays a warning sequence as its active cooling cycle engages." ),
-                               it.tname() );
+                                         _( "Your %s displays a warning sequence as its active cooling cycle engages." ),
+                                         it.tname() );
             ccb::domains::items::set_fault( it,  fault_overheat_safety );
             return false;
         }
@@ -438,26 +441,30 @@ bool ccb::domains::character::handle_gun_overheat( Character &char_self,  item &
         //Overall the durability of the gun greatly conditions what sort of failures are possible.
         //A durability above 8 prevents the most serious failures
         int fault_roll = ccb::sim::random::range( char_self.world(),  5, 15 ) - gun_type.durability;
-        if( ccb::domains::items::faults_potential( it ).count( fault_overheat_explosion ) && fault_roll > 9 ) {
+        if( ccb::domains::items::faults_potential( it ).count( fault_overheat_explosion ) &&
+            fault_roll > 9 ) {
             char_self.add_msg_if_player( m_bad,
-                               _( "Your %s revs and chokes violently as its internal containment fields detune!" ),
-                               it.tname() );
+                                         _( "Your %s revs and chokes violently as its internal containment fields detune!" ),
+                                         it.tname() );
             char_self.add_msg_if_player( m_bad, _( "Your %s detonates!" ),
-                               it.tname() );
+                                         it.tname() );
             ccb::domains::items::set_fault( it,  fault_overheat_melting );
             explosion_handler::explosion( &char_self, &target_map( char_self ), char_self.pos_bub(), 1200,
                                           0.4 );
             return false;
-        } else if( ccb::domains::items::faults_potential( it ).count( fault_overheat_melting ) && fault_roll > 6 ) {
-            char_self.add_msg_if_player( m_bad, _( "Acrid smoke pours from your %s as its internals fuse together." ),
-                               it.tname() );
+        } else if( ccb::domains::items::faults_potential( it ).count( fault_overheat_melting ) &&
+                   fault_roll > 6 ) {
+            char_self.add_msg_if_player( m_bad,
+                                         _( "Acrid smoke pours from your %s as its internals fuse together." ),
+                                         it.tname() );
             ccb::domains::items::set_fault( it,  fault_overheat_melting );
             return false;
-        } else if( ccb::domains::items::faults_potential( it ).count( fault_overheat_venting ) && fault_roll > 2 ) {
+        } else if( ccb::domains::items::faults_potential( it ).count( fault_overheat_venting ) &&
+                   fault_roll > 2 ) {
             map &here = target_map( char_self );
             char_self.add_msg_if_player( m_bad,
-                               _( "The cooling system of your %s chokes and vents a dense cloud of superheated coolant." ),
-                               it.tname() );
+                                         _( "The cooling system of your %s chokes and vents a dense cloud of superheated coolant." ),
+                                         it.tname() );
             for( int i = 0; i < 3; i++ ) {
                 here.add_field( char_self.pos_bub() + point( ccb::sim::random::range( char_self.world(),  -1, 1 ),
                                 ccb::sim::random::range( char_self.world(),  -1, 1 ) ), field_type_id( "fd_nuke_gas" ),
@@ -503,7 +510,8 @@ int get_action_penalty( const map &here, const Character &guy, const item &gun )
 
     // either 12 in marksmanship, or 12 in skill the gun uses, or something in between, would mitigate 80% of penalty
     const float action_skill =
-        std::min( guy.get_skill_level( skill_gun ) + guy.get_skill_level( ccb::domains::items::gun_skill( gun ) ), 12.f );
+        std::min( guy.get_skill_level( skill_gun ) + guy.get_skill_level( ccb::domains::items::gun_skill(
+                      gun ) ), 12.f );
 
     const float factor = 1.f - ( 0.067f * action_skill );
     action_penalty *= factor;
@@ -516,7 +524,7 @@ int get_action_penalty( const map &here, const Character &guy, const item &gun )
 int roll_firearm_burst_rounds( const Character &shooter, const item &gun, int estimate )
 {
     const auto [minimum, maximum] = firearm_burst_round_range( estimate,
-        shooter.get_skill_level( ccb::domains::items::gun_skill( gun ) ) );
+                                    shooter.get_skill_level( ccb::domains::items::gun_skill( gun ) ) );
     return minimum == maximum ? minimum : ccb::sim::random::range( shooter.world(),  minimum, maximum );
 }
 
@@ -535,7 +543,8 @@ void npc::pretend_fire( const gun_mode &mode, int burst_rounds )
     const bool timed_burst = mode.fixed_burst() || selected_burst;
     const int planned = selected_burst ? roll_firearm_burst_rounds( *this, gun, burst_rounds )
                         : mode.start_firing( calendar::now( world() != nullptr ? world() : here.world() ) );
-    const int shots = timed_burst ? std::min( planned, ccb::domains::items::shots_remaining( gun,  here, this ) ) : planned;
+    const int shots = timed_burst ? std::min( planned, ccb::domains::items::shots_remaining( gun,  here,
+                      this ) ) : planned;
     if( mode.full_auto() && !selected_burst ) {
         set_moves( std::min( get_moves(), 0 ) );
     }
@@ -561,7 +570,7 @@ void npc::pretend_fire( const gun_mode &mode, int burst_rounds )
         }
 
         item *weapon = &gun;
-        const item::sound_data data = ccb::domains::items::gun_noise( *(weapon),  shots > 1 );
+        const item::sound_data data = ccb::domains::items::gun_noise( *( weapon ),  shots > 1 );
 
         add_msg_if_player_sees( *this, m_warning, _( "You hear %s." ), data.sound );
         curshot++;
@@ -598,7 +607,7 @@ bool prepare_gun_to_fire( Character &who, item &it )
             ccb::domains::items::remove_fault( it,  fault_fail_to_feed );
             it.set_var( "u_know_round_in_chamber", true );
         } else if( ccb::sim::random::chance( who.world(),  std::max( 7.0f,
-                                     ( 15.0f - ( 4.0f * who.get_skill_level( skill_gun ) ) ) ) ) ) {
+                                             ( 15.0f - ( 4.0f * who.get_skill_level( skill_gun ) ) ) ) ) ) {
             who.add_msg_if_player( m_good,
                                    _( "Your %s has some mechanical malfunction.  You tried to quickly fix it, and it works now!" ),
                                    it.tname() );
@@ -626,7 +635,7 @@ std::pair<int, int> firearm_burst_round_range( int rounds, float skill )
     const float level = std::clamp( skill, 0.0f, static_cast<float>( MAX_SKILL ) );
     // A beginner can miss their estimate by about 30%. A master releases exactly on time.
     const int spread = static_cast<int>( std::lround( rounds * 0.3f *
-        ( static_cast<float>( MAX_SKILL ) - level ) / ( MAX_SKILL - 1 ) ) );
+                                         ( static_cast<float>( MAX_SKILL ) - level ) / ( MAX_SKILL - 1 ) ) );
     return { std::max( min_firearm_burst_rounds, rounds - spread ),
              std::min( max_firearm_burst_rounds, rounds + spread ) };
 }
@@ -639,12 +648,13 @@ int firearm_burst_move_cost( int rounds, int rpm, int moves_per_second )
     const int64_t scaled_rounds = static_cast<int64_t>( rounds ) * to_seconds<int>( 1_minutes ) *
                                   std::max( 1, moves_per_second );
     return static_cast<int>( std::min<int64_t>( ( scaled_rounds + rpm - 1 ) / rpm,
-            std::numeric_limits<int>::max() ) );
+                             std::numeric_limits<int>::max() ) );
 }
 
 bool select_full_auto_mode( item &gun )
 {
-    if( const gun_mode current = ccb::domains::items::gun_current_mode( gun ); current && current.full_auto() ) {
+    if( const gun_mode current = ccb::domains::items::gun_current_mode( gun ); current &&
+        current.full_auto() ) {
         return true;
     }
     for( const auto &[id, mode] : ccb::domains::items::gun_all_modes( gun ) ) {

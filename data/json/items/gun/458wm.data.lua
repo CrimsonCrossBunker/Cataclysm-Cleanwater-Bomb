@@ -19,5 +19,5 @@ ccb.content.define_item {
     price = "1 kUSD 760 USD",
     survival_price = "50 USD",
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["458wm"] = 3 } } },
-    gun = { ammunition = { "458wm" } },
+    gun = { chamber_capacity = 1, ammunition = { "458wm" } },
 }

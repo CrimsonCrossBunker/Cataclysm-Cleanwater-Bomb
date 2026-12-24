@@ -306,7 +306,8 @@ void eff_fun_tetanus( Character &char_self, effect & )
 
 void eff_fun_anemia( Character &char_self, effect &it )
 {
-    if( calendar::once_every( char_self.world(), ccb::domains::character::vitamin_rate( char_self,  vitamin_redcells ) ) ) {
+    if( calendar::once_every( char_self.world(), ccb::domains::character::vitamin_rate( char_self,
+                              vitamin_redcells ) ) ) {
         char_self.vitamin_mod( vitamin_redcells, -ccb::sim::random::range( char_self.world(),  0,
                                it.get_intensity() ) );
     }

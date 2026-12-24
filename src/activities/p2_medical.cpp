@@ -451,7 +451,8 @@ void fix_wound_activity_actor::finish( player_activity &act, Character &who )
         return lifetime && act.identity_generation() == activity_identity;
     };
     const auto find_limb = [&]() -> bodypart * {
-        if( !can_finish() || !who.has_part( part_id ) ) {
+        if( !can_finish() || !who.has_part( part_id ) )
+        {
             return nullptr;
         }
         bodypart *current = who.get_part( part_id );

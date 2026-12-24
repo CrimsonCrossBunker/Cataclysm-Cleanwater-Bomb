@@ -200,7 +200,7 @@ void run_headless_vending( Character &you, map_stack &vend_items,
             const auto &elem = item_list[i];
             const int iprice = ccb::domains::items::price( *( elem->second.back() ), false );
             const std::string label = string_format( "%d x %s (%s)",
-                static_cast<int>( elem->second.size() ), elem->first, format_money( iprice ) );
+                                      static_cast<int>( elem->second.size() ), elem->first, format_money( iprice ) );
             options.emplace_back( static_cast<int>( i ), elem->second.back()->typeId().str(),
                                   label, iprice <= money );
         }
@@ -466,7 +466,8 @@ bool game_tile_info_ui::handle_player_turn_action( game &g_inst )
 
 void game::draw_trail_to_square( const tripoint_rel_ms &t, bool bDrawX )
 {
-    ccb::legacy_frontends::menus::draw_trail_between( sim_world().u.pos_bub(), sim_world().u.pos_bub() + t, bDrawX );
+    ccb::legacy_frontends::menus::draw_trail_between( sim_world().u.pos_bub(),
+            sim_world().u.pos_bub() + t, bDrawX );
 }
 
 void game::draw_async_anim_curses()
@@ -476,8 +477,9 @@ void game::draw_async_anim_curses()
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
 
     for( const auto &anim : async_anim_layer_curses ) {
-        const tripoint_bub_ms p = anim.first - sim_world().u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
-            -pos.z() );
+        const tripoint_bub_ms p = anim.first - sim_world().u.mind().view_offset + tripoint( POSX - pos.x(),
+                                  POSY - pos.y(),
+                                  -pos.z() );
         mvwprintz( w_ter, p.xy().raw(), anim.second.second, "%s", anim.second.first );
     }
 }
@@ -489,8 +491,9 @@ void game::draw_blink_curses()
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
 
     for( const auto &anim : blink_layer_curses ) {
-        const tripoint_bub_ms p = anim.first - sim_world().u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
-            -sim_world().u.posz() );
+        const tripoint_bub_ms p = anim.first - sim_world().u.mind().view_offset + tripoint( POSX - pos.x(),
+                                  POSY - pos.y(),
+                                  -sim_world().u.posz() );
         mvwprintz( w_ter, p.xy().raw(), anim.second.second, "%s", anim.second.first );
     }
 }
@@ -521,10 +524,10 @@ void game::draw_vehicle_guidance()
         front = std::max( front, longitudinal );
     }
     const int steps = std::clamp( static_cast<int>( std::ceil( std::abs( veh->velocity ) /
-        vehicles::vmiph_per_tile ) ), 0, 60 );
+                                  vehicles::vmiph_per_tile ) ), 0, 60 );
     const double skill = sim_world().u.get_skill_level( skill_driving_ui );
     const int uncertainty = std::clamp( static_cast<int>( std::ceil( steps /
-        ( 2.0 * ( skill + 1.0 ) ) ) ), 0, 6 );
+                                        ( 2.0 * ( skill + 1.0 ) ) ) ), 0, 6 );
     std::set<tripoint_bub_ms> guides;
     std::set<tripoint_bub_ms> estimate;
     tripoint_bub_ms predicted = origin;
@@ -628,7 +631,8 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
         return;
     }
     const_dialogue d( get_const_talker_for( sim_world().u ), get_const_talker_for( critter ) );
-    const enchant_cache::special_vision sees_with_special = sim_world().u.enchantment_cache->get_vision( d );
+    const enchant_cache::special_vision sees_with_special = sim_world().u.enchantment_cache->get_vision(
+                d );
     if( !sees_with_special.is_empty() ) {
         const enchant_cache::special_vision_descriptions special_vis_desc =
             sim_world().u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
@@ -639,9 +643,10 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
 void game::draw_veh_dir_indicator( bool next )
 {
     if( const std::optional<tripoint_rel_ms> indicator_offset = get_veh_dir_indicator_location(
-            next ) ) {
+                next ) ) {
         nc_color col = next ? c_white : c_dark_gray;
-        const point sp = indicator_offset->raw().xy() - sim_world().u.mind().view_offset.xy().raw() + point( POSX, POSY );
+        const point sp = indicator_offset->raw().xy() - sim_world().u.mind().view_offset.xy().raw() + point(
+                             POSX, POSY );
         mvwputch( game_windows( *this ).w_terrain, sp, col, 'X' );
     }
 }
@@ -661,7 +666,8 @@ void game::display_scent()
         div = *chosen_div;
         shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
             const tripoint_bub_ms center = sim_world().u.pos_bub() + sim_world().u.mind().view_offset;
-            ccb::legacy_frontends::menus::draw_scent_map_on_terrain( *this, sim_world().scent, div * 2, center );
+            ccb::legacy_frontends::menus::draw_scent_map_on_terrain( *this, sim_world().scent, div * 2,
+                    center );
         } );
         add_draw_callback( scent_cb );
 

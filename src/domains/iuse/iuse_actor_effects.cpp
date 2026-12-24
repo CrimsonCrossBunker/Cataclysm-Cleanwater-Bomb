@@ -170,7 +170,8 @@ void consume_drug_iuse::info_for_character( const item &, std::vector<iteminfo> 
 {
     const std::string vits = enumerate_as_string( vitamins.begin(), vitamins.end(),
     [who]( const decltype( vitamins )::value_type & v ) {
-        const time_duration rate = who != nullptr ? ccb::domains::character::vitamin_rate( *who,  v.first ) : v.first->rate();
+        const time_duration rate = who != nullptr ? ccb::domains::character::vitamin_rate( *who,
+                                   v.first ) : v.first->rate();
         if( rate <= 0_turns ) {
             return std::string();
         }
@@ -343,12 +344,12 @@ void change_scent_iuse::finalize( const itype_id &my_item_type )
 std::optional<int> change_scent_iuse::use( Character *p, item &it, map *,
         const tripoint_bub_ms & ) const
 {
-    p->set_value( "prev_scent", ccb::domains::character::get_type_of_scent( *(p) ).c_str() );
+    p->set_value( "prev_scent", ccb::domains::character::get_type_of_scent( *( p ) ).c_str() );
     if( waterproof ) {
         p->set_value( "waterproof_scent", "true" );
     }
     p->add_effect( effect_masked_scent, duration, false, scent_mod );
-    ccb::domains::character::set_type_of_scent( *(p),  scenttypeid );
+    ccb::domains::character::set_type_of_scent( *( p ),  scenttypeid );
     p->mod_moves( -moves );
     ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
                               _( "You use the %s to mask your scent" ), it.tname() );

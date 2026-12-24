@@ -298,6 +298,20 @@ struct MapCacheState {
     submap &oob_submap() const;
     level_cache &oob_cache() const;
 
+    level_cache &cache_for_layer( int layer ) const {
+        if( layer < 0 || layer >= OVERMAP_LAYERS ) {
+            return oob_cache();
+        }
+        auto &cache = caches[layer];
+        if( !cache ) {
+            cache = alloc_cache();
+        }
+        return *cache;
+    }
+    level_cache *cache_lazy_for_layer( int layer ) const {
+        return layer >= 0 && layer < OVERMAP_LAYERS ? caches[layer].get() : nullptr;
+    }
+
     mutable std::unique_ptr<MapOobScratch> oob_scratch_;
 
     /**
@@ -393,7 +407,7 @@ struct MapCacheState {
     // The observer belongs to this map's seen cache, not to the process.
     std::optional<std::pair<tripoint_abs_ms, int>> previous_visibility_observer;
     std::array<std::vector<VehicleOverlayCacheEntry>, OVERMAP_LAYERS>
-            vehicle_overlay_versions_by_z_; // NOLINT(cata-serialize)
+    vehicle_overlay_versions_by_z_; // NOLINT(cata-serialize)
     MemoryUpdateKey last_memory_update_key_; // NOLINT(cata-serialize)
     std::optional<map_viewpoint> viewpoint_;
 

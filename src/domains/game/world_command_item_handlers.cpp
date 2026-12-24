@@ -351,7 +351,7 @@ protocol::CommandResult handle_wield( sim::WorldRuntime &rt, sim::WorldMutationL
         }
         if( !who->wield( loc ) ) {
             return protocol::CommandResult::rejected( "wield_failed",
-                                                      "Failed to wield item: " + wield.item_id );
+                    "Failed to wield item: " + wield.item_id );
         }
         emit_item_event( log, sim::DomainEventKind::item_transferred, *who,
                          who->pos_abs(), who->pos_abs(), 1, "wield" );
@@ -379,7 +379,8 @@ protocol::CommandResult handle_wield( sim::WorldRuntime &rt, sim::WorldMutationL
         loc = find_carried_item( *who, wield.item_id );
     }
     if( !loc || !who->wield( loc ) ) {
-        return protocol::CommandResult::rejected( "wield_failed", "Failed to wield item: " + wield.item_id );
+        return protocol::CommandResult::rejected( "wield_failed",
+                "Failed to wield item: " + wield.item_id );
     }
     emit_item_event( log, sim::DomainEventKind::item_transferred, *who,
                      who->pos_abs(), who->pos_abs(), 1, "wield" );
@@ -424,8 +425,8 @@ protocol::CommandResult handle_use_item( sim::WorldRuntime &rt, sim::WorldMutati
     const auto progressed = [&]( const bool destroyed ) -> bool {
         item *ref_ptr = ref.get();
         return destroyed || !ref_ptr || who->get_moves() != moves_before ||
-               who->mind().activity.identity_generation() != act_gen_before ||
-               ( ref_ptr->count_by_charges() && ref_ptr->charges != charges_before );
+        who->mind().activity.identity_generation() != act_gen_before ||
+        ( ref_ptr->count_by_charges() && ref_ptr->charges != charges_before );
     };
     bool ok = false;
     if( has_native || has_lua || has_explicit_coord ) {
@@ -466,7 +467,8 @@ protocol::CommandResult handle_craft( sim::WorldRuntime &rt, sim::WorldMutationL
     const recipe &rec = *rid;
     const recipe_filter_flags f = recipe_filter_flags::no_rotten | recipe_filter_flags::no_favorite;
     const int batch = std::max( 1, craft.batch );
-    if( !who->can_make( &rec, batch ) || !ccb::domains::character::can_start_craft( *who,  &rec, f, batch ) ||
+    if( !who->can_make( &rec, batch ) ||
+        !ccb::domains::character::can_start_craft( *who,  &rec, f, batch ) ||
         !rec.character_has_required_proficiencies( *who ) ) {
         return protocol::CommandResult::rejected(
                    "cannot_craft", "Actor cannot start craft non-interactively: " + craft.recipe_id );

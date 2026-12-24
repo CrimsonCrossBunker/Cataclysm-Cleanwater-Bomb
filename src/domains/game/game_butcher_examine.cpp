@@ -128,7 +128,7 @@ static bool should_use_butcher_hotkey( const size_t menu_index )
 }
 
 static std::vector<std::pair<map_stack::iterator, int>> generate_butcher_stack_display(
-    const std::vector<map_stack::iterator> &its )
+            const std::vector<map_stack::iterator> &its )
 {
     std::vector<std::pair<map_stack::iterator, int>> result;
     std::vector<std::string> result_strings;
@@ -171,7 +171,7 @@ static void add_corpses( std::vector<butcher_menu_entry> &entries,
     bool hotkey = should_use_butcher_hotkey( menu_index );
 
     for( const map_stack::iterator &it : its ) {
-        entries.push_back( { static_cast<int>( menu_index++ ), -1, hotkey, ccb::domains::items::get_mtype( *(it) )->nname(), std::string() } );
+        entries.push_back( { static_cast<int>( menu_index++ ), -1, hotkey, ccb::domains::items::get_mtype( *( it ) )->nname(), std::string() } );
         hotkey = false;
     }
 }
@@ -317,7 +317,7 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
     std::vector<butcher_menu_entry> entries;
     std::string menu_prompt = _( "Choose corpse to butcher / item to disassemble" );
     if( std::any_of( cand.corpses.begin(), cand.corpses.end(),
-    []( const map_stack::iterator &corpse ) {
+    []( const map_stack::iterator & corpse ) {
     return corpse->has_flag( flag_FROZEN );
     } ) ) {
         menu_prompt += "\n";
@@ -326,7 +326,7 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
     }
     if( !frozen_targets.empty() ) {
         entries.push_back( { SHATTER_FROZEN, 'f', false,
-            _( "Smash a nearby frozen creature (wield a hammer, ice axe, pickaxe or heavy bludgeon)" ), {} } );
+                             _( "Smash a nearby frozen creature (wield a hammer, ice axe, pickaxe or heavy bludgeon)" ), {} } );
     }
     size_t i = 0;
     add_corpses( entries, cand.corpses, i );
@@ -354,9 +354,9 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
                                                  recursive_item, u ) * stack.second;
         }
         entries.push_back( { MULTIDISASSEMBLE_ONE, 'D', false, _( "Disassemble everything once" ),
-            to_string_clipped( u.world(), time_duration::from_moves( time_to_disassemble_once ) ) } );
+                             to_string_clipped( u.world(), time_duration::from_moves( time_to_disassemble_once ) ) } );
         entries.push_back( { MULTIDISASSEMBLE_ALL, 'd', false, _( "Disassemble everything recursively" ),
-            to_string_clipped( u.world(), time_duration::from_moves( time_to_disassemble_recursive ) ) } );
+                             to_string_clipped( u.world(), time_duration::from_moves( time_to_disassemble_recursive ) ) } );
     }
     if( cand.salvage_iuse && cand.salvageables.size() > 1 ) {
         int time_to_salvage = 0;
@@ -364,7 +364,7 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
             time_to_salvage += cand.salvage_iuse->time_to_cut_up( *stack.first ) * stack.second;
         }
         entries.push_back( { MULTISALVAGE, 'z', false, _( "Cut up everything" ),
-            to_string_clipped( u.world(), time_duration::from_moves( time_to_salvage ) ) } );
+                             to_string_clipped( u.world(), time_duration::from_moves( time_to_salvage ) ) } );
     }
 
     std::vector<ccb::protocol::ChoiceOption> options;
@@ -373,9 +373,9 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
         options.push_back( { std::to_string( entry.retval ), entry.label, true } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            u.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "game::butcher", menu_prompt, std::move( options ) ) );
+                u.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "game::butcher", menu_prompt, std::move( options ) ) );
     int chosen_ret = -1;
     if( ans != nullptr && !ans->cancelled ) {
         if( ans->selected_index && *ans->selected_index >= 0 &&
@@ -395,7 +395,8 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
     }
 
     const size_t ret = static_cast<size_t>( chosen_ret );
-    if( ret >= static_cast<size_t>( MULTISALVAGE ) && ret < static_cast<size_t>( NUM_BUTCHER_ACTIONS ) ) {
+    if( ret >= static_cast<size_t>( MULTISALVAGE ) &&
+        ret < static_cast<size_t>( NUM_BUTCHER_ACTIONS ) ) {
         return butcher_menu_choice{ butcher_menu_kind::other, static_cast<int>( ret ) };
     }
     if( ret < cand.corpses.size() ) {
@@ -429,7 +430,8 @@ void execute_butcher_choice(
     const int MULTIDISASSEMBLE_ALL = MAX_ITEM + 4;
     const int SHATTER_FROZEN = MAX_ITEM + 5;
 
-    const auto butcher_selected = [&]( const std::vector<item_location> &targets, butcher_type action ) {
+    const auto butcher_selected = [&]( const std::vector<item_location> &targets,
+    butcher_type action ) {
         std::vector<butchery_selection> selected;
         if( query_butchery_selection( u, targets, action, selected ) &&
             !( u.world() != nullptr && u.world()->mp_hooks() != nullptr &&
@@ -442,7 +444,8 @@ void execute_butcher_choice(
             return;
         }
         item_activation_choices choices;
-        if( !cand.salvage_iuse->confirm_salvage_choices( u, *cand.salvage_source, targets, bulk, choices ) ||
+        if( !cand.salvage_iuse->confirm_salvage_choices( u, *cand.salvage_source, targets, bulk,
+                choices ) ||
             !cand.salvage_source ) {
             return;
         }
@@ -536,7 +539,7 @@ void butcher( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &
 
     butcher_tile_candidates cand = collect_butcher_candidates( u, here, pos, factor, factorD );
     const std::vector<std::pair<std::int64_t, std::string>> frozen_targets =
-        ccb::activities::shatter_frozen::collect_targets( u, here );
+                ccb::activities::shatter_frozen::collect_targets( u, here );
     if( cand.corpses.empty() && cand.disassembles.empty() && cand.salvageables.empty() &&
         frozen_targets.empty() ) {
         ccb::sim::messages::push( u.world(),  m_info, ( factor > INT_MIN ||
@@ -555,12 +558,12 @@ void butcher( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &
 
     if( Creature *hostile_critter = is_hostile_very_close( wr, true ); hostile_critter != nullptr ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                &wr,
-                ccb::protocol::ChoiceSpec::confirm(
-                    "game::butcher_hostile",
-                    string_format( _( "You see %s nearby!  Start butchering anyway?" ),
-                                   hostile_critter->disp_name() ),
-                    false ) );
+                    &wr,
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "game::butcher_hostile",
+                        string_format( _( "You see %s nearby!  Start butchering anyway?" ),
+                                       hostile_critter->disp_name() ),
+                        false ) );
         if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
             return;
         }
@@ -584,10 +587,10 @@ void butcher( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &
         if( choice->kind == butcher_menu_kind::corpse ||
             ( choice->kind == butcher_menu_kind::other && choice->index == MULTIBUTCHER ) ) {
             ccb::sim::messages::push( u.world(),  m_info,
-                     _( "You are not in the mood and the prospect of guts and blood on your hands convinces you to turn away." ) );
+                                      _( "You are not in the mood and the prospect of guts and blood on your hands convinces you to turn away." ) );
         } else {
             ccb::sim::messages::push( u.world(),  m_info,
-                     _( "You are not in the mood and the prospect of work stops you before you begin." ) );
+                                      _( "You are not in the mood and the prospect of work stops you before you begin." ) );
         }
         return;
     }
@@ -597,7 +600,8 @@ void butcher( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &
         ccb::sim::messages::push( u.world(),  m_info, _( "%s helps with this task…" ),
                                   helpers[i]->get_name() );
     }
-    execute_butcher_choice( u, here, pos, cand, disassembly_stacks, salvage_stacks, frozen_targets, *choice );
+    execute_butcher_choice( u, here, pos, cand, disassembly_stacks, salvage_stacks, frozen_targets,
+                            *choice );
 }
 pulp_data calculate_character_ability_to_pulp( ccb::sim::WorldRuntime &wr, const Character &you )
 {
@@ -606,7 +610,8 @@ pulp_data calculate_character_ability_to_pulp( ccb::sim::WorldRuntime &wr, const
     double pulp_power_bash = 1;
 
     // the idea was that roll_damage() gonna handle melee skills, but it doesn't care for skill, apparently?
-    const std::pair<float, item> pair_bash = ccb::domains::character::get_best_weapon_by_damage_type( you,  damage_bash );
+    const std::pair<float, item> pair_bash = ccb::domains::character::get_best_weapon_by_damage_type(
+                you,  damage_bash );
     pulp_power_bash = pair_bash.first;
     pd.bash_tool = item::nname( pair_bash.second.typeId() );
 
@@ -616,11 +621,13 @@ pulp_data calculate_character_ability_to_pulp( ccb::sim::WorldRuntime &wr, const
 
     // bash is good, but the rest physical damages can be useful also
     damage_instance di;
-    ccb::domains::character::roll_damage( you,  damage_cut, false, di, true, pair_bash.second, attack_vector_id::NULL_ID(),
-                     sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
+    ccb::domains::character::roll_damage( you,  damage_cut, false, di, true, pair_bash.second,
+                                          attack_vector_id::NULL_ID(),
+                                          sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
 
-    ccb::domains::character::roll_damage( you,  damage_stab, false, di, true, pair_bash.second, attack_vector_id::NULL_ID(),
-                     sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
+    ccb::domains::character::roll_damage( you,  damage_stab, false, di, true, pair_bash.second,
+                                          attack_vector_id::NULL_ID(),
+                                          sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
 
     for( const damage_unit &du : di ) {
         // potentially move it to json, if someone find necrotic mace +3 should pulp faster for some reason
@@ -688,7 +695,7 @@ pulp_data calculate_character_ability_to_pulp( ccb::sim::WorldRuntime &wr, const
     // cut the part with a knife, or plain rest because you are not athletic enough
     // REGEN_RATE + 1 purely to prevent you regening all of your stamina in the process + apply muscle strain when it be implemented
     pd.pulp_effort = options_manager::get_option<float>( wr.options(),
-        "PLAYER_BASE_STAMINA_REGEN_RATE" ) + 1;
+                     "PLAYER_BASE_STAMINA_REGEN_RATE" ) + 1;
 
     return pd;
 }
@@ -718,7 +725,7 @@ pulp_data calculate_pulpability( ccb::sim::WorldRuntime & /*wr*/, const Characte
     float corpse_volume = units::to_liter( corpse_mtype.volume );
     // in seconds
     int time_to_pulp = std::max( 1.0, ( std::pow( corpse_volume,
-        pow_factor ) * 100 ) / pd.nominal_pulp_power );
+                                        pow_factor ) * 100 ) / pd.nominal_pulp_power );
     // in seconds also
     // 30 seconds for human body volume of 62.5L, scale from this
     int min_time_to_pulp = std::max( 1.0, 10 * corpse_volume / 62.5 );

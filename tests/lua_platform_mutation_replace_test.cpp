@@ -273,7 +273,8 @@ TEST_CASE( "lua_platform_mutation_replace_matches_legacy_context_values_for_alph
         REQUIRE( call.get<sol::table>()["ok"].get<bool>() );
         CHECK( legacy.other.has_trait( trait_artificial_hair_buzzcut ) == platform.other.has_trait(
                    trait_artificial_hair_buzzcut ) );
-        CHECK( ccb::domains::character::get_mutations_variants( legacy.other ) == ccb::domains::character::get_mutations_variants( platform.other ) );
+        CHECK( ccb::domains::character::get_mutations_variants( legacy.other ) ==
+               ccb::domains::character::get_mutations_variants( platform.other ) );
         CHECK( legacy.other.has_trait( trait_artificial_hair_buzzcut ) );
         REQUIRE( ccb::domains::character::get_mutations_variants( legacy.other ).size() == 1 );
         REQUIRE( ccb::domains::character::get_mutations_variants( platform.other ).size() == 1 );
@@ -307,12 +308,15 @@ TEST_CASE( "lua_platform_mutation_replace_matches_legacy_context_values_for_alph
                                               cata::lua_platform::script_game_id( "mutation", trait_artificial_hair_buzzcut.str() ), variant );
         REQUIRE( call.valid() );
         REQUIRE( call.get<sol::table>()["ok"].get<bool>() );
-        CHECK( ccb::domains::character::get_mutations_variants( legacy.other ) == ccb::domains::character::get_mutations_variants( platform.other ) );
+        CHECK( ccb::domains::character::get_mutations_variants( legacy.other ) ==
+               ccb::domains::character::get_mutations_variants( platform.other ) );
         REQUIRE( ccb::domains::character::get_mutations_variants( platform.other ).size() == 1 );
-        CHECK( ccb::domains::character::get_mutations_variants( platform.other ).front().trait == trait_artificial_hair_buzzcut );
+        CHECK( ccb::domains::character::get_mutations_variants( platform.other ).front().trait ==
+               trait_artificial_hair_buzzcut );
         // Re-granting an existing mutation preserves its variant in the
         // native effect even though the requested context variant is white.
-        CHECK( ccb::domains::character::get_mutations_variants( platform.other ).front().variant == black_variant->id );
+        CHECK( ccb::domains::character::get_mutations_variants( platform.other ).front().variant ==
+               black_variant->id );
         CHECK_FALSE( platform.player.has_trait( trait_artificial_hair_buzzcut ) );
     }
 }

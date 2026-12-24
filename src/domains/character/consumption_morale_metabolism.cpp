@@ -123,8 +123,9 @@ float ccb::domains::character::metabolic_rate( const Character &char_self )
 
     // Penalize fast survivors
     // TODO: Have cold temperature increase, not decrease, metabolism
-    const float effective_hunger = ( char_self.get_hunger() + char_self.get_starvation() ) * 100.0f / std::max( 50,
-        char_self.get_speed() );
+    const float effective_hunger = ( char_self.get_hunger() + char_self.get_starvation() ) * 100.0f /
+                                   std::max( 50,
+                                           char_self.get_speed() );
     const float modifier = multi_lerp( thresholds, effective_hunger );
 
     return modifier * ccb::domains::character::metabolic_rate_base( char_self );
@@ -161,7 +162,8 @@ void ccb::domains::character::modify_health( Character &char_self,  const islot_
     char_self.mod_daily_health( effective_health, effective_health >= 0 ? health_cap : -health_cap );
 }
 
-void ccb::domains::character::modify_sensitive( Character &char_self,  const islot_comestible &comest )
+void ccb::domains::character::modify_sensitive( Character &char_self,
+        const islot_comestible &comest )
 {
     if( comest.sensitive == 0 ) {
         return;
@@ -190,7 +192,8 @@ void ccb::domains::character::modify_sensitive( Character &char_self,  const isl
     ccb::domains::character::mod_sensitive( char_self,  amount );
 }
 
-void ccb::domains::character::modify_stimulation( Character &char_self,  const islot_comestible &comest )
+void ccb::domains::character::modify_stimulation( Character &char_self,
+        const islot_comestible &comest )
 {
     if( comest.stim == 0 ) {
         return;
@@ -199,8 +202,9 @@ void ccb::domains::character::modify_stimulation( Character &char_self,  const i
     if( ( std::abs( comest.stim ) * 3 ) > std::abs( current_stim ) ) {
         char_self.mod_stim( comest.stim );
     } else {
-        comest.stim > 0 ? char_self.mod_stim( std::max( comest.stim / 2, 1 ) ) : char_self.mod_stim( std::min( comest.stim / 2,
-                -1 ) );
+        comest.stim > 0 ? char_self.mod_stim( std::max( comest.stim / 2,
+                                              1 ) ) : char_self.mod_stim( std::min( comest.stim / 2,
+                                                      -1 ) );
     }
     if( char_self.has_trait( trait_STIMBOOST ) && ( current_stim > 30 ) &&
         ( comest.addictions.count( addiction_caffeine ) ||
@@ -215,12 +219,14 @@ void ccb::domains::character::modify_stimulation( Character &char_self,  const i
     }
 }
 
-void ccb::domains::character::modify_sleepiness( Character &char_self,  const islot_comestible &comest )
+void ccb::domains::character::modify_sleepiness( Character &char_self,
+        const islot_comestible &comest )
 {
     char_self.mod_sleepiness( -comest.sleepiness_mod );
 }
 
-void ccb::domains::character::modify_addiction( Character &char_self,  const islot_comestible &comest )
+void ccb::domains::character::modify_addiction( Character &char_self,
+        const islot_comestible &comest )
 {
     for( const std::pair<const addiction_id, int> &add : comest.addictions ) {
         ccb::domains::character::add_addiction( char_self,  add.first, add.second );
@@ -336,7 +342,8 @@ void modify_morale_predator_and_allergies( Character &char_self, const item &foo
     if( !food.has_flag( flag_NO_INGEST ) ) {
         const morale_type allergy = ccb::domains::character::allergy_type( char_self, food );
         if( allergy != morale_type::NULL_ID() ) {
-            char_self.add_msg_if_player( m_bad, _( "Your stomach begins gurgling and you feel bloated and ill." ) );
+            char_self.add_msg_if_player( m_bad,
+                                         _( "Your stomach begins gurgling and you feel bloated and ill." ) );
             char_self.add_morale( allergy, -75, -400, 30_minutes, 24_minutes );
         }
         if( food.has_flag( flag_ALLERGEN_JUNK ) ) {
@@ -355,7 +362,8 @@ void modify_morale_predator_and_allergies( Character &char_self, const item &foo
             // Carnivores CAN eat junk food, but they won't like it much.
             // Pizza-scraping happens in consume_effects.
             if( char_self.has_flag( json_flag_CARNIVORE_DIET ) && !food.has_flag( flag_CARNIVORE_OK ) ) {
-                char_self.add_msg_if_player( m_bad, _( "Your stomach begins gurgling and you feel bloated and ill." ) );
+                char_self.add_msg_if_player( m_bad,
+                                             _( "Your stomach begins gurgling and you feel bloated and ill." ) );
                 char_self.add_morale( morale_no_digest, -25, -125, 30_minutes, 24_minutes );
             }
         }
@@ -364,7 +372,8 @@ void modify_morale_predator_and_allergies( Character &char_self, const item &foo
                       food.has_flag( flag_USE_EAT_VERB );
     if( !ccb::domains::items::rotten( food ) && chew && char_self.has_trait( trait_SAPROPHAGE ) ) {
         // It's OK to *drink* things that haven't rotted.  Alternative is to ban water.  D:
-        char_self.add_msg_if_player( m_bad, _( "Your stomach begins gurgling and you feel bloated and ill." ) );
+        char_self.add_msg_if_player( m_bad,
+                                     _( "Your stomach begins gurgling and you feel bloated and ill." ) );
         char_self.add_morale( morale_no_digest, -75, -400, 30_minutes, 24_minutes );
     }
     if( food.has_flag( flag_URSINE_HONEY ) && ( !char_self.crossed_threshold() ||
@@ -373,7 +382,8 @@ void modify_morale_predator_and_allergies( Character &char_self, const item &foo
         int honey_fun = std::min( char_self.body_state().mutation_category_level[mutation_category_URSINE] /
                                   5, 20 );
         if( honey_fun < 10 ) {
-            char_self.add_msg_if_player( m_good, _( "You find the sweet taste of honey surprisingly palatable." ) );
+            char_self.add_msg_if_player( m_good,
+                                         _( "You find the sweet taste of honey surprisingly palatable." ) );
         } else {
             char_self.add_msg_if_player( m_good, _( "You feast upon the sweet honey." ) );
         }
@@ -394,10 +404,10 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
     std::pair<int, int> fun = ccb::domains::character::fun_for( char_self,  food );
     if( fun.first < 0 ) {
         char_self.add_morale( morale_food_bad, fun.first, fun.second, morale_time, morale_time / 2, false,
-                    food.type );
+                              food.type );
     } else if( fun.first > 0 ) {
         char_self.add_morale( morale_food_good, fun.first, fun.second, morale_time, morale_time / 2, false,
-                    food.type );
+                              food.type );
     }
 
     // Morale bonus for eating unspoiled food with chair/table nearby
@@ -409,8 +419,10 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
         ccb::sim::WorldRuntime *const wr = char_self.world();
         const bool ate_at_table =
             wr != nullptr && wr->active_map_context() != nullptr &&
-            ccb::domains::maps::has_nearby_chair( wr->current_map(), char_self.pos_bub( wr->current_map() ), 1 ) &&
-            ccb::domains::maps::has_nearby_table( wr->current_map(), char_self.pos_bub( wr->current_map() ), 1 );
+            ccb::domains::maps::has_nearby_chair( wr->current_map(), char_self.pos_bub( wr->current_map() ),
+                    1 ) &&
+            ccb::domains::maps::has_nearby_table( wr->current_map(), char_self.pos_bub( wr->current_map() ),
+                    1 );
         if( ate_at_table ) {
             if( char_self.has_trait( trait_TABLEMANNERS ) ) {
                 ccb::domains::character::rem_morale( char_self,  morale_ate_without_table );
@@ -436,7 +448,8 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
         }
     }
 
-    const bool food_is_human_flesh = ccb::domains::items::has_vitamin( food,  vitamin_human_flesh_vitamin ) ||
+    const bool food_is_human_flesh = ccb::domains::items::has_vitamin( food,
+                                     vitamin_human_flesh_vitamin ) ||
                                      ( food.has_flag( flag_STRICT_HUMANITARIANISM ) &&
                                        !char_self.has_flag( json_flag_STRICT_HUMANITARIAN ) );
     if( food_is_human_flesh ) {

@@ -94,7 +94,8 @@ using ccb::internal::combat_split::stumble;
 int Character::attack_speed( const item &weap ) const
 {
     const int base_move_cost = ccb::domains::items::attack_time( weap,  *this ) / 2;
-    const float melee_skill = ccb::domains::character::has_active_bionic( *this,  bionic_id( bio_cqb ) ) ? BIO_CQB_LEVEL :
+    const float melee_skill = ccb::domains::character::has_active_bionic( *this,
+                              bionic_id( bio_cqb ) ) ? BIO_CQB_LEVEL :
                               get_skill_level( skill_melee );
     /** @EFFECT_MELEE increases melee attack speed */
     const int skill_cost = static_cast<int>( ( base_move_cost * ( 15 - melee_skill ) / 15 ) );
@@ -108,8 +109,10 @@ int Character::attack_speed( const item &weap ) const
     const float ma_mult = ccb::domains::character::mabuff_attack_cost_mult( *this );
 
     double move_cost = base_move_cost;
-    move_cost *= ccb::domains::character::get_modifier( *this,  character_modifier_melee_thrown_move_lift_mod );
-    move_cost *= ccb::domains::character::get_modifier( *this,  character_modifier_melee_thrown_move_balance_mod );
+    move_cost *= ccb::domains::character::get_modifier( *this,
+                 character_modifier_melee_thrown_move_lift_mod );
+    move_cost *= ccb::domains::character::get_modifier( *this,
+                 character_modifier_melee_thrown_move_balance_mod );
     move_cost *= stamina_penalty;
     move_cost += skill_cost;
     move_cost -= dexbonus;
@@ -137,11 +140,12 @@ int Character::attack_speed( const item &weap ) const
     return std::round( move_cost );
 }
 
-double ccb::domains::character::evaluate_weapon( const Character &char_self,  const item &maybe_weapon, const bool pretend_have_ammo )
+double ccb::domains::character::evaluate_weapon( const Character &char_self,
+        const item &maybe_weapon, const bool pretend_have_ammo )
 {
     bool can_use_gun = true;
     bool use_silent = false;
-    const npc *me_as_npc = dynamic_cast<const npc *>( (&char_self) );
+    const npc *me_as_npc = dynamic_cast<const npc *>( ( &char_self ) );
     if( me_as_npc ) {
         if( me_as_npc->is_player_ally() && !me_as_npc->rules.has_flag( ally_rule::use_guns ) ) {
             can_use_gun = false;
@@ -167,25 +171,31 @@ double ccb::domains::character::evaluate_weapon( const Character &char_self,  co
             }
         }
     }
-    return ccb::domains::character::evaluate_weapon_internal( char_self,  maybe_weapon, can_use_gun, use_silent, pretend_ammo );
+    return ccb::domains::character::evaluate_weapon_internal( char_self,  maybe_weapon, can_use_gun,
+            use_silent, pretend_ammo );
 }
 
-double ccb::domains::character::evaluate_weapon_internal( const Character &char_self,  const item &maybe_weapon, bool can_use_gun,
+double ccb::domains::character::evaluate_weapon_internal( const Character &char_self,
+        const item &maybe_weapon, bool can_use_gun,
         bool use_silent, const int pretend_ammo )
 {
-    if( char_self.is_wielding( maybe_weapon ) || ( !char_self.get_wielded_item() && maybe_weapon.is_null() ) ) {
+    if( char_self.is_wielding( maybe_weapon ) || ( !char_self.get_wielded_item() &&
+            maybe_weapon.is_null() ) ) {
         auto cached_value = char_self.mind().cached_info.find( "weapon_value" );
         if( cached_value != char_self.mind().cached_info.end() ) {
             return cached_value->second;
         }
     }
     // Needed because evaluation includes electricity via linked cables when on an active map.
-    const bool has_map = char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr;
-    const bool allowed = can_use_gun && maybe_weapon.is_gun() && ( !use_silent || ccb::domains::items::is_silent( maybe_weapon ) );
+    const bool has_map = char_self.world() != nullptr &&
+                         char_self.world()->active_map_context() != nullptr;
+    const bool allowed = can_use_gun && maybe_weapon.is_gun() && ( !use_silent ||
+                         ccb::domains::items::is_silent( maybe_weapon ) );
     int shots = pretend_ammo;
     if( allowed ) {
         if( has_map ) {
-            shots = std::max( ccb::domains::items::shots_remaining( maybe_weapon, target_map( char_self ), &char_self ),
+            shots = std::max( ccb::domains::items::shots_remaining( maybe_weapon, target_map( char_self ),
+                              &char_self ),
                               pretend_ammo );
         } else {
             const int req = ccb::domains::items::ammo_required( maybe_weapon );
@@ -203,12 +213,14 @@ double ccb::domains::character::evaluate_weapon_internal( const Character &char_
                    char_self.disp_name( true ), maybe_weapon.type->get_id().str(), val_gun );
     double val_melee = ccb::domains::character::melee_value( char_self,  maybe_weapon );
     add_msg_debug( debugmode::DF_NPC_ITEMAI,
-                   "%s %s valued at <color_light_cyan>%1.2f as a melee weapon to wield</color>.", char_self.disp_name( true ),
+                   "%s %s valued at <color_light_cyan>%1.2f as a melee weapon to wield</color>.",
+                   char_self.disp_name( true ),
                    maybe_weapon.type->get_id().str(), val_melee );
     double val = std::max( val_gun, val_melee );
 
 
-    if( char_self.is_wielding( maybe_weapon ) || ( !char_self.get_wielded_item() && maybe_weapon.is_null() ) ) {
+    if( char_self.is_wielding( maybe_weapon ) || ( !char_self.get_wielded_item() &&
+            maybe_weapon.is_null() ) ) {
         char_self.mind().cached_info.emplace( "weapon_value", val );
     }
     return val;
@@ -230,7 +242,8 @@ double ccb::domains::character::melee_value( const Character &char_self,  const 
     }
 
     // value style weapons more
-    if( !char_self.progression().martial_arts_data->enumerate_known_styles( weap.type->get_id() ).empty() ) {
+    if( !char_self.progression().martial_arts_data->enumerate_known_styles(
+            weap.type->get_id() ).empty() ) {
         my_value *= 1.5;
     }
 
@@ -302,7 +315,8 @@ void disarm_npc( Character &actor, npc &target )
             //~ %s: weapon name
             actor.add_msg_if_player( _( "You grab at %s and pull with all your force!" ), it->tname() );
             //~ %1$s: weapon name, %2$s: NPC name
-            actor.add_msg_if_player( _( "You forcefully take %1$s from %2$s!" ), it->tname(), target.get_name() );
+            actor.add_msg_if_player( _( "You forcefully take %1$s from %2$s!" ), it->tname(),
+                                     target.get_name() );
             // wield() will deduce our moves, consider to deduce more/less moves for balance
             actor.wield( it );
         } else if( my_roll >= their_roll / 2 ) {
@@ -358,8 +372,8 @@ void steal_from_npc( Character &actor, npc &target )
         } );
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            actor.world(), ccb::protocol::ChoiceSpec::select_one(
-            "melee::steal_item", _( "Steal what?" ), std::move( opts ) ) );
+                actor.world(), ccb::protocol::ChoiceSpec::select_one(
+                    "melee::steal_item", _( "Steal what?" ), std::move( opts ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||
         *ans->selected_index < 0 ||
         static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {

@@ -98,7 +98,7 @@ static void apply_host_mutations( npc &host_npc, const JsonObject &jo )
 }
 
 static std::string compute_host_gear_signature( const JsonObject &jo,
-                                                const std::string &incoming_wielded )
+        const std::string &incoming_wielded )
 {
     // Fingerprint: worn list + appearance array + wielded + weight.
     std::string sig;
@@ -150,7 +150,7 @@ static void apply_host_worn_items( ccb::sim::WorldRuntime &rt, npc &host_npc,
         if( !worn_item.typeId().is_empty() && worn_item.typeId().is_valid() ) {
             applied_log += worn_item.typeId().str() + ' ';
             host_npc.inventory_state().worn.wear_item( host_npc, worn_item,
-                                                       false, false, true, true );
+                    false, false, true, true );
         }
     }
     mp_log( "[cdda-mp] host_worn applied: [" + applied_log + "]" );
@@ -387,7 +387,7 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
             client_send_join( session, *session.local_player );
         } catch( const std::exception & ) {
             leave_client_replica( rt,
-                _( "Could not load or save your multiplayer identity.  Restore its configuration backup before reconnecting." ) );
+                                  _( "Could not load or save your multiplayer identity.  Restore its configuration backup before reconnecting." ) );
             return;
         }
     }

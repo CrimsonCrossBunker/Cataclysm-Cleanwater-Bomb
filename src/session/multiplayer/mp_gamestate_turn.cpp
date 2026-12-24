@@ -280,7 +280,7 @@ void finish_remote_character_turn( npc &actor )
             peer->turn.remote_moves = actor.get_moves();
             if( peer->inventory_before_turn ) {
                 const auto update = make_inventory_turn_update( actor, *peer->inventory_before_turn,
-                    peer->pickup );
+                                    peer->pickup );
                 peer->inventory_before_turn.reset();
                 if( update ) {
                     if( const auto server = get_active_server( session ) ) {
@@ -448,7 +448,8 @@ bool should_fast_forward( const ccb::sim::WorldRuntime &rt )
         if( actor->has_effect( effect_sleep ) ) {
             continue;
         }
-        const bool passive = actor->mind().activity ? is_passive_activity( actor->mind().activity.id().str() ) :
+        const bool passive = actor->mind().activity ? is_passive_activity(
+                                 actor->mind().activity.id().str() ) :
                              recipient.observation.partner_activity == "ACT_HELP_PARTNER";
         if( !passive ) {
             return false;
@@ -598,9 +599,11 @@ void mp_tick_proxy_activity( npc &guy )
     // move-handler logic isn't surprised by an unexpected proxy moves value.
     const int saved = guy.get_moves();
     guy.set_moves( 100 );
-    const std::string before = guy.mind().activity ? guy.mind().activity.id().str() : std::string( "none" );
+    const std::string before = guy.mind().activity ? guy.mind().activity.id().str() :
+                               std::string( "none" );
     guy.mind().activity.do_turn( guy );
-    const std::string after = guy.mind().activity ? guy.mind().activity.id().str() : std::string( "none" );
+    const std::string after = guy.mind().activity ? guy.mind().activity.id().str() :
+                              std::string( "none" );
     guy.set_moves( saved );
     mp_log( "[cdda-mp] PROXY-ACT-TICK: proxy '" + guy.identity().name +
             "' before=" + before + " after=" + after +

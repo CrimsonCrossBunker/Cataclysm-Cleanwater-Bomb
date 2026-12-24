@@ -340,6 +340,38 @@ content.add(content.Recipe {
 )
 
 content.add(content.Recipe {
+    id = "food_dryer_cabinet",
+    result = "food_dryer_cabinet",
+    category = "CC_APPLIANCE",
+    subcategory = "CSC_APPLIANCE_UTILITY",
+    duration_moves = 1200000,
+    activity_level = MODERATE_EXERCISE,
+    autolearn = true,
+    skill = "fabrication",
+    difficulty = 6,
+}
+    :component_any({
+            { id = "element", count = 16 },
+            { id = "crude_heating_element", count = 24 }
+        })
+    :component("motor_small", 2)
+    :component("cable", 50)
+    :component("sheet_metal", 12)
+    :component("power_supply", 1)
+    :component("solder_wire", 60)
+    :quality("HAMMER", 2, 1)
+    :quality("SAW_M", 1, 1)
+    :quality("SCREW", 1, 1)
+    :quality("WRENCH", 1, 1)
+    :requirement("welding_standard", 240)
+    :requirement("steel_standard", 6)
+    :proficiency("prof_appliance_repair")
+    :proficiency("prof_metalworking")
+    :proficiency("prof_welding_basic", { skill_penalty = 0.5 })
+    :proficiency("prof_welding")
+)
+
+content.add(content.Recipe {
     id = "atlas_hydronic_boiler",
     result = "atlas_hydronic_boiler",
     category = "CC_APPLIANCE",

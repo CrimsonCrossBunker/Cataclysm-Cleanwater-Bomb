@@ -111,12 +111,14 @@ void inventory_column::collate()
             if( e->is_item() && e->get_category_ptr() == outer->get_category_ptr() &&
                 e->any_item()->is_favorite == outer->any_item()->is_favorite &&
                 e->any_item()->typeId() == outer->any_item()->typeId() &&
-                std::min( 0, ccb::domains::items::link_length( *(e->any_item()) ) ) == std::min( 0, ccb::domains::items::link_length( *(outer->any_item()) ) ) &&
-                ccb::domains::items::max_link_length( *(e->any_item()) ) == ccb::domains::items::max_link_length( *(outer->any_item()) ) &&
+                std::min( 0, ccb::domains::items::link_length( *( e->any_item() ) ) ) == std::min( 0,
+                        ccb::domains::items::link_length( *( outer->any_item() ) ) ) &&
+                ccb::domains::items::max_link_length( *( e->any_item() ) ) == ccb::domains::items::max_link_length(
+                    *( outer->any_item() ) ) &&
                 ( !indent_entries() ||
                   e->any_item().parent_item() == outer->any_item().parent_item() ) &&
                 ( e->is_collation_header() || !e->chevron ) &&
-                ccb::domains::items::is_same_relic( *(e->any_item()),  *outer->any_item() ) ) {
+                ccb::domains::items::is_same_relic( *( e->any_item() ),  *outer->any_item() ) ) {
 
                 if( !outer->is_collated() ) {
                     outer->collation_meta = std::make_shared<collation_meta_t>(

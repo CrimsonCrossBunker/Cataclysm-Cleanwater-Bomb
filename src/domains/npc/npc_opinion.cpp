@@ -258,7 +258,8 @@ float npc::vehicle_danger( int radius ) const
     for( size_t i = 0; i < vehicles.size(); ++i ) {
         const wrapped_vehicle &wrapped_veh = vehicles[i];
         if( wrapped_veh.v->is_moving() ) {
-            const auto &points_to_check = ccb::domains::vehicles::autopilot::immediate_path( *(wrapped_veh.v),  &here );
+            const auto &points_to_check = ccb::domains::vehicles::autopilot::immediate_path( *( wrapped_veh.v ),
+                                          &here );
             point_abs_ms p( pos_abs().xy() );
             if( points_to_check.find( p ) != points_to_check.end() ) {
                 danger = i;
@@ -300,7 +301,8 @@ void npc::make_angry()
     }
 
     // Make associated faction, if any, angry at the player too.
-    if( identity_.my_fac && !identity_.my_fac->lone_wolf_faction && identity_.my_fac->id != faction_amf ) {
+    if( identity_.my_fac && !identity_.my_fac->lone_wolf_faction &&
+        identity_.my_fac->id != faction_amf ) {
         identity_.my_fac->likes_u = std::min( -15, identity_.my_fac->likes_u - 5 );
         identity_.my_fac->respects_u = std::min( -15, identity_.my_fac->respects_u - 5 );
         identity_.my_fac->trusts_u = std::min( -15, identity_.my_fac->trusts_u - 5 );
@@ -321,7 +323,7 @@ void npc::on_attacked( const Creature &attacker, const bool intentional )
     hallucination_die( &here, nullptr );
 
     const ccb::sim::WorldRuntime *const rt = attacker.world() != nullptr ? attacker.world() :
-        self_rt;
+            self_rt;
     if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( attacker ) &&
         !is_enemy() && !is_dead() && !guaranteed_hostile() ) {
         if( is_player_ally() ) {
@@ -365,9 +367,9 @@ void npc::decide_needs()
         elem = 20;
     }
     if( weapon && weapon->is_gun() ) {
-        units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( *(weapon) );
+        units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( *( weapon ) );
         if( energy_drain > 0_kJ ) {
-            units::energy energy_charges = ccb::domains::items::energy_remaining( *(weapon),  this );
+            units::energy energy_charges = ccb::domains::items::energy_remaining( *( weapon ),  this );
             needrank[need_ammo] = static_cast<double>( energy_charges / energy_drain );
         } else {
             const ammotype ammo_type = weapon->ammo_type();
@@ -385,7 +387,8 @@ void npc::decide_needs()
     needrank[need_weapon] = ccb::domains::character::evaluate_weapon( *this,  weap );
     needrank[need_food] = 15 - get_hunger();
     needrank[need_drink] = 15 - get_thirst();
-    ccb::domains::character::cache_visit_items_with( *this,  "is_food", &item::is_food, [&]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( *this,  "is_food",
+    &item::is_food, [&]( const item_location & it ) {
         needrank[ need_food ] += ccb::domains::character::nutrition_for( *this,  *it ) / 4.0;
         needrank[ need_drink ] += it->get_comestible()->quench / 4.0;
     } );
@@ -507,7 +510,8 @@ void npc::add_new_mission( class mission *miss )
     chatbin.add_new_mission( miss );
 }
 
-const std::array<std::pair<std::string, overmap_location_str_id>, npc_need::num_needs> npc::need_data = {
+const std::array<std::pair<std::string, overmap_location_str_id>, npc_need::num_needs>
+npc::need_data = {
     {
         { "need_none", overmap_location_source_of_anything },
         { "need_ammo", overmap_location_source_of_ammo },

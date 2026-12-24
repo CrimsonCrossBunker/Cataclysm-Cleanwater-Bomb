@@ -51,7 +51,8 @@ void setup_clean_test_world()
 
 } // namespace
 
-TEST_CASE( "town_phase_t2_submap_actualize_feature_mask_and_vehicle_check", "[town][t2][actualize]" )
+TEST_CASE( "town_phase_t2_submap_actualize_feature_mask_and_vehicle_check",
+           "[town][t2][actualize]" )
 {
     using ccb::domains::maps::SMF_ACTUALIZE_TILE_SCAN_MASK;
     using ccb::domains::maps::SMF_FURN_PLANT;
@@ -139,7 +140,7 @@ TEST_CASE( "town_phase_t3_vehicle_item_processor_index_and_skip", "[town][t3][ac
     map &here = get_map();
     const tripoint_bub_ms cart_pos( 65, 65, 0 );
     vehicle *const cart = here.add_vehicle( vproto_id( "shopping_cart" ), cart_pos, 0_degrees, 0,
-                                           veh_spawn_status::UNDAMAGED );
+                                            veh_spawn_status::UNDAMAGED );
     REQUIRE( cart != nullptr );
     CHECK( cart->fuel_containers.empty() );
     CHECK_FALSE( cart->has_fluid_tanks );

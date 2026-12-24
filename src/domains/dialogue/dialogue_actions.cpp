@@ -125,7 +125,7 @@ talk_effect_fun_t::func dialogue_action::add_effect( bool is_npc, str_or_var new
         str_or_var target, bool permanent, bool force, dbl_or_var dov_intensity )
 {
     return [is_npc, new_effect, dov_duration, target, permanent, force,
-    dov_intensity]( dialogue & d ) {
+            dov_intensity]( dialogue & d ) {
         d.actor( is_npc )->add_effect( efftype_id( new_effect.evaluate( d ) ),
                                        dov_duration.evaluate( d ),
                                        target.evaluate( d ), permanent, force,

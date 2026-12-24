@@ -151,7 +151,8 @@ Character *find_bionic_nurse_target( const map &here, const monster &z )
 
 bool handle_grabbed_nurse_patient( const map &here, monster *z, Character *target )
 {
-    for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here, target->pos_bub(), 1 ) ) {
+    for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here, target->pos_bub(),
+            1 ) ) {
         const std::optional<mtype_id> mon_id = critter->monster_type_id();
         if( !mon_id || critter == z ) {
             continue;
@@ -198,7 +199,8 @@ bool mattack::nurse_operate( monster *z )
 {
     const map &here = target_map( z );
 
-    if( z->has_effect( effect_dragging ) || z->has_effect( effect_operating ) ) {
+    if( z->has_effect( effect_dragging ) || z->has_effect( effect_operating ) ||
+        z->has_effect_with_flag( flag_id( "NO_GRAB" ) ) ) {
         return false;
     }
     const ccb::sim::WorldRuntime *const rt = z->world();

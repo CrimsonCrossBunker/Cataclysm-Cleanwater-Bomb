@@ -138,7 +138,7 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const farming_command choice = capture_farming_command( who, here, here.get_abs( position ),
-        farming_action::marloss );
+                                   farming_action::marloss );
     const bool offering = !who.has_trait( trait_THRESH_MYCUS ) &&
                           who.has_trait( trait_THRESH_MARLOSS );
     const bool automatic = options_manager::get_option<bool>(
@@ -183,13 +183,13 @@ void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
-        farming_action::gather );
+                             farming_action::gather );
     if( !automatic && you.world() != nullptr && &you == &you.world()->player() &&
         you.has_quality( qual_DIG ) ) {
         const std::string prompt_msg = string_format(
                                            _( "Dig up %s?  This kills the tree!" ), here.tername( examp ) );
         const std::optional<bool> dig_ans = ccb::internal::iexamine_split::query_confirm(
-                you.world(), "iexamine::tree_hickory_dig", prompt_msg );
+                                                you.world(), "iexamine::tree_hickory_dig", prompt_msg );
         if( !dig_ans ) {
             return;
         }
@@ -247,7 +247,7 @@ std::optional<farming_command> query_maple_work( Character &who,
     const auto origin = who.pos_abs();
     const auto generation = who.mind().activity.identity_generation();
     farming_command choice = capture_farming_command( who, here, here.get_abs( position ),
-        farming_action::maple_tap );
+                             farming_action::maple_tap );
     const auto valid = [&]() {
         return lifetime && context && who.pos_abs() == origin &&
                who.mind().activity.identity_generation() == generation && choice.target.matches( here );
@@ -351,7 +351,7 @@ std::optional<farming_command> query_maple_work( Character &who,
                 return std::nullopt;
             }
             choice.sap_destination = query_liquid_destination( who, *items.sap, &*items.container,
-                items.sap->uid().get_value(), true );
+                                     items.sap->uid().get_value(), true );
             if( !valid() || choice.sap_destination->kind == LD_NULL ) {
                 return std::nullopt;
             }
@@ -407,7 +407,7 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const farming_command choice = capture_farming_command( you, here,
-        here.get_abs( examp ), farming_action::forage );
+                                   here.get_abs( examp ), farming_action::forage );
     // NPCs already chose to forage via address_needs; the local frontend owns prompts.
     if( you.world() != nullptr && &you == &you.world()->player() &&
         ( !here.i_at( examp ).empty() || here.veh_at( examp ) ||
@@ -458,7 +458,7 @@ void trap::examine( Character &you, const tripoint_bub_ms &examp ) const
                               you.worn_with_flag(
                                   flag_DIMENSIONAL_ANCHOR ) ) ) { // Separated so saying no doesn't trigger the other query.
         const std::string takedown_prompt = string_format( _( "There is a %s there.  Take down?" ),
-            name() );
+                                            name() );
         const std::optional<bool> take_ans = ccb::internal::iexamine_split::query_confirm(
                 you.world(), "iexamine::trap_takedown", takedown_prompt );
         if( !take_ans || !*take_ans ) {

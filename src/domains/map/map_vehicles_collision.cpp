@@ -221,7 +221,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
     ccb::domains::vehicles::autopilot::stop_autodriving( veh2 );
 
     // Check whether local player sees the collision, and log a message if so
-    const Character *const you = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
+    const Character *const you = map_self.world() != nullptr ? map_self.world()->primary_avatar() :
+                                 nullptr;
     const tripoint_bub_ms part1_pos = veh.bub_part_pos( map_self, vp1 );
     const tripoint_bub_ms part2_pos = veh2.bub_part_pos( map_self, vp2 );
     if( you != nullptr && ( you->sees( map_self, part1_pos ) || you->sees( map_self, part2_pos ) ) ) {
@@ -230,8 +231,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
         //~ %3$s: second vehicle display name (with "the")
         //~ %4$s: second part name
         ccb::sim::messages::push( you->world(),  m_bad, _( "The %1$s's %2$s collides with %3$s's %4$s." ),
-                 veh.name, vp1.info().name(),
-                 veh2.disp_name(), vp2.info().name() );
+                                  veh.name, vp1.info().name(),
+                                  veh2.disp_name(), vp2.info().name() );
     }
 
     float dmg;
@@ -310,7 +311,7 @@ void ccb::domains::maps::register_vehicle_zone( map &map_self,  vehicle *veh )
 bool ccb::domains::maps::deregister_vehicle_zone( const map &map_self,  zone_data &zone )
 {
     vehicle *owner = zone.get_vehicle_owner().get();
-    for( const wrapped_vehicle &wrapped : const_cast<map *>( (&map_self) )->get_vehicles() ) {
+    for( const wrapped_vehicle &wrapped : const_cast<map *>( ( &map_self ) )->get_vehicles() ) {
         if( wrapped.v == nullptr || ( owner != nullptr && wrapped.v != owner ) ) {
             continue;
         }
@@ -346,7 +347,8 @@ bool ccb::domains::maps::deregister_vehicle_zone( const map &map_self,  zone_dat
 }
 
 
-std::set<tripoint_bub_ms> ccb::domains::maps::get_moving_vehicle_targets( map &map_self,  const Creature &z, int max_range )
+std::set<tripoint_bub_ms> ccb::domains::maps::get_moving_vehicle_targets( map &map_self,
+        const Creature &z, int max_range )
 {
     const tripoint_bub_ms zpos( z.pos_bub() );
     std::set<tripoint_bub_ms> priority;
@@ -435,7 +437,8 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character *play
 
     // Move passengers and pets
     bool complete = false;
-    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                        nullptr;
     // loop until everyone has moved or for each passenger
     for( size_t i = 0; !complete && i < riders.size(); i++ ) {
         complete = true;

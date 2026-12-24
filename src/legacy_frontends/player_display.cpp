@@ -22,14 +22,16 @@ static bool should_combine_bps( const Character &p, const bodypart_id &l, const 
            temperature_print_rescaling( p.get_part_temp_conv( l ) ) == temperature_print_rescaling(
                p.get_part_temp_conv( r ) ) &&
            // selected_clothing covers both or neither parts
-           ( !selected_clothing || ( ccb::domains::items::covers( *(selected_clothing),  l ) == ccb::domains::items::covers( *(selected_clothing),  r ) ) ) &&
+           ( !selected_clothing ||
+             ( ccb::domains::items::covers( *( selected_clothing ),
+                                            l ) == ccb::domains::items::covers( *( selected_clothing ),  r ) ) ) &&
            // they have the same HP
            p.get_part_hp_cur( l ) == p.get_part_hp_cur( r );
 
 }
 
 std::vector<std::pair<bodypart_id, bool>> list_and_combine_bps( const Character &p,
-        const item *selected_clothing )
+                                       const item *selected_clothing )
 {
     // bool represents whether the part has been combined with its other half
     std::vector<std::pair<bodypart_id, bool>> bps;
@@ -37,7 +39,7 @@ std::vector<std::pair<bodypart_id, bool>> list_and_combine_bps( const Character 
         // assuming that a body part has at most one other half
         if( should_combine_bps( p, bp, bp->opposite_part.id(), selected_clothing ) ) {
             if( std::find( bps.begin(), bps.end(), std::pair<bodypart_id, bool>( bp->opposite_part.id(),
-                    true ) ) == bps.end() ) {
+                           true ) ) == bps.end() ) {
                 // only add one
                 bps.emplace_back( bp, true );
             }
@@ -57,7 +59,7 @@ void character_ui::print_encumbrance( const Character &who, ui_adaptor &ui,
 {
     // bool represents whether the part has been combined with its other half
     const std::vector<std::pair<bodypart_id, bool>> bps = list_and_combine_bps( who,
-        selected_clothing );
+            selected_clothing );
 
     // width/height excluding title & scrollbar
     const int height = getmaxy( win ) - 1;
@@ -65,7 +67,7 @@ void character_ui::print_encumbrance( const Character &who, ui_adaptor &ui,
     const int width = getmaxx( win ) - ( do_draw_scrollbar ? 1 : 0 );
     // index of the first printed bodypart from `bps`
     const int firstline = clamp( line - height / 2, 0, std::max( 0,
-        static_cast<int>( bps.size() ) - height ) );
+                                 static_cast<int>( bps.size() ) - height ) );
 
     /*** I chose to instead only display X+Y instead of X+Y=Z. More room was needed ***
      *** for displaying triple digit encumbrance, due to new encumbrance system.    ***
@@ -85,7 +87,8 @@ void character_ui::print_encumbrance( const Character &who, ui_adaptor &ui,
         int encumbrance = who.get_part_encumbrance( bp );
         int layer_penalty = who.get_part_layer_penalty( bp );
 
-        const bool highlighted = selected_clothing ? ccb::domains::items::covers( *(selected_clothing),  bp ) : false;
+        const bool highlighted = selected_clothing ? ccb::domains::items::covers( *( selected_clothing ),
+                                 bp ) : false;
         std::string out = body_part_name_as_heading( bp, combine ? 2 : 1 );
         if( utf8_width( out ) > 7 ) {
             out = utf8_truncate( out, 7 );
@@ -145,7 +148,7 @@ static std::string get_score_text( const std::string &sc_name, float cur_score, 
 
     nc_color score_c = limb_score_current_color( cur_score, bp_score );
     std::string sc_txt = colorize( string_format( "%.2f (%.f%%)", cur_score,
-        cur_score * 100.f / bp_score ), score_c );
+                                   cur_score * 100.f / bp_score ), score_c );
     //~ 1$ = name of the limb score (ex: Balance), 2$ = current score value (colored)
     return string_format( _( "%1$s score: %2$s" ), sc_name, sc_txt );
 }
@@ -192,7 +195,7 @@ std::vector<std::string> display::get_encumbrance_description( const Character &
             std::string desc = mod.description().translated();
             std::string valstr = colorize( string_format( "%.2f", mod.modifier( you ) ),
                                            limb_score_current_color( part->get_limb_score( you, sc.first ) * sc.second,
-                                               bp->get_limb_score( sc.first ) * sc.second ) );
+                                                   bp->get_limb_score( sc.first ) * sc.second ) );
             s.emplace_back( string_format( "%s: %s%s", desc, mod.mod_type_str(), valstr ) );
         }
     }
@@ -236,7 +239,8 @@ void append_pain_and_starvation_effects( const Character &you,
     const bool severe = bmi < character_weight_category::emaciated;
     const std::string starvation_name = severe ? _( "Severely Malnourished" ) : _( "Malnourished" );
     std::string starvation_text = severe ?
-                                  _( "Your body is severely weakened by starvation.  You might die if you don't start eating regular meals!\n\n" ) :
+                                  _( "Your body is severely weakened by starvation.  You might die if you don't start eating regular meals!\n\n" )
+                                  :
                                   _( "Your body is weakened by starvation.  Only time and regular meals will help you recover.\n\n" );
     if( bmi < character_weight_category::normal ) {
         const stat_mod wpen = ccb::domains::character::get_weight_penalty( you );
@@ -423,7 +427,7 @@ void player_display_windows::init_top_windows(
         ui_tip_arg.position_from_window( w_tip );
     } );
     ui_tip.mark_resize();
-    ui_tip.on_redraw( [&, customize_character]( ui_adaptor & ui_tip_arg ) {
+    ui_tip.on_redraw( [ &, customize_character]( ui_adaptor & ui_tip_arg ) {
         ui_tip_arg.disable_cursor();
         draw_tip( w_tip, you, race, ctxt, customize_character, tip_btn_highlight );
     } );
@@ -484,7 +488,8 @@ void player_display_windows::init_trait_bionic_columns(
     const std::vector<bionic_grouping> &bionicslist,
     unsigned int trait_win_size_y_max, unsigned int bionics_win_size_y_max )
 {
-    ui_traits.on_screen_resize( [&, trait_win_size_y_max, bionics_win_size_y_max]( ui_adaptor & ui_traits_arg ) {
+    ui_traits.on_screen_resize( [ &, trait_win_size_y_max,
+       bionics_win_size_y_max]( ui_adaptor & ui_traits_arg ) {
         std::tie( trait_win_size_y, bionics_win_size_y ) = calculate_shared_column_win_height(
                     TERMY - infooffsetybottom, trait_win_size_y_max, bionics_win_size_y_max );
         w_traits = catacurses::newwin( trait_win_size_y, grid_width,
@@ -503,7 +508,8 @@ void player_display_windows::init_trait_bionic_columns(
         draw_traits_tab( ui_traits_arg, w_traits, line, curtab, traitslist, ctxt );
     } );
 
-    ui_bionics.on_screen_resize( [&, trait_win_size_y_max, bionics_win_size_y_max]( ui_adaptor & ui_bionics_arg ) {
+    ui_bionics.on_screen_resize( [ &, trait_win_size_y_max,
+       bionics_win_size_y_max]( ui_adaptor & ui_bionics_arg ) {
         std::tie( trait_win_size_y, bionics_win_size_y ) = calculate_shared_column_win_height(
                     TERMY - infooffsetybottom, trait_win_size_y_max, bionics_win_size_y_max );
         w_bionics = catacurses::newwin( bionics_win_size_y, grid_width,
@@ -529,7 +535,8 @@ void player_display_windows::init_effect_prof_columns(
     const std::vector<std::pair<std::string, std::string>> &effect_name_and_text,
     unsigned int effect_win_size_y_max, unsigned int proficiency_win_size_y_max )
 {
-    ui_effects.on_screen_resize( [&, effect_win_size_y_max, proficiency_win_size_y_max]( ui_adaptor & ui_effects_arg ) {
+    ui_effects.on_screen_resize( [ &, effect_win_size_y_max,
+       proficiency_win_size_y_max]( ui_adaptor & ui_effects_arg ) {
         std::tie( effect_win_size_y, proficiency_win_size_y ) = calculate_shared_column_win_height(
                     TERMY - infooffsetybottom, effect_win_size_y_max, proficiency_win_size_y_max );
         w_effects = catacurses::newwin( effect_win_size_y, grid_width,
@@ -548,13 +555,14 @@ void player_display_windows::init_effect_prof_columns(
         draw_effects_tab( ui_effects_arg, w_effects, line, curtab, effect_name_and_text, ctxt );
     } );
 
-    ui_proficiencies.on_screen_resize( [&, effect_win_size_y_max, proficiency_win_size_y_max]( ui_adaptor & ui_proficiencies_arg ) {
+    ui_proficiencies.on_screen_resize( [ &, effect_win_size_y_max,
+       proficiency_win_size_y_max]( ui_adaptor & ui_proficiencies_arg ) {
         std::tie( effect_win_size_y, proficiency_win_size_y ) = calculate_shared_column_win_height(
                     TERMY - infooffsetybottom, effect_win_size_y_max, proficiency_win_size_y_max );
         const point profstart = point( grid_width * 2 + 2, infooffsetybottom + effect_win_size_y + 1 );
         w_proficiencies = catacurses::newwin( proficiency_win_size_y, grid_width, profstart );
         w_proficiencies_border = catacurses::newwin( proficiency_win_size_y + 1, grid_width + 2,
-                                                     profstart + point::west );
+                                 profstart + point::west );
         border_proficiencies.set( profstart + point::north_west, point( grid_width + 2,
                                   proficiency_win_size_y + 2 ) );
         ui_proficiencies_arg.position_from_window( w_proficiencies_border );
@@ -576,7 +584,7 @@ void player_display_windows::init_skill_and_info_windows(
     std::vector<HeaderSkill> &skillslist, const std::vector<speedlist_entry> &speedlist,
     unsigned int skill_win_size_y_max )
 {
-    ui_skills.on_screen_resize( [&, skill_win_size_y_max]( ui_adaptor & ui_skills_arg ) {
+    ui_skills.on_screen_resize( [ &, skill_win_size_y_max]( ui_adaptor & ui_skills_arg ) {
         const unsigned int maxy = static_cast<unsigned>( TERMY );
         skill_win_size_y = skill_win_size_y_max;
         if( skill_win_size_y + infooffsetybottom > maxy ) {
@@ -654,7 +662,8 @@ void Character::disp_info( bool customize_character )
     const unsigned int proficiency_win_size_y_max = 1 +
             ccb::domains::character::display_proficiencies( *this ).size();
 
-    std::vector<trait_and_var> traitslist = ccb::domains::character::get_mutations_variants( *this,  false );
+    std::vector<trait_and_var> traitslist = ccb::domains::character::get_mutations_variants( *this,
+                                            false );
     std::sort( traitslist.begin(), traitslist.end(), trait_var_display_sort );
     const unsigned int trait_win_size_y_max = 1 + traitslist.size();
 

@@ -483,7 +483,8 @@ static std::string draw_speed_summary( Character &you )
     }
     if( ccb::domains::character::kcal_speed_penalty( you ) < 0 ) {
         pen = std::abs( ccb::domains::character::kcal_speed_penalty( you ) );
-        pge_str = pgettext( "speed penalty", ccb::domains::character::get_bmi( you ) < character_weight_category::underweight ?
+        pge_str = pgettext( "speed penalty",
+                            ccb::domains::character::get_bmi( you ) < character_weight_category::underweight ?
                             "Starving" : "Underfed" );
         desc += colorize( string_format( _( "%s: -%2d%%" ), pge_str, pen ), c_red );
         desc += "\n";

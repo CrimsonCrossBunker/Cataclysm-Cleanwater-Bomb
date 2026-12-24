@@ -161,7 +161,7 @@ std::list<item> profession::items( bool male, const std::vector<trait_id> &trait
         }
         for( auto inner = std::next( outer ); inner != result.end(); ) {
             if( outer->stacks_with( *inner ) ) {
-                ccb::domains::items::merge_charges( *(outer),  *inner );
+                ccb::domains::items::merge_charges( *( outer ),  *inner );
                 inner = result.erase( inner );
             } else {
                 ++inner;
@@ -411,7 +411,7 @@ void json_item_substitution::load( const JsonObject &jo )
     } else if( jo.has_member( "bonus" ) ) {
         // bonuses mode
         const item_group_id &bonus_items = item_group::load_item_group( jo.get_member( "group" ),
-            "collection", "bonus items" );
+                                           "collection", "bonus items" );
         bonuses.emplace_back( bonus_items, trait_requirements( jo.get_object( "bonus" ) ) );
     }
 }

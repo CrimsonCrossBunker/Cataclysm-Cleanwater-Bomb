@@ -199,7 +199,7 @@ static bool abstract_capacity_holds( const item &craft, const step_source_contex
     for( const auto &[key, slots] : intrinsic_quality_slots ) {
         const auto &[qual, level] = key;
         if( src.present_char == nullptr ||
-            !ccb::domains::character::has_intrinsic_quality( *(src.present_char),  qual, level,
+            !ccb::domains::character::has_intrinsic_quality( *( src.present_char ),  qual, level,
                     static_cast < int >( slots.size() ) ) ) {
             return false;
         }
@@ -373,7 +373,8 @@ acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
     const std::vector<craft_reservation::binding> requests =
         step_binding_requests( craft, rec, idx );
     if( requests.empty() ) {
-        const bool no_lease = ccb::domains::items::get_reservation_expiry( craft ) == calendar::before_time_starts;
+        const bool no_lease = ccb::domains::items::get_reservation_expiry( craft ) ==
+                              calendar::before_time_starts;
         ccb::domains::items::set_reserved_tile( craft, craft_site_tile( loc ) );
         if( ccb::domains::items::get_reserved_tile( craft ) ) {
             ccb::domains::items::reservation_owner_token( craft );
@@ -418,9 +419,11 @@ acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
     const std::vector<provider_candidate> available =
         filter_available_for_binding( rt, admitted, craft );
     const std::vector<provider_candidate> bindable =
-        collapse_merge_classes( available, ccb::domains::items::get_reservations( craft ), requests, src.present_char );
+        collapse_merge_classes( available, ccb::domains::items::get_reservations( craft ), requests,
+                                src.present_char );
     const std::vector<candidate_class> classes =
-        build_candidate_classes( bindable, available, requests, ccb::domains::items::get_reservations( craft ),
+        build_candidate_classes( bindable, available, requests,
+                                 ccb::domains::items::get_reservations( craft ),
                                  src.present_char );
 
     selection_context ctx;
@@ -464,7 +467,8 @@ acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
         state.next_abstract_slot = std::max( state.next_abstract_slot, b.occurrence_slot + 1 );
     }
     const uint64_t fingerprint = pool_fingerprint( classes, available, src.present_char, here );
-    if( ccb::domains::items::get_reservation_search_attempts( craft ) >= craft_reservation::search_escalation_cap ) {
+    if( ccb::domains::items::get_reservation_search_attempts( craft ) >=
+        craft_reservation::search_escalation_cap ) {
         if( ccb::domains::items::get_reservation_pool_fingerprint( craft ) == fingerprint ) {
             return acquire_outcome::deferred;
         }
@@ -530,7 +534,8 @@ void craft_actualize_alarm( ccb::sim::WorldRuntime *rt, item &craft, time_point 
     const std::string alarm_msg = string_format( _( "Your timer goes off: %s" ), ready_msg );
 
     Character &u = rt->u();
-    if( ccb::domains::items::get_craft_results( craft ).owner_selects_destination && ccb::domains::items::get_crafter_id( craft ) != u.getID() ) {
+    if( ccb::domains::items::get_craft_results( craft ).owner_selects_destination &&
+        ccb::domains::items::get_crafter_id( craft ) != u.getID() ) {
         Character *owner = resolve_crafter( rt, ccb::domains::items::get_crafter_id( craft ) );
         const tripoint_bub_ms sound_pos = owner ? owner->pos_bub() :
                                           ( rt->active_map_context() != nullptr ? loc.pos_bub( rt->current_map() ) : u.pos_bub() );
@@ -570,7 +575,7 @@ void craft_relocated( const item_location &landed )
     std::vector < item * > crafts;
     root->visit_items( [&crafts]( item * node, item * ) {
         if( node->is_craft() &&
-            ccb::domains::items::get_passive_started_at( *(node) ) != calendar::before_time_starts ) {
+            ccb::domains::items::get_passive_started_at( *( node ) ) != calendar::before_time_starts ) {
             crafts.push_back( node );
         }
         return VisitResponse::NEXT;

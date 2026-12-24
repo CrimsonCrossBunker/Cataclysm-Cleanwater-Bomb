@@ -219,8 +219,10 @@ static std::vector<tripoint_bub_ms> try_straight_grab_path(
         }
 
         // Strength check: vehicle moves for both push and pull
-        const int req_cur = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, vehicle_pos );
-        const int req_new = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, next_vehicle );
+        const int req_cur = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here,
+                            vehicle_pos );
+        const int req_new = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here,
+                            next_vehicle );
         if( req_cur > cached_arm_str || req_new > cached_arm_str ) {
             return {};
         }
@@ -239,7 +241,8 @@ static std::vector<tripoint_bub_ms> try_straight_grab_path(
 
 bool has_grabbed_single_tile_vehicle( const Character &you, const map &here )
 {
-    if( you.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::grab_matches( you,  here ) ) {
+    if( you.get_grab_type() != object_type::VEHICLE ||
+        !ccb::domains::character::grab_matches( you,  here ) ) {
         return false;
     }
     const tripoint_bub_ms veh_pos = you.pos_bub() + you.body_state().grab_point;
@@ -468,7 +471,8 @@ std::vector<tripoint_bub_ms> route_with_grab(
 {
     std::vector<tripoint_bub_ms> ret;
 
-    if( you.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::grab_matches( you,  here ) ) {
+    if( you.get_grab_type() != object_type::VEHICLE ||
+        !ccb::domains::character::grab_matches( you,  here ) ) {
         return ret;
     }
 

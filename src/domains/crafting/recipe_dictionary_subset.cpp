@@ -81,7 +81,7 @@ std::vector<const recipe *> recipe_subset::favorite( const ccb::sim::WorldRuntim
     std::vector<const recipe *> res;
     const ccb::domains::character::WorldUiSessionState *const ui =
         ccb::domains::character::world_ui_session_opt( wr );
-    if( ui == nullptr ) {
+    if( ui == nullptr || ui->favorite_recipes.empty() ) {
         return res;
     }
 
@@ -100,7 +100,7 @@ std::vector<const recipe *> recipe_subset::hidden( const ccb::sim::WorldRuntime 
     std::vector<const recipe *> res;
     const ccb::domains::character::WorldUiSessionState *const ui =
         ccb::domains::character::world_ui_session_opt( wr );
-    if( ui == nullptr ) {
+    if( ui == nullptr || ui->hidden_recipes.empty() ) {
         return res;
     }
 
@@ -138,12 +138,20 @@ std::vector<const recipe *> recipe_subset::recent( const ccb::sim::WorldRuntime 
     std::vector<const recipe *> res;
     const ccb::domains::character::WorldUiSessionState *const ui =
         ccb::domains::character::world_ui_session_opt( wr );
-    if( ui == nullptr ) {
+    if( ui == nullptr || ui->recent_recipes.empty() ) {
         return res;
     }
 
     for( auto rec_id = ui->recent_recipes.rbegin(); rec_id != ui->recent_recipes.rend();
          ++rec_id ) {
+        if( recipe_ids.count( *rec_id ) == 0 ) {
+            continue;
+        }
+        const recipe *const canonical = &( *rec_id ).obj();
+        if( *canonical && !canonical->obsolete && recipes.count( canonical ) > 0 ) {
+            res.push_back( canonical );
+            continue;
+        }
         std::copy_if( recipes.begin(), recipes.end(), std::back_inserter( res ),
         [&rec_id]( const recipe * r ) {
             return *r && !( *rec_id != r->ident() || r->obsolete );
@@ -354,7 +362,8 @@ bool recipe_matches_search( const recipe *r, std::string_view txt,
         case recipe_subset::search_type::length:
         case recipe_subset::search_type::volume:
         case recipe_subset::search_type::mass:
-            return ccb::domains::items::can_contain( item( r->result() ), scratch.filtered_fake_item ).success();
+            return ccb::domains::items::can_contain( item( r->result() ),
+                    scratch.filtered_fake_item ).success();
 
         case recipe_subset::search_type::covers: {
             const item result_item( r->result() );
@@ -404,7 +413,7 @@ bool recipe_matches_search( const recipe *r, std::string_view txt,
 }
 
 void prepare_recipe_search_filters( std::string_view txt, const recipe_subset::search_type key,
-                                  recipe_search_scratch &scratch, const ccb::sim::WorldRuntime *wr )
+                                    recipe_search_scratch &scratch, const ccb::sim::WorldRuntime *wr )
 {
     switch( key ) {
         case recipe_subset::search_type::length: {
@@ -632,25 +641,39 @@ void recipe_subset::include( const recipe *r, int custom_difficulty )
             difficulties[r] = custom_difficulty; // Added again with lower difficulty
         }
     } else {
-        // add recipe to category and component caches
-        for( const auto &opts : r->simple_requirements().get_components() ) {
-            for( const item_comp &comp : opts ) {
-                component[comp.type].insert( r );
-            }
-        }
         category[r->category].insert( r );
-        // Set the difficulty is it's not the default
+        // Set the difficulty if it's not the default
         if( custom_difficulty != r->difficulty ) {
             difficulties[r] = custom_difficulty;
         }
-        // insert the recipe
+        // insert the recipe; component index is rebuilt lazily on of_component()
         recipes.insert( r );
+        recipe_ids.insert( r->ident() );
+        component_dirty = true;
     }
 }
 
 void recipe_subset::remove( const recipe *r )
 {
-    recipes.erase( r );
+    if( recipes.erase( r ) == 0 || r == nullptr ) {
+        return;
+    }
+    difficulties.erase( r );
+    if( auto cat_it = category.find( r->category ); cat_it != category.end() ) {
+        cat_it->second.erase( r );
+        if( cat_it->second.empty() ) {
+            category.erase( cat_it );
+        }
+    }
+    const recipe_id &removed_id = r->ident();
+    const bool still_present = std::any_of( recipes.begin(), recipes.end(),
+    [&removed_id]( const recipe * elem ) {
+        return elem->ident() == removed_id;
+    } );
+    if( !still_present ) {
+        recipe_ids.erase( removed_id );
+    }
+    component_dirty = true;
 }
 
 void recipe_subset::include( const recipe_subset &subset )

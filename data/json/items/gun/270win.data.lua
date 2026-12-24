@@ -24,6 +24,7 @@ ccb.content.define_item {
     pockets = { { kind = "MAGAZINE", rigid = true, ammunition = { ["270win"] = 4 } } },
     inheritance = { add = { flags = { "BOLT_ACTION" } } },
     gun = {
+        chamber_capacity = 1,
         ammunition = { "270win" },
         dispersion = 70,
         clip_size = 4,

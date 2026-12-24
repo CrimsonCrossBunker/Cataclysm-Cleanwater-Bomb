@@ -41,11 +41,12 @@ static std::vector<tripoint_bub_ms> collect_group_spawn_locations(
     if( current_submap->is_uniform() ) {
         const tripoint_bub_ms upper_left{ SEEX * gp.x(), SEEY * gp.y(), gp.z() };
         if( !allow_on_terrain( upper_left ) ||
-            ( !ignore_inside_checks && map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, upper_left ) ) ) {
+            ( !ignore_inside_checks &&
+              map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, upper_left ) ) ) {
             const tripoint_abs_ms glp = map_self.get_abs( upper_left );
             dbg( D_WARNING ) << "Empty locations for group " << group.type.str() <<
-                                " at uniform submap " << gp.x() << "," << gp.y() << "," << gp.z() <<
-                                " global " << glp.x() << "," << glp.y() << "," << glp.z();
+                             " at uniform submap " << gp.x() << "," << gp.y() << "," << gp.z() <<
+                             " global " << glp.x() << "," << glp.y() << "," << glp.z();
             return locations;
         }
         ignore_terrain_checks = true;
@@ -73,8 +74,9 @@ static std::vector<tripoint_bub_ms> collect_group_spawn_locations(
     return locations;
 }
 
-void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const tripoint_rel_sm &gp, mongroup &group,
-                                       bool ignore_sight )
+void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const tripoint_rel_sm &gp,
+        mongroup &group,
+        bool ignore_sight )
 {
     ccb::sim::WorldRuntime *const rt = map_self.world();
     if( group.nemesis_orphaned( rt ) ) {
@@ -88,10 +90,11 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
     if( locations.empty() ) {
         // TODO: what now? there is no possible place to spawn monsters, most
         // likely because the player can see all the places.
-        const tripoint_abs_ms glp = map_self.get_abs( tripoint_bub_ms( gp.x() * SEEX, gp.y() * SEEY, gp.z() ) );
+        const tripoint_abs_ms glp = map_self.get_abs( tripoint_bub_ms( gp.x() * SEEX, gp.y() * SEEY,
+                                    gp.z() ) );
         dbg( D_WARNING ) << "Empty locations for group " << group.type.str() <<
-                            " at " << gp.x() << "," << gp.y() << "," << gp.z() <<
-                            " global " << glp.x() << "," << glp.y() << "," << glp.z();
+                         " at " << gp.x() << "," << gp.y() << "," << gp.z() <<
+                         " global " << glp.x() << "," << glp.y() << "," << glp.z();
         // Just kill the group. It's not like we're removing existing monsters
         // Unless it's a horde - then don't kill it and let it spawn behind a tree or smoke cloud
         if( !group.horde ) {
@@ -166,7 +169,8 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
 }
 
 
-void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_rel_sm &gp, bool ignore_sight, bool spawn_nonlocal )
+void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_rel_sm &gp,
+        bool ignore_sight, bool spawn_nonlocal )
 {
     const tripoint_abs_sm submap_pos( gp + map_self.abs_sub.xy() );
     ccb::sim::WorldRuntime *const rt = map_self.world();

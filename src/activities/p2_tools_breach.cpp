@@ -112,8 +112,8 @@ void oxytorch_activity_actor::do_turn( player_activity &act, Character &who )
 
     map &here = target_map( who );
 
-    if( ccb::domains::items::ammo_sufficient( *(tool),  &who ) ) {
-        ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
+    if( ccb::domains::items::ammo_sufficient( *( tool ),  &who ) ) {
+        ccb::domains::items::consume_tool_uses( *( tool ),  1, here, tool.pos_bub( here ), &who );
         sfx::play_activity_sound( who.world(), "tool", "oxytorch",
                                   sfx::get_heard_volume( who.world(), target ) );
         if( calendar::once_every( who.world(), 2_turns ) ) {
@@ -281,11 +281,12 @@ void reel_cable_activity_actor::finish( player_activity &act, Character &who )
                  item_location();
     }
     act.set_to_null();
-    if( !target || !ccb::domains::items::link_has_state( *(target),  link_state::needs_reeling ) ) {
+    if( !target || !ccb::domains::items::link_has_state( *( target ),  link_state::needs_reeling ) ) {
         return;
     }
-    ccb::domains::items::reset_link( *(target),  false, &who, -2 );
-    who.add_msg_if_player( m_info, _( "You reel in the %s and wind it up." ), ccb::domains::items::link_name( *(target) ) );
+    ccb::domains::items::reset_link( *( target ),  false, &who, -2 );
+    who.add_msg_if_player( m_info, _( "You reel in the %s and wind it up." ),
+                           ccb::domains::items::link_name( *( target ) ) );
     if( target->has_flag( flag_NO_DROP ) ) {
         target.remove_item();
     } else {
@@ -326,7 +327,7 @@ time_duration prying_activity_actor::prying_time( const activity_data_common &da
     }
 
     int difficulty = pdata.difficulty;
-    difficulty -= ccb::domains::items::get_quality( *(tool),  qual_PRY ) - pdata.prying_level;
+    difficulty -= ccb::domains::items::get_quality( *( tool ),  qual_PRY ) - pdata.prying_level;
     return time_duration::from_seconds(
                /** @ARM_STR speeds up crowbar prying attempts */
                std::max( 5, 2 * ( 4 * difficulty - ccb::domains::character::get_arm_str( who ) ) ) );
@@ -395,10 +396,10 @@ void prying_activity_actor::do_turn( player_activity &act, Character &who )
 
     std::string method = "CROWBAR";
 
-    if( ccb::domains::items::ammo_sufficient( *(tool),  &who, method ) ) {
+    if( ccb::domains::items::ammo_sufficient( *( tool ),  &who, method ) ) {
         std::map<std::string, int>::const_iterator iter = tool->type->ammo_scale.find( method );
         const int uses = iter == tool->type->ammo_scale.end() ? 1 : iter->second;
-        ccb::domains::items::consume_tool_uses( *(tool),  uses, here, tool.pos_bub( here ), &who );
+        ccb::domains::items::consume_tool_uses( *( tool ),  uses, here, tool.pos_bub( here ), &who );
         if( prying_nails ) {
             sfx::play_activity_sound( who.world(), "tool", "hammer",
                                       sfx::get_heard_volume( who.world(), target ) );
@@ -460,9 +461,10 @@ void prying_activity_actor::handle_prying( Character &who )
     };
 
     auto handle_failure = [&]( const pry_data & pdata ) -> void {
-        if( pdata.breakable ) {
+        if( pdata.breakable )
+        {
             const int difficulty = pdata.difficulty -
-                                   ( ccb::domains::items::get_quality( *tool, qual_PRY ) - pdata.prying_level );
+            ( ccb::domains::items::get_quality( *tool, qual_PRY ) - pdata.prying_level );
             /** @EFFECT_MECHANICS reduces chance of breaking when prying */
             const int dice_mech = dice( who.world(), 2,
                                         static_cast<int>( round( who.get_skill_level( skill_mechanics ) ) ) );
@@ -473,7 +475,8 @@ void prying_activity_actor::handle_prying( Character &who )
                 ccb::domains::maps::bash( here, target, 0, false, true );
             }
         }
-        if( !data->prying_data().failure.empty() ) {
+        if( !data->prying_data().failure.empty() )
+        {
             who.add_msg_if_player( m_info, data->prying_data().failure.translated() );
         }
     };

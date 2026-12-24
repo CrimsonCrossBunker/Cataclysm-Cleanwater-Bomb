@@ -170,11 +170,11 @@ class weapon_inventory_preset: public inventory_selector_preset
                     return std::string();
                 }
 
-                const int total_damage = ccb::domains::items::gun_damage( *(loc),  true ).total_damage();
+                const int total_damage = ccb::domains::items::gun_damage( *( loc ),  true ).total_damage();
 
-                if( ccb::domains::items::has_ammo( *(loc) ) ) {
-                    const int basic_damage = ccb::domains::items::gun_damage( *(loc),  false ).total_damage();
-                    const damage_instance &damage = ccb::domains::items::ammo_data( *(loc) )->ammo->damage;
+                if( ccb::domains::items::has_ammo( *( loc ) ) ) {
+                    const int basic_damage = ccb::domains::items::gun_damage( *( loc ),  false ).total_damage();
+                    const damage_instance &damage = ccb::domains::items::ammo_data( *( loc ) )->ammo->damage;
                     if( !damage.empty() ) {
                         const float ammo_mult = damage.damage_units.front().unconditional_damage_mult;
                         if( ammo_mult != 1.0f ) {
@@ -187,8 +187,9 @@ class weapon_inventory_preset: public inventory_selector_preset
                     }
 
                     int ammo_damage;
-                    if( ccb::domains::items::barrel_length( *(loc) ).value() > 0 ) {
-                        ammo_damage = damage.di_considering_length( ccb::domains::items::barrel_length( *(loc) ) ).total_damage();
+                    if( ccb::domains::items::barrel_length( *( loc ) ).value() > 0 ) {
+                        ammo_damage = damage.di_considering_length( ccb::domains::items::barrel_length( *
+                                      ( loc ) ) ).total_damage();
                     } else {
                         ammo_damage = damage.total_damage();
                     }
@@ -209,13 +210,13 @@ class weapon_inventory_preset: public inventory_selector_preset
                 }
                 const damage_type_id &dtid = dt.id;
                 append_cell( [ this, dtid ]( const item_location & loc ) {
-                    return get_damage_string( ccb::domains::items::damage_melee( *(loc),  dtid ) );
+                    return get_damage_string( ccb::domains::items::damage_melee( *( loc ),  dtid ) );
                 }, to_upper_case( dt.name.translated() ) );
             }
 
             append_cell( [ this ]( const item_location & loc ) {
                 if( deals_melee_damage( *loc ) ) {
-                    return good_bad_none( ccb::domains::items::get_to_hit( *(loc) ) );
+                    return good_bad_none( ccb::domains::items::get_to_hit( *( loc ) ) );
                 }
                 return std::string();
             }, _( "MELEE" ) );
@@ -304,7 +305,7 @@ drop_locations game_menus::inv::holster( const item_location &holster )
 void game_menus::inv::insert_items( item_location &holster )
 {
     avatar &you = get_avatar();
-    if( ccb::domains::items::will_spill_if_unsealed( *(holster) )
+    if( ccb::domains::items::will_spill_if_unsealed( *( holster ) )
         && holster.where() != item_location::type::map
         && !you.is_wielding( *holster ) ) {
 
@@ -327,9 +328,9 @@ static bool valid_unload_container( const item_location &container )
         // Item must be able to be unloaded
         && !container->has_flag( flag_NO_UNLOAD )
         // Container must contain at least one item
-        && !ccb::domains::items::empty_container( *(container) )
+        && !ccb::domains::items::empty_container( *( container ) )
         // Not all contents should not be liquid, gas or plasma
-        && !ccb::domains::items::contains_no_solids( *(container) );
+        && !ccb::domains::items::contains_no_solids( *( container ) );
 }
 
 drop_locations game_menus::inv::unload_container()
@@ -350,7 +351,7 @@ drop_locations game_menus::inv::unload_container()
         for( item *it : droplc.first->all_items_top( pocket_type::CONTAINER, true ) ) {
             // no liquids and no items marked as favorite
             if( ( !it->made_of( phase_id::LIQUID ) || ( it->made_of( phase_id::LIQUID ) &&
-                    ccb::domains::items::is_frozen_liquid( *(it) ) ) ) && !it->is_favorite ) {
+                    ccb::domains::items::is_frozen_liquid( *( it ) ) ) ) && !it->is_favorite ) {
                 dropped.emplace_back( item_location( droplc.first, it ), it->count() );
             }
         }
@@ -441,12 +442,13 @@ class attach_molle_inventory_preset : public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return ccb::domains::items::can_attach_as_pocket( *(loc) );
+            return ccb::domains::items::can_attach_as_pocket( *( loc ) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
 
-            if( actor->size - vest->get_contents().get_additional_space_used() < ccb::domains::items::get_pocket_size( *(loc) ) ) {
+            if( actor->size - vest->get_contents().get_additional_space_used() <
+                ccb::domains::items::get_pocket_size( *( loc ) ) ) {
                 return "not enough space left on the vest.";
             }
 
@@ -495,7 +497,7 @@ class salvage_inventory_preset: public inventory_selector_preset
 
             append_cell( [ actor ]( const item_location & loc ) {
                 return to_string_clipped( time_duration::from_turns( actor->time_to_cut_up(
-                            *loc.get_item() ) / 100 ) );
+                                              *loc.get_item() ) / 100 ) );
             }, _( "TIME" ) );
         }
 
@@ -527,7 +529,7 @@ class repair_inventory_preset: public inventory_selector_preset
 
             append_cell( [actor, &you]( const item_location & loc ) {
                 const int comp_needed = std::max<int>( 1,
-                                                       std::ceil( ccb::domains::items::base_volume( *(loc) ) * actor->cost_scaling / 250_ml ) );
+                                                       std::ceil( ccb::domains::items::base_volume( *( loc ) ) * actor->cost_scaling / 250_ml ) );
                 const temp_crafting_inventory &crafting_inv = you.crafting_inventory();
                 std::function<bool( const item & )> filter;
                 if( loc->is_filthy() ) {
@@ -543,12 +545,12 @@ class repair_inventory_preset: public inventory_selector_preset
                         if( crafting_inv.has_charges( component_id, 1 ) ) {
                             const int num_comp = crafting_inv.charges_of( component_id );
                             material_list.push_back( colorize( string_format( _( "%s (%d)" ), item::nname( component_id ),
-                                    num_comp ), num_comp < comp_needed ? c_red : c_unset ) );
+                                                               num_comp ), num_comp < comp_needed ? c_red : c_unset ) );
                         }
                     } else if( crafting_inv.has_amount( component_id, 1, false, filter ) ) {
                         const int num_comp = crafting_inv.amount_of( component_id, false );
                         material_list.push_back( colorize( string_format( _( "%s (%d)" ), item::nname( component_id ),
-                                num_comp ), num_comp < comp_needed ? c_red : c_unset ) );
+                                                           num_comp ), num_comp < comp_needed ? c_red : c_unset ) );
                     }
                 }
                 std::string ret = string_join( material_list, ", " );
@@ -707,7 +709,7 @@ drop_locations game_menus::inv::multidrop( Character &you )
 
     const inventory_filter_preset preset( [ &you ]( const item_location & location ) {
         return you.can_drop( *location ).success() &&
-               ( !ccb::domains::items::is_frozen_liquid( *(location.get_item()) ) || !location.has_parent() ||
+               ( !ccb::domains::items::is_frozen_liquid( *( location.get_item() ) ) || !location.has_parent() ||
                  location.get_item()->has_flag( flag_SHREDDED ) );
     } );
 

@@ -58,11 +58,13 @@ int count_threshold_substitute_traits( const Character &char_self );
 const ccb::sim::ModifierStack &get_stat_modifiers( const Character &char_self );
 std::string disp_profession( const Character &char_self );
 void add_profession_items( Character &char_self, bool identify_books = true );
-float get_modifier( const Character &char_self, const character_modifier_id &mod, const skill_id &skill = skill_id::NULL_ID() );
+float get_modifier( const Character &char_self, const character_modifier_id &mod,
+                    const skill_id &skill = skill_id::NULL_ID() );
 bool has_gun_for_ammo( const Character &char_self, const ammotype &at );
 bool has_magazine_for_ammo( const Character &char_self, const ammotype &at );
 int  swim_speed( const Character &char_self );
-std::pair<int, int> gunmod_installation_odds( const Character &char_self, const item_location &gun, const item &mod );
+std::pair<int, int> gunmod_installation_odds( const Character &char_self, const item_location &gun,
+        const item &mod );
 void wait_effects( Character &char_self, bool attacking = false );
 bool try_remove_grab( Character &char_self, bool attacking = false );
 void try_remove_downed( Character &char_self );
@@ -74,18 +76,22 @@ void try_remove_webs( Character &char_self );
 void try_remove_impeding_effect( Character &char_self );
 bool can_escape_trap( const Character &char_self, int difficulty, bool manip );
 void handle_skill_warning( Character &char_self, const skill_id &id, bool force_warning = false );
-float generic_weakpoint_skill( const Character &char_self, skill_id skill_1, skill_id skill_2, limb_score_id limb_score_1, limb_score_id limb_score_2 );
+float generic_weakpoint_skill( const Character &char_self, skill_id skill_1, skill_id skill_2,
+                               limb_score_id limb_score_1, limb_score_id limb_score_2 );
 float melee_weakpoint_skill( const Character &char_self, const item &weapon );
 float ranged_weakpoint_skill( const Character &char_self, const item &weapon );
 float throw_weakpoint_skill( const Character &char_self );
 trait_id random_good_trait( Character &char_self );
 trait_id random_bad_trait( Character &char_self );
-trait_id get_random_trait( Character &char_self, const std::function<bool( const mutation_branch & )> &func );
+trait_id get_random_trait( Character &char_self,
+                           const std::function<bool( const mutation_branch & )> &func );
 void randomize_cosmetic_trait( Character &char_self, const std::string &mutation_type );
 void starting_inv_damage_worn( Character &char_self, int days );
 bool empathizes_with_species( const Character &char_self, const species_id &species );
 bool empathizes_with_monster( const Character &char_self, const mtype_id &monster );
-float manipulator_score( const Character &char_self, const std::map<bodypart_str_id, bodypart> &body, bp_type type, int override_encumb, int override_wounds );
+float manipulator_score( const Character &char_self,
+                         const std::map<bodypart_str_id, bodypart> &body, bp_type type, int override_encumb,
+                         int override_wounds );
 int calc_spell_training_cost( const Character &char_self, bool knows, int difficulty, int level );
 void do_skill_rust( Character &char_self );
 void record_mental_metric_guilt_kill( Character &char_self );
@@ -95,7 +101,8 @@ int insensitivity_score( const Character &char_self );
 void maybe_gain_insensitivity( Character &char_self );
 bool gunmod_remove( Character &char_self, item &gun, item &mod );
 bool gunmod_remove( Character &char_self, item_location gun_loc, item &mod );
-void gunmod_add( Character &char_self, item &gun, item &mod, const std::optional<itype_id> &tool = std::nullopt );
+void gunmod_add( Character &char_self, item &gun, item &mod,
+                 const std::optional<itype_id> &tool = std::nullopt );
 void mend_item( Character &char_self, item_location &&obj, bool interactive = true );
 void calc_morale_focus_breakdown( Character &char_self, int &out_equilibrium,
                                   int &out_pain_penalty, int &out_sleepiness_penalty );
@@ -103,7 +110,8 @@ bool disp_medical( Character &char_self );
 bool pick_wound_fix( Character &char_self, const bodypart_id &bp_id );
 bool is_worn_module( const Character &char_self, const item &thing );
 std::vector < item_location > get_ammo( const Character &char_self, const ammotype &at );
-std::vector < item_location > find_ammo( const Character &char_self, const item &obj, bool empty = true, int radius = 1, bool now = true );
+std::vector < item_location > find_ammo( const Character &char_self, const item &obj,
+        bool empty = true, int radius = 1, bool now = true );
 std::vector < item_location > find_reloadables( Character &char_self );
 int ammo_count_for( const Character &char_self, const item_location &gun );
 bool can_reload( const Character &char_self, const item &it, const item *ammo = nullptr );
@@ -130,24 +138,30 @@ void set_skills_from_hobbies( Character &char_self, bool no_override = false );
 void set_bionics_from_hobbies( Character &char_self );
 std::vector < display_proficiency > display_proficiencies( const Character &char_self );
 std::vector < proficiency_id > known_proficiencies( const Character &char_self );
-int get_proficiency_bonus( const Character &char_self, const std::string &category, proficiency_bonus_type prof_bonus );
+int get_proficiency_bonus( const Character &char_self, const std::string &category,
+                           proficiency_bonus_type prof_bonus );
 void add_default_background( Character &char_self );
 void set_proficiencies_from_hobbies( Character &char_self );
 void set_recipes_from_hobbies( Character &char_self );
-void set_proficiency_practice( Character &char_self, const proficiency_id &id, const time_duration &amount );
+void set_proficiency_practice( Character &char_self, const proficiency_id &id,
+                               const time_duration &amount );
 time_point get_time_died( const Character &char_self );
 void set_time_died( Character &char_self, const time_point &time );
-std::vector < spell > spells_known_of_class( const Character &char_self, const trait_id &spell_class );
+std::vector < spell > spells_known_of_class( const Character &char_self,
+        const trait_id &spell_class );
 bool add_faction_warning( const Character &char_self, const faction_id &id );
 int current_warnings_fac( Character &char_self, const faction_id &id );
 bool beyond_final_warning( Character &char_self, const faction_id &id );
-const Character *get_book_reader( const Character &char_self, const item &book, std::vector < std::string > &reasons );
+const Character *get_book_reader( const Character &char_self, const item &book,
+                                  std::vector < std::string > &reasons );
 read_condition_result check_read_condition( const Character &char_self, const item &book );
 social_modifiers get_mutation_bionic_social_mods( const Character &char_self );
 void empty_skills( Character &char_self );
 void pick_name( Character &char_self, bool bUseDefault = false );
 std::vector < trait_id > get_base_traits( const Character &char_self );
-std::vector < trait_id > get_functioning_mutations( const Character &char_self, bool include_hidden = true, bool ignore_enchantment = false, const std::function < bool( const mutation_branch & ) > &filter = nullptr );
+std::vector < trait_id > get_functioning_mutations( const Character &char_self,
+        bool include_hidden = true, bool ignore_enchantment = false,
+        const std::function < bool( const mutation_branch & ) > &filter = nullptr );
 const std::bitset < NUM_VISION_MODES > &get_vision_modes( const Character &char_self );
 void clear_mutations( Character &char_self );
 void toggle_trait_deps( Character &char_self, const trait_id &tr, const std::string &variant = "" );
@@ -167,7 +181,8 @@ void store_mission_state( const Character &char_self, JsonOut &out );
 void store_player_state( const Character &char_self, JsonOut &out );
 void store_needs_state( const Character &char_self, JsonOut &json );
 void load_needs_state( Character &char_self, const JsonObject &data );
-void store_practice_state( const Character &char_self, JsonOut &json, bool include_recipes = false );
+void store_practice_state( const Character &char_self, JsonOut &json,
+                           bool include_recipes = false );
 void load_practice_state( Character &char_self, const JsonObject &data );
 void randomize_blood( Character &char_self );
 void randomize_heartrate( Character &char_self );
@@ -175,7 +190,8 @@ void randomize_cosmetics( Character &char_self );
 int get_focus_pool( const Character &char_self );
 void set_focus_pool( Character &char_self, int amount );
 void set_focus( Character &char_self, int amount );
-void queue_effect( Character &char_self, const std::string &name, const time_duration &delay, const time_duration &duration );
+void queue_effect( Character &char_self, const std::string &name, const time_duration &delay,
+                   const time_duration &duration );
 int count_queued_effects( const Character &char_self, const std::string &effect );
 void init_new_character( Character &char_self );
 void init_existing_character( Character &char_self );
@@ -199,7 +215,8 @@ void randomize_height( Character &char_self );
 bool crush_frozen_liquid( Character &char_self, item_location loc );
 std::vector < Creature * > get_hostile_creatures( const Character &char_self, int range );
 std::vector < Creature * > get_visible_creatures( const Character &char_self, int range );
-std::vector < Creature * > get_targetable_creatures( const Character &char_self, int range, bool melee );
+std::vector < Creature * > get_targetable_creatures( const Character &char_self, int range,
+        bool melee );
 std::vector < vehicle * > get_visible_vehicles( const Character &char_self, int range );
 bool get_check_encumbrance( const Character &char_self );
 void set_check_encumbrance( Character &char_self, bool new_check );
@@ -211,9 +228,12 @@ std::vector < std::string > short_description_parts( const Character &char_self 
 std::string short_description( const Character &char_self );
 bool knows_trap( const Character &char_self, const tripoint_bub_ms &pos );
 void add_known_trap( Character &char_self, const tripoint_bub_ms &pos, const trap &t );
-bool has_intrinsic_quality( const Character &char_self, const quality_id &qual, int level = 1, int qty = 1 );
-bool has_unreserved_quality( const Character &char_self, const quality_id &qual, int level = 1, int qty = 1 );
-std::pair < int, int > kcal_range( const Character &char_self, const itype_id &id, const std::function < bool( const item & ) > &filter, Character &player_character );
+bool has_intrinsic_quality( const Character &char_self, const quality_id &qual, int level = 1,
+                            int qty = 1 );
+bool has_unreserved_quality( const Character &char_self, const quality_id &qual, int level = 1,
+                             int qty = 1 );
+std::pair < int, int > kcal_range( const Character &char_self, const itype_id &id,
+                                   const std::function < bool( const item & ) > &filter, Character &player_character );
 int base_bmr( const Character &char_self );
 bool is_visible_in_range( const Character &char_self, const Creature &critter, int range );
 void set_fac_id( Character &char_self, const std::string &my_fac_id );

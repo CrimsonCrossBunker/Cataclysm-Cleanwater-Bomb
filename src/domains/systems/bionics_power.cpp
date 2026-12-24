@@ -591,7 +591,8 @@ void ccb::domains::character::process_bionic( Character &char_self,  bionic &ini
     }
 
     if( initial_bio.get_uid() == ccb::domains::character::get_weapon_bionic_uid( char_self ) ) {
-        const bool wrong_weapon_wielded = char_self.inventory_state().weapon.typeId() != initial_bio.get_weapon().typeId() ||
+        const bool wrong_weapon_wielded = char_self.inventory_state().weapon.typeId() !=
+                                          initial_bio.get_weapon().typeId() ||
                                           !char_self.inventory_state().weapon.has_flag( flag_NO_UNWIELD );
         if( wrong_weapon_wielded ) {
             debugmsg( "Wielded weapon doesn't match the expected weapon equipped from %s",
@@ -647,7 +648,8 @@ void ccb::domains::character::process_bionic( Character &char_self,  bionic &ini
     }
     const bionic_id processed_bionic_id = ( **before_callbacks ).id;
     const units::energy overtime_cost = ( **before_callbacks ).info().power_over_time;
-    ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook( "on_bionic_processed", {
+    ccb::sim::scripting::domain_script_port(
+    char_self.world() ).dispatch_native_hook( "on_bionic_processed", {
         { "character", &char_self },
         { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", processed_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( processed_uid ) },

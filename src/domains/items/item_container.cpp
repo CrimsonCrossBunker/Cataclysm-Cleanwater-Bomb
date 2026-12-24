@@ -121,7 +121,7 @@ void ccb::domains::items::update_modified_pockets( item &item_self )
     bool external_power_mod = false;
     for( const item *mod : ccb::domains::items::mods( item_self ) ) {
         if( item_self.is_tool() && ( mod->has_flag( flag_USE_UPS ) ||
-                           mod->has_flag( flag_USES_BIONIC_POWER ) ) ) {
+                                     mod->has_flag( flag_USES_BIONIC_POWER ) ) ) {
             external_power_mod = true;
         }
         if( mod->type->mod ) {
@@ -143,7 +143,8 @@ void ccb::domains::items::update_modified_pockets( item &item_self )
                    ( pocket.type == pocket_type::MAGAZINE ||
                      pocket.type == pocket_type::MAGAZINE_WELL ) ) {
             const item_pocket base_pocket( &pocket );
-            if( !external_power_mod || !ccb::domains::items::pocket_accepts_battery( item_self,  &base_pocket ) ) {
+            if( !external_power_mod ||
+                !ccb::domains::items::pocket_accepts_battery( item_self,  &base_pocket ) ) {
                 mag_or_mag_wells.push_back( &pocket );
             }
         }
@@ -171,7 +172,8 @@ void ccb::domains::items::update_modified_pockets( item &item_self )
         }
     }
 
-    item_self.get_contents().update_modified_pockets( std::move( mag_or_mag_wells ), std::move( container_pockets ) );
+    item_self.get_contents().update_modified_pockets( std::move( mag_or_mag_wells ),
+            std::move( container_pockets ) );
 
     // A gunmod's hide_modes can remove the gun's selected mode; reselect a
     // survivor. All modes hidden leaves no selection, and shot resolution refuses.
@@ -210,7 +212,8 @@ void ccb::domains::items::validate_mod_pocket_refs( const item &item_self )
         return;
     }
     std::set<std::string> seen;
-    for( const item_pocket *p : ccb::domains::items::get_pockets( item_self,  []( const item_pocket & q ) {
+    for( const item_pocket *p : ccb::domains::items::get_pockets( item_self,  [](
+    const item_pocket & q ) {
     return q.get_pocket_data() && !q.get_pocket_data()->pocket_id.empty();
     } ) ) {
         const std::string &id = p->get_pocket_data()->pocket_id;
@@ -270,7 +273,8 @@ int ccb::domains::items::insert_cost( const item &item_self,  const item &it )
 
 bool stackable_container_contents_need_split( const item &it )
 {
-    return ccb::internal::item_container_split::is_stackable_container_stack( it ) && !ccb::domains::items::container_type_pockets_empty( it );
+    return ccb::internal::item_container_split::is_stackable_container_stack( it ) &&
+           !ccb::domains::items::container_type_pockets_empty( it );
 }
 
 bool split_stackable_container_contents_from_stack( item &it, item &empty_stack )
@@ -313,7 +317,7 @@ ret_val<void> item::put_in( const item &payload, pocket_type pk_type,
     }
     if( carrier ) {
         ccb::domains::items::bind_item_world( *( result.value() ), carrier->world() );
-        ccb::domains::items::on_pickup( *(result.value()),  *carrier );
+        ccb::domains::items::on_pickup( *( result.value() ),  *carrier );
     } else if( runtime_state_.world != nullptr ) {
         ccb::domains::items::bind_item_world( *( result.value() ), runtime_state_.world );
     }
@@ -394,8 +398,9 @@ bool ccb::domains::items::has_pocket_type( const item &item_self,  pocket_type p
     return item_self.get_contents().has_pocket_type( pk_type );
 }
 
-bool ccb::domains::items::has_any_with( const item &item_self,  const std::function<bool( const item & )> &filter,
-                         pocket_type pk_type )
+bool ccb::domains::items::has_any_with( const item &item_self,
+                                        const std::function<bool( const item & )> &filter,
+                                        pocket_type pk_type )
 {
     return item_self.get_contents().has_any_with( filter, pk_type );
 }
@@ -410,7 +415,8 @@ bool ccb::domains::items::container_type_pockets_empty( const item &item_self )
     return item_self.get_contents().container_type_pockets_empty();
 }
 
-std::vector<item_pocket *> ccb::domains::items::get_pockets( item &item_self,  const std::function<bool( const item_pocket &pocket )>
+std::vector<item_pocket *> ccb::domains::items::get_pockets( item &item_self,
+        const std::function<bool( const item_pocket &pocket )>
         &
         include_pocket )
 {
@@ -454,7 +460,8 @@ std::vector<const item_pocket *> ccb::domains::items::get_ablative_pockets( cons
     return item_self.get_contents().get_ablative_pockets();
 }
 
-std::vector<const item_pocket *> ccb::domains::items::get_container_and_mod_pockets( const item &item_self )
+std::vector<const item_pocket *> ccb::domains::items::get_container_and_mod_pockets(
+    const item &item_self )
 {
     return item_self.get_contents().get_container_and_mod_pockets();
 }
@@ -480,9 +487,11 @@ item_pocket *ccb::domains::items::contained_where( item &item_self,  const item 
     return item_self.get_contents().contained_where( contained );
 }
 
-const item_pocket *ccb::domains::items::contained_where( const item &item_self,  const item &contained )
+const item_pocket *ccb::domains::items::contained_where( const item &item_self,
+        const item &contained )
 {
-    return ccb::domains::items::contained_where( *(const_cast<item *>( (&item_self) )),  contained );
+    return ccb::domains::items::contained_where( *( const_cast<item *>( ( &item_self ) ) ),
+            contained );
 }
 
 bool ccb::domains::items::is_watertight_container( const item &item_self )
@@ -521,13 +530,15 @@ bool ccb::domains::items::contains_no_solids( const item &item_self )
 
 bool ccb::domains::items::is_funnel_container( const item &item_self,  units::volume &bigger_than )
 {
-    if( ccb::domains::items::get_volume_capacity( item_self,  item_pocket::ok_all_containers ) <= bigger_than ) {
+    if( ccb::domains::items::get_volume_capacity( item_self,
+            item_pocket::ok_all_containers ) <= bigger_than ) {
         return false; // skip contents check, performance
     }
     return item_self.get_contents().is_funnel_container( bigger_than );
 }
 
-units::length ccb::domains::items::max_containable_length( const item &item_self,  const bool unrestricted_pockets_only )
+units::length ccb::domains::items::max_containable_length( const item &item_self,
+        const bool unrestricted_pockets_only )
 {
     return item_self.get_contents().max_containable_length( unrestricted_pockets_only );
 }
@@ -544,7 +555,7 @@ units::volume ccb::domains::items::max_containable_volume( const item &item_self
 
 ret_val<void> ccb::domains::items::is_compatible( const item &item_self,  const item &it )
 {
-    if( (&item_self) == &it ) {
+    if( ( &item_self ) == &it ) {
         // does the set of all sets contain itself?
         return ret_val<void>::make_failure();
     }
@@ -559,31 +570,34 @@ ret_val<void> ccb::domains::items::is_compatible( const item &item_self,  const 
 
 ret_val<void> ccb::domains::items::can_contain_directly( const item &item_self,  const item &it )
 {
-    return ccb::domains::items::can_contain( item_self,  it, false, false, true, false, item_location(), 10000000_ml, false );
+    return ccb::domains::items::can_contain( item_self,  it, false, false, true, false, item_location(),
+            10000000_ml, false );
 }
 
-ret_val<void> ccb::domains::items::can_contain( const item &item_self,  const item &it, const bool nested, const bool ignore_rigidity,
-                                 const bool ignore_pkt_settings, const bool ignore_non_container_pocket,
-                                 const item_location &parent_it,
-                                 units::volume remaining_parent_volume, const bool allow_nested )
+ret_val<void> ccb::domains::items::can_contain( const item &item_self,  const item &it,
+        const bool nested, const bool ignore_rigidity,
+        const bool ignore_pkt_settings, const bool ignore_non_container_pocket,
+        const item_location &parent_it,
+        units::volume remaining_parent_volume, const bool allow_nested )
 {
     int copies = 1;
     return ccb::domains::items::can_contain( item_self,  it, copies, nested, ignore_rigidity,
-                        ignore_pkt_settings, ignore_non_container_pocket, parent_it,
-                        remaining_parent_volume, allow_nested );
+            ignore_pkt_settings, ignore_non_container_pocket, parent_it,
+            remaining_parent_volume, allow_nested );
 }
 
-ret_val<void> ccb::domains::items::can_contain( const item &item_self,  const item &it, int &copies_remaining, const bool nested,
-                                 const bool ignore_rigidity, const bool ignore_pkt_settings,
-                                 const bool ignore_non_container_pocket, const item_location &parent_it,
-                                 units::volume remaining_parent_volume,
-                                 const bool allow_nested )
+ret_val<void> ccb::domains::items::can_contain( const item &item_self,  const item &it,
+        int &copies_remaining, const bool nested,
+        const bool ignore_rigidity, const bool ignore_pkt_settings,
+        const bool ignore_non_container_pocket, const item_location &parent_it,
+        units::volume remaining_parent_volume,
+        const bool allow_nested )
 {
     if( copies_remaining <= 0 ) {
         return ret_val<void>::make_success();
     }
-    if( (&item_self) == &it || ( parent_it.where() != item_location::type::invalid &&
-                         (&item_self) == parent_it.get_item() ) ) {
+    if( ( &item_self ) == &it || ( parent_it.where() != item_location::type::invalid &&
+                                   ( &item_self ) == parent_it.get_item() ) ) {
         // does the set of all sets contain itself?
         // or does this already contain it?
         return ret_val<void>::make_failure( "can't put a container into itself" );
@@ -616,9 +630,10 @@ ret_val<void> ccb::domains::items::can_contain( const item &item_self,  const it
             units::volume remaining_volume = pkt->remaining_volume();
             for( const item *internal_it : pkt->all_items_top() ) {
                 const int copies_remaining_before = copies_remaining;
-                auto ret = ccb::domains::items::can_contain( *(internal_it),  it, copies_remaining, true, ignore_nested_rigidity,
-                                                     ignore_pkt_settings, ignore_non_container_pocket, parent_it,
-                                                     remaining_volume );
+                auto ret = ccb::domains::items::can_contain( *( internal_it ),  it, copies_remaining, true,
+                           ignore_nested_rigidity,
+                           ignore_pkt_settings, ignore_non_container_pocket, parent_it,
+                           remaining_volume );
                 if( copies_remaining <= 0 ) {
                     return ret;
                 }
@@ -631,7 +646,8 @@ ret_val<void> ccb::domains::items::can_contain( const item &item_self,  const it
 
     return nested && !ignore_rigidity
            ? item_self.get_contents().can_contain_rigid( it, copies_remaining, ignore_pkt_settings,
-                                         ignore_non_container_pocket )
-           : item_self.get_contents().can_contain( it, copies_remaining, ignore_pkt_settings, ignore_non_container_pocket,
-                                   remaining_parent_volume );
+                   ignore_non_container_pocket )
+           : item_self.get_contents().can_contain( it, copies_remaining, ignore_pkt_settings,
+                   ignore_non_container_pocket,
+                   remaining_parent_volume );
 }

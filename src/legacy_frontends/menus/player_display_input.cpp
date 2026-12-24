@@ -5,8 +5,8 @@ namespace ccb::legacy_frontends::menus::player_display_detail
 {
 
 void draw_tip( const catacurses::window &w_tip, const Character &you,
-                      const std::string &race, const input_context &ctxt, bool customize_character,
-                      int &tip_btn_highlight )
+               const std::string &race, const input_context &ctxt, bool customize_character,
+               int &tip_btn_highlight )
 {
     werase( w_tip );
 
@@ -113,13 +113,14 @@ static void change_armor_sprite( Character &you )
                 return i.is_armor();
             };
             sprite_loc = game_menus::inv::titled_filter_menu( armor_filter,
-                you,
-                _( "Select appearance of this armor:" ),
-                -1,
-                _( "You have nothing to wear." ) );
+                         you,
+                         _( "Select appearance of this armor:" ),
+                         -1,
+                         _( "You have nothing to wear." ) );
             if( sprite_loc && sprite_loc.get_item() ) {
                 const item *sprite_item = sprite_loc.get_item();
-                const std::string variant = ccb::domains::items::has_itype_variant( *(sprite_item) ) ? ccb::domains::items::itype_variant( *(sprite_item) ).id : "";
+                const std::string variant = ccb::domains::items::has_itype_variant( *( sprite_item ) ) ?
+                                            ccb::domains::items::itype_variant( *( sprite_item ) ).id : "";
                 target_item->set_var( "sprite_override", sprite_item->typeId().str() );
                 target_item->set_var( "sprite_override_variant", variant );
             }
@@ -165,18 +166,18 @@ static int get_line_count( player_display_tab curtab,
 }
 
 bool handle_player_display_action( Character &you, unsigned int &line,
-        unsigned int &info_line,
-        player_display_tab &curtab, input_context &ctxt, const ui_adaptor &ui_tip,
-        const ui_adaptor &ui_info, const ui_adaptor &ui_stats, const ui_adaptor &ui_encumb,
-        const ui_adaptor &ui_speed, const ui_adaptor &ui_traits, const ui_adaptor &ui_bionics,
-        const ui_adaptor &ui_effects, const ui_adaptor &ui_skills, const ui_adaptor &ui_proficiencies,
-        const std::vector<speedlist_entry> &speedlist,
-        std::vector<trait_and_var> &traitslist,
-        const std::vector<bionic_grouping> &bionicslist,
-        const std::vector<std::pair<std::string, std::string>> &effect_name_and_text,
-        const std::vector<HeaderSkill> &skillslist, bool customize_character,
-        const std::vector<catacurses::window *> &windows, const catacurses::window &w_tip,
-        int &tip_btn_selected )
+                                   unsigned int &info_line,
+                                   player_display_tab &curtab, input_context &ctxt, const ui_adaptor &ui_tip,
+                                   const ui_adaptor &ui_info, const ui_adaptor &ui_stats, const ui_adaptor &ui_encumb,
+                                   const ui_adaptor &ui_speed, const ui_adaptor &ui_traits, const ui_adaptor &ui_bionics,
+                                   const ui_adaptor &ui_effects, const ui_adaptor &ui_skills, const ui_adaptor &ui_proficiencies,
+                                   const std::vector<speedlist_entry> &speedlist,
+                                   std::vector<trait_and_var> &traitslist,
+                                   const std::vector<bionic_grouping> &bionicslist,
+                                   const std::vector<std::pair<std::string, std::string>> &effect_name_and_text,
+                                   const std::vector<HeaderSkill> &skillslist, bool customize_character,
+                                   const std::vector<catacurses::window *> &windows, const catacurses::window &w_tip,
+                                   int &tip_btn_selected )
 {
     const auto invalidate_tab = [&]( const player_display_tab tab ) {
         switch( tab ) {
@@ -210,7 +211,7 @@ bool handle_player_display_action( Character &you, unsigned int &line,
     };
 
     unsigned int line_count = get_line_count( curtab, you, speedlist, traitslist, bionicslist,
-        effect_name_and_text, skillslist );
+                              effect_name_and_text, skillslist );
 
     if( line_count > 0 ) {
         line = std::clamp( line, 0U, line_count - 1 );
@@ -345,7 +346,8 @@ bool handle_player_display_action( Character &you, unsigned int &line,
                 invalidate_tab( curtab );
                 break;
             case player_display_tab::proficiencies:
-                const std::vector<display_proficiency> profs = ccb::domains::character::display_proficiencies( you );
+                const std::vector<display_proficiency> profs = ccb::domains::character::display_proficiencies(
+                            you );
                 if( !profs.empty() ) {
                     show_proficiencies_window( you, profs[line].id );
                 }
@@ -354,10 +356,10 @@ bool handle_player_display_action( Character &you, unsigned int &line,
     } else if( action == "CHANGE_PROFESSION_NAME" ) {
         string_input_popup popup;
         popup.title( _( "Profession Name: " ) )
-             .width( 25 )
-             .text( "" )
-             .max_length( 25 )
-             .query();
+        .width( 25 )
+        .text( "" )
+        .max_length( 25 )
+        .query();
 
         you.identity().custom_profession = popup.text();
         ui_tip.invalidate_ui();

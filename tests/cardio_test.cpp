@@ -299,11 +299,14 @@ TEST_CASE( "cardio_is_not_affected_by_character_height", "[cardio][height]" )
     REQUIRE( they.body_state().size_class == creature_size::medium );
 
     SECTION( "No difference in cardio between heights" ) {
-        ccb::domains::character::set_base_height( they,  ccb::domains::character::default_height( they.body_state().size_class ) );
+        ccb::domains::character::set_base_height( they,
+                ccb::domains::character::default_height( they.body_state().size_class ) );
         CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
-        ccb::domains::character::set_base_height( they,  Character::max_height( they.body_state().size_class ) );
+        ccb::domains::character::set_base_height( they,
+                Character::max_height( they.body_state().size_class ) );
         CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
-        ccb::domains::character::set_base_height( they,  ccb::domains::character::min_height( they.body_state().size_class ) );
+        ccb::domains::character::set_base_height( they,
+                ccb::domains::character::min_height( they.body_state().size_class ) );
         CHECK( ccb::domains::character::get_cardiofit( they ) == base_cardio );
     }
 }

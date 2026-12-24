@@ -231,7 +231,8 @@ item::item( const itype *type, time_point turn, int qty,
         set_var( "description", SNIPPET.expand( type->description.translated(), world ) );
     }
 
-    if( ccb::domains::items::has_itype_variant( *this ) && ccb::domains::items::itype_variant( *this ).expand_snippets ) {
+    if( ccb::domains::items::has_itype_variant( *this ) &&
+        ccb::domains::items::itype_variant( *this ).expand_snippets ) {
         set_var( "description", SNIPPET.expand( ccb::domains::items::variant_description( *this ),
                                                 world ) );
     }
@@ -452,7 +453,7 @@ item &item::convert( const itype_id &new_type, Character *carrier )
         active = true;
     }
     if( carrier && carrier->has_item( *this ) ) {
-        ccb::domains::character::on_item_acquire( *(carrier),  *this );
+        ccb::domains::character::on_item_acquire( *( carrier ),  *this );
     }
 
     item_counter = 0;
@@ -476,7 +477,7 @@ item &item::deactivate( Character *ch, bool alert )
         active = false;
 
         if( ch ) {
-            ccb::domains::character::clear_inventory_search_cache( *(ch) );
+            ccb::domains::character::clear_inventory_search_cache( *( ch ) );
         }
     }
     return *this;
@@ -531,7 +532,8 @@ bool ccb::domains::items::is_frozen_liquid( const item &item_self )
     return item_self.made_of( phase_id::SOLID ) && item_self.made_of_from_type( phase_id::LIQUID );
 }
 
-int ccb::domains::items::charges_per_volume( const item &item_self,  const units::volume &vol, bool suppress_warning )
+int ccb::domains::items::charges_per_volume( const item &item_self,  const units::volume &vol,
+        bool suppress_warning )
 {
     int64_t ret;
     if( item_self.count_by_charges() ) {
@@ -557,7 +559,8 @@ int ccb::domains::items::charges_per_volume( const item &item_self,  const units
     return std::min( ret, static_cast<int64_t>( item::INFINITE_CHARGES ) );
 }
 
-int ccb::domains::items::charges_per_weight( const item &item_self,  const units::mass &m, bool suppress_warning )
+int ccb::domains::items::charges_per_weight( const item &item_self,  const units::mass &m,
+        bool suppress_warning )
 {
     int64_t ret;
     units::mass my_weight = item_self.count_by_charges() ? item_self.type->weight : item_self.weight();

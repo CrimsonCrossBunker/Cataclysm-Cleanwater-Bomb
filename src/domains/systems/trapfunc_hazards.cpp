@@ -161,10 +161,6 @@ bool pit( map &here, const tripoint_bub_ms &p, Creature *c, item * )
     if( c == nullptr ) {
         return false;
     }
-    // tiny animals aren't hurt by falling into pits
-    if( c->get_size() == creature_size::tiny ) {
-        return false;
-    }
     const float eff = pit_effectiveness( here, p );
     c->add_msg_player_or_npc( m_bad, _( "You fall in a pit!" ), _( "<npcname> falls in a pit!" ) );
     c->add_effect( effect_in_pit, 1_turns, true );
@@ -176,10 +172,6 @@ bool pit( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 bool pit_spikes( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
-        return false;
-    }
-    // tiny animals aren't hurt by falling into spiked pits
-    if( c->get_size() == creature_size::tiny ) {
         return false;
     }
     c->add_msg_player_or_npc( m_bad, _( "You fall in a spiked pit!" ),
@@ -203,10 +195,6 @@ bool pit_spikes( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 bool pit_glass( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
-        return false;
-    }
-    // tiny animals aren't hurt by falling into glass pits
-    if( c->get_size() == creature_size::tiny ) {
         return false;
     }
     c->add_msg_player_or_npc( m_bad, _( "You fall in a pit filled with glass shards!" ),

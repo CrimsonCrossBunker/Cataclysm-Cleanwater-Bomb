@@ -66,12 +66,14 @@ int resolve_modifier_charges( const Item_modifier &mod, item &new_item,
             ccb::domains::items::uses_magazine( new_item ) ) ) {
         int max_ammo = 0;
         if( new_item.is_magazine() ) {
-            if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( new_item.ammo_default() ) ) {
+            if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of(
+                    new_item.ammo_default() ) ) {
                 max_ammo = ccb::domains::items::ammo_capacity( new_item, *at, false, world );
             }
         } else if( !ccb::domains::items::magazine_default( new_item ).is_null() ) {
             // Default magazine may be a non-magazine itype, so guard the slot.
-            const itype *mag = item_controller->find_template( ccb::domains::items::magazine_default( new_item ) );
+            const itype *mag = item_controller->find_template( ccb::domains::items::magazine_default(
+                                   new_item ) );
             if( mag != nullptr && mag->magazine ) {
                 max_ammo = mag->magazine->capacity;
             }
@@ -164,7 +166,8 @@ void apply_modifier_charges( const Item_modifier &mod, item &new_item, int ch,
                       new_item.typeId().c_str() );
         }
         if( ccb::domains::items::magazine_integral( new_item ) ) {
-            if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( new_item.ammo_default() ) ) {
+            if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of(
+                    new_item.ammo_default() ) ) {
                 new_item.charges = std::min( new_item.charges,
                                              ccb::domains::items::ammo_capacity( new_item, *at, false, world ) );
             }
@@ -556,8 +559,9 @@ std::size_t Item_group::create( Item_spawn_data::ItemList &list,
         }
     }
     const std::size_t items_created = list.size() - prev_list_size;
-    ccb::internal::item_group_split::put_into_container( list, items_created, container_item, container_item_variant, sealed, birthday,
-                        on_overflow, context(), world );
+    ccb::internal::item_group_split::put_into_container( list, items_created, container_item,
+            container_item_variant, sealed, birthday,
+            on_overflow, context(), world );
 
     return list.size() - prev_list_size;
 }

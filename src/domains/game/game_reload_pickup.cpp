@@ -151,7 +151,7 @@ item_location select_one_loc( ccb::sim::WorldRuntime *const wr, const char *cons
         return item_location();
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            wr, ccb::protocol::ChoiceSpec::select_one( choice_id, title, std::move( opts ) ) );
+                wr, ccb::protocol::ChoiceSpec::select_one( choice_id, title, std::move( opts ) ) );
     if( ans == nullptr || ans->cancelled ) {
         return item_location();
     }
@@ -179,7 +179,7 @@ bool select_many_drops( ccb::sim::WorldRuntime *const wr, const char *const choi
         return true;
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            wr, ccb::protocol::ChoiceSpec::select_many( choice_id, title, std::move( opts ) ) );
+                wr, ccb::protocol::ChoiceSpec::select_many( choice_id, title, std::move( opts ) ) );
     if( ans == nullptr ) {
         return false;
     }
@@ -257,9 +257,9 @@ void pickup( ccb::sim::WorldRuntime &wr )
     if( tile_candidates.size() > 1 ||
         !options_manager::get_option<bool>( wr.options(), "AUTOSELECT_SINGLE_VALID_TARGET" ) ) {
         const ccb::protocol::ChoiceAnswer *const where_ans = ccb::sim::ChoiceSession::query_active(
-                &wr,
-                ccb::protocol::ChoiceSpec::target_coord(
-                    "game::pickup_where", _( "Pick up items where?" ), std::move( hints ) ) );
+                    &wr,
+                    ccb::protocol::ChoiceSpec::target_coord(
+                        "game::pickup_where", _( "Pick up items where?" ), std::move( hints ) ) );
         if( where_ans == nullptr || where_ans->cancelled || !where_ans->target_coord ) {
             return;
         }
@@ -279,8 +279,10 @@ void pickup_all( ccb::sim::WorldRuntime &wr )
     std::vector<ccb::protocol::ChoiceOption> opts;
     collect_map_and_cargo_locs(
         here, radius_one_tiles( here, sw.u.pos_bub( here ) ),
-        []( const item_location & loc ) { return static_cast<bool>( loc ); },
-        candidates, opts );
+    []( const item_location & loc ) {
+        return static_cast<bool>( loc );
+    },
+    candidates, opts );
     drop_locations picked;
     if( !select_many_drops( &wr, "game::pickup_all_items", _( "Pick up what?" ),
                             candidates, std::move( opts ), picked ) ) {
@@ -299,8 +301,10 @@ void pickup( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
     std::vector<ccb::protocol::ChoiceOption> opts;
     collect_map_and_cargo_locs(
         here, { p },
-        []( const item_location & loc ) { return static_cast<bool>( loc ); },
-        candidates, opts );
+    []( const item_location & loc ) {
+        return static_cast<bool>( loc );
+    },
+    candidates, opts );
     drop_locations picked;
     if( !select_many_drops( &wr, "game::pickup_items", _( "Pick up what?" ),
                             candidates, std::move( opts ), picked ) ) {
@@ -319,15 +323,15 @@ void insert_item( ccb::sim::WorldRuntime &wr, drop_locations &targets )
     std::string title = string_format( _( "%s: %s and %d items" ), _( "Insert item" ),
                                        targets.front().first->tname(), targets.size() - 1 );
     item_location item_loc = select_container_near_player(
-        wr, sw.u, wr.current_map(), "game::insert_container_for_targets", title,
-        _( "You have no container to insert items." ),
-        [&, targets]( const item_location & it ) {
-            if( targets.front().first.parent_item() == it ) {
-                return false;
-            }
-            return it->is_container() && !it->is_corpse() &&
-                   ccb::internal::game_split::rate_action_insert( sw.u, it ) == hint_rating::good;
-        } );
+                                 wr, sw.u, wr.current_map(), "game::insert_container_for_targets", title,
+                                 _( "You have no container to insert items." ),
+    [ &, targets]( const item_location & it ) {
+        if( targets.front().first.parent_item() == it ) {
+            return false;
+        }
+        return it->is_container() && !it->is_corpse() &&
+               ccb::internal::game_split::rate_action_insert( sw.u, it ) == hint_rating::good;
+    } );
 
     if( !item_loc ) {
         if( !is_choice_pending( &wr ) ) {
@@ -344,12 +348,12 @@ void insert_item( ccb::sim::WorldRuntime &wr )
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     map &here = wr.current_map();
     item_location item_loc = select_container_near_player(
-        wr, sw.u, here, "game::insert_container", _( "Insert item" ),
-        _( "You have no container to insert items." ),
-        [&]( const item_location & it ) {
-            return it->is_container() && !it->is_corpse() &&
-                   ccb::internal::game_split::rate_action_insert( sw.u, it ) == hint_rating::good;
-        } );
+                                 wr, sw.u, here, "game::insert_container", _( "Insert item" ),
+                                 _( "You have no container to insert items." ),
+    [&]( const item_location & it ) {
+        return it->is_container() && !it->is_corpse() &&
+               ccb::internal::game_split::rate_action_insert( sw.u, it ) == hint_rating::good;
+    } );
 
     if( !item_loc ) {
         if( !is_choice_pending( &wr ) ) {
@@ -389,8 +393,8 @@ void unload_container( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_
     std::optional<tripoint_bub_ms> pnt = p;
     if( !pnt ) {
         const ccb::protocol::ChoiceAnswer *const where_ans = ccb::sim::ChoiceSession::query_active(
-                &wr, ccb::protocol::ChoiceSpec::target_coord(
-                    "game::unload_where", _( "Unload where?" ) ) );
+                    &wr, ccb::protocol::ChoiceSpec::target_coord(
+                        "game::unload_where", _( "Unload where?" ) ) );
         if( where_ans == nullptr || where_ans->cancelled || !where_ans->target_coord ) {
             return;
         }
@@ -465,7 +469,8 @@ static item::reload_option favorite_ammo_or_select( Character &u, item_location 
         std::vector<item::reload_option> ammo_list;
         if( u.list_ammo( loc, ammo_list, false ) ) {
             const auto is_favorite_and_compatible = [&loc, &u]( const item::reload_option & opt ) {
-                return opt.ammo == u.inventory_state().ammo_location && loc.can_reload_with( u.inventory_state().ammo_location, false );
+                return opt.ammo == u.inventory_state().ammo_location &&
+                       loc.can_reload_with( u.inventory_state().ammo_location, false );
             };
             auto it = std::find_if( ammo_list.begin(), ammo_list.end(), is_favorite_and_compatible );
             if( it != ammo_list.end() ) {
@@ -489,11 +494,13 @@ void reload( ccb::sim::WorldRuntime &wr, item_location &loc, bool prompt, bool e
         item::reload_option opt = sw.u.select_ammo( loc, prompt );
         if( !opt ) {
             return;
-        } else if( sw.u.inventory_state().ammo_location && opt.ammo == sw.u.inventory_state().ammo_location ) {
+        } else if( sw.u.inventory_state().ammo_location &&
+                   opt.ammo == sw.u.inventory_state().ammo_location ) {
             sw.u.add_msg_if_player( _( "Cleared ammo preferences for %s." ), loc->tname() );
             sw.u.inventory_state().ammo_location = item_location();
         } else if( sw.u.has_item( *opt.ammo ) ) {
-            sw.u.add_msg_if_player( _( "Selected %s as default ammo for %s." ), opt.ammo->tname(), loc->tname() );
+            sw.u.add_msg_if_player( _( "Selected %s as default ammo for %s." ), opt.ammo->tname(),
+                                    loc->tname() );
             sw.u.inventory_state().ammo_location = opt.ammo;
         } else {
             sw.u.add_msg_if_player( _( "You need to keep that ammo on you to select it as default ammo." ) );
@@ -513,15 +520,16 @@ void reload( ccb::sim::WorldRuntime &wr, item_location &loc, bool prompt, bool e
                                           loc->tname() );
                 return;
             }
-            if( ccb::domains::items::is_ammo_belt( *(loc) ) ) {
+            if( ccb::domains::items::is_ammo_belt( *( loc ) ) ) {
                 const auto &linkage = loc->type->magazine->linkage;
                 if( linkage && !sw.u.has_charges( *linkage, 1 ) ) {
                     ccb::sim::messages::push( &wr,  m_info, _( "You need at least one %s to reload the %s!" ),
-                             item::nname( *linkage, 1 ), loc->tname() );
+                                              item::nname( *linkage, 1 ), loc->tname() );
                     return;
                 }
             }
-            if( ccb::domains::items::is_watertight_container( *(loc) ) && ccb::domains::items::is_container_full( *(loc) ) ) {
+            if( ccb::domains::items::is_watertight_container( *( loc ) ) &&
+                ccb::domains::items::is_container_full( *( loc ) ) ) {
                 ccb::sim::messages::push( &wr,  m_info, _( "The %s is already full!" ), loc->tname() );
                 return;
             }
@@ -554,14 +562,15 @@ void reload( ccb::sim::WorldRuntime &wr, item_location &loc, bool prompt, bool e
     }
 
     // for holsters and ammo pouches try to reload any contained item
-    if( loc->type->can_use( "holster" ) && ccb::domains::items::num_item_stacks( *(loc) ) == 1 ) {
+    if( loc->type->can_use( "holster" ) && ccb::domains::items::num_item_stacks( *( loc ) ) == 1 ) {
         loc = item_location( loc, &loc->only_item() );
     }
 
     item::reload_option opt = favorite_ammo_or_select( sw.u, loc, empty, prompt );
 
     if( client_mode ) {
-        if( opt && ( !ccb::domains::items::is_frozen_liquid( *(opt.ammo) ) || query_crush_frozen_liquid( sw.u, opt.ammo ) ) ) {
+        if( opt && ( !ccb::domains::items::is_frozen_liquid( *( opt.ammo ) ) ||
+                     query_crush_frozen_liquid( sw.u, opt.ammo ) ) ) {
             wr.mp_hooks()->client_start_reload(
                 wr, selected, opt.target, opt.ammo, opt.qty(),
                 opt.pocket_index, external, true );
@@ -569,8 +578,9 @@ void reload( ccb::sim::WorldRuntime &wr, item_location &loc, bool prompt, bool e
         return;
     }
 
-    if( opt.ammo.get_item() == nullptr || ( ccb::domains::items::is_frozen_liquid( *(opt.ammo.get_item()) ) &&
-                                            !ccb::domains::character::crush_frozen_liquid( sw.u,  opt.ammo ) ) ) {
+    if( opt.ammo.get_item() == nullptr ||
+        ( ccb::domains::items::is_frozen_liquid( *( opt.ammo.get_item() ) ) &&
+          !ccb::domains::character::crush_frozen_liquid( sw.u,  opt.ammo ) ) ) {
         return;
     }
 
@@ -587,7 +597,7 @@ void reload( ccb::sim::WorldRuntime &wr, item_location &loc, bool prompt, bool e
 void reload_wielded( ccb::sim::WorldRuntime &wr, bool prompt )
 {
     item_location weapon = ccb::internal::game_split::sim_world_ref( wr ).u.get_wielded_item();
-    if( !weapon || !ccb::domains::items::is_reloadable( *(weapon) ) ) {
+    if( !weapon || !ccb::domains::items::is_reloadable( *( weapon ) ) ) {
         ccb::sim::messages::push( &wr,  _( "You aren't holding something you can reload." ) );
         return;
     }
@@ -623,8 +633,8 @@ void reload_weapon( ccb::sim::WorldRuntime &wr, bool try_everything )
         // Second sort by affiliation with wielded gun
         item_location weapon = sw.u.get_wielded_item();
         if( weapon ) {
-            const bool mag_a = ccb::domains::items::is_compatible( *(weapon),  *a ).success();
-            const bool mag_b = ccb::domains::items::is_compatible( *(weapon),  *b ).success();
+            const bool mag_a = ccb::domains::items::is_compatible( *( weapon ),  *a ).success();
+            const bool mag_b = ccb::domains::items::is_compatible( *( weapon ),  *b ).success();
             if( mag_a != mag_b ) {
                 return mag_a;
             }
@@ -636,8 +646,10 @@ void reload_weapon( ccb::sim::WorldRuntime &wr, bool try_everything )
         // Finally sort by speed to reload.
         // TODO(multimag): aggregate remaining_ammo_capacity() falls back to
         // the first MAGAZINE_WELL; multi-well items rank by first-well only.
-        return ( ccb::domains::items::get_reload_time( *(a) ) * ccb::domains::items::remaining_ammo_capacity( *(a) ) ) <
-               ( ccb::domains::items::get_reload_time( *(b) ) * ccb::domains::items::remaining_ammo_capacity( *(b) ) );
+        return ( ccb::domains::items::get_reload_time( *( a ) ) *
+                 ccb::domains::items::remaining_ammo_capacity( *( a ) ) ) <
+               ( ccb::domains::items::get_reload_time( *( b ) ) * ccb::domains::items::remaining_ammo_capacity( *
+                       ( b ) ) );
     } );
     for( item_location &candidate : reloadables ) {
         if( !candidate->is_magazine() && !candidate->is_gun() ) {
@@ -657,7 +669,8 @@ void reload_weapon( ccb::sim::WorldRuntime &wr, bool try_everything )
     // If we make it here and haven't found anything to reload, start looking elsewhere.
     const optional_vpart_position ovp = here.veh_at( sw.u.pos_abs() );
     if( ovp ) {
-        const turret_data turret = ccb::domains::vehicles::interaction::turret_query( ovp->vehicle(),  ovp->pos_abs( ) );
+        const turret_data turret = ccb::domains::vehicles::interaction::turret_query( ovp->vehicle(),
+                                   ovp->pos_abs( ) );
         if( turret.can_reload() ) {
             item::reload_option opt = sw.u.select_ammo( turret.base(), true );
             if( opt ) {

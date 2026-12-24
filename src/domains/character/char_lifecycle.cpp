@@ -562,7 +562,8 @@ bool ccb::domains::character::can_lift( const Character &char_self,  item &obj )
     int str = ccb::domains::character::get_lift_str( char_self );
     if( char_self.body_state().mounted_creature ) {
         auto *const mons = char_self.body_state().mounted_creature.get();
-        str = ccb::domains::creatures::mech_str_addition( *mons ) == 0 ? str : ccb::domains::creatures::mech_str_addition( *mons );
+        str = ccb::domains::creatures::mech_str_addition( *mons ) == 0 ? str :
+              ccb::domains::creatures::mech_str_addition( *mons );
     }
     const int npc_str = ccb::domains::character::get_lift_assist( char_self );
     return str + npc_str >= ccb::domains::items::lift_strength( obj );
@@ -574,7 +575,8 @@ bool ccb::domains::character::can_lift( const Character &char_self,  vehicle &ve
     int str = ccb::domains::character::get_lift_str( char_self );
     if( char_self.body_state().mounted_creature ) {
         auto *const mons = char_self.body_state().mounted_creature.get();
-        str = ccb::domains::creatures::mech_str_addition( *mons ) == 0 ? str : ccb::domains::creatures::mech_str_addition( *mons );
+        str = ccb::domains::creatures::mech_str_addition( *mons ) == 0 ? str :
+              ccb::domains::creatures::mech_str_addition( *mons );
     }
     const int npc_str = ccb::domains::character::get_lift_assist( char_self );
     return str + npc_str >= ccb::domains::vehicles::kinematics::lift_strength( veh,  here );

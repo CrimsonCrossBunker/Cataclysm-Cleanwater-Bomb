@@ -87,7 +87,8 @@ void map::destroy_vehicle( const tripoint_bub_ms &p, const bool silent )
 }
 
 
-void ccb::domains::maps::batter( map &map_self,  const tripoint_bub_ms &p, int power, int tries, const bool silent )
+void ccb::domains::maps::batter( map &map_self,  const tripoint_bub_ms &p, int power, int tries,
+                                 const bool silent )
 {
     int count = 0;
     while( count < tries && ccb::domains::maps::bash( map_self,  p, power, silent ).success ) {
@@ -98,8 +99,10 @@ void ccb::domains::maps::batter( map &map_self,  const tripoint_bub_ms &p, int p
 
 void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
 {
-    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
-    Character *crushed_player = creatures != nullptr ? creatures->creature_at<Character>( map_self.get_abs( p ) ) :
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
+                                        nullptr;
+    Character *crushed_player = creatures != nullptr ? creatures->creature_at<Character>
+                                ( map_self.get_abs( p ) ) :
                                 nullptr;
 
     if( crushed_player != nullptr ) {
@@ -117,28 +120,28 @@ void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
             const int dam = ccb::sim::random::range( map_self.world(),  0, 40 );
             // Torso and head take the brunt of the blow
             crushed_player->deal_damage( nullptr, bodypart_id( "head" ), damage_instance( damage_bash,
-                    dam * .25 ) );
+                                         dam * .25 ) );
             crushed_player->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash,
-                    dam * .45 ) );
+                                         dam * .45 ) );
             // Legs take the next most through transferred force
             crushed_player->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash,
-                    dam * .10 ) );
+                                         dam * .10 ) );
             crushed_player->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash,
-                    dam * .10 ) );
+                                         dam * .10 ) );
             // Arms take the least
             crushed_player->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_bash,
-                    dam * .05 ) );
+                                         dam * .05 ) );
             crushed_player->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_bash,
-                    dam * .05 ) );
+                                         dam * .05 ) );
 
             // Pin whoever got hit
             crushed_player->add_effect( effect_crushed, 1_turns, true );
-            crushed_player->check_dead_state( (&map_self) );
+            crushed_player->check_dead_state( ( &map_self ) );
         }
     }
 
     if( monster *const monhit = creatures != nullptr ? creatures->creature_at<monster>( p ) :
-                               nullptr ) {
+                                nullptr ) {
         // 25 ~= 60 * .45 (torso)
         monhit->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash,
                              ccb::sim::random::range( map_self.world(),  0,
@@ -146,7 +149,7 @@ void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
 
         // Pin whoever got hit
         monhit->add_effect( effect_crushed, 1_turns, true );
-        monhit->check_dead_state( (&map_self) );
+        monhit->check_dead_state( ( &map_self ) );
     }
 
     if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
@@ -184,7 +187,8 @@ bool shoot_furn_or_ter( map &map_self, const tripoint_bub_ms &p, const map_data_
             }
         }
         if( dam <= 0 ) {
-            const viewer *const player_view = map_self.world() != nullptr ? map_self.world()->player_view() : nullptr;
+            const viewer *const player_view = map_self.world() != nullptr ? map_self.world()->player_view() :
+                                              nullptr;
             if( player_view != nullptr && player_view->sees( map_self, p ) ) {
                 ccb::sim::messages::push( map_self.world(),  _( "The shot is stopped by the %s!" ), data.name() );
             }
@@ -239,7 +243,8 @@ void apply_shoot_trails_and_fields( map &map_self, const tripoint_bub_ms &p,
 
 } // namespace
 
-double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, projectile &proj, const bool hit_items )
+double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, projectile &proj,
+                                  const bool hit_items )
 {
     if( !map_self.inbounds( p ) ) {
         debugmsg( "Called map::shoot on out-of-bounds tile %s", p.to_string() );
@@ -260,7 +265,7 @@ double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, proj
         return 0;
     }
     const damage_type_id &main_damage_type = std::max_element( dmg_by_type.begin(), dmg_by_type.end(),
-        []( const std::pair<const damage_type_id, float> &a,
+            []( const std::pair<const damage_type_id, float> &a,
     const std::pair<const damage_type_id, float> &b ) {
         return a.second < b.second;
     } )->first;

@@ -226,10 +226,10 @@ vehicle_bind_outcome try_bind_vehicle_zone(
     bool bind_vehicle = silent;
     if( !silent && ccb::sim::active_choice_session( mgr.world() ) != nullptr ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                mgr.world(),
-                ccb::protocol::ChoiceSpec::confirm(
-                    "clzones::bind_vehicle_cargo",
-                    _( "Bind this zone to the cargo part here?" ), true ) );
+                    mgr.world(),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "clzones::bind_vehicle_cargo",
+                        _( "Bind this zone to the cargo part here?" ), true ) );
         if( ans == nullptr || ans->cancelled ) {
             return vehicle_bind_outcome::cancelled;
         }
@@ -398,12 +398,12 @@ void _rotate_zone( zone_manager &mgr, map &target_map, zone_data &zone, int turn
         point_bub_ms z_l_end = z_end.xy().rotate( turns, dim );
         tripoint_abs_ms first =
             target_map.get_abs( tripoint_bub_ms( std::min( z_l_start.x(), z_l_end.x() ),
-                std::min( z_l_start.y(), z_l_end.y() ),
-                z_start.z() ) );
+                                std::min( z_l_start.y(), z_l_end.y() ),
+                                z_start.z() ) );
         tripoint_abs_ms second =
             target_map.get_abs( tripoint_bub_ms( std::max( z_l_start.x(), z_l_end.x() ),
-                std::max( z_l_start.y(), z_l_end.y() ),
-                z_end.z() ) );
+                                std::max( z_l_start.y(), z_l_end.y() ),
+                                z_end.z() ) );
         zone.set_position( mgr, std::make_pair( first, second ), false, true, false, true );
     }
 }
@@ -422,7 +422,8 @@ void zone_manager::rotate_zones( map &target_map, const int turns )
         }
     }
 
-    for( int z_level = target_map.supports_zlevels() ? target_map.min_z() : target_map.get_abs_sub().z();
+    for( int z_level = target_map.supports_zlevels() ? target_map.min_z() :
+                       target_map.get_abs_sub().z();
          z_level <= ( target_map.supports_zlevels() ? target_map.max_z() : target_map.get_abs_sub().z() );
          z_level++ ) {
         for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( target_map,  z_level ) ) {
@@ -677,7 +678,8 @@ void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end
                         faction_id const &fac, std::string const &name, std::string const &filter,
                         map *pmap )
 {
-    zone_manager *const mgr = ( pmap != nullptr && pmap->world() != nullptr ) ? pmap->world()->zones() : nullptr;
+    zone_manager *const mgr = ( pmap != nullptr &&
+                                pmap->world() != nullptr ) ? pmap->world()->zones() : nullptr;
     if( mgr == nullptr ) {
         return;
     }

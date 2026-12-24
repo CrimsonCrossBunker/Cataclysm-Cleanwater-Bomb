@@ -355,7 +355,8 @@ void workbench_work_on_craft( Character &you, std::vector<item_location> &crafts
     }
     const recipe &rec = ccb::domains::items::get_making( *( selected_craft ) );
     std::optional<std::vector<attention_plan>> chosen;
-    if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *( selected_craft ) ) )
+    if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *
+                                           ( selected_craft ) ) )
         && you.world() != nullptr && &you == &you.world()->player() ) {
         chosen = show_craft_planning_modal( rec, you,
                                             ccb::domains::items::get_making_batch_size( *( selected_craft ) ),
@@ -480,7 +481,7 @@ void iexamine::practice_survival_while_foraging( Character &who )
     const int max_forage_skill = who.get_int() / 3 + 1;
     ///\EFFECT_SURVIVAL decreases survival skill gain from foraging (NEGATIVE)
     const int max_exp = 2 * ( max_forage_skill - static_cast<int>( who.get_skill_level(
-            skill_survival ) ) );
+                                  skill_survival ) ) );
     // Award experience for foraging attempt regardless of success
     who.practice( skill_survival, ccb::sim::random::range( who.world(),  1, max_exp ),
                   max_forage_skill );

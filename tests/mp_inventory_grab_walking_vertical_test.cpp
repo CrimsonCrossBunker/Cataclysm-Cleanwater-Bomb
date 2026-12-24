@@ -92,7 +92,7 @@ TEST_CASE( "hauling_rejects_foreign_sources_and_reassigned_jobs",
     }
     SECTION( "serialized job assigned to a different operator" ) {
         assign_authoritative_activity( who, move_items_activity_actor( { load }, { 0 }, false,
-                tripoint_rel_ms::zero, true ) );
+                                       tripoint_rel_ms::zero, true ) );
         who.set_moves( 0 );
         who.mind().activity.actor->do_turn( who.mind().activity, who );
         save_activity( who );
@@ -105,7 +105,7 @@ TEST_CASE( "hauling_rejects_foreign_sources_and_reassigned_jobs",
         return;
     }
     assign_authoritative_activity( who, move_items_activity_actor( { load }, { 0 }, false,
-            tripoint_rel_ms::zero, true ) );
+                                   tripoint_rel_ms::zero, true ) );
     who.set_moves( 100000 );
     who.mind().activity.actor->do_turn( who.mind().activity, who );
     CHECK_FALSE( who.mind().activity );
@@ -169,7 +169,8 @@ TEST_CASE( "grab_vehicle_choice_rejects_replacement_at_the_same_tile",
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh );
         veh->set_owner( who.get_faction_id() );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+                 vpart_id( "frame" ) ) >= 0 );
         veh->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         return veh;
@@ -251,7 +252,7 @@ TEST_CASE( "hauling_selection_splits_only_on_authority_and_rejects_stale_or_dupl
     map &here = get_map();
     const auto position = who.pos_bub();
     item_location load = here.add_item_or_charges_ret_loc( position,
-        item( itype_id( "nail" ), calendar::turn, 100 ) );
+                         item( itype_id( "nail" ), calendar::turn, 100 ) );
     hauling_selection choice;
     choice.action = "select";
     choice.position = who.pos_abs();
@@ -307,7 +308,7 @@ TEST_CASE( "hauling_preferences_and_turn_projection_do_not_toggle_native_gamepla
     ccb::domains::character::stop_hauling( get_avatar() );
     get_avatar().setpos( here, who.pos_bub() );
     const item_location load = here.add_item_or_charges_ret_loc( who.pos_bub(),
-        item( itype_id( "test_rock" ) ) );
+                               item( itype_id( "test_rock" ) ) );
     hauling_selection choice;
     choice.position = who.pos_abs();
     choice.action = "all";
@@ -317,7 +318,7 @@ TEST_CASE( "hauling_preferences_and_turn_projection_do_not_toggle_native_gamepla
     choice.filter = "rock";
     REQUIRE( execute_hauling( who, here, choice ) );
     const item_location extra = here.add_item_or_charges_ret_loc( who.pos_bub(),
-        item( itype_id( "nail" ), calendar::turn, 100 ) );
+                                item( itype_id( "nail" ), calendar::turn, 100 ) );
     std::ostringstream stream;
     JsonOut out( stream );
     who.store_turn_state( out );
@@ -352,7 +353,8 @@ TEST_CASE( "native_vehicle_drag_bills_and_moves_the_actual_operator_object",
                                         veh_spawn_status::UNDAMAGED );
     REQUIRE( target );
     target->set_owner( who.get_faction_id() );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( target ),  here, point_rel_ms::zero,
+             vpart_id( "frame" ) ) >= 0 );
     target->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
     const auto identity = target->uid().get_value();
@@ -386,7 +388,8 @@ TEST_CASE( "continued_vehicle_drag_keeps_the_saved_vehicle_and_part_identity",
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh );
         veh->set_owner( who.get_faction_id() );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+                 vpart_id( "frame" ) ) >= 0 );
         veh->refresh();
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         return veh;
@@ -462,13 +465,13 @@ TEST_CASE( "moving_shared_furniture_invalidates_other_players_old_hold",
     first.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     second.grab( object_type::FURNITURE, tripoint_rel_ms::south );
     assign_authoritative_activity( first, move_furniture_activity_actor( tripoint_rel_ms::east, false,
-            walk_move_choices{} ) );
+                                   walk_move_choices{} ) );
     assign_authoritative_activity( second, move_furniture_activity_actor( tripoint_rel_ms::south, false,
-            walk_move_choices{} ) );
+                                   walk_move_choices{} ) );
     REQUIRE( first.mind().activity );
     REQUIRE( second.mind().activity );
     second.mind().activity.set_execution( GENERATE( activity_execution::local,
-            activity_execution::authoritative ) );
+                                          activity_execution::authoritative ) );
     save_activity( second );
     first.mind().activity.actor->finish( first.mind().activity, first );
     REQUIRE( here.furn( target + tripoint::east ) == furn_str_id( "f_chair" ) );
@@ -502,7 +505,7 @@ TEST_CASE( "saved_furniture_activity_does_not_take_over_a_new_grab",
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     who.assign_activity( move_furniture_activity_actor( tripoint_rel_ms::east, false ) );
     who.mind().activity.set_execution( GENERATE( activity_execution::local,
-                                          activity_execution::authoritative ) );
+                                       activity_execution::authoritative ) );
     save_activity( who );
     player_activity stale = who.mind().activity;
     who.cancel_activity();
@@ -539,7 +542,8 @@ TEST_CASE( "shared_native_walk_moves_and_bills_only_its_operator",
     const int host_moves = host.get_moves();
     const int host_stamina = host.get_stamina();
     who.set_moves( 1000 );
-    const int expected_cost = ccb::domains::character::run_cost( who,  ccb::domains::maps::combined_movecost( here,  origin, destination ), false );
+    const int expected_cost = ccb::domains::character::run_cost( who,
+                              ccb::domains::maps::combined_movecost( here,  origin, destination ), false );
     const walk_move_choices choices;
     REQUIRE( g->walk_move( who, destination, false, false, &choices ) );
     CHECK( who.pos_bub() == destination );
@@ -607,7 +611,7 @@ TEST_CASE( "furniture_activity_rejects_reassignment_and_replaced_target_after_re
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     who.assign_activity( move_furniture_activity_actor( tripoint_rel_ms::east, false ) );
     who.mind().activity.set_execution( GENERATE( activity_execution::local,
-                                          activity_execution::authoritative ) );
+                                       activity_execution::authoritative ) );
     save_activity( who );
     SECTION( "another body receives the saved job" ) {
         npc &other = fixture.remote();
@@ -653,8 +657,10 @@ TEST_CASE( "vehicle_loaded_furniture_uses_the_same_saved_activity_and_operator",
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
     veh->set_owner( who.get_faction_id() );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int part = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "trunk" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+             vpart_id( "frame" ) ) >= 0 );
+    const int part = ccb::domains::vehicles::topology::install_part( *( veh ),  here,
+                     point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( part >= 0 );
     item base = veh->part( part ).get_base();
     base.set_var( "tied_down_furniture", "f_chair" );
@@ -664,10 +670,10 @@ TEST_CASE( "vehicle_loaded_furniture_uses_the_same_saved_activity_and_operator",
     who.set_str_base( 50 );
     who.grab( object_type::FURNITURE_ON_VEHICLE, tripoint_rel_ms::east );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
-            walk_move_choices{} ) );
+                                   walk_move_choices{} ) );
     REQUIRE( who.mind().activity );
     who.mind().activity.set_execution( GENERATE( activity_execution::local,
-                                          activity_execution::authoritative ) );
+                                       activity_execution::authoritative ) );
     save_activity( who );
     who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK( who.pos_bub() == target );
@@ -698,15 +704,17 @@ TEST_CASE( "furniture_hold_follows_loading_and_unloading_across_consecutive_step
                                      veh_spawn_status::UNDAMAGED );
     REQUIRE( veh );
     veh->set_owner( who.get_faction_id() );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    const int trunk = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "trunk" ) );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+             vpart_id( "frame" ) ) >= 0 );
+    const int trunk = ccb::domains::vehicles::topology::install_part( *( veh ),  here,
+                      point_rel_ms::zero, vpart_id( "trunk" ) );
     REQUIRE( trunk >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     here.furn_set( target, furn_str_id( "f_chair" ) );
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
-            walk_move_choices{} ) );
+                                   walk_move_choices{} ) );
     REQUIRE( who.mind().activity );
     who.mind().activity.actor->finish( who.mind().activity, who );
     REQUIRE( who.pos_bub() == target );
@@ -714,10 +722,10 @@ TEST_CASE( "furniture_hold_follows_loading_and_unloading_across_consecutive_step
     REQUIRE( ccb::domains::character::validate_grab( who,  here ) );
     CHECK( veh->part( trunk ).get_base().get_var( "tied_down_furniture" ) == "f_chair" );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
-            walk_move_choices{} ) );
+                                   walk_move_choices{} ) );
     REQUIRE( who.mind().activity );
     who.mind().activity.set_execution( GENERATE( activity_execution::local,
-                                          activity_execution::authoritative ) );
+                                       activity_execution::authoritative ) );
     save_activity( who );
     who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK( who.pos_bub() == deck );

@@ -79,7 +79,8 @@ void npc::refresh_autonomous_inventory( bool force )
     autonomy.healing_units = 0;
     const bool expedition = is_travelling() || ( assigned_camp &&
                             rl_dist( pos_abs_omt(), *assigned_camp ) > 6 );
-    autonomy.food_target = npc_autonomy::expedition_stock( std::clamp( ccb::domains::character::get_bmr( *this ), 1200, 6000 ),
+    autonomy.food_target = npc_autonomy::expedition_stock( std::clamp( ccb::domains::character::get_bmr(
+                               *this ), 1200, 6000 ),
                            expedition );
     autonomy.water_target = npc_autonomy::expedition_stock( 240, expedition );
     autonomy.healing_target = hp_percentage() < 60 ? 8 : expedition ? 8 : 6;
@@ -102,11 +103,11 @@ void npc::refresh_autonomous_inventory( bool force )
         autonomy.quantities[node->typeId()] += count;
         for( const auto &quality : node->type->qualities ) {
             autonomy.tool_qualities[quality.first] = std::max( autonomy.tool_qualities[quality.first],
-                    ccb::domains::items::get_quality_nonrecursive( *(node),  quality.first ) );
+                    ccb::domains::items::get_quality_nonrecursive( *( node ),  quality.first ) );
         }
         for( const auto &quality : node->type->charged_qualities ) {
             autonomy.tool_qualities[quality.first] = std::max( autonomy.tool_qualities[quality.first],
-                    ccb::domains::items::get_quality_nonrecursive( *(node),  quality.first ) );
+                    ccb::domains::items::get_quality_nonrecursive( *( node ),  quality.first ) );
         }
         if( node->get_use( "heal" ) ) {
             autonomy.healing_units += std::min( count, 100 );
@@ -150,7 +151,8 @@ void npc::refresh_autonomous_inventory( bool force )
 int npc::autonomous_pickup_quantity( const item &it )
 {
     refresh_autonomous_inventory();
-    if( ccb::domains::items::is_dangerous( it ) || it.is_corpse() || it.is_filthy() || it.is_medication() ||
+    if( ccb::domains::items::is_dangerous( it ) || it.is_corpse() || it.is_filthy() ||
+        it.is_medication() ||
         craft_reservation::contains_reserved( world(), it ) ||
         craft_reservation::contains_live_craft( it ) ) {
         // Healing consumables below are explicitly recognized, not arbitrary drugs.
@@ -185,11 +187,11 @@ int npc::autonomous_pickup_quantity( const item &it )
     if( it.is_magazine() ) {
         bool needed = false;
         visit_items( [this, &it, &needed]( item * node, item * ) {
-            if( !node->is_gun() || !ccb::domains::items::can_reload_with( *(node),  it, false ) ) {
+            if( !node->is_gun() || !ccb::domains::items::can_reload_with( *( node ),  it, false ) ) {
                 return VisitResponse::NEXT;
             }
             int compatible = 0;
-            for( const itype_id &type : ccb::domains::items::magazine_compatible( *(node) ) ) {
+            for( const itype_id &type : ccb::domains::items::magazine_compatible( *( node ) ) ) {
                 compatible += autonomy.quantities[type];
             }
             needed = compatible < autonomy.magazine_target;
@@ -206,7 +208,8 @@ int npc::autonomous_pickup_quantity( const item &it )
             }
         }
     }
-    if( it.is_armor() && !ccb::domains::items::is_pet_armor( it ) && !ccb::domains::items::is_power_armor( it ) ) {
+    if( it.is_armor() && !ccb::domains::items::is_pet_armor( it ) &&
+        !ccb::domains::items::is_power_armor( it ) ) {
         const double score = autonomous_armor_score( it );
         double existing = 0;
         int worn_copies = 0;
@@ -228,12 +231,14 @@ int npc::autonomous_pickup_quantity( const item &it )
         const item_location weapon = get_wielded_item();
         const double current = weapon ? ccb::domains::character::evaluate_weapon( *this,  *weapon ) :
                                ccb::domains::character::evaluate_weapon( *this,  null_item_reference() );
-        return npc_autonomy::worthwhile_upgrade( current, ccb::domains::character::evaluate_weapon( *this,  it ) ) &&
+        return npc_autonomy::worthwhile_upgrade( current, ccb::domains::character::evaluate_weapon( *this,
+                it ) ) &&
                can_wield( it ).success() ? 1 : 0;
     }
     if( it.is_tool() && !it.type->qualities.empty() ) {
         for( const auto &quality : it.type->qualities ) {
-            if( autonomy.tool_qualities[quality.first] < ccb::domains::items::get_quality_nonrecursive( it,  quality.first ) ) {
+            if( autonomy.tool_qualities[quality.first] < ccb::domains::items::get_quality_nonrecursive( it,
+                    quality.first ) ) {
                 return 1;
             }
         }
@@ -261,7 +266,8 @@ double npc::autonomous_item_score( const item &it )
 
 double npc::autonomous_armor_score( const item &it ) const
 {
-    if( !it.is_armor() || ccb::domains::items::is_pet_armor( it ) || ccb::domains::items::is_power_armor( it ) || ccb::domains::items::is_dangerous( it ) ) {
+    if( !it.is_armor() || ccb::domains::items::is_pet_armor( it ) ||
+        ccb::domains::items::is_power_armor( it ) || ccb::domains::items::is_dangerous( it ) ) {
         return -1000;
     }
     static const damage_type_id bash( "bash" );
@@ -290,8 +296,10 @@ double npc::autonomous_armor_score( const item &it ) const
             warmth -= coverage * ccb::domains::items::get_warmth( it,  bp ) * 0.5;
         }
     }
-    const double storage = std::min( 12.0, units::to_milliliter( ccb::domains::items::get_volume_capacity( it ) ) / 1000.0 );
-    const double environmental = autonomy.air_hazard ? ccb::domains::items::get_env_resist( it ) * 3.0 : 0.0;
+    const double storage = std::min( 12.0,
+                                     units::to_milliliter( ccb::domains::items::get_volume_capacity( it ) ) / 1000.0 );
+    const double environmental = autonomy.air_hazard ? ccb::domains::items::get_env_resist(
+                                     it ) * 3.0 : 0.0;
     const double mobility = get_stamina() < get_stamina_max() / 3 ? 1.2 : 0.8;
     return coverage_value + protection * 0.6 + warmth + storage + environmental -
            ccb::domains::items::get_avg_encumber( it,  *this ) * mobility -
@@ -300,7 +308,8 @@ double npc::autonomous_armor_score( const item &it ) const
 
 bool npc::autonomous_equipment_step()
 {
-    if( !is_player_ally() || !is_safe() || body_state_.in_vehicle || mind_.activity || in_sleep_state() ) {
+    if( !is_player_ally() || !is_safe() || body_state_.in_vehicle || mind_.activity ||
+        in_sleep_state() ) {
         return false;
     }
     int inventory_size = 0;
@@ -359,12 +368,14 @@ bool npc::autonomous_equipment_step()
         }
         if( old_location ) {
             for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
-                if( ccb::domains::items::get_coverage( *(old_location),  bp ) > ccb::domains::items::get_coverage( *(node),  bp ) + 10 ) {
+                if( ccb::domains::items::get_coverage( *( old_location ),
+                                                       bp ) > ccb::domains::items::get_coverage( *( node ),  bp ) + 10 ) {
                     return VisitResponse::NEXT;
                 }
             }
-            if( ccb::domains::items::get_env_resist( *(old_location) ) >= 10 &&
-                ccb::domains::items::get_env_resist( *(node) ) < ccb::domains::items::get_env_resist( *(old_location) ) ) {
+            if( ccb::domains::items::get_env_resist( *( old_location ) ) >= 10 &&
+                ccb::domains::items::get_env_resist( *( node ) ) < ccb::domains::items::get_env_resist( *
+                        ( old_location ) ) ) {
                 return VisitResponse::NEXT;
             }
         }
@@ -541,7 +552,8 @@ bool npc::autonomous_weapon_step()
                           rules.engagement != combat_engagement::FREE_FIRE;
     const int radius = may_move ? 3 : 1;
     const item_location held = get_wielded_item();
-    if( held && ( held->is_favorite || !ccb::domains::character::can_unwield( *this,  *held ).success() ||
+    if( held && ( held->is_favorite ||
+                  !ccb::domains::character::can_unwield( *this,  *held ).success() ||
                   craft_reservation::contains_reserved( world(), *held ) ||
                   craft_reservation::contains_live_craft( *held ) ) ) {
         autonomy.weapon_goal = {};

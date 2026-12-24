@@ -250,7 +250,8 @@ bool start_read( Character &who, map &here, const JsonObject &request )
         }
         learner_id = selected;
     }
-    player_activity activity( read_activity_actor( ccb::domains::character::time_to_read( who,  *book, *reader ), book,
+    player_activity activity( read_activity_actor( ccb::domains::character::time_to_read( who,  *book,
+                              *reader ), book,
                               ereader, continuous, learner_id ) );
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
@@ -335,7 +336,8 @@ void start_movement( Character &who, map &here, const JsonObject &request, bool 
     }
     const character_action_guard lifetime( who );
     if( mode != who.current_movement_mode() && ccb::domains::character::can_switch_to( who,  mode ) ) {
-        const int cost = ccb::domains::character::move_mode_switch_cost( who,  who.current_movement_mode(), mode );
+        const int cost = ccb::domains::character::move_mode_switch_cost( who,  who.current_movement_mode(),
+                         mode );
         who.set_movement_mode( mode );
         if( lifetime && who.current_movement_mode() == mode ) {
             who.mod_moves( -cost );

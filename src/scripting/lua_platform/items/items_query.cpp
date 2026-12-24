@@ -66,8 +66,8 @@ std::optional<game_handle_error> build_item_query_root(
 {
     resolved_item_holder resolved;
     if( const std::optional<game_handle_error> error = resolve_item_holder(
-            descriptor, runtime_generation, world_generation,
-            nullptr, resolved ) ) {
+                descriptor, runtime_generation, world_generation,
+                nullptr, resolved ) ) {
         return error;
     }
     result = {};

@@ -67,7 +67,8 @@ bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms
     if( !*proposed ) {
         return false;
     }
-    const bool resume = !who.mind().backlog.empty() && who.mind().backlog.front().can_resume_with( *proposed, who );
+    const bool resume = !who.mind().backlog.empty() &&
+                        who.mind().backlog.front().can_resume_with( *proposed, who );
     player_activity preview = resume ? who.mind().backlog.front() : *proposed;
     if( resume ) {
         preview.set_resume_values( *proposed, who );
@@ -75,7 +76,8 @@ bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms
     const int remaining = static_cast<const hacksaw_activity_actor &>( *preview.actor ).moves_left;
     std::string query = string_format( resume ? _( "Resume cutting up metal using your %1$s?" ) :
                                        _( "Cut up metal using your %1$s?" ), tool.tname() );
-    const float weariness = ccb::domains::character::exertion_adjusted_move_multiplier( who,  preview.exertion_level() );
+    const float weariness = ccb::domains::character::exertion_adjusted_move_multiplier( who,
+                            preview.exertion_level() );
     const time_duration duration = time_duration::from_turns( remaining * weariness / who.get_speed() );
     query += "\n" + std::string( _( "Time to complete: " ) ) +
              colorize( to_string( who.world(), duration, true ), c_light_gray );

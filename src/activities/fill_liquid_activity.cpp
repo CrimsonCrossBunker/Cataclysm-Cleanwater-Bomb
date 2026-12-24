@@ -212,8 +212,8 @@ bool transfer_liquid_to_target( map &here, player_activity &act, Character &who,
                 if( source_veh &&
                     source_veh->fuel_left( here, liquid.typeId(),
                                            ( target_veh ? std::function<bool( const vehicle_part & )> { [&]( const vehicle_part & pa )
-                {
-                    return &target_veh->part( target_part ) != &pa;
+            {
+                return &target_veh->part( target_part ) != &pa;
                 }
                                                                                                       } : return_true<const vehicle_part &> ) ) <= 0 ) {
                     act.set_to_null();
@@ -291,20 +291,20 @@ void consume_liquid_source( map &here, player_activity &act, liquid_source_type 
                                               src.liquid.type_name( 1 ) );
                 } else if( const furn_id &f = here.furn( src_bub ); f->has_examine( iexamine::fvat_full ) ) {
                     ccb::sim::messages::push( here.world(),  _( "You squeeze the last drops of %s from the vat." ),
-                             src.liquid.type_name( 1 ) );
+                                              src.liquid.type_name( 1 ) );
                     if( here.i_at( src_bub ).empty() ) {
                         here.furn_set( src_bub, f == furn_f_fvat_wood_full ?
                                        furn_f_fvat_wood_empty : furn_f_fvat_empty );
                     }
                 } else if( f->has_examine( iexamine::compost_full ) ) {
                     ccb::sim::messages::push( here.world(),  _( "You squeeze the last drops of %s from the tank." ),
-                             src.liquid.type_name( 1 ) );
+                                              src.liquid.type_name( 1 ) );
                     if( here.i_at( src_bub ).empty() && f == furn_f_compost_full ) {
                         here.furn_set( src_bub, furn_f_compost_empty );
                     }
                 } else if( iexamine::has_keg( here, src_bub ) ) {
                     ccb::sim::messages::push( here.world(),  _( "You squeeze the last drops of %1$s from the %2$s." ),
-                             src.liquid.type_name( 1 ), here.furnname( src_bub ) );
+                                              src.liquid.type_name( 1 ), here.furnname( src_bub ) );
                 }
                 act.set_to_null();
             }
@@ -349,7 +349,7 @@ void fill_liquid_activity_actor::do_turn( player_activity &act, Character &who )
                                                 ? units::from_liter( 0.25F )
                                                 : units::from_liter( 4.0F / 6.0F );
         const int charges_per_second = std::max( 1, ccb::domains::items::charges_per_volume(
-                src.liquid, volume_per_second ) );
+                                           src.liquid, volume_per_second ) );
         src.liquid.charges = std::min( charges_per_second, src.liquid.charges );
         const int original_charges = src.liquid.charges;
         if( ccb::domains::items::has_temperature( src.liquid ) &&

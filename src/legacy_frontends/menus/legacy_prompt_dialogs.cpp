@@ -115,10 +115,12 @@ sp::MpDialoguePromptResult run_mp_dialogue_prompt_ui_impl(
     } );
 
     const auto best_quit_response = [&]() -> std::size_t {
-        if( options.size() == 1 && options[0].selectable ) {
+        if( options.size() == 1 && options[0].selectable )
+        {
             return 0;
         }
-        for( std::size_t i = 0; i < options.size(); ++i ) {
+        for( std::size_t i = 0; i < options.size(); ++i )
+        {
             if( options[i].selectable && options[i].quit_candidate ) {
                 return i;
             }
@@ -223,62 +225,70 @@ std::string prompt_slow_weapon_warning( const char *const source, const std::str
            .action;
 }
 
+namespace
+{
+void run_headless_debug_mode_menu()
+{
+    bool toggle_value = true;
+    for( int i = 0; i < debugmode::DF_LAST; ++i ) {
+        if( debugmode::enabled_filters.count( static_cast<debugmode::debug_filter>( i ) ) == 1 ) {
+            toggle_value = false;
+            break;
+        }
+    }
+    int ret = sp::PROMPT_CANCEL;
+    int headless_iters = 0;
+    do {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( 2 + debugmode::DF_LAST );
+        options.push_back( {
+            0,
+            "debug_mode",
+            string_format( _( "Debug Mode (%1$s)" ), debug_mode ? _( "ON" ) : _( "OFF" ) ),
+            true
+        } );
+        options.push_back( { 1, "toggle_all", _( "Toggle all filters" ), true } );
+        for( int i = 0; i < debugmode::DF_LAST; ++i ) {
+            const auto filter = static_cast<debugmode::debug_filter>( i );
+            const bool active = debugmode::enabled_filters.count( filter ) == 1;
+            options.push_back( {
+                i + 2,
+                string_format( "filter_%d", i ),
+                string_format( "%s (%s)", debugmode::filter_name( filter ),
+                               active ? _( "ON" ) : _( "OFF" ) ),
+                true
+            } );
+        }
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "handle_action", _( "Debug Mode Filters" ), options, true );
+        ret = ( chosen && valid_choice_id( options, *chosen ) ) ? *chosen : sp::PROMPT_CANCEL;
+        if( ret == 0 ) {
+            debug_mode = !debug_mode;
+        } else if( ret == 1 ) {
+            debugmode::enabled_filters.clear();
+            if( toggle_value ) {
+                for( int i = 0; i < debugmode::DF_LAST; ++i ) {
+                    debugmode::enabled_filters.emplace( static_cast<debugmode::debug_filter>( i ) );
+                }
+            }
+            toggle_value = !toggle_value;
+        } else if( ret > 1 && ret < 2 + debugmode::DF_LAST ) {
+            const auto filter = static_cast<debugmode::debug_filter>( ret - 2 );
+            const auto filter_iter = debugmode::enabled_filters.find( filter );
+            if( filter_iter != debugmode::enabled_filters.end() ) {
+                debugmode::enabled_filters.erase( filter_iter );
+            } else {
+                debugmode::enabled_filters.emplace( filter );
+            }
+        }
+    } while( ret != sp::PROMPT_CANCEL && ++headless_iters < 32 );
+}
+} // namespace
+
 void open_debug_mode_menu()
 {
     if( ccb::core::has_active_ui_prompt_hook() ) {
-        bool toggle_value = true;
-        for( int i = 0; i < debugmode::DF_LAST; ++i ) {
-            if( debugmode::enabled_filters.count( static_cast<debugmode::debug_filter>( i ) ) == 1 ) {
-                toggle_value = false;
-                break;
-            }
-        }
-        int ret = sp::PROMPT_CANCEL;
-        int headless_iters = 0;
-        do {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( 2 + debugmode::DF_LAST );
-            options.push_back( {
-                0,
-                "debug_mode",
-                string_format( _( "Debug Mode (%1$s)" ), debug_mode ? _( "ON" ) : _( "OFF" ) ),
-                true
-            } );
-            options.push_back( { 1, "toggle_all", _( "Toggle all filters" ), true } );
-            for( int i = 0; i < debugmode::DF_LAST; ++i ) {
-                const auto filter = static_cast<debugmode::debug_filter>( i );
-                const bool active = debugmode::enabled_filters.count( filter ) == 1;
-                options.push_back( {
-                    i + 2,
-                    string_format( "filter_%d", i ),
-                    string_format( "%s (%s)", debugmode::filter_name( filter ),
-                                   active ? _( "ON" ) : _( "OFF" ) ),
-                    true
-                } );
-            }
-            const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                                  "handle_action", _( "Debug Mode Filters" ), options, true );
-            ret = ( chosen && valid_choice_id( options, *chosen ) ) ? *chosen : sp::PROMPT_CANCEL;
-            if( ret == 0 ) {
-                debug_mode = !debug_mode;
-            } else if( ret == 1 ) {
-                debugmode::enabled_filters.clear();
-                if( toggle_value ) {
-                    for( int i = 0; i < debugmode::DF_LAST; ++i ) {
-                        debugmode::enabled_filters.emplace( static_cast<debugmode::debug_filter>( i ) );
-                    }
-                }
-                toggle_value = !toggle_value;
-            } else if( ret > 1 && ret < 2 + debugmode::DF_LAST ) {
-                const auto filter = static_cast<debugmode::debug_filter>( ret - 2 );
-                const auto filter_iter = debugmode::enabled_filters.find( filter );
-                if( filter_iter != debugmode::enabled_filters.end() ) {
-                    debugmode::enabled_filters.erase( filter_iter );
-                } else {
-                    debugmode::enabled_filters.emplace( filter );
-                }
-            }
-        } while( ret != sp::PROMPT_CANCEL && ++headless_iters < 32 );
+        run_headless_debug_mode_menu();
         return;
     }
 
@@ -288,11 +298,13 @@ void open_debug_mode_menu()
     };
 
     auto debugmode_entry_setup = []( uilist_entry & entry, const bool active ) -> void {
-        if( active ) {
+        if( active )
+        {
             entry.extratxt.txt = entry.hotkey->short_description() + " " + _( "A" );
             entry.extratxt.color = c_white_green;
             entry.text_color = c_green;
-        } else {
+        } else
+        {
             entry.extratxt.txt = entry.hotkey->short_description() + " ";
             entry.extratxt.color = c_unset;
             entry.text_color = c_light_gray;
@@ -437,9 +449,9 @@ bool confirm_non_hostile_melee( const sp::NonHostileMeleePrompt &prompt,
         const std::string prompt_msg = string_format(
                                            force_uc && !is_keycode_mode_supported() ?
                                            pgettext( "non_hostile_melee_query",
-                                               "<color_light_red>Really attack the non-hostile %s?  (Case Sensitive)</color>" ) :
+                                                   "<color_light_red>Really attack the non-hostile %s?  (Case Sensitive)</color>" ) :
                                            pgettext( "non_hostile_melee_query",
-                                               "<color_light_red>Really attack the non-hostile %s?</color>" ),
+                                                   "<color_light_red>Really attack the non-hostile %s?</color>" ),
                                            prompt.critter_name );
         if( ccb::core::has_active_ui_prompt_hook() ) {
             const std::vector<ccb::core::ui_prompt_option> options = {
@@ -604,7 +616,7 @@ bool query_vertical_move_options(
     }
     if( option.drag ) {
         if( const std::optional<tripoint_rel_ms> dir = choose_direction(
-                _( "Select a direction to push grabbed object towards." ) ) ) {
+                    _( "Select a direction to push grabbed object towards." ) ) ) {
             decision.drag_direction = ccb::protocol::world_coord{ dir->x(), dir->y(), dir->z() };
         }
     }
@@ -660,7 +672,7 @@ int choose_spellbook_spell( const char *const source, const std::string &title,
     spellbook_uilist.entries = std::move( entries );
     spellbook_uilist.desired_bounds = {
         -1.0, -1.0, 80 * ImGui::CalcTextSize( "X" ).x, 24 * ImGui::GetTextLineHeightWithSpacing()
-    };
+        };
     spellbook_uilist.callback = &sp_cb;
     spellbook_uilist.title = title;
     spellbook_uilist.query();
@@ -1062,6 +1074,11 @@ void sync_active_mp_dialogue_window(
 void clear_active_mp_dialogue_window()
 {
     g_active_mp_dialogue_win.reset();
+}
+
+std::shared_ptr<dialogue_window> active_mp_dialogue_window()
+{
+    return g_active_mp_dialogue_win;
 }
 
 sp::MpDialoguePromptResult run_active_mp_dialogue_prompt_ui(

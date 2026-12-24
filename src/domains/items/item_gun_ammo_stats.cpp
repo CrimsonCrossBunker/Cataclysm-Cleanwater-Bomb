@@ -87,13 +87,14 @@ static int vert_reach_range( int horizontal_range )
 std::pair<int, int> ccb::domains::items::reach_range( const item &item_self,  const Character &guy )
 {
     int res = 1;
-    int reach_attack_add = item_self.has_flag( flag_REACH_ATTACK ) ? item_self.has_flag( flag_REACH3 ) ? 2 : 1 : 0;
+    int reach_attack_add = item_self.has_flag( flag_REACH_ATTACK ) ? item_self.has_flag(
+                               flag_REACH3 ) ? 2 : 1 : 0;
 
     res += reach_attack_add;
 
     if( !item_self.is_gun() ) {
         res = std::max( 1, static_cast<int>( guy.calculate_by_enchantment( res,
-            enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
+                                             enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
     }
 
     // for guns consider any attached gunmods
@@ -109,7 +110,7 @@ std::pair<int, int> ccb::domains::items::reach_range( const item &item_self,  co
                 res = std::max( {
                     res, 1,
                     static_cast<int>( guy.calculate_by_enchantment( m.second.qty + reach_attack_add,
-                    enchant_vals::mod::MELEE_RANGE_MODIFIER ) )
+                                      enchant_vals::mod::MELEE_RANGE_MODIFIER ) )
                 } );
             }
         }
@@ -120,19 +121,23 @@ std::pair<int, int> ccb::domains::items::reach_range( const item &item_self,  co
     return std::pair<int, int>( res, vert_res );
 }
 
-std::pair<int, int> ccb::domains::items::current_reach_range( const item &item_self,  const Character &guy )
+std::pair<int, int> ccb::domains::items::current_reach_range( const item &item_self,
+        const Character &guy )
 {
     int res = 1;
 
     if( item_self.has_flag( flag_REACH_ATTACK ) ) {
         res = item_self.has_flag( flag_REACH3 ) ? 3 : 2;
-    } else if( item_self.is_gun() && !item_self.is_gunmod() && ccb::domains::items::gun_current_mode( item_self ).melee() ) {
-        res = ccb::domains::items::gun_range( *(ccb::domains::items::gun_current_mode( item_self ).target) );
+    } else if( item_self.is_gun() && !item_self.is_gunmod() &&
+               ccb::domains::items::gun_current_mode( item_self ).melee() ) {
+        res = ccb::domains::items::gun_range( *( ccb::domains::items::gun_current_mode(
+                item_self ).target ) );
     }
 
-    if( !item_self.is_gun() || ( item_self.is_gun() && !item_self.is_gunmod() && ccb::domains::items::gun_current_mode( item_self ).melee() ) ) {
+    if( !item_self.is_gun() || ( item_self.is_gun() && !item_self.is_gunmod() &&
+                                 ccb::domains::items::gun_current_mode( item_self ).melee() ) ) {
         res = std::max( 1, static_cast<int>( guy.calculate_by_enchantment( res,
-            enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
+                                             enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
     }
 
     if( item_self.is_gun() && !item_self.is_gunmod() ) {
@@ -151,7 +156,8 @@ std::pair<int, int> ccb::domains::items::current_reach_range( const item &item_s
 
 bool ccb::domains::items::has_technique( const item &item_self,  const matec_id &tech )
 {
-    return item_self.type->techniques.count( tech ) > 0 || item_self.tags_state().techniques.count( tech ) > 0;
+    return item_self.type->techniques.count( tech ) > 0 ||
+           item_self.tags_state().techniques.count( tech ) > 0;
 }
 
 void ccb::domains::items::add_technique( item &item_self,  const matec_id &tech )
@@ -169,7 +175,7 @@ std::vector<item *> ccb::domains::items::toolmods( item &item_self )
     std::vector<item *> res;
     if( item_self.is_tool() ) {
         for( item *e : item_self.get_contents().all_items_top( pocket_type::MOD ) ) {
-            if( ccb::domains::items::is_toolmod( *(e) ) ) {
+            if( ccb::domains::items::is_toolmod( *( e ) ) ) {
                 res.push_back( e );
             }
         }
@@ -182,7 +188,7 @@ std::vector<const item *> ccb::domains::items::toolmods( const item &item_self )
     std::vector<const item *> res;
     if( item_self.is_tool() ) {
         for( const item *e : item_self.get_contents().all_items_top( pocket_type::MOD ) ) {
-            if( ccb::domains::items::is_toolmod( *(e) ) ) {
+            if( ccb::domains::items::is_toolmod( *( e ) ) ) {
                 res.push_back( e );
             }
         }
@@ -329,7 +335,8 @@ bool ccb::domains::items::is_toolmod( const item &item_self )
 units::energy ccb::domains::items::fuel_energy( const item &item_self )
 {
     // The odd units and division are to avoid integer rounding errors.
-    return ccb::domains::items::get_base_material( item_self ).get_fuel_data().energy * units::to_milliliter( ccb::domains::items::base_volume( item_self ) ) / 1000;
+    return ccb::domains::items::get_base_material( item_self ).get_fuel_data().energy *
+           units::to_milliliter( ccb::domains::items::base_volume( item_self ) ) / 1000;
 }
 
 std::string ccb::domains::items::fuel_pump_terrain( const item &item_self )
@@ -342,7 +349,8 @@ bool ccb::domains::items::is_magazine_full( const item &item_self )
     return item_self.get_contents().is_magazine_full();
 }
 
-bool ccb::domains::items::allows_speedloader( const item &item_self,  const itype_id &speedloader_id )
+bool ccb::domains::items::allows_speedloader( const item &item_self,
+        const itype_id &speedloader_id )
 {
     return item_self.get_contents().allows_speedloader( speedloader_id );
 }
@@ -511,7 +519,7 @@ int ccb::domains::items::gun_dispersion( const item &item_self,
         dispersion_sum += mod->type->gunmod->dispersion;
     }
     int dispPerDamage = options_manager::get_option<int>( ( world != nullptr ? world->options() :
-        nullptr ),  "DISPERSION_PER_GUN_DAMAGE" );
+                        nullptr ),  "DISPERSION_PER_GUN_DAMAGE" );
     dispersion_sum += item_self.damage_level() * dispPerDamage;
     dispersion_sum = std::max( dispersion_sum, 0 );
     if( with_ammo && ccb::domains::items::has_ammo( item_self ) ) {
@@ -526,7 +534,7 @@ int ccb::domains::items::gun_dispersion( const item &item_self,
     // will bake that adjustment into individual gun definitions in the future.
     // Absolute minimum gun dispersion is 1.
     double divider = options_manager::get_option<float>( ( world != nullptr ? world->options() :
-        nullptr ),  "GUN_DISPERSION_DIVIDER" );
+                     nullptr ),  "GUN_DISPERSION_DIVIDER" );
     dispersion_sum = std::max( static_cast<int>( std::round( dispersion_sum / divider ) ), 1 );
 
     return dispersion_sum;
@@ -548,7 +556,8 @@ std::pair<int, int> ccb::domains::items::sight_dispersion( const item &item_self
         if( mod.sight_dispersion < 0 || mod.field_of_view <= 0 ) {
             continue;
         }
-        int e_eff_disp = ccb::domains::character::effective_dispersion( character,  e_act_disp, e->has_flag( flag_ZOOM ) );
+        int e_eff_disp = ccb::domains::character::effective_dispersion( character,  e_act_disp,
+                         e->has_flag( flag_ZOOM ) );
         if( eff_disp > e_eff_disp ) {
             eff_disp = e_eff_disp;
             act_disp = e_act_disp;
@@ -573,7 +582,8 @@ damage_instance ccb::domains::items::gun_damage( const item &item_self,  bool wi
 
     if( with_ammo && ccb::domains::items::has_ammo( item_self ) ) {
         if( shot ) {
-            ret.add( ccb::domains::items::ammo_data( item_self )->ammo->shot_damage.di_considering_length( bl ) );
+            ret.add( ccb::domains::items::ammo_data( item_self )->ammo->shot_damage.di_considering_length(
+                         bl ) );
         } else {
             ret.add( ccb::domains::items::ammo_data( item_self )->ammo->damage.di_considering_length( bl ) );
         }
@@ -585,7 +595,8 @@ damage_instance ccb::domains::items::gun_damage( const item &item_self,  bool wi
             if( du.amount <= 1.0 ) {
                 continue;
             }
-            du.amount = std::max<float>( 1.0f, ccb::domains::items::damage_adjusted_gun_damage( item_self,  du.amount ) );
+            du.amount = std::max<float>( 1.0f, ccb::domains::items::damage_adjusted_gun_damage( item_self,
+                                         du.amount ) );
         }
     }
 
@@ -613,7 +624,8 @@ damage_instance ccb::domains::items::gun_damage( const item &item_self,  itype_i
             if( du.amount <= 1.0 ) {
                 continue;
             }
-            du.amount = std::max<float>( 1.0f, ccb::domains::items::damage_adjusted_gun_damage( item_self,  du.amount ) );
+            du.amount = std::max<float>( 1.0f, ccb::domains::items::damage_adjusted_gun_damage( item_self,
+                                         du.amount ) );
         }
     }
 
@@ -630,17 +642,20 @@ units::mass ccb::domains::items::gun_base_weight( const item &item_self )
     return base_weight;
 
 }
-int ccb::domains::items::gun_recoil( const item &item_self,  const Character &p, bool bipod, bool ideal_strength )
+int ccb::domains::items::gun_recoil( const item &item_self,  const Character &p, bool bipod,
+                                     bool ideal_strength )
 {
-    if( !item_self.is_gun() || ( ccb::domains::items::ammo_required( item_self ) && !item_self.ammo_remaining( ) ) ) {
+    if( !item_self.is_gun() || ( ccb::domains::items::ammo_required( item_self ) &&
+                                 !item_self.ammo_remaining( ) ) ) {
         return 0;
     }
 
     ///\ARM_STR improves the handling of heavier weapons
     // we consider only base weight to avoid exploits
     // now we need to add weight of receiver
-    double wt = ideal_strength ? ccb::domains::items::gun_base_weight( item_self ) / 333.0_gram : std::min( ccb::domains::items::gun_base_weight( item_self ),
-        ccb::domains::character::get_arm_str( p ) * 333_gram ) / 333.0_gram;
+    double wt = ideal_strength ? ccb::domains::items::gun_base_weight( item_self ) / 333.0_gram :
+                std::min( ccb::domains::items::gun_base_weight( item_self ),
+                          ccb::domains::character::get_arm_str( p ) * 333_gram ) / 333.0_gram;
 
     double handling = item_self.type->gun->handling;
     for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {

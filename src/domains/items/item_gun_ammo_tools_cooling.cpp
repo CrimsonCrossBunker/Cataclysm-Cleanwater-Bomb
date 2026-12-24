@@ -207,13 +207,15 @@ static int find_linked_vpart_index( const item &item_self, vehicle &t_veh )
     return -1;
 }
 
-bool ccb::domains::items::reset_link( item &item_self,  bool unspool_if_too_long, Character *p, int vpart_index,
-                       const bool loose_message, const tripoint_bub_ms cable_position )
+bool ccb::domains::items::reset_link( item &item_self,  bool unspool_if_too_long, Character *p,
+                                      int vpart_index,
+                                      const bool loose_message, const tripoint_bub_ms cable_position )
 {
     if( !ccb::domains::items::has_link_data( item_self ) ) {
         return item_self.has_flag( flag_NO_DROP );
     }
-    if( unspool_if_too_long && ccb::domains::items::link_has_state( item_self,  link_state::needs_reeling ) ) {
+    if( unspool_if_too_long &&
+        ccb::domains::items::link_has_state( item_self,  link_state::needs_reeling ) ) {
         // Cables that need reeling should be reset with a reel_cable_activity_actor instead.
         return false;
     }
@@ -230,7 +232,8 @@ bool ccb::domains::items::reset_link( item &item_self,  bool unspool_if_too_long
 
     if( loose_message ) {
         if( p != nullptr ) {
-            p->add_msg_if_player( m_warning, _( "Your %s has come loose." ), ccb::domains::items::link_name( item_self ) );
+            p->add_msg_if_player( m_warning, _( "Your %s has come loose." ),
+                                  ccb::domains::items::link_name( item_self ) );
         } else {
             const vehicle *const linked_veh = ccb::domains::items::link( item_self ).t_veh.get();
             const ccb::sim::WorldRuntime *const link_world =
@@ -242,14 +245,16 @@ bool ccb::domains::items::reset_link( item &item_self,  bool unspool_if_too_long
         }
     }
 
-    if( unspool_if_too_long && ccb::domains::items::link( item_self ).length > item::LINK_RESPOOL_THRESHOLD ) {
+    if( unspool_if_too_long &&
+        ccb::domains::items::link( item_self ).length > item::LINK_RESPOOL_THRESHOLD ) {
         // Cables that are too long need to be manually rewound before reuse.
         ccb::domains::items::link( item_self ).source = link_state::needs_reeling;
         return false;
     }
 
     if( loose_message && p ) {
-        p->add_msg_if_player( m_info, _( "You reel in the %s and wind it up." ), ccb::domains::items::link_name( item_self ) );
+        p->add_msg_if_player( m_info, _( "You reel in the %s and wind it up." ),
+                              ccb::domains::items::link_name( item_self ) );
     }
 
     item_self.runtime_state().link_.reset();
@@ -260,8 +265,9 @@ bool ccb::domains::items::reset_link( item &item_self,  bool unspool_if_too_long
     return item_self.has_flag( flag_NO_DROP );
 }
 
-bool ccb::domains::items::process_linked_item( item &item_self,  Character *carrier, const tripoint_bub_ms & /*pos*/,
-                                const link_state required_state )
+bool ccb::domains::items::process_linked_item( item &item_self,  Character *carrier,
+        const tripoint_bub_ms & /*pos*/,
+        const link_state required_state )
 {
     if( carrier == nullptr ) {
         item_self.erase_var( "cable" );
@@ -271,8 +277,10 @@ bool ccb::domains::items::process_linked_item( item &item_self,  Character *carr
     const int64_t supply_uid = item_self.uid().get_value();
     const bool has_connected_cable = carrier->cache_has_item_with( "can_link_up", &item::can_link_up,
     [&]( const item & cable ) {
-        return ccb::domains::items::has_link_data( cable ) && ccb::domains::items::link_has_state( cable,  required_state ) &&
-               ( ccb::domains::items::link( cable ).s_item_uid <= 0 || ccb::domains::items::link( cable ).s_item_uid == supply_uid );
+        return ccb::domains::items::has_link_data( cable ) &&
+               ccb::domains::items::link_has_state( cable,  required_state ) &&
+               ( ccb::domains::items::link( cable ).s_item_uid <= 0 ||
+                 ccb::domains::items::link( cable ).s_item_uid == supply_uid );
     } );
     if( !has_connected_cable ) {
         item_self.erase_var( "cable" );
@@ -285,18 +293,22 @@ units::energy ccb::domains::items::energy_per_second( const item &item_self )
 {
     units::energy energy_to_burn;
     if( item_self.type->tool->turns_per_charge > 0 ) {
-        energy_to_burn += units::from_kilojoule( std::max<int64_t>( ccb::domains::items::ammo_required( item_self ),
-            1 ) ) / item_self.type->tool->turns_per_charge;
+        energy_to_burn += units::from_kilojoule( std::max<int64_t>( ccb::domains::items::ammo_required(
+                              item_self ),
+                          1 ) ) / item_self.type->tool->turns_per_charge;
     } else if( item_self.type->tool->power_draw > 0_mW ) {
         energy_to_burn += item_self.type->tool->power_draw * 1_seconds;
     }
     return energy_to_burn;
 }
 
-bool ccb::domains::items::process_tool( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos )
+bool ccb::domains::items::process_tool( item &item_self,  map &here, Character *carrier,
+                                        const tripoint_bub_ms &pos )
 {
     // FIXME: remove this once power armors don't need to be TOOL_ARMOR anymore
-    if( ccb::domains::items::is_power_armor( item_self ) && carrier && ccb::domains::character::can_interface_armor( *(carrier) ) && ccb::domains::character::has_power( *(carrier) ) ) {
+    if( ccb::domains::items::is_power_armor( item_self ) && carrier &&
+        ccb::domains::character::can_interface_armor( *( carrier ) ) &&
+        ccb::domains::character::has_power( *( carrier ) ) ) {
         return false;
     }
 
@@ -327,8 +339,11 @@ bool ccb::domains::items::process_tool( item &item_self,  map &here, Character *
 
     // if insufficient available charges shutdown the tool
     if( ( item_self.type->tool->power_draw > 0_W || item_self.type->tool->turns_per_charge > 0 ) &&
-        ( ( ccb::domains::items::uses_energy( item_self ) && ccb::domains::items::energy_remaining( item_self,  carrier ) < ccb::domains::items::energy_per_second( item_self ) ) ||
-          ( !ccb::domains::items::uses_energy( item_self ) && ccb::domains::items::ammo_remaining_linked( item_self,  here, carrier ) == 0 ) ) ) {
+        ( ( ccb::domains::items::uses_energy( item_self ) &&
+            ccb::domains::items::energy_remaining( item_self,
+                    carrier ) < ccb::domains::items::energy_per_second( item_self ) ) ||
+          ( !ccb::domains::items::uses_energy( item_self ) &&
+            ccb::domains::items::ammo_remaining_linked( item_self,  here, carrier ) == 0 ) ) ) {
         if( carrier && item_self.has_flag( flag_USE_UPS ) ) {
             carrier->add_msg_if_player( m_info, _( "You need an UPS to run the %s!" ), item_self.tname() );
         }
@@ -376,15 +391,18 @@ bool ccb::domains::items::process_blackpowder_fouling( item &item_self,  Charact
 {
     // Rust is deterministic. At a total modifier of 1 (the max): 12 hours for first rust, then 24 (36 total), then 36 (72 total) and finally 48 (120 hours to go to XX)
     // this speeds up by the amount the gun is dirty, 2-6x as fast depending on dirt level. At minimum dirt, the modifier is 0.3x the speed of the above mentioned figures.
-    item_self.set_var( "rust_timer", item_self.get_var( "rust_timer", 0 ) + std::min( 0.3 + item_self.get_var( "dirt", 0 ) / 200,
-            1.0 ) );
+    item_self.set_var( "rust_timer", item_self.get_var( "rust_timer",
+                       0 ) + std::min( 0.3 + item_self.get_var( "dirt", 0 ) / 200,
+                                       1.0 ) );
     double time_mult = 1.0 + ( 4.0 * static_cast<double>( item_self.damage() ) ) / static_cast<double>
                        ( item_self.max_damage() );
-    if( item_self.damage() < item_self.max_damage() && item_self.get_var( "rust_timer", 0 ) > 43200.0 * time_mult ) {
+    if( item_self.damage() < item_self.max_damage() &&
+        item_self.get_var( "rust_timer", 0 ) > 43200.0 * time_mult ) {
         ccb::domains::items::inc_damage( item_self );
         item_self.set_var( "rust_timer", 0 );
         if( carrier ) {
-            carrier->add_msg_if_player( m_bad, _( "Your %s rusts due to corrosive powder fouling." ), item_self.tname() );
+            carrier->add_msg_if_player( m_bad, _( "Your %s rusts due to corrosive powder fouling." ),
+                                        item_self.tname() );
         }
     }
     return false;
@@ -405,12 +423,15 @@ bool ccb::domains::items::process_gun_cooling( item &item_self,  Character *carr
     }
     double threshold = std::max( ( item_self.type->gun->overheat_threshold * overheat_multiplier ) +
                                  overheat_modifier, 5.0 );
-    heat -= std::max( ( item_self.type->gun->cooling_value * cooling_multiplier ) + cooling_modifier, 0.5 );
+    heat -= std::max( ( item_self.type->gun->cooling_value * cooling_multiplier ) + cooling_modifier,
+                      0.5 );
     item_self.set_var( "gun_heat", std::max( 0.0, heat ) );
-    if( ccb::domains::items::has_fault( item_self,  fault_overheat_safety ) && heat < threshold * 0.2 ) {
+    if( ccb::domains::items::has_fault( item_self,  fault_overheat_safety ) &&
+        heat < threshold * 0.2 ) {
         ccb::domains::items::remove_fault( item_self,  fault_overheat_safety );
         if( carrier ) {
-            carrier->add_msg_if_player( m_good, _( "Your %s beeps as its cooling cycle concludes." ), item_self.tname() );
+            carrier->add_msg_if_player( m_good, _( "Your %s beeps as its cooling cycle concludes." ),
+                                        item_self.tname() );
         }
     }
     if( carrier ) {
@@ -419,9 +440,11 @@ bool ccb::domains::items::process_gun_cooling( item &item_self,  Character *carr
                                         _( "You can feel the struggling systems of your %s beneath the blare of the overheat alarm." ),
                                         item_self.tname() );
         } else if( heat > threshold * 0.8 ) {
-            carrier->add_msg_if_player( m_bad, _( "Your %s frantically sounds an overheat alarm." ), item_self.tname() );
+            carrier->add_msg_if_player( m_bad, _( "Your %s frantically sounds an overheat alarm." ),
+                                        item_self.tname() );
         } else if( heat > threshold * 0.6 ) {
-            carrier->add_msg_if_player( m_warning, _( "Your %s sounds a heat warning chime!" ), item_self.tname() );
+            carrier->add_msg_if_player( m_warning, _( "Your %s sounds a heat warning chime!" ),
+                                        item_self.tname() );
         }
     }
     return false;
@@ -463,7 +486,7 @@ bool ccb::domains::items::is_reloadable( const item &item_self )
     }
 
     for( const item *gunmod : ccb::domains::items::gunmods( item_self ) ) {
-        if( ccb::domains::items::is_reloadable( *(gunmod) ) ) {
+        if( ccb::domains::items::is_reloadable( *( gunmod ) ) ) {
             return true;
         }
     }
@@ -542,7 +565,8 @@ int ccb::domains::items::get_min_str( const item &item_self, const Character &p 
         int min_str = item_self.type->min_str;
         // we really need some better check for bows than its skill
         if( item_self.type->gun->skill_used == skill_archery ) {
-            min_str -= ccb::domains::character::get_proficiency_bonus( p,  "archery", proficiency_bonus_type::strength );
+            min_str -= ccb::domains::character::get_proficiency_bonus( p,  "archery",
+                       proficiency_bonus_type::strength );
         }
         for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
             min_str += mod->type->gunmod->min_str_required_mod;

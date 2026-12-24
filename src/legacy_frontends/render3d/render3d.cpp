@@ -3240,8 +3240,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
 
 
     if( distant_terrain_enabled() ) {
+        using bucket_ref = std::vector<float> &;
         const far_gather_callbacks far_cb{
-            [&]( const int mode, SDL_Texture * atlas ) -> std::vector<float>& {
+            [&]( const int mode, SDL_Texture * atlas ) -> bucket_ref {
                 return bucket_for( mode, atlas );
             },
             gray_los_visible,
@@ -4193,7 +4194,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     frag_ub.shadow_params = { 0.0f, 1.0f / SHADOW_MAP_SIZE, 0.00035f, 0.0f };
     frag_ub.shadow_pcss = { 2.0f * shadow_extent, shadow_depth - 0.5f, 0.0093f, 8.0f };
     frag_ub.light_params = { 0.0f, static_cast<float>( MAPSIZE_Y ),
-                             static_cast<float>( center.z() + OVERMAP_DEPTH ), LEVEL_HEIGHT
+                             static_cast<float>( here.layer_for_z( center.z() ) ), LEVEL_HEIGHT
                            };
     frag_ub.light_origin = { static_cast<float>( center.x() ), static_cast<float>( center.y() ), 0.0f, 0.0f };
     frag_ub.atmosphere_sun = { sun_dir.x, sun_dir.y, sun_dir.z, center.z() < 0 ? 0.0f : daylight };

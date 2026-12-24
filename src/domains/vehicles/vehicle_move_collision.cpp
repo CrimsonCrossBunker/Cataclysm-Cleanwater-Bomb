@@ -61,28 +61,6 @@ static const flag_id json_flag_CANNOT_TAKE_DAMAGE( "CANNOT_TAKE_DAMAGE" );
 
 static const vpart_location_id vpart_location_structure( "structure" );
 
-static void collect_collision_part_candidates( const vehicle &veh_self,
-        std::vector<int> &coll_candidates, bool &empty )
-{
-    if( veh_self.is_subtile() ) {
-        ccb::domains::vehicles::subtile::collect_collision_candidates( veh_self, coll_candidates, empty );
-        return;
-    }
-    for( int p = 0; p < veh_self.part_count(); p++ ) {
-        const vehicle_part &vp = veh_self.parts.at( p );
-        if( vp.removed || !vp.is_real_or_active_fake() ) {
-            continue;
-        }
-        const vpart_info &info = vp.info();
-        if( !vp.is_fake && info.location != vpart_location_structure &&
-            !info.has_flag( VPFLAG_ROTOR ) ) {
-            continue;
-        }
-        empty = false;
-        coll_candidates.push_back( p );
-    }
-}
-
 static void probe_rotor_collision( vehicle &veh_self, map &here, int p, const vpart_info &info,
                                    const tripoint_abs_ms &dsp, bool just_detect,
                                    std::vector<veh_collision> &colls, veh_collision &coll )
@@ -104,9 +82,10 @@ static void probe_rotor_collision( vehicle &veh_self, map &here, int p, const vp
     }
 }
 
-bool ccb::domains::vehicles::collision::collision( vehicle &veh_self,  map &here, std::vector<veh_collision> &colls,
-                         const tripoint_rel_ms &dp,
-                         bool just_detect, bool bash_floor )
+bool ccb::domains::vehicles::collision::collision( vehicle &veh_self,  map &here,
+        std::vector<veh_collision> &colls,
+        const tripoint_rel_ms &dp,
+        bool just_detect, bool bash_floor )
 {
     /*
      * Big TODO:
@@ -124,14 +103,17 @@ bool ccb::domains::vehicles::collision::collision( vehicle &veh_self,  map &here
 
     if( dp.z() != 0 && ( dp.x() != 0 || dp.y() != 0 ) ) {
         // Split into horizontal + vertical
-        return ccb::domains::vehicles::collision::collision( veh_self,  here, colls, tripoint_rel_ms( dp.xy(), 0 ), just_detect, bash_floor ) ||
-               ccb::domains::vehicles::collision::collision( veh_self,  here, colls, tripoint_rel_ms( 0,    0,    dp.z() ), just_detect, bash_floor );
+        return ccb::domains::vehicles::collision::collision( veh_self,  here, colls,
+                tripoint_rel_ms( dp.xy(), 0 ), just_detect, bash_floor ) ||
+               ccb::domains::vehicles::collision::collision( veh_self,  here, colls, tripoint_rel_ms( 0,    0,
+                       dp.z() ), just_detect, bash_floor );
     }
 
     if( dp.z() == -1 && !bash_floor ) {
         // First check current level, then the one below if current had no collisions
         // Bash floors on the current one, but not on the one below.
-        if( ccb::domains::vehicles::collision::collision( veh_self,  here, colls, tripoint_rel_ms::zero, just_detect, true ) ) {
+        if( ccb::domains::vehicles::collision::collision( veh_self,  here, colls, tripoint_rel_ms::zero,
+                just_detect, true ) ) {
             return true;
         }
     }
@@ -148,15 +130,21 @@ bool ccb::domains::vehicles::collision::collision( vehicle &veh_self,  map &here
     const int sign_before = sgn( velocity_before );
     bool empty = true;
     ccb::domains::vehicles::topology::part_project_points( veh_self,  dp );
-    std::vector<int> coll_candidates;
-    collect_collision_part_candidates( veh_self, coll_candidates, empty );
-    for( const int p : coll_candidates ) {
+    std::vector<ccb::domains::vehicles::subtile::collision_probe> probes;
+    ccb::domains::vehicles::subtile::collect_collision_probes( veh_self, dp, probes, empty );
+    for( const ccb::domains::vehicles::subtile::collision_probe &probe : probes ) {
+        const int p = probe.part_idx;
         const vehicle_part &vp = veh_self.parts.at( p );
         const vpart_info &info = vp.info();
-        // Coordinates of where part will go due to movement (dx/dy/dz)
-        //  and turning (precalc[1])
-        const tripoint_abs_ms dsp = vp.next_pos;
+        const tripoint_abs_ms dsp = probe.target_tile;
         veh_collision coll = veh_self.part_collision( here, p, dsp, just_detect, bash_floor );
+        if( coll.type == veh_coll_veh && coll.target != nullptr ) {
+            const vehicle *const other = static_cast<const vehicle *>( coll.target );
+            if( ( veh_self.is_subtile() || other->is_subtile() ) &&
+                !veh_self.subtile_overlaps_vehicle( *other, dp, here ) ) {
+                coll.type = veh_coll_nothing;
+            }
+        }
         probe_rotor_collision( veh_self, here, p, info, dsp, just_detect, colls, coll );
         if( coll.type == veh_coll_nothing ) {
             continue;
@@ -183,6 +171,11 @@ bool ccb::domains::vehicles::collision::collision( vehicle &veh_self,  map &here
             // Sign of velocity inverted, collisions would be in wrong direction
             break;
         }
+    }
+
+    if( veh_self.is_subtile() && !bash_floor && !( just_detect && !colls.empty() ) ) {
+        ccb::domains::vehicles::subtile::collect_subtile_vehicle_collisions(
+            veh_self, here, dp, colls, just_detect );
     }
 
     if( vertical ) {
@@ -233,10 +226,12 @@ void push_swimmable_critter_aside( vehicle &veh, map &here, int part, int coll_v
 {
     tripoint_abs_ms end_pos = critter.pos_abs();
     tripoint_abs_ms start_pos;
-    const std::set<tripoint_abs_ms> projected_points = ccb::domains::vehicles::topology::get_projected_part_points( veh );
+    const std::set<tripoint_abs_ms> projected_points =
+        ccb::domains::vehicles::topology::get_projected_part_points( veh );
     const units::angle angle =
         veh.move.dir() + ( coll_velocity > 0 ? 0_degrees : 180_degrees ) + 45_degrees *
-        ( veh.parts[part].mount.x() > ccb::domains::vehicles::kinematics::pivot_point( veh,  here ).x() ? -1 : 1 );
+        ( veh.parts[part].mount.x() > ccb::domains::vehicles::kinematics::pivot_point( veh,
+                here ).x() ? -1 : 1 );
     const std::set<tripoint_abs_ms> &cur_points = veh.get_points( true );
     // push the animal out of way until it's no longer in our vehicle and not in
     // anyone else's position
@@ -255,7 +250,8 @@ part_collision_target classify_part_collision_target( vehicle &veh, map &here,
         const vehicle_part &vp, veh_collision &ret )
 {
     part_collision_target target;
-    std::optional<field_entry> potential_impassable_field = ccb::domains::maps::get_impassable_field_at( here,  pos );
+    std::optional<field_entry> potential_impassable_field = ccb::domains::maps::get_impassable_field_at(
+                here,  pos );
     if( potential_impassable_field.has_value() ) {
         // impassable fields are not destructible
         ret.type = veh_coll_other;
@@ -272,7 +268,8 @@ part_collision_target classify_part_collision_target( vehicle &veh, map &here,
         target.mass2 = units::to_kilogram( critter->get_weight() );
         ret.target_name = critter->disp_name();
     } else if( ( bash_floor && here.is_bashable_ter_furn( pos, true ) ) ||
-               ( here.is_bashable_ter_furn( pos, false ) && ccb::domains::maps::move_cost_ter_furn( here,  pos ) != 2 &&
+               ( here.is_bashable_ter_furn( pos, false ) &&
+                 ccb::domains::maps::move_cost_ter_furn( here,  pos ) != 2 &&
                  // Don't collide with tiny things, like flowers, unless we have a wheel in our space.
                  ( veh.part_with_feature( ret.part, VPFLAG_WHEEL, true ) >= 0 ||
                    !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_TINY, pos ) ) &&
@@ -442,14 +439,16 @@ void run_part_collision_impulse_loop( vehicle &veh, map &here, const tripoint_ab
         // Impulse of vehicle
         const float vel1 = coll_velocity / 100.0f;
         // Velocity of car after collision
-        const float vel1_a = ( mass * vel1 + target.mass2 * vel2 + target.e * target.mass2 * ( vel2 - vel1 ) ) /
+        const float vel1_a = ( mass * vel1 + target.mass2 * vel2 + target.e * target.mass2 *
+                               ( vel2 - vel1 ) ) /
                              ( mass + target.mass2 );
         // Velocity of object after collision
         const float vel2_a = ( mass * vel1 + target.mass2 * vel2 + target.e * mass * ( vel1 - vel2 ) ) /
                              ( mass + target.mass2 );
         // Lost energy at collision -> deformation energy -> damage
         const float E_before = 0.5f * ( mass * vel1 * vel1 )     + 0.5f * ( target.mass2 * vel2 * vel2 );
-        const float E_after  = 0.5f * ( mass * vel1_a * vel1_a ) + 0.5f * ( target.mass2 * vel2_a * vel2_a );
+        const float E_after  = 0.5f * ( mass * vel1_a * vel1_a ) + 0.5f * ( target.mass2 * vel2_a *
+                               vel2_a );
         const float d_E = E_before - E_after;
         if( d_E <= 0 ) {
             // Deformation energy is signed
@@ -540,7 +539,7 @@ void apply_part_collision_aftermath( vehicle &veh, map &here, const tripoint_bub
                 } else {
                     //~ 1$s - vehicle name, 2$s - part name, 3$s - NPC or monster
                     ccb::sim::messages::push( here.world(),  m_warning, _( "Your %1$s's %2$s rams into %3$s!" ),
-                             veh.name, vp.name(), ret.target_name );
+                                              veh.name, vp.name(), ret.target_name );
                 }
             }
 
@@ -561,7 +560,7 @@ void apply_part_collision_aftermath( vehicle &veh, map &here, const tripoint_bub
             } else {
                 //~ 1$s - vehicle name, 2$s - part name, 3$s - collision object name
                 ccb::sim::messages::push( here.world(),  m_warning, _( "Your %1$s's %2$s rams into %3$s!" ),
-                         veh.name, vp.name(), ret.target_name );
+                                          veh.name, vp.name(), ret.target_name );
             }
         }
 
@@ -691,7 +690,8 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
                        ? to_kilogram( vp.base.weight() )
                        : to_kilogram( total_mass( here ) );
 
-    const float k = compute_part_collision_k( *this, ret.part, vpi, mass, target.mass2, target.part_dens );
+    const float k = compute_part_collision_k( *this, ret.part, vpi, mass, target.mass2,
+                    target.part_dens );
 
     bool smashed = true;
     const std::string snd = _( "smash!" );

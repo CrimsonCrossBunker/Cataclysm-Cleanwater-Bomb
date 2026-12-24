@@ -12,7 +12,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <queue>
 #include <string>
 #include <string_view>
@@ -25,17 +24,10 @@
 
 #include "domains/character/character_id.h"
 #include "domains/map/point.h"
-#include "domains/systems/cata_path.h"
-#include "domains/systems/cata_scope_helpers.h"
-#include "domains/systems/cata_utility.h"
-#include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
 #include "domains/systems/debug_capture.h"
 #include "domains/systems/debug_menu.h"
-#include "domains/systems/filesystem.h"
-#include "domains/systems/flexbuffer_json.h"
-#include "domains/systems/json.h"
-#include "domains/systems/path_info.h"
+#include "domains/systems/lua_error_log.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
@@ -65,18 +57,19 @@ const std::vector<tab_descriptor> &tab_registry()
 {
     static const std::vector<tab_descriptor> reg = [] {
         std::vector<tab_descriptor> r;
-        r.push_back( { "trace",     [] { return std::make_unique<tab_trace_view>(); },     {} } );
-        r.push_back( { "player",    [] { return std::make_unique<tab_player_view>(); },    { "Player" } } );
-        r.push_back( { "spawn",     [] { return std::make_unique<tab_spawn_view>(); },     { "Spawn" } } );
-        r.push_back( { "map",       [] { return std::make_unique<tab_map_view>(); },       { "Map", "Overlays" } } );
-        r.push_back( { "data",      [] { return std::make_unique<tab_data_view>(); },      { "Data" } } );
-        r.push_back( { "vehicle",   [] { return std::make_unique<tab_vehicle_view>(); },   { "Vehicle" } } );
-        r.push_back( { "game",      [] { return std::make_unique<tab_game_view>(); },      { "Game" } } );
-        r.push_back( { "eoc",       [] { return std::make_unique<tab_eoc_view>(); },       {} } );
-        r.push_back( { "creatures", [] { return std::make_unique<tab_creatures_view>(); }, {} } );
-        r.push_back( { "items",     [] { return std::make_unique<tab_items_view>(); },     {} } );
-        r.push_back( { "tiles",     [] { return std::make_unique<tab_tiles_view>(); },     {} } );
-        r.push_back( { "lua",       [] { return std::make_unique<tab_lua_view>(); },       {} } );
+        r.push_back( { "trace",      [] { return std::make_unique<tab_trace_view>(); },      {} } );
+        r.push_back( { "lua_errors", [] { return std::make_unique<tab_lua_errors_view>(); }, {} } );
+        r.push_back( { "player",     [] { return std::make_unique<tab_player_view>(); },     { "Player" } } );
+        r.push_back( { "spawn",      [] { return std::make_unique<tab_spawn_view>(); },      { "Spawn" } } );
+        r.push_back( { "map",        [] { return std::make_unique<tab_map_view>(); },        { "Map", "Overlays" } } );
+        r.push_back( { "data",       [] { return std::make_unique<tab_data_view>(); },       { "Data" } } );
+        r.push_back( { "vehicle",    [] { return std::make_unique<tab_vehicle_view>(); },    { "Vehicle" } } );
+        r.push_back( { "game",       [] { return std::make_unique<tab_game_view>(); },       { "Game" } } );
+        r.push_back( { "hooks",      [] { return std::make_unique<tab_hooks_view>(); },      {} } );
+        r.push_back( { "creatures",  [] { return std::make_unique<tab_creatures_view>(); },  {} } );
+        r.push_back( { "items",      [] { return std::make_unique<tab_items_view>(); },      {} } );
+        r.push_back( { "tiles",      [] { return std::make_unique<tab_tiles_view>(); },      {} } );
+        r.push_back( { "lua",        [] { return std::make_unique<tab_lua_view>(); },        {} } );
         return r;
     }();
     return reg;
@@ -122,7 +115,8 @@ std::string trim_outer_newlines( std::string what )
     return what.substr( start, end - start + 1 );
 }
 
-bool evaluate_console_eval_expression( const std::string &expr, std::string &result_out )
+bool evaluate_console_eval_expression( const std::string &mod_id, const std::string &expr,
+                                       std::string &result_out )
 {
     try {
         if( !cata::lua_platform::is_enabled() ) {
@@ -134,14 +128,15 @@ bool evaluate_console_eval_expression( const std::string &expr, std::string &res
             result_out = "No Lua mods are loaded";
             return false;
         }
+        const std::string target_mod = mod_id.empty() ? mods.front() : mod_id;
         std::string output;
         std::string error;
         bool ok = cata::lua_platform::execute_console(
-                      mods.front(), "return (" + expr + ")", output, error );
+                      target_mod, "return (" + expr + ")", output, error );
         if( !ok ) {
             std::string stmt_out;
             std::string stmt_err;
-            if( cata::lua_platform::execute_console( mods.front(), expr, stmt_out, stmt_err ) ) {
+            if( cata::lua_platform::execute_console( target_mod, expr, stmt_out, stmt_err ) ) {
                 ok = true;
                 output = std::move( stmt_out );
             } else {
@@ -266,14 +261,40 @@ void draw_debug_off_banner( int &disclaimer_idx )
     }
 }
 
-void draw_debug_mode_off_button()
+void draw_debug_mode_off_button( debug_console &host )
 {
-    ImGui::SameLine();
+    const lua_error_log &err_log = lua_error_log::instance();
+    const std::size_t err_count = err_log.entry_count();
+    const bool has_unread = err_log.unread_count() > 0;
+    const std::string err_btn = err_count > 0
+                                ? string_format( _( "Lua Errors: %zu" ), err_count ) + "###top_lua_errors"
+                                : std::string();
     const char *off_btn = "Debug: ON";
-    const float bw = ImGui::CalcTextSize( off_btn ).x
-                     + ImGui::GetStyle().FramePadding.x * 4.0f;
-    ImGui::SameLine( ImGui::GetContentRegionAvail().x
-                     + ImGui::GetCursorPosX() - bw );
+    const float pad = ImGui::GetStyle().FramePadding.x * 4.0f;
+    const float off_w = ImGui::CalcTextSize( off_btn ).x + pad;
+    const float err_w = err_count > 0
+                        ? ImGui::CalcTextSize( err_btn.c_str(), nullptr, true ).x +
+                        pad + ImGui::GetStyle().ItemSpacing.x
+                        : 0.0f;
+    ImGui::SameLine( ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - off_w - err_w );
+    if( err_count > 0 ) {
+        const ImVec4 btn_col = has_unread
+                               ? ImVec4( 0.72f, 0.18f, 0.18f, 1.0f )
+                               : ImVec4( 0.68f, 0.52f, 0.14f, 1.0f );
+        const ImVec4 hov_col = has_unread
+                               ? ImVec4( 0.85f, 0.25f, 0.25f, 1.0f )
+                               : ImVec4( 0.80f, 0.62f, 0.18f, 1.0f );
+        ImGui::PushStyleColor( ImGuiCol_Button, btn_col );
+        ImGui::PushStyleColor( ImGuiCol_ButtonHovered, hov_col );
+        if( ImGui::SmallButton( err_btn.c_str() ) ) {
+            host.request_tab_switch( "lua_errors" );
+        }
+        ImGui::PopStyleColor( 2 );
+        if( ImGui::IsItemHovered() ) {
+            ImGui::SetTooltip( "%s", _( "Open Lua Errors tab" ) );
+        }
+        ImGui::SameLine();
+    }
     ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0.25f, 0.55f, 0.25f, 1.0f ) );
     ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.30f, 0.65f, 0.30f, 1.0f ) );
     if( ImGui::SmallButton( off_btn ) ) {
@@ -300,16 +321,6 @@ void capture_console_bounds( float &persisted_x, float &persisted_y,
         persisted_w = wsz.x / vp.x;
         persisted_h = wsz.y / vp.y;
     }
-}
-
-cata_path persist_state_path()
-{
-    return PATH_INFO::config_dir_path() / "debug_console.json";
-}
-
-cata_path persist_imgui_path()
-{
-    return PATH_INFO::config_dir_path() / "debug_console.imgui.ini";
 }
 
 } // namespace
@@ -344,10 +355,13 @@ debug_console::debug_console() : cataimgui::window( "Debug console" )
     for( const tab_descriptor &d : reg ) {
         tab_views.emplace_back( d.factory() );
     }
-    // Cache the items_view pointer so cross-tab show_items_for_* verbs can
-    // write through without walking the tab_views vector.
+    // Cache cross-tab back-pointers so semantic verbs can write through
+    // without walking the tab_views vector.
     if( auto idx = tab_idx_for_id( "items" ); idx.has_value() ) {
         items_view_ = dynamic_cast<tab_items_view *>( tab_views[*idx].get() );
+    }
+    if( auto idx = tab_idx_for_id( "trace" ); idx.has_value() ) {
+        trace_view_ = dynamic_cast<tab_trace_view *>( tab_views[*idx].get() );
     }
     selected_tab_idx_ = 0;
 }
@@ -376,9 +390,80 @@ void debug_console::show_items_for_monster( const std::string &type_id,
     }
 }
 
+void debug_console::show_hook_in_trace( const std::string_view hook_id )
+{
+    trace_show_hook = true;
+    if( trace_view_ != nullptr ) {
+        trace_view_->set_filter( hook_id );
+    }
+    request_tab_switch( "trace" );
+}
+
 cataimgui::bounds debug_console::get_bounds()
 {
     return { persisted_x, persisted_y, persisted_w, persisted_h };
+}
+
+bool debug_console::drain_deferred_request()
+{
+    if( !pending.empty() ) {
+        deferred_op op = pending.front();
+        pending.pop();
+        suspend_draw_ = true;
+        on_out_of_scope restore_draw{ [this]()
+        {
+            suspend_draw_ = false;
+        } };
+        std::visit( [&]( auto &&payload ) {
+            using T = std::decay_t<decltype( payload )>;
+            if constexpr( std::is_same_v<T, deferred_action> ) {
+                execute_action( payload.id );
+            }
+        }, op );
+        return true;
+    }
+
+    if( pending_lua ) {
+        const auto request = std::move( *pending_lua );
+        pending_lua.reset();
+        suspend_draw_ = true;
+        const on_out_of_scope restore_draw( [this]() {
+            suspend_draw_ = false;
+        } );
+        std::string output;
+        std::string error;
+        const bool ok = cata::lua_platform::execute_console(
+                            request.first, request.second, output, error );
+        lua_result = eval_result_view{ ok ? "[" + request.first + "]\n" + output : error, ok };
+        return true;
+    }
+
+    if( pending_lua_reload ) {
+        pending_lua_reload = false;
+        suspend_draw_ = true;
+        const on_out_of_scope restore_draw( [this]() {
+            suspend_draw_ = false;
+        } );
+        std::string error;
+        const bool ok = cata::lua_platform::reload_active_mods( error );
+        lua_reload_result = eval_result_view{ ok ? std::string() : std::move( error ), ok };
+        return true;
+    }
+
+    if( eval_pending ) {
+        eval_pending = false;
+        suspend_draw_ = true;
+        on_out_of_scope restore_draw{ [this]()
+        {
+            suspend_draw_ = false;
+        } };
+        pending_eval_ok = evaluate_console_eval_expression(
+                              pending_eval_mod, pending_eval_expr, pending_eval_result );
+        pending_eval_result_ready = true;
+        return true;
+    }
+
+    return false;
 }
 
 void debug_console::execute()
@@ -414,52 +499,8 @@ void debug_console::execute()
         g->invalidate_main_ui_adaptor();
         ui_manager::redraw();
 
-        // Drain one deferred op per frame (must run outside ImGui frame).
-        // FIFO interleaves actions and EOC fires by enqueue order.
-        if( !pending.empty() ) {
-            deferred_op op = pending.front();
-            pending.pop();
-            // Action/EOC may open a blocking sub-UI; hide the console behind it.
-            suspend_draw_ = true;
-            on_out_of_scope restore_draw{ [this]()
-            {
-                suspend_draw_ = false;
-            } };
-            std::visit( [&]( auto &&payload ) {
-                using T = std::decay_t<decltype( payload )>;
-                if constexpr( std::is_same_v<T, deferred_action> ) {
-                    execute_action( payload.id );
-                }
-            }, op );
-            continue;
-        }
-
-        if( pending_lua ) {
-            const auto request = std::move( *pending_lua );
-            pending_lua.reset();
-            // Lua services can open popups. Execute only between ImGui frames.
-            suspend_draw_ = true;
-            const on_out_of_scope restore_draw( [this]() {
-                suspend_draw_ = false;
-            } );
-            std::string output;
-            std::string error;
-            const bool ok = cata::lua_platform::execute_console(
-                                request.first, request.second, output, error );
-            lua_result = eval_result_view{ ok ? "[" + request.first + "]\n" + output : error, ok };
-            continue;
-        }
-
-        if( eval_pending ) {
-            eval_pending = false;
-            // eval can raise a debugmsg popup; hide the console behind it.
-            suspend_draw_ = true;
-            on_out_of_scope restore_draw{ [this]()
-            {
-                suspend_draw_ = false;
-            } };
-            pending_eval_ok = evaluate_console_eval_expression( pending_eval_expr, pending_eval_result );
-            pending_eval_result_ready = true;
+        // Drain one deferred request per frame (must run outside ImGui frame).
+        if( drain_deferred_request() ) {
             continue;
         }
 
@@ -478,14 +519,14 @@ void debug_console::execute()
         // TAB still reaches the input_context tab switch.
         const bool imgui_owns_keys = io.WantTextInput || ImGui::IsAnyItemActive() ||
                                      ImGui::IsPopupOpen( nullptr,
-                                         ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel );
+                                             ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel );
         if( imgui_owns_keys ) {
             continue;
         }
 
         bool should_break = false;
         apply_console_nav_action( action, tab_views.size(), selected_tab_idx_, switch_tab_idx_,
-                                  [this]() {
+        [this]() {
             stepper_->request_step();
         }, should_break );
         if( should_break ) {
@@ -512,8 +553,9 @@ void debug_console::request_tab_switch( std::string_view tab_id )
     }
 }
 
-void debug_console::request_eval( const std::string &expr )
+void debug_console::request_eval( const std::string &mod_id, const std::string &expr )
 {
+    pending_eval_mod = mod_id;
     pending_eval_expr = expr;
     eval_pending = true;
 }
@@ -541,6 +583,18 @@ std::optional<debug_console::eval_result_view> debug_console::consume_lua_result
     return result;
 }
 
+void debug_console::request_lua_reload()
+{
+    pending_lua_reload = true;
+}
+
+std::optional<debug_console::eval_result_view> debug_console::consume_lua_reload_result()
+{
+    std::optional<eval_result_view> result = std::move( lua_reload_result );
+    lua_reload_result.reset();
+    return result;
+}
+
 void debug_console::set_hook_trace_visible( bool v )
 {
     trace_show_hook = v;
@@ -553,6 +607,10 @@ bool debug_console::hook_trace_visible() const
 
 void debug_console::draw_tab_views()
 {
+    const std::vector<tab_descriptor> &reg = tab_registry();
+    const lua_error_log &err_log = lua_error_log::instance();
+    const std::size_t err_count = err_log.entry_count();
+    const bool has_unread = err_log.unread_count() > 0;
     // tab_views is built index-aligned with tab_registry() so iteration here
     // gives the canonical order without a second lookup pass.
     for( std::size_t i = 0; i < tab_views.size(); i++ ) {
@@ -561,7 +619,31 @@ void debug_console::draw_tab_views()
         if( sel ) {
             switch_tab_idx_.reset();
         }
-        if( cataimgui::BeginTabItem( view.label(), sel ) ) {
+        const std::string_view tab_id = reg[i].id_string;
+        const bool is_lua_err_tab = tab_id == "lua_errors";
+        std::string tab_label;
+        if( is_lua_err_tab && err_count > 0 ) {
+            tab_label = string_format( "%s (%zu)###%s", _( view.label() ), err_count, tab_id );
+        } else {
+            tab_label = string_format( "%s###%s", _( view.label() ), tab_id );
+        }
+        const bool tinted = is_lua_err_tab && err_count > 0;
+        if( tinted ) {
+            const ImVec4 base = has_unread ? ImVec4( 0.68f, 0.16f, 0.16f, 1.0f )
+                                : ImVec4( 0.64f, 0.48f, 0.12f, 1.0f );
+            const ImVec4 hov = has_unread ? ImVec4( 0.82f, 0.24f, 0.24f, 1.0f )
+                               : ImVec4( 0.78f, 0.58f, 0.18f, 1.0f );
+            const ImVec4 act = has_unread ? ImVec4( 0.85f, 0.22f, 0.22f, 1.0f )
+                               : ImVec4( 0.82f, 0.62f, 0.16f, 1.0f );
+            ImGui::PushStyleColor( ImGuiCol_Tab, base );
+            ImGui::PushStyleColor( ImGuiCol_TabHovered, hov );
+            ImGui::PushStyleColor( ImGuiCol_TabActive, act );
+        }
+        const bool open = cataimgui::BeginTabItem( tab_label.c_str(), sel );
+        if( tinted ) {
+            ImGui::PopStyleColor( 3 );
+        }
+        if( open ) {
             selected_tab_idx_ = i;
             view.draw_body( *this );
             ImGui::EndTabItem();
@@ -598,7 +680,7 @@ void debug_console::draw_controls()
     } else {
         // Right-aligned debug-mode toggle, kept away from the omnibox.
         omni_->draw( *this );
-        draw_debug_mode_off_button();
+        draw_debug_mode_off_button( *this );
         if( ImGui::BeginTabBar( "debug_console_tabs" ) ) {
             draw_tab_views();
             ImGui::EndTabBar();
@@ -614,126 +696,6 @@ void debug_console::draw_controls()
     }
 
     capture_console_bounds( persisted_x, persisted_y, persisted_w, persisted_h );
-}
-
-void debug_console::load_persisted_state()
-{
-    // ImGui ini blob applied first: must precede any window creation, else
-    // cata_imgui's first SetNextWindowPos fights the restored entries.
-    const cata_path ini_path = persist_imgui_path();
-    if( file_exist( ini_path ) ) {
-        const std::string blob = read_entire_file( ini_path.get_unrelative_path() );
-        if( !blob.empty() ) {
-            ImGui::LoadIniSettingsFromMemory( blob.c_str(), blob.size() );
-        }
-    }
-
-    read_from_file_optional_json( persist_state_path(), [&]( const JsonValue & jv ) {
-        const JsonObject jo = jv.get_object();
-        jo.allow_omitted_members();
-
-        // Window bounds
-        jo.read( "win_x", persisted_x );
-        jo.read( "win_y", persisted_y );
-        jo.read( "win_w", persisted_w );
-        jo.read( "win_h", persisted_h );
-
-        // Selected tab. Persisted as the registry's id_string so saved state
-        // survives reordering or removal of unrelated tabs. Unknown ids fall
-        // through to the default (index 0).
-        std::string tab_str;
-        if( jo.read( "selected_tab", tab_str ) ) {
-            std::optional<std::size_t> idx = tab_idx_for_id( tab_str );
-            if( idx.has_value() ) {
-                selected_tab_idx_ = *idx;
-                switch_tab_idx_ = idx;
-            }
-        }
-
-        // Cross-tab toggle for hook trace visibility in the trace feed.
-        if( !jo.read( "trace_show_hook", trace_show_hook ) ) {
-            jo.read( "trace_show_eoc", trace_show_hook );
-        }
-        omni_->load( jo );
-
-        // Per-tab nested state.
-        JsonObject tabs_obj = jo.has_object( "tabs" )
-                              ? jo.get_object( "tabs" )
-                              : JsonObject();
-        tabs_obj.allow_omitted_members();
-        const std::vector<tab_descriptor> &reg = tab_registry();
-        for( std::size_t i = 0; i < tab_views.size(); i++ ) {
-            const std::string key( reg[i].id_string );
-            JsonObject per_tab = tabs_obj.has_object( key )
-                                 ? tabs_obj.get_object( key )
-                                 : JsonObject();
-            per_tab.allow_omitted_members();
-            tab_views[i]->load_state( per_tab );
-        }
-
-        stepper_->load( jo );
-
-        if( debug_capture::is_initialized() && jo.has_object( "capture" ) ) {
-            JsonObject co = jo.get_object( "capture" );
-            co.allow_omitted_members();
-            debug_capture::instance().load_settings( co );
-        }
-    } );
-}
-
-void debug_console::save_persisted_state() const
-{
-    assure_dir_exist( PATH_INFO::config_dir() );
-
-    write_to_file( persist_state_path(), [&]( std::ostream & fout ) {
-        JsonOut jo( fout, true );
-        jo.start_object();
-
-        jo.member( "win_x", persisted_x );
-        jo.member( "win_y", persisted_y );
-        jo.member( "win_w", persisted_w );
-        jo.member( "win_h", persisted_h );
-
-        jo.member( "selected_tab",
-                   std::string( tab_registry()[selected_tab_idx_].id_string ) );
-
-        // Cross-tab visibility flag. Trace/eval state is written under
-        // "tabs":{...} by per-tab save_state.
-        jo.member( "trace_show_hook", trace_show_hook );
-        omni_->save( jo );
-
-        jo.member( "tabs" );
-        jo.start_object();
-        const std::vector<tab_descriptor> &reg = tab_registry();
-        for( std::size_t i = 0; i < tab_views.size(); i++ ) {
-            jo.member( std::string( reg[i].id_string ) );
-            jo.start_object();
-            tab_views[i]->save_state( jo );
-            jo.end_object();
-        }
-        jo.end_object();
-
-        stepper_->save( jo );
-
-        if( debug_capture::is_initialized() ) {
-            jo.member( "capture" );
-            jo.start_object();
-            debug_capture::instance().save_settings( jo );
-            jo.end_object();
-        }
-
-        jo.end_object();
-    }, "debug console state" );
-
-    // ImGui ini blob: column widths/sort, splitter sizes, popup positions,
-    // per-window pos/size for non-console surfaces. Plain text.
-    size_t ini_size = 0;
-    const char *ini_data = ImGui::SaveIniSettingsToMemory( &ini_size );
-    if( ini_data != nullptr && ini_size > 0 ) {
-        write_to_file( persist_imgui_path(), [&]( std::ostream & fout ) {
-            fout.write( ini_data, ini_size );
-        }, "debug console imgui state" );
-    }
 }
 
 void open_console()

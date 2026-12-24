@@ -112,9 +112,9 @@ static bool should_add_crafting_faults( Character *who, const recipe *rec )
 namespace
 {
 std::vector<std::vector<step_tool_alloc>> build_craft_start_allocs(
-    const recipe *rec, int batch_size,
-    const std::vector<comp_selection<tool_comp>> &tool_selections,
-    const std::vector<std::vector<step_tool_alloc>> &step_tool_allocs )
+        const recipe *rec, int batch_size,
+        const std::vector<comp_selection<tool_comp>> &tool_selections,
+        const std::vector<std::vector<step_tool_alloc>> &step_tool_allocs )
 {
     // Build the per-step allocations the craft will carry.  A stepless recipe
     // collapses its whole-recipe tool selections into one implicit step.
@@ -277,7 +277,7 @@ item craft_command::create_in_progress_craft()
     }
 
     std::vector<std::vector<step_tool_alloc>> start_allocs =
-        build_craft_start_allocs( rec, batch_size, tool_selections, step_tool_allocs );
+            build_craft_start_allocs( rec, batch_size, tool_selections, step_tool_allocs );
     std::optional<std::vector<std::vector<step_tool_alloc>>> debited_allocs =
         debit_craft_probe_allocs( *crafter, rec, batch_size, start_allocs );
     if( !debited_allocs ) {

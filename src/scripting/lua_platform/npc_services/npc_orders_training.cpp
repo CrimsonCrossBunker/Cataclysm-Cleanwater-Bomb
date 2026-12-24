@@ -358,8 +358,8 @@ sol::table add_assigned_npc_mission(
         return make_game_error_result( state, *error );
     }
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -636,7 +636,7 @@ sol::table start_selected_npc_training(
         return make_game_error_result( state, *error );
     }
     ::dialogue *conversation = service_conversation( *provider, runtime_generation,
-        world_generation );
+                               world_generation );
     const ccb::sim::WorldRuntime *const world =
         student->world() != nullptr ? student->world() :
         ( provider->world() != nullptr ? provider->world() : runtime_generation.world_runtime() );

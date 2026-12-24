@@ -371,7 +371,7 @@ void mapgen_patch::add_stamp( const jmapgen_place &where, const mapgen_patch &la
         throw std::invalid_argument( "Mapgen stamp spans more levels than the world contains" );
     }
     add_piece( where, make_shared_fast<jmapgen_patch_stamp>( layout.objects, layout.setmap_points,
-            layout.flags_, chance ), layout.extent_ );
+               layout.flags_, chance ), layout.extent_ );
     min_z_offset_ = low;
     max_z_offset_ = high;
 }
@@ -438,8 +438,8 @@ ret_val<void> mapgen_patch::run( ccb::sim::WorldRuntime *const rt, const tripoin
     mapgen_patch prepared( *this );
     prepared.objects.finalize();
     const ret_val<void> result = prepared.update_map( rt, position, {}, tripoint_rel_ms::zero,
-        active_mission,
-        cancel_on_collision );
+                                 active_mission,
+                                 cancel_on_collision );
     if( map *const bubble = rt != nullptr ? rt->primary_map() : nullptr ) {
         for( int offset = min_z_offset_; offset <= max_z_offset_; ++offset ) {
             if( offset != 0 ) {
@@ -580,8 +580,8 @@ namespace
 {
 
 std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update_in(
-    ccb::sim::WorldRuntime *const rt, const update_mapgen_id &update_mapgen_id,
-    const mapgen_arguments &mapgen_args, ter_id const &base_ter )
+            ccb::sim::WorldRuntime *const rt, const update_mapgen_id &update_mapgen_id,
+            const mapgen_arguments &mapgen_args, ter_id const &base_ter )
 {
     std::map<ter_id, int> terrains;
     std::map<furn_id, int> furnitures;
@@ -639,8 +639,8 @@ std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_up
 } // namespace
 
 std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
-    ccb::sim::WorldRuntime *const rt, const update_mapgen_id &update_mapgen_id,
-    const mapgen_arguments &mapgen_args, ter_id const &base_ter )
+            ccb::sim::WorldRuntime *const rt, const update_mapgen_id &update_mapgen_id,
+            const mapgen_arguments &mapgen_args, ter_id const &base_ter )
 {
     return get_changed_ids_from_update_in( rt, update_mapgen_id, mapgen_args, base_ter );
 }

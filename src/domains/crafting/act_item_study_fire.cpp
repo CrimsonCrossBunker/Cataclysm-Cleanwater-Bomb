@@ -178,7 +178,7 @@ static VisitResponse visit_item_contents( item_location &loc,
             return VisitResponse::ABORT;
 
         case VisitResponse::NEXT:
-            for( item_pocket *pocket : ccb::domains::items::get_container_pockets( *(loc) ) ) {
+            for( item_pocket *pocket : ccb::domains::items::get_container_pockets( *( loc ) ) ) {
                 for( item &i : pocket->edit_contents() ) {
                     item_location child_loc( loc, &i );
                     if( visit_item_contents( child_loc, func ) == VisitResponse::ABORT ) {
@@ -199,7 +199,7 @@ static VisitResponse visit_item_contents( item_location &loc,
 static int get_comestible_order( Character &you, const item_location &loc,
                                  const time_duration &time )
 {
-    if( ccb::domains::items::rotten( *(loc) ) ) {
+    if( ccb::domains::items::rotten( *( loc ) ) ) {
         if( you.has_trait( trait_SAPROPHAGE ) || you.has_trait( trait_SAPROVORE ) ) {
             return 1;
         } else {
@@ -283,7 +283,8 @@ int get_auto_consume_moves( Character &you, const bool food )
     }
 
     const tripoint_bub_ms pos = you.pos_bub();
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return 0;
     }
     zone_manager &mgr = *you.world()->zones();
@@ -346,9 +347,11 @@ int get_auto_consume_moves( Character &you, const bool food )
 
     if( best_comestible ) {
         //The moves it takes you to walk there and back.
-        int consume_moves = 2 * ccb::domains::character::run_cost( you,  100, false ) * std::max( rl_dist( you.pos_abs(),
-            best_comestible.pos_abs() ), 1 );
-        consume_moves += to_moves<int>( ccb::domains::character::get_consume_time( you,  *best_comestible ) );
+        int consume_moves = 2 * ccb::domains::character::run_cost( you,  100,
+                            false ) * std::max( rl_dist( you.pos_abs(),
+                                                best_comestible.pos_abs() ), 1 );
+        consume_moves += to_moves<int>( ccb::domains::character::get_consume_time( you,
+                                        *best_comestible ) );
 
         ccb::domains::character::consume( you,  best_comestible );
         // eat() may have removed the item, so check its still there.
@@ -379,8 +382,8 @@ bool try_fuel_fire( Character &you, std::optional<tripoint_bub_ms> fire_target )
     }
 
     std::optional<tripoint_bub_ms> refuel_spot = find_refuel_spot_zone( here, pos,
-        ccb::internal::crafting_split::act_item_fac_id( you ),
-        active_zone_query( you ) );
+            ccb::internal::crafting_split::act_item_fac_id( you ),
+            active_zone_query( you ) );
     if( !refuel_spot ) {
         refuel_spot = find_refuel_spot_trap( here, adjacent, pos );
         if( !refuel_spot ) {
@@ -426,7 +429,8 @@ bool try_fuel_fire( Character &you, std::optional<tripoint_bub_ms> fire_target )
         float last_fuel = fd.fuel_produced;
         ccb::domains::items::simulate_burn( it,  fd );
         if( fd.fuel_produced > last_fuel ) {
-            int quantity = std::max( 1, std::min( it.charges, ccb::domains::items::charges_per_volume( it,  250_ml ) ) );
+            int quantity = std::max( 1, std::min( it.charges, ccb::domains::items::charges_per_volume( it,
+                                                  250_ml ) ) );
             // Note: move_item() handles messages (they're the generic "you drop x")
             ccb::internal::crafting_split::act_move_item( you, it, quantity, *refuel_spot, *best_fire,
                     std::nullopt );

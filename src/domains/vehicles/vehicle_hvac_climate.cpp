@@ -106,7 +106,7 @@ void compute_split_hvac_loads( const item &unit, double room_c, double outside_c
     const double watts = std::min( capacity, std::abs( demand ) * 700.0 );
     out_watts = heat ? watts : -watts;
     in_watts = static_cast<int>( std::ceil( standby_watts +
-                                   ( full_input - standby_watts ) * watts / capacity ) );
+                                            ( full_input - standby_watts ) * watts / capacity ) );
 }
 
 void update_cabin_hvac_unit( map &here, vehicle &target, item &unit,

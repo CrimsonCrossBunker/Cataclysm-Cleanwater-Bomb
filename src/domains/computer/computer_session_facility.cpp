@@ -359,10 +359,11 @@ void computer_session::action_conveyor( map &here, Character &you )
 void computer_session::action_shutters( map &here, Character &you )
 {
     you.mod_moves( -to_moves<int>( 3_seconds ) );
-    ccb::domains::maps::translate_radius( here,  ter_t_reinforced_glass_shutter_open, ter_t_reinforced_glass_shutter,
-                           8.0,
-                           you.pos_bub(),
-                           true, true );
+    ccb::domains::maps::translate_radius( here,  ter_t_reinforced_glass_shutter_open,
+                                          ter_t_reinforced_glass_shutter,
+                                          8.0,
+                                          you.pos_bub(),
+                                          true, true );
     query_any( _( "Toggling shutters.  Press any key…" ) );
 }
 
@@ -383,7 +384,8 @@ void computer_session::action_extract_rad_source( map &here, Character &you )
         }
         if( p_exists ) {
             here.spawn_item( platform, itype_cobalt_60, ccb::sim::random::range( you.world(),  8, 15 ) );
-            ccb::domains::maps::translate_radius( here,  ter_t_rad_platform, ter_t_concrete, 8.0, you.pos_bub(), true );
+            ccb::domains::maps::translate_radius( here,  ter_t_rad_platform, ter_t_concrete, 8.0, you.pos_bub(),
+                                                  true );
             comp.remove_option( COMPACT_IRRADIATOR );
             comp.remove_option( COMPACT_EXTRACT_RAD_SOURCE );
             query_any( _( "Extraction sequence complete…  Press any key." ) );

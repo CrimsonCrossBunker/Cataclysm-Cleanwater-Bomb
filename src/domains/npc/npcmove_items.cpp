@@ -122,7 +122,8 @@ static void scan_npc_pickup_tile( npc_find_item_scan &scan, const tripoint_bub_m
         }
     };
     bool can_see = false;
-    if( ccb::domains::maps::sees_some_items( scan.here, p, scan.who ) && scan.who.sees( scan.here, p ) ) {
+    if( ccb::domains::maps::sees_some_items( scan.here, p, scan.who ) &&
+        scan.who.sees( scan.here, p ) ) {
         can_see = true;
         for( item &it : m_stack ) {
             if( consider_npc_pickup_item( scan, it, p ) ) {
@@ -201,7 +202,8 @@ void npc::find_item()
     npc_find_item_scan scan{
         *this, here, ai_cache, attitude == NPCATT_FOLLOW ? follower_leader() : nullptr,
         volume_allowed, is_player_ally() ? 0.0 : minimum_item_value(), {}, false,
-        [this]( const tripoint_bub_ms &p ) {
+        [this]( const tripoint_bub_ms & p )
+        {
             return sees_dangerous_field( p );
         }
     };
@@ -261,7 +263,7 @@ void npc::pick_up_item()
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr );
     map &here = rt->current_map();
     const std::optional<vpart_reference> vp = here.veh_at( wanted_item_pos ).part_with_feature(
-            VPFLAG_CARGO, false );
+                VPFLAG_CARGO, false );
     const bool has_cargo = vp && !vp->has_feature( "LOCKED" );
 
     if( ( !here.has_items( wanted_item_pos ) && !has_cargo &&
@@ -294,7 +296,7 @@ void npc::pick_up_item()
                    get_name(),
                    pos_bub().to_string_writable(), wanted_item_pos.to_string_writable() );
     if( const std::optional<tripoint_bub_ms> dest = ccb::internal::npc_split::nearest_passable(
-            here, wanted_item_pos, pos_bub() ) ) {
+                here, wanted_item_pos, pos_bub() ) ) {
         update_path( *dest );
     }
 
@@ -380,7 +382,8 @@ static std::list<item> npc_pickup_from_stack( npc &who, T &items )
             // Keep remainders on the ground and recheck ownership at execution time.
             int quantity = who.has_item_whitelist() && who.item_whitelisted( it ) ?
                            ( it.count_by_charges() ? it.charges : 1 ) : who.autonomous_pickup_quantity( it );
-            if( quantity <= 0 || ccb::domains::items::is_dangerous( it ) || who.autonomous_target_reserved( it ) ||
+            if( quantity <= 0 || ccb::domains::items::is_dangerous( it ) ||
+                who.autonomous_target_reserved( it ) ||
                 !it.is_owned_by( who, true ) || craft_reservation::contains_reserved( who.world(), it ) ||
                 craft_reservation::contains_live_craft( it ) ||
                 ( !it.made_of_from_type( phase_id::SOLID ) && !ccb::domains::items::is_frozen_liquid( it ) ) ) {
@@ -434,7 +437,8 @@ bool npc::can_take_that( const item &it )
                              autonomous_pickup_quantity( it );
         const int fitting = std::min( { quantity, ccb::domains::items::charges_per_volume( it,  ccb::domains::character::free_space( *this ) ),
                                         ccb::domains::items::charges_per_weight( it,  weight_capacity() - weight_carried() ) } );
-        if( fitting <= 0 || ( it.made_of_from_type( phase_id::LIQUID ) && !ccb::domains::items::is_frozen_liquid( it ) ) ) {
+        if( fitting <= 0 || ( it.made_of_from_type( phase_id::LIQUID ) &&
+                              !ccb::domains::items::is_frozen_liquid( it ) ) ) {
             return false;
         }
         item part( it );
@@ -464,7 +468,8 @@ bool npc::wants_take_that( const item &it )
 
     item &weap = get_wielded_item() ? *get_wielded_item() : null_item_reference();
     if( ( ( !whitelisting && value( it ) > min_value ) || item_whitelisted( it ) ) ||
-        ccb::domains::character::evaluate_weapon( *this,  it ) > ccb::domains::character::evaluate_weapon( *this,  weap ) ) {
+        ccb::domains::character::evaluate_weapon( *this,
+                it ) > ccb::domains::character::evaluate_weapon( *this,  weap ) ) {
         good = true;
     }
 

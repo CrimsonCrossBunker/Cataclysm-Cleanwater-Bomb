@@ -196,7 +196,7 @@ TEST_CASE( "downtown_item_groups_deterministic_and_container_invariants",
     }
 
     const auto check_filled_box = []( const char *grp_name, const char *payload_id,
-                                      const int expected_total ) {
+    const int expected_total ) {
         rng_set_engine_seed( 4242U );
         const auto items = item_group::items_from(
                                item_group_id( grp_name ), calendar::turn_zero, spawn_flags::none, nullptr );

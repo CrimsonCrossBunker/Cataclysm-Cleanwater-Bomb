@@ -322,7 +322,7 @@ void script_mapgen_context::place_corpse(
         to_turn<std::int64_t>( calendar::start_of_cataclysm_for( wr ) );
     const time_point corpse_time = time_point::from_turn(
                                        static_cast<int>( std::max( corpse_turn,
-                                           earliest_turn ) ) );
+                                               earliest_turn ) ) );
     item corpse = item::make_corpse(
                       type, corpse_time );
     state.data->m.add_item_or_charges( position, corpse );

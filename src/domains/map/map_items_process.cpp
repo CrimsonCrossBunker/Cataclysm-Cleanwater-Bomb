@@ -114,12 +114,13 @@ static bool process_map_items( map &here, item_stack &items, safe_reference<item
                                item *parent, const tripoint_bub_ms &location, float insulation,
                                temperature_flag flag, float spoil_multiplier, bool watertight_container )
 {
-    if( ccb::domains::items::process( *(item_ref),  here, nullptr, location, insulation, flag, spoil_multiplier,
-                           watertight_container, false ) ) {
+    if( ccb::domains::items::process( *( item_ref ),  here, nullptr, location, insulation, flag,
+                                      spoil_multiplier,
+                                      watertight_container, false ) ) {
         // Item is to be destroyed so erase it from the map stack
         // unless it was already destroyed by processing.
         if( item_ref ) {
-            ccb::domains::items::spill_contents( *(item_ref),  &here, location );
+            ccb::domains::items::spill_contents( *( item_ref ),  &here, location );
             if( parent != nullptr ) {
                 parent->remove_item( *item_ref );
             } else {
@@ -416,6 +417,9 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
     if( vpi.has_flag( VPFLAG_AUTO_COOKER ) && vp.enabled ) {
         process_auto_cooker( cur_veh, part, here );
     }
+    if( vpi.has_flag( VPFLAG_AUTO_DRYER ) && vp.enabled ) {
+        ccb::domains::vehicles::interaction::process_auto_dryer_part( cur_veh, here, part );
+    }
     process_vehicle_washer_and_autoclave( cur_veh, vp, vpi );
     if( vpi.has_flag( VPFLAG_MWS ) && vp.enabled ) {
         process_vehicle_mws( cur_veh, vp, vpi, here );
@@ -450,7 +454,7 @@ void ccb::domains::maps::process_items( map &map_self,  const map_simulation_reg
         }
         if( submaps_with_vehicles.size() > 1U ) {
             std::sort( submaps_with_vehicles.begin(), submaps_with_vehicles.end(),
-            []( const tripoint_rel_sm &a, const tripoint_rel_sm &b ) {
+            []( const tripoint_rel_sm & a, const tripoint_rel_sm & b ) {
                 if( a.x() != b.x() ) {
                     return a.x() < b.x();
                 }
@@ -495,7 +499,8 @@ void ccb::domains::maps::process_items( map &map_self,  const map_simulation_reg
         return;
     }
     ccb::domains::maps::update_submaps_with_active_items( map_self );
-    for( auto iter = map_self.indices().submaps_with_active_items.begin(); iter != map_self.indices().submaps_with_active_items.end(); ) {
+    for( auto iter = map_self.indices().submaps_with_active_items.begin();
+         iter != map_self.indices().submaps_with_active_items.end(); ) {
         tripoint_abs_sm const abs_pos = *iter;
         if( !map_self.inbounds( project_to<coords::ms>( abs_pos ) ) ) {
             iter = map_self.indices().submaps_with_active_items.erase( iter );
@@ -536,7 +541,7 @@ void ccb::domains::maps::process_items_in_submap( map &map_self, submap &current
         }
 
         const tripoint_bub_ms map_location = tripoint_bub_ms( grid_offset + active_item_ref.location,
-            gridp.z() );
+                                             gridp.z() );
         const point_sm_ms sm_loc( active_item_ref.location.x(), active_item_ref.location.y() );
         const ter_id tid = current_submap.get_ter( sm_loc );
         const ter_t &ter = tid.obj();
@@ -572,7 +577,8 @@ void ccb::domains::maps::process_items_in_submap( map &map_self, submap &current
 }
 
 
-std::vector<item_reference> ccb::domains::maps::item_network_connections( map &map_self,  vehicle *power_grid )
+std::vector<item_reference> ccb::domains::maps::item_network_connections( map &map_self,
+        vehicle *power_grid )
 {
     std::vector<item_reference> result;
     ccb::domains::maps::update_submaps_with_active_items( map_self );
@@ -594,8 +600,8 @@ std::vector<item_reference> ccb::domains::maps::item_network_connections( map &m
                 continue;
             }
 
-            if( ccb::domains::items::has_link_data( *(active_item_ref.item_ref) ) &&
-                ccb::domains::items::link( *(active_item_ref.item_ref) ).t_veh.get() == power_grid ) {
+            if( ccb::domains::items::has_link_data( *( active_item_ref.item_ref ) ) &&
+                ccb::domains::items::link( *( active_item_ref.item_ref ) ).t_veh.get() == power_grid ) {
                 result.emplace_back( active_item_ref );
             }
         }
@@ -681,7 +687,8 @@ void ccb::domains::maps::process_items_in_vehicle( map &map_self, vehicle &cur_v
         vehicle_stack items = cur_veh.get_items( pt );
         float it_insulation = 1.0f;
         temperature_flag flag = temperature_flag::NORMAL;
-        if( ccb::domains::items::has_temperature( target ) || ccb::domains::items::is_food_container( target ) ) {
+        if( ccb::domains::items::has_temperature( target ) ||
+            ccb::domains::items::is_food_container( target ) ) {
             const vpart_info &pti = pt.info();
             if( engine_heater_is_on ) {
                 flag = temperature_flag::HEATER;

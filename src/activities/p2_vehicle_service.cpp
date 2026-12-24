@@ -234,8 +234,8 @@ bool vehicle_part_install_service_activity_actor::can_install_order( map &here,
             return false;
         }
         if( ccb::domains::vehicles::topology::install_part( preview,  *preview_map.cast_to_map(),
-                                  tripoint_rel_ms( entry.mount, entry.mount_level ), part_id,
-                                  item( entry.reserved_part ) ) < 0 ) {
+                tripoint_rel_ms( entry.mount, entry.mount_level ), part_id,
+                item( entry.reserved_part ) ) < 0 ) {
             return false;
         }
     }
@@ -327,12 +327,13 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
         }
         installed.direction = units::from_degrees( direction_degrees );
         const tripoint_rel_ms mount( entry.mount, entry.mount_level );
-        const int index = ccb::domains::vehicles::topology::install_part( *(target),  here, mount, std::move( installed ) );
+        const int index = ccb::domains::vehicles::topology::install_part( *( target ),  here, mount,
+                          std::move( installed ) );
         if( index < 0 ) {
             for( const int installed_index : installed_indices ) {
                 target->part( installed_index ).removed = true;
             }
-            ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );
+            ccb::domains::vehicles::topology::part_removal_cleanup( *( target ),  here );
             target->engine_on = original_engine_on;
             target->recalculate_enchantment_cache();
             settle_failed_order( who, "invalidated" );
@@ -348,7 +349,7 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
     entries.clear();
     settled = true;
     if( disable_flyable ) {
-        ccb::domains::vehicles::kinematics::set_flyable( *(target),  false );
+        ccb::domains::vehicles::kinematics::set_flyable( *( target ),  false );
     }
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
     if( npc *mechanic = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
@@ -549,7 +550,7 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
         item_group::ItemList pieces = part.pieces_for_broken_part( calendar::now( here.world() ) );
         outputs.insert( outputs.end(), pieces.begin(), pieces.end() );
     } else {
-        outputs.push_back( ccb::domains::vehicles::topology::removed_part( *(target),  here, part ) );
+        outputs.push_back( ccb::domains::vehicles::topology::removed_part( *( target ),  here, part ) );
         const double component_success_chance = std::pow( 0.8, part.damage_level() );
         const double charges_min = std::clamp( component_success_chance, 0.0, 1.0 );
         const double charges_max = std::clamp( component_success_chance + 0.1, 0.0, 1.0 );
@@ -608,10 +609,10 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
                 info.location == vpart_location_structure,
                 info.has_flag( VPFLAG_CABLE_PORTS ) || info.has_flag( VPFLAG_BATTERY ) );
         vehicle_service_remove_handler handler( here );
-        ccb::domains::vehicles::topology::remove_part( *(target),  part, handler );
-        ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );
+        ccb::domains::vehicles::topology::remove_part( *( target ),  part, handler );
+        ccb::domains::vehicles::topology::part_removal_cleanup( *( target ),  here );
         if( disable_flyable ) {
-            ccb::domains::vehicles::kinematics::set_flyable( *(target),  false );
+            ccb::domains::vehicles::kinematics::set_flyable( *( target ),  false );
         }
     }
 

@@ -124,8 +124,9 @@ const map &ccb::internal::ballistics_split::resolve_bubble_map( const map *here 
     return *here;
 }
 
-void ccb::internal::ballistics_split::drop_or_embed_projectile( map *here, const dealt_projectile_attack &attack,
-                                      projectile &proj_arg, bool is_thrown )
+void ccb::internal::ballistics_split::drop_or_embed_projectile( map *here,
+        const dealt_projectile_attack &attack,
+        projectile &proj_arg, bool is_thrown )
 {
     const projectile &proj = attack.proj;
     const item &drop_item = proj.get_drop();
@@ -274,8 +275,9 @@ projectile_attack_aim projectile_attack_roll( const dispersion_sources &dispersi
 // (LASER / PLASMA / LIGHTNING) get a bright coloured beam; anything else drawn as
 // a line — non-energy DRAW_AS_LINE ammo, or ordinary bullets under the
 // BULLETS_AS_LASERS option — gets the faint warm-white tracer, not a red beam.
-void ccb::internal::ballistics_split::play_beam_vfx( const map &here, const tripoint_bub_ms &source, const tripoint_bub_ms &impact,
-                           const std::set<ammo_effect_str_id> &fx )
+void ccb::internal::ballistics_split::play_beam_vfx( const map &here, const tripoint_bub_ms &source,
+        const tripoint_bub_ms &impact,
+        const std::set<ammo_effect_str_id> &fx )
 {
     explosion_light_str_id recipe = explosion_lights::bullet_tracer;
     if( fx.count( ammo_effect_LASER ) ) {
@@ -288,7 +290,8 @@ void ccb::internal::ballistics_split::play_beam_vfx( const map &here, const trip
     const viewer *const player_view = here.world() != nullptr ? here.world()->player_view() : nullptr;
     // Draw if either endpoint is visible — a beam crossing the screen reads even
     // when one end is in shadow.
-    if( player_view == nullptr || ( !player_view->sees( here, source ) && !player_view->sees( here, impact ) ) ) {
+    if( player_view == nullptr || ( !player_view->sees( here, source ) &&
+                                    !player_view->sees( here, impact ) ) ) {
         return;
     }
     vfx_emit e;
@@ -302,10 +305,12 @@ void ccb::internal::ballistics_split::play_beam_vfx( const map &here, const trip
 }
 
 // A faint tracer streak along a normal bullet's flight path.
-void ccb::internal::ballistics_split::play_tracer_vfx( const map &here, const tripoint_bub_ms &source, const tripoint_bub_ms &impact )
+void ccb::internal::ballistics_split::play_tracer_vfx( const map &here,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &impact )
 {
     const viewer *const player_view = here.world() != nullptr ? here.world()->player_view() : nullptr;
-    if( player_view == nullptr || ( !player_view->sees( here, source ) && !player_view->sees( here, impact ) ) ) {
+    if( player_view == nullptr || ( !player_view->sees( here, source ) &&
+                                    !player_view->sees( here, impact ) ) ) {
         return;
     }
     vfx_emit e;
@@ -320,7 +325,8 @@ void ccb::internal::ballistics_split::play_tracer_vfx( const map &here, const tr
 
 // A small spark of light at the projectile's impact tile (any tile: hit, wall,
 // ground or clean miss).
-void ccb::internal::ballistics_split::play_impact_spark_vfx( const map &here, const tripoint_bub_ms &impact )
+void ccb::internal::ballistics_split::play_impact_spark_vfx( const map &here,
+        const tripoint_bub_ms &impact )
 {
     const viewer *const player_view = here.world() != nullptr ? here.world()->player_view() : nullptr;
     if( player_view == nullptr || !player_view->sees( here, impact ) ) {

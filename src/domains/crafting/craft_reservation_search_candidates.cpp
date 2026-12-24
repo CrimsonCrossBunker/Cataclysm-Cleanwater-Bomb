@@ -67,7 +67,8 @@ static std::optional<int> score_reservation_candidate(
                 // Capacity, not presence: one mutation must not cover several
                 // occurrences.  Not has_quality, which also walks the crafter's items,
                 // so a carried tool would bind as an innate capability and hide nothing.
-                if( !ccb::domains::character::has_intrinsic_quality( *(who),  req.qual, req.level, req.group_count ) ) {
+                if( !ccb::domains::character::has_intrinsic_quality( *( who ),  req.qual, req.level,
+                        req.group_count ) ) {
                     return std::nullopt;
                 }
                 return std::optional<int>( 100 );
@@ -88,7 +89,7 @@ static std::optional<int> score_reservation_candidate(
     }
     if( req.req == craft_reservation::requirement_kind::quality ) {
         const int level = provider_quality_level( *cand.it, req.qual, who,
-            true );
+                          true );
         if( level < req.level ) {
             return std::nullopt;
         }
@@ -148,7 +149,8 @@ std::vector<provider_candidate> collapse_merge_classes(
         if( lhs && *lhs != *rhs ) {
             return *lhs < *rhs;
         }
-        return ccb::internal::craft_reservation_search_split::provider_identity( *a ) < ccb::internal::craft_reservation_search_split::provider_identity( *b );
+        return ccb::internal::craft_reservation_search_split::provider_identity(
+                   *a ) < ccb::internal::craft_reservation_search_split::provider_identity( *b );
     } );
 
     std::vector<const provider_candidate *> kept;
@@ -188,7 +190,8 @@ static bool abstract_capacity_allows( const provider_candidate &cand,
         if( req.req == craft_reservation::requirement_kind::presence_tool ) {
             return intrinsic_exposure( *src.present_char, req.tool_type ) >= wanted;
         }
-        return ccb::domains::character::has_intrinsic_quality( *(src.present_char),  req.qual, req.level, wanted );
+        return ccb::domains::character::has_intrinsic_quality( *( src.present_char ),  req.qual, req.level,
+                wanted );
     }
     if( cand.kind == craft_reservation::provider_kind::environment ) {
         const int sources = std::count_if( pool.begin(), pool.end(),
@@ -294,14 +297,16 @@ std::vector<candidate_class> build_candidate_classes(
             continue;
         }
         const std::string signature =
-            ccb::internal::craft_reservation_search_split::provider_is_exclusive( cand ) ? exclusion_signature( cand, pool ) : std::string();
+            ccb::internal::craft_reservation_search_split::provider_is_exclusive( cand ) ? exclusion_signature(
+                cand, pool ) : std::string();
         const std::string key = candidate_class_key( cand, scores, signature );
         candidate_class &cls = by_key[key];
         cls.key = key;
         cls.scores = scores;
         cls.abstract = !ccb::internal::craft_reservation_search_split::provider_is_exclusive( cand );
         cls.members.push_back( &cand );
-        if( ccb::internal::craft_reservation_search_split::provider_is_exclusive( cand ) && held_keys.count( ccb::internal::craft_reservation_search_split::provider_identity( cand ) ) > 0 ) {
+        if( ccb::internal::craft_reservation_search_split::provider_is_exclusive( cand ) &&
+            held_keys.count( ccb::internal::craft_reservation_search_split::provider_identity( cand ) ) > 0 ) {
             held_members.insert( &cand );
         }
         const std::string unit = ccb::internal::craft_reservation_search_split::exclusion_unit_key( cand );
@@ -326,7 +331,8 @@ std::vector<candidate_class> build_candidate_classes(
             if( unit_of[a] != unit_of[b] ) {
                 return unit_of[a] < unit_of[b];
             }
-            return ccb::internal::craft_reservation_search_split::provider_identity( *a ) < ccb::internal::craft_reservation_search_split::provider_identity( *b );
+            return ccb::internal::craft_reservation_search_split::provider_identity(
+                       *a ) < ccb::internal::craft_reservation_search_split::provider_identity( *b );
         } );
         cls.held = 0;
         for( const provider_candidate *member : cls.members ) {
@@ -391,8 +397,8 @@ static std::string memo_key( size_t depth, const search_state &state )
 // Slots already held in one abstract multiset, keyed the way the multiset is: by
 // capability for an intrinsic quality, by type for everything else.
 static std::vector<std::pair<int, int>> abstract_slots_in_multiset(
-    const search_state &state, const provider_candidate &cand,
-    const craft_reservation::binding &req )
+        const search_state &state, const provider_candidate &cand,
+        const craft_reservation::binding &req )
 {
     std::vector<std::pair<int, int>> slots;
     for( const craft_reservation::binding &b : state.selected ) {
@@ -442,7 +448,7 @@ static std::vector<int> collect_abstract_shared_slots(
         return shared_slots;
     }
     const std::vector<std::pair<int, int>> slots =
-        abstract_slots_in_multiset( state, *cls.members[0], req );
+                                            abstract_slots_in_multiset( state, *cls.members[0], req );
     std::set<int> own_slots;
     std::set<int> distinct;
     for( const std::pair<int, int> &held : slots ) {
@@ -543,7 +549,7 @@ static std::optional<selection_result> try_bind_candidate_class(
         --ctx.expansions_left;
         if( ctx.pool_feasible( state.selected ) ) {
             const int held = static_cast<int>( std::count_if(
-                state.selected.begin(), state.selected.end(),
+                                                   state.selected.begin(), state.selected.end(),
             [group]( const craft_reservation::binding & b ) {
                 return b.group_index == group;
             } ) );
@@ -594,7 +600,7 @@ static selection_result take_one( selection_context &ctx, size_t depth, search_s
                 continue;
             }
             if( const std::optional<selection_result> res = try_bind_candidate_class(
-                    ctx, depth, state, group, taken, req, c, budget_ran_out ) ) {
+                        ctx, depth, state, group, taken, req, c, budget_ran_out ) ) {
                 return *res;
             }
         }

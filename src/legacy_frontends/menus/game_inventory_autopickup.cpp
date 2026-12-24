@@ -218,16 +218,18 @@ void draw_autopickup_ui( autopickup_ui_state &st, const input_context &ctxt )
     nc_color color = c_white;
     // NOLINTNEXTLINE(cata-use-named-point-constants)
     print_colored_text( st.w_header, point( 1, 0 ), color, c_white, string_format( "%s %s",
-            ctxt.get_desc( "SWITCH_AUTO_PICKUP_OPTION", _( "Auto pickup enabled:" ) ),
-            colorize( enabled ? _( "True" ) : _( "False" ),
-                      enabled ? c_light_green : c_light_red ) ) );
+                        ctxt.get_desc( "SWITCH_AUTO_PICKUP_OPTION", _( "Auto pickup enabled:" ) ),
+                        colorize( enabled ? _( "True" ) : _( "False" ),
+                                  enabled ? c_light_green : c_light_red ) ) );
     // NOLINTNEXTLINE(cata-use-named-point-constants)
     print_colored_text( st.w_header, point( 1, 1 ), color, c_white,
                         ctxt.get_desc( "HELP_KEYBINDINGS", _( "Display keybindings" ) ) );
 
     wattron( st.w_header, c_light_gray );
     mvwhline( st.w_header, point( 0, 2 ), LINE_OXOX, 78 );
-    for( int x : { 4, 50, 60 } ) {
+    for( int x : {
+             4, 50, 60
+         } ) {
         mvwaddch( st.w_header, point( x, 2 ), LINE_OXXX );
         mvwaddch( st.w_header, point( x, 3 ), LINE_XOXO );
     }
@@ -245,7 +247,9 @@ void draw_autopickup_ui( autopickup_ui_state &st, const input_context &ctxt )
     wnoutrefresh( st.w_header );
 
     mvwrectf( st.w, point::zero, c_black, ' ', 79, st.iContentHeight );
-    for( int x : { 4, 50, 60 } ) {
+    for( int x : {
+             4, 50, 60
+         } ) {
         mvwvline( st.w, point( x, 0 ), c_light_gray, LINE_XOXO, st.iContentHeight );
     }
     draw_scrollbar( st.w_border, st.iLine, st.iContentHeight, cur_rules.size(), point( 0, 5 ) );
@@ -267,7 +271,8 @@ void draw_autopickup_ui( autopickup_ui_state &st, const input_context &ctxt )
     wnoutrefresh( st.w );
 }
 
-void edit_autopickup_rule( autopickup_ui_state &st, rule_list &cur_rules, const std::string &action )
+void edit_autopickup_rule( autopickup_ui_state &st, rule_list &cur_rules,
+                           const std::string &action )
 {
     const int old_iLine = st.iLine;
     if( action == "ADD_RULE" ) {
@@ -296,8 +301,8 @@ void edit_autopickup_rule( autopickup_ui_state &st, rule_list &cur_rules, const 
                                     );
     std::string r;
     if( const std::optional<std::string> input = ccb::legacy_frontends::menus::prompt_text_imgui(
-            "auto_pickup::edit_rule", 60, cur_rules[st.iLine].sRule,
-            _( "Pickup Rule:" ), description, {}, 0, false, true ) ) {
+                "auto_pickup::edit_rule", 60, cur_rules[st.iLine].sRule,
+                _( "Pickup Rule:" ), description, {}, 0, false, true ) ) {
         r = *input;
     }
     if( !r.empty() ) {

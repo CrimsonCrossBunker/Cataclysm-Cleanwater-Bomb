@@ -193,7 +193,8 @@ void clear_character( Character &dummy, bool skip_nutrition )
     dummy.progression().magic = pimpl<known_magic>();
     ccb::domains::character::forget_all_recipes( dummy );
     dummy.progression().valid_autolearn_skills->clear();
-    ccb::domains::character::set_focus( dummy,  ccb::domains::character::calc_focus_equilibrium( dummy ) );
+    ccb::domains::character::set_focus( dummy,
+                                        ccb::domains::character::calc_focus_equilibrium( dummy ) );
 
     // Final stored_kcal sync after all attribute resets.
     dummy.set_stored_kcal( dummy.get_healthy_kcal() );
@@ -218,7 +219,7 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
     // if ammo is not supplied we want the default
     if( ammo_type.is_null() ) {
         if( gun->ammo_default().is_null() ) {
-            ammo_id = item( ccb::domains::items::magazine_default( *(gun) ) ).ammo_default();
+            ammo_id = item( ccb::domains::items::magazine_default( *( gun ) ) ).ammo_default();
         } else {
             ammo_id = gun->ammo_default();
         }
@@ -226,21 +227,24 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
         ammo_id = ammo_type;
     }
     const ammotype &type_of_ammo = item::find_type( ammo_id )->ammo->type;
-    if( ccb::domains::items::magazine_integral( *(gun) ) ) {
+    if( ccb::domains::items::magazine_integral( *( gun ) ) ) {
         item_location ammo = shooter.i_add( item( ammo_id, calendar::turn,
-            ccb::domains::items::ammo_capacity( *(gun),  type_of_ammo ) ) );
+                                            ccb::domains::items::ammo_capacity( *( gun ),  type_of_ammo ) ) );
         REQUIRE( gun.can_reload_with( ammo, true ) );
         REQUIRE( ccb::domains::character::can_reload( shooter,  *gun, &*ammo ) );
-        ccb::domains::items::reload( *(gun),  shooter, ammo, ccb::domains::items::ammo_capacity( *(gun),  type_of_ammo ) );
+        ccb::domains::items::reload( *( gun ),  shooter, ammo, ccb::domains::items::ammo_capacity( *( gun ),
+                                     type_of_ammo ) );
     } else {
-        const itype_id magazine_id = ccb::domains::items::magazine_default( *(gun) );
+        const itype_id magazine_id = ccb::domains::items::magazine_default( *( gun ) );
         item_location magazine = shooter.i_add( item( magazine_id ) );
         item_location ammo = shooter.i_add( item( ammo_id, calendar::turn,
-            ccb::domains::items::ammo_capacity( *(magazine),  type_of_ammo ) ) );
+                                            ccb::domains::items::ammo_capacity( *( magazine ),  type_of_ammo ) ) );
         REQUIRE( magazine.can_reload_with( ammo,  true ) );
         REQUIRE( ccb::domains::character::can_reload( shooter,  *magazine, &*ammo ) );
-        ccb::domains::items::reload( *(magazine),  shooter, ammo, ccb::domains::items::ammo_capacity( *(magazine),  type_of_ammo ) );
-        ccb::domains::items::reload( *(gun),  shooter, magazine, ccb::domains::items::ammo_capacity( *(magazine),  type_of_ammo ) );
+        ccb::domains::items::reload( *( magazine ),  shooter, ammo,
+                                     ccb::domains::items::ammo_capacity( *( magazine ),  type_of_ammo ) );
+        ccb::domains::items::reload( *( gun ),  shooter, magazine,
+                                     ccb::domains::items::ammo_capacity( *( magazine ),  type_of_ammo ) );
     }
     for( const itype_id &mod : mods ) {
         gun->put_in( item( mod ), pocket_type::MOD );

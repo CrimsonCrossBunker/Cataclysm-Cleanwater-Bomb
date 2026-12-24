@@ -220,7 +220,7 @@ void character_creator_ui::update_uilist_entries()
             const int skill_count = cc_uistate.sorted_skills.size();
             for( int i = 0; i < skill_count; i++ ) {
                 uilist_entry skill_entry = get_uilist_entry( get_skill_entry_text(
-                        cc_uistate.sorted_skills[i]->ident(), u ) );
+                                               cc_uistate.sorted_skills[i]->ident(), u ) );
                 skill_entry.retval = i;
                 menu->addentry( skill_entry );
             }
@@ -303,9 +303,9 @@ void character_creator_ui_impl::draw_controls()
     bool &top_bar_is_open = cc_uistate.top_bar_is_open;
     ImGui::SetNextItemOpen( top_bar_is_open );
     if( ( top_bar_is_open = ImGui::CollapsingHeader( string_format(
-            _( "General Info (Click or %s to %s)" ),
-            ui_parent->get_current_tab_input().get_desc( "TOGGLE_TOP_BAR" ),
-            top_bar_is_open ? _( "collapse" ) : _( "open" ) ).c_str() ) ) ) {
+                                _( "General Info (Click or %s to %s)" ),
+                                ui_parent->get_current_tab_input().get_desc( "TOGGLE_TOP_BAR" ),
+                                top_bar_is_open ? _( "collapse" ) : _( "open" ) ).c_str() ) ) ) {
         draw_top_bar( pc );
     }
 

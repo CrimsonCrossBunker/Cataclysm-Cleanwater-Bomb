@@ -28,8 +28,8 @@
 #include "domains/systems/translations.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "sim/scripting/domain_script_port.h"
-#include "domains/character/char_crafting_ops.h"
+    #include "sim/scripting/domain_script_port.h"
+    #include "domains/character/char_crafting_ops.h"
 #endif
 
 using namespace ccb::internal::camp_split;
@@ -205,7 +205,7 @@ std::string basecamp::om_upgrade_description( const std::string &bldg, const map
     const int pane = EVEN_MINIMUM_TERM_WIDTH;
     const auto tools = reqs->get_folded_tools_list( nullptr, pane, c_white, _inv, 1 );
     const auto comps = reqs->get_folded_components_list( nullptr, pane, c_white, _inv,
-        making.get_component_filter(), 1 );
+                       making.get_component_filter(), 1 );
     component_print_buffer.insert( component_print_buffer.end(), tools.begin(), tools.end() );
     component_print_buffer.insert( component_print_buffer.end(), comps.begin(), comps.end() );
 

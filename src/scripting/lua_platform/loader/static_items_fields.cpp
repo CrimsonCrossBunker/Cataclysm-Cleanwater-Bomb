@@ -161,7 +161,7 @@ void write_item_contamination( native_flex_writer &json, const sol::table &entri
     json.member( "contamination" );
     json.start_array();
     const std::size_t count = checked_dense_array_size( entries, "contamination",
-        std::numeric_limits<std::size_t>::max() );
+                              std::numeric_limits<std::size_t>::max() );
     for( std::size_t i = 1; i <= count; ++i ) {
         const sol::table entry = entries.raw_get<sol::table>( i );
         json.start_object();
@@ -374,7 +374,7 @@ void write_item_counted_ids( native_flex_writer &json, const sol::table &options
         json.member( native );
         json.start_array();
         const std::size_t count = checked_dense_array_size( *entries, field,
-            std::numeric_limits<std::size_t>::max() );
+                                  std::numeric_limits<std::size_t>::max() );
         for( std::size_t i = 1; i <= count; ++i ) {
             const sol::table entry = entries->raw_get<sol::table>( i );
             json.start_array();
@@ -396,11 +396,15 @@ void write_item_gun( native_flex_writer &json, const sol::table &gun )
         { "barrel_volume", "barrel_volume" },
         { "barrel_length", "barrel_length" }, { "energy_drain", "energy_drain" },
         { "bolt_cycle_sound", "bolt_cycle_sound" },
+        { "bolt_release_sound", "bolt_release_sound" },
         { "clip_eject", "clip_eject" },
+        { "clip_eject_sound", "clip_eject_sound" },
     } );
     write_item_fields<bool>( json, gun, {
         { "open_bolt", "open_bolt" },
+        { "open_bolt_auto", "open_bolt_auto" },
         { "reload_fills_chamber", "reload_fills_chamber" },
+        { "bolt_hold_open", "bolt_hold_open" },
     } );
     write_item_fields<int>( json, gun, {
         { "range", "range" }, { "dispersion", "dispersion" }, { "sight_dispersion", "sight_dispersion" },
@@ -410,6 +414,7 @@ void write_item_gun( native_flex_writer &json, const sol::table &gun )
         { "min_cycle_recoil", "min_cycle_recoil" }, { "ammo_per_shot", "ammo_to_fire" },
         { "chamber_capacity", "chamber_capacity" }, { "bolt_cycle_time", "bolt_cycle_time" },
         { "bolt_cycle_noise_volume", "bolt_cycle_noise_volume" },
+        { "clip_eject_noise_volume", "clip_eject_noise_volume" },
     } );
     write_item_fields<double>( json, gun, {
         { "heat_per_shot", "heat_per_shot" }, { "cooling", "cooling_value" },
@@ -421,6 +426,7 @@ void write_item_gun( native_flex_writer &json, const sol::table &gun )
     } );
     write_item_text( json, "reload_noise", gun.raw_get<sol::object>( "reload_noise" ), false );
     write_item_text( json, "bolt_cycle_noise", gun.raw_get<sol::object>( "bolt_cycle_noise" ), false );
+    write_item_text( json, "clip_eject_noise", gun.raw_get<sol::object>( "clip_eject_noise" ), false );
     write_item_damage( json, gun, "damage", "ranged_damage" );
     if( const auto modes = gun.get<sol::optional<sol::table>>( "modes" ) ) {
         write_item_gun_modes( json, *modes );
@@ -518,7 +524,7 @@ void write_item_mod( native_flex_writer &json, const sol::table &mod )
         json.member( "magazine_adaptor" );
         json.start_array();
         const std::size_t count = checked_dense_array_size( *adapters, "magazine_adapters",
-            std::numeric_limits<std::size_t>::max() );
+                                  std::numeric_limits<std::size_t>::max() );
         for( std::size_t i = 1; i <= count; ++i ) {
             const sol::table adapter = adapters->raw_get<sol::table>( i );
             json.start_array();

@@ -61,10 +61,10 @@ bool collect_farm_access_fields( const overmap &om,
 }
 
 std::vector<std::vector<point>> collect_field_access_approaches(
-    const overmap &om,
-    const std::unordered_map<tripoint_om_omt, overmap_special_id> &placements,
-    point_abs_omt origin, const std::vector<bool> &fields,
-    const std::function<bool( point, point )> &gentle_edge )
+                                 const overmap &om,
+                                 const std::unordered_map<tripoint_om_omt, overmap_special_id> &placements,
+                                 point_abs_omt origin, const std::vector<bool> &fields,
+                                 const std::function<bool( point, point )> &gentle_edge )
 {
     const auto open_approach = [&]( point p ) {
         const tripoint_om_omt tile( p.x, p.y, 0 );
@@ -256,7 +256,7 @@ void overmap::place_atlas_field_access()
                cached_cardinal_edge_grade( point_om_omt( from ), point_om_omt( to ) ) <= 0.10;
     };
     const std::vector<std::vector<point>> approaches = collect_field_access_approaches(
-                *this, overmap_special_placements, origin, fields, gentle_edge );
+                                           *this, overmap_special_placements, origin, fields, gentle_edge );
     if( approaches.empty() ) {
         return;
     }

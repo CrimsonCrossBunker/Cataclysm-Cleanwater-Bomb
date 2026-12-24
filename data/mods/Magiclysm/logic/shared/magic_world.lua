@@ -347,8 +347,7 @@ function MW.attach(core)
         if not (pos and gid) then
             return 0
         end
-        local r = services.world.field_strength(pos, gid)
-        return (r and r.ok and r.value) or 0
+        return services.world.field_strength(pos, gid) or 0
     end
 
     function W.chars_nearby(actor, rad, attitude)
@@ -356,7 +355,7 @@ function MW.attach(core)
         if not pos then
             return 0
         end
-        local r = services.characters.count_nearby(pos, { radius = math.floor(rad or 1000), attitude = attitude or "any" })
+        local r = services.characters.count_nearby(pos, actor, { radius = math.floor(rad or 1000), attitude = attitude or "any" })
         return (r and r.ok and r.value) or 0
     end
 
@@ -374,16 +373,16 @@ function MW.attach(core)
         end
         if wsel ~= nil then
             local wr = services.world.find_location(base_pos, wsel, wopts or {})
-            if not (wr and wr.ok and wr.value and wr.value.position) then
+            if not (wr and wr.found and wr.position) then
                 return nil
             end
-            base_pos = wr.value.position
+            base_pos = wr.position
         elseif wopts and ((wopts.min_radius and wopts.min_radius > 0) or (wopts.max_radius and wopts.max_radius > 0) or wopts.outdoor_only or wopts.passable_only) then
             local wr = services.world.find_location(base_pos, nil, wopts)
-            if not (wr and wr.ok and wr.value and wr.value.position) then
+            if not (wr and wr.found and wr.position) then
                 return nil
             end
-            base_pos = wr.value.position
+            base_pos = wr.position
         end
         if adj then
             local x = (base_pos.x or 0) + (adj.dx or 0)

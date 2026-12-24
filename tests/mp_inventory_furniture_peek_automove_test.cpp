@@ -352,8 +352,8 @@ TEST_CASE( "deployed_furniture_drop_callbacks_use_operator_and_cannot_recover_th
     ladder.drop_action = use_function( "owned_furniture_drop", []( Character * actor, item *,
     const tripoint_bub_ms & ) -> std::optional<int> {
         if( !actor->maybe_get_value( "furniture_drop_seen" ) )
-    {
-        actor->set_value( "furniture_drop_seen", "1" );
+        {
+            actor->set_value( "furniture_drop_seen", "1" );
             actor->mod_moves( -7 );
             map &here = get_map();
             const auto below = actor->pos_bub( here ) + tripoint( 1, 0, -1 );
@@ -392,7 +392,7 @@ TEST_CASE( "deployed_furniture_drop_callbacks_use_operator_and_cannot_recover_th
                           here.get_abs( landing ) ) != fixture.reload.changed_tiles.end() );
     }
     const auto value = json_loader::from_string( cata_mp::serialize_remote_player_state( recipient,
-        fixture.reload.changed_tiles ) );
+                       fixture.reload.changed_tiles ) );
     const auto message = value.get_object();
     message.allow_omitted_members();
     bool received = false;
@@ -860,7 +860,7 @@ TEST_CASE( "remote_monster_names_require_a_live_observation_and_replicate_withou
     REQUIRE( critter );
     const auto nid = g->multiplayer_session().replication.entity_ids.assign( *critter );
     peer.inventory_activity.peek = cata_mp::authorize_ledge_peek( who, here, who.pos_abs(),
-        here.get_abs( ledge ), 31 );
+                                   here.get_abs( ledge ), 31 );
     REQUIRE( peer.inventory_activity.peek );
     peer.inventory_activity.peek->z_range = 0;
     peer.turn.granted_this_turn = false; // A nickname is free even while AP recovers.
@@ -1005,7 +1005,8 @@ TEST_CASE( "automove_arrival_requires_the_destination_tile_and_new_routes_reset_
     const tripoint_bub_ms origin( 60, 60, 0 );
     const auto destination = origin + tripoint::east;
     who.setpos( here, origin, false );
-    ccb::domains::character::set_destination( who,  { destination }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+    ccb::domains::character::set_destination( who,  { destination }, player_activity(
+                activity_id( "ACT_WAIT" ), 100 ) );
     REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     REQUIRE_FALSE( who.has_destination() );
 
@@ -1056,7 +1057,8 @@ TEST_CASE( "destination_activity_start_callbacks_keep_their_new_route",
     get_avatar().setpos( here, tripoint_bub_ms( 30, 30, 0 ), false );
     const auto arrived = who.pos_bub() + tripoint::east;
     const auto next = arrived + tripoint::south;
-    ccb::domains::character::set_destination( who,  { arrived }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+    ccb::domains::character::set_destination( who,  { arrived }, player_activity(
+                activity_id( "ACT_WAIT" ), 100 ) );
     REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     who.setpos( here, arrived, false );
     class route_on_start : public event_subscriber
@@ -1114,7 +1116,8 @@ TEST_CASE( "native_automove_result_retries_doors_once_and_stops_at_collisions",
         blocked = true;
     }
     who.set_moves( 1000 );
-    ccb::domains::character::set_destination( who,  { target }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+    ccb::domains::character::set_destination( who,  { target }, player_activity(
+                activity_id( "ACT_WAIT" ), 100 ) );
     REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     const auto pending = capture_automove_step( who, here, here.get_abs( target ) );
     REQUIRE( pending );
@@ -1156,7 +1159,8 @@ TEST_CASE( "client_last_automove_step_waits_for_position_before_destination_work
     const tripoint_bub_ms origin( 60, 60, 0 );
     const auto target = origin + tripoint::east;
     who.setpos( here, origin, false );
-    ccb::domains::character::set_destination( who,  { target }, player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+    ccb::domains::character::set_destination( who,  { target }, player_activity(
+                activity_id( "ACT_WAIT" ), 100 ) );
     REQUIRE( ccb::domains::character::get_next_auto_move_direction( who ) != ACTION_NULL );
     cata_mp::set_client_mode( true );
     who.set_moves( 100 );

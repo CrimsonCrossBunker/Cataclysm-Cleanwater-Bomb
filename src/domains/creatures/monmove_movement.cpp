@@ -306,7 +306,8 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
                 destination == here.get_bub( mon.wander_pos ) ) {
                 continue;
             }
-            const int estimate = ccb::domains::maps::bash_rating( here, ccb::domains::creatures::bash_estimate( mon ), candidate );
+            const int estimate = ccb::domains::maps::bash_rating( here,
+                                 ccb::domains::creatures::bash_estimate( mon ), candidate );
             if( estimate <= 0 ) {
                 continue;
             }
@@ -385,7 +386,8 @@ static void populate_monster_idle_attitude_snapshot(
     const monster_attitude current_attitude, const bool seeking_shelter,
     ccb::sim::creatures::MonsterPerceptionSnapshot &snap )
 {
-    if( ccb::domains::creatures::is_pet_follow( mon ) || ( mon.friendly != 0 && mon.has_effect( effect_led_by_leash ) ) ) {
+    if( ccb::domains::creatures::is_pet_follow( mon ) || ( mon.friendly != 0 &&
+            mon.has_effect( effect_led_by_leash ) ) ) {
         const int dist = rl_dist( mon.pos_abs(), mon.get_dest() );
         snap.pet_or_leashed_close_to_player =
             ( dist <= 1 || ( dist <= 2 && !mon.has_effect( effect_led_by_leash ) &&
@@ -599,7 +601,8 @@ void monster::move()
     namespace profile = monster_motion_profile;
     profile::scope timing( ccb::internal::monmove_split::active_profile( *this ),
                            profile::stage::move_setup );
-    if( ccb::domains::creatures::is_weather_frozen( *this ) || ccb::domains::creatures::is_weather_dormant( *this ) ) {
+    if( ccb::domains::creatures::is_weather_frozen( *this ) ||
+        ccb::domains::creatures::is_weather_dormant( *this ) ) {
         moves = 0;
         return;
     }
@@ -664,7 +667,8 @@ void monster::move()
         resolve_monster_current_attitude( *this, player_character );
     bool moved_below = false;
     const bool seeking_shelter =
-        ccb::domains::creatures::seek_weather_shelter_in_move( *this,  here, current_attitude == MATT_IGNORE, moved_below );
+        ccb::domains::creatures::seek_weather_shelter_in_move( *this,  here,
+                current_attitude == MATT_IGNORE, moved_below );
     if( moved_below ) {
         return;
     }

@@ -96,5 +96,6 @@ bool start_owned_zone_work( Character &who, const std::string &action )
     activity.auto_resume = activity.is_multi_type();
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
-    return lifetime && who.mind().activity && who.mind().activity.execution() == activity_execution::authoritative;
+    return lifetime && who.mind().activity &&
+           who.mind().activity.execution() == activity_execution::authoritative;
 }

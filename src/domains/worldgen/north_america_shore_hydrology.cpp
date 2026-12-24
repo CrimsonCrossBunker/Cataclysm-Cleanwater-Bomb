@@ -28,6 +28,7 @@
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/north_america_transport.h"
 #include "domains/worldgen/north_america_transport_internal.h"
+#include "domains/worldgen/north_america_surface_rock.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/regional_settings.h"
 #include "sim/world/opaque_sync.h"
@@ -166,8 +167,8 @@ bool site_clear_of_smoothed_water( point_abs_omt position, int min_dist_px )
     std::vector<terrain> tiles;
     detail::paint_water_mask( origin, width, height, 1, tiles );
     if( std::all_of( tiles.begin(), tiles.end(), []( terrain t ) {
-        return t == terrain::land;
-    } ) ) {
+    return t == terrain::land;
+} ) ) {
         return true;
     }
     const std::vector<terrain> mask = tiles;
@@ -256,7 +257,7 @@ std::shared_ptr<const shore_plan> shore_plan_at( const ccb::sim::WorldRuntime *w
     }
     constexpr int radius = ( bank_radius + tile_metres - 1 ) / tile_metres + 1;
     const auto coarse = cached_terrain_rect( world, position - point( radius, radius ),
-                                             radius * 2 + 1, radius * 2 + 1 );
+                        radius * 2 + 1, radius * 2 + 1 );
     if( std::all_of( coarse.begin(), coarse.end(), []( terrain t ) {
     return t == terrain::land;
 } ) ) {
@@ -511,7 +512,8 @@ void shape_shore_cell( mapgendata &dat, const shore_square &square,
 {
     const ter_id current = dat.m.ter( p );
     const bool water = current->has_flag( ter_furn_flag::TFLAG_SWIMMABLE );
-    const bool natural = water || current->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
+    const bool natural = water || natural_rock_surface( current ) ||
+                         current->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
                          current->has_flag( ter_furn_flag::TFLAG_TREE ) ||
                          current->has_flag( ter_furn_flag::TFLAG_YOUNG ) ||
                          current->has_flag( ter_furn_flag::TFLAG_SHRUB );
@@ -547,6 +549,28 @@ void shape_shore_cell( mapgendata &dat, const shore_square &square,
 }
 
 } // namespace
+
+detail::rock_surface detail::shore_rock_surface( const ccb::sim::WorldRuntime *world,
+        const point_abs_ms &position, const ter_id rock )
+{
+    const point_abs_omt omt = project_to<coords::omt>( position );
+    const auto plan = shore_plan_at( world, omt );
+    const point local = position.raw() - project_to<coords::ms>( omt ).raw();
+    const shore_square &square = plan->squares[local.y * 2 * SEEX + local.x];
+    if( square.kind != terrain::land ) {
+        if( const auto level = shore_water_level( world, position, square.kind ) ) {
+            const ter_str_id &water = square.kind == terrain::ocean ?
+                                      ( square.shallow ? ter_t_swater_sh : ter_t_swater_dp ) :
+                                      square.kind == terrain::river ?
+                                      ( square.shallow ? ter_t_water_moving_sh : ter_t_water_moving_dp ) :
+                                      ( square.shallow ? ter_t_water_sh : ter_t_water_dp );
+            return { water.id(), static_cast<int>( std::lround( level->metres * 100 ) ) };
+        }
+    }
+    const double height = bank_elevation( world, square, position,
+                                          surface_elevation( world, position ) );
+    return { rock, static_cast<int>( std::lround( height * 100 ) ) };
+}
 
 double shore_bank_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position,
                              double natural_height )

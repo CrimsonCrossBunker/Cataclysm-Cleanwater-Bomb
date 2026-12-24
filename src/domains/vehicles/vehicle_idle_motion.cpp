@@ -65,6 +65,7 @@
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h"
 #include "domains/vehicles/vehicle_appliance.h"
+#include "domains/vehicles/vehicle_wood_gasifier.h"
 #include "domains/vehicles/vehicle_palette.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/worldgen/weather.h"
@@ -103,8 +104,9 @@ bool ccb::domains::vehicles::fuel::do_environmental_effects( const vehicle &veh_
     return needed;
 }
 
-void ccb::domains::vehicles::fuel::spew_field( const vehicle &veh_self,  map &here, double joules, int part, field_type_id type,
-                          int intensity )
+void ccb::domains::vehicles::fuel::spew_field( const vehicle &veh_self,  map &here, double joules,
+        int part, field_type_id type,
+        int intensity )
 {
     if( ccb::sim::random::range( here.world(),  1, 10000 ) > joules ) {
         return;
@@ -137,7 +139,8 @@ static void warn_exhaust_leak_if_needed( vehicle &veh_self, map &here, const int
     }
 }
 
-void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &here, int load, time_duration time )
+void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &here, int load,
+        time_duration time )
 {
     static const std::array<std::pair<std::string, int>, 8> sounds = { {
             { translate_marker( "hmm" ), 0 }, { translate_marker( "hummm!" ), 15 },
@@ -158,7 +161,8 @@ void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &her
             !ccb::domains::vehicles::fuel::engine_fuel_left( veh_self, here, vp ) ) {
             continue;
         }
-        const int part_watts = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self, here, vp, true ) );
+        const int part_watts = units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self, here,
+                                               vp, true ) );
         const double max_stress = static_cast<double>( part_watts / 40000.0 );
         const double cur_stress = std::max( load / 1000.0 * max_stress, 1.0 );
         double part_noise = cur_stress * vp.info().engine_info->noise_factor;
@@ -189,7 +193,8 @@ void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &her
     }
     if( veh_self.engine_on ) {
         for( const auto &emission : exhaust_smoke ) {
-            ccb::domains::vehicles::fuel::spew_field( veh_self, here, emission.second.first, emission.first, fd_smoke,
+            ccb::domains::vehicles::fuel::spew_field( veh_self, here, emission.second.first, emission.first,
+                    fd_smoke,
                     emission.second.second ? fd_smoke->get_max_intensity() : 1 );
         }
     }
@@ -211,7 +216,8 @@ void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &her
                    _( veh_self.is_rotorcraft( here ) ? heli_noise : sounds[lvl].first ), true );
 }
 
-void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( vehicle &veh_self,  map &here )
+void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( vehicle &veh_self,
+        map &here )
 {
     if( veh_self.wheelcache.empty() || veh_self.velocity == 0 ) {
         return; // No wheels or (somehow) not moving
@@ -268,7 +274,8 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
 static void emit_idle_fields_and_sounds( vehicle &veh_self, map &here,
         Character *player_character )
 {
-    const std::pair<int, double> exhaust_and_muffle = ccb::domains::vehicles::fuel::get_exhaust_part( veh_self );
+    const std::pair<int, double> exhaust_and_muffle = ccb::domains::vehicles::fuel::get_exhaust_part(
+                veh_self );
     for( const int emitter_idx : veh_self.emitters ) {
         const vehicle_part &pt = veh_self.parts[emitter_idx];
         if( pt.is_unavailable() || !pt.enabled ) {
@@ -286,7 +293,8 @@ static void emit_idle_fields_and_sounds( vehicle &veh_self, map &here,
             if( exhaust_and_muffle.first == -1 ) {
                 here.emit_field( emitter, e );
             } else {
-                here.emit_field( ccb::domains::vehicles::fuel::exhaust_dest( veh_self, &here, exhaust_and_muffle.first ), e );
+                here.emit_field( ccb::domains::vehicles::fuel::exhaust_dest( veh_self, &here,
+                                 exhaust_and_muffle.first ), e );
             }
         }
     }
@@ -332,12 +340,15 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
     }
 
     ccb::domains::vehicles::power_grid::power_parts( veh_self,  here );
-    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    ccb::domains::vehicles::gasifier::update_wood_gasifiers( veh_self, here, on_map );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+            here.world();
     if( on_map && calendar::once_every( wr, 1_minutes ) ) {
         update_vehicle_climate( here, veh_self );
     }
     Character *const player_character = wr != nullptr ? wr->primary_character() : nullptr;
-    if( veh_self.engine_on && ccb::domains::vehicles::kinematics::total_power( veh_self,  here ) > 0_W ) {
+    if( veh_self.engine_on &&
+        ccb::domains::vehicles::kinematics::total_power( veh_self,  here ) > 0_W ) {
         if( !( ( vehicle_operator( veh_self, here ) || veh_self.tags.count( "IN_CONTROL_OVERRIDE" ) ||
                  veh_self.is_following || veh_self.is_patrolling ) &&
                veh_self.cruise_velocity != 0 &&
@@ -411,7 +422,8 @@ void ccb::domains::vehicles::kinematics::on_move( vehicle &veh_self,  map &here 
     const auto current = [&]() {
         return lifetime && context && veh_self.pos_abs() == origin;
     };
-    tiny_bitset part_flags = veh_self.has_parts( { "TRANSFORM_TERRAIN", "SCOOP", "PLANTER", "REAPER" }, true );
+    tiny_bitset part_flags = veh_self.has_parts( { "TRANSFORM_TERRAIN", "SCOOP", "PLANTER", "REAPER" },
+                             true );
     if( part_flags.test( 0 ) ) {
         ccb::domains::vehicles::interaction::transform_terrain( veh_self,  here );
     }
@@ -441,10 +453,13 @@ void ccb::domains::vehicles::kinematics::on_move( vehicle &veh_self,  map &here 
                           ( here.world() != nullptr ? here.world()->primary_character() : nullptr );
     if( pc != nullptr && veh_self.world() != nullptr && veh_self.world()->events() != nullptr ) {
         cata::event e = cata::event::make < event_type::vehicle_moves > (
-                            veh_self.is_passenger( *pc ), veh_self.player_in_control( here, *pc ), veh_self.remote_controlled( *pc ),
-                            veh_self.is_flying_in_air(), veh_self.is_watercraft() && veh_self.can_float( here ), veh_self.can_use_rails( here ),
+                            veh_self.is_passenger( *pc ), veh_self.player_in_control( here, *pc ),
+                            veh_self.remote_controlled( *pc ),
+                            veh_self.is_flying_in_air(), veh_self.is_watercraft() &&
+                            veh_self.can_float( here ), veh_self.can_use_rails( here ),
                             veh_self.is_falling, veh_self.is_in_water( true ) && !veh_self.can_float( here ),
                             veh_self.skidding, veh_self.velocity, veh_self.sm_pos.z() );
-        veh_self.world()->events()->send_with_talker( ( &veh_self ), vehicle_operator( veh_self, here ), e );
+        veh_self.world()->events()->send_with_talker( ( &veh_self ), vehicle_operator( veh_self, here ),
+                e );
     }
 }

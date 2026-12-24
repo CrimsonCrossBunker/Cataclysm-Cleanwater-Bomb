@@ -331,9 +331,10 @@ void install_wish_bionic( Character *you, const std::vector<const itype *> &cbm_
         upbio_uid = ( *upbio )->get_uid();
     }
 
-    ccb::domains::character::perform_install( *you,  bio, upbio_uid, difficulty, success, level, "NOT_MED",
-                          bio->canceled_mutations,
-                          you->pos_bub(), std::nullopt );
+    ccb::domains::character::perform_install( *you,  bio, upbio_uid, difficulty, success, level,
+            "NOT_MED",
+            bio->canceled_mutations,
+            you->pos_bub(), std::nullopt );
 }
 
 bool uninstall_wish_bionic( Character *you )
@@ -644,7 +645,8 @@ void debug_menu::wishproficiency( Character *you )
     prmenu.text = _( "Select proficiency to toggle" );
     prmenu.addentry( 0, true, '1', _( "Toggle all proficiencies" ) );
 
-    const std::vector<proficiency_id> &known_profs = ccb::domains::character::known_proficiencies( *you );
+    const std::vector<proficiency_id> &known_profs = ccb::domains::character::known_proficiencies(
+                *you );
     std::vector<std::pair<proficiency_id, bool>> sorted_profs;
 
     for( const proficiency &cur : proficiency::get_all() ) {

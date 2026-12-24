@@ -162,7 +162,8 @@ bodytemp_context build_bodytemp_context( Character &char_self, bool advance, boo
     const bool has_sleep = char_self.has_effect( effect_sleep );
     ctx.has_sleep_state = has_sleep || char_self.in_sleep_state();
     ctx.has_common_cold = char_self.has_effect( effect_common_cold );
-    const std::pair<int, int> climate_control = ccb::domains::character::climate_control_strength( char_self );
+    const std::pair<int, int> climate_control = ccb::domains::character::climate_control_strength(
+                char_self );
     ctx.climate_control_heat = climate_control.first;
     ctx.climate_control_chill = climate_control.second;
     const bool use_floor_warmth = ccb::domains::character::can_use_floor_warmth( char_self );

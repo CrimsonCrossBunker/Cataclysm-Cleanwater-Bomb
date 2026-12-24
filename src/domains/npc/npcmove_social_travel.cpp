@@ -66,7 +66,7 @@ bool npc::is_valid_sleep_candidate( const tripoint_bub_ms &p ) const
         return true;
     }
     return !ccb::domains::maps::route( here,  pos_bub(), pathfinding_target::point( p ),
-                        get_pathfinding_settings( true ), get_path_avoid() ).empty();
+                                       get_pathfinding_settings( true ), get_path_avoid() ).empty();
 }
 
 bool npc::find_job_to_perform()
@@ -83,7 +83,8 @@ bool npc::find_job_to_perform()
 
     auto tasks = job.get_prioritised_vector();
     const faction *fac = get_faction();
-    const bool food_shortage = ccb::domains::character::needs_food( *this ) && fac && fac->food_supply().kcal() < ccb::domains::character::get_bmr( *this ) * 3;
+    const bool food_shortage = ccb::domains::character::needs_food( *this ) && fac &&
+                               fac->food_supply().kcal() < ccb::domains::character::get_bmr( *this ) * 3;
     const auto relevance = [food_shortage]( const activity_id & task ) {
         if( food_shortage && ( task == ACT_MULTIPLE_FARM || task == ACT_MULTIPLE_FISH ||
                                task == ACT_MULTIPLE_BUTCHER ) ) {
@@ -439,7 +440,8 @@ void npc::reach_omt_destination()
             Character &player_character = rt->player();
             talk_function::assign_guard( *this );
             if( rl_dist( player_character.pos_bub(), pos_bub() ) > SEEX * 2 ) {
-                if( ccb::domains::character::cache_has_item_with_flag( player_character,  flag_TWO_WAY_RADIO, true ) &&
+                if( ccb::domains::character::cache_has_item_with_flag( player_character,  flag_TWO_WAY_RADIO,
+                        true ) &&
                     ccb::domains::character::cache_has_item_with_flag( *this,  flag_TWO_WAY_RADIO, true ) ) {
                     add_msg_if_player_sees( rt, pos_bub(), m_info,
                                             _( "From your two-way radio you hear %s reporting in, 'I've arrived, boss!'" ),
@@ -554,7 +556,7 @@ void npc::set_omt_destination()
         mind_.omt_path.clear();
         if( !goal.is_invalid() ) {
             mind_.omt_path = omb.get_travel_path( surface_omt_loc, goal,
-                overmap_path_params::for_npc() ).points;
+                                                  overmap_path_params::for_npc() ).points;
         }
         if( !mind_.omt_path.empty() ) {
             dest_type = omb.ter( goal )->get_type_id().str();
@@ -567,13 +569,13 @@ void npc::set_omt_destination()
         goal = surface_omt_loc + point( ccb::sim::random::range( omb.world(),  -90, 90 ),
                                         ccb::sim::random::range( omb.world(),  -90, 90 ) );
         mind_.omt_path = omb.get_travel_path( surface_omt_loc, goal,
-            overmap_path_params::for_npc() ).points;
+                                              overmap_path_params::for_npc() ).points;
         // try one more time
         if( mind_.omt_path.empty() ) {
             goal = surface_omt_loc + point( ccb::sim::random::range( omb.world(),  -90, 90 ),
                                             ccb::sim::random::range( omb.world(),  -90, 90 ) );
             mind_.omt_path = omb.get_travel_path( surface_omt_loc, goal,
-                overmap_path_params::for_npc() ).points;
+                                                  overmap_path_params::for_npc() ).points;
         }
         if( mind_.omt_path.empty() ) {
             goal = no_goal_point;
@@ -582,9 +584,9 @@ void npc::set_omt_destination()
     }
 
     DebugLog( D_INFO, DC_ALL ) << "npc::set_omt_destination - new goal for NPC [" << get_name() <<
-                                  "] with [" << get_need_str_id( needs.front() ) <<
-                                  "] is [" << dest_type <<
-                                  "] in " << goal.to_string() << ".";
+                               "] with [" << get_need_str_id( needs.front() ) <<
+                               "] is [" << dest_type <<
+                               "] in " << goal.to_string() << ".";
 }
 
 void npc::go_to_omt_destination()
@@ -634,7 +636,7 @@ void npc::go_to_omt_destination()
                 cata_assert( rt->overmaps() != nullptr );
                 overmapbuffer &omb = *rt->overmaps();
                 mind_.omt_path = omb.get_travel_path( surface, *assigned_camp,
-                    overmap_path_params::for_npc() ).points;
+                                                      overmap_path_params::for_npc() ).points;
             } else if( !is_player_ally() ) {
                 set_omt_destination();
             } else {
@@ -699,7 +701,8 @@ void npc::set_movement_mode( const move_mode_id &new_mode )
     }
     // Enchantments based on move modes can stack inappropriately without a recalc here
     recalculate_enchantment_cache();
-    mod_moves( -ccb::domains::character::move_mode_switch_cost( *this,  body_state_.move_mode, new_mode ) );
+    mod_moves( -ccb::domains::character::move_mode_switch_cost( *this,  body_state_.move_mode,
+               new_mode ) );
     body_state_.move_mode = new_mode;
     body_state_.desired_move_mode = new_mode;
 }

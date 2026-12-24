@@ -430,7 +430,7 @@ void inventory_column::set_stack_favorite( inventory_entry &entry,
         const bool favorite )
 {
     for( item_location &loc : entry.locations ) {
-        ccb::domains::items::set_favorite( *(loc),  favorite );
+        ccb::domains::items::set_favorite( *( loc ),  favorite );
     }
     entry.make_entry_cell_cache( preset );
 }
@@ -445,7 +445,8 @@ void inventory_column::set_collapsed( inventory_entry &entry, const bool collaps
         std::vector<item_location> &locations = entry.locations;
 
         for( item_location &loc : locations ) {
-            for( item_pocket *pocket : ccb::domains::items::get_pockets( *(loc),  []( const item_pocket & pocket ) {
+            for( item_pocket *pocket : ccb::domains::items::get_pockets( *( loc ),  [](
+            const item_pocket & pocket ) {
             return pocket.is_standard_type() || pocket.is_type( pocket_type::MOD );
             } ) ) {
                 pocket->settings.set_collapse( collapse );
@@ -525,10 +526,14 @@ inventory_entry *inventory_column::add_entry( const inventory_entry &entry )
                    entry_item.where() == found_entry_item.where() &&
                    entry_item.pos_abs() == found_entry_item.pos_abs() &&
                    entry_item.parent_item() == found_entry_item.parent_item() &&
-                   ccb::domains::items::is_collapsed( *(entry_item) ) == ccb::domains::items::is_collapsed( *(found_entry_item) ) &&
-                   ccb::domains::items::link_length( *(entry_item) ) == ccb::domains::items::link_length( *(found_entry_item) ) &&
-                   ccb::domains::items::max_link_length( *(entry_item) ) == ccb::domains::items::max_link_length( *(found_entry_item) ) &&
-                   ccb::domains::items::display_stacked_with( *(entry_item),  *found_entry_item, preset.get_checking_components() );
+                   ccb::domains::items::is_collapsed( *( entry_item ) ) == ccb::domains::items::is_collapsed( *
+                           ( found_entry_item ) ) &&
+                   ccb::domains::items::link_length( *( entry_item ) ) == ccb::domains::items::link_length( *
+                           ( found_entry_item ) ) &&
+                   ccb::domains::items::max_link_length( *( entry_item ) ) == ccb::domains::items::max_link_length( *
+                           ( found_entry_item ) ) &&
+                   ccb::domains::items::display_stacked_with( *( entry_item ),  *found_entry_item,
+                           preset.get_checking_components() );
         } );
         if( entry_with_loc != dest.end() ) {
             std::vector<item_location> &locations = entry_with_loc->locations;

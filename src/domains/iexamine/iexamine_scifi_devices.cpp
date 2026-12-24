@@ -204,16 +204,16 @@ void iexamine::iso_recycler( Character &you, const tripoint_bub_ms &examp )
     bool chastize = false;
 
     cur.visit_items( [&basic_count, &ammo_mass, &premium_count, &chastize, &recyclables,
-    &cur ]( item * it, item * ) {
+                  &cur ]( item * it, item * ) {
 
         if( it->is_ammo() ) {
-            const damage_instance &dam = ccb::domains::items::ammo_data( *(it) )->ammo->damage;
+            const damage_instance &dam = ccb::domains::items::ammo_data( *( it ) )->ammo->damage;
             dam.total_damage() > 12 ? ammo_mass += it->weight() * 0.6 : ammo_mass += it->weight() * 0.05;
             recyclables.emplace_back( cur, it );
         } else if( it->is_gun() || it->is_magazine() ) {
             //Recycling contained ammo
-            if( ccb::domains::items::has_ammo( *(it) ) ) {
-                const item &ammo = ccb::domains::items::first_ammo( *(it) );
+            if( ccb::domains::items::has_ammo( *( it ) ) ) {
+                const item &ammo = ccb::domains::items::first_ammo( *( it ) );
                 const damage_instance &dam = ccb::domains::items::ammo_data( ammo )->ammo->damage;
                 dam.total_damage() > 12 ? ammo_mass += ammo.weight() * 0.6 : ammo_mass += ammo.weight() * 0.05;
 
@@ -395,11 +395,12 @@ void apply_genemill_treatment( Character &you, const trait_id &treatment, item_l
         return p1.second < p2.second;
     } );
     const mutation_category_trait &highest_mct = mutation_category_trait::get_category(
-            highest_id->first );
+                highest_id->first );
 
     if( highest_id->first != mutation_category_CHIMERA &&
         ccb::domains::character::get_threshold_category( you ) != mutation_category_CHIMERA ) {
-        if( highest_id->second > 30 && !ccb::domains::character::has_permanent_trait( you,  highest_mct.threshold_mut ) ) {
+        if( highest_id->second > 30 &&
+            !ccb::domains::character::has_permanent_trait( you,  highest_mct.threshold_mut ) ) {
             genemill_remove_thresh( you, highest_id->first );
             you.set_mutation( highest_mct.threshold_mut );
             you.add_msg_if_player(

@@ -179,7 +179,7 @@ std::shared_ptr<const ccb::session::RenderMinimapSnapshot> capture_minimap_snaps
     const int y_lo = std::max( 0, -start.y() );
     const int y_hi = std::min( total_tiles_count.y, MAPSIZE_Y - start.y() );
     std::vector<ccb::session::RenderMinimapBeacon> beacons;
-    auto consider_beacon = [&]( const Creature &critter ) {
+    auto consider_beacon = [&]( const Creature & critter ) {
         if( critter.is_dead_state() ) {
             return;
         }
@@ -214,8 +214,8 @@ std::shared_ptr<const ccb::session::RenderMinimapSnapshot> capture_minimap_snaps
         consider_beacon( mon );
     }
     std::sort( beacons.begin(), beacons.end(),
-               []( const ccb::session::RenderMinimapBeacon &a,
-                   const ccb::session::RenderMinimapBeacon &b ) {
+               []( const ccb::session::RenderMinimapBeacon & a,
+    const ccb::session::RenderMinimapBeacon & b ) {
         return a.grid_y != b.grid_y ? a.grid_y < b.grid_y : a.grid_x < b.grid_x;
     } );
 

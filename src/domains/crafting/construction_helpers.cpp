@@ -147,7 +147,7 @@ std::vector<const construction *> player_can_build_valid_constructions( Characte
     // check all with the same group to see if player can build any
     // if so, it will be added to the result
     std::vector<const construction *> cons = constructions_by_group( group );
-    for( const construction * &con : cons ) {
+    for( const construction *&con : cons ) {
         if( ::player_can_build( you, inv, *con ) ) {
             result.push_back( con );
         }
@@ -160,7 +160,7 @@ bool player_can_build( Character &you, const temp_crafting_inventory &inv,
 {
     // check all with the same group to see if player can build any
     std::vector<const construction *> cons = constructions_by_group( group );
-    for( const construction * &con : cons ) {
+    for( const construction *&con : cons ) {
         if( ::player_can_build( you, inv, *con ) ) {
             return true;
         }
@@ -174,7 +174,7 @@ bool player_can_see_to_build( Character &you, const construction_group_str_id &g
         return true;
     }
     std::vector<const construction *> cons = constructions_by_group( group );
-    for( const construction * &con : cons ) {
+    for( const construction *&con : cons ) {
         if( con->dark_craftable ) {
             return true;
         }
@@ -194,8 +194,8 @@ bool can_construct( const map &here, const Character &you, const construction &c
 }
 
 std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >>
-valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
-                                 const temp_crafting_inventory &total_inv, Character &player_character )
+        valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
+                const temp_crafting_inventory &total_inv, Character &player_character )
 {
     std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >> ret;
     std::map<tripoint_bub_ms, const construction *> &valid = ret.first;

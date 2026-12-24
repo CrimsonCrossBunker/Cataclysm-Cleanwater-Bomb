@@ -1,5 +1,6 @@
 local content = require("ccb").content
 
+local NO_EXERCISE = 1
 local LIGHT_EXERCISE = 2
 
 -- 17u for corn (840g), 1u for oil
@@ -74,5 +75,30 @@ content.add(content.Recipe {
     :component("aluminum_foil", 1)
     :quality("COOK", 1, 1)
     :batch_discount(80, 2)
+    :result_charges(1)
+)
+
+content.add(content.Recipe {
+    id = "corn_boiled",
+    result = "corn_boiled",
+    category = "CC_FOOD",
+    subcategory = "CSC_FOOD_VEGGI",
+    duration_moves = 90000,
+    activity_level = NO_EXERCISE,
+    autolearn = true,
+    skill = "cooking",
+}
+    :tool_charges("water_boiling_heat", 3, true)
+    :component_any({
+            { id = "corn", count = 1 },
+            { id = "dry_corn_cob", count = 1 },
+            { id = "popcorn_cob", count = 1 }
+        })
+    :component_any({
+            { id = "water", count = 1 },
+            { id = "water_clean", count = 1 }
+        })
+    :quality("BOIL", 1, 1)
+    :batch_discount(80, 4)
     :result_charges(1)
 )

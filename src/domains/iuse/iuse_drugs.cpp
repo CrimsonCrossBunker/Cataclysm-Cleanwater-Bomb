@@ -163,7 +163,8 @@ static const vitamin_id vitamin_nicotine( "nicotine" );
 // Checks that the player can smoke
 std::optional<std::string> iuse::can_smoke( const Character &you )
 {
-    auto cigs = ccb::domains::character::cache_get_items_with( you,  flag_LITCIG, []( const item_location & it ) {
+    auto cigs = ccb::domains::character::cache_get_items_with( you,
+    flag_LITCIG, []( const item_location & it ) {
         return it->active;
     } );
 
@@ -219,8 +220,8 @@ std::optional<int> iuse::sewage( Character *p, item *, const tripoint_bub_ms & )
     ccb::sim::WorldRuntime *const world = p->world();
     const std::string prompt_msg = _( "Are you sure you want to drink… this?" );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::confirm( "iuse::sewage", prompt_msg ) );
+                world,
+                ccb::protocol::ChoiceSpec::confirm( "iuse::sewage", prompt_msg ) );
     if( !ans || ans->cancelled || !ans->confirmed ) {
         return std::nullopt;
     }
@@ -284,7 +285,7 @@ std::optional<int> iuse::smoking( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
     // If we're here, we better have a cig to light.
-    ccb::domains::character::use_charges_if_avail( *(p),  itype_fire, 1 );
+    ccb::domains::character::use_charges_if_avail( *( p ),  itype_fire, 1 );
     cig.active = true;
     p->wear_item( cig, false );
     p->add_msg_if_player( m_neutral, _( "You light a %s." ), it->tname() );
@@ -315,7 +316,7 @@ std::optional<int> iuse::ecig( Character *p, item *it, const tripoint_bub_ms & )
                                   _( "You inhale some vapor from your advanced electronic cigarette." ) );
             p->use_charges( itype_nicotine_liquid, 1 );
             item dummy_ecig = item( itype_ecig, calendar::now( p->world() ) );
-            ccb::domains::character::consume_effects( *(p),  dummy_ecig );
+            ccb::domains::character::consume_effects( *( p ),  dummy_ecig );
         } else {
             p->add_msg_if_player( m_info, _( "You don't have any nicotine liquid!" ) );
             return std::nullopt;
@@ -347,7 +348,8 @@ std::optional<int> iuse::meth( Character *p, item *, const tripoint_bub_ms & )
 {
     /** @EFFECT_STR reduces duration of meth */
     time_duration duration = 1_minutes * ( 60 - p->get_str() );
-    if( p->has_amount( itype_apparatus, 1 ) && ccb::domains::character::use_charges_if_avail( *(p),  itype_fire, 1 ) ) {
+    if( p->has_amount( itype_apparatus, 1 ) &&
+        ccb::domains::character::use_charges_if_avail( *( p ),  itype_fire, 1 ) ) {
         p->add_msg_if_player( m_neutral, _( "You smoke your meth." ) );
         p->add_msg_if_player( m_good, _( "The world seems to sharpen." ) );
         p->mod_sleepiness( -375 );
@@ -389,7 +391,7 @@ std::optional<int> iuse::meditate( Character *p, item *it, const tripoint_bub_ms
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     if( p->has_trait( trait_SPIRITUAL ) ) {
@@ -468,16 +470,16 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
     if( it->made_of( phase_id::LIQUID ) ) {
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to drink it?" );
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm( "iuse::blech_drink", prompt_msg ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::confirm( "iuse::blech_drink", prompt_msg ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return std::nullopt;
         }
     } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to eat it?" );
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm( "iuse::blech_eat", prompt_msg ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::confirm( "iuse::blech_eat", prompt_msg ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return std::nullopt;
         }
@@ -488,12 +490,14 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
         p->add_msg_if_player( m_bad, _( "Blech, that tastes gross!" ) );
         //reverse the harmful values of drinking this acid.
         double multiplier = -1;
-        p->metabolism().stomach.mod_nutr( -ccb::domains::character::nutrition_for( *(p),  *it ) * multiplier );
+        p->metabolism().stomach.mod_nutr( -ccb::domains::character::nutrition_for( *( p ),
+                                          *it ) * multiplier );
         p->mod_thirst( -it->get_comestible()->quench * multiplier );
         p->metabolism().stomach.mod_quench( 20 ); //acidproof people can drink acids like diluted water.
         p->mod_daily_health( it->get_comestible()->healthy * multiplier,
                              it->get_comestible()->healthy * multiplier );
-        p->add_morale( morale_food_bad, ccb::domains::items::get_comestible_fun( *(it) ) * multiplier, 60, 1_hours, 30_minutes,
+        p->add_morale( morale_food_bad, ccb::domains::items::get_comestible_fun( *( it ) ) * multiplier, 60,
+                       1_hours, 30_minutes,
                        false, it->type );
     } else if( it->has_flag( flag_ACID ) || it->has_flag( flag_CORROSIVE ) ) {
         p->add_msg_if_player( m_bad, _( "Blech, that burns your throat!" ) );
@@ -521,16 +525,16 @@ std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tr
         if( it->made_of( phase_id::LIQUID ) ) {
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to drink it?" );
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                world,
-                ccb::protocol::ChoiceSpec::confirm( "iuse::blech_unclean_drink", prompt_msg ) );
+                        world,
+                        ccb::protocol::ChoiceSpec::confirm( "iuse::blech_unclean_drink", prompt_msg ) );
             if( !ans || ans->cancelled || !ans->confirmed ) {
                 return std::nullopt;
             }
         } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to eat it?" );
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                world,
-                ccb::protocol::ChoiceSpec::confirm( "iuse::blech_unclean_eat", prompt_msg ) );
+                        world,
+                        ccb::protocol::ChoiceSpec::confirm( "iuse::blech_unclean_eat", prompt_msg ) );
             if( !ans || ans->cancelled || !ans->confirmed ) {
                 return std::nullopt;
             }
@@ -551,7 +555,8 @@ std::optional<int> iuse::plantblech( Character *p, item *it, const tripoint_bub_
         }
 
         //reverses the harmful values of drinking fertilizer
-        p->metabolism().stomach.mod_nutr( ccb::domains::character::nutrition_for( *(p),  *it ) * multiplier );
+        p->metabolism().stomach.mod_nutr( ccb::domains::character::nutrition_for( *( p ),
+                                          *it ) * multiplier );
         p->mod_thirst( -it->get_comestible()->quench * multiplier );
         p->mod_daily_health( it->get_comestible()->healthy * multiplier,
                              it->get_comestible()->healthy * multiplier );
@@ -594,9 +599,9 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
     }
     ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
     const ccb::protocol::ChoiceAnswer *const mut_ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::purify_smart", _( "Choose a mutation to purify: " ), std::move( options ) ) );
+                world,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::purify_smart", _( "Choose a mutation to purify: " ), std::move( options ) ) );
     const int mutation_index = ( mut_ans && !mut_ans->cancelled && mut_ans->selected_index )
                                ? *mut_ans->selected_index : -1;
     // Because valid_names doesn't start with a space,
@@ -608,7 +613,7 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
     p->add_msg_if_player(
         _( "You inject the purifier.  The liquid thrashes inside the tube and goes down reluctantly." ) );
 
-    ccb::domains::character::remove_mutation( *(p),  valid[mutation_index] );
+    ccb::domains::character::remove_mutation( *( p ),  valid[mutation_index] );
     valid.erase( valid.begin() + mutation_index );
 
     // and one or two more untargeted purifications.
@@ -623,7 +628,7 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
 
     p->mod_pain( 3 );
 
-    item syringe( itype_syringe, ccb::domains::items::birthday( *(it) ) );
+    item syringe( itype_syringe, ccb::domains::items::birthday( *( it ) ) );
     p->i_add( syringe );
     ccb::domains::character::vitamins_mod( *( p ),
                                            default_character_compute_effective_nutrients( *it ).vitamins() );

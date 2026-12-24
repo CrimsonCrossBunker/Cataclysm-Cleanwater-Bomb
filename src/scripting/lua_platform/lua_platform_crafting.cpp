@@ -425,7 +425,7 @@ sol::table start_crafting_result(
 
     if( continue_while_possible.value_or( false ) ) {
         ccb::domains::character::make_all_craft( *character,  native_id, static_cast<int>( batch ),
-                                   std::nullopt );
+                std::nullopt );
     } else {
         ccb::domains::character::make_craft( *character,  native_id, static_cast<int>( batch ) );
     }
@@ -442,8 +442,8 @@ sol::table start_crafting_result(
                                          character->mind().activity.id() ==
                                          ACT_CRAFT_WAIT );
     const std::optional<script_game_id> activity = character->mind().activity ?
-        std::make_optional( script_game_id(
-                                "activity", character->mind().activity.id().str() ) ) : std::nullopt;
+            std::make_optional( script_game_id(
+                                    "activity", character->mind().activity.id().str() ) ) : std::nullopt;
     sol::table value = lua_state.create_table();
     value["recipe"] = id;
     value["batch"] = batch;

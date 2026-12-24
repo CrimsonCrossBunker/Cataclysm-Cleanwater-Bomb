@@ -97,7 +97,7 @@ void world_content_transaction::impl::apply_faction()
                                                 !rule.group.empty() ? rule.group : rule.category;
                 const std::string handler = rule.condition_handler;
                 base.platform_condition = [mod, owner_id, selector_kind, selector_id,
-                                           handler]( const item * candidate,
+                                                handler]( const item * candidate,
                 const npc & shopkeeper, const Character & customer ) {
                     return invoke_shop_condition_handler(
                                mod, owner_id, "faction_price_rule", selector_kind,
@@ -232,7 +232,7 @@ void world_content_transaction::impl::apply_npc_class()
                                                 !rule.group.empty() ? rule.group : rule.category;
                 const std::string handler = rule.condition_handler;
                 base.platform_condition = [mod, owner_id, selector_kind, selector_id,
-                                           handler]( const item * candidate,
+                                                handler]( const item * candidate,
                 const npc & shopkeeper, const Character & customer ) {
                     return invoke_shop_condition_handler(
                                mod, owner_id, "npc_class_price_rule", selector_kind,

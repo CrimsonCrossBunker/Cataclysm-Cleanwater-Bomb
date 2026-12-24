@@ -555,7 +555,9 @@ void cata_tiles::prewarm_smooth_lighting()
         return;
     }
     const SDL_FRect dst{ 0.0f, 0.0f, 1.0f, 1.0f };
-    for( const bool nv : { false, true } ) {
+    for( const bool nv : {
+             false, true
+         } ) {
         const cata_shader::lit_frame frame = make_lit_frame_state(
                 *vp, *lightmap, mode, is_isometric(), nv );
         const cata_shader::lit_begin_result begun = vp->begin_lit( frame );

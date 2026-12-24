@@ -28,7 +28,7 @@ sol::table damage_character(
             "services.characters.damage amount must be finite and within -1000000..1000000" );
     }
     const character_damage_options options = read_character_damage_options(
-            requested_options );
+                requested_options );
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *character = resolve_exact_character(
@@ -110,7 +110,7 @@ sol::table damage_creature(
             "-1000000..1000000" );
     }
     const character_damage_options options = read_character_damage_options(
-            requested_options, std::string( api_name ), true );
+                requested_options, std::string( api_name ), true );
     sol::state_view state( lua );
     const native_handle_result<Creature> resolved_target =
         target_handle.resolve_creature( runtime_generation, world_generation );

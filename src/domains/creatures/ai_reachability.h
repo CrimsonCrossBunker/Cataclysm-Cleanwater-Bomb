@@ -30,13 +30,15 @@ struct cell {
 struct block {
     std::pair<std::uint64_t, std::uint64_t> version{};
     bool uniform = true;
-    std::array<cell, SEEX * SEEY> cells{};
+    std::array<cell, SEEX *SEEY> cells{};
     const cell &at( int x, int y ) const;
 };
 // Owner-captured IDs and descriptor values only. No world, registry, creature,
 // Lua, SDL, borrowed submap pointers or gameplay RNG are accessible to kernels.
 struct snapshot {
-    std::array<block, OVERMAP_LAYERS * MAPSIZE * MAPSIZE> blocks;
+    // Array layers are relative to the captured resident altitude window.
+    int z_origin = 0;
+    std::array<block, OVERMAP_LAYERS *MAPSIZE *MAPSIZE> blocks;
     grid transparent;
     // Owner-resolved complete map::passable for opaque, potentially movable cells.
     grid opaque_passable;

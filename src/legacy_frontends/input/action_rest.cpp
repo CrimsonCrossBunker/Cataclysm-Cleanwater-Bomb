@@ -203,7 +203,7 @@ void action_wait()
                                    : target;
         menu_entries.push_back( { retval, hotkey, opt_id, text } );
         choices.emplace( retval, wait_selection{ origin, target,
-                target == "duration" ? duration : 0_turns, setting_alarm } );
+                         target == "duration" ? duration : 0_turns, setting_alarm } );
     };
 
     if( setting_alarm ) {
@@ -258,7 +258,7 @@ void action_wait()
 
     // NOLINTNEXTLINE(cata-text-style): spaces required for concatenation
     std::string prompt_text = has_watch ? string_format( _( "It's %s now.  " ),
-        to_string_time_of_day( calendar::turn ) ) : "";
+                              to_string_time_of_day( calendar::turn ) ) : "";
     prompt_text += setting_alarm ? _( "Set alarm for when?" ) : _( "Wait for how long?" );
 
     std::vector<ccb::sim::prompts::PromptMenuOption> options;
@@ -305,7 +305,8 @@ void action_sleep()
     // List all active items, bionics or mutations so player can deactivate them
     std::vector<std::string> active;
     for( item_location &it : player_character.all_items_loc() ) {
-        if( it->has_flag( flag_LITCIG ) || ( it->active && ccb::domains::items::ammo_sufficient( *(it),  &player_character ) &&
+        if( it->has_flag( flag_LITCIG ) || ( it->active &&
+                                             ccb::domains::items::ammo_sufficient( *( it ),  &player_character ) &&
                                              it->is_tool() && !it->has_flag( flag_SLEEP_IGNORE ) ) ) {
             active.push_back( it->tname() );
         }
@@ -385,7 +386,7 @@ void action_sleep()
 
         std::string alarm_text = can_hibernate ?
                                  _( "You're engorged to hibernate.  The alarm would only attract attention.  "
-           "Set an alarm anyway?" ) :
+                                    "Set an alarm anyway?" ) :
                                  _( "You have an alarm clock.  Set an alarm?" );
         alarm_text += deaf_text;
 

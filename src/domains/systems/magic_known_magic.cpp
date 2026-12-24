@@ -399,13 +399,13 @@ int known_magic::max_mana( const Character &guy ) const
 {
     const float int_bonus = ( ( 0.2f + guy.get_int() * 0.1f ) - 1.0f ) * mana_base;
     int penalty_calc = std::round( std::max<int64_t>( 0,
-        units::to_kilojoule( guy.get_power_level() ) ) );
+                                   units::to_kilojoule( guy.get_power_level() ) ) );
 
     const int bionic_penalty = guy.enchantment_cache->modify_value(
                                    enchant_vals::mod::BIONIC_MANA_PENALTY, penalty_calc );
 
     const float unaugmented_mana = std::max( 0.0f,
-        ( mana_base + int_bonus ) - bionic_penalty );
+                                   ( mana_base + int_bonus ) - bionic_penalty );
     return guy.calculate_by_enchantment( unaugmented_mana, enchant_vals::mod::MAX_MANA, true );
 }
 
@@ -415,8 +415,8 @@ void known_magic::update_mana( const Character &guy, float turns )
     const double full_replenish = to_turns<double>( 8_hours );
     const double ratio = turns / full_replenish;
     mod_mana( guy, std::floor( ratio * std::max( 0.0,
-            guy.calculate_by_enchantment( static_cast<double>( max_mana(
-                        guy ) ), enchant_vals::mod::REGEN_MANA ) ) ) );
+                               guy.calculate_by_enchantment( static_cast<double>( max_mana(
+                                           guy ) ), enchant_vals::mod::REGEN_MANA ) ) ) );
 }
 
 std::vector<spell_id> known_magic::spells() const
@@ -454,7 +454,8 @@ void known_magic::channel_magic( Character &guy )
         return;
     }
     const map &here = guy.world()->current_map();
-    tripoint_bub_ms target = ccb::domains::maps::get_bub( here, guy.mind().last_magic_target_pos.value() );
+    tripoint_bub_ms target = ccb::domains::maps::get_bub( here,
+                             guy.mind().last_magic_target_pos.value() );
     // choose the spell to channel, use channel_end_spell if the effect intensity is equal to max channelling_turns
     spell_id channel_spell_id = guy.get_effect_int( effect_magic_channeling ) < sp_id->channelling_turns
                                 ? spell_id( sp_id->channel_spell ) : spell_id( sp_id ->channel_end_spell );
@@ -503,7 +504,8 @@ void known_magic::break_channeling( Character &guy )
                 return;
             }
             const map &here = guy.world()->current_map();
-            tripoint_bub_ms target = ccb::domains::maps::get_bub( here, guy.mind().last_magic_target_pos.value() );
+            tripoint_bub_ms target = ccb::domains::maps::get_bub( here,
+                                     guy.mind().last_magic_target_pos.value() );
             interrupt_spell.cast_all_effects( guy, target );
         }
     }
@@ -594,7 +596,8 @@ int known_magic::get_spellname_max_width()
     return width;
 }
 
-std::vector<spell> ccb::domains::character::spells_known_of_class( const Character &char_self,  const trait_id &spell_class )
+std::vector<spell> ccb::domains::character::spells_known_of_class( const Character &char_self,
+        const trait_id &spell_class )
 {
     std::vector<spell> ret;
 

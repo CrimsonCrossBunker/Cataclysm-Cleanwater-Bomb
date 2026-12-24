@@ -149,7 +149,8 @@ player_activity ccb::domains::character::get_stashed_activity( const Character &
     return char_self.mind().stashed_outbounds_activity;
 }
 
-void ccb::domains::character::set_stashed_activity( Character &char_self,  const player_activity &act, const player_activity &act_back )
+void ccb::domains::character::set_stashed_activity( Character &char_self,
+        const player_activity &act, const player_activity &act_back )
 {
     char_self.mind().stashed_outbounds_activity = act;
     char_self.mind().stashed_outbounds_backlog = act_back;
@@ -167,7 +168,8 @@ void ccb::domains::character::assign_stashed_activity( Character &char_self )
     ccb::domains::character::cancel_stashed_activity( char_self );
 }
 
-bool ccb::domains::character::check_outbounds_activity( Character &char_self,  const player_activity &act, bool check_only )
+bool ccb::domains::character::check_outbounds_activity( Character &char_self,
+        const player_activity &act, bool check_only )
 {
     map &here = char_self.active_map();
     if( ( act.placement != tripoint_abs_ms() && act.placement != player_activity::invalid_place &&
@@ -192,7 +194,8 @@ bool ccb::domains::character::check_outbounds_activity( Character &char_self,  c
     return false;
 }
 
-void ccb::domains::character::set_destination_activity( Character &char_self,  const player_activity &new_destination_activity )
+void ccb::domains::character::set_destination_activity( Character &char_self,
+        const player_activity &new_destination_activity )
 {
     char_self.mind().destination_activity = new_destination_activity;
 }
@@ -207,19 +210,22 @@ player_activity ccb::domains::character::get_destination_activity( const Charact
     return char_self.mind().destination_activity;
 }
 
-const player_activity &ccb::domains::character::peek_destination_activity( const Character &char_self )
+const player_activity &ccb::domains::character::peek_destination_activity(
+    const Character &char_self )
 {
     return char_self.mind().destination_activity;
 }
 
-void ccb::domains::character::temp_equalizer( Character &char_self,  const bodypart_id &bp1, const bodypart_id &bp2 )
+void ccb::domains::character::temp_equalizer( Character &char_self,  const bodypart_id &bp1,
+        const bodypart_id &bp2 )
 {
     if( char_self.has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
         return;
     }
     // Body heat is moved around.
     // Shift in one direction only, will be shifted in the other direction separately.
-    const units::temperature_delta diff = ( char_self.get_part_temp_cur( bp2 ) - char_self.get_part_temp_cur( bp1 ) ) *
+    const units::temperature_delta diff = ( char_self.get_part_temp_cur( bp2 ) -
+                                            char_self.get_part_temp_cur( bp1 ) ) *
                                           0.0001; // If bp1 is warmer, it will lose heat
     char_self.mod_part_temp_cur( bp1, diff );
 }
@@ -417,8 +423,8 @@ void Character::fall_asleep()
         get_kcal_percent() > 0.8f ) {
         if( world() != nullptr && world()->primary_character() == this && world()->memorial() != nullptr ) {
             world()->memorial()->add( pgettext( "memorial_male",
-                    "Entered hibernation." ),
-                    pgettext( "memorial_female", "Entered hibernation." ) );
+                                                "Entered hibernation." ),
+                                      pgettext( "memorial_female", "Entered hibernation." ) );
         }
         // some days worth of round-the-clock Snooze.  Cata seasons default to 91 days.
         fall_asleep( 10_days );
@@ -489,7 +495,8 @@ std::map < bodypart_id, int > ccb::domains::character::bonus_item_warmth(
     for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
         ret.emplace( bp, 0 );
 
-        if( ( bp == body_part_hand_l || bp == body_part_hand_r ) && ccb::domains::character::can_use_pockets( char_self ) ) {
+        if( ( bp == body_part_hand_l || bp == body_part_hand_r ) &&
+            ccb::domains::character::can_use_pockets( char_self ) ) {
             ret[bp] += pocket_warmth;
         }
 
@@ -561,7 +568,8 @@ units::temperature_delta ccb::domains::character::floor_item_warmth( map &here,
             // Items that are big enough and covers the torso are used to keep warm.
             // Smaller items don't do as good a job
             if( elem.volume() > 250_ml &&
-                ( ccb::domains::items::covers( elem,  body_part_torso ) || ccb::domains::items::covers( elem,  body_part_leg_l ) ||
+                ( ccb::domains::items::covers( elem,  body_part_torso ) ||
+                  ccb::domains::items::covers( elem,  body_part_leg_l ) ||
                   ccb::domains::items::covers( elem,  body_part_leg_r ) ) ) {
                 item_warmth += 0.12_C_delta * ccb::domains::items::get_warmth( elem ) * ( elem.volume() / 2500_ml );
             }
@@ -578,15 +586,18 @@ units::temperature_delta ccb::domains::character::floor_item_warmth( map &here,
     return item_warmth;
 }
 
-units::temperature_delta ccb::domains::character::floor_warmth( const Character &char_self,  const tripoint_bub_ms &pos )
+units::temperature_delta ccb::domains::character::floor_warmth( const Character &char_self,
+        const tripoint_bub_ms &pos )
 {
     map &here = char_self.active_map();
-    const units::temperature_delta item_warmth = ccb::domains::character::floor_item_warmth( here, pos );
-    units::temperature_delta bedding_warmth = ccb::domains::character::floor_bedding_warmth( here, pos );
+    const units::temperature_delta item_warmth = ccb::domains::character::floor_item_warmth( here,
+            pos );
+    units::temperature_delta bedding_warmth = ccb::domains::character::floor_bedding_warmth( here,
+            pos );
 
     // If the PC has fur, etc, that will apply too
     const units::temperature_delta floor_mut_warmth = char_self.enchantment_cache->modify_value(
-            enchant_vals::mod::BODYTEMP_SLEEP, units::from_kelvin_delta( 0.0f ) );
+                enchant_vals::mod::BODYTEMP_SLEEP, units::from_kelvin_delta( 0.0f ) );
     // DOWN does not provide floor insulation, though.
     // Better-than-light fur or being in one's shell does.
     if( ( !char_self.has_trait( trait_DOWN ) ) && ( floor_mut_warmth >= 2_C_delta ) ) {
@@ -595,7 +606,8 @@ units::temperature_delta ccb::domains::character::floor_warmth( const Character 
     return item_warmth + bedding_warmth + floor_mut_warmth;
 }
 
-units::temperature_delta ccb::domains::character::bodytemp_modifier_traits( const Character &char_self,  bool overheated )
+units::temperature_delta ccb::domains::character::bodytemp_modifier_traits(
+    const Character &char_self,  bool overheated )
 {
     units::temperature_delta mod = 0_C_delta;
     for( const trait_id &iter : ccb::domains::character::get_functioning_mutations( char_self ) ) {
@@ -636,7 +648,8 @@ bool ccb::domains::character::can_sleep( Character &char_self )
     if( ccb::domains::character::has_addiction( char_self,  addiction_sleeping_pill ) ) {
         sleepy -= 4;
     }
-    if( ccb::domains::character::addiction_level( char_self,  addiction_cannabis ) > 5 && !char_self.has_effect( effect_weed_high ) ) {
+    if( ccb::domains::character::addiction_level( char_self,  addiction_cannabis ) > 5 &&
+        !char_self.has_effect( effect_weed_high ) ) {
         sleepy -= 1;
     }
     sleepy = char_self.enchantment_cache->modify_value( enchant_vals::mod::SLEEPY, sleepy );
@@ -663,18 +676,22 @@ bool ccb::domains::character::can_sleep( Character &char_self )
     bool result = sleepy > 0;
 
     if( ccb::domains::character::has_active_bionic( char_self,  bio_soporific ) ) {
-        if( char_self.metabolism().bio_soporific_powered_at_last_sleep_check && !ccb::domains::character::has_power( char_self ) ) {
+        if( char_self.metabolism().bio_soporific_powered_at_last_sleep_check &&
+            !ccb::domains::character::has_power( char_self ) ) {
             char_self.add_msg_if_player( m_bad, _( "Your soporific inducer runs out of power!" ) );
-        } else if( !char_self.metabolism().bio_soporific_powered_at_last_sleep_check && ccb::domains::character::has_power( char_self ) ) {
+        } else if( !char_self.metabolism().bio_soporific_powered_at_last_sleep_check &&
+                   ccb::domains::character::has_power( char_self ) ) {
             char_self.add_msg_if_player( m_good, _( "Your soporific inducer starts back up." ) );
         }
-        char_self.metabolism().bio_soporific_powered_at_last_sleep_check = ccb::domains::character::has_power( char_self );
+        char_self.metabolism().bio_soporific_powered_at_last_sleep_check =
+            ccb::domains::character::has_power( char_self );
     }
 
     return result;
 }
 
-const comfort_data &ccb::domains::character::get_comfort_data_for( const Character &char_self,  const tripoint_bub_ms &p )
+const comfort_data &ccb::domains::character::get_comfort_data_for( const Character &char_self,
+        const tripoint_bub_ms &p )
 {
     const comfort_data *worst = nullptr;
     for( const trait_id trait : ccb::domains::character::get_functioning_mutations( char_self ) ) {

@@ -98,7 +98,8 @@ std::vector<item_location> unload_targets( const item_location &root )
 std::vector<unload_source_option> unload_sources( item &target )
 {
     std::vector<unload_source_option> result;
-    if( !target.is_container() && ( !target.is_magazine() || ccb::domains::items::uses_firing_requirements( target ) ) ) {
+    if( !target.is_container() && ( !target.is_magazine() ||
+                                    ccb::domains::items::uses_firing_requirements( target ) ) ) {
         for( const pocket_source &source : pocket_sources( target ) ) {
             result.push_back( source.option );
         }
@@ -198,7 +199,8 @@ void visit_unload_liquids( const unload_selection &selection, const time_point &
             visit( ammo->uid().get_value(), *ammo );
         }
     };
-    if( target.is_container() || ( target.is_magazine() && !ccb::domains::items::uses_firing_requirements( target ) ) ||
+    if( target.is_container() || ( target.is_magazine() &&
+                                   !ccb::domains::items::uses_firing_requirements( target ) ) ||
         target.has_flag( flag_BRASS_CATCHER ) ) {
         for( pocket_type type : {
                  pocket_type::CONTAINER, pocket_type::MAGAZINE_WELL, pocket_type::MAGAZINE
@@ -357,8 +359,9 @@ bool receive_unloaded_item( Character &who, item &output, const item &target,
                             const item *original, const unload_liquid_choices &choices )
 {
     if( !choices || !output.made_of( phase_id::LIQUID ) ) {
-        return ccb::domains::character::add_or_drop_with_msg( who,  output, output.count_by_charges() && output.charges > 1,
-                                         &target, original );
+        return ccb::domains::character::add_or_drop_with_msg( who,  output, output.count_by_charges() &&
+                output.charges > 1,
+                &target, original );
     }
     const int64_t identity = ( original ? original : &target )->uid().get_value();
     const auto selected = std::find_if( choices->begin(), choices->end(),
@@ -433,7 +436,8 @@ bool unload_ammo_pocket( Character &who, item &target, item_pocket &pocket,
         // item_reload_cost clamps to the supplied stack's charges. The stack
         // passed to the receiver may now be empty or only a partial remainder.
         representative->charges = moved;
-        who.mod_moves( -ccb::domains::character::item_reload_cost( who,  target, *representative, moved ) / 2 );
+        who.mod_moves( -ccb::domains::character::item_reload_cost( who,  target, *representative,
+                       moved ) / 2 );
         pocket.on_contents_changed();
         target.on_contents_changed();
         who.invalidate_weight_carried_cache();

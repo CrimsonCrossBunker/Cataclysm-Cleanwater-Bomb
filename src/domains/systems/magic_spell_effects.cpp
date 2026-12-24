@@ -138,8 +138,8 @@ float spell::spell_fail( const Character &guy ) const
     float psi_effective_skill = 0;
     if( is_psi ) {
         const float psi_effective_skill_initial = 2 * ( ( guy.get_skill_level(
-                skill() ) * 2 ) - get_difficulty(
-                guy ) ) + ( guy.get_int() * 1.5 ) + two_thirds_power_level;
+                    skill() ) * 2 ) - get_difficulty(
+                    guy ) ) + ( guy.get_int() * 1.5 ) + two_thirds_power_level;
 
         if( !guy.has_proficiency( proficiency_prof_concentration_basic ) ) {
             psi_effective_skill = clamp( psi_effective_skill_initial, static_cast<float>( 0 ),
@@ -229,7 +229,7 @@ std::string spell::colorized_fail_percent( const Character &guy ) const
     const float fail_fl = spell_fail( guy ) * 100.0f;
     std::string fail_str;
     fail_fl == 100.0f ? fail_str = _( "Too Difficult!" ) : fail_str = string_format( "%.1f %% %s",
-        fail_fl, _( "Failure Chance" ) );
+                                   fail_fl, _( "Failure Chance" ) );
     nc_color color;
     if( fail_fl > 90.0f ) {
         color = c_magenta;

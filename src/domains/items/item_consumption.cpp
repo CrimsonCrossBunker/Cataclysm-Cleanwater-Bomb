@@ -180,7 +180,8 @@ bool start_ground_food( Character &who, map &here, const ground_food_target *sel
 
     const item food( food_type, calendar::now( who.world() ), 1 );
     if( selection ) {
-        const auto edibility = allow_consequences ? ccb::domains::character::can_eat( who,  food ) : ccb::domains::character::will_eat( who,  food, false );
+        const auto edibility = allow_consequences ? ccb::domains::character::can_eat( who,
+                               food ) : ccb::domains::character::will_eat( who,  food, false );
         if( !edibility.success() ) {
             who.add_msg_if_player( m_info, "%s", edibility.c_str() );
             return true;
@@ -247,7 +248,7 @@ bool owned_consumption_allowed( Character &who, item_location source,
         !ccb::domains::character::can_eat( who,  *source ).success() ||
         ( !allow_consequences && !ccb::domains::character::will_eat( who,  *source, false ).success() ) ||
         ( !source->is_owned_by( who, true ) && !allow_theft ) ||
-        ( source->is_container() && !ccb::domains::items::is_container_empty( *(source) ) ) ) {
+        ( source->is_container() && !ccb::domains::items::is_container_empty( *( source ) ) ) ) {
         return false;
     }
     // Unsealing must not silently spill as a proxy NPC. Explicit extra spill
@@ -280,7 +281,7 @@ void start_item_consumption( Character &who, const item_location &source, bool r
         const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         if( !supports_owned_consumption( *source ) ) {
             ccb::sim::messages::push( who.world(),  m_info,
-                     _( "This item requires a targeted or scripted use action that is not yet available in multiplayer." ) );
+                                      _( "This item requires a targeted or scripted use action that is not yet available in multiplayer." ) );
             return;
         }
         if( ccb::domains::character::will_eat( who,  *source, true ).success() &&

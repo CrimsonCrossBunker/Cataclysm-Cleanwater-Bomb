@@ -246,7 +246,8 @@ bool talker_character_const::can_stash_weapon() const
 {
     std::optional<bionic *> bionic_weapon = me_chr_const->find_bionic_by_uid(
             ccb::domains::character::get_weapon_bionic_uid( *me_chr_const ) );
-    if( bionic_weapon && ccb::domains::character::can_deactivate_bionic( *me_chr_const,  **bionic_weapon ).success() ) {
+    if( bionic_weapon &&
+        ccb::domains::character::can_deactivate_bionic( *me_chr_const,  **bionic_weapon ).success() ) {
         return true;
     }
 
@@ -257,8 +258,8 @@ bool talker_character_const::has_stolen_item( const_talker const &guy ) const
 {
     const Character *owner = guy.get_const_character();
     if( owner ) {
-        for( const item*&elem : me_chr_const->inv_dump() ) {
-            if( ccb::domains::items::is_old_owner( *(elem),  *owner, true ) ) {
+        for( const item *&elem : me_chr_const->inv_dump() ) {
+            if( ccb::domains::items::is_old_owner( *( elem ),  *owner, true ) ) {
                 return true;
             }
         }
@@ -279,7 +280,7 @@ faction *talker_character_const::get_faction() const
 
 std::string talker_character_const::short_description() const
 {
-    return ccb::domains::character::short_description( *(me_chr_const) );
+    return ccb::domains::character::short_description( *( me_chr_const ) );
 }
 
 bool talker_character_const::has_activity() const
@@ -339,7 +340,8 @@ int talker_character_const::get_healthy_kcal() const
 
 int talker_character_const::get_size() const
 {
-    add_msg_debug( debugmode::DF_TALKER, "Size category of character %s = %d", me_chr_const->identity().name,
+    add_msg_debug( debugmode::DF_TALKER, "Size category of character %s = %d",
+                   me_chr_const->identity().name,
                    me_chr_const->get_size() - 0 );
     return me_chr_const->get_size() - 0;
 }
@@ -366,7 +368,7 @@ bool talker_character_const::is_in_control_of( const vehicle &veh ) const
 
 void talker_character::shout( const std::string &speech, bool order )
 {
-    ccb::domains::character::shout( *(me_chr),  speech, order );
+    ccb::domains::character::shout( *( me_chr ),  speech, order );
 }
 
 int talker_character_const::pain_cur() const
@@ -391,7 +393,7 @@ int talker_character_const::coverage_at( bodypart_id &id ) const
 
 int talker_character_const::encumbrance_at( bodypart_id &id ) const
 {
-    return ccb::domains::character::encumb( *(me_chr_const),  id );
+    return ccb::domains::character::encumb( *( me_chr_const ),  id );
 }
 
 void talker_character::mod_pain( int amount )
@@ -424,7 +426,8 @@ bool talker_character_const::wielded_with_weapon_skill( const skill_id &w_skill 
 {
     if( me_chr_const->get_wielded_item() ) {
         item *it = me_chr_const->get_wielded_item().get_item();
-        skill_id it_skill = it->is_gun() ? ccb::domains::items::gun_skill( *(it) ) : ccb::domains::items::melee_skill( *(it) );
+        skill_id it_skill = it->is_gun() ? ccb::domains::items::gun_skill( *( it ) ) :
+                            ccb::domains::items::melee_skill( *( it ) );
         return it_skill == w_skill;
     } else {
         return false;
@@ -459,7 +462,8 @@ bool talker_character_const::has_item_with_flag( const flag_id &flag ) const
 int talker_character_const::item_rads( const flag_id &flag, aggregate_type agg_func ) const
 {
     std::vector<int> rad_vals;
-    ccb::domains::character::cache_visit_items_with( *(me_chr_const),  flag, [&]( const item_location & it ) {
+    ccb::domains::character::cache_visit_items_with( *( me_chr_const ),
+    flag, [&]( const item_location & it ) {
         if( me_chr_const->is_worn( *it ) || me_chr_const->is_wielding( *it ) ) {
             rad_vals.emplace_back( it->irradiation );
         }
@@ -593,7 +597,7 @@ int talker_character_const::get_stim() const
 
 int talker_character_const::get_addiction_intensity( const addiction_id &add_id ) const
 {
-    return ccb::domains::character::addiction_level( *(me_chr_const),  add_id );
+    return ccb::domains::character::addiction_level( *( me_chr_const ),  add_id );
 }
 
 int talker_character_const::get_addiction_turns( const addiction_id &add_id ) const
@@ -622,21 +626,21 @@ void talker_character::set_stim( int amount )
 
 int talker_character_const::get_sensitive() const
 {
-    return ccb::domains::character::get_sensitive( *(me_chr_const) );
+    return ccb::domains::character::get_sensitive( *( me_chr_const ) );
 }
 
 int talker_character_const::get_sensitive_mod() const
 {
-    return ccb::domains::character::get_sensitive_mod( *(me_chr_const) );
+    return ccb::domains::character::get_sensitive_mod( *( me_chr_const ) );
 }
 
 void talker_character::set_sensitive( int amount )
 {
-    ccb::domains::character::set_sensitive( *(me_chr),  amount );
+    ccb::domains::character::set_sensitive( *( me_chr ),  amount );
 }
 
 void talker_character::set_sensitive_mod( int amount )
 {
-    ccb::domains::character::set_sensitive_mod( *(me_chr),  amount );
+    ccb::domains::character::set_sensitive_mod( *( me_chr ),  amount );
 }
 

@@ -717,7 +717,7 @@ bool game::handle_action()
     // actions allowed only while alive
     if( !player_character.is_dead_state() ) {
         if( !execute_regular_player_action( *this, act, player_character, [&]() {
-            return do_regular_action( act, player_character, mouse_target );
+        return do_regular_action( act, player_character, mouse_target );
         } ) ) {
             return false;
         }

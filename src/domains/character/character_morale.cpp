@@ -55,7 +55,8 @@ void ccb::domains::character::hoarder_morale_penalty( Character &char_self )
     units::volume no_penalty_volume = 8000_ml;
     units::volume total_volume = 0_ml;
 
-    std::vector<item_pocket *> top_pockets = ccb::domains::items::get_container_pockets( char_self.inventory_state().weapon );
+    std::vector<item_pocket *> top_pockets = ccb::domains::items::get_container_pockets(
+                char_self.inventory_state().weapon );
     for( item &it : char_self.inventory_state().worn.worn_items() ) {
         std::vector<item_pocket *> worn_pockets = ccb::domains::items::get_container_pockets( it );
         top_pockets.insert( top_pockets.end(), worn_pockets.begin(), worn_pockets.end() );
@@ -98,7 +99,8 @@ void ccb::domains::character::apply_persistent_morale( Character &char_self )
         ccb::domains::character::hoarder_morale_penalty( char_self );
     }
     // Nomads get a morale penalty if they stay near the same overmap tiles too long.
-    if( char_self.has_trait( trait_NOMAD ) || char_self.has_trait( trait_NOMAD2 ) || char_self.has_trait( trait_NOMAD3 ) ) {
+    if( char_self.has_trait( trait_NOMAD ) || char_self.has_trait( trait_NOMAD2 ) ||
+        char_self.has_trait( trait_NOMAD3 ) ) {
         const tripoint_abs_omt ompos = char_self.pos_abs_omt();
         float total_time = 0.0f;
         // Check how long we've stayed in any overmap tile within 5 of us.
@@ -175,7 +177,8 @@ int Character::has_morale( const morale_type &type ) const
     return mind_.morale->has( type );
 }
 
-void ccb::domains::character::rem_morale( Character &char_self,  const morale_type &type, const itype *item_type )
+void ccb::domains::character::rem_morale( Character &char_self,  const morale_type &type,
+        const itype *item_type )
 {
     char_self.mind().morale->remove( type, item_type );
 }
@@ -241,7 +244,8 @@ void ccb::domains::character::calc_morale_focus_breakdown(
     int equilibrium = ccb::domains::character::calc_focus_equilibrium( char_self );
 
     int sleepiness_penalty = 0;
-    const int sleepiness_cap = ccb::domains::character::focus_equilibrium_sleepiness_cap( char_self,  equilibrium );
+    const int sleepiness_cap = ccb::domains::character::focus_equilibrium_sleepiness_cap( char_self,
+                               equilibrium );
 
     if( sleepiness_cap < equilibrium ) {
         sleepiness_penalty = equilibrium - sleepiness_cap;
@@ -250,7 +254,8 @@ void ccb::domains::character::calc_morale_focus_breakdown(
 
     int pain_penalty = 0;
     if( char_self.get_perceived_pain() && !char_self.has_trait( trait_CENOBITE ) ) {
-        pain_penalty = ccb::domains::character::calc_focus_equilibrium( char_self,  true ) - equilibrium - sleepiness_penalty;
+        pain_penalty = ccb::domains::character::calc_focus_equilibrium( char_self,
+                       true ) - equilibrium - sleepiness_penalty;
     }
 
     out_equilibrium = equilibrium;

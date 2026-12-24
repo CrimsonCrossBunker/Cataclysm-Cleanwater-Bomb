@@ -104,7 +104,8 @@ void process_single_npc_turn( ccb::sim::WorldRuntime &wr, map &m, npc &guy, bool
         if( moves == guy.get_moves() ) {
             // Count every time we exit npc::move() without spending any moves.
             real_count++;
-            if( has_destination == ccb::domains::character::has_destination_activity( guy ) || real_count > count_limit ) {
+            if( has_destination == ccb::domains::character::has_destination_activity( guy ) ||
+                real_count > count_limit ) {
                 turns++;
             }
         }
@@ -190,7 +191,7 @@ void overmap_npc_move( ccb::sim::WorldRuntime &wr, const Character &u )
             }
             if( elem->mind().omt_path.empty() ) {
                 elem->mind().omt_path = omb.get_travel_path( elem->pos_abs_omt(), elem->goal,
-                    overmap_path_params::for_npc() ).points;
+                                        overmap_path_params::for_npc() ).points;
                 if( elem->mind().omt_path.empty() ) { // goal is unreachable, or already reached goal, reset it
                     elem->goal = npc::no_goal_point;
                 }

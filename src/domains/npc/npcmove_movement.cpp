@@ -151,7 +151,7 @@ static bool handle_npc_move_collision( npc &who, const map &here, const tripoint
         return true;
     }
     const ccb::sim::WorldRuntime *const rt = critter.world() != nullptr ? critter.world() :
-        ( who.world() != nullptr ? who.world() : here.world() );
+            ( who.world() != nullptr ? who.world() : here.world() );
     if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( critter ) ) {
         if( who.sees( here, critter ) ) {
             who.say( who.chat_snippets().snip_let_me_pass.translated() );
@@ -262,7 +262,7 @@ void npc::move_to_next()
 
     if( path.empty() ) {
         add_msg_debug( debugmode::DF_NPC, "npc::move_to_next() called with an empty path or path "
-                                          "containing only current position" );
+                       "containing only current position" );
         move_pause();
         return;
     }

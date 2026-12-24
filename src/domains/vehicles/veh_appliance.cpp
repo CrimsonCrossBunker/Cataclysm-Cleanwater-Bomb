@@ -68,9 +68,11 @@ bool place_appliance( map &here, const tripoint_bub_ms &p, const vpart_id &vpart
             // transform the deploying item into what it *should* be before storing it
             copied.convert( vpinfo.base_item );
         }
-        partnum = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart, std::move( copied ) );
+        partnum = ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+                  vpart, std::move( copied ) );
     } else {
-        partnum = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart );
+        partnum = ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+                  vpart );
     }
     if( partnum == -1 ) {
         // unrecoverable, failed to be installed somehow
@@ -99,17 +101,17 @@ bool place_appliance( map &here, const tripoint_bub_ms &p, const vpart_id &vpart
         vehicle &veh_target = vp->vehicle();
         if( veh_target.has_tag( flag_APPLIANCE ) ) {
             if( veh->is_powergrid() && veh_target.is_powergrid() &&
-                ccb::domains::vehicles::topology::merge_appliance_into_grid( *(veh),  &here, veh_target ) ) {
+                ccb::domains::vehicles::topology::merge_appliance_into_grid( *( veh ),  &here, veh_target ) ) {
                 ccb::sim::messages::push( here.world(),  _( "You merge it into the adjacent power grid." ) );
                 continue;
             }
             if( connected_vehicles.find( &veh_target ) == connected_vehicles.end() ) {
-                ccb::domains::vehicles::topology::connect( *(veh),  &here, p, trip );
+                ccb::domains::vehicles::topology::connect( *( veh ),  &here, p, trip );
                 connected_vehicles.insert( &veh_target );
             }
         }
     }
-    ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  here );
+    ccb::domains::vehicles::topology::part_removal_cleanup( *( veh ),  here );
 
     // Make some lighting appliances directed
     if( vpinfo.has_flag( flag_HALF_CIRCLE_LIGHT ) && partnum != -1 ) {

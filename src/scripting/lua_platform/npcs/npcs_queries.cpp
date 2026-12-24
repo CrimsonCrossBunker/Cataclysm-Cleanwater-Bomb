@@ -631,7 +631,7 @@ void register_npc_query_services(
     } );
     npcs.set_function(
         "count_allies",
-        [current_runtime_generation, require_read]( const sol::optional<bool> &global ) {
+    [current_runtime_generation, require_read]( const sol::optional<bool> &global ) {
         require_read();
         return count_npc_allies(
                    current_runtime_generation().world_runtime(), global.value_or( false ) );

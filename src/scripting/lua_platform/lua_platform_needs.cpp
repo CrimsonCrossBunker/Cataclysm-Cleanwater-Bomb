@@ -267,8 +267,8 @@ sol::table modify_needs(
         character->mod_sleepiness( *deltas.sleepiness );
     }
     if( deltas.sleep_deprivation ) {
-        ccb::domains::character::mod_sleep_deprivation( *character, 
-            *deltas.sleep_deprivation );
+        ccb::domains::character::mod_sleep_deprivation( *character,
+                *deltas.sleep_deprivation );
     }
     if( deltas.stamina ) {
         character->mod_stamina( *deltas.stamina );

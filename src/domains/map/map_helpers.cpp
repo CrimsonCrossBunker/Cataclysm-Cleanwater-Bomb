@@ -178,8 +178,8 @@ void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
               && veh.get_points().count( ( you.pos_abs() + you.body_state().grab_point ) ) )
         && ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
         const std::vector<vehicle_part_sprite> parts = veh.is_subtile() ?
-            veh.get_subtile_sprites( veh.part( ovp->part_index() ).precalc[0], !veh.is_passenger( you ) ) :
-            std::vector<vehicle_part_sprite> {};
+                veh.get_subtile_sprites( veh.part( ovp->part_index() ).precalc[0], !veh.is_passenger( you ) ) :
+                std::vector<vehicle_part_sprite> {};
         ccb::domains::character::memorize_decoration(
             you, here.get_abs( p ), vd.get_tileset_id(), subtile, rotation, parts );
     }
@@ -291,7 +291,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = ( raw != nullptr && raw[0] != '\0' ) ? std::strtod( raw, &end ) : 0.0;
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -333,9 +334,9 @@ bool memorize_level_memory( map &here, Character &you, const visibility_variable
     };
     const auto neighbour_invisible = [&]( const tripoint_bub_ms & np ) -> bool {
         return np.y() < min_visible.y || np.y() > max_visible.y ||
-               np.x() < min_visible.x || np.x() > max_visible.x ||
-               ccb::domains::maps::get_visibility( here, lighting_at( np ), cache ) !=
-               visibility_type::CLEAR;
+        np.x() < min_visible.x || np.x() > max_visible.x ||
+        ccb::domains::maps::get_visibility( here, lighting_at( np ), cache ) !=
+        visibility_type::CLEAR;
     };
     const auto memorize_visible_tile = [&]( const tripoint_bub_ms & p ) {
         const lit_level lighting = lighting_at( p );
@@ -406,9 +407,9 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
                         : std::chrono::steady_clock::time_point{};
     auto elapsed_from = [slow_ms]( const std::chrono::steady_clock::time_point start ) -> double {
         return slow_ms > 0.0
-               ? std::chrono::duration<double, std::milli>(
-                   std::chrono::steady_clock::now() - start ).count()
-               : 0.0;
+        ? std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - start ).count()
+        : 0.0;
     };
     map &here = map_self;
     const int z = you.posz();
@@ -435,7 +436,7 @@ void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
                              ( you_pos.y() % SEEY ) + ( MAPSIZE - 1 ) * SEEY );
     const int lowest_vis_z = cross_level_memory ?
                              std::max( std::min( z, ccb::domains::maps::observer_position( here, you ).z() -
-                                 ccb::domains::maps::observer_z_range( here, you ) ), here.min_z() ) :
+                                       ccb::domains::maps::observer_z_range( here, you ) ), here.min_z() ) :
                              z;
     const int highest_mem_z = cross_level_memory ? here.max_z() : z;
     const int memory_region_z = cross_level_memory ? 0 : z;

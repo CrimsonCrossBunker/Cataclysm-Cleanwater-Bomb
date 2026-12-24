@@ -99,7 +99,7 @@ item_location resolve_movable( Character &who, map &here, const item_move_select
         ( !source->is_owned_by( who, true ) &&
           who.get_value( "THIEF_MODE" ).str() != "THIEF_STEAL" ) ||
         ( !selection.dropping && !source->made_of_from_type( phase_id::SOLID ) ) ||
-        ( selection.cargo != 0 && ccb::domains::items::is_bucket_nonempty( *(source) ) ) ||
+        ( selection.cargo != 0 && ccb::domains::items::is_bucket_nonempty( *( source ) ) ) ||
         ( who.is_worn( *source ) && ( source->count() != 1 || !who.can_takeoff( *source ).success() ) ) ) {
         return item_location();
     }
@@ -240,7 +240,7 @@ int place_item( Character &who, map &here, const item_move_selection &selection,
         // was replaced by an event, or which does not fit there.
         if( destination_available ) {
             const item_location placed = here.add_item_or_charges_ret_loc( here.get_bub(
-                    selection.target.position ), portion, true );
+                                             selection.target.position ), portion, true );
             if( placed ) {
                 craft_relocated( placed );
                 return count;
@@ -263,8 +263,9 @@ int place_item( Character &who, map &here, const item_move_selection &selection,
     }
     if( !portion.count_by_charges() || portion.charges > 0 ) {
         item_location placed;
-        const int dropped = ccb::domains::maps::transfer_item_or_charges( here,  dest, source, std::move( portion ),
-            who, 1, true, &placed );
+        const int dropped = ccb::domains::maps::transfer_item_or_charges( here,  dest, source,
+                            std::move( portion ),
+                            who, 1, true, &placed );
         if( placed ) {
             craft_relocated( placed );
         }
@@ -327,7 +328,7 @@ bool submit_client_item_move( Character &who, const drop_locations &items,
     }
     for( const auto &[source, requested] : items ) {
         if( source && source->count() > 0 && requested >= 0 ) {
-            if( selection.cargo && ccb::domains::items::is_bucket_nonempty( *(source) ) ) {
+            if( selection.cargo && ccb::domains::items::is_bucket_nonempty( *( source ) ) ) {
                 who.add_msg_if_player( _( "Empty spillable containers before storing them in multiplayer." ) );
                 continue;
             }
@@ -401,7 +402,7 @@ void do_owned_item_move( Character &who, player_activity &activity, item_move_se
             portion.charges = quantity;
         }
         const int distance = std::max( 1, static_cast<int>( trig_dist( source.pos_bub( here ),
-            here.get_bub( endpoint.target.position ) ) ) );
+                                       here.get_bub( endpoint.target.position ) ) ) );
         const int cost = endpoint.dropping ? source.obtain_cost( who, quantity ) :
                          Pickup::cost_to_move_item( who, portion ) * distance /
                          ccb::domains::character::exertion_adjusted_move_multiplier( who,  activity.exertion_level() );

@@ -141,7 +141,8 @@ bool crafting_allowed( const Character &p, const recipe &rec )
     return true;
 }
 
-float ccb::domains::character::lighting_craft_speed_multiplier( const Character &char_self,  const recipe &rec,
+float ccb::domains::character::lighting_craft_speed_multiplier( const Character &char_self,
+        const recipe &rec,
         const tripoint_bub_ms &p )
 {
     // negative is bright, 0 is just bright enough, positive is dark, +7.0f is pitch black
@@ -182,7 +183,8 @@ float ccb::domains::character::lighting_craft_speed_multiplier( const Character 
     return 0.0f; // it's dark and you could craft this if you had more skill
 }
 
-float ccb::domains::character::morale_crafting_speed_multiplier( const Character &char_self,  const recipe &rec )
+float ccb::domains::character::morale_crafting_speed_multiplier( const Character &char_self,
+        const recipe &rec )
 {
     int morale = char_self.get_morale_level();
     if( morale >= 0 ) {
@@ -193,9 +195,10 @@ float ccb::domains::character::morale_crafting_speed_multiplier( const Character
     // Harder jobs are more frustrating, even when skilled
     // For each skill where skill=difficulty, multiply effective morale by 200%
     float morale_mult = std::max( 1.0f, 2.0f * rec.difficulty / std::max( 1.0f,
-        char_self.get_skill_level( rec.skill_used ) ) );
+                                  char_self.get_skill_level( rec.skill_used ) ) );
     for( const auto &pr : rec.required_skills ) {
-        morale_mult *= std::max( 1.0f, 2.0f * pr.second / std::max( 1.0f, char_self.get_skill_level( pr.first ) ) );
+        morale_mult *= std::max( 1.0f, 2.0f * pr.second / std::max( 1.0f,
+                                 char_self.get_skill_level( pr.first ) ) );
     }
 
     // Halve speed at -50 effective morale, quarter at -150
@@ -205,20 +208,24 @@ float ccb::domains::character::morale_crafting_speed_multiplier( const Character
     return 1.0f / morale_effect;
 }
 
-float ccb::domains::character::limb_score_crafting_speed_multiplier( const Character &char_self,  const recipe &rec )
+float ccb::domains::character::limb_score_crafting_speed_multiplier( const Character &char_self,
+        const recipe &rec )
 {
     return rec.has_flag( flag_NO_MANIP ) ? 1.0f : char_self.get_limb_score( limb_score_manip );
 }
 
-float ccb::domains::character::pain_crafting_speed_multiplier( const Character &char_self,  const recipe &rec )
+float ccb::domains::character::pain_crafting_speed_multiplier( const Character &char_self,
+        const recipe &rec )
 {
     return rec.has_flag( flag_AFFECTED_BY_PAIN ) ? std::max( 0.0f,
             1.0f - ( char_self.get_perceived_pain() / 100.0f ) ) : 1.0f;
 }
 
-float ccb::domains::character::mut_crafting_speed_multiplier( const Character &char_self,  const recipe &rec )
+float ccb::domains::character::mut_crafting_speed_multiplier( const Character &char_self,
+        const recipe &rec )
 {
-    return rec.has_flag( flag_NO_ENCHANTMENT ) ? 1.0f : 1.0 + char_self.enchantment_cache->get_value_multiply(
+    return rec.has_flag( flag_NO_ENCHANTMENT ) ? 1.0f : 1.0 +
+           char_self.enchantment_cache->get_value_multiply(
                enchant_vals::mod::CRAFTING_SPEED_MULTIPLIER );
 }
 
@@ -238,7 +245,8 @@ static float lerped_multiplier( const T &value, const T &low, const T &high )
     return 1.0f + ( value - low ) * ( 0.25f - 1.0f ) / ( high - low );
 }
 
-float ccb::domains::character::workbench_crafting_speed_multiplier( const Character &char_self,  const item &craft,
+float ccb::domains::character::workbench_crafting_speed_multiplier( const Character &char_self,
+        const item &craft,
         const std::optional<tripoint_bub_ms> &loc )
 {
     float multiplier;
@@ -255,7 +263,8 @@ float ccb::domains::character::workbench_crafting_speed_multiplier( const Charac
         multiplier = f.workbench->multiplier;
         allowed_mass = f.workbench->allowed_mass;
         allowed_volume = f.workbench->allowed_volume;
-    } else if( const std::optional<vpart_reference> vp = ccb::domains::maps::veh_at( here, *loc ).part_with_feature( "WORKBENCH", true ) ) {
+    } else if( const std::optional<vpart_reference> vp = ccb::domains::maps::veh_at( here,
+               *loc ).part_with_feature( "WORKBENCH", true ) ) {
         // Vehicle workbench
         const vpart_info &vp_info = vp->part().info();
         if( const std::optional<vpslot_workbench> &wb_info = vp_info.workbench_info ) {
@@ -294,18 +303,22 @@ float ccb::domains::character::workbench_crafting_speed_multiplier( const Charac
     return multiplier;
 }
 
-float ccb::domains::character::crafting_speed_multiplier( const Character &char_self,  const recipe &rec )
+float ccb::domains::character::crafting_speed_multiplier( const Character &char_self,
+        const recipe &rec )
 {
 
-    const float limb_score_multi = ccb::domains::character::limb_score_crafting_speed_multiplier( char_self,  rec );
+    const float limb_score_multi = ccb::domains::character::limb_score_crafting_speed_multiplier(
+                                       char_self,  rec );
     const float pain_multi = ccb::domains::character::pain_crafting_speed_multiplier( char_self,  rec );
 
-    const float crafting_speed = ccb::domains::character::morale_crafting_speed_multiplier( char_self,  rec ) *
+    const float crafting_speed = ccb::domains::character::morale_crafting_speed_multiplier( char_self,
+                                 rec ) *
                                  ccb::domains::character::lighting_craft_speed_multiplier( char_self,  rec ) *
                                  limb_score_multi * pain_multi;
 
-    const float result = char_self.enchantment_cache->modify_value( enchant_vals::mod::CRAFTING_SPEED_MULTIPLIER,
-        crafting_speed );
+    const float result = char_self.enchantment_cache->modify_value(
+                             enchant_vals::mod::CRAFTING_SPEED_MULTIPLIER,
+                             crafting_speed );
 
     add_msg_debug( debugmode::DF_CHARACTER, "Limb score multiplier %.1f, crafting speed multiplier %1f",
                    char_self.get_limb_score( limb_score_manip ), result );
@@ -313,7 +326,8 @@ float ccb::domains::character::crafting_speed_multiplier( const Character &char_
     return std::max( result, 0.0f );
 }
 
-float ccb::domains::character::crafting_speed_multiplier( const Character &char_self,  const item &craft,
+float ccb::domains::character::crafting_speed_multiplier( const Character &char_self,
+        const item &craft,
         const std::optional<tripoint_bub_ms> &loc, bool use_cached_workbench_multiplier,
         float cached_workbench_multiplier )
 {
@@ -324,15 +338,18 @@ float ccb::domains::character::crafting_speed_multiplier( const Character &char_
 
     const recipe &rec = ccb::domains::items::get_making( craft );
 
-    const float light_multi = ccb::domains::character::lighting_craft_speed_multiplier( char_self,  rec );
+    const float light_multi = ccb::domains::character::lighting_craft_speed_multiplier( char_self,
+                              rec );
     const float bench_multi = rec.has_flag( flag_NO_BENCH ) ?
                               1.0f :
                               ( use_cached_workbench_multiplier || cached_workbench_multiplier > 0.0f ) ?
                               cached_workbench_multiplier :
                               ccb::domains::character::workbench_crafting_speed_multiplier( char_self,  craft, loc );
-    const float morale_multi = ccb::domains::character::morale_crafting_speed_multiplier( char_self,  rec );
+    const float morale_multi = ccb::domains::character::morale_crafting_speed_multiplier( char_self,
+                               rec );
     const float mut_multi = ccb::domains::character::mut_crafting_speed_multiplier( char_self,  rec );
-    const float limb_score_multi = ccb::domains::character::limb_score_crafting_speed_multiplier( char_self,  rec );
+    const float limb_score_multi = ccb::domains::character::limb_score_crafting_speed_multiplier(
+                                       char_self,  rec );
     const float pain_multi = ccb::domains::character::pain_crafting_speed_multiplier( char_self,  rec );
 
     const float total_multi = light_multi * bench_multi * morale_multi * mut_multi * limb_score_multi *
@@ -343,8 +360,9 @@ float ccb::domains::character::crafting_speed_multiplier( const Character &char_
         return 0.0f;
     }
     if( bench_multi <= 0.1f || ( bench_multi <= 0.33f && total_multi <= 0.2f ) ) {
-        char_self.add_msg_if_player( m_bad, _( "The %s is too large and/or heavy to work on.  You may want to"
-                                     " use a workbench or a lifting tool." ), craft.tname() );
+        char_self.add_msg_if_player( m_bad,
+                                     _( "The %s is too large and/or heavy to work on.  You may want to"
+                                        " use a workbench or a lifting tool." ), craft.tname() );
         return 0.0f;
     }
     if( morale_multi <= 0.2f || ( morale_multi <= 0.33f && total_multi <= 0.2f ) ) {
@@ -358,7 +376,8 @@ float ccb::domains::character::crafting_speed_multiplier( const Character &char_
     }
 
     if( total_multi <= 0.2f ) {
-        char_self.add_msg_if_player( m_bad, _( "Your progress is so slow that you give up in frustration." ) );
+        char_self.add_msg_if_player( m_bad,
+                                     _( "Your progress is so slow that you give up in frustration." ) );
         return 0.0f;
     }
 
@@ -368,8 +387,8 @@ float ccb::domains::character::crafting_speed_multiplier( const Character &char_
         }
         if( bench_multi <= 0.5f ) {
             char_self.add_msg_if_player( m_bad,
-                               _( "The %s is too large and/or heavy to work on comfortably.  You are"
-                                  " working slowly." ), craft.tname() );
+                                         _( "The %s is too large and/or heavy to work on comfortably.  You are"
+                                            " working slowly." ), craft.tname() );
         }
         if( morale_multi <= 0.5f ) {
             char_self.add_msg_if_player( m_bad, _( "You can't focus and are working slowly." ) );
@@ -386,37 +405,80 @@ bool ccb::domains::character::has_morale_to_craft( const Character &char_self )
 
 namespace
 {
-std::pair<const recipe *, int> select_craft_recipe_choice(
-    const Character &char_self, const recipe_id &goto_recipe, const std::string &filterstring )
+bool has_prebuilt_recipe_id_answer( const ccb::sim::WorldRuntime *const rt )
 {
-    const recipe_subset &available =
-        ccb::domains::character::get_group_available_recipes( char_self );
-    std::vector<const recipe *> candidates;
-    candidates.reserve( available.size() );
-    for( const recipe *rec : available ) {
-        if( rec == nullptr || rec->is_null() || rec->obsolete ) {
-            continue;
-        }
-        if( !goto_recipe.is_empty() && !goto_recipe.is_null() && rec->ident() != goto_recipe ) {
-            continue;
-        }
-        if( !filterstring.empty() &&
-            rec->result_name().find( filterstring ) == std::string::npos &&
-            rec->ident().str().find( filterstring ) == std::string::npos ) {
-            continue;
-        }
-        candidates.push_back( rec );
+    if( rt == nullptr || rt->choice_session() == nullptr ) {
+        return false;
     }
+    const ccb::protocol::ChoiceAnswer *const existing =
+        rt->choice_session()->find_answer( "crafting::select_recipe" );
+    return existing != nullptr && ( existing->cancelled || !existing->selected_id.empty() );
+}
+
+bool should_defer_craft_options_to_rich_ui( const ccb::sim::WorldRuntime *const rt )
+{
+    if( rt == nullptr || !rt->can_invoke_interactive_choice() || !rt->has_rich_interactive_ui() ) {
+        return false;
+    }
+    return rt->choice_session() == nullptr ||
+           rt->choice_session()->find_answer( "crafting::select_recipe" ) == nullptr;
+}
+
+std::vector<ccb::protocol::ChoiceOption> build_craft_recipe_options(
+    const Character &char_self, const std::vector<const recipe *> &candidates )
+{
+    const temp_crafting_inventory &crafting_inv = char_self.crafting_inventory();
+    scoped_crafting_inventory_cache inv_cache( crafting_inv );
+    scoped_provider_quality_cache qual_cache( crafting_inv );
+
     std::vector<ccb::protocol::ChoiceOption> opts;
     opts.reserve( candidates.size() );
     for( const recipe *rec : candidates ) {
-        opts.push_back( { rec->ident().str(), rec->result_name(), char_self.can_make( rec, 1 ) } );
+        const bool craftable =
+            rec->character_has_required_proficiencies( char_self ) &&
+            rec->character_meets_requirements( char_self ) &&
+            rec->deduped_requirements().can_make_with_inventory(
+                &char_self, crafting_inv, rec->get_component_filter(), 1,
+                craft_flags::stop_on_failure );
+        opts.push_back( { rec->ident().str(), rec->result_name(), craftable } );
+    }
+    return opts;
+}
+
+std::pair<const recipe *, int> select_craft_recipe_choice(
+    const Character &char_self, const recipe_id &goto_recipe, const std::string &filterstring )
+{
+    ccb::sim::WorldRuntime *const rt = char_self.world();
+    std::vector<const recipe *> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    if( !has_prebuilt_recipe_id_answer( rt ) && !should_defer_craft_options_to_rich_ui( rt ) ) {
+        const recipe_subset &available =
+            ccb::domains::character::get_group_available_recipes( char_self );
+        candidates.reserve( available.size() );
+        for( const recipe *rec : available ) {
+            if( rec == nullptr || rec->is_null() || rec->obsolete ) {
+                continue;
+            }
+            if( !goto_recipe.is_empty() && !goto_recipe.is_null() && rec->ident() != goto_recipe ) {
+                continue;
+            }
+            if( !filterstring.empty() &&
+                rec->result_name().find( filterstring ) == std::string::npos &&
+                rec->ident().str().find( filterstring ) == std::string::npos ) {
+                continue;
+            }
+            candidates.push_back( rec );
+        }
+        opts = build_craft_recipe_options( char_self, candidates );
     }
     ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_one(
-        "crafting::select_recipe", _( "Choose recipe" ), std::move( opts ) );
+                                         "crafting::select_recipe", _( "Choose recipe" ), std::move( opts ) );
     spec.prompt_key = filterstring;
+    if( !goto_recipe.is_empty() && !goto_recipe.is_null() ) {
+        spec.default_text = goto_recipe.str();
+    }
     const ccb::protocol::ChoiceAnswer *ans =
-        ccb::sim::ChoiceSession::query_active( char_self.world(), std::move( spec ) );
+        ccb::sim::ChoiceSession::query_active( rt, std::move( spec ) );
     if( ans == nullptr || ans->cancelled ) {
         return { nullptr, 0 };
     }
@@ -435,8 +497,9 @@ std::pair<const recipe *, int> select_craft_recipe_choice(
 }
 } // namespace
 
-void ccb::domains::character::craft( Character &char_self,  const std::optional<tripoint_bub_ms> &loc, const recipe_id &goto_recipe,
-                       const std::string &filterstring )
+void ccb::domains::character::craft( Character &char_self,
+                                     const std::optional<tripoint_bub_ms> &loc, const recipe_id &goto_recipe,
+                                     const std::string &filterstring )
 {
     const auto [rec, batch_size] = select_craft_recipe_choice( char_self, goto_recipe, filterstring );
     if( rec ) {
@@ -453,17 +516,20 @@ void ccb::domains::character::craft( Character &char_self,  const std::optional<
     }
 }
 
-void ccb::domains::character::recraft( Character &char_self,  const std::optional<tripoint_bub_ms> &loc )
+void ccb::domains::character::recraft( Character &char_self,
+                                       const std::optional<tripoint_bub_ms> &loc )
 {
     if( char_self.inventory_state().lastrecipe.str().empty() ) {
         char_self.add_msg_if_player( m_info, _( "Craft something first" ) );
-    } else if( ccb::domains::character::making_would_work( char_self,  char_self.inventory_state().lastrecipe, char_self.inventory_state().last_batch ) ) {
+    } else if( ccb::domains::character::making_would_work( char_self,
+               char_self.inventory_state().lastrecipe, char_self.inventory_state().last_batch ) ) {
         char_self.inventory_state().last_craft->execute( loc );
     }
 }
 
-void ccb::domains::character::long_craft( Character &char_self,  const std::optional<tripoint_bub_ms> &loc,
-                            const recipe_id &goto_recipe )
+void ccb::domains::character::long_craft( Character &char_self,
+        const std::optional<tripoint_bub_ms> &loc,
+        const recipe_id &goto_recipe )
 {
     const auto [rec, batch_size] = select_craft_recipe_choice( char_self, goto_recipe, std::string() );
     if( rec ) {
@@ -473,7 +539,8 @@ void ccb::domains::character::long_craft( Character &char_self,  const std::opti
     }
 }
 
-bool ccb::domains::character::making_would_work( const Character &char_self,  const recipe_id &id_to_make, int batch_size )
+bool ccb::domains::character::making_would_work( const Character &char_self,
+        const recipe_id &id_to_make, int batch_size )
 {
     const recipe &making = *id_to_make;
     if( !making || !crafting_allowed( char_self, making ) ) {
@@ -494,10 +561,12 @@ bool ccb::domains::character::making_would_work( const Character &char_self,  co
         return false;
     }
 
-    return ccb::domains::character::check_eligible_containers_for_crafting( char_self,  making, batch_size );
+    return ccb::domains::character::check_eligible_containers_for_crafting( char_self,  making,
+            batch_size );
 }
 
-int ccb::domains::character::available_assistant_count( const Character &char_self,  const recipe &rec )
+int ccb::domains::character::available_assistant_count( const Character &char_self,
+        const recipe &rec )
 // Characters around you should assist in batch production if they have the skills
 {
     if( rec.is_practice() ) {
@@ -511,7 +580,8 @@ int ccb::domains::character::available_assistant_count( const Character &char_se
     } );
 }
 
-int64_t ccb::domains::character::expected_time_to_craft( const Character &char_self,  const recipe &rec, int batch_size )
+int64_t ccb::domains::character::expected_time_to_craft( const Character &char_self,
+        const recipe &rec, int batch_size )
 {
     const size_t assistants = ccb::domains::character::available_assistant_count( char_self,  rec );
     float modifier = ccb::domains::character::crafting_speed_multiplier( char_self,  rec );
@@ -554,9 +624,9 @@ std::optional<int> query_step_attention_choice( const Character &crafter, const 
         menu_opts.push_back( { "set_timer", _( "Set a timer" ), true } );
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            crafter.world(), ccb::protocol::ChoiceSpec::select_one(
-                "crafting::plan_attention_" + std::to_string( step_idx ), menu_text,
-                std::move( menu_opts ) ) );
+                crafter.world(), ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::plan_attention_" + std::to_string( step_idx ), menu_text,
+                    std::move( menu_opts ) ) );
     if( ans == nullptr ) {
         if( ccb::sim::active_choice_session( crafter.world() ) == nullptr ) {
             return 0; // headless fallback: wait
@@ -591,9 +661,9 @@ bool query_step_alarm_plan( const Character &crafter, const size_t step_idx,
         five_before_enabled
     } );
     const ccb::protocol::ChoiceAnswer *alarm_ans = ccb::sim::ChoiceSession::query_active(
-            crafter.world(), ccb::protocol::ChoiceSpec::select_one(
-                "crafting::plan_alarm_" + std::to_string( step_idx ),
-                _( "Set an alarm for when?" ), alarm_opts ) );
+                crafter.world(), ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::plan_alarm_" + std::to_string( step_idx ),
+                    _( "Set an alarm for when?" ), alarm_opts ) );
     if( alarm_ans == nullptr || alarm_ans->cancelled ||
         ( alarm_ans->selected_id != "finish" && alarm_ans->selected_id != "five_before" ) ) {
         return false;
@@ -613,8 +683,8 @@ bool query_step_alarm_plan( const Character &crafter, const size_t step_idx,
 } // namespace
 
 std::optional<std::vector<attention_plan>> show_craft_planning_modal(
-    const recipe &rec, const Character &crafter, int batch, int from_step,
-    const std::vector<attention_plan> &existing, const item *current_craft )
+        const recipe &rec, const Character &crafter, int batch, int from_step,
+        const std::vector<attention_plan> &existing, const item *current_craft )
 {
     if( test_mode ) {
         return std::vector<attention_plan> {};
@@ -625,7 +695,8 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
         plans[i] = existing[i];
     }
 
-    const bool has_timepiece = ccb::domains::character::has_watch( crafter ) || ccb::domains::character::has_alarm_clock( crafter );
+    const bool has_timepiece = ccb::domains::character::has_watch( crafter ) ||
+                               ccb::domains::character::has_alarm_clock( crafter );
     const crafting_cost_context ctx{ ccb::domains::character::book_bonuses_nearby( crafter ),
                                      compute_tool_speeds( rec, crafter ) };
 

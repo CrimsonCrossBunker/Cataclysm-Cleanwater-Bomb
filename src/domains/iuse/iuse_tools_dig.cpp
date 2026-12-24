@@ -149,7 +149,7 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
                                      here.get_abs( pos ) ) ) {
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
 
@@ -182,12 +182,12 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const pry_ans = ccb::sim::ChoiceSession::query_active(
-                here.world(),
-            ccb::protocol::ChoiceSpec::target_coord(
-                "iuse::pry", _( "Pry where?" ), std::move( pry_hints ) ) );
+                    here.world(),
+                    ccb::protocol::ChoiceSpec::target_coord(
+                        "iuse::pry", _( "Pry where?" ), std::move( pry_hints ) ) );
         if( pry_ans && !pry_ans->cancelled && pry_ans->target_coord ) {
             pnt_ = here.get_bub( tripoint_abs_ms(
-                pry_ans->target_coord->x, pry_ans->target_coord->y, pry_ans->target_coord->z ) );
+                                     pry_ans->target_coord->x, pry_ans->target_coord->y, pry_ans->target_coord->z ) );
         }
     }
     if( !pnt_ ) {
@@ -224,7 +224,7 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
         // The iexamine function for crate supplies a hammer object.
         // So this stops the player (A)ctivating a Hammer with a Crowbar in their backpack
         // then managing to open a door.
-        const int pry_level = ccb::domains::items::get_quality( *(it),  qual_PRY );
+        const int pry_level = ccb::domains::items::get_quality( *( it ),  qual_PRY );
 
         if( pry_level < prying->prying_level ) {
             // This doesn't really make it clear to the player
@@ -247,7 +247,7 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
 
 std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_bub_ms &position )
 {
-    if( !who || !tool || ccb::domains::character::cant_do_mounted( *(who) ) ) {
+    if( !who || !tool || ccb::domains::character::cant_do_mounted( *( who ) ) ) {
         return std::nullopt;
     }
     map &here = target_map( who );
@@ -263,7 +263,7 @@ std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_b
 }
 
 static void start_construction_from_groups( Character &who,
-                                            const std::vector<construction_group_str_id> &groups )
+        const std::vector<construction_group_str_id> &groups )
 {
     map &here = target_map( &who );
     Character &player_character = here.world()->u();
@@ -279,14 +279,14 @@ static void start_construction_from_groups( Character &who,
         hints.push_back( { cid, cid, true } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            here.world(),
-            ccb::protocol::ChoiceSpec::target_coord(
-            "iuse::place_construction", _( "Construct where?" ), std::move( hints ) ) );
+                here.world(),
+                ccb::protocol::ChoiceSpec::target_coord(
+                    "iuse::place_construction", _( "Construct where?" ), std::move( hints ) ) );
     if( !ans || ans->cancelled || !ans->target_coord ) {
         return;
     }
     const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
-        ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
+                                    ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
     ccb::internal::crafting_split::finish_place_construction(
         player_character, pnt, valid_pair.first, valid_pair.second );
 }
@@ -298,7 +298,7 @@ std::optional<int> iuse::dig( Character *p, item *it, const tripoint_bub_ms & )
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
 
@@ -322,7 +322,7 @@ std::optional<int> iuse::dig_channel( Character *p, item *it, const tripoint_bub
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
 
@@ -342,7 +342,7 @@ std::optional<int> iuse::fill_pit( Character *p, item *it, const tripoint_bub_ms
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
 
@@ -362,7 +362,7 @@ std::optional<int> iuse::clear_rubble( Character *p, item *it, const tripoint_bu
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
 
@@ -377,7 +377,7 @@ std::optional<int> iuse::clear_rubble( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     map &here = target_map( p );
@@ -419,14 +419,14 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const siph_ans = ccb::sim::ChoiceSession::query_active(
-                here.world(),
-            ccb::protocol::ChoiceSpec::target_coord(
-                "iuse::siphon_veh", _( "Siphon from where?" ), std::move( veh_hints ) ) );
+                    here.world(),
+                    ccb::protocol::ChoiceSpec::target_coord(
+                        "iuse::siphon_veh", _( "Siphon from where?" ), std::move( veh_hints ) ) );
         if( !siph_ans || siph_ans->cancelled || !siph_ans->target_coord ) {
             return std::nullopt;
         }
         const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
-            siph_ans->target_coord->x, siph_ans->target_coord->y, siph_ans->target_coord->z ) );
+                                        siph_ans->target_coord->x, siph_ans->target_coord->y, siph_ans->target_coord->z ) );
         const optional_vpart_position vp = here.veh_at( pnt );
         if( vp ) {
             v = &vp->vehicle();
@@ -457,9 +457,9 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
     int tank_idx = 0;
     if( tanks.size() > 1 ) {
         const ccb::protocol::ChoiceAnswer *const tank_ans = ccb::sim::ChoiceSession::query_active(
-                here.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::siphon_tank", _( "Select tank to siphon:" ), std::move( tank_opts ) ) );
+                    here.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::siphon_tank", _( "Select tank to siphon:" ), std::move( tank_opts ) ) );
         if( !tank_ans || tank_ans->cancelled || !tank_ans->selected_index ||
             *tank_ans->selected_index < 0 ||
             static_cast<std::size_t>( *tank_ans->selected_index ) >= tanks.size() ) {
@@ -491,10 +491,10 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
         debugmsg( "Misconfigured call to dig_tool, invalid character or item pointer" );
         return std::nullopt;
     }
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     if( p->cant_do_underwater() ) {
@@ -512,13 +512,13 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
     // This should only be true when called through activating the item directly. That is, the player activated it.
     if( target == p->pos_bub() ) {
         const ccb::protocol::ChoiceAnswer *const dig_ans = ccb::sim::ChoiceSession::query_active(
-                here.world(),
-            ccb::protocol::ChoiceSpec::target_coord( "iuse::dig_tool", prompt ) );
+                    here.world(),
+                    ccb::protocol::ChoiceSpec::target_coord( "iuse::dig_tool", prompt ) );
         if( !dig_ans || dig_ans->cancelled || !dig_ans->target_coord ) {
             return std::nullopt;
         }
         pnt = here.get_bub( tripoint_abs_ms(
-            dig_ans->target_coord->x, dig_ans->target_coord->y, dig_ans->target_coord->z ) );
+                                dig_ans->target_coord->x, dig_ans->target_coord->y, dig_ans->target_coord->z ) );
     }
 
     if( ccb::domains::maps::impassable_field_at( here,  pnt ) ) {
@@ -550,7 +550,7 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
     if( activity == ACT_PICKAXE ) {
         /** @EFFECT_STR decreases time to dig with a pickaxe */
         digging_time += ( ( CHARACTER_STAT_MAX + 4 ) -
-                          std::min( ccb::domains::character::get_arm_str( *(p) ), CHARACTER_STAT_MAX ) ) * 5_minutes;
+                          std::min( ccb::domains::character::get_arm_str( *( p ) ), CHARACTER_STAT_MAX ) ) * 5_minutes;
     }
 
     if( here.has_flag( ter_furn_flag::TFLAG_FLAT, pnt ) ) {
@@ -587,7 +587,7 @@ std::optional<int> iuse::jackhammer( Character *p, item *it, const tripoint_bub_
 
 std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( !p || !it || ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( !p || !it || ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     map &here = target_map( p );
@@ -608,7 +608,7 @@ std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
     p->assign_activity( lockpick_activity_actor::use_item( lockpick_loc,
-            here.get_abs( *target ), *p ) );
+                        here.get_abs( *target ), *p ) );
     return 1;
 }
 

@@ -226,22 +226,22 @@ void talker_character::set_per_max( int value )
 
 void talker_character::set_str_bonus( int value )
 {
-    ccb::domains::character::mod_str_bonus( *(me_chr),  value );
+    ccb::domains::character::mod_str_bonus( *( me_chr ),  value );
 }
 
 void talker_character::set_dex_bonus( int value )
 {
-    ccb::domains::character::mod_dex_bonus( *(me_chr),  value );
+    ccb::domains::character::mod_dex_bonus( *( me_chr ),  value );
 }
 
 void talker_character::set_int_bonus( int value )
 {
-    ccb::domains::character::mod_int_bonus( *(me_chr),  value );
+    ccb::domains::character::mod_int_bonus( *( me_chr ),  value );
 }
 
 void talker_character::set_per_bonus( int value )
 {
-    ccb::domains::character::mod_per_bonus( *(me_chr),  value );
+    ccb::domains::character::mod_per_bonus( *( me_chr ),  value );
 }
 
 void talker_character::set_cash( int value )
@@ -333,7 +333,7 @@ bool talker_character_const::is_deaf() const
 
 bool talker_character_const::is_mute() const
 {
-    return ccb::domains::character::is_mute( *(me_chr_const) );
+    return ccb::domains::character::is_mute( *( me_chr_const ) );
 }
 
 void talker_character::mutate( const int &highest_cat_chance, const bool &use_vitamins )
@@ -396,14 +396,16 @@ bool talker_character_const::has_flag( const json_character_flag &trait_flag_to_
 
 bool talker_character_const::has_species( const species_id &species ) const
 {
-    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for species %s", me_chr_const->identity().name,
+    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for species %s",
+                   me_chr_const->identity().name,
                    species.c_str() );
     return me_chr_const->in_species( species );
 }
 
 bool talker_character_const::bodytype( const bodytype_id &bt ) const
 {
-    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for bodytype %s", me_chr_const->identity().name,
+    add_msg_debug( debugmode::DF_TALKER, "Character %s checked for bodytype %s",
+                   me_chr_const->identity().name,
                    bt );
     // All characters are human-bodytyped for now
     // TODO: Change that for very limby characters
@@ -464,7 +466,8 @@ int talker_character_const::get_spell_level( const trait_id &spell_school ) cons
 {
     int spell_level = -1;
     const ccb::sim::WorldRuntime *const world = me_chr_const->world();
-    for( const spell &sp : ccb::domains::character::spells_known_of_class( *(me_chr_const),  spell_school ) ) {
+    for( const spell &sp : ccb::domains::character::spells_known_of_class( *( me_chr_const ),
+            spell_school ) ) {
         spell_level = std::max( sp.get_effective_level( world ), spell_level );
     }
     return spell_level;

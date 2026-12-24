@@ -158,7 +158,8 @@ void ccb::domains::creatures::anger_mating_season( monster &mon,  const monster_
             const monster_planning_reaction reaction = react_to_mating_season( { mon.anger, mon.morale },
                     mon_plan.angers_mating_season, true );
             mon.anger = reaction.values.anger;
-            if( reaction.draw_aggro && ccb::sim::random::ratio( mon.world(),  mon.anger, reaction.denominator ) ) {
+            if( reaction.draw_aggro &&
+                ccb::sim::random::ratio( mon.world(),  mon.anger, reaction.denominator ) ) {
                 add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by season", mon.name() );
                 mon.aggro_character = true;
             }
@@ -193,7 +194,8 @@ void ccb::domains::creatures::anger_cub_threatened( monster &mon,  monster_plan 
             is_baby = mon.type->baby_type.baby_monster == tmp.type->id;
         }
         if( !mon.type->baby_type.baby_monster_group.is_null() ) {
-            is_baby = MonsterGroupManager::IsMonsterInGroup( mon.type->baby_type.baby_monster_group, tmp.type->id );
+            is_baby = MonsterGroupManager::IsMonsterInGroup( mon.type->baby_type.baby_monster_group,
+                      tmp.type->id );
         }
         if( is_baby ) {
             // baby nearby; is the player too close?
@@ -204,7 +206,8 @@ void ccb::domains::creatures::anger_cub_threatened( monster &mon,  monster_plan 
                         mon_plan.angers_cub_threatened );
                 mon.anger = reaction.anger;
                 mon.morale = reaction.morale;
-                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by threatening %s", mon.name(),
+                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by threatening %s",
+                               mon.name(),
                                tmp.name() );
                 mon.aggro_character = true;
             }
@@ -502,7 +505,8 @@ void monster::plan()
     namespace profile = monster_motion_profile;
     profile::frame *const active = ccb::internal::monmove_split::active_profile( *this );
     profile::scope timing( active, profile::stage::plan_setup );
-    if( ccb::domains::creatures::is_weather_frozen( *this ) || ccb::domains::creatures::is_weather_dormant( *this ) ) {
+    if( ccb::domains::creatures::is_weather_frozen( *this ) ||
+        ccb::domains::creatures::is_weather_dormant( *this ) ) {
         return;
     }
     CATA_PROFILE_SCOPE();

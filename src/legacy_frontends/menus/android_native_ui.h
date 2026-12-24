@@ -2,20 +2,31 @@
 #ifndef CATA_SRC_ANDROID_NATIVE_UI_H
 #define CATA_SRC_ANDROID_NATIVE_UI_H
 
-#if defined(__ANDROID__)
-
-#include <optional>
 #include <string>
+
+#if defined(__ANDROID__)
+    #include <optional>
+    #include <vector>
+#endif
 
 namespace android_native_ui
 {
+std::string sanitize_dialog_text( const std::string &text );
+std::string format_list_header( const std::string &title, const std::string &text );
+std::string format_list_entry( const std::string &txt, const std::string &ctxt,
+                               const std::string &desc, bool desc_enabled );
+
+#if defined(__ANDROID__)
 void show_android_hud_manager();
 
 std::optional<std::string> text_input( const std::string &title,
                                        const std::string &initial_value,
                                        int max_length = 0 );
-} // namespace android_native_ui
 
+int single_choice_list( const std::string &header,
+                        const std::vector<std::string> &options,
+                        const std::vector<bool> &enabled );
 #endif
+} // namespace android_native_ui
 
 #endif // CATA_SRC_ANDROID_NATIVE_UI_H

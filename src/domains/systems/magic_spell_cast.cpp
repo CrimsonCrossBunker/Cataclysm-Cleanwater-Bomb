@@ -159,7 +159,8 @@ void spell::consume_spell_cost( Character &caster, bool cast_success ) const
             caster.vitamin_mod( vitamin_energy_source().value(), -cost );
             break;
         case magic_energy_type::bionic:
-            ccb::domains::character::mod_power_level( caster,  -units::from_kilojoule( static_cast<std::int64_t>( cost ) ) );
+            ccb::domains::character::mod_power_level( caster,
+                    -units::from_kilojoule( static_cast<std::int64_t>( cost ) ) );
             break;
         case magic_energy_type::hp:
             ccb::internal::magic_split::blood_magic( &caster, cost );
@@ -294,7 +295,7 @@ std::string spell::list_targeted_monster_names() const
     }
     //remove repeat names
     all_valid_monster_names.erase( std::unique( all_valid_monster_names.begin(),
-            all_valid_monster_names.end() ), all_valid_monster_names.end() );
+                                   all_valid_monster_names.end() ), all_valid_monster_names.end() );
     std::string ret = enumerate_as_string( all_valid_monster_names );
     return ret;
 }
@@ -311,7 +312,7 @@ std::string spell::list_targeted_species_names() const
     }
     //remove repeat names
     all_valid_species_names.erase( std::unique( all_valid_species_names.begin(),
-            all_valid_species_names.end() ), all_valid_species_names.end() );
+                                   all_valid_species_names.end() ), all_valid_species_names.end() );
     std::string ret = enumerate_as_string( all_valid_species_names );
     return ret;
 }
@@ -328,7 +329,7 @@ std::string spell::list_ignored_species_names() const
     }
     //remove repeat names
     all_valid_species_names.erase( std::unique( all_valid_species_names.begin(),
-            all_valid_species_names.end() ), all_valid_species_names.end() );
+                                   all_valid_species_names.end() ), all_valid_species_names.end() );
     std::string ret = enumerate_as_string( all_valid_species_names );
     return ret;
 }
@@ -403,7 +404,7 @@ int spell::heal( const tripoint_bub_ms &target, Creature &caster ) const
 }
 
 void spell::cast_spell_effect( ccb::sim::WorldRuntime *const world,
-                              const tripoint_bub_ms &target ) const
+                               const tripoint_bub_ms &target ) const
 {
     Character fake_avatar;
     if( !init_fake_spell_avatar( world, target, fake_avatar ) ) {
@@ -492,7 +493,7 @@ void spell::cast_all_effects( Creature &source, const tripoint_bub_ms &target ) 
 
             if( sp.has_flag( spell_flag::RANDOM_TARGET ) ) {
                 if( const std::optional<tripoint_bub_ms> new_target = sp.random_valid_target( source,
-                    _self ? source.pos_bub() : target ) ) {
+                        _self ? source.pos_bub() : target ) ) {
                     sp.cast_all_effects( source, *new_target );
                 }
             } else {
@@ -533,7 +534,7 @@ void spell::cast_extra_spell_effects( Creature &source, const tripoint_bub_ms &t
         spell sp = extra_spell.get_spell( source, get_effective_level( source.world() ) );
         if( sp.has_flag( spell_flag::RANDOM_TARGET ) ) {
             if( const std::optional<tripoint_bub_ms> new_target = sp.random_valid_target( source,
-                extra_spell.self ? source.pos_bub() : target ) ) {
+                    extra_spell.self ? source.pos_bub() : target ) ) {
                 sp.cast_all_effects( source, *new_target );
             }
         } else {

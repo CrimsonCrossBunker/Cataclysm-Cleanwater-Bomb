@@ -187,7 +187,8 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
         // stage_do can null this activity (routing) or swap in another one
         // (gunmod removal); either destroys this actor, so read no member
         // unless the activity still holds the dispatched actor
-        if( !lifetime || you.mind().activity.identity_generation() != activity_generation || act.is_null() ||
+        if( !lifetime || you.mind().activity.identity_generation() != activity_generation ||
+            act.is_null() ||
             act.actor.get() != dispatched ) {
             return;
         }
@@ -203,7 +204,8 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
                            zero_move_dispatches );
             zero_move_dispatches = 0;
             on_no_progress( you );
-            if( !lifetime || you.mind().activity.identity_generation() != activity_generation || act.is_null() ||
+            if( !lifetime || you.mind().activity.identity_generation() != activity_generation ||
+                act.is_null() ||
                 act.actor.get() != dispatched ) {
                 return;
             }
@@ -313,7 +315,7 @@ bool unload_loot_activity_actor::stage_think( player_activity &act, Character &y
         }
 
         if( zone_sorting::ignore_zone_position( you, src, mgr.has( zone_type_LOOT_IGNORE, src,
-                fac_id, &query ), &query ) ) {
+                                                fac_id, &query ), &query ) ) {
             continue;
         }
 
@@ -373,10 +375,11 @@ void unload_loot_activity_actor::stage_do( player_activity &, Character &you )
         return;
     }
 
-    zone_sorting::zone_items items = ccb::internal::crafting_split::zone_populate_items( here, src_bub );
+    zone_sorting::zone_items items = ccb::internal::crafting_split::zone_populate_items( here,
+                                     src_bub );
 
     zone_sorting::unload_sort_options zone_unload_options = zone_sorting::set_unload_options( you, src,
-        false, &query );
+            false, &query );
 
     //Skip items that have already been processed
     for( auto it = items.begin() + std::min<size_t>( num_processed, items.size() ); it < items.end();

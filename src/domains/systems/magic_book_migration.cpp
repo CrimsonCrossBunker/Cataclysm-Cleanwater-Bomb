@@ -86,12 +86,14 @@ bool spell::casting_time_encumbered( const Character &guy ) const
     int encumb = 0;
     if( !has_flag( spell_flag::NO_LEGS ) && temp_somatic_difficulty_multiplyer > 0 ) {
         // the first 20 points of encumbrance combined is ignored
-        encumb += std::max( 0, ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::leg ) - 10 );
+        encumb += std::max( 0, ccb::domains::character::avg_encumb_of_limb_type( guy,
+                            bp_type::leg ) - 10 );
     }
     if( has_flag( spell_flag::SOMATIC ) && !guy.has_flag( json_flag_SUBTLE_SPELL ) &&
         temp_somatic_difficulty_multiplyer > 0 ) {
         // the first 20 points of encumbrance combined is ignored
-        encumb += std::max( 0, ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::arm ) - 10 );
+        encumb += std::max( 0, ccb::domains::character::avg_encumb_of_limb_type( guy,
+                            bp_type::arm ) - 10 );
     }
     return encumb > 0;
 }
@@ -626,24 +628,28 @@ minmax_row_strings build_minmax_row_strings( const dialogue &d, const dbl_or_var
         return res;
     }
     res.draw_inc = inc != 0;
-    const ccb::sim::WorldRuntime *const wr = d.actor( false ) != nullptr ? d.actor( false )->world() : nullptr;
+    const ccb::sim::WorldRuntime *const wr = d.actor( false ) != nullptr ? d.actor(
+                false )->world() : nullptr;
     switch( type ) {
         case minmax_row_type::DURATION:
             if( min < 100 ) {
                 res.min_str = color_string_from_number( min, string_format( _( "%.2f seconds" ), min / 100.f ) );
             } else {
-                res.min_str = color_string_from_number( min, to_string( wr, time_duration::from_moves( min ), true ) );
+                res.min_str = color_string_from_number( min, to_string( wr, time_duration::from_moves( min ),
+                                                        true ) );
             }
             if( inc < 100 ) {
                 res.inc_str = color_string_from_number( inc, string_format( _( "%.2f seconds" ), inc / 100.f ),
                                                         true );
             } else {
-                res.inc_str = color_string_from_number( inc, to_string( wr, time_duration::from_moves( inc ), true ) );
+                res.inc_str = color_string_from_number( inc, to_string( wr, time_duration::from_moves( inc ),
+                                                        true ) );
             }
             if( max < 100 ) {
                 res.max_str = color_string_from_number( max, string_format( _( "%.2f seconds" ), max / 100.f ) );
             } else {
-                res.max_str = color_string_from_number( max, to_string( wr, time_duration::from_moves( max ), true ) );
+                res.max_str = color_string_from_number( max, to_string( wr, time_duration::from_moves( max ),
+                                                        true ) );
             }
             break;
         case minmax_row_type::ENERGY:

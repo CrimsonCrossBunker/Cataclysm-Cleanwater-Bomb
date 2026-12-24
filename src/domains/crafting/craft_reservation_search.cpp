@@ -238,8 +238,8 @@ uint64_t pool_fingerprint( const std::vector<candidate_class> &classes,
         if( cand.it != nullptr ) {
             pool[ { cand.carried, cand.it->typeId() }] += cand.it->ammo_remaining();
             if( linked_power_source( here, *cand.it ) != nullptr ) {
-                linked_pools[ccb::domains::items::link( *(cand.it) ).t_abs_pos] =
-                    ccb::domains::items::ammo_remaining_linked( *(cand.it),  here ) - cand.it->ammo_remaining();
+                linked_pools[ccb::domains::items::link( *( cand.it ) ).t_abs_pos] =
+                    ccb::domains::items::ammo_remaining_linked( *( cand.it ),  here ) - cand.it->ammo_remaining();
             }
             if( cand.carried ) {
                 carried_types.insert( cand.it->typeId() );

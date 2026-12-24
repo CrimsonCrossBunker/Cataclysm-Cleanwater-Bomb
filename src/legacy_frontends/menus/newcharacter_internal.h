@@ -157,9 +157,9 @@ bool cities_enabled();
 void draw_spacer();
 void set_detail_scroll();
 #if defined(TILES)
-SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int &out_h );
-void draw_character_preview_cell( const avatar &u, const ImVec2 &available = ImVec2() );
-bool character_preview_active();
+    SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int &out_h );
+    void draw_character_preview_cell( const avatar &u, const ImVec2 &available = ImVec2() );
+    bool character_preview_active();
 #endif
 int preview_extra_columns();
 int list_detail_columns();

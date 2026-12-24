@@ -121,12 +121,12 @@ void efile_activity_actor::start( player_activity &act, Character &who )
         }
     }
     for( item_location &i : target_edevices ) {
-        if( !ccb::domains::items::has_pocket_type( *(i),  pocket_type::E_FILE_STORAGE ) ) {
+        if( !ccb::domains::items::has_pocket_type( *( i ),  pocket_type::E_FILE_STORAGE ) ) {
             debugmsg( "invalid item %s provided to efile activity; must have \"E_FILE_STORAGE\" pocket",
                       i->tname() );
         }
         add_msg_debug( debugmode::DF_ACT_EBOOK, "initialized with edevice %s with %d efiles",
-                       i->display_name(), ccb::domains::items::efiles( *(i) ).size() );
+                       i->display_name(), ccb::domains::items::efiles( *( i ) ).size() );
     }
     //only skip if loaded through deserialization
     if( !started_processing ) {
@@ -136,7 +136,7 @@ void efile_activity_actor::start( player_activity &act, Character &who )
 
     if( !processed_edevices_remain() ) {
         const time_duration total_time = total_processing_time( used_edevice, target_edevices,
-            selected_efiles, action_type, who, computer_low_skill );
+                                         selected_efiles, action_type, who, computer_low_skill );
         act.moves_total = to_moves<int>( total_time );
         target_edevices_count = target_edevices.size();
         add_msg_debug( debugmode::DF_ACT_EBOOK, "total processing moves: %d",
@@ -165,7 +165,7 @@ void efile_activity_actor::do_turn( player_activity &act, Character &who )
                                                    edevice->display_name() ) );
                 return false;
             }
-            ccb::domains::items::consume_tool_uses( *(edevice),  1, here, edevice.pos_bub( here ), &who );
+            ccb::domains::items::consume_tool_uses( *( edevice ),  1, here, edevice.pos_bub( here ), &who );
             add_msg_debug( debugmode::DF_ACT_EBOOK, "%s power check", edevice->display_name() );
         }
         return true;
@@ -238,7 +238,7 @@ void efile_activity_actor::start_processing_next_edevice()
                                      filter_edevice_efiles( edevice_filter, selected_efiles );
     }
     add_msg_debug( debugmode::DF_ACT_EBOOK, string_format( "started processing edevice %s",
-            current_edevice->display_name() ) );
+                   current_edevice->display_name() ) );
 }
 
 void efile_activity_actor::start_processing_next_efile( player_activity &/*act*/, Character &who )
@@ -249,10 +249,10 @@ void efile_activity_actor::start_processing_next_efile( player_activity &/*act*/
         item_location &current_edevice = get_currently_processed_edevice();
         efile_transfer transfer( used_edevice, current_edevice );
         time_duration transfer_time = efile_processing_time( current_efile, transfer, action_type, who,
-            computer_low_skill );
+                                      computer_low_skill );
         turns_left_on_current_efile = to_turns<int>( transfer_time );
         add_msg_debug( debugmode::DF_ACT_EBOOK, string_format( "started processing efile %s",
-                current_efile->display_name() ) );
+                       current_efile->display_name() ) );
     } else {
         completed_processing_current_edevice();
     }
@@ -261,11 +261,11 @@ void efile_activity_actor::start_processing_next_efile( player_activity &/*act*/
 void efile_activity_actor::completed_processing_current_edevice()
 {
     if( action_type == EF_BROWSE ) {
-        ccb::domains::items::set_browsed( *(get_currently_processed_edevice()),  true );
+        ccb::domains::items::set_browsed( *( get_currently_processed_edevice() ),  true );
     }
     processed_edevices++;
     add_msg_debug( debugmode::DF_ACT_EBOOK, string_format( "completed processing edevice %s",
-            get_currently_processed_edevice()->display_name() ) );
+                   get_currently_processed_edevice()->display_name() ) );
 
     next_edevice_booted = false;
     turns_left_on_current_edevice.reset();
@@ -297,13 +297,14 @@ void efile_activity_actor::completed_processing_current_efile( player_activity &
             }
             //instead of moving the recipe e-file, instead try to combine it with an existing one
             if( added_efile.typeId()->memory_card_data ) {
-                item *edevice_recipe_catalog = ccb::domains::items::get_recipe_catalog( *(edevice) );
+                item *edevice_recipe_catalog = ccb::domains::items::get_recipe_catalog( *( edevice ) );
                 if( edevice_recipe_catalog != nullptr ) {
-                    std::set<recipe_id> merged_catalogs = ccb::domains::items::get_saved_recipes( *(edevice_recipe_catalog) );
+                    std::set<recipe_id> merged_catalogs = ccb::domains::items::get_saved_recipes( *
+                                                          ( edevice_recipe_catalog ) );
                     for( const auto &recipe : ccb::domains::items::get_saved_recipes( added_efile ) ) {
                         merged_catalogs.emplace( recipe );
                     }
-                    ccb::domains::items::set_saved_recipes( *(edevice_recipe_catalog),  merged_catalogs );
+                    ccb::domains::items::set_saved_recipes( *( edevice_recipe_catalog ),  merged_catalogs );
                     return;
                 }
             } else if( added_efile.typeId() == itype_efile_photos ) {
@@ -313,9 +314,12 @@ void efile_activity_actor::completed_processing_current_efile( player_activity &
                 item *edevice_photos = edevice->get_contents().get_item_with( filter );
                 if( edevice_photos != nullptr ) {
                     std::vector<item::extended_photo_def> extended_photos;
-                    ccb::domains::items::read_extended_photos( *(edevice_photos),  extended_photos, "CAMERA_EXTENDED_PHOTOS", false );
-                    ccb::domains::items::read_extended_photos( added_efile,  extended_photos, "CAMERA_EXTENDED_PHOTOS", true );
-                    ccb::domains::items::write_extended_photos( *(edevice_photos),  extended_photos, "CAMERA_EXTENDED_PHOTOS" );
+                    ccb::domains::items::read_extended_photos( *( edevice_photos ),  extended_photos,
+                            "CAMERA_EXTENDED_PHOTOS", false );
+                    ccb::domains::items::read_extended_photos( added_efile,  extended_photos, "CAMERA_EXTENDED_PHOTOS",
+                            true );
+                    ccb::domains::items::write_extended_photos( *( edevice_photos ),  extended_photos,
+                            "CAMERA_EXTENDED_PHOTOS" );
                     return;
                 }
 
@@ -325,20 +329,20 @@ void efile_activity_actor::completed_processing_current_efile( player_activity &
     };
 
     add_msg_if_player_sees( who, m_info, string_format( _( "%s %s %s." ),
-            who.disp_name( false, true ), efile_action_name( action_type, true, false ),
-            current_efile->display_name() ) );
+                            who.disp_name( false, true ), efile_action_name( action_type, true, false ),
+                            current_efile->display_name() ) );
     switch( action_type ) {
         case EF_BROWSE:
             if( current_efile->typeId() == itype_efile_junk ) {
                 remove_efile( current_edevice, *current_efile );
                 break;
             }
-            if( ccb::domains::items::get_recipe_catalog( *(current_efile) ) != nullptr ) {
-                if( ccb::domains::items::get_saved_recipes( *(current_efile) ).empty() ) {
-                    ccb::domains::items::generate_recipes( *(current_efile) );
+            if( ccb::domains::items::get_recipe_catalog( *( current_efile ) ) != nullptr ) {
+                if( ccb::domains::items::get_saved_recipes( *( current_efile ) ).empty() ) {
+                    ccb::domains::items::generate_recipes( *( current_efile ) );
                 }
             }
-            ccb::domains::items::set_browsed( *(current_efile),  true );
+            ccb::domains::items::set_browsed( *( current_efile ),  true );
             break;
         case EF_MOVE_ONTO_THIS:
             add_efile( used_edevice, *current_efile, false );
@@ -423,15 +427,15 @@ item_location efile_activity_actor::find_external_transfer_estorage( Character &
     if( edevices_compatible( ed1, ed2 ) == ECOMPAT_FAST ) {
         return fastest_edevice;
     }
-    units::ememory largest_efile_size = ccb::domains::items::ememory_size( *(efile) );
+    units::ememory largest_efile_size = ccb::domains::items::ememory_size( *( efile ) );
     //search for fastest, large-enough, browsed, non-tool, estorage device in radius or on person
     units::ememory fastest_rate = 0_KB;
     const std::function<bool( const item *it, const item * )> func = [&]( const item * it,
     const item * ) {
-        return ccb::domains::items::is_browsed( *(it) ) &&
+        return ccb::domains::items::is_browsed( *( it ) ) &&
                !edevice_has_use( it ) && //is not a usable e-device (e.g. a USB drive)
-               ccb::domains::items::is_estorage( *(it) ) &&
-               ccb::domains::items::remaining_ememory( *(it) ) >= largest_efile_size &&
+               ccb::domains::items::is_estorage( *( it ) ) &&
+               ccb::domains::items::remaining_ememory( *( it ) ) >= largest_efile_size &&
                it->is_tool();
     };
     std::vector<item_location> nearby_etds = ccb::domains::character::nearby( p,  func, pickup_range );
@@ -488,20 +492,20 @@ void efile_activity_actor::combo_next_activity( Character &who )
 
     if( combo_type == COMBO_MOVE_ONTO_BROWSE ) {
         for( item_location &edevice : target_edevices_copy ) {
-            for( item *efile : ccb::domains::items::efiles( *(edevice) ) ) {
+            for( item *efile : ccb::domains::items::efiles( *( edevice ) ) ) {
                 all_updated_files.emplace_back( edevice, efile );
             }
         }
 
         units::ememory total_ememory;
         for( item_location &edevice : target_edevices_copy ) {
-            if( ccb::domains::items::is_browsed( *(edevice) ) ) {
-                for( item *efile : ccb::domains::items::efiles( *(edevice) ) ) {
-                    total_ememory += ccb::domains::items::ememory_size( *(efile) );
+            if( ccb::domains::items::is_browsed( *( edevice ) ) ) {
+                for( item *efile : ccb::domains::items::efiles( *( edevice ) ) ) {
+                    total_ememory += ccb::domains::items::ememory_size( *( efile ) );
                 }
             }
         }
-        if( total_ememory <= ccb::domains::items::remaining_ememory( *(used_edevice) ) ) {
+        if( total_ememory <= ccb::domains::items::remaining_ememory( *( used_edevice ) ) ) {
             new_action = EF_MOVE_ONTO_THIS;
         } else {
             add_msg_if_player_sees( who, m_warning,
@@ -611,12 +615,14 @@ time_duration efile_activity_actor::efile_processing_time( const item_location &
     if( action_type == EF_BROWSE ) {
         processing_time = time_per_browsed_efile;
     } else if( action_type == EF_WIPE ) {
-        processing_time = 1_seconds + ( ccb::domains::items::ememory_size( *(efile) ) / local_etransfer_rate ) * 1_seconds;
+        processing_time = 1_seconds + ( ccb::domains::items::ememory_size( *( efile ) ) /
+                                        local_etransfer_rate ) * 1_seconds;
     } else if( efile_skip_copy( transfer, *efile ) ) {
         return 1_seconds;
     } else {
         //otherwise, this is a basic file transfer
-        processing_time = 1_seconds + ( ccb::domains::items::ememory_size( *(efile) ) / current_etransfer_rate(
+        processing_time = 1_seconds + ( ccb::domains::items::ememory_size( *( efile ) ) /
+                                        current_etransfer_rate(
                                             who, transfer, efile ) ) * 1_seconds;
     }
     if( computer_low_skill ) {
@@ -690,7 +696,7 @@ bool efile_activity_actor::efile_action_is_from( efile_action action_type )
 bool efile_activity_actor::efile_skip_copy( const efile_transfer &transfer, const item &efile )
 {
     auto check_for_file = [&efile]( const item_location & edevice ) {
-        for( const item *i : ccb::domains::items::efiles( *(edevice) ) ) {
+        for( const item *i : ccb::domains::items::efiles( *( edevice ) ) ) {
             if( i->typeId() == efile.typeId() ) {
                 return true;
             }

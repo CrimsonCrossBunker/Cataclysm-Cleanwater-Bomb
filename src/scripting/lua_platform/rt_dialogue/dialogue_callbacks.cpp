@@ -44,6 +44,7 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: keep
 #include "scripting/lua_platform/lua_platform_canvas.h"
 #include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_npc_services.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/npc/npc_opinion.h"
@@ -294,15 +295,14 @@ sol::protected_function_result invoke_platform_dialogue_handler(
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope scope( owner );
-    return callback( payload );
+    return detail::call_protected_with_traceback( callback, payload );
 }
 
 void report_platform_dialogue_error( const platform_dialogue_handler &registration,
                                      const std::string_view topic_id,
                                      const std::string &error )
 {
-    DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << registration.owner->mod_id
-                                << "' dialogue topic '" << topic_id << "': " << error;
+    detail::report_lua_error( *registration.owner, topic_id, "dialogue", error );
 }
 
 void add_platform_dialogue_response( ::dialogue &d, const std::string &text,
@@ -409,7 +409,8 @@ void apply_platform_dialogue_speaker_effects( ::dialogue &d,
                 }
                 callback_scope scope( *owner );
                 const auto npc_services = npc_services_for_callback( *owner, d, topic.id );
-                const sol::protected_function_result result = callback( context );
+                const sol::protected_function_result result =
+                    detail::call_protected_with_traceback( callback, context );
                 context->invalidate();
                 if( !result.valid() ) {
                     const sol::error error = result;
@@ -417,9 +418,8 @@ void apply_platform_dialogue_speaker_effects( ::dialogue &d,
                 }
             }
         } catch( const std::exception &exception ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << owner->mod_id
-                                        << "' dialogue " << label << " '"
-                                        << topic.id << "': " << exception.what();
+            detail::report_lua_error( *owner, topic.id,
+                                      "dialogue:" + std::string( label ), exception.what() );
         }
     };
 
@@ -572,9 +572,8 @@ void extend_platform_dialogue_responses( ::dialogue &d, const talk_topic &topic 
                     d, owner, topic.id, extension.repeat_responses,
                     extension.insert_before_standard_exits, switch_done );
             } catch( const std::exception &exception ) {
-                DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << owner->mod_id
-                                            << "' declarative dialogue extension '"
-                                            << topic.id << "': " << exception.what();
+                detail::report_lua_error( *owner, topic.id, "dialogue:extension",
+                                          exception.what() );
             }
         }
     }
@@ -609,7 +608,8 @@ void invoke_platform_dialogue_action_callback(
         context = make_platform_dialogue_context( *owner, d, topic_id, true, true );
         callback_scope scope( *owner );
         scoped_npc_service_dialogue service_scope( d, session );
-        const sol::protected_function_result result = callback( context, trial_success );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, context, trial_success );
         context->invalidate();
         if( !result.valid() ) {
             const sol::error error = result;
@@ -621,13 +621,10 @@ void invoke_platform_dialogue_action_callback(
                                           << "' returned values; use on_select to change topics";
         }
     } catch( const std::exception &exception ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << owner->mod_id
-                                    << "' dialogue on_action '" << topic_id
-                                    << "': " << exception.what();
+        detail::report_lua_error( *owner, topic_id, "dialogue:on_action", exception.what() );
     } catch( ... ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << owner->mod_id
-                                    << "' dialogue on_action '" << topic_id
-                                    << "' failed with an unknown exception";
+        detail::report_lua_error( *owner, topic_id, "dialogue:on_action",
+                                  "failed with an unknown exception" );
     }
 }
 
@@ -648,8 +645,8 @@ talk_topic invoke_platform_dialogue_response_callback(
         }
         callback_scope scope( *owner );
         const auto npc_services = npc_services_for_callback( *owner, d, topic_id );
-        const sol::protected_function_result result = callback(
-                context, trial_success, fallback.id );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, context, trial_success, fallback.id );
         context->invalidate();
         if( !result.valid() ) {
             const sol::error error = result;
@@ -700,9 +697,7 @@ talk_topic invoke_platform_dialogue_response_callback(
             "dialogue callback must return nil, a string, or a topic table" );
     } catch( const std::exception &exception ) {
         context->invalidate();
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first Mod '" << owner->mod_id
-                                    << "' dialogue on_select '" << topic_id
-                                    << "': " << exception.what();
+        detail::report_lua_error( *owner, topic_id, "dialogue:on_select", exception.what() );
         return fallback;
     }
 }

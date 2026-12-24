@@ -2,6 +2,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::legacy_frontends::menus::newcharacter_detail;
 
@@ -15,11 +16,11 @@ namespace ccb::legacy_frontends::menus::newcharacter_detail
 // come from a temporary that does. avatar is non-copyable, hence the field-by-field mirror.
 //
 // This must be side-effect-free with respect to the rest of the game: it is a preview, not a
-// commitment. The profession item path (prof->items() and trait enchantment activation) draws
-// from the global RNG, which would otherwise shift the random stream the real creation/worldgen
-// uses, making the result depend on how many times the user previewed. So the whole build runs
-// inside a save/restore of the global RNG engine. Book identification (which writes to the
-// message log) is suppressed via add_profession_items( false ).
+// commitment. Callers bind dst to an isolated throwaway WorldRuntime (with null events, stats,
+// memorial, and script port) so mutation setup, spell grants, and profession wielding cannot push
+// messages, emit events, invoke Lua hooks, or mutate live world state. Any fallback draws from the
+// global RNG engine are also isolated by saving and restoring rng_get_engine(). Book identification
+// is suppressed via add_profession_items( false ).
 static void build_preview_avatar( const avatar &src, avatar &dst )
 {
     // Snapshot the global RNG engine and restore it afterwards so previewing consumes no RNG.
@@ -44,9 +45,9 @@ static void build_preview_avatar( const avatar &src, avatar &dst )
 
     // Wear/wield the profession's starting items onto the temporary so its worn/wielded
     // overlays populate. Hobbies carry no starting outfit, so this is a no-op for them.
-    // identify_books=false keeps the throwaway from spamming the global message log.
+    // identify_books=false avoids unnecessary book-identification work on the throwaway preview.
     if( dst.identity().prof && !dst.identity().prof->is_hobby() ) {
-        ccb::domains::character::add_profession_items( dst,  false );
+        ccb::domains::character::add_profession_items( dst, false );
     }
 
 }
@@ -112,7 +113,8 @@ SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int &out_h 
     std::string sig = std::string( u.get_gender() ? "m|" : "f|" ) + ( outfit ? "o1|" : "o0|" ) +
                       std::to_string( preview_scale ) + "|" +
                       ( u.identity().prof ? u.identity().prof->ident().str() : "none" ) + "|";
-    for( const std::pair<std::string, std::string> &ov : ccb::domains::character::get_overlay_ids( u ) ) {
+    for( const std::pair<std::string, std::string> &ov : ccb::domains::character::get_overlay_ids(
+             u ) ) {
         sig += ov.first;
         sig += ',';
     }
@@ -122,14 +124,20 @@ SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int &out_h 
     // -- otherwise build_preview_avatar (RNG snapshot, mutation rebuild, item equip) would run on
     // every redraw for any character whose sprite fails to render.
     if( sig != last_sig ) {
-        // Render a temporary clothed copy rather than the live avatar (which is not wearing the
-        // profession outfit during creation). Rebuilt only when the signature changes, so the
-        // per-change avatar construction does not run every frame.
+        // Render a temporary clothed copy inside an isolated throwaway WorldRuntime rather than
+        // binding u.world(), so preview mutations, spell grants, and profession wielding never
+        // leak messages, events, Lua hooks, or RNG draws into the live world.
+        ccb::sim::WorldRuntimeServices preview_services;
+        if( u.world() != nullptr ) {
+            preview_services.options = u.world()->options();
+        }
+        ccb::sim::WorldRuntime preview_world( preview_services );
+        preview_world.transient_state().chargen_outfit_gender = outfit;
         avatar preview_av;
-        preview_av.bind_world( u.world() );
+        preview_av.bind_world( &preview_world );
         build_preview_avatar( u, preview_av );
         cached_tex = tilecontext->render_character_preview( preview_av, preview_scale, cached_w,
-            cached_h );
+                     cached_h );
         last_sig = sig;
     }
 

@@ -110,7 +110,8 @@ int ccb::domains::items::fall_damage_reduction( const item &item_self )
 {
     return item_self.type->fall_damage_reduction;
 }
-bool ccb::domains::items::getlight( const item &item_self,  float &luminance, units::angle &width, units::angle &direction )
+bool ccb::domains::items::getlight( const item &item_self,  float &luminance, units::angle &width,
+                                    units::angle &direction )
 {
     luminance = 0;
     width = 0_degrees;
@@ -188,7 +189,8 @@ int getlight_emit_impl( const item &item_self, const map *here )
     if( ammo_left == 0 ) {
         return 0;
     }
-    if( item_self.has_flag( flag_CHARGEDIM ) && item_self.is_tool() && !item_self.has_flag( flag_USE_UPS ) ) {
+    if( item_self.has_flag( flag_CHARGEDIM ) && item_self.is_tool() &&
+        !item_self.has_flag( flag_USE_UPS ) ) {
         // check if there's a link and it has a charge rate or charge interval
         // if so, use its power supply
         if( ccb::domains::items::has_link_data( item_self ) &&
@@ -249,7 +251,8 @@ bool item::use_amount( const itype_id &it, int &quantity, std::list<item> &used,
     // Remember quantity so that we can unseal self
     int old_quantity = quantity;
     std::vector<item *> removed_items;
-    const std::list<item *> temp_contained_list = ccb::domains::items::all_items_ptr( *this,  pocket_type::CONTAINER );
+    const std::list<item *> temp_contained_list = ccb::domains::items::all_items_ptr( *this,
+            pocket_type::CONTAINER );
     std::list<item *> contained_list;
     // Reverse the list, as it's created from the top down, but we have to remove items
     // from the bottom up in order for the references to remain valid until used.
@@ -257,7 +260,7 @@ bool item::use_amount( const itype_id &it, int &quantity, std::list<item> &used,
         contained_list.emplace_front( contained );
     }
     for( item *contained : contained_list ) {
-        if( ccb::domains::items::use_amount_internal( *(contained),  it, quantity, used, filter ) ) {
+        if( ccb::domains::items::use_amount_internal( *( contained ),  it, quantity, used, filter ) ) {
             removed_items.push_back( contained );
         }
     }
@@ -265,7 +268,7 @@ bool item::use_amount( const itype_id &it, int &quantity, std::list<item> &used,
     for( item *removed : removed_items ) {
         // Handle cases where items are removed but the pocket isn't emptied
         item *parent = this->find_parent( *removed );
-        for( item_pocket *pocket : ccb::domains::items::get_standard_pockets( *(parent) ) ) {
+        for( item_pocket *pocket : ccb::domains::items::get_standard_pockets( *( parent ) ) ) {
             if( pocket->has_item( *removed ) ) {
                 pocket->unseal();
             }
@@ -280,8 +283,9 @@ bool item::use_amount( const itype_id &it, int &quantity, std::list<item> &used,
 }
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
-bool ccb::domains::items::use_amount_internal( item &item_self,  const itype_id &it, int &quantity, std::list<item> &used,
-                                const std::function<bool( const item & )> &filter )
+bool ccb::domains::items::use_amount_internal( item &item_self,  const itype_id &it, int &quantity,
+        std::list<item> &used,
+        const std::function<bool( const item & )> &filter )
 {
     if( item_self.typeId().is_null() ) {
         return false;
@@ -310,10 +314,11 @@ bool ccb::domains::items::allow_crafting_component( const item &item_self )
     if( item_self.is_gun() ) {
         bool valid = true;
         item_self.visit_items( [&]( const item * it, item * ) {
-            if( (&item_self) == it ) {
+            if( ( &item_self ) == it ) {
                 return VisitResponse::NEXT;
             }
-            if( !( it->is_magazine() || ( it->is_gunmod() && ccb::domains::items::is_irremovable( *(it) ) ) ) ) {
+            if( !( it->is_magazine() || ( it->is_gunmod() &&
+                                          ccb::domains::items::is_irremovable( *( it ) ) ) ) ) {
                 valid = false;
                 return VisitResponse::ABORT;
             }
@@ -325,13 +330,17 @@ bool ccb::domains::items::allow_crafting_component( const item &item_self )
     return true;
 }
 
-void ccb::domains::items::set_item_specific_energy( item &item_self,  const units::specific_energy &new_specific_energy )
+void ccb::domains::items::set_item_specific_energy( item &item_self,
+        const units::specific_energy &new_specific_energy )
 {
     const float float_new_specific_energy = units::to_joule_per_gram( new_specific_energy );
-    const float specific_heat_liquid = ccb::domains::items::get_specific_heat_liquid( item_self ); // J/g K
-    const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid( item_self ); // J/g K
+    const float specific_heat_liquid = ccb::domains::items::get_specific_heat_liquid(
+                                           item_self ); // J/g K
+    const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid(
+                                          item_self ); // J/g K
     const float latent_heat = ccb::domains::items::get_latent_heat( item_self ); // J/g
-    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point( item_self ) );
+    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point(
+                                           item_self ) );
     // Energy that the item would have if it was completely solid at freezing temperature
     const float completely_frozen_specific_energy = specific_heat_solid * freezing_temperature; // J/g
     // Energy that the item would have if it was completely liquid at freezing temperature
@@ -342,7 +351,7 @@ void ccb::domains::items::set_item_specific_energy( item &item_self,  const unit
     if( float_new_specific_energy > completely_liquid_specific_energy ) {
         // Item is liquid
         new_item_temperature = freezing_temperature + ( float_new_specific_energy -
-            completely_liquid_specific_energy ) /
+                               completely_liquid_specific_energy ) /
                                specific_heat_liquid;
         freeze_percentage = 0.0f;
     } else if( float_new_specific_energy < completely_frozen_specific_energy ) {
@@ -365,13 +374,17 @@ void ccb::domains::items::set_item_specific_energy( item &item_self,  const unit
         std::max( item_self.runtime_state().last_temp_check, item_self.runtime_state().bday ) );
 }
 
-units::specific_energy ccb::domains::items::get_specific_energy_from_temperature( const item &item_self,  const units::temperature
-        &new_temperature )
+units::specific_energy ccb::domains::items::get_specific_energy_from_temperature(
+    const item &item_self,  const units::temperature
+    &new_temperature )
 {
-    const float specific_heat_liquid = ccb::domains::items::get_specific_heat_liquid( item_self ); // J/g K
-    const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid( item_self ); // J/g K
+    const float specific_heat_liquid = ccb::domains::items::get_specific_heat_liquid(
+                                           item_self ); // J/g K
+    const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid(
+                                          item_self ); // J/g K
     const float latent_heat = ccb::domains::items::get_latent_heat( item_self ); // J/g
-    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point( item_self ) );
+    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point(
+                                           item_self ) );
     // Energy that the item would have if it was completely solid at freezing temperature
     const float completely_frozen_energy = specific_heat_solid * freezing_temperature;
     // Energy that the item would have if it was completely liquid at freezing temperature
@@ -387,14 +400,18 @@ units::specific_energy ccb::domains::items::get_specific_energy_from_temperature
     return units::from_joule_per_gram( new_specific_energy );
 }
 
-void ccb::domains::items::set_item_temperature( item &item_self,  units::temperature new_temperature )
+void ccb::domains::items::set_item_temperature( item &item_self,
+        units::temperature new_temperature )
 {
-    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point( item_self ) );
-    const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid( item_self ); // J/g K
+    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point(
+                                           item_self ) );
+    const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid(
+                                          item_self ); // J/g K
     const float latent_heat = ccb::domains::items::get_latent_heat( item_self ); // J/g
 
-    units::specific_energy new_specific_energy = ccb::domains::items::get_specific_energy_from_temperature( item_self, 
-            new_temperature );
+    units::specific_energy new_specific_energy =
+        ccb::domains::items::get_specific_energy_from_temperature( item_self,
+                new_temperature );
     float freeze_percentage = 0.0f;
 
     item_self.temperature = new_temperature;
@@ -471,7 +488,7 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
             !e->count_by_charges() ) {
             if( e->typeId() == what || ( in_tools && e->ammo_current() == what ) ) {
                 int n = 0;
-                if( ccb::domains::items::uses_firing_requirements( *(e) ) ) {
+                if( ccb::domains::items::uses_firing_requirements( *( e ) ) ) {
                     // Translate raw charges to uses; hard-fail on
                     // non-divisible to surface mis-baselined recipes.
                     const int factor = e->type ? e->type->legacy_charges_per_use_factor : 1;
@@ -511,7 +528,7 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
                 // if can supply excess charges split required off leaving remainder in-situ
                 item obj = e->split( qty );
                 if( parent ) {
-                    ccb::domains::items::contained_where( *(parent),  *e )->on_contents_changed();
+                    ccb::domains::items::contained_where( *( parent ),  *e )->on_contents_changed();
                     parent->on_contents_changed();
                 }
                 if( !obj.is_null() ) {
@@ -592,7 +609,8 @@ const item_category &ccb::domains::items::get_category_of_contents( const item &
 
 bool ccb::domains::items::is_smokable( const item &item_self )
 {
-    return item_self.is_comestible() && item_self.get_comestible()->smoking_result != itype_id::NULL_ID();
+    return item_self.is_comestible() &&
+           item_self.get_comestible()->smoking_result != itype_id::NULL_ID();
 }
 
 bool item_ptr_compare_by_charges( const item *left, const item *right )
@@ -703,9 +721,12 @@ int ccb::domains::items::processing_speed( const item &item_self )
         return to_turns<int>( 10_minutes );
     }
 
-    if( item_self.active || item_self.ethereal || item_self.wetness || ccb::domains::items::has_link_data( item_self ) ||
-        item_self.has_flag( flag_RADIO_ACTIVATION ) || ccb::domains::items::has_relic_recharge( item_self ) ||
-        ccb::domains::items::has_fault_flag( item_self,  flag_BLACKPOWDER_FOULING_DAMAGE ) || item_self.get_var( "gun_heat", 0 ) > 0 ||
+    if( item_self.active || item_self.ethereal || item_self.wetness ||
+        ccb::domains::items::has_link_data( item_self ) ||
+        item_self.has_flag( flag_RADIO_ACTIVATION ) ||
+        ccb::domains::items::has_relic_recharge( item_self ) ||
+        ccb::domains::items::has_fault_flag( item_self,  flag_BLACKPOWDER_FOULING_DAMAGE ) ||
+        item_self.get_var( "gun_heat", 0 ) > 0 ||
         ccb::domains::items::has_fault( item_self,  fault_emp_reboot ) ) {
         // Unless otherwise indicated, update every turn.
         return 1;

@@ -78,12 +78,12 @@ void populate_sort_keys( advanced_inventory_pane &pane, const Character &player_
                 break;
             case SORTBY_PRICEPERVOLUME:
                 entry.sort_value = static_cast<double>( ccb::domains::items::price(
-                                                            *( entry.items.front() ), true ) ) /
+                        *( entry.items.front() ), true ) ) /
                                    std::max( 1, entry.items.front()->volume().value() );
                 break;
             case SORTBY_PRICEPERWEIGHT:
                 entry.sort_value = static_cast<double>( ccb::domains::items::price(
-                                                            *( entry.items.front() ), true ) ) /
+                        *( entry.items.front() ), true ) ) /
                                    std::max<std::int64_t>( 1, entry.items.front()->weight().value() );
                 break;
             default:

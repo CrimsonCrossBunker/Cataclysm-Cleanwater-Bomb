@@ -340,7 +340,8 @@ void write_memorial_character_details( std::ostream &file, Character &u, const s
 {
     //Skills
     file << _( "Skills:" ) << eol;
-    for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills( u ) ) {
+    for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills(
+             u ) ) {
         const SkillLevel &lobj = pair.second;
         //~ 1. skill name, 2. skill level, 3. exercise percentage to next level
         file << indent << string_format( _( "%s: %d (%d %%)" ), pair.first->name(), lobj.level(),

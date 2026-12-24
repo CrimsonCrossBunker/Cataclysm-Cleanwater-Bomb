@@ -412,7 +412,8 @@ void monster::process_triggers()
             // note using `has_field_at` without bound checks,
             // as points that come from `points_in_radius` are guaranteed to be in bounds
             const int fire_intensity =
-                ccb::domains::maps::has_field_at( here,  p, false ) ? 5 * here.get_field_intensity( p, fd_fire ) : 0;
+                ccb::domains::maps::has_field_at( here,  p, false ) ? 5 * here.get_field_intensity( p,
+                        fd_fire ) : 0;
             ret += fire_intensity;
         }
         return ret;
@@ -532,7 +533,8 @@ void monster::add_msg_player_or_npc( const game_message_params &params,
 void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const int dist,
                           bool provocative )
 {
-    if( ccb::domains::creatures::is_weather_frozen( *this ) || !can_hear() || get_effect_int( effect_weather_torpor ) >= 2 ) {
+    if( ccb::domains::creatures::is_weather_frozen( *this ) || !can_hear() ||
+        get_effect_int( effect_weather_torpor ) >= 2 ) {
         return;
     }
 

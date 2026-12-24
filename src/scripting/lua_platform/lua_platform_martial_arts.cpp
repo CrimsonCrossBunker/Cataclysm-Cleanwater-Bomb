@@ -429,7 +429,8 @@ sol::table technique_state_result(
         return make_game_error_result( state, *error );
     }
     const matec_id technique( id.value() );
-    const ret_val<void> availability = ccb::domains::character::active_technique_availability( *character,  technique );
+    const ret_val<void> availability = ccb::domains::character::active_technique_availability(
+                                           *character,  technique );
     sol::table snapshot = state.create_table();
     snapshot["id"] = id;
     snapshot["available"] = availability.success();

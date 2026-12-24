@@ -109,8 +109,10 @@ void talk_function::start_training_seminar( npc &p )
     cata_assert( p.world() != nullptr && p.world()->creatures() != nullptr &&
                  p.world()->primary_avatar() != nullptr );
     std::vector<npc *> followers =
-        p.world()->creatures()->get_npcs_if( [&p]( const npc & n ) {
-        return n.is_player_ally() && n.is_following() && ccb::domains::character::can_hear( n,  p.pos_bub(), ccb::domains::character::get_shout_volume( p ) );
+    p.world()->creatures()->get_npcs_if( [&p]( const npc & n ) {
+        return n.is_player_ally() && n.is_following() &&
+               ccb::domains::character::can_hear( n,  p.pos_bub(),
+                       ccb::domains::character::get_shout_volume( p ) );
     } );
     std::vector<Character *> students;
     for( npc *n : followers ) {
@@ -231,7 +233,8 @@ bool is_seminar_follower( const Character &teacher, const Character &student, co
     return follower && &student != &teacher && roster.count( follower->getID() ) != 0 &&
            !is_player_proxy_npc( *follower ) && !follower->has_native_player_control() &&
            follower->is_player_ally() && follower->is_following() &&
-           ccb::domains::character::can_hear( *(follower),  teacher.pos_bub( here ), ccb::domains::character::get_shout_volume( teacher ) );
+           ccb::domains::character::can_hear( *( follower ),  teacher.pos_bub( here ),
+                   ccb::domains::character::get_shout_volume( teacher ) );
 }
 
 class training_group

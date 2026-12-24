@@ -119,7 +119,7 @@ void content_transaction::impl::apply_damage_metadata()
                               damage_info_order::info_disp::BASIC :
                               damage_info_order::info_disp::DETAILED;
         const auto assign_section = []( damage_info_order::damage_info_order_entry & target,
-                                        const damage_info_order_section_definition_data & value ) {
+        const damage_info_order_section_definition_data & value ) {
             target.order = static_cast<int>( value.order );
             target.show_type = value.show_type;
         };
@@ -221,7 +221,7 @@ void content_transaction::impl::apply_visual_and_combat_metadata()
             native.values_.push_back( std::move( value ) );
         }
         std::sort( native.values_.begin(), native.values_.end(),
-                   []( const mood_face_value & left, const mood_face_value & right ) {
+        []( const mood_face_value & left, const mood_face_value & right ) {
             return left.value() > right.value();
         } );
         detail::mood_face_registry().restore( native );

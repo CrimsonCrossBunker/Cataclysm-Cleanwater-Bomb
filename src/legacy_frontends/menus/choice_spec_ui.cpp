@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "domains/systems/cached_options.h"
 #include "domains/systems/coordinates.h"
 #include "domains/game/sim_world.h"
 #include "domains/items/item_firearm_ops.h"
@@ -24,6 +26,7 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "domains/map/map.h"
 #include "activities/player_activity.h"
@@ -123,10 +126,10 @@ protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &sp
         }
         if( !allowed.empty() ) {
             const std::optional<tripoint_bub_ms> picked = ::choose_adjacent_highlight(
-                here, prompt, _( "No valid adjacent target." ),
-                [&here, &allowed]( const tripoint_bub_ms & p ) {
-                    return allowed.count( here.get_abs( p ) ) > 0;
-                }, false, false );
+                        here, prompt, _( "No valid adjacent target." ),
+            [&here, &allowed]( const tripoint_bub_ms & p ) {
+                return allowed.count( here.get_abs( p ) ) > 0;
+            }, false, false );
             if( !picked ) {
                 ans.cancelled = true;
                 return ans;
@@ -146,6 +149,93 @@ protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &sp
     const tripoint_abs_ms abs_p = here.get_abs( *chosen );
     ans.confirmed = true;
     ans.target_coord = protocol::world_coord{ abs_p.x(), abs_p.y(), abs_p.z() };
+    return ans;
+}
+
+void configure_choice_menu( uilist &menu, const protocol::ChoiceSpec &spec )
+{
+    menu.allow_cancel = spec.allow_cancel;
+    menu.desc_enabled = std::any_of( spec.options.begin(), spec.options.end(),
+    []( const protocol::ChoiceOption & option ) {
+        return !option.description.empty();
+    } );
+    menu.hilight_disabled = menu.desc_enabled;
+    const auto first_enabled = std::find_if( spec.options.begin(), spec.options.end(),
+    []( const protocol::ChoiceOption & option ) {
+        return option.enabled;
+    } );
+    menu.selected = static_cast<int>( std::distance( spec.options.begin(), first_enabled ) );
+}
+
+protocol::ChoiceAnswer present_select_one( const protocol::ChoiceSpec &spec,
+        const std::string &prompt )
+{
+    protocol::ChoiceAnswer ans;
+    ans.choice_id = spec.choice_id;
+    if( std::optional<protocol::ChoiceAnswer> rich =
+            choice_ui_detail::try_present_rich_select_one( spec, prompt ) ) {
+        return *rich;
+    }
+    uilist menu;
+    menu.text = prompt;
+    configure_choice_menu( menu, spec );
+    for( std::size_t i = 0; i < spec.options.size(); ++i ) {
+        const protocol::ChoiceOption &opt = spec.options[i];
+        menu.addentry_desc( static_cast<int>( i ), opt.enabled, MENU_AUTOASSIGN, opt.label,
+                            opt.description );
+    }
+    menu.query();
+    if( menu.ret < 0 || static_cast<std::size_t>( menu.ret ) >= spec.options.size() ) {
+        ans.cancelled = true;
+        return ans;
+    }
+    ans.confirmed = true;
+    ans.selected_index = menu.ret;
+    ans.selected_id = spec.options[menu.ret].id;
+    return ans;
+}
+
+protocol::ChoiceAnswer present_select_many( const protocol::ChoiceSpec &spec,
+        const std::string &prompt )
+{
+    protocol::ChoiceAnswer ans;
+    ans.choice_id = spec.choice_id;
+    std::vector<int> picked;
+    int last_idx = 0;
+    for( int iter = 0; iter < 256; ++iter ) {
+        uilist menu;
+        menu.text = prompt;
+        configure_choice_menu( menu, spec );
+        if( iter > 0 ) {
+            menu.selected = last_idx;
+        }
+        for( std::size_t i = 0; i < spec.options.size(); ++i ) {
+            const protocol::ChoiceOption &opt = spec.options[i];
+            const bool is_picked =
+                std::find( picked.begin(), picked.end(), static_cast<int>( i ) ) != picked.end();
+            menu.addentry_desc( static_cast<int>( i ), opt.enabled, MENU_AUTOASSIGN,
+                                ( is_picked ? "* " : "" ) + opt.label, opt.description );
+        }
+        const int done_ret = static_cast<int>( spec.options.size() );
+        menu.addentry( done_ret, true, 'f', _( "Finish selection" ) );
+        menu.query();
+        if( menu.ret < 0 ) {
+            ans.cancelled = true;
+            return ans;
+        }
+        if( menu.ret == done_ret ) {
+            break;
+        }
+        last_idx = menu.ret;
+        auto it = std::find( picked.begin(), picked.end(), menu.ret );
+        if( it != picked.end() ) {
+            picked.erase( it );
+        } else {
+            picked.push_back( menu.ret );
+        }
+    }
+    ans.confirmed = true;
+    ans.selected_indices = std::move( picked );
     return ans;
 }
 
@@ -171,65 +261,10 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
             ans.cancelled = false;
             return ans;
         }
-        case protocol::ChoiceKind::select_one: {
-            if( std::optional<protocol::ChoiceAnswer> rich =
-                    choice_ui_detail::try_present_rich_select_one( spec, prompt ) ) {
-                return *rich;
-            }
-            uilist menu;
-            menu.text = prompt;
-            menu.allow_cancel = spec.allow_cancel;
-            for( std::size_t i = 0; i < spec.options.size(); ++i ) {
-                const protocol::ChoiceOption &opt = spec.options[i];
-                menu.addentry( static_cast<int>( i ), opt.enabled, MENU_AUTOASSIGN, opt.label );
-            }
-            menu.query();
-            if( menu.ret < 0 || static_cast<std::size_t>( menu.ret ) >= spec.options.size() ) {
-                ans.cancelled = true;
-                return ans;
-            }
-            ans.confirmed = true;
-            ans.selected_index = menu.ret;
-            ans.selected_id = spec.options[menu.ret].id;
-            return ans;
-        }
-        case protocol::ChoiceKind::select_many: {
-            std::vector<int> picked;
-            int last_idx = 0;
-            for( int iter = 0; iter < 256; ++iter ) {
-                uilist menu;
-                menu.text = prompt;
-                menu.allow_cancel = spec.allow_cancel;
-                menu.selected = last_idx;
-                for( std::size_t i = 0; i < spec.options.size(); ++i ) {
-                    const protocol::ChoiceOption &opt = spec.options[i];
-                    const bool is_picked =
-                        std::find( picked.begin(), picked.end(), static_cast<int>( i ) ) != picked.end();
-                    menu.addentry( static_cast<int>( i ), opt.enabled, MENU_AUTOASSIGN,
-                                   ( is_picked ? "* " : "" ) + opt.label );
-                }
-                const int done_ret = static_cast<int>( spec.options.size() );
-                menu.addentry( done_ret, true, 'f', _( "Finish selection" ) );
-                menu.query();
-                if( menu.ret < 0 ) {
-                    ans.cancelled = true;
-                    return ans;
-                }
-                if( menu.ret == done_ret ) {
-                    break;
-                }
-                last_idx = menu.ret;
-                auto it = std::find( picked.begin(), picked.end(), menu.ret );
-                if( it != picked.end() ) {
-                    picked.erase( it );
-                } else {
-                    picked.push_back( menu.ret );
-                }
-            }
-            ans.confirmed = true;
-            ans.selected_indices = std::move( picked );
-            return ans;
-        }
+        case protocol::ChoiceKind::select_one:
+            return present_select_one( spec, prompt );
+        case protocol::ChoiceKind::select_many:
+            return present_select_many( spec, prompt );
         case protocol::ChoiceKind::target_coord: {
             return present_target_coord_spec( spec, prompt );
         }
@@ -262,10 +297,16 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
     return ans;
 }
 
+bool use_rich_interactive_choices( const sim::WorldRuntime *const rt ) noexcept
+{
+    return rt != nullptr && !test_mode && !ccb::core::has_active_ui_prompt_hook();
+}
+
 void bind_local_interactive_choices() noexcept
 {
     if( g != nullptr && !cata_mp::is_server_mode() ) {
-        g->runtime().set_interactive_choice_handler( present_choice_spec );
+        g->runtime().set_interactive_choice_handler(
+            present_choice_spec, use_rich_interactive_choices( &g->runtime() ) );
     }
 }
 
@@ -287,7 +328,7 @@ protocol::CommandResult dispatch_interactive_command(
         cmd.choices.push_back( std::move( answer ) );
     }
     return protocol::CommandResult::rejected( "choice_loop_limit",
-                                              "Exceeded interactive choice step limit" );
+            "Exceeded interactive choice step limit" );
 }
 
 } // namespace ccb::legacy_frontends::menus

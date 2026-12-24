@@ -443,12 +443,12 @@ sol::table modify_sleep(
     sol::table before =
         snapshot_needs( state, *character );
     if( adjustments.daily ) {
-        ccb::domains::character::mod_daily_sleep( *character, 
-            adjustments.daily->to_native() );
+        ccb::domains::character::mod_daily_sleep( *character,
+                adjustments.daily->to_native() );
     }
     if( adjustments.continuous ) {
-        ccb::domains::character::mod_continuous_sleep( *character, 
-            adjustments.continuous->to_native() );
+        ccb::domains::character::mod_continuous_sleep( *character,
+                adjustments.continuous->to_native() );
     }
     sol::table value = state.create_table();
     value["before"] = std::move( before );
@@ -519,8 +519,8 @@ sol::table set_health(
         ccb::domains::character::set_lifestyle( *character,  *adjustments.lifestyle );
     }
     if( adjustments.daily_health ) {
-        ccb::domains::character::set_daily_health( *character, 
-            *adjustments.daily_health );
+        ccb::domains::character::set_daily_health( *character,
+                *adjustments.daily_health );
     }
     sol::table value = state.create_table();
     value["before"] = std::move( before );
@@ -558,8 +558,8 @@ sol::table modify_health(
             *deltas.daily_health_cap );
     }
     if( deltas.health_tally ) {
-        ccb::domains::character::mod_health_tally( *character, 
-            *deltas.health_tally );
+        ccb::domains::character::mod_health_tally( *character,
+                *deltas.health_tally );
     }
     sol::table value = state.create_table();
     value["before"] = std::move( before );

@@ -604,7 +604,8 @@ static void stash_on_pet( const std::list<item> &items, monster &pet, Character 
 {
     units::volume remaining_volume = ccb::domains::items::get_volume_capacity( *
                                      ( pet.storage_item ) ) - ccb::domains::creatures::get_carried_volume( pet );
-    units::mass remaining_weight = pet.weight_capacity() - ccb::domains::creatures::get_carried_weight( pet );
+    units::mass remaining_weight = pet.weight_capacity() - ccb::domains::creatures::get_carried_weight(
+                                       pet );
     map &here = target_map( who );
 
     for( const item &it : items ) {

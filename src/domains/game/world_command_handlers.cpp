@@ -222,7 +222,8 @@ protocol::CommandResult handle_melee( sim::WorldRuntime &rt, sim::WorldMutationL
     }
     Creature *victim = rt.services().creatures->creature_at( bub, true );
     if( victim == nullptr || victim == who || victim->is_dead_state() ||
-        ( !who->is_adjacent( victim, false ) && !here->on_matching_stairs( who->pos_bub( *here ), bub ) ) ) {
+        ( !who->is_adjacent( victim, false ) &&
+          !here->on_matching_stairs( who->pos_bub( *here ), bub ) ) ) {
         return protocol::CommandResult::rejected(
                    "no_target", "No reachable living target at melee coordinates" );
     }

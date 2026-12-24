@@ -181,15 +181,17 @@ std::optional<construction_selection> construction_selection::prepare( Character
         temp_crafting_inventory nearby;
         nearby.form_from_map( who.pos_bub(), pickup_range, &who );
         for( const auto &group : con.requirements->get_components() ) {
-            auto choice = ccb::domains::character::select_item_component( who,  group, 1, nearby, true, is_crafting_component,
-                true, false, nullptr, automatic );
+            auto choice = ccb::domains::character::select_item_component( who,  group, 1, nearby, true,
+                          is_crafting_component,
+                          true, false, nullptr, automatic );
             if( choice.use_from == usage_from::cancel ) {
                 return std::nullopt;
             }
             selected.components.push_back( choice );
         }
         for( const auto &group : con.requirements->get_tools() ) {
-            auto choice = ccb::domains::character::select_tool_component( who,  group, 1, nearby, true, true, false,
+            auto choice = ccb::domains::character::select_tool_component( who,  group, 1, nearby, true, true,
+                          false,
             []( int charges ) {
                 return charges;
             }, automatic );
@@ -392,10 +394,10 @@ bool confirm_dig_lava_before_completion(
         return true;
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            you.world(),
-            ccb::protocol::ChoiceSpec::confirm(
-                "construction::dig_lava",
-                _( "The rock feels much warmer than normal.  Proceed?" ) ) );
+                you.world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "construction::dig_lava",
+                    _( "The rock feels much warmer than normal.  Proceed?" ) ) );
     if( ans == nullptr ) {
         return false;
     }
@@ -486,7 +488,7 @@ static void run_construction_post_specials(
     const auto answer = [&]( const std::string & key ) -> std::optional<bool> {
         const auto found = choices.find( key );
         return owned && found != choices.end() ?
-                                        std::make_optional( found->second == "yes" ) : std::nullopt;
+        std::make_optional( found->second == "yes" ) : std::nullopt;
     };
     for( const auto &special : built.post_specials ) {
         if( special == &construct::done_vehicle ) {
@@ -499,7 +501,8 @@ static void run_construction_post_specials(
                 special( terp, you );
             }
         } else if( special == &construct::done_wiring ) {
-            construct::complete_wiring( terp, you, owned ? answer( "reveal_wiring" ) : pre_choices.reveal_wiring );
+            construct::complete_wiring( terp, you,
+                                        owned ? answer( "reveal_wiring" ) : pre_choices.reveal_wiring );
         } else if( special == &construct::done_grave && pre_choices.grave_inscription.has_value() ) {
             construct::complete_grave( terp, you, pre_choices.grave_inscription );
         } else if( special == &construct::done_dig_stair ||
@@ -542,7 +545,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
     const auto award_xp = [&]( Character & practicer ) {
         for( const auto &pr : built.required_skills ) {
             practicer.practice( pr.first, static_cast<int>( ( 10 + 15 * pr.second ) *
-                ( 1 + built.time / 180000.0 ) ),
+                                ( 1 + built.time / 180000.0 ) ),
                                 static_cast<int>( pr.second * 1.25 ) );
         }
     };
@@ -616,16 +619,16 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
         };
         //~ $1 - task name, $2 - percentage complete
         const std::string menu_text = string_format( _( "%1$s    %2$d%% complete" ),
-            built.group->name(), pc->counter / 100000 );
+                                      built.group->name(), pc->counter / 100000 );
         const std::vector<ccb::protocol::ChoiceOption> prompt_options = {
             { "resume", string_format( _( "Resume %s" ), built.group->name() ), true },
             { "cancel", string_format( _( "Cancel %s" ), built.group->name() ), true },
             { "ignore", _( "Ignore" ), true }
         };
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                you.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "construction::partial_con", menu_text, prompt_options ) );
+                    you.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "construction::partial_con", menu_text, prompt_options ) );
         const int select_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
                                ? *ans->selected_index : ignore;
 

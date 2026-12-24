@@ -79,8 +79,8 @@ std::size_t detail::count_native_nearby_characters( const ccb::sim::WorldRuntime
         return 0;
     }
     const nearby_character_attitude filter = attitude == "allies" ? nearby_character_attitude::allies :
-        attitude == "not_allies" ? nearby_character_attitude::not_allies :
-        attitude == "hostile" ? nearby_character_attitude::hostile : nearby_character_attitude::any;
+            attitude == "not_allies" ? nearby_character_attitude::not_allies :
+            attitude == "hostile" ? nearby_character_attitude::hostile : nearby_character_attitude::any;
     return rt->creatures()->get_characters_if( [&]( const Character & candidate ) {
         if( candidate.is_hallucination() && !allow_hallucinations ) {
             return false;
@@ -396,7 +396,7 @@ sol::table nearby_monsters(
             continue;
         }
         const script_tripoint_coord coordinates = script_tripoint_coord::from_native(
-                coords::origin::abs, coords::scale::map_square, position.raw() );
+                    coords::origin::abs, coords::scale::map_square, position.raw() );
         if( origin.game_distance( coordinates ) <= radius ) {
             result.add( make_creature_handle( candidate, runtime_generation, world_generation ) );
         }
@@ -435,7 +435,7 @@ sol::table count_nearby_monsters(
         return nearby_monster_id_matches( candidate, ids, kind );
     } );
     return make_game_value_result( state, sol::make_object( state,
-            static_cast<std::int64_t>( count ) ) );
+                                   static_cast<std::int64_t>( count ) ) );
 }
 
 // Mirrors conditional_t::f_has_profession (src/condition.cpp): true when the

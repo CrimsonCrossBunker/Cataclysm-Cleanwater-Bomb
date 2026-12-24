@@ -53,10 +53,12 @@ maple_tree_items inspect_maple_tree( map &here, const tripoint_abs_ms &position 
         return result;
     }
     for( item &value : here.i_at( here.get_bub( position ) ) ) {
-        if( !result.tap && ccb::domains::items::get_quality_nonrecursive( value,  quality_id( "TREE_TAP" ) ) > 0 ) {
+        if( !result.tap &&
+            ccb::domains::items::get_quality_nonrecursive( value,  quality_id( "TREE_TAP" ) ) > 0 ) {
             result.tap = item_location( map_cursor( here, position ), &value );
         }
-        if( !result.container && ( ccb::domains::items::will_spill( value ) || ccb::domains::items::is_watertight_container( value ) ) ) {
+        if( !result.container && ( ccb::domains::items::will_spill( value ) ||
+                                   ccb::domains::items::is_watertight_container( value ) ) ) {
             result.container = item_location( map_cursor( here, position ), &value );
             for( item *contained : value.all_items_top() ) {
                 if( contained->typeId() == itype_id( "maple_sap" ) && contained->charges > 0 ) {
@@ -125,8 +127,8 @@ bool plant_relay_corn( Character &who, map &here, const tripoint_bub_ms &tile,
 
 bool maple_container_accepts_sap( const item_location &container )
 {
-    return container && ccb::domains::items::get_remaining_capacity_for_liquid( *(container), 
-               item( itype_id( "maple_sap" ), calendar::turn_zero ), true ) > 0;
+    return container && ccb::domains::items::get_remaining_capacity_for_liquid( *( container ),
+            item( itype_id( "maple_sap" ), calendar::turn_zero ), true ) > 0;
 }
 
 bool can_move_maple_item( Character &who, const item_location &source )
@@ -148,14 +150,14 @@ item_location stage_maple_item( map &here, item_location source,
         return item_location();
     }
     item &placed = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( destination ),
-        std::move( value ) );
+                   std::move( value ) );
     return placed.is_null() ? item_location() : item_location( map_cursor( here, destination ),
             &placed );
 }
 
 bool validate_maple_tree_work( Character &who, map &here, const tripoint_bub_ms &,
-                             const farming_command &command, const maple_tree_items &installed,
-                             const item_location &tap, const item_location &container )
+                               const farming_command &command, const maple_tree_items &installed,
+                               const item_location &tap, const item_location &container )
 {
     const bool installing = command.action == farming_action::maple_tap;
     if( !tap || ( command.container && !container ) ||
@@ -200,8 +202,8 @@ bool validate_maple_tree_work( Character &who, map &here, const tripoint_bub_ms 
 }
 
 bool collect_maple_sap( Character &who, map &here, const tripoint_bub_ms &tile,
-                      const farming_command &command, const maple_tree_items &installed,
-                      item_location &container )
+                        const farming_command &command, const maple_tree_items &installed,
+                        item_location &container )
 {
     const auto context = here.get_context_reference();
     const auto &choice = command.sap_destination;
@@ -354,8 +356,8 @@ void deliver_vegetation_products( Character &who, map &here, const tripoint_abs_
 }
 
 void pick_flower_products( Character &who, map &here, const tripoint_bub_ms &tile,
-                          const tripoint_abs_ms &origin, bool poppy, bool cactus, bool dahlia,
-                          vegetation_products &products )
+                           const tripoint_abs_ms &origin, bool poppy, bool cactus, bool dahlia,
+                           vegetation_products &products )
 {
     here.furn_set( tile, furn_str_id::NULL_ID() );
     if( poppy ) {

@@ -134,14 +134,14 @@ void calc_driving_offset( ccb::sim::WorldRuntime &wr, vehicle *veh )
     const float max_offset_vel = std::min( max_offset.y(), max_offset.x() ) *
                                  ::vehicles::vmiph_per_tile;
     float velocity = veh->velocity;
-    rl_vec2d offset = ccb::domains::vehicles::kinematics::move_vec( *(veh) );
+    rl_vec2d offset = ccb::domains::vehicles::kinematics::move_vec( *( veh ) );
     if( !veh->skidding && veh->player_in_control( here,  sw.u ) &&
         std::abs( veh->cruise_velocity - veh->velocity ) < 7 * ::vehicles::vmiph_per_tile ) {
         // Use cruise_velocity, but only if
         // it is not too different from the actual velocity.
         // The actual velocity changes too often (see above slowdown).
         // Using it makes would make the offset change far too often.
-        offset = ccb::domains::vehicles::kinematics::face_vec( *(veh) );
+        offset = ccb::domains::vehicles::kinematics::face_vec( *( veh ) );
         velocity = veh->cruise_velocity;
     }
     const float rel_offset = inverse_lerp( min_offset_vel, max_offset_vel, velocity );
@@ -271,11 +271,13 @@ void vehicle_turning_assist( ccb::sim::WorldRuntime &wr )
         return;
     }
     if( veh->velocity <= 0 || veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ||
-        veh->can_use_rails( here ) || !ccb::domains::vehicles::kinematics::valid_wheel_config( *(veh),  here ) ||
-        ccb::domains::vehicles::kinematics::steering_effectiveness( *(veh),  here ) <= 0.0f || !ccb::domains::vehicles::kinematics::can_control_on_land( *(veh),  sw.u ) ||
+        veh->can_use_rails( here ) ||
+        !ccb::domains::vehicles::kinematics::valid_wheel_config( *( veh ),  here ) ||
+        ccb::domains::vehicles::kinematics::steering_effectiveness( *( veh ),  here ) <= 0.0f ||
+        !ccb::domains::vehicles::kinematics::can_control_on_land( *( veh ),  sw.u ) ||
         veh->is_autodriving || veh->autopilot_on ) {
         ccb::sim::messages::push( here.world(),  m_info,
-                 _( "Turning assistance requires a forward-moving land vehicle under your control." ) );
+                                  _( "Turning assistance requires a forward-moving land vehicle under your control." ) );
         return;
     }
     const safe_reference<vehicle> lifetime = veh->get_safe_reference();
@@ -303,14 +305,14 @@ void vehicle_turning_assist( ccb::sim::WorldRuntime &wr )
     const std::optional<vehicle_turning_arc> arc = vehicle_turning_arc::through( forward, lateral );
     if( !arc ) {
         ccb::sim::messages::push( here.world(),  m_info,
-                 _( "That point requires too sharp a turn.  Choose a point farther ahead and to one side." ) );
+                                  _( "That point requires too sharp a turn.  Choose a point farther ahead and to one side." ) );
         return;
     }
-    ccb::domains::vehicles::kinematics::pldrive( *(veh),  here, sw.u, 0, 0, 0, arc );
+    ccb::domains::vehicles::kinematics::pldrive( *( veh ),  here, sw.u, 0, 0, 0, arc );
     if( lifetime && veh->turning_arc ) {
         sw.vehicle_guidance = true;
         ccb::sim::messages::push( here.world(),  m_info,
-                 _( "Turning assistance engaged.  Steer manually, brake, or choose this action again to cancel." ) );
+                                  _( "Turning assistance engaged.  Steer manually, brake, or choose this action again to cancel." ) );
     }
 }
 
@@ -341,7 +343,8 @@ std::optional<tripoint_rel_ms> get_veh_dir_indicator_location( const ccb::sim::W
         if( !veh ) {
             return std::nullopt;
         }
-        rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *(veh) ) : ccb::domains::vehicles::kinematics::face_vec( *(veh) );
+        rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *( veh ) ) :
+                        ccb::domains::vehicles::kinematics::face_vec( *( veh ) );
         float r = 10.0f;
         return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ),
                                 sw.u.posz() );
@@ -351,9 +354,11 @@ std::optional<tripoint_rel_ms> get_veh_dir_indicator_location( const ccb::sim::W
         return std::nullopt;
     }
     vehicle *const veh = &vp->vehicle();
-    rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *(veh) ) : ccb::domains::vehicles::kinematics::face_vec( *(veh) );
+    rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *( veh ) ) :
+                    ccb::domains::vehicles::kinematics::face_vec( *( veh ) );
     float r = 10.0f;
-    return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ), sw.u.posz() );
+    return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ),
+                            sw.u.posz() );
 }
 
 void toggle_debug_hour_timer( ccb::sim::WorldRuntime &wr )

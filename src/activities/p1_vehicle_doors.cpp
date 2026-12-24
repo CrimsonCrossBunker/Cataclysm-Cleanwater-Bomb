@@ -52,10 +52,12 @@ bool try_start_close_vehicle_part( player_activity &act, Character &who, map & /
     const int vpart = vp ? vp->part_index() : vp_who->part_index();
     const bool outside = veh_pointer_or_null( vp_who ) != veh;
     if( !outside && veh->is_subtile() ) {
-        closed_vehicle_part = veh->find_directional_door_part( who, closep.xy() - who.pos_bub().xy(), false );
+        closed_vehicle_part = veh->find_directional_door_part( who, closep.xy() - who.pos_bub().xy(),
+                              false );
     }
     if( closed_vehicle_part < 0 && vp ) {
-        closed_vehicle_part = ccb::domains::vehicles::interaction::next_part_to_close( *veh, vpart, outside );
+        closed_vehicle_part = ccb::domains::vehicles::interaction::next_part_to_close( *veh, vpart,
+                              outside );
     }
     const int inside_closable = ccb::domains::vehicles::interaction::next_part_to_close( *veh, vpart );
     const int openable = ccb::domains::vehicles::interaction::next_part_to_open( *veh, vpart );
@@ -72,7 +74,8 @@ bool try_start_close_vehicle_part( player_activity &act, Character &who, map & /
             return true;
         }
     } else if( inside_closable >= 0 ) {
-        who.add_msg_if_player( m_info, _( "That %s can only be closed from the inside." ), veh->part( inside_closable ).name() );
+        who.add_msg_if_player( m_info, _( "That %s can only be closed from the inside." ),
+                               veh->part( inside_closable ).name() );
     } else if( openable >= 0 ) {
         who.add_msg_if_player( m_info, _( "That %s is already closed." ), veh->part( openable ).name() );
     } else {
@@ -111,7 +114,8 @@ void finish_close_vehicle_part( player_activity &act, Character &who, map &here,
         act.set_to_null();
         return;
     }
-    who.add_msg_if_player( _( "You close the %1$s's %2$s." ), veh->name, veh->part( closing_part ).name() );
+    who.add_msg_if_player( _( "You close the %1$s's %2$s." ), veh->name,
+                           veh->part( closing_part ).name() );
     ccb::domains::vehicles::interaction::close( *veh, here, closing_part );
 }
 
@@ -137,7 +141,8 @@ void close_tile_activity_actor::start( player_activity &act, Character &who )
     const bool inside = !here.is_outside( who.pos_bub() );
     const tripoint_bub_ms closep = tile_location;
     target_location = here.get_abs( closep );
-    if( !here.inbounds( closep ) || !here.inbounds( who.pos_abs() ) || who.pos_bub().z() != closep.z() ||
+    if( !here.inbounds( closep ) || !here.inbounds( who.pos_abs() ) ||
+        who.pos_bub().z() != closep.z() ||
         square_dist( who.pos_bub().xy(), closep.xy() ) > 1 || who.is_dead_state() ) {
         act.set_to_null();
         return;
@@ -145,8 +150,10 @@ void close_tile_activity_actor::start( player_activity &act, Character &who )
     const optional_vpart_position vp = here.veh_at( closep );
     const optional_vpart_position vp_who = here.veh_at( who.pos_bub() );
     if( vp || ( vp_who && vp_who->vehicle().is_subtile() &&
-                vp_who->vehicle().find_directional_door_part( who, closep.xy() - who.pos_bub().xy(), false ) >= 0 ) ) {
-        try_start_close_vehicle_part( act, who, here, closep, vp, vp_who, closed_vehicle_part, close_success,
+                vp_who->vehicle().find_directional_door_part( who, closep.xy() - who.pos_bub().xy(),
+                        false ) >= 0 ) ) {
+        try_start_close_vehicle_part( act, who, here, closep, vp, vp_who, closed_vehicle_part,
+                                      close_success,
                                       vehicle_uid, part_uid );
         return;
     }
@@ -173,9 +180,12 @@ void close_tile_activity_actor::start( player_activity &act, Character &who )
     if( here.furn( closep ) != furn_f_safe_o && !items_in_way.empty() ) {
         const units::volume max_nudge = 25_liter;
         const auto toobig = std::find_if( items_in_way.begin(), items_in_way.end(),
-        [&max_nudge]( const item & it ) { return it.volume() > max_nudge; } );
+        [&max_nudge]( const item & it ) {
+            return it.volume() > max_nudge;
+        } );
         if( toobig != items_in_way.end() ) {
-            who.add_msg_if_player( m_info, _( "The %s is too big to just nudge out of the way." ), toobig->tname() );
+            who.add_msg_if_player( m_info, _( "The %s is too big to just nudge out of the way." ),
+                                   toobig->tname() );
             act.set_to_null();
             return;
         } else if( items_in_way.stored_volume() > max_nudge ) {
@@ -193,7 +203,8 @@ void close_tile_activity_actor::finish( player_activity &act, Character &who )
 {
     map &here = target_map( who );
     const tripoint_bub_ms closep = target_location ? here.get_bub( *target_location ) : tile_location;
-    if( !here.inbounds( closep ) || !here.inbounds( who.pos_abs() ) || who.pos_bub().z() != closep.z() ||
+    if( !here.inbounds( closep ) || !here.inbounds( who.pos_abs() ) ||
+        who.pos_bub().z() != closep.z() ||
         square_dist( who.pos_bub().xy(), closep.xy() ) > 1 || who.is_dead_state() ) {
         act.set_to_null();
         return;

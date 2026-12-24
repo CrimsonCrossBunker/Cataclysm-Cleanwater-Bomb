@@ -58,7 +58,7 @@ void grade_water_column( mapgendata &dat );
 bool elevation_active( const ccb::sim::WorldRuntime *world );
 double surface_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position );
 double shore_bank_elevation( const ccb::sim::WorldRuntime *world, point_abs_ms position,
-                            double natural_height );
+                             double natural_height );
 double road_edge_grade( const ccb::sim::WorldRuntime *world,
                         point_abs_omt from, point_abs_omt to );
 void fill_surface_corners( const ccb::sim::WorldRuntime *world, point_abs_omt origin,

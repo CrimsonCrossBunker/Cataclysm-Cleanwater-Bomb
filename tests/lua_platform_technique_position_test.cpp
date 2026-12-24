@@ -74,7 +74,8 @@ TEST_CASE( "lua_platform_target_policy_rechecks_non_hostile_targets_before_costs
            "[lua][platform][martial_arts][active_technique]" )
 {
     namespace platform = cata::lua_platform;
-    const std::string mode = GENERATE( "allow", "deny", "changed", "missing_runtime", "exception", "non_boolean" );
+    const std::string mode = GENERATE( "allow", "deny", "changed", "missing_runtime", "exception",
+                                       "non_boolean" );
     CAPTURE( mode );
     clear_avatar();
     clear_map();

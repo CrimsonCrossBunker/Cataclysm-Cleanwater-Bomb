@@ -253,7 +253,8 @@ bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
     // equipment placer
     if( ccb::sim::random::chance( m.world(),  3 ) ) {
         m.furn_set( layout.equipment, furn_f_crate_c );
-        m.place_items( Item_spawn_data_mine_equipment, 100, tripoint_bub_ms( layout.equipment, abs_sub.z() ),
+        m.place_items( Item_spawn_data_mine_equipment, 100, tripoint_bub_ms( layout.equipment,
+                       abs_sub.z() ),
                        tripoint_bub_ms( layout.equipment, abs_sub.z() ), true,
                        calendar::start_of_cataclysm_for( m.world() ), 100 );
     }
@@ -427,7 +428,8 @@ bool mx_corpses( map &m, const tripoint_abs_sm &abs_sub )
     return true;
 }
 
-static bool city_has_fungal_zone( const ccb::sim::WorldRuntime *world, const tripoint_abs_sm &abs_sub )
+static bool city_has_fungal_zone( const ccb::sim::WorldRuntime *world,
+                                  const tripoint_abs_sm &abs_sub )
 {
     if( world == nullptr || world->overmaps() == nullptr ) {
         return false;

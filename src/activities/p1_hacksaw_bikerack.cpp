@@ -120,7 +120,7 @@ void hacksaw_activity_actor::start( player_activity &act, Character &who )
 
     quality_at_start = qual;
     powered = type ? ( ( *type )->charges_to_use() > 0 || !( *type )->firing_requirements.empty() ) :
-              ccb::domains::items::needs_charges_to_use( *(tool) );
+              ccb::domains::items::needs_charges_to_use( *( tool ) );
 
     // Speed based on the SAW_M quality.  A hacksaw, at SAW_M 2, matches the duration in JSON data.
     // The reciprocating saw has SAW_M 3 and it cuts twice as fast as a hacksaw since it's an 800
@@ -140,10 +140,11 @@ void hacksaw_activity_actor::do_turn( player_activity &act, Character &who )
     bool supplied = false;
     if( mounted ) {
         supplied = consume_mounted_tool_turn( who, here, *mounted );
-    } else if( ccb::domains::items::ammo_sufficient( *(tool),  &who, "HACKSAW" ) ) {
+    } else if( ccb::domains::items::ammo_sufficient( *( tool ),  &who, "HACKSAW" ) ) {
         const auto scale = tool->type->ammo_scale.find( "HACKSAW" );
         const int uses = scale == tool->type->ammo_scale.end() ? 1 : scale->second;
-        supplied = ccb::domains::items::consume_tool_uses( *(tool),  uses, here, tool.pos_bub( here ), &who ) == uses;
+        supplied = ccb::domains::items::consume_tool_uses( *( tool ),  uses, here, tool.pos_bub( here ),
+                   &who ) == uses;
     }
     if( !supplied ) {
         const std::string name = mounted ? itype_id( mounted->tool.tool )->nname( 1 ) : tool->tname();
@@ -254,7 +255,7 @@ void hacksaw_activity_actor::bind_owned_work( Character &who, const tripoint_abs
     }
     quality_at_start = get_tool_quality();
     powered = type ? ( ( *type )->charges_to_use() > 0 || !( *type )->firing_requirements.empty() ) :
-              ( tool && ccb::domains::items::needs_charges_to_use( *(tool) ) );
+              ( tool && ccb::domains::items::needs_charges_to_use( *( tool ) ) );
 }
 
 bool hacksaw_activity_actor::continue_work( player_activity &act, Character &who )
@@ -265,7 +266,7 @@ bool hacksaw_activity_actor::continue_work( player_activity &act, Character &who
         // turns and saves retain the exact vehicle and hardware identities.
         const optional_vpart_position part = here.veh_at( *veh_pos );
         const auto source = part ? capture_mounted_tool( part->vehicle(), here.get_abs( *veh_pos ),
-            *type, "HACKSAW" ) : std::nullopt;
+                            *type, "HACKSAW" ) : std::nullopt;
         if( !source || !here.inbounds( target ) ) {
             act.set_to_null();
             return false;
@@ -296,7 +297,8 @@ float hacksaw_activity_actor::exertion_level() const
 {
     const bool legacy_powered = type && ( ( *type )->charges_to_use() > 0 ||
                                           !( *type )->firing_requirements.empty() );
-    return ( powered || legacy_powered || ( !type && tool && ccb::domains::items::needs_charges_to_use( *(tool) ) ) ) ?
+    return ( powered || legacy_powered || ( !type && tool &&
+                                            ccb::domains::items::needs_charges_to_use( *( tool ) ) ) ) ?
            LIGHT_EXERCISE : get_type()->exertion_level();
 }
 
@@ -316,7 +318,7 @@ int hacksaw_activity_actor::get_tool_quality() const
         }
         return quality;
     }
-    return tool ? ccb::domains::items::get_quality( *(tool),  qual_SAW_M ) : 0;
+    return tool ? ccb::domains::items::get_quality( *( tool ),  qual_SAW_M ) : 0;
 }
 
 bool hacksaw_activity_actor::can_resume_with_internal( const activity_actor &other,
@@ -427,7 +429,8 @@ void bikerack_racking_activity_actor::finish( player_activity &act, Character &w
     vehicle &parent_veh = ovp_parent->vehicle();
     vehicle &racked_veh = ovp_racked->vehicle();
 
-    if( !ccb::domains::vehicles::topology::merge_rackable_vehicle( parent_veh,  &here, &racked_veh, racks ) ) {
+    if( !ccb::domains::vehicles::topology::merge_rackable_vehicle( parent_veh,  &here, &racked_veh,
+            racks ) ) {
         debugmsg( "racking actor failed: failed racking %s on %s, racks: [%s].",
                   racked_veh.name, parent_veh.name, enumerate_ints_to_string( racks ) );
     }
@@ -483,7 +486,8 @@ void bikerack_unracking_activity_actor::finish( player_activity &act, Character 
 
     vehicle &parent_vehicle = ovp->vehicle();
 
-    if( !ccb::domains::vehicles::topology::remove_carried_vehicle( parent_vehicle,  here, parts, racks ) ) {
+    if( !ccb::domains::vehicles::topology::remove_carried_vehicle( parent_vehicle,  here, parts,
+            racks ) ) {
         debugmsg( "unracking actor failed on %s, parts: [%s], racks: [%s]", parent_vehicle.name,
                   enumerate_ints_to_string( parts ), enumerate_ints_to_string( racks ) );
     }

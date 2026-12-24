@@ -50,7 +50,19 @@ done < <(git ls-files -z -- \
     'data/core/*.lua' 'data/json/*.data.lua' 'data/lua/*.lua' 'data/mods/*.lua' \
     ':!:data/lua/types/*' ':!:data/lua/reference/*' \
     ':!:data/lua/templates/*' ':!:data/mods/TEST_DATA/*' \
-    ':!:data/mods/Standard_Combat_Tests/*')
+    ':!:data/mods/Standard_Combat_Tests/*' \
+    ':!:data/core/sentinels.data.lua' \
+    ':!:data/json/debug/*' \
+    ':!:data/json/furniture_and_terrain/terrain-regional-pseudo.data.lua' \
+    ':!:data/json/furniture_and_terrain/furniture-regional-pseudo.data.lua' \
+    ':!:data/json/items/tool/debug_tools.data.lua' \
+    ':!:data/json/npcs/BG_traits.data.lua' \
+    ':!:data/json/npcs/TALK_TEST.data.lua' \
+    ':!:data/mods/aftershock_exoplanet/npcs/Backgrounds/BG_traits_afs.data.lua' \
+    ':!:data/mods/aftershock_exoplanet/npcs/cyborg_npcs/backgrounds/bg_traits_cyborg.data.lua' \
+    ':!:data/mods/Magiclysm/Spells/debug.data.lua' \
+    ':!:data/mods/dda/generic_items/debug/teleportation.lua' \
+    ':!:data/mods/dda/inherited_items/items/tool/debug_tools.lua')
 if [ -n "${lua_sources[*]-}" ]; then
     lua_template=$(mktemp)
     base_norm=$(mktemp)
@@ -153,19 +165,7 @@ if ! lang/extract_json_strings.py \
         -x data/mods/TEST_DATA \
         -x data/mods/Standard_Combat_Tests \
         -x data/json/debug \
-        -X data/json/effects_on_condition/example_eocs.json \
-        -X data/json/furniture_and_terrain/terrain-regional-pseudo.json \
-        -X data/json/furniture_and_terrain/furniture-regional-pseudo.json \
-        -X data/json/items/book/abstract.json \
-        -X data/json/items/tool/debug_tools.json \
-        -X data/json/npcs/BG_traits.json \
-        -X data/json/npcs/TALK_TEST.json \
-        -X data/json/recipes/basecamps/special_hardcoded.json \
-        -X data/core/sentinels.json \
         -X data/raw/color_templates/no_bright_background.json \
-        -X data/mods/aftershock_exoplanet/npcs/Backgrounds/BG_traits_afs.json \
-        -X data/mods/aftershock_exoplanet/npcs/cyborg_npcs/backgrounds/bg_traits_cyborg.json \
-        -X data/mods/Magiclysm/Spells/debug.json \
         -n "$package $version" \
         -r lang/po/base.pot
 then
@@ -178,6 +178,7 @@ if ! msguniq -o lang/po/cataclysm-dda.pot lang/po/base.pot; then
     echo "Error in merging translation templates. Aborting."
     exit 1
 fi
+rm -f lang/po/base.pot
 sed -i "/^#\. #-#-#-#-#  [a-zA-Z0-9(). -]*#-#-#-#-#$/d" lang/po/cataclysm-dda.pot
 
 # convert line endings to unix

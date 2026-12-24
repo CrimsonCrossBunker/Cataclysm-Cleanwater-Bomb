@@ -30,6 +30,10 @@ struct grabbed_object {
 // grab state. Execution resolves it again after UI/network delay.
 struct grab_selection {
     bool release = false;
+    int64_t monster_id = 0;
+    int character_id = -1;
+    bool attack = false;
+    std::optional<tripoint_abs_ms> throw_target;
     tripoint_abs_ms position;
     int64_t vehicle_id = 0;
     int64_t part_id = 0;

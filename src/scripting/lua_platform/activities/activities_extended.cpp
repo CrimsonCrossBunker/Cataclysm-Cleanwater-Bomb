@@ -184,7 +184,8 @@ void install_pickup_item_api(
         value["quantity"] = quantity;
         value["item_uid"] = item_uid;
         value["input_handle_retired"] = true;
-        value["activity"] = activity_snapshot( state, capture_activity_snapshot( character->mind().activity ) );
+        value["activity"] = activity_snapshot( state,
+                                               capture_activity_snapshot( character->mind().activity ) );
         return make_game_value_result( state, sol::make_object( state, std::move( value ) ) );
     } );
 }
@@ -198,8 +199,8 @@ void install_pickup_at_api(
     const activity_pickup_selector &pickup_selector )
 {
     activities.set_function( "pickup_at",
-    [require_write, has_active_callback, pickup_selector, current_runtime_generation,
-     current_world_generation]( sol::this_state lua, const game_handle & character_handle,
+                             [require_write, has_active_callback, pickup_selector, current_runtime_generation,
+                                             current_world_generation]( sol::this_state lua, const game_handle & character_handle,
     const script_tripoint_coord & target, const sol::optional<sol::table> &requested_options ) {
         constexpr std::string_view api_name = "services.activities.pickup_at";
         require_write();
@@ -244,7 +245,8 @@ void install_pickup_at_api(
         sol::table value = state.create_table();
         value["scheduled"] = !selected.empty();
         value["selected_count"] = static_cast<std::int64_t>( selected.size() );
-        value["activity"] = activity_snapshot( state, capture_activity_snapshot( character->mind().activity ) );
+        value["activity"] = activity_snapshot( state,
+                                               capture_activity_snapshot( character->mind().activity ) );
         return make_game_value_result( state, sol::make_object( state, std::move( value ) ) );
     } );
 }
@@ -396,7 +398,7 @@ void install_start_training_api(
     activities.set_function(
         "start_training",
         [require_write, current_runtime_generation,
-         current_world_generation](
+                        current_world_generation](
             sol::this_state lua,
             const game_handle & teacher_handle,
             const sol::table & trainee_handles,
@@ -488,7 +490,7 @@ void install_wait_and_practice_apis(
     activities.set_function(
         "wait_for_npc",
         [require_write, current_runtime_generation,
-         current_world_generation](
+                        current_world_generation](
             sol::this_state lua,
             const game_handle & character_handle,
             const game_handle & npc_handle,
@@ -545,7 +547,7 @@ void install_wait_and_practice_apis(
     activities.set_function(
         "target_practice",
         [require_write, current_runtime_generation,
-         current_world_generation](
+                        current_world_generation](
             sol::this_state lua,
     const game_handle & character_handle ) {
         require_write();
@@ -590,7 +592,7 @@ void install_suspend_and_resume_apis(
     const std::function<void()> &require_write )
 {
     activities.set_function( "suspend",
-    [require_write, current_runtime_generation, current_world_generation](
+                             [require_write, current_runtime_generation, current_world_generation](
     sol::this_state lua, const game_handle & character_handle ) {
         require_write();
         sol::state_view state( lua );
@@ -626,7 +628,7 @@ void install_suspend_and_resume_apis(
     } );
 
     activities.set_function( "resume",
-    [require_write, current_runtime_generation, current_world_generation](
+                             [require_write, current_runtime_generation, current_world_generation](
     sol::this_state lua, const game_handle & character_handle ) {
         require_write();
         sol::state_view state( lua );
@@ -671,7 +673,7 @@ void install_backlog_and_cancel_apis(
     const std::function<void()> &require_write )
 {
     activities.set_function( "clear_backlog",
-    [require_write, current_runtime_generation, current_world_generation](
+                             [require_write, current_runtime_generation, current_world_generation](
     sol::this_state lua, const game_handle & character_handle ) {
         require_write();
         sol::state_view state( lua );
@@ -693,7 +695,7 @@ void install_backlog_and_cancel_apis(
     } );
 
     activities.set_function( "cancel",
-    [require_write, current_runtime_generation, current_world_generation](
+                             [require_write, current_runtime_generation, current_world_generation](
     sol::this_state lua, const game_handle & character_handle ) {
         require_write();
         sol::state_view state( lua );
@@ -782,13 +784,18 @@ void install_activity_api_extended(
     const activity_pickup_selector &pickup_selector )
 {
     static_cast<void>( require_read );
-    install_pickup_item_api( activities, current_runtime_generation, current_world_generation, require_write );
+    install_pickup_item_api( activities, current_runtime_generation, current_world_generation,
+                             require_write );
     install_pickup_at_api( activities, current_runtime_generation, current_world_generation,
                            require_write, has_active_callback, pickup_selector );
-    install_start_training_api( activities, current_runtime_generation, current_world_generation, require_write );
-    install_wait_and_practice_apis( activities, current_runtime_generation, current_world_generation, require_write );
-    install_suspend_and_resume_apis( activities, current_runtime_generation, current_world_generation, require_write );
-    install_backlog_and_cancel_apis( activities, current_runtime_generation, current_world_generation, require_write );
+    install_start_training_api( activities, current_runtime_generation, current_world_generation,
+                                require_write );
+    install_wait_and_practice_apis( activities, current_runtime_generation, current_world_generation,
+                                    require_write );
+    install_suspend_and_resume_apis( activities, current_runtime_generation, current_world_generation,
+                                     require_write );
+    install_backlog_and_cancel_apis( activities, current_runtime_generation, current_world_generation,
+                                     require_write );
     install_interruption_apis( activities, current_runtime_generation, require_write );
 }
 } // namespace cata::lua_platform::activities_detail

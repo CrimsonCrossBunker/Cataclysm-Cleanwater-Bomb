@@ -94,15 +94,19 @@ static const itype_id itype_efile_recipes( "efile_recipes" );
 
 bool ccb::domains::items::can_revive( const item &item_self )
 {
-    return item_self.is_corpse() && ( item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_REVIVES ) || item_self.has_var( "zombie_form" ) ) &&
+    return item_self.is_corpse() &&
+           ( item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_REVIVES ) ||
+             item_self.has_var( "zombie_form" ) ) &&
            item_self.damage() < item_self.max_damage() &&
            !( item_self.has_flag( flag_FIELD_DRESS ) || item_self.has_flag( flag_FIELD_DRESS_FAILED ) ||
               item_self.has_flag( flag_QUARTERED ) ||
               item_self.has_flag( flag_SKINNED ) || item_self.has_flag( flag_PULPED ) ||
-              ( item_self.has_flag( flag_FROZEN ) && !item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_DORMANT ) ) );
+              ( item_self.has_flag( flag_FROZEN ) &&
+                !item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_DORMANT ) ) );
 }
 
-bool ccb::domains::items::ready_to_revive( const item &item_self,  map &here, const tripoint_bub_ms &pos )
+bool ccb::domains::items::ready_to_revive( const item &item_self,  map &here,
+        const tripoint_bub_ms &pos )
 {
     if( !ccb::domains::items::can_revive( item_self ) ) {
         return false;
@@ -174,13 +178,16 @@ bool ccb::domains::items::is_estorage( const item &item_self )
 
 bool ccb::domains::items::is_estorage_usable( const item &item_self,  const Character &who )
 {
-    return ccb::domains::items::is_estorage( item_self ) && ccb::domains::items::is_browsed( item_self ) && efile_activity_actor::edevice_has_use( (&item_self) ) &&
+    return ccb::domains::items::is_estorage( item_self ) &&
+           ccb::domains::items::is_browsed( item_self ) &&
+           efile_activity_actor::edevice_has_use( ( &item_self ) ) &&
            ccb::domains::items::ammo_sufficient( item_self,  &who );
 }
 
 bool ccb::domains::items::is_estorable( const item &item_self )
 {
-    return item_self.has_flag( flag_E_STORABLE ) || item_self.has_flag( flag_E_STORABLE_EXCLUSIVE ) || item_self.is_book();
+    return item_self.has_flag( flag_E_STORABLE ) || item_self.has_flag( flag_E_STORABLE_EXCLUSIVE ) ||
+           item_self.is_book();
 }
 
 bool ccb::domains::items::is_estorable_exclusive( const item &item_self )
@@ -204,7 +211,8 @@ void ccb::domains::items::set_browsed( item &item_self,  bool browsed )
 
 bool ccb::domains::items::is_ecopiable( const item &item_self )
 {
-    return item_self.has_flag( flag_E_COPIABLE ) || ( item_self.is_book() && !item_self.type->book->generic );
+    return item_self.has_flag( flag_E_COPIABLE ) || ( item_self.is_book() &&
+            !item_self.type->book->generic );
 }
 
 bool ccb::domains::items::efiles_all_browsed( const item &item_self )
@@ -215,7 +223,7 @@ bool ccb::domains::items::efiles_all_browsed( const item &item_self )
     std::vector<const item *> all_efiles = ccb::domains::items::efiles( item_self );
     if( !all_efiles.empty() ) {
         for( const item *i : all_efiles ) {
-            if( !ccb::domains::items::is_browsed( *(i) ) ) {
+            if( !ccb::domains::items::is_browsed( *( i ) ) ) {
                 return false;
             }
         }
@@ -237,7 +245,7 @@ units::ememory ccb::domains::items::ememory_size( const item &item_self )
             n = static_cast<int>( item_self.get_var( "EIPC_RECIPES_count", 0.0 ) );
         } else {
             n = ccb::internal::item_core_split::count_valid_recipes( item_self.get_var( "EIPC_RECIPES" ) );
-            const_cast<item *>( (&item_self) )->set_var( "EIPC_RECIPES_count", n );
+            const_cast<item *>( ( &item_self ) )->set_var( "EIPC_RECIPES_count", n );
         }
         ememory_return *= n;
     } else if( item_self.typeId() == itype_efile_photos ) {
@@ -253,7 +261,8 @@ units::ememory ccb::domains::items::occupied_ememory( const item &item_self )
 
 units::ememory ccb::domains::items::total_ememory( const item &item_self )
 {
-    std::vector<const item_pocket *> pockets = item_self.get_contents().get_pockets( []( item_pocket const & pocket ) {
+    std::vector<const item_pocket *> pockets = item_self.get_contents().get_pockets( [](
+    item_pocket const & pocket ) {
         return pocket.is_type( pocket_type::E_FILE_STORAGE );
     } );
     if( pockets.size() > 1 ) {
@@ -267,7 +276,8 @@ units::ememory ccb::domains::items::total_ememory( const item &item_self )
 
 units::ememory ccb::domains::items::remaining_ememory( const item &item_self )
 {
-    return ccb::domains::items::total_ememory( item_self ) - ccb::domains::items::occupied_ememory( item_self );
+    return ccb::domains::items::total_ememory( item_self ) - ccb::domains::items::occupied_ememory(
+               item_self );
 }
 
 item *ccb::domains::items::get_recipe_catalog( item &item_self )
@@ -280,7 +290,7 @@ item *ccb::domains::items::get_recipe_catalog( item &item_self )
         return false;
     };
     if( filter( item_self ) ) {
-        return (&item_self);
+        return ( &item_self );
     }
     return item_self.get_contents().get_item_with( filter );
 }
@@ -295,7 +305,7 @@ const item *ccb::domains::items::get_recipe_catalog( const item &item_self )
         return false;
     };
     if( filter( item_self ) ) {
-        return (&item_self);
+        return ( &item_self );
     }
     return item_self.get_contents().get_item_with( filter );
 }
@@ -328,7 +338,7 @@ int ccb::domains::items::total_photos( const item &item_self )
         std::vector<item::extended_photo_def> v;
         ccb::domains::items::read_extended_photos( item_self,  v, var_name, true );
         const int n = static_cast<int>( v.size() );
-        const_cast<item *>( (&item_self) )->set_var( count_var, n );
+        const_cast<item *>( ( &item_self ) )->set_var( count_var, n );
         return n;
     };
     return count_for( "CAMERA_EXTENDED_PHOTOS" ) + count_for( "CAMERA_MONSTER_PHOTOS" );
@@ -347,7 +357,8 @@ bool ccb::domains::items::made_of_any_food_components( const item &item_self,  b
 
     for( const std::pair<itype_id, std::vector<item>> pair : item_self.components ) {
         for( const item &it : pair.second ) {
-            if( it.is_food() || ( deep_search && ccb::domains::items::made_of_any_food_components( it,  deep_search ) ) ) {
+            if( it.is_food() || ( deep_search &&
+                                  ccb::domains::items::made_of_any_food_components( it,  deep_search ) ) ) {
                 return true;
             }
         }
@@ -419,7 +430,8 @@ std::vector<const material_type *> ccb::domains::items::made_of_types( const ite
     return material_types_composed_of;
 }
 
-bool ccb::domains::items::made_of_any( const item &item_self,  const std::set<material_id> &mat_idents )
+bool ccb::domains::items::made_of_any( const item &item_self,
+                                       const std::set<material_id> &mat_idents )
 {
     const std::map<material_id, int> &mats = item_self.made_of();
     if( mats.empty() ) {
@@ -432,7 +444,8 @@ bool ccb::domains::items::made_of_any( const item &item_self,  const std::set<ma
     } );
 }
 
-bool ccb::domains::items::only_made_of( const item &item_self,  const std::set<material_id> &mat_idents )
+bool ccb::domains::items::only_made_of( const item &item_self,
+                                        const std::set<material_id> &mat_idents )
 {
     const std::map<material_id, int> &mats = item_self.made_of();
     if( mats.empty() ) {
@@ -601,7 +614,8 @@ std::string ccb::domains::items::variant_description( const item &item_self )
 
     // append the description instead of fully overwriting it
     if( ccb::domains::items::itype_variant( item_self ).append ) {
-        return string_format( pgettext( "variant description", "%s  %s" ), item_self.type->description.translated(),
+        return string_format( pgettext( "variant description", "%s  %s" ),
+                              item_self.type->description.translated(),
                               ccb::domains::items::itype_variant( item_self ).alt_description.translated() );
     } else {
         return ccb::domains::items::itype_variant( item_self ).alt_description.translated();

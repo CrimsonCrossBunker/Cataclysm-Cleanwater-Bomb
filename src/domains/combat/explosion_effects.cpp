@@ -234,7 +234,7 @@ void scrambler_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
             critter.make_friendly();
         }
         ccb::sim::messages::push( &rt,  m_warning, _( "The %s sparks and begins searching for a target!" ),
-                 critter.name() );
+                                  critter.name() );
     }
 }
 
@@ -341,7 +341,7 @@ static void emp_affect_character( Character &affected )
             }
             item &electronic_item = *it.get_item();
             if( options_manager::get_option<bool>( affected.world() != nullptr ? affected.world()->options()
-                    : nullptr, "GAME_EMP" ) ) {
+                                                   : nullptr, "GAME_EMP" ) ) {
                 ccb::domains::items::set_fault( electronic_item, fault_emp_reboot );
             } else {
                 ccb::domains::items::set_random_fault_of_type( electronic_item, "shorted" );

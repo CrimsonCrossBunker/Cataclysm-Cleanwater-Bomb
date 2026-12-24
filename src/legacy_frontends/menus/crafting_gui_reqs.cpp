@@ -189,10 +189,14 @@ void crafting_ui_impl::draw_modifier_proficiencies( const recipe &recp, const av
 
 void crafting_ui_impl::draw_modifier_conditions( const recipe &recp, const float row_indent )
 {
-    const float morale_mult = ccb::domains::character::morale_crafting_speed_multiplier( *( crafter ), recp );
-    const float light_mult = ccb::domains::character::lighting_craft_speed_multiplier( *( crafter ), recp );
-    const float pain_mult = ccb::domains::character::pain_crafting_speed_multiplier( *( crafter ), recp );
-    const float limb_mult = ccb::domains::character::limb_score_crafting_speed_multiplier( *( crafter ), recp );
+    const float morale_mult = ccb::domains::character::morale_crafting_speed_multiplier( *( crafter ),
+                              recp );
+    const float light_mult = ccb::domains::character::lighting_craft_speed_multiplier( *( crafter ),
+                             recp );
+    const float pain_mult = ccb::domains::character::pain_crafting_speed_multiplier( *( crafter ),
+                            recp );
+    const float limb_mult = ccb::domains::character::limb_score_crafting_speed_multiplier( *( crafter ),
+                            recp );
     const float mut_mult = ccb::domains::character::mut_crafting_speed_multiplier( *( crafter ), recp );
     float mut_skill_bonus = 0.0f;
     for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *( crafter ) ) ) {
@@ -283,7 +287,8 @@ void crafting_ui_impl::draw_modifier_totals( const recipe &recp, const int batch
     ImGui::TextColored( cataimgui::imvec4_from_color( success_col ), "%.1f%% %s",
                         success, _( "success" ) );
 
-    const float cata_fail = 100.f * ccb::domains::character::item_destruction_chance( *( crafter ), recp );
+    const float cata_fail = 100.f * ccb::domains::character::item_destruction_chance( *( crafter ),
+                            recp );
     if( cata_fail > 0.01f ) {
         const nc_color cata_col = cata_fail > 50.f ? i_red :
                                   cata_fail > 20.f ? c_red :
@@ -383,7 +388,7 @@ void crafting_ui_impl::draw_tool_requirement_group( const std::vector<tool_comp>
         return;
     }
     const std::string &group_name = find_tool_group_name( alts );
-    const bool is_expanded = expanded_tool_groups.count( global_gi ) > 0;
+    const bool is_expanded = info_panel.expanded_tool_groups.count( global_gi ) > 0;
     bool any_available = false;
     std::set<itype_id> seen;
     std::vector<std::pair<const tool_comp *, bool>> unique_alts;
@@ -411,7 +416,7 @@ void crafting_ui_impl::draw_tool_requirement_group( const std::vector<tool_comp>
                                 entry.first->to_string( batch_size ).c_str() );
         }
         if( nav_clickable( _( "show less" ), c_dark_gray ) ) {
-            expanded_tool_groups.erase( global_gi );
+            info_panel.expanded_tool_groups.erase( global_gi );
         }
         ImGui::Unindent( indent );
         ImGui::Dummy( ImVec2( 0, 0 ) );
@@ -453,7 +458,7 @@ void crafting_ui_impl::draw_tool_requirement_group( const std::vector<tool_comp>
         ImGui::SameLine( 0, 0 );
         const std::string more_text = string_format( _( " or %d more" ), remaining );
         if( nav_clickable( more_text.c_str(), c_cyan ) ) {
-            expanded_tool_groups.insert( global_gi );
+            info_panel.expanded_tool_groups.insert( global_gi );
         }
     }
     ImGui::Dummy( ImVec2( 0, 0 ) );
@@ -487,7 +492,7 @@ void crafting_ui_impl::draw_components( const recipe &rec,
     auto found = component_cache.find( key );
     if( found == component_cache.end() ) {
         found = component_cache.emplace( key, build_component_display( rec, *crafter,
-            crafting_inv, batch_size ) ).first;
+                                         crafting_inv, batch_size ) ).first;
     }
     const crafting_component_groups &comp_groups = found->second;
     if( comp_groups.empty() ) {
@@ -513,7 +518,7 @@ void crafting_ui_impl::draw_components( const recipe &rec,
             continue;
         }
 
-        const bool is_expanded = expanded_comp_groups.count( gi ) > 0;
+        const bool is_expanded = info_panel.expanded_comp_groups.count( gi ) > 0;
         const std::string bullet = "  \u2022 ";
 
         if( is_expanded ) {
@@ -532,7 +537,7 @@ void crafting_ui_impl::draw_components( const recipe &rec,
                                     component_text( *entry.component, entry.count ).c_str() );
             }
             if( nav_clickable( _( "show less" ), c_dark_gray ) ) {
-                expanded_comp_groups.erase( gi );
+                info_panel.expanded_comp_groups.erase( gi );
             }
             ImGui::Unindent( indent );
         } else {
@@ -578,7 +583,7 @@ void crafting_ui_impl::draw_components( const recipe &rec,
                 ImGui::SameLine( 0, 0 );
                 std::string more_text = string_format( _( " or %d more" ), remaining );
                 if( nav_clickable( more_text.c_str(), c_cyan ) ) {
-                    expanded_comp_groups.insert( gi );
+                    info_panel.expanded_comp_groups.insert( gi );
                 }
             }
         }
@@ -606,12 +611,15 @@ void crafting_ui_impl::draw_character_resources( const recipe &recp, const int b
     };
 
     draw_resource( resources.mana,
-                   ccb::domains::character::craft_character_resource_available( *(crafter),  magic_energy_type::mana ), _( "mana" ) );
+                   ccb::domains::character::craft_character_resource_available( *( crafter ),
+                           magic_energy_type::mana ), _( "mana" ) );
     draw_resource( resources.stamina,
-                   ccb::domains::character::craft_character_resource_available( *(crafter),  magic_energy_type::stamina ), _( "stamina" ) );
+                   ccb::domains::character::craft_character_resource_available( *( crafter ),
+                           magic_energy_type::stamina ), _( "stamina" ) );
 
     for( const vitamin_resource_cost &resource : resources.vitamins ) {
-        draw_resource( resource.value, ccb::domains::character::craft_vitamin_available( *(crafter),  resource ),
+        draw_resource( resource.value, ccb::domains::character::craft_vitamin_available( *( crafter ),
+                       resource ),
                        resource.vitamin.obj().name() );
     }
 }

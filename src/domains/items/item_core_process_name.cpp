@@ -89,7 +89,7 @@ namespace
 {
 
 bool process_active_countdown( item &item_self, map &here, Character *carrier,
-                              const tripoint_bub_ms &pos )
+                               const tripoint_bub_ms &pos )
 {
     item_self.active = false;
     if( item_self.type->countdown_action ) {
@@ -278,7 +278,8 @@ void ccb::domains::items::mod_charges( item &item_self,  int mod )
         debugmsg( "Tried to remove charges that do not exist, removing maximum available charges instead." );
         item_self.charges = 0;
     } else if( mod > 0 && item_self.charges >= item::INFINITE_CHARGES - mod ) {
-        item_self.charges = item::INFINITE_CHARGES - 1; // Highly unlikely, but finite charges should not become infinite.
+        item_self.charges = item::INFINITE_CHARGES -
+                            1; // Highly unlikely, but finite charges should not become infinite.
     } else {
         item_self.charges += mod;
     }
@@ -289,14 +290,15 @@ void ccb::domains::items::preserve_location( item &item_self,  const tripoint_ab
     if( item_self.has_flag( flag_PRESERVE_SPAWN_LOC ) && !item_self.has_var( "spawn_location" ) ) {
         // TODO migrate from old reveal_map_center, can be removed somewhere in the future
         if( item_self.has_var( "reveal_map_center" ) ) {
-            item_self.set_var( "spawn_location", item_self.get_var( "reveal_map_center", tripoint_abs_ms::invalid ) );
+            item_self.set_var( "spawn_location", item_self.get_var( "reveal_map_center",
+                               tripoint_abs_ms::invalid ) );
             ccb::domains::items::remove_var( item_self,  "reveal_map_center" );
         } else {
             item_self.set_var( "spawn_location", location );
         }
     }
     for( item *subitem : ccb::domains::items::all_items_ptr( item_self ) ) {
-        ccb::domains::items::preserve_location( *(subitem),  location );
+        ccb::domains::items::preserve_location( *( subitem ),  location );
     }
 }
 
@@ -322,7 +324,7 @@ bool ccb::domains::items::is_dangerous( const item &item_self )
     // Note: Item should be dangerous regardless of what type of a container is it
     // Visitable interface would skip some options
     for( const item *it : item_self.get_contents().all_items_top() ) {
-        if( ccb::domains::items::is_dangerous( *(it) ) ) {
+        if( ccb::domains::items::is_dangerous( *( it ) ) ) {
             return true;
         }
     }
@@ -331,7 +333,8 @@ bool ccb::domains::items::is_dangerous( const item &item_self )
 
 bool ccb::domains::items::is_tainted( const item &item_self )
 {
-    return item_self.runtime_state().corpse_ptr() && item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_POISON );
+    return item_self.runtime_state().corpse_ptr() &&
+           item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_POISON );
 }
 
 std::string item::type_name( unsigned int quantity, bool use_variant, bool use_cond_name,
@@ -476,7 +479,7 @@ const itype *item::find_type( const itype_id &type )
     return item_controller->find_template( type );
 }
 
-std::optional<ammotype> ccb::domains::items::ammotype_of(  const itype_id &id )
+std::optional<ammotype> ccb::domains::items::ammotype_of( const itype_id &id )
 {
     if( id.is_null() ) {
         return std::nullopt;
@@ -493,8 +496,9 @@ bool ccb::domains::items::has_label( const item &item_self )
     return item_self.has_var( "item_label" );
 }
 
-std::string ccb::domains::items::label( const item &item_self,  unsigned int quantity, bool use_variant,
-                         bool use_cond_name, bool use_corpse )
+std::string ccb::domains::items::label( const item &item_self,  unsigned int quantity,
+                                        bool use_variant,
+                                        bool use_cond_name, bool use_corpse )
 {
     if( ccb::domains::items::has_label( item_self ) ) {
         return item_self.get_var( "item_label" );
@@ -523,14 +527,16 @@ skill_id ccb::domains::items::contextualize_skill( const item &item_self,  const
     return id;
 }
 
-bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos, map &m, Character *dropper )
+bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos, map &m,
+                                   Character *dropper )
 {
     Character *const player_character =
         dropper != nullptr ? dropper : ( m.world() != nullptr ? m.world()->primary_character() : nullptr );
 
     // dropping liquids, even currently frozen ones, on the ground makes them
     // dirty
-    if( item_self.made_of_from_type( phase_id::LIQUID ) && !m.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) &&
+    if( item_self.made_of_from_type( phase_id::LIQUID ) &&
+        !m.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) &&
         !item_self.has_own_flag( flag_DIRTY ) ) {
         item_self.set_flag( flag_DIRTY );
     }

@@ -71,7 +71,9 @@ static const item *get_most_rotten_component( const item &craft )
             continue;
         }
         for( const item &it : tvp.second ) {
-            if( !most_rotten || ccb::domains::items::get_relative_rot( it ) > ccb::domains::items::get_relative_rot( *(most_rotten) ) ) {
+            if( !most_rotten ||
+                ccb::domains::items::get_relative_rot( it ) > ccb::domains::items::get_relative_rot( *
+                        ( most_rotten ) ) ) {
                 most_rotten = &it;
             }
         }
@@ -155,11 +157,12 @@ static time_duration get_shortest_lifespan_from_components( const item &craft )
             continue;
         }
         for( const item &it : tvp.second ) {
-            time_duration lifespan = ccb::domains::items::get_shelf_life( it ) - ccb::domains::items::get_rot( it );
+            time_duration lifespan = ccb::domains::items::get_shelf_life( it ) - ccb::domains::items::get_rot(
+                                         it );
             if( !shortest_lifespan_component || ( lifespan < shortest_lifespan ) ) {
                 shortest_lifespan_component = &it;
-                shortest_lifespan = ccb::domains::items::get_shelf_life( *(shortest_lifespan_component) ) -
-                                    ccb::domains::items::get_rot( *(shortest_lifespan_component) );
+                shortest_lifespan = ccb::domains::items::get_shelf_life( *( shortest_lifespan_component ) ) -
+                                    ccb::domains::items::get_rot( *( shortest_lifespan_component ) );
             }
         }
     }
@@ -210,7 +213,8 @@ void ccb::domains::items::inherit_rot_from_components( item & /*item_self*/,  it
     if( mode == rot_inherit_mode::SHORTEST ) {
         const time_duration shortest_lifespan = get_shortest_lifespan_from_components( it );
         if( shortest_lifespan > 0_turns ) {
-            ccb::domains::items::set_rot( it,  std::max( 0_turns, ccb::domains::items::get_shelf_life( it ) - shortest_lifespan ) );
+            ccb::domains::items::set_rot( it,  std::max( 0_turns,
+                                          ccb::domains::items::get_shelf_life( it ) - shortest_lifespan ) );
             return;
         }
         // Fallthrough: all components are rotten
@@ -233,7 +237,8 @@ void ccb::domains::items::inherit_rot_from_components( item & /*item_self*/,  it
     }
 
     const item *most_rotten = get_most_rotten_component( it );
-    const double max_rot = most_rotten ? ccb::domains::items::get_relative_rot( *(most_rotten) ) : 0.0;
+    const double max_rot = most_rotten ? ccb::domains::items::get_relative_rot( *
+                           ( most_rotten ) ) : 0.0;
     switch( mode ) {
         case rot_inherit_mode::SHORTEST:
         case rot_inherit_mode::MAX:
@@ -298,7 +303,8 @@ bool ccb::domains::items::activation_success( const item &item_self,
     return ccb::sim::random::range( world,  0, 3999 ) - item_self.runtime_state().damage_ >= 0;
 }
 
-float ccb::domains::items::damage_adjusted_melee_weapon_damage( const item &item_self,  float value, const damage_type_id &dt )
+float ccb::domains::items::damage_adjusted_melee_weapon_damage( const item &item_self,  float value,
+        const damage_type_id &dt )
 {
     if( item_self.max_damage() == 0 ) {
         return value; // items without a damage range don't have partial damage
@@ -326,7 +332,8 @@ float ccb::domains::items::damage_adjusted_gun_damage( const item &item_self,  f
     return value - 2 * std::max( 0, item_self.damage_level() - 1 );
 }
 
-float ccb::domains::items::damage_adjusted_armor_resist( const item &item_self,  float value, const damage_type_id &dmg_type )
+float ccb::domains::items::damage_adjusted_armor_resist( const item &item_self,  float value,
+        const damage_type_id &dmg_type )
 {
     if( item_self.max_damage() == 0 ) {
         return value; // items without a damage range don't have partial damage
@@ -355,7 +362,8 @@ void item::set_damage( int qty )
 
 void ccb::domains::items::force_set_damage( item &item_self,  int qty )
 {
-    item_self.runtime_state().damage_ = std::clamp( qty, item_self.runtime_state().degradation_, item_self.max_damage() );
+    item_self.runtime_state().damage_ = std::clamp( qty, item_self.runtime_state().degradation_,
+                                        item_self.max_damage() );
 }
 
 void item::set_degradation( int qty )
@@ -420,7 +428,8 @@ bool ccb::domains::items::has_fault_flag( const item &item_self,  const std::str
     return false;
 }
 
-std::string ccb::domains::items::get_fault_description( const item &item_self,  const fault_id &f_id )
+std::string ccb::domains::items::get_fault_description( const item &item_self,
+        const fault_id &f_id )
 {
     return string_format( f_id.obj().description(), item_self.type->nname( 1 ) );
 }
@@ -444,13 +453,15 @@ bool ccb::domains::items::can_have_fault( item &item_self,  const fault_id &f_id
     return true;
 }
 
-bool ccb::domains::items::process_decay_in_air( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos,
-                                 int max_air_exposure_hours,
-                                 time_duration time_delta )
+bool ccb::domains::items::process_decay_in_air( item &item_self,  map &here, Character *carrier,
+        const tripoint_bub_ms &pos,
+        int max_air_exposure_hours,
+        time_duration time_delta )
 {
     if( !item_self.has_own_flag( flag_FROZEN ) ) {
         double environment_multiplier = here.is_outside( pos ) ? 2.0 : 1.0;
-        time_duration new_air_exposure = time_duration::from_seconds( item_self.item_counter ) + time_delta *
+        time_duration new_air_exposure = time_duration::from_seconds( item_self.item_counter ) + time_delta
+                                         *
                                          rng_normal( here.world(),  0.9, 1.1 ) * environment_multiplier;
         if( new_air_exposure >= time_duration::from_hours( max_air_exposure_hours ) ) {
             item_self.type->transform_into.value().transform( carrier, item_self, true );
@@ -564,8 +575,9 @@ bool process_historical_temperature_rot( item &item_self, float insulation,
 
 } // namespace
 
-bool ccb::domains::items::process_temperature_rot( item &item_self,  float insulation, const tripoint_bub_ms &pos, map &here,
-                                    Character *carrier, const temperature_flag flag, float spoil_modifier, bool watertight_container )
+bool ccb::domains::items::process_temperature_rot( item &item_self,  float insulation,
+        const tripoint_bub_ms &pos, map &here,
+        Character *carrier, const temperature_flag flag, float spoil_modifier, bool watertight_container )
 {
     const time_point now = calendar::now( here.world() );
 
@@ -579,7 +591,8 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
     // process temperature and rot at most once every 100_turns (10 min)
     // note we're also gated by item::processing_speed
     time_duration smallest_interval = 10_minutes;
-    if( now - item_self.runtime_state().last_temp_check < smallest_interval && units::to_joule_per_gram( item_self.specific_energy ) > 0 ) {
+    if( now - item_self.runtime_state().last_temp_check < smallest_interval &&
+        units::to_joule_per_gram( item_self.specific_energy ) > 0 ) {
         return false;
     }
 
@@ -601,7 +614,8 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
     const bool process_rot = ccb::domains::items::goes_bad( item_self ) && spoil_modifier != 0;
     const bool decays_in_air = !watertight_container && item_self.has_flag( flag_DECAYS_IN_AIR ) &&
                                item_self.type->transform_into;
-    int64_t max_air_exposure_hours = decays_in_air ? ccb::domains::items::get_property_int64_t( item_self,  "max_air_exposure_hours" ) :
+    int64_t max_air_exposure_hours = decays_in_air ? ccb::domains::items::get_property_int64_t(
+                                         item_self,  "max_air_exposure_hours" ) :
                                      0;
 
     const time_point thermal_history_start = now - 2_days;
@@ -632,7 +646,8 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
         item_self.runtime_state().last_temp_check = now;
 
         if( decays_in_air &&
-            ccb::domains::items::process_decay_in_air( item_self,  here, carrier, pos, max_air_exposure_hours, now - time ) ) {
+            ccb::domains::items::process_decay_in_air( item_self,  here, carrier, pos, max_air_exposure_hours,
+                    now - time ) ) {
             return false;
         }
 

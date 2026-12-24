@@ -22,7 +22,8 @@ struct prototype_axle_metrics {
 };
 
 void fit_prototype_perimeter_panels( vehicle_prototype &proto );
-void load_prototype_powertrain_fields( const JsonObject &jo, vehicle_prototype &proto, bool was_loaded );
+void load_prototype_powertrain_fields( const JsonObject &jo, vehicle_prototype &proto,
+                                       bool was_loaded );
 void apply_prototype_part_replacements( const JsonObject &jo, vehicle_prototype &proto );
 prototype_axle_metrics collect_prototype_axle_metrics( const vehicle_prototype &proto );
 std::optional<vehicle_prototype::part_def> resolve_fitted_prototype_part(

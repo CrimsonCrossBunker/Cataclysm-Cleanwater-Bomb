@@ -37,7 +37,8 @@ const furn_str_id &drawsq_params::furniture_override() const
 
 map_movement_query::map_movement_query( const map &world, const tripoint_bub_ms &position ) :
     world_( world ), position_( position ), in_bounds_( world.inbounds( position ) ),
-    tile_( in_bounds_ ? ccb::domains::maps::maptile_at_internal( world, position ) : world.maptile_at( position ) ),
+    tile_( in_bounds_ ? ccb::domains::maps::maptile_at_internal( world,
+            position ) : world.maptile_at( position ) ),
     vehicle_( std::nullopt ) {}
 
 const field &map_movement_query::fields() const
@@ -64,8 +65,8 @@ bool map_movement_query::passable_skip_fields() const
     static const field no_fields;
     const optional_vpart_position &vp = vehicle_position();
     return ccb::domains::maps::move_cost_internal( world_, furniture(), terrain(), no_fields,
-                                      vp ? &vp->vehicle() : nullptr,
-                                      vp ? static_cast<int>( vp->part_index() ) : -1 ) != 0;
+            vp ? &vp->vehicle() : nullptr,
+            vp ? static_cast<int>( vp->part_index() ) : -1 ) != 0;
 }
 
 bool map_movement_query::has_vehicle_floor() const

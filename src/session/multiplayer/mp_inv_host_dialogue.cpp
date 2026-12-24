@@ -72,7 +72,7 @@ static bool can_call_npc( const map &here, const Character &who, const npc &targ
     }
     ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
     const auto *sim = world != nullptr ? world->sim_ops() : nullptr;
-    const std::vector<int> followers = sim != nullptr ? sim->follower_ids() : std::vector<int>{};
+    const std::vector<int> followers = sim != nullptr ? sim->follower_ids() : std::vector<int> {};
     const bool follower = target.is_ally( who ) &&
                           std::find( followers.begin(), followers.end(),
                                      target.getID().get_value() ) != followers.end();
@@ -93,7 +93,8 @@ static bool can_address_dialogue_target( const map &here, const Character &who,
 
 using npc_wardrobe = std::vector<std::tuple<int64_t, itype_id, side, int>>;
 
-static npc_wardrobe current_npc_wardrobe( npc &recipient, const ccb::sim::WorldRuntime *fallback_world )
+static npc_wardrobe current_npc_wardrobe( npc &recipient,
+        const ccb::sim::WorldRuntime *fallback_world )
 {
     npc_wardrobe clothes;
     const ccb::sim::WorldRuntime *const world =
@@ -287,7 +288,7 @@ struct owned_dialogue_session {
                 return false;
             }
             auto &trade = modal.emplace<npc_trade_session>( who, *provider, here, id,
-                std::move( *trade_request ) );
+                          std::move( *trade_request ) );
             if( !trade.belongs_to( who, *provider, here ) || !participants_alive() ) {
                 modal.emplace<std::monostate>();
                 return false;

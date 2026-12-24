@@ -142,7 +142,8 @@ sol::table movement_modes_snapshot( sol::this_state lua, const Character &player
     sol::table items = state.create_table();
     for( std::size_t index = 0; index < modes.size(); ++index ) {
         const move_mode_id &mode = modes[index];
-        const int switch_moves = ccb::domains::character::move_mode_switch_cost( player,  current_mode, mode );
+        const int switch_moves = ccb::domains::character::move_mode_switch_cost( player,  current_mode,
+                                 mode );
         sol::table item = state.create_table();
         item["id"] = mode.str();
         item["name"] = mode->name();

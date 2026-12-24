@@ -114,7 +114,8 @@ float reference_dodge( const Character &who )
     ret *= ccb::domains::character::get_modifier( who,  character_modifier_limb_dodge_mod );
     ret /= anatomy( who.get_all_body_parts() ).get_size_ratio( anatomy_human_anatomy );
     ret *= clamp(
-               1.0 + 0.05 * std::log( std::clamp( ccb::domains::character::get_sensitive( who ), 1, 250 ) / 100.0 ) / std::log( 2.5 ),
+               1.0 + 0.05 * std::log( std::clamp( ccb::domains::character::get_sensitive( who ), 1,
+                                      250 ) / 100.0 ) / std::log( 2.5 ),
                0.95, 1.05 );
     return std::max( 0.0f, ret );
 }
@@ -135,9 +136,15 @@ TEST_CASE( "modifier_stack_speed_equivalence", "[modifier_stack][refactor_safety
     clear_map_without_vision();
     avatar &dummy = get_avatar();
 
-    for( const int pain : { 0, 45, 250 } ) {
-        for( const int thirst : { 0, 140 } ) {
-            for( const int mode : { 0, 1, 2 } ) {
+    for( const int pain : {
+             0, 45, 250
+         } ) {
+        for( const int thirst : {
+                 0, 140
+             } ) {
+            for( const int mode : {
+                     0, 1, 2
+                 } ) {
                 clear_character( dummy );
                 if( mode == 1 ) {
                     dummy.toggle_trait( trait_QUICK );
@@ -168,10 +175,18 @@ TEST_CASE( "modifier_stack_dodge_equivalence", "[modifier_stack][refactor_safety
     clear_map_without_vision();
     avatar &dummy = get_avatar();
 
-    for( const int str_val : { 4, 10, 18 } ) {
-        for( const int dex_val : { 8, 14 } ) {
-            for( const int skate_mode : { 0, 1, 2 } ) {
-                for( const int trap_mode : { 0, 1, 2 } ) {
+    for( const int str_val : {
+             4, 10, 18
+         } ) {
+        for( const int dex_val : {
+                 8, 14
+             } ) {
+            for( const int skate_mode : {
+                     0, 1, 2
+                 } ) {
+                for( const int trap_mode : {
+                         0, 1, 2
+                     } ) {
                     clear_character( dummy );
                     dummy.set_str_base( str_val );
                     dummy.set_dex_base( dex_val );
@@ -248,7 +263,8 @@ TEST_CASE( "wave2b_domain_events_bridges_and_capabilities", "[modifier_stack][re
     REQUIRE( roundtrip.has_value() );
     CHECK( *roundtrip == env );
     const walk_move_choices restored_wmc =
-        ccb::domains::game::from_walk_move_cmd( std::get<ccb::protocol::WalkMoveCmd>( roundtrip->payload ) );
+        ccb::domains::game::from_walk_move_cmd( std::get<ccb::protocol::WalkMoveCmd>
+                ( roundtrip->payload ) );
     CHECK( restored_wmc.allow_danger );
     CHECK( restored_wmc.allow_theft );
     CHECK( restored_wmc.theft_vehicles == wmc.theft_vehicles );
@@ -278,7 +294,8 @@ TEST_CASE( "wave2b_domain_events_bridges_and_capabilities", "[modifier_stack][re
     CHECK( *scmd.target == ( ccb::protocol::world_coord{ 7, 8, 0 } ) );
 
     // 4. ActorCapabilities bridges
-    const ccb::sim::ActorCapabilities human_caps = ccb::domains::creatures::actor_capabilities_for( dummy );
+    const ccb::sim::ActorCapabilities human_caps = ccb::domains::creatures::actor_capabilities_for(
+                dummy );
     CHECK( human_caps.opens_doors );
     CHECK( human_caps.uses_items );
     const monster zed( mon_zombie );

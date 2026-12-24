@@ -155,7 +155,8 @@ void suffer::mutation_power( Character &you, const trait_id &mut_id )
         if( mut_id->platform_on_process ) {
             mut_id->platform_on_process( you, mut_id );
         }
-        ccb::sim::scripting::active_domain_script_port( you.world() ).dispatch_native_hook( "on_mutation_processed", {
+        ccb::sim::scripting::active_domain_script_port(
+        you.world() ).dispatch_native_hook( "on_mutation_processed", {
             { "character", static_cast<const Character *>( &you ) },
             { "mutation", ccb::sim::scripting::DomainCallbackId{ "mutation", mut_id.str() } },
             { "activation_cost", static_cast<std::int64_t>( mut_id->cost ) },
@@ -395,7 +396,8 @@ void suffer::from_radiation( Character &you )
 void suffer::from_bad_bionics( Character &you )
 {
     // Negative bionics effects
-    if( you.has_bionic( bio_synlungs ) && !ccb::domains::character::has_active_bionic( you,  bio_synlungs ) &&
+    if( you.has_bionic( bio_synlungs ) &&
+        !ccb::domains::character::has_active_bionic( you,  bio_synlungs ) &&
         !you.has_effect( effect_narcosis ) ) {
         if( you.get_power_level() >= bio_synlungs->power_trigger ) {
             std::optional<bionic *> bio_opt = you.find_bionic_by_type( bio_synlungs );
@@ -443,8 +445,9 @@ void suffer::from_bad_bionics( Character &you )
     }
     if( you.has_bionic( bio_power_weakness ) && ccb::domains::character::has_max_power( you ) &&
         you.get_power_level() >= you.get_max_power_level() * .75 ) {
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:bio_power_weakness",
-                               "Power Weakness", -3 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str,
+                "suffer:bio_power_weakness",
+                "Power Weakness", -3 );
     }
     if( you.has_bionic( bio_radleak ) && one_turn_in( you.world(),  300_minutes ) ) {
         you.add_msg_if_player( m_bad, _( "You CBM leaks radiation." ) );
@@ -469,7 +472,8 @@ bool ccb::domains::character::irradiate( Character &char_self,  float rads, bool
 
     if( rads > 0 ) {
         bool has_helmet = false;
-        const bool power_armored = ccb::domains::character::is_wearing_power_armor( char_self,  &has_helmet );
+        const bool power_armored = ccb::domains::character::is_wearing_power_armor( char_self,
+                                   &has_helmet );
         const bool rad_resist = power_armored || char_self.worn_with_flag( flag_RAD_RESIST );
 
         if( ccb::domains::character::is_rad_immune( char_self ) && !bypass ) {
@@ -518,7 +522,7 @@ bool ccb::domains::character::irradiate( Character &char_self,  float rads, bool
 
             //~ %1$s = previous badge color, %2%s = current badge color
             char_self.add_msg_if_player( m_bad, _( "Your radiation badge changes from %1$s to %2$s!" ),
-                               col_before, col_after );
+                                         col_before, col_after );
         }
 
         if( rads > 0.0f ) {

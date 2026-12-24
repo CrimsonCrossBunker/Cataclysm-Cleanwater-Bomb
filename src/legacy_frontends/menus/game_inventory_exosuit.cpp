@@ -180,10 +180,10 @@ class exosuit_interact
             ctxt.register_action( "MOUSE_MOVE" );
             ctxt.register_action( "SCROLL_UP" );
             ctxt.register_action( "SCROLL_DOWN" );
-            pocket_count = ccb::domains::items::get_container_pockets( *(it) ).size();
+            pocket_count = ccb::domains::items::get_container_pockets( *( it ) ).size();
             height = std::max( pocket_count, height_default ) + 2;
             width_menu = 30;
-            for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *(it) ) ) {
+            for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *( it ) ) ) {
                 int tmp = utf8_width( get_pocket_name( pkt ) );
                 if( tmp > width_menu ) {
                     width_menu = tmp;
@@ -237,10 +237,10 @@ class exosuit_interact
             pkt_map.clear();
             // info box
             pkt_map.emplace( -1, inclusive_rectangle<point>( point( 2 + width_menu, 1 ),
-                    point( 2 + width_menu + width_info, height - 2 ) ) );
+                             point( 2 + width_menu + width_info, height - 2 ) ) );
             werase( w_menu );
             int row = 0;
-            for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *(suit) ) ) {
+            for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *( suit ) ) ) {
                 nc_color colr = row == cur_pocket ? h_white : c_white;
                 std::string txt = get_pocket_name( pkt );
                 int remaining = width_menu - utf8_width( txt, true );
@@ -257,7 +257,7 @@ class exosuit_interact
         void draw_iteminfo() {
             std::vector<iteminfo> dummy;
             std::vector<iteminfo> suitinfo;
-            item_pocket *pkt = ccb::domains::items::get_container_pockets( *(suit) )[cur_pocket];
+            item_pocket *pkt = ccb::domains::items::get_container_pockets( *( suit ) )[cur_pocket];
             const Character *const viewer = g != nullptr ? &g->runtime().player() : nullptr;
             pkt->general_info( suitinfo, cur_pocket, true, viewer );
             pkt->contents_info( suitinfo, cur_pocket, true, viewer );
@@ -478,7 +478,7 @@ class exosuit_interact
 
             //~ Prompt the player to select an item to attach to the modular exoskeleton's pocket (%s)
             const std::string attach_title = string_format( _( "Which module to attach to the %s?" ),
-                get_pocket_name( pkt ) );
+                                             get_pocket_name( pkt ) );
             std::vector<std::string> candidate_labels;
             candidate_labels.reserve( candidates.size() );
             for( const item_location &i : candidates ) {

@@ -312,13 +312,15 @@ void ccb::domains::character::mend( Character &char_self,  int rate_multiplier )
     if( char_self.has_effect( effect_cig ) ) {
         healing_factor *= 0.5;
     } else {
-        healing_factor *= addiction_scaling( 0.25f, 0.75f, ccb::domains::character::addiction_level( char_self,  addiction_nicotine ) );
+        healing_factor *= addiction_scaling( 0.25f, 0.75f,
+                                             ccb::domains::character::addiction_level( char_self,  addiction_nicotine ) );
     }
 
     if( char_self.has_effect( effect_drunk ) ) {
         healing_factor *= 0.5;
     } else {
-        healing_factor *= addiction_scaling( 0.25f, 0.75f, ccb::domains::character::addiction_level( char_self,  addiction_alcohol ) );
+        healing_factor *= addiction_scaling( 0.25f, 0.75f,
+                                             ccb::domains::character::addiction_level( char_self,  addiction_alcohol ) );
     }
 
     if( char_self.get_rad() > 0 && !char_self.has_trait( trait_RADIOGENIC ) ) {
@@ -350,7 +352,7 @@ void ccb::domains::character::mend( Character &char_self,  int rate_multiplier )
     bool needs_splint = true;
 
     healing_factor = char_self.enchantment_cache->modify_value( enchant_vals::mod::MENDING_MODIFIER,
-        healing_factor );
+                     healing_factor );
 
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "Limb mend healing factor: %.2f", healing_factor );
     if( healing_factor <= 0.0f ) {
@@ -444,9 +446,11 @@ void ccb::domains::character::drench( Character &char_self,  int saturation,
 
     if( char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER, 0 ) > 0 ) {
         char_self.add_msg_if_player( m_bad, _( "You feel the water burning your skin." ) );
-    } else if( char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER, 0 ) < 0 &&
+    } else if( char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER,
+               0 ) < 0 &&
                ccb::sim::random::chance( char_self.world(),  300 ) ) {
-        char_self.add_msg_if_player( m_good, _( "You feel the water runs on your skin, making you feel better." ) );
+        char_self.add_msg_if_player( m_good,
+                                     _( "You feel the water runs on your skin, making you feel better." ) );
     }
 
     // Remove onfire effect
@@ -455,7 +459,8 @@ void ccb::domains::character::drench( Character &char_self,  int saturation,
     }
 }
 
-void ccb::domains::character::apply_wetness_morale( Character &char_self,  units::temperature temperature )
+void ccb::domains::character::apply_wetness_morale( Character &char_self,
+        units::temperature temperature )
 {
     // First, a quick check if we have any wetness to calculate morale from
     // Faster than checking all worn items for friendliness
@@ -469,7 +474,8 @@ void ccb::domains::character::apply_wetness_morale( Character &char_self,  units
     const double global_temperature_mod = -1.0 + ( 2.0 * temperature_f / 100.0 );
 
     int total_morale = 0;
-    const body_part_set wet_friendliness = ccb::domains::character::exclusive_flag_coverage( char_self,  flag_WATER_FRIENDLY );
+    const body_part_set wet_friendliness = ccb::domains::character::exclusive_flag_coverage( char_self,
+                                           flag_WATER_FRIENDLY );
     for( const bodypart_id &bp : char_self.get_all_body_parts() ) {
         // Sum of body wetness can go up to 103
         const int part_drench = char_self.get_part_wetness( bp ) / 100;
@@ -537,8 +543,9 @@ void ccb::domains::character::apply_wetness_morale( Character &char_self,  units
     }
 
     // Sensitivity scales how much being wet affects morale, ±50% across 0..500.
-    const double sens_mult = clamp( 1.0 + 0.5 * std::log( std::clamp( ccb::domains::character::get_sensitive( char_self ), 1,
-        500 ) / 100.0 ) / std::log( 5.0 ), 0.5, 1.5 );
+    const double sens_mult = clamp( 1.0 + 0.5 * std::log( std::clamp(
+                                        ccb::domains::character::get_sensitive( char_self ), 1,
+                                        500 ) / 100.0 ) / std::log( 5.0 ), 0.5, 1.5 );
     const int scaled_effect = round( morale_effect * sens_mult );
     if( scaled_effect != 0 || morale_effect == 0 ) {
         morale_effect = scaled_effect;
@@ -548,7 +555,8 @@ void ccb::domains::character::apply_wetness_morale( Character &char_self,  units
     char_self.add_morale( morale_wet, morale_effect, total_morale, 61_seconds, 61_seconds, true );
 }
 
-void ccb::domains::character::add_addiction( Character &char_self,  const addiction_id &type, int strength )
+void ccb::domains::character::add_addiction( Character &char_self,  const addiction_id &type,
+        int strength )
 {
     if( type.is_null() ) {
         return;
@@ -591,7 +599,8 @@ void ccb::domains::character::add_addiction( Character &char_self,  const addict
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "Addiction: roll %d vs strength %d", roll, strength );
     if( roll < strength ) {
         const std::string type_name = type->get_type_name().translated();
-        add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s got addicted to %s", char_self.disp_name(), type_name );
+        add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s got addicted to %s", char_self.disp_name(),
+                       type_name );
         char_self.metabolism().addictions.emplace_back( type, 1 );
         if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
             char_self.world()->events()->send<event_type::gains_addiction>( char_self.getID(), type );
@@ -610,7 +619,8 @@ bool ccb::domains::character::has_addiction( const Character &char_self,  const 
 
 void ccb::domains::character::rem_addiction( Character &char_self,  const addiction_id &type )
 {
-    auto iter = std::find_if( char_self.metabolism().addictions.begin(), char_self.metabolism().addictions.end(),
+    auto iter = std::find_if( char_self.metabolism().addictions.begin(),
+                              char_self.metabolism().addictions.end(),
     [type]( const addiction & ad ) {
         return ad.type == type;
     } );

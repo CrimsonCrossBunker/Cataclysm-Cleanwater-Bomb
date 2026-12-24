@@ -257,10 +257,10 @@ ignorable_options::query_ignorable_result ignorable_options::query_ignorable(
     ccb::sim::WorldRuntime *const world )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm(
-                "clzones::query_ignorable",
-                _( "Ignore items in this area when sorting?" ), true ) );
+                world,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "clzones::query_ignorable",
+                    _( "Ignore items in this area when sorting?" ), true ) );
     if( ans == nullptr || ans->cancelled ) {
         return canceled;
     }
@@ -273,9 +273,9 @@ loot_options::query_loot_result loot_options::query_loot( ccb::sim::WorldRuntime
     const std::string prompt = _( "Filter:" ) + std::string( "\n" ) +
                                item_filter_rule_string( item_filter_type::FILTER );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::text_input(
-                "clzones::query_loot", prompt, true, mark ) );
+                world,
+                ccb::protocol::ChoiceSpec::text_input(
+                    "clzones::query_loot", prompt, true, mark ) );
     if( ans == nullptr || ans->cancelled ) {
         return canceled;
     }
@@ -287,32 +287,32 @@ unload_options::query_unload_result unload_options::query_unload(
     ccb::sim::WorldRuntime *const world )
 {
     const ccb::protocol::ChoiceAnswer *const molle_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm(
-                "clzones::unload_molle",
-                _( "Detach MOLLE attached pouches?" ), true ) );
+                world,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "clzones::unload_molle",
+                    _( "Detach MOLLE attached pouches?" ), true ) );
     if( molle_ans == nullptr || molle_ans->cancelled ) {
         return canceled;
     }
     const bool next_molle = molle_ans->confirmed;
 
     const ccb::protocol::ChoiceAnswer *const mods_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm(
-                "clzones::unload_mods",
-                _( "Detach mods from weapons?  (Be careful as you may not have the skills to reattach them)" ),
-                true ) );
+                world,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "clzones::unload_mods",
+                    _( "Detach mods from weapons?  (Be careful as you may not have the skills to reattach them)" ),
+                    true ) );
     if( mods_ans == nullptr || mods_ans->cancelled ) {
         return canceled;
     }
     const bool next_mods = mods_ans->confirmed;
 
     const ccb::protocol::ChoiceAnswer *const sparse_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm(
-                "clzones::unload_sparse",
-                _( "Avoid unloading items stacks (not charges) greater than a certain amount?  (Amount defined in next window)" ),
-                true ) );
+                world,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "clzones::unload_sparse",
+                    _( "Avoid unloading items stacks (not charges) greater than a certain amount?  (Amount defined in next window)" ),
+                    true ) );
     if( sparse_ans == nullptr || sparse_ans->cancelled ) {
         return canceled;
     }
@@ -323,9 +323,9 @@ unload_options::query_unload_result unload_options::query_unload(
         const int threshold = 20;
         const std::string threshold_msg = _( "What is the maximum stack size to unload?" );
         const ccb::protocol::ChoiceAnswer *const val_ans = ccb::sim::ChoiceSession::query_active(
-                world,
-                ccb::protocol::ChoiceSpec::integer_input(
-                    "clzones::unload_sparse_threshold", threshold_msg, true, threshold ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::integer_input(
+                        "clzones::unload_sparse_threshold", threshold_msg, true, threshold ) );
         if( val_ans == nullptr || val_ans->cancelled || !val_ans->int_value ) {
             return canceled;
         }
@@ -337,11 +337,11 @@ unload_options::query_unload_result unload_options::query_unload(
     }
 
     const ccb::protocol::ChoiceAnswer *const always_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::confirm(
-                "clzones::unload_always",
-                _( "Always unload?  (Unload even if the container has a valid sorting location)" ),
-                true ) );
+                world,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "clzones::unload_always",
+                    _( "Always unload?  (Unload even if the container has a valid sorting location)" ),
+                    true ) );
     if( always_ans == nullptr || always_ans->cancelled ) {
         return canceled;
     }
@@ -525,7 +525,7 @@ std::string unload_options::get_zone_name_suggestion() const
 std::vector<std::pair<std::string, std::string>> blueprint_options::get_descriptions() const
 {
     std::vector<std::pair<std::string, std::string>> options =
-        std::vector<std::pair<std::string, std::string>>();
+                std::vector<std::pair<std::string, std::string>>();
     options.emplace_back( _( "Construct: " ),
                           group ? group->name() : _( "No Construction" ) );
 

@@ -273,7 +273,7 @@ std::function<std::string()> world_active_mission_count()
     };
 }
 
-std::function<std::string()> world_active_eoc_depth()
+std::function<std::string()> world_lua_turn_task_depth()
 {
     return []() {
         return string_format( "global=%d avatar=%d",
@@ -286,8 +286,8 @@ std::function<std::string()> world_active_items()
 {
     return []() {
         map &m = get_map();
-        std::list<item_location> items = ccb::domains::maps::get_active_items_in_radius( m, 
-                                             get_avatar().pos_bub( m ), 60 );
+        std::list<item_location> items = ccb::domains::maps::get_active_items_in_radius( m,
+                                         get_avatar().pos_bub( m ), 60 );
         std::map<itype_id, int> counts;
         for( const item_location &it : items ) {
             if( it.get_item() != nullptr ) {
@@ -350,7 +350,7 @@ std::function<std::string()> vehicle_under_avatar()
             return std::string( "(not in vehicle)" );
         }
         return string_format( "%s vel=%d battery=%d", v->name, v->velocity,
-                              static_cast<int>( ccb::domains::vehicles::power_grid::battery_left( *(v),  m ) ) );
+                              static_cast<int>( ccb::domains::vehicles::power_grid::battery_left( *( v ),  m ) ) );
     };
 }
 
@@ -462,7 +462,7 @@ std::function<std::string()> char_metabolism( character_id id )
         return string_format( "hunger=%d thirst=%d kcal=%d/%d bmi=%.1f bmr=%d",
                               c->get_hunger(), c->get_thirst(),
                               c->get_stored_kcal(), c->get_healthy_kcal(),
-                              c->get_bmi_fat(), ccb::domains::character::get_bmr( *(c) ) );
+                              c->get_bmi_fat(), ccb::domains::character::get_bmr( *( c ) ) );
     };
 }
 
@@ -706,7 +706,7 @@ std::function<std::string()> event_count_this_turn( int event_type_idx,
                             calendar::turn - calendar::turn_zero );
         int n = 0;
         for( const event_log_entry &e :
-             debug_capture::instance().events() ) {
+             debug_capture::instance().events_snapshot() ) {
             if( e.event_type_idx == event_type_idx && e.turn_num == now ) {
                 n++;
             }

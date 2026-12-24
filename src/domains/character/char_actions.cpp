@@ -116,7 +116,7 @@ bool prompt_book_reading_choice( Character &actor, const item &book, const islot
     const std::string title = !skill ? string_format( _( "Reading %s" ), book.type_name() ) :
                               //~ %1$s: book name, %2$s: skill name, %3$d and %4$d: skill levels
                               string_format( _( "Reading %1$s (can train %2$s from %3$d to %4$d)" ), book.type_name(),
-                                             skill_name, book_slot.req, book_slot.level );
+                                      skill_name, book_slot.req, book_slot.level );
     const int lvl = actor.get_knowledge_level( skill );
     std::vector<ccb::protocol::ChoiceOption> options;
     std::vector<int> retvals;
@@ -175,9 +175,9 @@ bool prompt_book_reading_choice( Character &actor, const item &book, const islot
         }
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            actor.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "character::read_book", title, std::move( options ) ) );
+                actor.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "character::read_book", title, std::move( options ) ) );
     int choice = -1;
     if( ans != nullptr && !ans->cancelled && ans->selected_index &&
         *ans->selected_index >= 0 &&
@@ -199,7 +199,8 @@ bool prompt_book_reading_choice( Character &actor, const item &book, const islot
 
 bool prompt_martial_arts_reading_choice( Character &actor, const item &book, bool &continuous )
 {
-    if( actor.progression().martial_arts_data->has_martialart( martial_art_learned_from( *book.type ) ) ) {
+    if( actor.progression().martial_arts_data->has_martialart( martial_art_learned_from(
+                *book.type ) ) ) {
         actor.add_msg_if_player( m_info, _( "You already know all this book has to teach." ) );
         return false;
     }
@@ -211,9 +212,9 @@ bool prompt_martial_arts_reading_choice( Character &actor, const item &book, boo
         { "train_until_tired", _( "Train until tired or success" ), true }
     };
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            actor.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "character::read_martial_arts", title, options ) );
+                actor.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "character::read_martial_arts", title, options ) );
     if( ans == nullptr || ans->cancelled ||
         ( ans->selected_id != "train_once" && ans->selected_id != "train_until_tired" ) ) {
         if( ans != nullptr ) {
@@ -366,7 +367,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     const std::string skill_name = skill ? skill.obj().name() : "";
 
     const study_participants participants = gather_study_participants(
-        actor, *book, reader, *type, skill_name );
+            actor, *book, reader, *type, skill_name );
 
     int learner_id = -1;
     const bool is_martialarts = book->type->use_methods.count( "MA_MANUAL" );
@@ -540,7 +541,8 @@ void reassign_mutation_invlet( Character &actor, const trait_id &mut_id, const c
     }
     const trait_id other_mut_id = ccb::domains::character::trait_by_invlet( actor,  new_invlet );
     if( !other_mut_id.is_null() ) {
-        std::swap( actor.body_state().cached_mutations[mut_id].key, actor.body_state().cached_mutations[other_mut_id].key );
+        std::swap( actor.body_state().cached_mutations[mut_id].key,
+                   actor.body_state().cached_mutations[other_mut_id].key );
     } else {
         actor.body_state().cached_mutations[mut_id].key = new_invlet;
     }
@@ -581,7 +583,8 @@ bool toggle_mutation_power( Character &actor, const trait_id &mut_id )
 
 void toggle_mutation_sprite( Character &actor, const trait_id &mut_id )
 {
-    actor.body_state().cached_mutations[mut_id].show_sprite = !actor.body_state().cached_mutations[mut_id].show_sprite;
+    actor.body_state().cached_mutations[mut_id].show_sprite =
+        !actor.body_state().cached_mutations[mut_id].show_sprite;
 }
 
 } // namespace ccb::domains::character

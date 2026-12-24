@@ -56,8 +56,8 @@ sol::table is_complete_instance(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -88,8 +88,8 @@ sol::table step_instance(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -134,8 +134,8 @@ sol::table fail_instance(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -180,8 +180,8 @@ sol::table complete_instance(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -377,8 +377,8 @@ sol::table abandon_instance(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -427,7 +427,7 @@ void register_mission_read_functions(
     } );
     missions.set_function(
         "definition",
-        [require_read]( sol::this_state lua_state, const script_game_id & id ) {
+    [require_read]( sol::this_state lua_state, const script_game_id & id ) {
         require_read();
         return get_definition( lua_state, id );
     } );
@@ -488,7 +488,7 @@ void register_mission_read_functions(
         "is_complete",
         [current_runtime_generation, current_world_generation, require_read](
             sol::this_state lua_state, const game_handle & owner,
-            const mission_token & token, const sol::optional<int> &npc_id ) {
+    const mission_token & token, const sol::optional<int> &npc_id ) {
         require_read();
         return is_complete_instance(
                    lua_state, owner, token, npc_id, current_runtime_generation(),
@@ -516,7 +516,7 @@ void register_mission_lifecycle_write_functions(
         "reserve_random",
         [current_runtime_generation, current_world_generation, require_write](
             sol::this_state lua_state, const script_enum_value & origin,
-            const script_tripoint_coord & position, const sol::optional<int> &npc_id ) {
+    const script_tripoint_coord & position, const sol::optional<int> &npc_id ) {
         require_write();
         return reserve_random_instance(
                    lua_state, origin, position, npc_id, current_runtime_generation(),
@@ -574,7 +574,7 @@ void register_mission_resolution_write_functions(
         "step_complete",
         [current_runtime_generation, current_world_generation, require_write](
             sol::this_state lua_state, const game_handle & owner,
-            const mission_token & token, const int step ) {
+    const mission_token & token, const int step ) {
         require_write();
         return step_instance(
                    lua_state, owner, token, step, current_runtime_generation(),
@@ -594,7 +594,7 @@ void register_mission_resolution_write_functions(
         "complete",
         [current_runtime_generation, current_world_generation, require_write](
             sol::this_state lua_state, const game_handle & owner,
-            const mission_token & token, const sol::optional<bool> &force ) {
+    const mission_token & token, const sol::optional<bool> &force ) {
         require_write();
         return complete_instance(
                    lua_state, owner, token, force, current_runtime_generation(),

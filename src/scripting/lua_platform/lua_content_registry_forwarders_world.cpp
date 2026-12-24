@@ -79,9 +79,9 @@ ccb::domains::registries::ProfessionItemSubstitutionNativeEntry to_domain_sub_en
         dst_rule.replacements.reserve( rule.replacements.size() );
         for( const profession_item_substitution_native_replacement &rep : rule.replacements ) {
             dst_rule.replacements.push_back(
-                ccb::domains::registries::ProfessionItemSubstitutionNativeReplacement{
-                    rep.item, rep.ratio
-                } );
+            ccb::domains::registries::ProfessionItemSubstitutionNativeReplacement{
+                rep.item, rep.ratio
+            } );
         }
         out.rules.push_back( std::move( dst_rule ) );
     }
@@ -168,15 +168,21 @@ std::vector<named_color_native_definition> named_color_registry_snapshot()
     return out;
 }
 
-bool named_color_registry_contains( const std::string &name ) { return ccb::domains::registries::named_color_registry_contains( name ); }
+bool named_color_registry_contains( const std::string &name )
+{
+    return ccb::domains::registries::named_color_registry_contains( name );
+}
 bool named_color_registry_color_in_use( const named_color_native_definition &value,
                                         const std::string &except_name )
 {
     return ccb::domains::registries::named_color_registry_color_in_use(
-        to_domain_color( value ), except_name );
+               to_domain_color( value ), except_name );
 }
 
-void named_color_registry_set( const named_color_native_definition &value ) { ccb::domains::registries::named_color_registry_set( to_domain_color( value ) ); }
+void named_color_registry_set( const named_color_native_definition &value )
+{
+    ccb::domains::registries::named_color_registry_set( to_domain_color( value ) );
+}
 void named_color_registry_restore( const std::vector<named_color_native_definition> &snapshot )
 {
     std::vector<ccb::domains::registries::NamedColorNativeDefinition> dst;
@@ -187,55 +193,82 @@ void named_color_registry_restore( const std::vector<named_color_native_definiti
     ccb::domains::registries::named_color_registry_restore( dst );
 }
 
-generic_factory<npc_class> &npc_class_registry() { return ccb::domains::registries::npc_class_registry(); }
+generic_factory<npc_class> &npc_class_registry()
+{
+    return ccb::domains::registries::npc_class_registry();
+}
 generic_factory<map_data_summary> &omt_placeholder_registry()
 {
     return ccb::domains::registries::omt_placeholder_registry();
 }
 
-generic_factory<overmap_connection> &overmap_connection_registry() { return ccb::domains::registries::overmap_connection_registry(); }
+generic_factory<overmap_connection> &overmap_connection_registry()
+{
+    return ccb::domains::registries::overmap_connection_registry();
+}
 generic_factory<overmap_land_use_code> &overmap_land_use_code_registry()
 {
     return ccb::domains::registries::overmap_land_use_code_registry();
 }
 
-generic_factory<overmap_location> &overmap_location_registry() { return ccb::domains::registries::overmap_location_registry(); }
+generic_factory<overmap_location> &overmap_location_registry()
+{
+    return ccb::domains::registries::overmap_location_registry();
+}
 generic_factory<overmap_special_migration> &overmap_special_migration_registry()
 {
     return ccb::domains::registries::overmap_special_migration_registry();
 }
 
-std::vector<std::pair<std::string, std::string>> overmap_special_migration_snapshot() { return ccb::domains::registries::overmap_special_migration_snapshot(); }
+std::vector<std::pair<std::string, std::string>> overmap_special_migration_snapshot()
+{
+    return ccb::domains::registries::overmap_special_migration_snapshot();
+}
 generic_factory<overmap_special> &overmap_special_registry()
 {
     return ccb::domains::registries::overmap_special_registry();
 }
 
-generic_factory<oter_t> &overmap_terrain_registry() { return ccb::domains::registries::overmap_terrain_registry(); }
+generic_factory<oter_t> &overmap_terrain_registry()
+{
+    return ccb::domains::registries::overmap_terrain_registry();
+}
 bool overmap_terrain_type_is_pending( const std::string_view id )
 {
     return ccb::domains::registries::overmap_terrain_type_is_pending( id );
 }
 
-generic_factory<oter_type_t> &overmap_terrain_type_registry() { return ccb::domains::registries::overmap_terrain_type_registry(); }
+generic_factory<oter_type_t> &overmap_terrain_type_registry()
+{
+    return ccb::domains::registries::overmap_terrain_type_registry();
+}
 generic_factory<oter_vision> &overmap_vision_registry()
 {
     return ccb::domains::registries::overmap_vision_registry();
 }
 
-generic_factory<pp_generator> &post_process_generator_registry() { return ccb::domains::registries::post_process_generator_registry(); }
+generic_factory<pp_generator> &post_process_generator_registry()
+{
+    return ccb::domains::registries::post_process_generator_registry();
+}
 generic_factory<profession_group> &profession_group_registry()
 {
     return ccb::domains::registries::profession_group_registry();
 }
 
-generic_factory<profession> &profession_registry() { return ccb::domains::registries::profession_registry(); }
+generic_factory<profession> &profession_registry()
+{
+    return ccb::domains::registries::profession_registry();
+}
 void insert_platform_profession_blacklist( const platform_blacklist_data &value )
 {
     ccb::domains::registries::insert_platform_profession_blacklist( to_domain_blacklist( value ) );
 }
 
-void erase_platform_profession_blacklist( const platform_blacklist_data &value ) { ccb::domains::registries::erase_platform_profession_blacklist( to_domain_blacklist( value ) ); }
+void erase_platform_profession_blacklist( const platform_blacklist_data &value )
+{
+    ccb::domains::registries::erase_platform_profession_blacklist( to_domain_blacklist( value ) );
+}
 profession_item_substitution_native_snapshot profession_item_substitution_registry_snapshot()
 {
     const ccb::domains::registries::ProfessionItemSubstitutionNativeSnapshot src =
@@ -271,7 +304,10 @@ profession_item_substitution_native_snapshot profession_item_substitution_regist
     return out;
 }
 
-bool profession_item_substitution_registry_contains( const std::string &item ) { return ccb::domains::registries::profession_item_substitution_registry_contains( item ); }
+bool profession_item_substitution_registry_contains( const std::string &item )
+{
+    return ccb::domains::registries::profession_item_substitution_registry_contains( item );
+}
 bool profession_item_bonus_registry_contains( const std::string &group )
 {
     return ccb::domains::registries::profession_item_bonus_registry_contains( group );
@@ -284,7 +320,10 @@ void profession_item_substitution_registry_set(
         to_domain_sub_entry( entry ) );
 }
 
-void profession_item_bonus_registry_set( const profession_item_bonus_native_entry &entry ) { ccb::domains::registries::profession_item_bonus_registry_set( to_domain_bonus_entry( entry ) ); }
+void profession_item_bonus_registry_set( const profession_item_bonus_native_entry &entry )
+{
+    ccb::domains::registries::profession_item_bonus_registry_set( to_domain_bonus_entry( entry ) );
+}
 void profession_item_substitution_registry_restore(
     const profession_item_substitution_native_snapshot &snapshot )
 {
@@ -300,28 +339,40 @@ void profession_item_substitution_registry_restore(
     ccb::domains::registries::profession_item_substitution_registry_restore( dst );
 }
 
-generic_factory<proficiency_category> &proficiency_category_registry() { return ccb::domains::registries::proficiency_category_registry(); }
+generic_factory<proficiency_category> &proficiency_category_registry()
+{
+    return ccb::domains::registries::proficiency_category_registry();
+}
 generic_factory<proficiency> &proficiency_registry()
 {
     return ccb::domains::registries::proficiency_registry();
 }
 
-std::vector<std::pair<std::string, std::string>> proficiency_migration_snapshot() { return ccb::domains::registries::proficiency_migration_snapshot(); }
+std::vector<std::pair<std::string, std::string>> proficiency_migration_snapshot()
+{
+    return ccb::domains::registries::proficiency_migration_snapshot();
+}
 void insert_platform_proficiency_migration( const platform_migration_data &value )
 {
     ccb::domains::registries::insert_platform_proficiency_migration( to_domain_migration( value ) );
 }
 
-void erase_platform_proficiency_migration( const platform_migration_data &value ) { ccb::domains::registries::erase_platform_proficiency_migration( to_domain_migration( value ) ); }
+void erase_platform_proficiency_migration( const platform_migration_data &value )
+{
+    ccb::domains::registries::erase_platform_proficiency_migration( to_domain_migration( value ) );
+}
 shop_condition_predicate read_ordered_shop_condition(
     const JsonObject &jo, const std::string_view policy,
     const std::string_view selector_kind, const std::string_view selector_id )
 {
     return ccb::domains::registries::read_ordered_shop_condition(
-        jo, policy, selector_kind, selector_id );
+               jo, policy, selector_kind, selector_id );
 }
 
-bool recipe_group_exists( const std::string_view id ) { return ccb::domains::registries::recipe_group_exists( id ); }
+bool recipe_group_exists( const std::string_view id )
+{
+    return ccb::domains::registries::recipe_group_exists( id );
+}
 std::optional<recipe_group_native_definition> recipe_group_get( const std::string_view id )
 {
     const std::optional<ccb::domains::registries::RecipeGroupNativeDefinition> src =
@@ -344,49 +395,73 @@ std::vector<recipe_group_native_definition> recipe_group_snapshot()
     return out;
 }
 
-void recipe_group_set( const recipe_group_native_definition &definition ) { ccb::domains::registries::recipe_group_set( to_domain_recipe_group( definition ) ); }
+void recipe_group_set( const recipe_group_native_definition &definition )
+{
+    ccb::domains::registries::recipe_group_set( to_domain_recipe_group( definition ) );
+}
 void recipe_group_erase( const std::string_view id )
 {
     ccb::domains::registries::recipe_group_erase( id );
 }
 
-generic_factory<region_settings_city> &region_settings_city_registry() { return ccb::domains::registries::region_settings_city_registry(); }
+generic_factory<region_settings_city> &region_settings_city_registry()
+{
+    return ccb::domains::registries::region_settings_city_registry();
+}
 generic_factory<region_settings_forest_mapgen> &region_settings_forest_mapgen_registry()
 {
     return ccb::domains::registries::region_settings_forest_mapgen_registry();
 }
 
-generic_factory<region_settings_forest> &region_settings_forest_registry() { return ccb::domains::registries::region_settings_forest_registry(); }
+generic_factory<region_settings_forest> &region_settings_forest_registry()
+{
+    return ccb::domains::registries::region_settings_forest_registry();
+}
 generic_factory<region_settings_forest_trail> &region_settings_forest_trail_registry()
 {
     return ccb::domains::registries::region_settings_forest_trail_registry();
 }
 
-generic_factory<region_settings_highway> &region_settings_highway_registry() { return ccb::domains::registries::region_settings_highway_registry(); }
+generic_factory<region_settings_highway> &region_settings_highway_registry()
+{
+    return ccb::domains::registries::region_settings_highway_registry();
+}
 generic_factory<region_settings_lake> &region_settings_lake_registry()
 {
     return ccb::domains::registries::region_settings_lake_registry();
 }
 
-generic_factory<region_settings_map_extras> &region_settings_map_extras_registry() { return ccb::domains::registries::region_settings_map_extras_registry(); }
+generic_factory<region_settings_map_extras> &region_settings_map_extras_registry()
+{
+    return ccb::domains::registries::region_settings_map_extras_registry();
+}
 generic_factory<region_settings_ocean> &region_settings_ocean_registry()
 {
     return ccb::domains::registries::region_settings_ocean_registry();
 }
 
-generic_factory<region_settings_ravine> &region_settings_ravine_registry() { return ccb::domains::registries::region_settings_ravine_registry(); }
+generic_factory<region_settings_ravine> &region_settings_ravine_registry()
+{
+    return ccb::domains::registries::region_settings_ravine_registry();
+}
 generic_factory<region_settings> &region_settings_registry()
 {
     return ccb::domains::registries::region_settings_registry();
 }
 
-generic_factory<region_settings_river> &region_settings_river_registry() { return ccb::domains::registries::region_settings_river_registry(); }
+generic_factory<region_settings_river> &region_settings_river_registry()
+{
+    return ccb::domains::registries::region_settings_river_registry();
+}
 generic_factory<region_settings_terrain_furniture> &region_settings_terrain_furniture_registry()
 {
     return ccb::domains::registries::region_settings_terrain_furniture_registry();
 }
 
-generic_factory<region_terrain_furniture> &region_terrain_furniture_registry() { return ccb::domains::registries::region_terrain_furniture_registry(); }
+generic_factory<region_terrain_furniture> &region_terrain_furniture_registry()
+{
+    return ccb::domains::registries::region_terrain_furniture_registry();
+}
 generic_factory<relic_procgen_data> &relic_procgen_registry()
 {
     return ccb::domains::registries::relic_procgen_registry();
@@ -404,7 +479,10 @@ std::vector<rotatable_symbol_native_entry> rotatable_symbol_registry_snapshot()
     return out;
 }
 
-std::vector<std::uint32_t> rotatable_symbol_registry_group( const std::uint32_t symbol ) { return ccb::domains::registries::rotatable_symbol_registry_group( symbol ); }
+std::vector<std::uint32_t> rotatable_symbol_registry_group( const std::uint32_t symbol )
+{
+    return ccb::domains::registries::rotatable_symbol_registry_group( symbol );
+}
 void rotatable_symbol_registry_set( const std::vector<std::uint32_t> &symbols )
 {
     ccb::domains::registries::rotatable_symbol_registry_set( symbols );
@@ -421,19 +499,25 @@ void rotatable_symbol_registry_restore( const std::vector<rotatable_symbol_nativ
 }
 
 void insert_platform_scenario_blacklist( const platform_blacklist_data &value,
-                                         const std::string &source, const bool replace )
+        const std::string &source, const bool replace )
 {
     ccb::domains::registries::insert_platform_scenario_blacklist(
         to_domain_blacklist( value ), source, replace );
 }
 
-std::size_t platform_scenario_blacklist_count() { return ccb::domains::registries::platform_scenario_blacklist_count(); }
+std::size_t platform_scenario_blacklist_count()
+{
+    return ccb::domains::registries::platform_scenario_blacklist_count();
+}
 void truncate_platform_scenario_blacklist( const std::size_t count )
 {
     ccb::domains::registries::truncate_platform_scenario_blacklist( count );
 }
 
-scen_blacklist scenario_blacklist_snapshot() { return ccb::domains::registries::scenario_blacklist_snapshot(); }
+scen_blacklist scenario_blacklist_snapshot()
+{
+    return ccb::domains::registries::scenario_blacklist_snapshot();
+}
 generic_factory<scenario> &scenario_registry()
 {
     return ccb::domains::registries::scenario_registry();
@@ -456,19 +540,28 @@ std::vector<scenario_snapshot_entry> scenario_registry_snapshot()
     return out;
 }
 
-generic_factory<scent_type> &scent_type_registry() { return ccb::domains::registries::scent_type_registry(); }
+generic_factory<scent_type> &scent_type_registry()
+{
+    return ccb::domains::registries::scent_type_registry();
+}
 generic_factory<score> &score_registry()
 {
     return ccb::domains::registries::score_registry();
 }
 
-generic_factory<shopkeeper_blacklist> &shopkeeper_blacklist_registry() { return ccb::domains::registries::shopkeeper_blacklist_registry(); }
+generic_factory<shopkeeper_blacklist> &shopkeeper_blacklist_registry()
+{
+    return ccb::domains::registries::shopkeeper_blacklist_registry();
+}
 generic_factory<shopkeeper_cons_rates> &shopkeeper_cons_rates_registry()
 {
     return ccb::domains::registries::shopkeeper_cons_rates_registry();
 }
 
-generic_factory<shopkeeper_whitelist> &shopkeeper_whitelist_registry() { return ccb::domains::registries::shopkeeper_whitelist_registry(); }
+generic_factory<shopkeeper_whitelist> &shopkeeper_whitelist_registry()
+{
+    return ccb::domains::registries::shopkeeper_whitelist_registry();
+}
 std::vector<skill_snapshot_entry> skill_registry_snapshot()
 {
     const std::vector<ccb::domains::registries::SkillSnapshotEntry> src =
@@ -491,19 +584,28 @@ std::vector<skill_snapshot_entry> skill_registry_snapshot()
     return out;
 }
 
-generic_factory<species_type> &species_registry() { return ccb::domains::registries::species_registry(); }
+generic_factory<species_type> &species_registry()
+{
+    return ccb::domains::registries::species_registry();
+}
 const std::vector<SpeechBubble> *speech_registry_find( const std::string_view label )
 {
     return ccb::domains::registries::speech_registry_find( label );
 }
 
-std::vector<std::pair<std::string, std::vector<SpeechBubble>>> speech_registry_snapshot() { return ccb::domains::registries::speech_registry_snapshot(); }
+std::vector<std::pair<std::string, std::vector<SpeechBubble>>> speech_registry_snapshot()
+{
+    return ccb::domains::registries::speech_registry_snapshot();
+}
 void speech_registry_set( const std::string &label, std::vector<SpeechBubble> lines )
 {
     ccb::domains::registries::speech_registry_set( label, std::move( lines ) );
 }
 
-void speech_registry_erase( const std::string_view label ) { ccb::domains::registries::speech_registry_erase( label ); }
+void speech_registry_erase( const std::string_view label )
+{
+    ccb::domains::registries::speech_registry_erase( label );
+}
 generic_factory<speed_description> &speed_description_registry()
 {
     return ccb::domains::registries::speed_description_registry();
@@ -512,10 +614,13 @@ generic_factory<speed_description> &speed_description_registry()
 std::size_t stage_mission_actions( talk_effect_t actions, mission_phase_handlers handlers )
 {
     return ccb::domains::registries::stage_mission_actions(
-        std::move( actions ), std::move( handlers ) );
+               std::move( actions ), std::move( handlers ) );
 }
 
-void clear_staged_mission_actions() { ccb::domains::registries::clear_staged_mission_actions(); }
+void clear_staged_mission_actions()
+{
+    ccb::domains::registries::clear_staged_mission_actions();
+}
 generic_factory<start_location> &start_location_registry()
 {
     return ccb::domains::registries::start_location_registry();
@@ -550,119 +655,179 @@ std::vector<start_location_snapshot_entry> start_location_snapshot()
     return out;
 }
 
-generic_factory<sub_body_part_type> &sub_body_part_registry() { return ccb::domains::registries::sub_body_part_registry(); }
+generic_factory<sub_body_part_type> &sub_body_part_registry()
+{
+    return ccb::domains::registries::sub_body_part_registry();
+}
 void refresh_sub_body_part_similarity_cache()
 {
     ccb::domains::registries::refresh_sub_body_part_similarity_cache();
 }
 
-generic_factory<ter_furn_transform> &ter_furn_transform_registry() { return ccb::domains::registries::ter_furn_transform_registry(); }
+generic_factory<ter_furn_transform> &ter_furn_transform_registry()
+{
+    return ccb::domains::registries::ter_furn_transform_registry();
+}
 generic_factory<ter_t> &terrain_registry()
 {
     return ccb::domains::registries::terrain_registry();
 }
 
-generic_factory<quality> &tool_quality_registry() { return ccb::domains::registries::tool_quality_registry(); }
+generic_factory<quality> &tool_quality_registry()
+{
+    return ccb::domains::registries::tool_quality_registry();
+}
 generic_factory<trap> &trap_registry()
 {
     return ccb::domains::registries::trap_registry();
 }
 
-const VehiclePalette *vehicle_color_palette_registry_find( const vpalette_id &id ) { return ccb::domains::registries::vehicle_color_palette_registry_find( id ); }
+const VehiclePalette *vehicle_color_palette_registry_find( const vpalette_id &id )
+{
+    return ccb::domains::registries::vehicle_color_palette_registry_find( id );
+}
 void vehicle_color_palette_registry_set( const VehiclePalette &value )
 {
     ccb::domains::registries::vehicle_color_palette_registry_set( value );
 }
 
-void vehicle_color_palette_registry_erase( const vpalette_id &id ) { ccb::domains::registries::vehicle_color_palette_registry_erase( id ); }
+void vehicle_color_palette_registry_erase( const vpalette_id &id )
+{
+    ccb::domains::registries::vehicle_color_palette_registry_erase( id );
+}
 const VehicleGroup *vehicle_group_registry_find( const std::string &id )
 {
     return ccb::domains::registries::vehicle_group_registry_find( id );
 }
 
-void vehicle_group_registry_set( const std::string &id, const VehicleGroup &value ) { ccb::domains::registries::vehicle_group_registry_set( id, value ); }
+void vehicle_group_registry_set( const std::string &id, const VehicleGroup &value )
+{
+    ccb::domains::registries::vehicle_group_registry_set( id, value );
+}
 void vehicle_group_registry_erase( const std::string &id )
 {
     ccb::domains::registries::vehicle_group_registry_erase( id );
 }
 
-std::vector<std::pair<std::string, int>> vehicle_group_weighted_entries( const vgroup_id &id ) { return ccb::domains::registries::vehicle_group_weighted_entries( id ); }
+std::vector<std::pair<std::string, int>> vehicle_group_weighted_entries( const vgroup_id &id )
+{
+    return ccb::domains::registries::vehicle_group_weighted_entries( id );
+}
 int vehicle_part_category_priority( const vpart_category &category )
 {
     return ccb::domains::registries::vehicle_part_category_priority( category );
 }
 
-const vpart_category *vehicle_part_category_registry_find( const std::string &id ) { return ccb::domains::registries::vehicle_part_category_registry_find( id ); }
+const vpart_category *vehicle_part_category_registry_find( const std::string &id )
+{
+    return ccb::domains::registries::vehicle_part_category_registry_find( id );
+}
 void vehicle_part_category_registry_set( const vpart_category &value )
 {
     ccb::domains::registries::vehicle_part_category_registry_set( value );
 }
 
-void vehicle_part_category_registry_erase( const std::string &id ) { ccb::domains::registries::vehicle_part_category_registry_erase( id ); }
+void vehicle_part_category_registry_erase( const std::string &id )
+{
+    ccb::domains::registries::vehicle_part_category_registry_erase( id );
+}
 void vehicle_part_category_registry_finalize()
 {
     ccb::domains::registries::vehicle_part_category_registry_finalize();
 }
 
-generic_factory<vpart_location> &vehicle_part_location_registry() { return ccb::domains::registries::vehicle_part_location_registry(); }
+generic_factory<vpart_location> &vehicle_part_location_registry()
+{
+    return ccb::domains::registries::vehicle_part_location_registry();
+}
 void insert_platform_vpart_migration( const platform_migration_data &value )
 {
     ccb::domains::registries::insert_platform_vpart_migration( to_domain_migration( value ) );
 }
 
-void erase_platform_vpart_migration( const platform_migration_data &value ) { ccb::domains::registries::erase_platform_vpart_migration( to_domain_migration( value ) ); }
+void erase_platform_vpart_migration( const platform_migration_data &value )
+{
+    ccb::domains::registries::erase_platform_vpart_migration( to_domain_migration( value ) );
+}
 std::vector<std::pair<std::string, std::string>> vehicle_part_migration_snapshot()
 {
     return ccb::domains::registries::vehicle_part_migration_snapshot();
 }
 
-generic_factory<vpart_info> &vehicle_part_registry() { return ccb::domains::registries::vehicle_part_registry(); }
+generic_factory<vpart_info> &vehicle_part_registry()
+{
+    return ccb::domains::registries::vehicle_part_registry();
+}
 const VehiclePlacement *vehicle_placement_registry_find( const std::string &id )
 {
     return ccb::domains::registries::vehicle_placement_registry_find( id );
 }
 
-void vehicle_placement_registry_set( const std::string &id, const VehiclePlacement &value ) { ccb::domains::registries::vehicle_placement_registry_set( id, value ); }
+void vehicle_placement_registry_set( const std::string &id, const VehiclePlacement &value )
+{
+    ccb::domains::registries::vehicle_placement_registry_set( id, value );
+}
 void vehicle_placement_registry_erase( const std::string &id )
 {
     ccb::domains::registries::vehicle_placement_registry_erase( id );
 }
 
-generic_factory<vehicle_prototype> &vehicle_prototype_registry() { return ccb::domains::registries::vehicle_prototype_registry(); }
+generic_factory<vehicle_prototype> &vehicle_prototype_registry()
+{
+    return ccb::domains::registries::vehicle_prototype_registry();
+}
 const VehicleSpawn *vehicle_spawn_registry_find( const std::string &id )
 {
     return ccb::domains::registries::vehicle_spawn_registry_find( id );
 }
 
-void vehicle_spawn_registry_set( const std::string &id, const VehicleSpawn &value ) { ccb::domains::registries::vehicle_spawn_registry_set( id, value ); }
+void vehicle_spawn_registry_set( const std::string &id, const VehicleSpawn &value )
+{
+    ccb::domains::registries::vehicle_spawn_registry_set( id, value );
+}
 void vehicle_spawn_registry_erase( const std::string &id )
 {
     ccb::domains::registries::vehicle_spawn_registry_erase( id );
 }
 
-generic_factory<vitamin> &vitamin_registry() { return ccb::domains::registries::vitamin_registry(); }
+generic_factory<vitamin> &vitamin_registry()
+{
+    return ccb::domains::registries::vitamin_registry();
+}
 generic_factory<weakpoints> &weakpoint_set_registry()
 {
     return ccb::domains::registries::weakpoint_set_registry();
 }
 
-generic_factory<weapon_category> &weapon_category_registry() { return ccb::domains::registries::weapon_category_registry(); }
+generic_factory<weapon_category> &weapon_category_registry()
+{
+    return ccb::domains::registries::weapon_category_registry();
+}
 generic_factory<weather_generator> &weather_generator_registry()
 {
     return ccb::domains::registries::weather_generator_registry();
 }
 
-generic_factory<weather_type> &weather_type_registry() { return ccb::domains::registries::weather_type_registry(); }
+generic_factory<weather_type> &weather_type_registry()
+{
+    return ccb::domains::registries::weather_type_registry();
+}
 generic_factory<wound_fix> &wound_fix_registry()
 {
     return ccb::domains::registries::wound_fix_registry();
 }
 
-generic_factory<wound_type> &wound_type_registry() { return ccb::domains::registries::wound_type_registry(); }
+generic_factory<wound_type> &wound_type_registry()
+{
+    return ccb::domains::registries::wound_type_registry();
+}
 void refresh_wound_fix_links()
 {
     ccb::domains::registries::refresh_wound_fix_links();
 }
 
-generic_factory<zone_type> &zone_type_registry() { return ccb::domains::registries::zone_type_registry(); }
+generic_factory<zone_type> &zone_type_registry()
+{
+    return ccb::domains::registries::zone_type_registry();
+}
 } // namespace cata::lua_platform::detail

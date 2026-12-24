@@ -682,8 +682,10 @@ TEST_CASE( "smooth_terrain_zoom_anchor_init_and_stale_snapshot_centering",
     REQUIRE( step1.animating );
     CHECK( step1.start_scale == Approx( 16.0 ) );
 
-    const int cur_tw = std::max( 1, static_cast<int>( std::lround( base_tw * pixelscale * step1.scale / 16.0 ) ) );
-    const int cur_th = std::max( 1, static_cast<int>( std::lround( base_th * pixelscale * step1.scale / 16.0 ) ) );
+    const int cur_tw = std::max( 1,
+                                 static_cast<int>( std::lround( base_tw * pixelscale * step1.scale / 16.0 ) ) );
+    const int cur_th = std::max( 1,
+                                 static_cast<int>( std::lround( base_th * pixelscale * step1.scale / 16.0 ) ) );
     const point cur_c( old_posx * cur_tw + cur_tw / 2, old_posy * cur_th + cur_th / 2 );
     const point off1 = compute_smooth_terrain_zoom_center_offset( step1, cur_c, final_c, &start_c );
     const point drawn1 = cur_c + off1;

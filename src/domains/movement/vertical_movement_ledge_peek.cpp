@@ -61,12 +61,14 @@ std::optional<tripoint_abs_ms> ledge_peek_position( const Character &who, const 
     const auto ledge = here.get_bub( ledge_position );
     const auto origin = who.pos_bub( here );
     if( ledge.z() != origin.z() || square_dist( ledge.xy(), origin.xy() ) != 1 ||
-        !ccb::domains::maps::is_open_air( here,  ledge ) || !ccb::domains::maps::valid_move( here,  origin, ledge, false, true ) ) {
+        !ccb::domains::maps::is_open_air( here,  ledge ) ||
+        !ccb::domains::maps::valid_move( here,  origin, ledge, false, true ) ) {
         return std::nullopt;
     }
     auto where = ledge;
     auto below = where + tripoint::below;
-    while( here.inbounds( below ) && ccb::domains::maps::valid_move( here,  where, below, false, true ) ) {
+    while( here.inbounds( below ) &&
+           ccb::domains::maps::valid_move( here,  where, below, false, true ) ) {
         where = below;
         below += tripoint::below;
     }
@@ -107,7 +109,8 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
         who.is_mounted() ) {
         return result;
     }
-    if( const auto ladder = ccb::domains::maps::vehicle_ladder_destination( here,  origin, direction ) ) {
+    if( const auto ladder = ccb::domains::maps::vehicle_ladder_destination( here,  origin,
+                            direction ) ) {
         append( *ladder );
         return result;
     }
@@ -128,7 +131,8 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
             const Creature *blocker = wr->creatures() != nullptr ?
                                       wr->creatures()->creature_at( *stairs ) :
                                       nullptr;
-            if( !blocker || blocker == &who || ccb::internal::vertical_movement_split::is_yieldable_stair_occupant( *blocker ) ) {
+            if( !blocker || blocker == &who ||
+                ccb::internal::vertical_movement_split::is_yieldable_stair_occupant( *blocker ) ) {
                 append( *stairs );
             }
         }
@@ -147,14 +151,15 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
     const bool ladder = here.has_flag( ter_furn_flag::TFLAG_LADDER, origin );
     const auto weapon = who.get_wielded_item();
     if( !flying && !ladder && ( ccb::domains::character::get_working_arm_count( who ) < 1 ||
-                                ( weapon && ccb::domains::items::is_two_handed( *(weapon),  who ) ) ) ) {
+                                ( weapon && ccb::domains::items::is_two_handed( *( weapon ),  who ) ) ) ) {
         return result;
     }
     bool adjacent_climb = false;
     for( const auto &p : here.points_in_radius( origin, 2 ) ) {
         adjacent_climb |= here.has_flag( ter_furn_flag::TFLAG_CLIMB_ADJACENT, p );
     }
-    if( flying || adjacent_climb || ccb::domains::character::climbing_cost( who,  origin, vertical ) > 0 ||
+    if( flying || adjacent_climb ||
+        ccb::domains::character::climbing_cost( who,  origin, vertical ) > 0 ||
         who.has_flag( json_character_flag( "CLIMB_NO_LADDER" ) ) ||
         who.has_flag( json_character_flag( "WALL_CLING" ) ) ) {
         for( const auto &p : climb_up_destinations( who, here, vertical ) ) {
@@ -190,7 +195,8 @@ vertical_move_prompt make_ledge_move_prompt( Character &who, map &here,
     const auto pos = who.pos_bub( here );
     if( !here.inbounds( ledge ) || ledge.z() != pos.z() ||
         square_dist( ledge.xy(), pos.xy() ) != 1 || !ccb::domains::maps::is_open_air( here,  ledge ) ||
-        !ccb::domains::maps::valid_move( here,  pos, ledge, false, true ) || who.body_state().in_vehicle || who.is_mounted() ) {
+        !ccb::domains::maps::valid_move( here,  pos, ledge, false, true ) || who.body_state().in_vehicle ||
+        who.is_mounted() ) {
         prompt.options.clear();
         prompt.title = _( "You can't reach that ledge." );
         return prompt;

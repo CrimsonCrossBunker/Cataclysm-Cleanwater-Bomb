@@ -166,15 +166,15 @@ void link_up_actor::info( const item &it, std::vector<iteminfo> &dump ) const
     ccb::domains::items::update_link_traits( dummy );
 
     std::string length_all_info = string_format( _( "<bold>Cable length</bold>: %d" ),
-        ccb::domains::items::max_link_length( dummy ) );
+                                  ccb::domains::items::max_link_length( dummy ) );
     std::string length_solo_info = no_extensions ? "" : string_format( _( " (%d without extensions)" ),
-        cable_length != -1 ? cable_length : dummy.type->maximum_charges() );
+                                   cable_length != -1 ? cable_length : dummy.type->maximum_charges() );
     dump.emplace_back( "TOOL", length_all_info, length_solo_info );
 
     if( charge_rate != 0_W ) {
         //~ Power in Watts. %+4.1f is a 4 digit number with 1 decimal point (ex: 4737.3 W)
         dump.emplace_back( "TOOL", _( "<bold>Wattage</bold>: " ), string_format( _( "%+4.1f W" ),
-                units::to_milliwatt( charge_rate ) / 1000.f ) );
+                           units::to_milliwatt( charge_rate ) / 1000.f ) );
     }
 
     if( !can_extend.empty() ) {
@@ -248,7 +248,7 @@ void build_unlinked_or_device_options( Character &who, const item &it,
     if( targets.count( link_state::solarpack ) > 0 ) {
         const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
         if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
-            prompt_options.push_back( { 22, has_loose_end && has_solar_pack_on,
+            prompt_options.push_back( { 22, has_loose_end &&has_solar_pack_on,
                                         _( "Attach to solar pack" ) } );
         }
     }
@@ -298,17 +298,18 @@ void build_connected_cable_options( Character &who, const item &it,
             state_desc_rhs = _( "Cable Charger System" );
         }
     }
-    prompt_text = string_format( _( "What to do with the %s?%s%s" ), ccb::domains::items::link_name( it ),
+    prompt_text = string_format( _( "What to do with the %s?%s%s" ),
+                                 ccb::domains::items::link_name( it ),
                                  state_desc_lhs, state_desc_rhs );
 
     const bool not_ups_or_solar = !ccb::domains::items::link_has_state( it, link_state::ups ) &&
                                   !ccb::domains::items::link_has_state( it, link_state::solarpack );
     if( targets.count( link_state::vehicle_port ) > 0 ) {
-        prompt_options.push_back( { 0, has_loose_end && not_ups_or_solar,
+        prompt_options.push_back( { 0, has_loose_end &&not_ups_or_solar,
                                     _( "Attach loose end to vehicle controls or appliance" ) } );
     }
     if( targets.count( link_state::vehicle_battery ) > 0 ) {
-        prompt_options.push_back( { 1, has_loose_end && not_ups_or_solar,
+        prompt_options.push_back( { 1, has_loose_end &&not_ups_or_solar,
                                     _( "Attach loose end to vehicle battery or appliance" ) } );
     }
     if( targets.count( link_state::bio_cable ) > 0 &&
@@ -325,7 +326,7 @@ void build_connected_cable_options( Character &who, const item &it,
     if( targets.count( link_state::solarpack ) > 0 ) {
         const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
         if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
-            prompt_options.push_back( { 22, has_loose_end && has_solar_pack_on &&
+            prompt_options.push_back( { 22, has_loose_end &&has_solar_pack_on &&
                                         ccb::domains::items::link_has_state( it, link_state::bio_cable ),
                                         _( "Attach loose end to solar pack" ) } );
         }
@@ -347,8 +348,10 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
     const bool has_loose_end = !unspooled && is_cable_item ?
                                ccb::domains::items::link_has_state( it, link_state::no_link ) :
                                ccb::domains::items::has_no_links( it );
-    const bool past_respool_threshold = ccb::domains::items::link_length( it ) > item::LINK_RESPOOL_THRESHOLD;
-    vehicle *t_veh = ccb::domains::items::has_link_data( it ) ? ccb::domains::items::link( it ).t_veh.get() :
+    const bool past_respool_threshold = ccb::domains::items::link_length( it ) >
+                                        item::LINK_RESPOOL_THRESHOLD;
+    vehicle *t_veh = ccb::domains::items::has_link_data( it ) ? ccb::domains::items::link(
+                         it ).t_veh.get() :
                      nullptr;
 
     std::string prompt_text;
@@ -385,9 +388,9 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
         opts.push_back( { std::to_string( opt.retval ), opt.label, opt.enabled } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        who.world(),
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse_actor::link_up_action", prompt_text, std::move( opts ) ) );
+                who.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::link_up_action", prompt_text, std::move( opts ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
         static_cast<std::size_t>( *ans->selected_index ) >= prompt_options.size() ) {
         return -1;
@@ -466,15 +469,15 @@ item_location link_up_actor::query_supply_device( Character &who, link_state sup
     if( candidates.empty() ) {
         who.add_msg_if_player( m_info,
                                supply == link_state::ups ? _( "You need an active UPS." )
-                                                         : _( "You need an unfolded solar pack." ) );
+                               : _( "You need an unfolded solar pack." ) );
         return {};
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        who.world(),
-        ccb::protocol::ChoiceSpec::select_one(
-            supply == link_state::ups ? "iuse_actor::link_ups" : "iuse_actor::link_solarpack",
-            supply == link_state::ups ? _( "Choose UPS:" ) : _( "Choose solar pack:" ),
-            std::move( opts ) ) );
+                who.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    supply == link_state::ups ? "iuse_actor::link_ups" : "iuse_actor::link_solarpack",
+                    supply == link_state::ups ? _( "Choose UPS:" ) : _( "Choose solar pack:" ),
+                    std::move( opts ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
         static_cast<std::size_t>( *ans->selected_index ) >= candidates.size() ) {
         return {};
@@ -488,7 +491,8 @@ bool link_up_actor::can_attach_supply( Character &who, const item &cable, link_s
     if( !targets.count( supply ) || ccb::domains::items::link_length( cable ) == -1 ||
         ccb::domains::items::link_has_state( cable,  link_state::vehicle_tow ) ||
         ( !ccb::domains::items::has_no_links( cable ) &&
-          ( !cable.has_flag( flag_CABLE_SPOOL ) || !ccb::domains::items::link_has_state( cable,  link_state::no_link ) ) ) ) {
+          ( !cable.has_flag( flag_CABLE_SPOOL ) ||
+            !ccb::domains::items::link_has_state( cable,  link_state::no_link ) ) ) ) {
         return false;
     }
     if( supply == link_state::bio_cable ) {
@@ -598,7 +602,8 @@ void link_up_actor::detach_link( Character &who, item_location cable, bool owned
         return;
     }
     const character_action_guard lifetime( who );
-    const int length = ccb::domains::items::has_link_data( *(cable) ) ? ccb::domains::items::link( *(cable) ).length : 0;
+    const int length = ccb::domains::items::has_link_data( *( cable ) ) ? ccb::domains::items::link( *
+                       ( cable ) ).length : 0;
     const int moves = std::max( 0, length - item::LINK_RESPOOL_THRESHOLD ) * 200;
     if( !owned ) {
         // The local prompt reopens after detaching or reeling.
@@ -608,17 +613,18 @@ void link_up_actor::detach_link( Character &who, item_location cable, bool owned
         }
         who.mind().activity.auto_resume = true;
     }
-    if( ccb::domains::items::has_link_data( *(cable) ) && ccb::domains::items::link( *(cable) ).t_veh ) {
+    if( ccb::domains::items::has_link_data( *( cable ) ) &&
+        ccb::domains::items::link( *( cable ) ).t_veh ) {
         // Cancel out the former power draw in the vehicle display.
-        vehicle &veh = *ccb::domains::items::link( *(cable) ).t_veh;
+        vehicle &veh = *ccb::domains::items::link( *( cable ) ).t_veh;
         map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
                     ? who.world()->current_map()
                     : veh.world()->current_map();
-        const int draw = ccb::domains::items::charge_linked_batteries( *(cable), here, veh, 0 );
+        const int draw = ccb::domains::items::charge_linked_batteries( *( cable ), here, veh, 0 );
         veh.linked_item_epower_this_turn += units::from_milliwatt( draw );
     }
-    ccb::domains::items::reset_link( *(cable),  true, &who );
-    if( ccb::domains::items::link_has_state( *(cable),  link_state::needs_reeling ) ) {
+    ccb::domains::items::reset_link( *( cable ),  true, &who );
+    if( ccb::domains::items::link_has_state( *( cable ),  link_state::needs_reeling ) ) {
         reel_cable_activity_actor actor( moves, cable );
         if( owned ) {
             actor.bind_owner( who );
@@ -626,7 +632,7 @@ void link_up_actor::detach_link( Character &who, item_location cable, bool owned
         who.assign_activity( actor );
     } else {
         who.add_msg_if_player( m_info, cable->has_flag( flag_CABLE_SPOOL ) ? _( "You detach the %s." ) :
-                               _( "You gather the %s up with it." ), ccb::domains::items::link_name( *(cable) ) );
+                               _( "You gather the %s up with it." ), ccb::domains::items::link_name( *( cable ) ) );
     }
 }
 

@@ -139,7 +139,8 @@ TEST_CASE( "wild_charge_requires_two_clear_tiles_of_runup",
     player.mind().activity.do_turn( player );
     CHECK_FALSE( player.mind().activity );
     CHECK( target.get_hp() == initial_hp );
-    CHECK( ccb::domains::character::technique_cooldown_remaining( player, tec_wild_charge ) == 0_turns );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( player,
+            tec_wild_charge ) == 0_turns );
 }
 
 TEST_CASE( "wild_charge_respects_contact_defenses_and_blocking",
@@ -299,7 +300,8 @@ TEST_CASE( "wild_charge_survives_saving_and_hits_with_the_mount_instead_of_the_w
     REQUIRE( player.mind().activity );
     player.mind().activity.do_turn( player );
     REQUIRE( player.mind().activity );
-    CHECK( ccb::domains::character::technique_cooldown_remaining( player, tec_mounted_charge ) > 0_turns );
+    CHECK( ccb::domains::character::technique_cooldown_remaining( player,
+            tec_mounted_charge ) > 0_turns );
     CHECK( ccb::domains::character::technique_cooldown_remaining( player, tec_wild_charge ) > 0_turns );
 
     std::ostringstream saved;

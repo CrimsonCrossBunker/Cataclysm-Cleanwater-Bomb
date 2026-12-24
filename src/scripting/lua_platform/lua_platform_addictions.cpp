@@ -403,8 +403,8 @@ sol::table set_state(
                     "services.addictions.set cannot set sated "
                     "for an absent addiction" );
             }
-            ccb::domains::character::add_addiction( *character, 
-                id, maximum_exposure_strength );
+            ccb::domains::character::add_addiction( *character,
+                                                    id, maximum_exposure_strength );
             character = resolve_exact_character(
                             handle, runtime_generation,
                             world_generation, error );

@@ -23,7 +23,7 @@ namespace
 {
 
 bool has_enabled_part_with_avail_check( const vehicle &veh, const std::vector<int> &indices,
-                                       const bool require_available )
+                                        const bool require_available )
 {
     for( const int idx : indices ) {
         if( idx < 0 || static_cast<std::size_t>( idx ) >= veh.parts.size() ) {
@@ -169,7 +169,8 @@ void ccb::domains::vehicles::sleep::sync_level_cache_vehicle_lists( level_cache 
     }
 }
 
-void ccb::domains::vehicles::sleep::wake_vehicle( map &here, vehicle &veh, const bool check_support )
+void ccb::domains::vehicles::sleep::wake_vehicle( map &here, vehicle &veh,
+        const bool check_support )
 {
     veh.sim_sleeping = false;
     if( check_support ) {

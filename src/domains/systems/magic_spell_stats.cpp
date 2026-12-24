@@ -106,9 +106,9 @@ double spell::bash_scaling( const Creature &caster ) const
                                    type->bash_scaling_increment.evaluate( d );
     if( has_flag( spell_flag::RANDOM_DAMAGE ) ) {
         return ccb::sim::random::range( caster.world(),  std::min( leveled_scaling,
-                              static_cast<double>( type->max_bash_scaling.evaluate( d ) ) ),
-                    std::max( leveled_scaling,
-                              static_cast<double>( type->max_bash_scaling.evaluate( d ) ) ) );
+                                        static_cast<double>( type->max_bash_scaling.evaluate( d ) ) ),
+                                        std::max( leveled_scaling,
+                                                static_cast<double>( type->max_bash_scaling.evaluate( d ) ) ) );
     } else {
         if( type->max_bash_scaling.evaluate( d ) >= type->min_bash_scaling.evaluate( d ) ) {
             return std::min( leveled_scaling, static_cast<double>( type->max_bash_scaling.evaluate( d ) ) );
@@ -271,10 +271,10 @@ std::set<tripoint_bub_ms> spell::effect_area( const map *const here,
             return spell_effect::spell_effect_blast( *here, params, source, target );
         } else if( type->spell_area == spell_shape::line ) {
             return spell_effect::spell_effect_line( params.ignore_walls ? nullptr : here, params,
-                    source, target );
+                                                    source, target );
         } else if( type->spell_area == spell_shape::cone ) {
             return spell_effect::spell_effect_cone( params.ignore_walls ? nullptr : here, params,
-                    source, target );
+                                                    source, target );
         }
     }
     return type->spell_area_function( params, source, target );
@@ -348,7 +348,8 @@ std::vector<tripoint_bub_ms> spell::targetable_locations( const Character &sourc
     };
 
     std::vector<tripoint_bub_ms> selectable_targets;
-    for( const tripoint_bub_ms &query : ccb::domains::maps::points_in_radius( here, char_pos, range( source ) ) ) {
+    for( const tripoint_bub_ms &query : ccb::domains::maps::points_in_radius( here, char_pos,
+            range( source ) ) ) {
         if( !ignore_walls && has_obstruction( query ) ) {
             // it's blocked somewhere!
             continue;
@@ -382,9 +383,9 @@ int spell::duration( const Creature &caster ) const
     int return_value;
     if( has_flag( spell_flag::RANDOM_DURATION ) ) {
         return_value = ccb::sim::random::range( caster.world(),  std::min( leveled_duration,
-                                      static_cast<int>( type->max_duration.evaluate( d ) ) ),
-                            std::max( leveled_duration,
-                                      static_cast<int>( type->max_duration.evaluate( d ) ) ) );
+                                                static_cast<int>( type->max_duration.evaluate( d ) ) ),
+                                                std::max( leveled_duration,
+                                                        static_cast<int>( type->max_duration.evaluate( d ) ) ) );
     } else {
         if( type->max_duration.evaluate( d ) >= type->min_duration.evaluate( d ) ) {
             return_value = std::min( leveled_duration, static_cast<int>( type->max_duration.evaluate( d ) ) );
@@ -403,7 +404,7 @@ std::string spell::duration_string( const Creature &caster ) const
                               ccb::internal::magic_split::moves_to_string( min_leveled_duration( caster ) ),
                               ccb::internal::magic_split::moves_to_string( type->max_duration.evaluate( d ) ) );
     } else if( ( has_flag( spell_flag::PERMANENT ) && ( is_max_level( caster ) ||
-            effect() == "summon" ) ) ||
+                 effect() == "summon" ) ) ||
                has_flag( spell_flag::PERMANENT_ALL_LEVELS ) ) {
         return _( "Permanent" );
     } else {
@@ -464,13 +465,13 @@ int spell::energy_cost( const Character &guy ) const
     if( type->base_energy_cost.evaluate( d ) < type->final_energy_cost.evaluate( d ) ) {
         cost = std::min( static_cast<int>( type->final_energy_cost.evaluate( d ) ),
                          static_cast<int>( std::round( type->base_energy_cost.evaluate( d ) +
-                             type->energy_increment.evaluate( d ) *
-                             get_effective_level( guy.world() ) ) ) );
+                                           type->energy_increment.evaluate( d ) *
+                                           get_effective_level( guy.world() ) ) ) );
     } else if( type->base_energy_cost.evaluate( d ) > type->final_energy_cost.evaluate( d ) ) {
         cost = std::max( static_cast<int>( type->final_energy_cost.evaluate( d ) ),
                          static_cast<int>( std::round( type->base_energy_cost.evaluate( d ) +
-                             type->energy_increment.evaluate( d ) *
-                             get_effective_level( guy.world() ) ) ) );
+                                           type->energy_increment.evaluate( d ) *
+                                           get_effective_level( guy.world() ) ) ) );
     } else {
         cost = type->base_energy_cost.evaluate( d );
     }
@@ -543,7 +544,8 @@ bool spell::can_cast( const Character &guy ) const
         return false;
     }
 
-    if( ccb::domains::character::is_mute( guy ) && !guy.has_flag( json_flag_SILENT_SPELL ) && has_flag( spell_flag::VERBAL ) ) {
+    if( ccb::domains::character::is_mute( guy ) && !guy.has_flag( json_flag_SILENT_SPELL ) &&
+        has_flag( spell_flag::VERBAL ) ) {
         return false;
     }
 

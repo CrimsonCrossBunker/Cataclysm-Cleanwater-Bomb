@@ -622,7 +622,11 @@ bool fling_creature( ccb::sim::WorldRuntime &wr, Creature *c, const units::angle
         }
     }
 
-    finish_fling_landing( wr, here, c, you, pos, flvel, thru, controlled, is_u );
+    pos = c->pos_bub( here );
+    const monster *flying = c->as_monster();
+    if( !flying || !flying->has_flag( mon_flag_FLIES ) ) {
+        finish_fling_landing( wr, here, c, you, pos, flvel, thru, controlled, is_u );
+    }
     return true;
 }
 

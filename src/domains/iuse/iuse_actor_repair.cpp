@@ -522,9 +522,9 @@ static bool damage_item( Character &pl, item_location &fix )
     }
     map &here = pl.world()->current_map();
 
-    const std::string startdurability = ccb::domains::items::durability_indicator( *(fix),  true );
-    const bool destroyed = ccb::domains::items::inc_damage( *(fix) );
-    const std::string resultdurability = ccb::domains::items::durability_indicator( *(fix),  true );
+    const std::string startdurability = ccb::domains::items::durability_indicator( *( fix ),  true );
+    const bool destroyed = ccb::domains::items::inc_damage( *( fix ) );
+    const std::string resultdurability = ccb::domains::items::durability_indicator( *( fix ),  true );
     pl.add_msg_if_player( m_bad, _( "You damage your %s!  ( %s-> %s)" ), fix->tname( 1, false ),
                           startdurability, resultdurability );
     if( destroyed ) {

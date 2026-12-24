@@ -40,6 +40,8 @@ end)
 ccb.runtime.handler("allow_bite_grab", function(attack)
     return not flag(attack.attacker, "GRAB_FILTER")
         and intensity(attack.attacker, "maimed_mandible") == nil
+        and not flag(attack.attacker, "NO_GRAB")
+        and intensity(attack.target, "incorporeal") == nil
 end)
 
 ccb.runtime.handler("allow_bite_humanoid", function(attack)
@@ -58,6 +60,8 @@ ccb.runtime.handler("allow_drag_followup", function(attack)
     return services.random.native_int(0, 3) ~= 0
         and flag(attack.attacker, "GRAB_FILTER")
         and flag(attack.target, "GRAB")
+        and not flag(attack.attacker, "NO_GRAB")
+        and intensity(attack.target, "incorporeal") == nil
 end)
 
 ccb.runtime.handler("allow_elec_charge", function(attack)
@@ -67,6 +71,8 @@ end)
 ccb.runtime.handler("allow_free_arm_grab", function(attack)
     return not flag(attack.attacker, "GRAB_FILTER")
         and intensity(attack.attacker, "maimed_arm") == nil
+        and not flag(attack.attacker, "NO_GRAB")
+        and intensity(attack.target, "incorporeal") == nil
 end)
 
 ccb.runtime.handler("allow_free_filament_grab", function(attack)
@@ -79,12 +85,16 @@ ccb.runtime.handler("allow_grab_2", function(attack)
     return flag(attack.attacker, "GRAB_FILTER")
         and flag(attack.target, "GRAB")
         and intensity(attack.attacker, "grabbing_2") == nil
+        and not flag(attack.attacker, "NO_GRAB")
+        and intensity(attack.target, "incorporeal") == nil
 end)
 
 ccb.runtime.handler("allow_grab_3", function(attack)
     return flag(attack.attacker, "GRAB_FILTER")
         and flag(attack.target, "GRAB")
         and intensity(attack.attacker, "grabbing_3") == nil
+        and not flag(attack.attacker, "NO_GRAB")
+        and intensity(attack.target, "incorporeal") == nil
 end)
 
 ccb.runtime.handler("allow_grab_4", function(attack)

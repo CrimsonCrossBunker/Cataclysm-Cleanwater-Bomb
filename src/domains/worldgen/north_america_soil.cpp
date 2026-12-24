@@ -210,7 +210,8 @@ const std::vector<crop_detail_region> &crop_detail_regions()
     static const std::vector<crop_detail_region> regions = [] {
         std::vector<crop_detail_region> result;
         read_from_file_optional_json( PATH_INFO::datadir_path() / "raw" / "north_america.crop_detail",
-        [&]( const JsonValue & value ) {
+                                      [&]( const JsonValue & value )
+        {
             const JsonObject root = value.get_object();
             if( root.get_int( "version" ) != 1 ) {
                 root.throw_error( "Unknown North America crop detail atlas version" );
@@ -618,7 +619,7 @@ crop_soil_properties crop_soil_at( ter_id terrain )
         }
     };
     const std::string_view texture = id.substr( soil_prefix.size(),
-        id.size() - soil_prefix.size() - form->first.size() );
+                                     id.size() - soil_prefix.size() - form->first.size() );
     for( const auto &[name, properties] : profiles ) {
         if( texture == name ) {
             return properties;

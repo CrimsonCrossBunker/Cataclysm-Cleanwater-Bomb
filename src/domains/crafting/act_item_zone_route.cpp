@@ -84,7 +84,8 @@ namespace zone_sorting
 
 vehicle *grabbed_cart( const Character &who, const map &here )
 {
-    if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::grab_matches( who,  here ) ) {
+    if( who.get_grab_type() != object_type::VEHICLE ||
+        !ccb::domains::character::grab_matches( who,  here ) ) {
         return nullptr;
     }
     const auto vp = here.veh_at( who.pos_bub( here ) + who.body_state().grab_point );
@@ -131,7 +132,8 @@ struct zone_route_cache {
             }
         }
         if( !initialized || context.get() != &here || turn != now ||
-            map_revision != here.pathfinding_cache_revision() || grab_generation != ccb::domains::character::grab_generation( who ) ||
+            map_revision != here.pathfinding_cache_revision() ||
+            grab_generation != ccb::domains::character::grab_generation( who ) ||
             vehicle_id != current_vehicle || owner != who.getID() || start != who.pos_bub() ||
             grab_type != gt ||
             grab_point != gp || arm_str != cur_arm_str || veh_mass != cur_veh_mass ) {

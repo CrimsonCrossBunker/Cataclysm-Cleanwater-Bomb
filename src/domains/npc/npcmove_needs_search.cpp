@@ -80,33 +80,33 @@ std::vector<npc::scored_item> npc::find_nearby_food( consume_filter filter )
     // thirsty via the quench-vs-hunger ratio, so hydrating items rank higher.
     const auto score_item = [&]( item & it, const tripoint_bub_ms & p ) -> bool {
         if( !it.is_food() )
-    {
-        return false;
-    }
-    // food_only: skip items with no nutritional value (pure drinks).
-    // drink_only: skip items with no hydration value (pure food).
-    if( filter == consume_filter::food_only )
-    {
-        const auto &com = it.get_comestible();
+        {
+            return false;
+        }
+        // food_only: skip items with no nutritional value (pure drinks).
+        // drink_only: skip items with no hydration value (pure food).
+        if( filter == consume_filter::food_only )
+        {
+            const auto &com = it.get_comestible();
             if( !com || com->get_default_nutr() <= 0 ) {
                 return false;
             }
         } else if( filter == consume_filter::drink_only )
-    {
-        const auto &com = it.get_comestible();
+        {
+            const auto &com = it.get_comestible();
             if( !com || com->quench <= 0 ) {
                 return false;
             }
         }
         if( !would_take_that( it, p ) )
-    {
-        return false;
-    }
-    float w = ccb::internal::npc_split::rate_food( *this, it, want_hunger, want_quench );
-    return w > 0.0f && ccb::domains::character::will_eat( *this,  it ).success();
-};
+        {
+            return false;
+        }
+        float w = ccb::internal::npc_split::rate_food( *this, it, want_hunger, want_quench );
+        return w > 0.0f && ccb::domains::character::will_eat( *this,  it ).success();
+    };
 
-for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
+    for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
         if( is_no_go_position( here.get_abs( p ) ) ) {
             continue;
         }
@@ -262,7 +262,7 @@ bool npc::drink_from_water_source( const tripoint_bub_ms &water_pos )
         const item shared = finite_water::finite_liquid_from( here, here.get_abs( water_pos ) );
         if( !shared.is_null() ) {
             withdrawn = finite_water::withdraw_finite_liquid( here, here.get_abs( water_pos ),
-                wanted_charges );
+                        wanted_charges );
         } else if( t.liquid_source_count != std::make_pair( 0, 0 ) ) {
             int remaining = wanted_charges;
             here.use_charges( { water_pos }, t.liquid_source_item_id, remaining,

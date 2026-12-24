@@ -183,7 +183,7 @@ tripoint_abs_omt overmapbuffer::find_closest(
     const std::optional<overmap_special_id> &om_special )
 {
     const omt_find_params params = assign_params( type, radius, must_be_seen, match_type,
-        existing_overmaps_only, om_special );
+                                   existing_overmaps_only, om_special );
     return find_closest( origin, params );
 }
 
@@ -374,7 +374,7 @@ std::vector<tripoint_abs_omt> overmapbuffer::find_all(
     const std::optional<overmap_special_id> &om_special )
 {
     const omt_find_params params = assign_params( type, dist, must_be_seen, match_type,
-        existing_overmaps_only, om_special );
+                                   existing_overmaps_only, om_special );
     return find_all( origin, params );
 }
 
@@ -390,7 +390,7 @@ tripoint_abs_omt overmapbuffer::find_random(
     const std::optional<overmap_special_id> &om_special )
 {
     const omt_find_params params = assign_params( type, dist, must_be_seen, match_type,
-        existing_overmaps_only, om_special );
+                                   existing_overmaps_only, om_special );
     return find_random( origin, params );
 }
 

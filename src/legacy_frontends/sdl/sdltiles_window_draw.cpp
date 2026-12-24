@@ -187,7 +187,7 @@ void draw_sidebar_snapshot_windows( const ccb::session::RenderSidebarSnapshot &s
             }
             const point offset( win.pos_x * fontwidth, win.pos_y * fontheight );
             const SDL_Rect win_rect = {
-                offset.x, offset.y, win.width * font->width, win.height * font->height
+                offset.x, offset.y, win.width *font->width, win.height *font->height
             };
             const ccb::session::RenderSidebarWindowSnapshot *prev_win = nullptr;
             if( can_diff && !overlaps_any( win_rect, dirty_rects ) ) {

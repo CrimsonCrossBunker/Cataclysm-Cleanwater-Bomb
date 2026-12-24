@@ -244,7 +244,8 @@ TEST_CASE( "lua_platform_mutation_action_matches_native_without_permanent_trait"
         REQUIRE( call.get<sol::table>()["ok"].get<bool>() );
         CHECK( old_target.has_active_mutation( trait ) == new_target.has_active_mutation( trait ) );
         CHECK( old_target.has_trait( trait ) == new_target.has_trait( trait ) );
-        CHECK( ccb::domains::character::has_permanent_trait( old_target,  trait ) == ccb::domains::character::has_permanent_trait( new_target,  trait ) );
+        CHECK( ccb::domains::character::has_permanent_trait( old_target,
+                trait ) == ccb::domains::character::has_permanent_trait( new_target,  trait ) );
     }
 }
 
@@ -270,7 +271,8 @@ TEST_CASE( "lua_platform_mutations_seeded_category_matches_legacy_effect",
     const auto before = new_target.get_mutations();
     const auto untouched = platform.target( !npc_target ).get_mutations();
     rng_set_engine_seed( 4242 );
-    ccb::domains::character::mutate_category( old_target,  mutation_category_id( category ), use_vitamins, true_random );
+    ccb::domains::character::mutate_category( old_target,  mutation_category_id( category ),
+            use_vitamins, true_random );
     rng_set_engine_seed( 4242 );
     sol::protected_function function = platform.services["mutations"]["mutate_category"];
     sol::protected_function_result call = function( platform.handle( npc_target ),

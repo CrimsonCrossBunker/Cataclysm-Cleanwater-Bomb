@@ -89,7 +89,8 @@ static mutation_category_id get_highest_category( const Character &you )
     int iLevel = 0;
     mutation_category_id sMaxCat;
 
-    for( const std::pair<const mutation_category_id, int> &elem : you.body_state().mutation_category_level ) {
+    for( const std::pair<const mutation_category_id, int> &elem :
+         you.body_state().mutation_category_level ) {
         if( elem.second > iLevel ) {
             sMaxCat = elem.first;
             iLevel = elem.second;
@@ -639,23 +640,29 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
     Character &dummy = get_player_character();
     clear_avatar();
 
-    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 0 );
-    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 0 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,
+             mutation_category_ALPHA ) == 0 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,
+             mutation_category_TROGLOBITE ) == 0 );
 
 
     WHEN( "character mutates Strong, a mutation belonging to both Alpha and Troglobite" ) {
         dummy.set_mutation( trait_STR_UP );
         THEN( "Both Alpha and Troglobite see their instability increase by 1" ) {
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 1 );
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 1 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_ALPHA ) == 1 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_TROGLOBITE ) == 1 );
         }
     }
 
     WHEN( "they then mutate Very Strong, which requires Strong and also belongs to both trees" ) {
         dummy.set_mutation( trait_STR_UP_2 );
         THEN( "Both Alpha and Troglobite see their instability increase by 1 more (2 total)" ) {
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 2 );
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_ALPHA ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_TROGLOBITE ) == 2 );
         }
     }
 
@@ -663,8 +670,10 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
         dummy.set_mutation( trait_STR_UP_2 );
         dummy.set_mutation( trait_QUICK );
         THEN( "Alpha increases instability by 2 and Troglobite increases by 1" ) {
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 4 );
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 3 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_ALPHA ) == 4 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_TROGLOBITE ) == 3 );
         }
     }
 
@@ -673,8 +682,10 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
         dummy.toggle_trait( trait_QUICK );
         REQUIRE( dummy.has_trait( trait_QUICK ) );
         THEN( "Neither Alpha or Troglobite have their instability increased" ) {
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 2 );
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_ALPHA ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_TROGLOBITE ) == 2 );
         }
     }
 
@@ -682,8 +693,10 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
         dummy.set_mutation( trait_STR_UP_2 );
         dummy.set_mutation( trait_MYOPIC );
         THEN( "They do not gain instability since only 0+ point mutations increase that" ) {
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 2 );
-            CHECK( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_ALPHA ) == 2 );
+            CHECK( ccb::domains::character::get_instability_per_category( dummy,
+                    mutation_category_TROGLOBITE ) == 2 );
         }
     }
 
@@ -693,8 +706,10 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
 
     clear_avatar();
     dummy.set_mutation( trait_STR_UP_2 );
-    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 2 );
-    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 2 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,
+             mutation_category_ALPHA ) == 2 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,
+             mutation_category_TROGLOBITE ) == 2 );
 
     // 10k trials, compare the number of successes of bad mutations.
     // As of 3/4/2024, Alpha has 21 non-bad mutations and Trog has 28.
@@ -720,8 +735,10 @@ TEST_CASE( "Chance_of_bad_mutations_vs_instability", "[mutations][instability]" 
     dummy.set_mutation( trait_FELINE_EARS );
     dummy.set_mutation( trait_EAGLEEYED );
     dummy.set_mutation( trait_GOURMAND );
-    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_ALPHA ) == 8 );
-    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,  mutation_category_TROGLOBITE ) == 8 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,
+             mutation_category_ALPHA ) == 8 );
+    REQUIRE( ccb::domains::character::get_instability_per_category( dummy,
+             mutation_category_TROGLOBITE ) == 8 );
 
     int trogBads2 = 0;
     int alphaBads2 = 0;

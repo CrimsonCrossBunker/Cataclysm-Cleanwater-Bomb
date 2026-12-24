@@ -244,7 +244,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
             choice.source = capture_item_source( you, source );
             if( source->made_of( phase_id::LIQUID ) ) {
                 choice.destination = query_liquid_destination( you, *source, source.get_item(),
-                    source->uid().get_value(), false );
+                                     source->uid().get_value(), false );
                 if( choice.destination->kind == LD_NULL ) {
                     return;
                 }
@@ -260,7 +260,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     const int limit = std::min( selected.qty(), furniture_reload::remaining_capacity( here, examp,
-        *selected.ammo ) );
+                                *selected.ammo ) );
     if( limit <= 0 ) {
         you.add_msg_if_player( m_info, _( "The %s has no room for this ammunition." ), name );
         return;
@@ -269,10 +269,10 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     choice.type = selected.ammo->typeId();
     choice.quantity = limit;
     const std::string qty_prompt = string_format( _( "Put how many of the %s into the %s?" ),
-        item::nname( choice.type, limit ), name );
+                                   item::nname( choice.type, limit ), name );
     const ccb::protocol::ChoiceAnswer *const got_qty = ccb::sim::ChoiceSession::query_active(
-            you.world(), ccb::protocol::ChoiceSpec::integer_input(
-                "iexamine::reload_furniture_qty", qty_prompt, true, choice.quantity ) );
+                you.world(), ccb::protocol::ChoiceSpec::integer_input(
+                    "iexamine::reload_furniture_qty", qty_prompt, true, choice.quantity ) );
     if( got_qty != nullptr && !got_qty->cancelled && got_qty->int_value &&
         *got_qty->int_value > 0 && *got_qty->int_value <= limit ) {
         choice.quantity = *got_qty->int_value;
@@ -284,8 +284,8 @@ void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     const bool closed_window_with_curtains = here.has_flag(
-            ter_furn_flag::TFLAG_BARRICADABLE_WINDOW_CURTAINS,
-            examp );
+                ter_furn_flag::TFLAG_BARRICADABLE_WINDOW_CURTAINS,
+                examp );
     if( !can_access_curtains( you, here, examp ) ) {
         locked_object( you, examp );
         return;
@@ -372,8 +372,8 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
             if( *write_ans ) {
                 const std::string write_label = _( "Write what?" );
                 const ccb::protocol::ChoiceAnswer *const text_ans = ccb::sim::ChoiceSession::query_active(
-                        you.world(), ccb::protocol::ChoiceSpec::text_input(
-                            "iexamine::sign_write", write_label, true, "" ) );
+                            you.world(), ccb::protocol::ChoiceSpec::text_input(
+                                "iexamine::sign_write", write_label, true, "" ) );
                 if( text_ans == nullptr ) {
                     return;
                 }

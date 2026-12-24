@@ -14,6 +14,18 @@
 namespace cata::lua_platform
 {
 
+struct canvas_frame_input {
+    std::uint64_t keys_down = 0;
+    std::uint64_t keys_pressed = 0;
+    float mouse_x = 0.0f;
+    float mouse_y = 0.0f;
+    bool mouse_inside = false;
+    bool mouse_left_down = false;
+    bool mouse_left_pressed = false;
+    bool mouse_right_down = false;
+    bool mouse_right_pressed = false;
+};
+
 struct canvas_frame_params {
     int width = 0;
     int height = 0;
@@ -22,6 +34,7 @@ struct canvas_frame_params {
     float origin_x = 0.0f;
     float origin_y = 0.0f;
     float scale = 1.0f;
+    canvas_frame_input input;
 };
 
 struct presentation_choice_ui_entry {
@@ -49,7 +62,8 @@ using canvas_frame_callback = std::function <
 
 bool run_platform_canvas_window_ui(
     const std::string &title, int width, int height, bool allow_quit,
-    const std::string &music_asset, const canvas_frame_callback &on_frame );
+    const std::string &music_asset, const canvas_frame_callback &on_frame,
+    int fps = 60 );
 
 bool is_presentation_headless();
 void notify_dialogue_popup_ui( const char *source, const std::string &message );

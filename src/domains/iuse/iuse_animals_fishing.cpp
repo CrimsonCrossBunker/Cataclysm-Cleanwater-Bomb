@@ -141,15 +141,15 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
     }
 
     const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
-        world, ccb::protocol::ChoiceSpec::target_coord(
-            "iuse::petfood_target", string_format( _( "Tame which animal with %s?" ), it->tname() ) ) );
+                world, ccb::protocol::ChoiceSpec::target_coord(
+                    "iuse::petfood_target", string_format( _( "Tame which animal with %s?" ), it->tname() ) ) );
     if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;
     }
 
     creature_tracker &creatures = *world->creatures();
     const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
-        pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
+                                    pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
     monster *const mon = creatures.creature_at<monster>( pnt, true );
 
     if( mon != nullptr && !mon->type->petfood.food.empty() ) {
@@ -182,10 +182,10 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
                 p->add_msg_if_player(
                     _( "Apparently, it's more interested in your flesh than the dog food in your hand!" ) );
                 if( halluc ) {
-                    item drop_me = ccb::domains::character::reduce_charges( *(p),  it, 1 );
-                    ccb::domains::character::i_drop_at( *(p),  drop_me );
+                    item drop_me = ccb::domains::character::reduce_charges( *( p ),  it, 1 );
+                    ccb::domains::character::i_drop_at( *( p ),  drop_me );
                 } else {
-                    ccb::domains::character::consume_charges( *(p),  *it, 1 );
+                    ccb::domains::character::consume_charges( *( p ),  *it, 1 );
                 }
             }
             return std::nullopt;
@@ -208,10 +208,10 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
 
         mon->make_pet( *p );
         if( halluc ) {
-            item drop_me = ccb::domains::character::reduce_charges( *(p),  it, 1 );
-            ccb::domains::character::i_drop_at( *(p),  drop_me );
+            item drop_me = ccb::domains::character::reduce_charges( *( p ),  it, 1 );
+            ccb::domains::character::i_drop_at( *( p ),  drop_me );
         } else {
-            ccb::domains::character::consume_charges( *(p),  *it, 1 );
+            ccb::domains::character::consume_charges( *( p ),  *it, 1 );
         }
         return std::nullopt;
     }
@@ -255,7 +255,7 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
         // Long actions - NPCs don't like those yet.
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     map &here = target_map( p );
@@ -287,7 +287,8 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
     }
     p->add_msg_if_player( _( "You cast your line and wait to hook something…" ) );
     p->assign_activity( fish_activity_actor( rod,
-            ccb::domains::game::get_fishable_locations_abs( *p->world(), MAX_VIEW_DISTANCE, *found ), 5_hours ) );
+                        ccb::domains::game::get_fishable_locations_abs( *p->world(), MAX_VIEW_DISTANCE, *found ),
+                        5_hours ) );
     return 0;
 }
 
@@ -300,7 +301,7 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
         return 0;
     }
 
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     if( p->cant_do_underwater() ) {
@@ -313,13 +314,13 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
     }
 
     const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
-        here.world(), ccb::protocol::ChoiceSpec::target_coord(
-            "iuse::fish_trap_target", _( "Put fish trap where?" ) ) );
+                here.world(), ccb::protocol::ChoiceSpec::target_coord(
+                    "iuse::fish_trap_target", _( "Put fish trap where?" ) ) );
     if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;
     }
     const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
-        pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
+                                    pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
 
     if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pnt ) ) {
         p->add_msg_if_player( m_info, _( "You can't fish there!" ) );
@@ -434,7 +435,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
                 //lets say it is a 5% chance per fish to catch
                 if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  20 ) ) {
                     const std::vector<mtype_id> fish_group = MonsterGroupManager::GetMonstersFromGroup(
-                            GROUP_FISH, true );
+                                GROUP_FISH, true );
                     const mtype_id &fish_mon = random_entry_ref( ( p != nullptr ? p->world() : nullptr ),  fish_group );
                     //Yes, we can put fishes in the trap like knives in the boot,
                     //and then get fishes via activation of the item,
@@ -547,7 +548,7 @@ std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
                                        _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
                                        colorize( it->tname(), ccb::domains::items::color_in_inventory( *( it ), p ) ) );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        p->world(), ccb::protocol::ChoiceSpec::confirm( "iuse::seed_eat", prompt_msg ) );
+                p->world(), ccb::protocol::ChoiceSpec::confirm( "iuse::seed_eat", prompt_msg ) );
     if( ans && !ans->cancelled && ans->confirmed ) {
         return 1; //This eats the seed object.
     }

@@ -278,7 +278,8 @@ std::vector<proficiency_id> talker_character_const::proficiencies_offered_to(
     const_talker const &student ) const
 {
     if( student.get_const_character() ) {
-        return ccb::domains::character::proficiencies_offered_to( *me_chr_const,  student.get_const_character() );
+        return ccb::domains::character::proficiencies_offered_to( *me_chr_const,
+                student.get_const_character() );
     } else {
         return {};
     }
@@ -292,7 +293,8 @@ std::string talker_character_const::proficiency_training_text( const_talker cons
         return "";
     }
     const time_duration time_needed = proficiency->time_to_learn();
-    const time_duration current_time = time_needed - ccb::domains::character::proficiency_training_needed( *pupil,  proficiency );
+    const time_duration current_time = time_needed -
+                                       ccb::domains::character::proficiency_training_needed( *pupil,  proficiency );
 
     const int cost = calc_proficiency_training_cost( *me_chr_const, *pupil, proficiency );
     const std::string name = proficiency->name();
@@ -352,7 +354,8 @@ std::string talker_character_const::spell_training_text( const_talker const &stu
     }
     const spell &temp_spell = me_chr_const->progression().magic->get_spell( sp );
     const bool knows = pupil->progression().magic->knows_spell( sp );
-    const int cost = ccb::domains::character::calc_spell_training_cost( *(me_chr_const),  knows, temp_spell.get_difficulty( *pupil ),
+    const int cost = ccb::domains::character::calc_spell_training_cost( *( me_chr_const ),  knows,
+                     temp_spell.get_difficulty( *pupil ),
                      temp_spell.get_level( me_chr_const->world() ) );
     const npc *me_npc = me_chr_const->as_npc();
     std::string text;
@@ -433,7 +436,8 @@ void talker_character::die( map *here )
 matec_id talker_character_const::get_random_technique( Creature const &t, bool crit,
         bool dodge_counter, bool block_counter, const std::vector<matec_id> &blacklist ) const
 {
-    return std::get<0>( ccb::domains::character::pick_technique( *me_chr_const,  t, me_chr_const->used_weapon(), crit,
+    return std::get<0>( ccb::domains::character::pick_technique( *me_chr_const,  t,
+                        me_chr_const->used_weapon(), crit,
                         dodge_counter,
                         block_counter,
                         blacklist ) );

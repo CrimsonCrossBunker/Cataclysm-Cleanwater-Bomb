@@ -159,17 +159,17 @@ void smash_creature_under_furniture( map &map_self, const tripoint_bub_ms &below
         return;
     }
     critter->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
     critter->deal_damage( nullptr, bodypart_id( "head" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
     critter->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
     critter->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
     critter->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
     critter->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
 }
 
 bool has_corner_diagonal_match( const map &map_self, const tripoint_bub_ms &diagonal,
@@ -378,7 +378,7 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
         }
 
         const int chance = static_cast<int>( 200 * ccb::domains::items::resist( i, damage_bash,
-            true ) / damage + 1 );
+                                             true ) / damage + 1 );
         if( ccb::sim::random::chance( map_self.world(), chance ) ) {
             ccb::domains::items::inc_damage( i );
         }

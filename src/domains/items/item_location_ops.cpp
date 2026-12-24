@@ -74,7 +74,7 @@ class item_location::impl::item_in_container : public item_location::impl
                 return -1;
             }
             int idx = 0;
-            for( const item *it : ccb::domains::items::all_items_container_top( *(container) ) ) {
+            for( const item *it : ccb::domains::items::all_items_container_top( *( container ) ) ) {
                 if( target() == it ) {
                     return idx;
                 }
@@ -89,11 +89,12 @@ class item_location::impl::item_in_container : public item_location::impl
 
         item_pocket *parent_pocket() const override {
             if( container_pkt == nullptr ) {
-                std::vector<item_pocket *> const pkts = ccb::domains::items::get_standard_pockets( *(parent_item()) );
+                std::vector<item_pocket *> const pkts = ccb::domains::items::get_standard_pockets( *
+                                                        ( parent_item() ) );
                 if( pkts.size() == 1 ) {
                     container_pkt = pkts.front();
                 } else {
-                    container_pkt = ccb::domains::items::contained_where( *(parent_item()),  *target() );
+                    container_pkt = ccb::domains::items::contained_where( *( parent_item() ),  *target() );
                 }
             }
             return container_pkt;
@@ -140,7 +141,7 @@ class item_location::impl::item_in_container : public item_location::impl
             if( !container ) {
                 return nullptr;
             }
-            std::list<const item *> all_items = ccb::domains::items::all_items_container_top( *(container) );
+            std::list<const item *> all_items = ccb::domains::items::all_items_container_top( *( container ) );
             if( idx < 0 || static_cast<size_t>( idx ) >= all_items.size() ) {
                 return nullptr;
             }
@@ -156,7 +157,7 @@ class item_location::impl::item_in_container : public item_location::impl
             if( !container || uid <= 0 ) {
                 return nullptr;
             }
-            for( const item *it : ccb::domains::items::all_items_container_top( *(container) ) ) {
+            for( const item *it : ccb::domains::items::all_items_container_top( *( container ) ) ) {
                 if( it->uid().get_value() == uid ) {
                     return const_cast<item *>( it );
                 }
@@ -215,7 +216,8 @@ class item_location::impl::item_in_container : public item_location::impl
                 // it's liable to end up back in the same pocket, where shenanigans ensue
                 return item_location( container, target() );
             }
-            if( target()->made_of( phase_id::LIQUID ) && ccb::domains::items::num_item_stacks( *(container) ) == 1 ) {
+            if( target()->made_of( phase_id::LIQUID ) &&
+                ccb::domains::items::num_item_stacks( *( container ) ) == 1 ) {
                 item_location inv =
                     ch.i_add( *container, should_stack, nullptr, &*container, false );
                 if( inv == item_location::nowhere ) {
@@ -275,13 +277,15 @@ class item_location::impl::item_in_container : public item_location::impl
                 return 0;
             }
 
-            int primary_cost = ccb::domains::character::item_handling_cost( ch,  *target(), true, container_mv, qty );
+            int primary_cost = ccb::domains::character::item_handling_cost( ch,  *target(), true, container_mv,
+                               qty );
             primary_cost = ch.enchantment_cache->modify_value( enchant_vals::mod::OBTAIN_COST_MULTIPLIER,
                            primary_cost );
             int parent_obtain_cost = container.obtain_cost( ch, qty );
             if( container->get_use( "holster" ) ) {
                 if( ch.is_worn( *container ) ) {
-                    primary_cost = ccb::domains::character::item_retrieve_cost( ch,  *target(), *container, false, container_mv );
+                    primary_cost = ccb::domains::character::item_retrieve_cost( ch,  *target(), *container, false,
+                                   container_mv );
                 } else {
                     primary_cost = ccb::domains::character::item_retrieve_cost( ch,  *target(), *container );
                 }
@@ -390,7 +394,8 @@ bool item_location::protected_from_liquids() const
         item_location parent = parent_item();
 
         // parent can protect the item against water
-        if( ccb::domains::items::is_watertight_container( *(parent) ) && !ccb::domains::items::will_spill( *(parent) ) ) {
+        if( ccb::domains::items::is_watertight_container( *( parent ) ) &&
+            !ccb::domains::items::will_spill( *( parent ) ) ) {
             return true;
         }
 
@@ -428,14 +433,14 @@ bool item_location::can_reload_with( const item_location &ammo, bool now ) const
             }
         }
     }
-    return ccb::domains::items::can_reload_with( *(reloadable),  *ammo, now );
+    return ccb::domains::items::can_reload_with( *( reloadable ),  *ammo, now );
 }
 
 int item_location::get_quality( const std::string &quality, bool strict_boiling ) const
 {
     const item_location tool = *this;
     quality_id qualityid( quality );
-    return ccb::domains::items::get_quality_nonrecursive( *(tool),  qualityid, strict_boiling,
+    return ccb::domains::items::get_quality_nonrecursive( *( tool ),  qualityid, strict_boiling,
             tool.world() != nullptr ? tool.world() : tool->runtime_state().world );
 }
 
@@ -544,28 +549,32 @@ item_location find_item_by_uid( const ccb::sim::WorldRuntime *world, int64_t uid
     map &primary = here.world() ? here.bubble_map() : *world->primary_map();
     const bool regional = mp_hooks != nullptr && mp_hooks->has_regions( *world );
     const auto map_at = [&]( const tripoint_abs_ms & position ) -> map & {
-        if( !regional ) {
+        if( !regional )
+        {
             return here;
         }
         const tripoint_abs_sm sm = project_to<coords::sm>( position );
         return mp_hooks->map_for_sm( *world, primary,
-                                     ccb::protocol::world_coord{ sm.x(), sm.y(), sm.z() } );
+        ccb::protocol::world_coord{ sm.x(), sm.y(), sm.z() } );
     };
 
     // Off-bubble would wrap a pointer into a temporary tinymap; gate to
     // in-bounds.  Owners must call rebuild_for_item once back in range.
     auto try_map_at = [world, uid, &map_at, &here]( const tripoint_abs_ms & abs ) -> item_location {
         map &terrain = map_at( abs );
-        if( !terrain.has_loaded_submap( terrain.get_bub( abs ) ) ) {
+        if( !terrain.has_loaded_submap( terrain.get_bub( abs ) ) )
+        {
             return item_location::nowhere;
         }
         std::optional<swap_map> context;
-        if( &terrain != &here ) {
+        if( &terrain != &here )
+        {
             context.emplace( terrain );
         }
         map_cursor mc( world, abs );
         item *found = retrieve_by_uid( mc, uid );
-        if( found == nullptr ) {
+        if( found == nullptr )
+        {
             return item_location::nowhere;
         }
         return item_location( mc, found );
@@ -625,8 +634,9 @@ item_location find_item_by_uid( const ccb::sim::WorldRuntime *world, int64_t uid
         return scan_map_view_for_uid( here, here, nullptr, uid );
     }
     item_location result = item_location::nowhere;
-    mp_hooks->with_simulation_regions( *world, primary, [&]( const map_simulation_regions *const regions ) {
-        mp_hooks->for_each_active_map( *world, primary, [&]( map &terrain ) {
+    mp_hooks->with_simulation_regions( *world,
+    primary, [&]( const map_simulation_regions * const regions ) {
+        mp_hooks->for_each_active_map( *world, primary, [&]( map & terrain ) {
             if( !result ) {
                 result = scan_map_view_for_uid( here, terrain, regions, uid );
             }

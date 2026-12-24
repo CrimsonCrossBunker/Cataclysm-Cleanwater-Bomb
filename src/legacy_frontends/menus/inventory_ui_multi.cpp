@@ -390,7 +390,7 @@ void inventory_multiselector::deselect_contained_items()
         for( inventory_column *col : get_all_columns() ) {
             for( inventory_entry *selected : col->get_entries( []( const inventory_entry & entry ) {
             return entry.chosen_count > 0;
-            } ) ) {
+        } ) ) {
                 if( selected->is_item() && entry_contains_any_item( *selected, contained ) ) {
                     set_chosen_count( *selected, 0 );
                 }
@@ -540,7 +540,7 @@ drop_locations inventory_drop_selector::execute()
     for( const std::pair<item_location, int> &drop_pair : to_use ) {
         bool should_drop = true;
         if( drop_pair.first->made_of_from_type( phase_id::LIQUID ) &&
-            !ccb::domains::items::is_frozen_liquid( *(drop_pair.first) ) ) {
+            !ccb::domains::items::is_frozen_liquid( *( drop_pair.first ) ) ) {
             if( should_drop_liquid == drop_liquid::ask ) {
                 if( !warn_liquid || query_yn(
                         _( "You are dropping liquid from its container.  You might not be able to pick it back up.  Really do so?" ) ) ) {
@@ -608,7 +608,7 @@ inventory_selector::header_stats inventory_insert_selector::get_raw_stats() cons
     units::volume rigid_capacity = 0_ml;
     units::volume flex_capacity = 0_ml;
     units::volume flex_contents = 0_ml;
-    for( const item_pocket *p : ccb::domains::items::get_container_pockets( *(loc) ) ) {
+    for( const item_pocket *p : ccb::domains::items::get_container_pockets( *( loc ) ) ) {
         pocket_constraint pc( p );
         pc.constrain_by( container_constraints );
         pockets.emplace_back( p, pc );
@@ -622,9 +622,10 @@ inventory_selector::header_stats inventory_insert_selector::get_raw_stats() cons
 
     std::string weight_label_override = _( "Contents Weight:" );
     header_stats stats = get_pocket_summary_header_stats(
-                             ccb::domains::items::get_total_contained_weight( *(loc) ),
-                             std::min( ccb::domains::items::get_total_weight_capacity( *(loc) ), container_constraints.weight_capacity ),
-                             ccb::domains::items::get_contents_volume( *(loc) ),
+                             ccb::domains::items::get_total_contained_weight( *( loc ) ),
+                             std::min( ccb::domains::items::get_total_weight_capacity( *( loc ) ),
+                                       container_constraints.weight_capacity ),
+                             ccb::domains::items::get_contents_volume( *( loc ) ),
                              rigid_capacity + std::min( container_constraints.remaining_volume + flex_contents, flex_capacity ),
                              pockets,
                              true,

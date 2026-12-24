@@ -64,7 +64,8 @@ void ccb::domains::character::on_mission_finished( Character &char_self,  missio
     if( cur_mission.get_assigned_player_id() != char_self.getID() ) {
         return;
     }
-    const auto iter = std::find( char_self.identity().active_missions.begin(), char_self.identity().active_missions.end(), &cur_mission );
+    const auto iter = std::find( char_self.identity().active_missions.begin(),
+                                 char_self.identity().active_missions.end(), &cur_mission );
     if( iter == char_self.identity().active_missions.end() ) {
         return; // A repeated notification must not duplicate the completion ledger.
     }
@@ -79,14 +80,15 @@ void ccb::domains::character::on_mission_finished( Character &char_self,  missio
             char_self.identity().completed_missions.push_back( &cur_mission );
         }
         char_self.add_msg_if_player( m_good, _( "Mission \"%s\" is successfully completed." ),
-                           cur_mission.name() );
+                                     cur_mission.name() );
     }
     if( &cur_mission == char_self.identity().active_mission ) {
         ccb::domains::character::update_active_mission( char_self );
     }
 }
 
-bool ccb::domains::character::has_mission_id( Character &char_self,  const mission_type_id &miss_id )
+bool ccb::domains::character::has_mission_id( Character &char_self,
+        const mission_type_id &miss_id )
 {
     for( mission *miss : char_self.identity().active_missions ) {
         if( miss->mission_id() == miss_id ) {
@@ -98,7 +100,8 @@ bool ccb::domains::character::has_mission_id( Character &char_self,  const missi
 
 void ccb::domains::character::remove_active_mission( Character &char_self,  mission &cur_mission )
 {
-    const auto iter = std::find( char_self.identity().active_missions.begin(), char_self.identity().active_missions.end(), &cur_mission );
+    const auto iter = std::find( char_self.identity().active_missions.begin(),
+                                 char_self.identity().active_missions.end(), &cur_mission );
     if( iter == char_self.identity().active_missions.end() ) {
         debugmsg( "removed mission %s was not in the active_missions list",
                   cur_mission.mission_id().c_str() );
@@ -132,7 +135,8 @@ void Character::set_active_mission( mission &cur_mission )
 
 void ccb::domains::character::transfer_missions_to( Character &char_self,  Character &successor )
 {
-    if( &successor == (&char_self) || !char_self.getID().is_valid() || !successor.getID().is_valid() ) {
+    if( &successor == ( &char_self ) || !char_self.getID().is_valid() ||
+        !successor.getID().is_valid() ) {
         return;
     }
     mission *selected = char_self.identity().active_mission;
@@ -158,8 +162,9 @@ void ccb::domains::character::transfer_missions_to( Character &char_self,  Chara
     transfer( char_self.identity().completed_missions, successor.identity().completed_missions, false );
     transfer( char_self.identity().failed_missions, successor.identity().failed_missions, false );
     ccb::domains::character::reset_all_missions( char_self );
-    if( selected && std::find( successor.identity().active_missions.begin(), successor.identity().active_missions.end(),
-                               selected ) != successor.identity().active_missions.end() ) {
+    if( selected &&
+        std::find( successor.identity().active_missions.begin(), successor.identity().active_missions.end(),
+                   selected ) != successor.identity().active_missions.end() ) {
         successor.set_active_mission( *selected );
     }
 }

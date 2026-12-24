@@ -248,7 +248,8 @@ float overmap::calculate_ocean_gradient( const point_om_omt &p, const point_abs_
 
 namespace
 {
-void connect_ocean_point_to_river( overmap &om, const std::vector<const overmap *> &neighbor_overmaps,
+void connect_ocean_point_to_river( overmap &om,
+                                   const std::vector<const overmap *> &neighbor_overmaps,
                                    const point_om_omt &lake_connection_point )
 {
     int closest_distance = -1;

@@ -117,7 +117,7 @@ void autodrive_activity_actor::do_turn( player_activity &act, Character &who )
             // (but the vehicle will continue moving)
             return;
         }
-        switch( ccb::domains::vehicles::autopilot::do_autodrive( *(player_vehicle),  here, who ) ) {
+        switch( ccb::domains::vehicles::autopilot::do_autodrive( *( player_vehicle ),  here, who ) ) {
             case autodrive_result::ok:
                 if( who.get_moves() > 0 ) {
                     // if do_autodrive() didn't eat up all our moves, end the turn
@@ -147,7 +147,7 @@ void autodrive_activity_actor::canceled( player_activity &act, Character &who )
 
     who.add_msg_if_player( m_info, _( "Auto drive canceled." ) );
     if( player_vehicle ) {
-        ccb::domains::vehicles::autopilot::stop_autodriving( *(player_vehicle),  false );
+        ccb::domains::vehicles::autopilot::stop_autodriving( *( player_vehicle ),  false );
     }
     ccb::sim::prompts::omap_force_quit();
     act.set_to_null();
@@ -156,7 +156,7 @@ void autodrive_activity_actor::canceled( player_activity &act, Character &who )
 void autodrive_activity_actor::finish( player_activity &act, Character &who )
 {
     who.add_msg_if_player( m_info, _( "You have reached your destination." ) );
-    ccb::domains::vehicles::autopilot::stop_autodriving( *(player_vehicle),  false );
+    ccb::domains::vehicles::autopilot::stop_autodriving( *( player_vehicle ),  false );
     ccb::sim::prompts::omap_force_quit();
     act.set_to_null();
 }
@@ -184,7 +184,8 @@ bash_activity_actor::bash_activity_actor( const Character &who, const tripoint_a
 bool bash_activity_actor::can_smash_at( const Character &who, map &here ) const
 {
     if( !owned_target || who.getID() != operator_id || who.pos_abs() != origin ||
-        who.is_dead_state() || who.body_state().controlling_vehicle || who.has_effect( effect_incorporeal ) ||
+        who.is_dead_state() || who.body_state().controlling_vehicle ||
+        who.has_effect( effect_incorporeal ) ||
         who.has_flag( json_flag_CANNOT_ATTACK ) ||
         who.has_active_mutation( trait_SHELL2 ) ||
         who.has_active_mutation( trait_SHELL3 ) ||
@@ -218,7 +219,8 @@ void bash_activity_actor::do_turn( player_activity &act, Character &who )
     while( who.get_moves() > 0 ) {
         tripoint_bub_ms position = owned ? here.get_bub( *owned_target ) : target;
         const int moves = who.get_moves();
-        const Character::smash_result result = ccb::domains::character::smash( who,  here, position, theft );
+        const Character::smash_result result = ccb::domains::character::smash( who,  here, position,
+                                               theft );
         if( !actor || !context || who.mind().activity.identity_generation() != generation ) {
             return;
         }
@@ -292,7 +294,7 @@ void contextual_action_activity_actor::do_turn( player_activity &act, Character 
 
     if( next_action + 1 < actions.size() ) {
         player_activity continuation( contextual_action_activity_actor( target, actions,
-                next_action + 1 ) );
+                                      next_action + 1 ) );
         continuation.auto_resume = true;
         you.mind().backlog.push_front( continuation );
     }
@@ -378,7 +380,8 @@ void bookbinder_copy_activity_actor::finish( player_activity &act, Character &p 
             // Match the local-only crafting drain so the filter doesn't pick
             // a multimag tool that ammo_sufficient counts via UPS/bionic.
             const bool enough = ccb::domains::items::uses_firing_requirements( it )
-                                ? ( !ccb::domains::items::needs_charges_to_use( it ) || ccb::domains::items::tool_uses_remaining_local( it ) > 0 )
+                                ? ( !ccb::domains::items::needs_charges_to_use( it ) ||
+                                    ccb::domains::items::tool_uses_remaining_local( it ) > 0 )
                                 : ccb::domains::items::ammo_sufficient( it,  &p );
             return it.has_flag( flag_WRITE_MESSAGE ) && enough;
         } );

@@ -115,7 +115,8 @@ void burn_energy_legs( Character &char_self, int mod );
 void burn_energy_all( Character &char_self, int mod );
 bionic_uid get_weapon_bionic_uid( const Character &char_self );
 void process_bionic( Character &char_self, bionic &bio );
-ret_val<void> can_deactivate_bionic( const Character &char_self, bionic &bio, bool eff_only = false );
+ret_val<void> can_deactivate_bionic( const Character &char_self, bionic &bio,
+                                     bool eff_only = false );
 bool install_bionics( Character &char_self, const itype &type, Character &installer,
                       bool autodoc = false, int skill_level = -1 );
 bool install_bionics( Character &char_self, const itype &type, Character &installer,

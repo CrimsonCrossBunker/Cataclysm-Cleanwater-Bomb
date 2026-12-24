@@ -53,7 +53,8 @@ bool remote_vehicle_accessible( const Character &who, map &here, const vehicle &
                                 const item_location &controller )
 {
     if( who.is_dead_state() || !controller || !controller.held_by( who ) || controller->is_broken() ||
-        !controller->type->can_use( "REMOTEVEH" ) || !ccb::domains::items::ammo_sufficient( *(controller),  &who, "REMOTEVEH" ) ||
+        !controller->type->can_use( "REMOTEVEH" ) ||
+        !ccb::domains::items::ammo_sufficient( *( controller ),  &who, "REMOTEVEH" ) ||
         !here.inbounds( target.pos_abs() ) || rl_dist( who.pos_abs(), target.pos_abs() ) >= 40 ||
         target.fuel_left( here, itype_id( "battery" ) ) <= 0 ||
         ( empty( target.get_avail_parts( "REMOTE_CONTROLS" ) ) &&
@@ -61,7 +62,7 @@ bool remote_vehicle_accessible( const Character &who, map &here, const vehicle &
         return false;
     }
     const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
-                                             ( target.world() != nullptr ? target.world() : here.world() );
+            ( target.world() != nullptr ? target.world() : here.world() );
     if( wr == nullptr || wr->creatures() == nullptr ) {
         return false;
     }
@@ -144,7 +145,8 @@ bool vehicle_direct_control_accessible( const Character &who, map &here, const v
         ( !controls && ( security || !reins ) ) ) {
         return false;
     }
-    if( ccb::internal::vehicle_control_split::autopilot_action( action ) && action != "autopilot_stop" &&
+    if( ccb::internal::vehicle_control_split::autopilot_action( action ) &&
+        action != "autopilot_stop" &&
         !at->avail_part_with_feature( "CTRL_ELECTRONIC" ).has_value() ) {
         return false;
     }
@@ -207,6 +209,14 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
                at->avail_part_with_feature( "CONTROLS" ).has_value() &&
                target.has_part( "HORN" );
     }
+    if( action == "wood_gas_light" || action == "wood_gas_extinguish" ||
+        action == "wood_gas_status" ) {
+        return !remote_source && position.z() == who.pos_abs().z() &&
+               rl_dist( who.pos_abs(), position ) <= 1 &&
+               target.has_part( "WOOD_GASIFIER" ) &&
+               ( at->avail_part_with_feature( "CONTROLS" ).has_value() ||
+                 at->avail_part_with_feature( "WOOD_GASIFIER" ).has_value() );
+    }
     const bool releasing = action == "release";
     const bool stopping = action == "stop" || action == "stop_driving";
     const bool taking = action == "take";
@@ -250,7 +260,8 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
         return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
                has_vehicle_appliance( target, position );
     }
-    if( ccb::internal::vehicle_control_split::autopilot_action( action ) && action != "autopilot_stop" &&
+    if( ccb::internal::vehicle_control_split::autopilot_action( action ) &&
+        action != "autopilot_stop" &&
         ( empty( target.get_avail_parts( "AUTOPILOT" ) ) ||
           empty( target.get_avail_parts( "CTRL_ELECTRONIC" ) ) ) ) {
         return false;
@@ -261,11 +272,11 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
         return false;
     }
     if( security && !vehicle_security_control_accessible( who, here, target, position, hotwire,
-                                                          alarm, smash_alarm ) ) {
+            alarm, smash_alarm ) ) {
         return false;
     }
     const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
-                                             ( target.world() != nullptr ? target.world() : here.world() );
+            ( target.world() != nullptr ? target.world() : here.world() );
     if( wr == nullptr || wr->creatures() == nullptr ) {
         return false;
     }
@@ -309,7 +320,8 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
             who.add_msg_if_player( _( "Something you are wearing hinders the use of both hands." ) );
             return std::nullopt;
         }
-        if( !ccb::domains::character::has_two_arms_lifting( who ) || ccb::domains::items::is_two_handed( *(weapon),  who ) ) {
+        if( !ccb::domains::character::has_two_arms_lifting( who ) ||
+            ccb::domains::items::is_two_handed( *( weapon ),  who ) ) {
             selection.weapon_id = weapon->uid().get_value();
             selection.unwield = query_item_disposition( who, weapon,
                                 _( "Put your weapon away to use the vehicle controls?" ) );
@@ -344,7 +356,8 @@ std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, 
                 const bool active = choices[i].enabled && choices[i].fuel == fuel.str();
                 options.emplace_back( i, fuel );
                 const bool enabled = part.is_available() &&
-                                     ( active || ccb::domains::vehicles::fuel::is_perpetual_type( target,  part ) || target.fuel_left( here, fuel ) );
+                                     ( active || ccb::domains::vehicles::fuel::is_perpetual_type( target,  part ) ||
+                                       target.fuel_left( here, fuel ) );
                 menu_opts.emplace_back(
                     static_cast<int>( options.size() ),
                     "engine_" + std::to_string( options.size() ),
@@ -487,7 +500,7 @@ std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who
         return std::nullopt;
     }
     const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
-                                             ( target.world() != nullptr ? target.world() : here.world() );
+            ( target.world() != nullptr ? target.world() : here.world() );
     const bool is_client = wr != nullptr && wr->mp_hooks() != nullptr &&
                            wr->mp_hooks()->is_client_mode( *wr );
     if( selected == 0 && !is_client &&

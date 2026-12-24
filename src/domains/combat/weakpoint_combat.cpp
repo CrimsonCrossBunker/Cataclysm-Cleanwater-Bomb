@@ -56,30 +56,37 @@ float ccb::domains::creatures::weakpoint_skill( const monster &mon )
     return mon.type->melee_skill;
 }
 
-float ccb::domains::character::generic_weakpoint_skill( const Character &char_self,  skill_id skill_1, skill_id skill_2,
+float ccb::domains::character::generic_weakpoint_skill( const Character &char_self,
+        skill_id skill_1, skill_id skill_2,
         limb_score_id limb_score_1, limb_score_id limb_score_2 )
 {
     float skill = ( char_self.get_skill_level( skill_1 ) + char_self.get_skill_level( skill_2 ) ) / 2.0;
     float stat = ( char_self.get_dex() - 8 ) / 8.0 + ( char_self.get_per() - 8 ) / 8.0;
-    float mul = ( char_self.get_limb_score( limb_score_1 ) + char_self.get_limb_score( limb_score_2 ) ) / 2.0;
+    float mul = ( char_self.get_limb_score( limb_score_1 ) + char_self.get_limb_score(
+                      limb_score_2 ) ) / 2.0;
     return ( skill + stat ) * mul;
 }
 
-float ccb::domains::character::melee_weakpoint_skill( const Character &char_self,  const item &weapon )
+float ccb::domains::character::melee_weakpoint_skill( const Character &char_self,
+        const item &weapon )
 {
-    return ccb::domains::character::generic_weakpoint_skill( char_self,  weapon.is_null() ? skill_unarmed : ccb::domains::items::melee_skill( weapon ),
-                                    skill_melee, limb_score_vision, limb_score_reaction );
+    return ccb::domains::character::generic_weakpoint_skill( char_self,
+            weapon.is_null() ? skill_unarmed : ccb::domains::items::melee_skill( weapon ),
+            skill_melee, limb_score_vision, limb_score_reaction );
 }
 
-float ccb::domains::character::ranged_weakpoint_skill( const Character &char_self,  const item &weapon )
+float ccb::domains::character::ranged_weakpoint_skill( const Character &char_self,
+        const item &weapon )
 {
-    return ccb::domains::character::generic_weakpoint_skill( char_self,  ccb::domains::items::gun_skill( weapon ), skill_gun, limb_score_vision,
-                                    limb_score_vision );
+    return ccb::domains::character::generic_weakpoint_skill( char_self,
+            ccb::domains::items::gun_skill( weapon ), skill_gun, limb_score_vision,
+            limb_score_vision );
 }
 
 float ccb::domains::character::throw_weakpoint_skill( const Character &char_self )
 {
-    return ccb::domains::character::generic_weakpoint_skill( char_self,  skill_throw, skill_throw, limb_score_vision, limb_score_vision );
+    return ccb::domains::character::generic_weakpoint_skill( char_self,  skill_throw, skill_throw,
+            limb_score_vision, limb_score_vision );
 }
 
 float weakpoint_family::modifier( const Character &attacker ) const
@@ -445,7 +452,8 @@ void weakpoint::load( const JsonObject &jo )
               damage_mult );
 
     if( jo.has_member( "condition" ) ) {
-        jo.throw_error_at( "condition", "Weakpoint JSON conditions are retired; use Lua weakpoint predicates" );
+        jo.throw_error_at( "condition",
+                           "Weakpoint JSON conditions are retired; use Lua weakpoint predicates" );
     }
     if( const auto field = jo.get_member_opt( "//ccb_lua_weakpoint_target_effect" ) ) {
         if( field->has_source_file() || has_condition ) {

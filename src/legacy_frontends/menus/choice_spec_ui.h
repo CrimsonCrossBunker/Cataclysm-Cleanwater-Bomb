@@ -32,6 +32,12 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec );
 void bind_local_interactive_choices() noexcept;
 
 /**
+ * Returns true when interactive legacy L3 UI should present rich native menus
+ * (e.g., the ImGui crafting screen) instead of pre-populating ChoiceSpec options.
+ */
+bool use_rich_interactive_choices( const sim::WorldRuntime *rt ) noexcept;
+
+/**
  * Execute a WorldCommand interactively from the legacy frontend: dispatches via
  * CommandDispatcher and, whenever CommandStatus::need_choice is returned, renders
  * the ChoiceSpec locally, appends the ChoiceAnswer, and re-dispatches.
@@ -52,7 +58,7 @@ auto run_with_interactive_choices( sim::WorldRuntime &rt, Fn &&fn ) -> decltype(
 {
     std::optional<sim::ScopedInteractiveChoiceHandler> bind;
     if( !rt.has_interactive_choice_handler() ) {
-        bind.emplace( rt, present_choice_spec );
+        bind.emplace( rt, present_choice_spec, use_rich_interactive_choices( &rt ) );
     }
     return fn();
 }

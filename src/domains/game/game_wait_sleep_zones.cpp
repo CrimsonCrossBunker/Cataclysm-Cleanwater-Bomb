@@ -135,7 +135,7 @@ bool confirm_choice( ccb::sim::WorldRuntime *const wr, const char *const id,
                      const std::string &prompt )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            wr, ccb::protocol::ChoiceSpec::confirm( id, prompt, false ) );
+                wr, ccb::protocol::ChoiceSpec::confirm( id, prompt, false ) );
     return ans != nullptr && !ans->cancelled && ans->confirmed;
 }
 
@@ -155,7 +155,8 @@ bool cancel_activity_or_ignore_query( ccb::sim::WorldRuntime &wr, const distract
             if( is_choice_pending( &wr ) ) {
                 return false;
             }
-            ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
+            ccb::domains::character::set_destination( sw.u,
+                    ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
@@ -173,9 +174,9 @@ bool cancel_activity_or_ignore_query( ccb::sim::WorldRuntime &wr, const distract
         { "IGNORE", _( "Ignore" ), true }
     };
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            &wr,
-            ccb::protocol::ChoiceSpec::select_one(
-                "game::cancel_activity_or_ignore_query", prompt_msg, opts, false ) );
+                &wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "game::cancel_activity_or_ignore_query", prompt_msg, opts, false ) );
     if( ans == nullptr ) {
         return false;
     }
@@ -222,7 +223,8 @@ bool portal_storm_query( ccb::sim::WorldRuntime &wr, const distraction_type type
             if( is_choice_pending( &wr ) ) {
                 return false;
             }
-            ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
+            ccb::domains::character::set_destination( sw.u,
+                    ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
@@ -236,9 +238,9 @@ bool portal_storm_query( ccb::sim::WorldRuntime &wr, const distraction_type type
         { "YES2", _( "Yes" ), true }
     };
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            &wr,
-            ccb::protocol::ChoiceSpec::select_one(
-                "game::portal_storm_query", text, opts, false ) );
+                &wr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "game::portal_storm_query", text, opts, false ) );
     if( ans == nullptr ) {
         return false;
     }
@@ -266,7 +268,8 @@ bool cancel_activity_query( ccb::sim::WorldRuntime &wr, const std::string &text 
                 return false;
             }
             if( ccb::domains::character::has_distant_destination( sw.u ) ) {
-                ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
+                ccb::domains::character::set_destination( sw.u,
+                        ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
                 return false;
             }
         }
@@ -315,7 +318,8 @@ void try_activate_zone_sort_viewport( ccb::sim::WorldRuntime &wr )
     std::unordered_set<tripoint_abs_ms> all_tiles;
     bool has_active_viewport = false;
     const activity_actor *sort_actor = nullptr;
-    if( sw.u.mind().activity && sw.u.mind().activity.id() == ACT_MOVE_LOOT && sw.u.mind().activity.actor ) {
+    if( sw.u.mind().activity && sw.u.mind().activity.id() == ACT_MOVE_LOOT &&
+        sw.u.mind().activity.actor ) {
         if( sw.u.mind().activity.actor->collect_zone_sort_viewport_tiles(
                 all_tiles, has_active_viewport ) ) {
             sort_actor = sw.u.mind().activity.actor.get();
@@ -340,7 +344,8 @@ void try_activate_zone_sort_viewport( ccb::sim::WorldRuntime &wr )
     int target = zone_sorting::calc_target_zoom(
                      bbox.width(), bbox.height(),
                      tw_w, tw_h,
-                     ccb::sim::session::get_zoom(), sort_actor->zone_sort_viewport_restore_zoom( true ).value_or( ccb::sim::session::get_zoom() ) );
+                     ccb::sim::session::get_zoom(),
+                     sort_actor->zone_sort_viewport_restore_zoom( true ).value_or( ccb::sim::session::get_zoom() ) );
 
     zone_sort_viewport.active = true;
     zone_sort_viewport.center = bbox.centroid;
@@ -375,10 +380,10 @@ std::optional<tripoint_bub_ms> find_stairs( ccb::sim::WorldRuntime &, const map 
     std::optional<tripoint_bub_ms> stairs;
     const int omtilesz = SEEX * 2 - 1;
     const tripoint_abs_ms abs_omt_base( project_to<coords::ms>( project_to<coords::omt>( mp.get_abs(
-                pos ) ) ) );
+                                            pos ) ) ) );
 
     tripoint_bub_ms omtile_align_start( mp.get_bub( tripoint_abs_ms( abs_omt_base.xy(),
-            z_after ) ) );
+                                        z_after ) ) );
     tripoint_bub_ms omtile_align_end( omtile_align_start + point( omtilesz, omtilesz ) );
 
     if( !ccb::domains::maps::is_open_air( mp,  pos ) ) {
@@ -438,7 +443,7 @@ bool confirm_stairs_blocker( const ccb::sim::WorldRuntime &wr, Character &who,
         return true;
     }
     const ccb::sim::WorldRuntime *const rt = blocking_creature->world() != nullptr ?
-        blocking_creature->world() : &wr;
+            blocking_creature->world() : &wr;
     if( blocking_creature != &who && rt->controls() != nullptr &&
         rt->controls()->controlled( *blocking_creature ) ) {
         who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
@@ -454,9 +459,9 @@ bool confirm_stairs_blocker( const ccb::sim::WorldRuntime &wr, Character &who,
     if( !would_move && !( choices ? choices->allow_blocker : local_input &&
                           confirm_choice( who.world(), "game::stairs_push_past",
                                           string_format(
-                                              //~ %s is a warning about monster/hostile NPC in the way, e.g. "There's a zombie in the way!"
-                                              _( "%s  Attempt to push past?  You may have to fight your way back up." ),
-                                              msg ) ) ) ) {
+                                                  //~ %s is a warning about monster/hostile NPC in the way, e.g. "There's a zombie in the way!"
+                                                  _( "%s  Attempt to push past?  You may have to fight your way back up." ),
+                                                  msg ) ) ) ) {
         if( !is_choice_pending( who.world() ) ) {
             who.add_msg_if_player( msg );
         }

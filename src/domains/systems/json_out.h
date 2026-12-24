@@ -63,13 +63,13 @@ template<typename T, typename = void>
 struct has_to_string_writable : std::false_type {};
 template<typename T>
 struct has_to_string_writable<T, std::void_t<decltype( std::declval<const T &>().to_string_writable() )>>
-            : std::true_type {};
+: std::true_type {};
 
 template<typename T>
 struct needs_deterministic_sort
-    : std::bool_constant<is_unordered_container<T>::value ||
+    : std::bool_constant < is_unordered_container<T>::value ||
       is_string_id<typename T::key_type>::value ||
-      is_int_id<typename T::key_type>::value> {};
+      is_int_id<typename T::key_type>::value > {};
 
 template<typename K>
 bool stable_key_less( const K &a, const K &b )

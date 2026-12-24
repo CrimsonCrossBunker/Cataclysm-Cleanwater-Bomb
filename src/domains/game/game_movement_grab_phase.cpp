@@ -110,7 +110,8 @@ static const trait_id trait_MASOCHIST_MED( "MASOCHIST_MED" );
 namespace ccb::domains::game
 {
 
-bool phasing_move( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc, const bool via_ramp )
+bool phasing_move( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc,
+                   const bool via_ramp )
 {
     return phasing_move( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dest_loc, via_ramp );
 }
@@ -537,7 +538,8 @@ bool finish_furn_ground_move( const ccb::sim::WorldRuntime &wr, map &here, Chara
 
     if( !ccb::domains::maps::has_floor_or_water( here, fdest ) &&
         !here.has_flag( ter_furn_flag::TFLAG_FLAT, fdest ) ) {
-        std::string danger_tile = enumerate_as_string( ccb::domains::game::get_dangerous_tile( wr, fdest ) );
+        std::string danger_tile = enumerate_as_string( ccb::domains::game::get_dangerous_tile( wr,
+                                  fdest ) );
         who.add_msg_if_player( _( "You let go of the %1$s as it falls down the %2$s." ), furntype.name(),
                                danger_tile );
         who.grab( object_type::NONE );
@@ -674,7 +676,7 @@ bool grabbed_move( ccb::sim::WorldRuntime &, Character &who, const tripoint_rel_
         const activity_execution execution = who.mind().activity.execution();
         const character_action_guard lifetime( who );
         who.assign_activity( move_furniture_activity_actor( dp, via_ramp,
-                choices ? std::make_optional( *choices ) : std::nullopt ) );
+                             choices ? std::make_optional( *choices ) : std::nullopt ) );
         if( lifetime ) {
             who.mind().activity.set_execution( execution );
         }
@@ -727,7 +729,7 @@ bool dispatch_grabbed_move( Character &who, const tripoint_rel_ms &dp, const boo
         const activity_execution execution = who.mind().activity.execution();
         const character_action_guard lifetime( who );
         who.assign_activity( move_furniture_activity_actor( dp, via_ramp,
-                choices ? std::make_optional( *choices ) : std::nullopt ) );
+                             choices ? std::make_optional( *choices ) : std::nullopt ) );
         if( lifetime ) {
             who.mind().activity.set_execution( execution );
         }

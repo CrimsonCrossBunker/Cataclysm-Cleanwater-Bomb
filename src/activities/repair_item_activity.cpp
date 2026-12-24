@@ -59,7 +59,8 @@ struct weldrig_hack {
             return false;
         }
 
-        const optional_vpart_position vp = ccb::domains::maps::veh_at( here, ccb::domains::maps::get_bub( here, *rig_pos ) );
+        const optional_vpart_position vp = ccb::domains::maps::veh_at( here,
+                                           ccb::domains::maps::get_bub( here, *rig_pos ) );
         if( !vp ) {
             return false;
         }
@@ -94,9 +95,10 @@ struct weldrig_hack {
                       mag.typeId().str(), pseudo.typeId().str() );
             return null_item_reference();
         }
-        pseudo.ammo_set( itype_battery, ccb::domains::vehicles::fuel::drain( part->vehicle(),  here, itype_battery,
-                ccb::domains::items::ammo_capacity( pseudo, ammo_battery, false, ccb::sim::map_world( here ) ),
-                return_true<vehicle_part &>, false ) );
+        pseudo.ammo_set( itype_battery, ccb::domains::vehicles::fuel::drain( part->vehicle(),  here,
+                         itype_battery,
+                         ccb::domains::items::ammo_capacity( pseudo, ammo_battery, false, ccb::sim::map_world( here ) ),
+                         return_true<vehicle_part &>, false ) );
         return pseudo;
     }
 
@@ -105,7 +107,8 @@ struct weldrig_hack {
             return;
         }
 
-        ccb::domains::vehicles::power_grid::charge_battery( part->vehicle(),  here, pseudo.ammo_remaining(), false );
+        ccb::domains::vehicles::power_grid::charge_battery( part->vehicle(),  here, pseudo.ammo_remaining(),
+                false );
     }
 
     ~weldrig_hack() {
@@ -117,7 +120,8 @@ struct weldrig_hack {
 void advance_repair_item_moves( player_activity &act, Character &who )
 {
     // Moves are decremented based on a combination of speed and good vision (not in the dark, farsighted, etc)
-    const float exertion_mult = ccb::domains::character::exertion_adjusted_move_multiplier( who,  act.exertion_level() );
+    const float exertion_mult = ccb::domains::character::exertion_adjusted_move_multiplier( who,
+                                act.exertion_level() );
     const int effective_moves = who.get_moves() / ( who.fine_detail_vision_mod() * exertion_mult );
     if( effective_moves <= act.moves_left ) {
         act.moves_left -= effective_moves;
@@ -172,7 +176,7 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    item *used_tool = ccb::domains::items::get_usable_item( *(main_tool),  iuse_name );
+    item *used_tool = ccb::domains::items::get_usable_item( *( main_tool ),  iuse_name );
     if( used_tool == nullptr ) {
         debugmsg( "Lost tool used for long repair" );
         act.set_to_null();
@@ -181,7 +185,8 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
 
     const use_function *use_fun = used_tool->get_use( iuse_name );
     const iuse_actor *actor_ptr = use_fun != nullptr ? use_fun->get_actor_ptr() : nullptr;
-    const repair_item_actor *actor = actor_ptr != nullptr ? actor_ptr->get_repair_item_actor() : nullptr;
+    const repair_item_actor *actor = actor_ptr != nullptr ? actor_ptr->get_repair_item_actor() :
+                                     nullptr;
     if( actor == nullptr ) {
         debugmsg( "iuse_actor type descriptor and actual type mismatch" );
         act.set_to_null();
@@ -199,7 +204,7 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
 
         const int old_level = who.get_skill_level( actor->used_skill );
         const repair_item_actor::attempt_hint attempt = actor->repair( who, *used_tool,
-            fix_location, repeat == repair_repeat::REFIT_ONCE || repeat == repair_repeat::REFIT_FULL );
+                fix_location, repeat == repair_repeat::REFIT_ONCE || repeat == repair_repeat::REFIT_FULL );
 
         if( attempt == repair_item_actor::AS_DESTROYED ) {
             act.set_to_null();
@@ -210,10 +215,10 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
             const tripoint_bub_ms tool_pos = ( ploc && ploc->where() == item_location::type::map )
                                              ? ploc->pos_bub( here )
                                              : who.pos_bub( here );
-            ccb::domains::items::consume_tool_uses( *(used_tool),  1, here, tool_pos, &who );
+            ccb::domains::items::consume_tool_uses( *( used_tool ),  1, here, tool_pos, &who );
         }
 
-        if( !ccb::domains::items::ammo_sufficient( *(used_tool),  &who ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *( used_tool ),  &who ) ) {
             who.add_msg_if_player( _( "Your %1$s ran out of charges." ), used_tool->tname() );
             act.set_to_null();
             return;
@@ -364,7 +369,7 @@ std::unique_ptr<repair_item_activity_actor> repair_item_activity_actor::from_leg
     auto actor = std::make_unique<repair_item_activity_actor>();
     actor->iuse_name = act.get_str_value( 0, "repair_item" );
     actor->repeat = static_cast<repair_repeat>( act.get_value( 0,
-        static_cast<int>( repair_repeat::INIT ) ) );
+                    static_cast<int>( repair_repeat::INIT ) ) );
     actor->legacy_tool_index = act.index;
     if( !act.coords.empty() && act.str_values.size() >= 2 ) {
         actor->rig_pos = act.coords[0];

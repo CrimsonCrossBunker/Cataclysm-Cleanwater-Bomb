@@ -130,9 +130,12 @@ TEST_CASE( "character_requirements_affect_craft_start_availability",
     const recipe &control = recipe_cudgel_character_requirements_control.obj();
     const recipe &restricted = recipe_cudgel_character_requirements_restricted.obj();
 
-    REQUIRE( ccb::domains::character::can_start_craft( character,  &control, recipe_filter_flags::none ) );
-    CHECK_FALSE( ccb::domains::character::can_start_craft( character,  &restricted, recipe_filter_flags::none ) );
+    REQUIRE( ccb::domains::character::can_start_craft( character,  &control,
+             recipe_filter_flags::none ) );
+    CHECK_FALSE( ccb::domains::character::can_start_craft( character,  &restricted,
+                 recipe_filter_flags::none ) );
 
     character.set_str_base( 9 );
-    CHECK( ccb::domains::character::can_start_craft( character,  &restricted, recipe_filter_flags::none ) );
+    CHECK( ccb::domains::character::can_start_craft( character,  &restricted,
+            recipe_filter_flags::none ) );
 }

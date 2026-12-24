@@ -172,7 +172,7 @@ TEST_CASE( "clear_character_discards_activity_execution_state", "[activity][char
     avatar &who = get_avatar();
     who.mind().activity = player_activity( ACT_WAIT, 100 );
     who.mind().activity.set_execution( GENERATE( activity_execution::authoritative,
-                                                 activity_execution::presentation ) );
+                                       activity_execution::presentation ) );
     who.mind().activity.values.push_back( 17 );
 
     clear_character( who );
@@ -857,7 +857,8 @@ TEST_CASE( "boltcut", "[activity][boltcut]" )
                         dummy.mod_moves( dummy.get_speed() );
                         dummy.mind().activity.do_turn( dummy );
                         CHECK( dummy.mind().activity.id() == ACT_BOLTCUTTING );
-                        CHECK( dummy.mind().activity.moves_left < to_moves<int>( furn_test_f_boltcut3->boltcut->duration() ) );
+                        CHECK( dummy.mind().activity.moves_left < to_moves<int>
+                               ( furn_test_f_boltcut3->boltcut->duration() ) );
                     }
                 }
             }
@@ -1122,7 +1123,8 @@ TEST_CASE( "hacksaw", "[activity][hacksaw]" )
                         dummy.mod_moves( dummy.get_speed() );
                         dummy.mind().activity.do_turn( dummy );
                         CHECK( dummy.mind().activity.id() == ACT_HACKSAW );
-                        CHECK( dummy.mind().activity.moves_left < to_moves<int>( furn_test_f_hacksaw3->hacksaw->duration() ) );
+                        CHECK( dummy.mind().activity.moves_left < to_moves<int>
+                               ( furn_test_f_hacksaw3->hacksaw->duration() ) );
                     }
                 }
             }
@@ -1377,7 +1379,8 @@ TEST_CASE( "oxytorch", "[activity][oxytorch]" )
                         dummy.mod_moves( dummy.get_speed() );
                         dummy.mind().activity.do_turn( dummy );
                         CHECK( dummy.mind().activity.id() == ACT_OXYTORCH );
-                        CHECK( dummy.mind().activity.moves_left < to_moves<int>( furn_test_f_oxytorch3->oxytorch->duration() ) );
+                        CHECK( dummy.mind().activity.moves_left < to_moves<int>
+                               ( furn_test_f_oxytorch3->oxytorch->duration() ) );
                     }
                 }
             }
@@ -1817,12 +1820,12 @@ static void update_efiles( std::vector<item_location> &edevice_locs,
     efile_locs.clear();
     copiable_efile_locs.clear();
     for( item_location &edevice : edevice_locs ) {
-        for( item *efile : ccb::domains::items::efiles( *(edevice) ) ) {
+        for( item *efile : ccb::domains::items::efiles( *( edevice ) ) ) {
             efile_locs.emplace_back( edevice, efile );
         }
     }
     for( item_location &loc : efile_locs ) {
-        if( ccb::domains::items::is_ecopiable( *(loc) ) ) {
+        if( ccb::domains::items::is_ecopiable( *( loc ) ) ) {
             copiable_efile_locs.emplace_back( loc );
         }
     }
@@ -1888,32 +1891,34 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         //browse required before any further efile operations
         do_activity( laptop_with_files, edevice_locs, efile_locs, EF_BROWSE );
         for( item_location &i : edevice_locs ) {
-            REQUIRE( ccb::domains::items::is_browsed( *(i) ) );
+            REQUIRE( ccb::domains::items::is_browsed( *( i ) ) );
         }
     };
 
     SECTION( "move to / move from" ) {
         add_edevices( Item_spawn_data_test_edevices_standard );
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 3 );
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).empty() );
         do_activity( edevice_without_files, vector_laptop_with_files, efile_locs, EF_MOVE_ONTO_THIS );
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).size() == 3 );
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).empty() );
         update_efiles( edevice_locs, efile_locs, copiable_efile_locs );
         REQUIRE( efile_locs.size() == 3 );
         REQUIRE( efile_locs.front() );
         do_activity( edevice_without_files, vector_laptop_with_files, efile_locs, EF_MOVE_FROM_THIS );
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 3 );
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).empty() );
     }
     SECTION( "copy onto" ) {
         add_edevices( Item_spawn_data_test_edevices_standard );
         do_activity( edevice_without_files, vector_laptop_with_files, copiable_efile_locs,
                      EF_COPY_ONTO_THIS );
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 3 );
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).size() == 1 );
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).front()->typeId() == itype_test_efile_copiable );
-        item *copied_efile = ccb::domains::items::get_item_with( *(laptop_with_files),  copy_efile_filter );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).front()->typeId() ==
+                 itype_test_efile_copiable );
+        item *copied_efile = ccb::domains::items::get_item_with( *( laptop_with_files ),
+                             copy_efile_filter );
         REQUIRE( copied_efile != nullptr );
         REQUIRE( copied_efile->typeId() == itype_test_efile_copiable );
     }
@@ -1921,18 +1926,20 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         add_edevices( Item_spawn_data_test_edevices_standard );
         do_activity( laptop_with_files, vector_edevice_without_files, copiable_efile_locs,
                      EF_COPY_FROM_THIS );
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 3 );
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).size() == 1 );
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).front()->typeId() == itype_test_efile_copiable );
-        item *copied_efile = ccb::domains::items::get_item_with( *(laptop_with_files),  copy_efile_filter );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).size() == 3 );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).front()->typeId() ==
+                 itype_test_efile_copiable );
+        item *copied_efile = ccb::domains::items::get_item_with( *( laptop_with_files ),
+                             copy_efile_filter );
         REQUIRE( copied_efile != nullptr );
         REQUIRE( copied_efile->typeId() == itype_test_efile_copiable );
     }
     SECTION( "wipe" ) {
         add_edevices( Item_spawn_data_test_edevices_standard );
         do_activity( edevice_without_files, vector_laptop_with_files, efile_locs, EF_WIPE );
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).empty() );
     }
     SECTION( "empty parameters test" ) {
         efile_locs.clear();
@@ -1948,16 +1955,16 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         add_edevices( Item_spawn_data_test_edevices_power );
         do_activity( edevice_without_files, vector_laptop_with_files, efile_locs, EF_MOVE_ONTO_THIS );
         //the operation failed and the file has not been moved
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).size() == 1 );
     }
     SECTION( "move from target edevice runs out of power" ) {
         add_edevices( Item_spawn_data_test_edevices_power );
         REQUIRE( edevice_without_files );
         do_activity( laptop_with_files, vector_edevice_without_files, efile_locs, EF_MOVE_FROM_THIS );
         //the operation fails and the file has not been moved
-        REQUIRE( ccb::domains::items::efiles( *(edevice_without_files) ).empty() );
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *( edevice_without_files ) ).empty() );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).size() == 1 );
     }
     SECTION( "move to used edevice disappears" ) {
         add_edevices( Item_spawn_data_test_edevices_power );
@@ -1974,7 +1981,7 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         //the operation immediately fails
         REQUIRE( !dummy.mind().activity );
         //the operation failed and the file has not been moved
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).size() == 1 );
     }
     SECTION( "move from target edevice disappears" ) {
         add_edevices( Item_spawn_data_test_edevices_power );
@@ -1988,7 +1995,7 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         dummy.remove_item( *edevice_without_files );
         process_activity( dummy );
         //the operation fails and the file has not been moved
-        REQUIRE( ccb::domains::items::efiles( *(laptop_with_files) ).size() == 1 );
+        REQUIRE( ccb::domains::items::efiles( *( laptop_with_files ) ).size() == 1 );
     }
     SECTION( "fast move between compatible devices" ) {
         add_edevices( Item_spawn_data_test_edevices_compat );
@@ -2014,8 +2021,8 @@ TEST_CASE( "edevice", "[activity][edevice]" )
     }
     SECTION( "recipe combination" ) {
         add_edevices( Item_spawn_data_test_edevices_recipes );
-        std::set<recipe_id> recipes1 = ccb::domains::items::get_saved_recipes( *(laptop_with_files) );
-        std::set<recipe_id> recipes2 = ccb::domains::items::get_saved_recipes( *(edevice_without_files) );
+        std::set<recipe_id> recipes1 = ccb::domains::items::get_saved_recipes( *( laptop_with_files ) );
+        std::set<recipe_id> recipes2 = ccb::domains::items::get_saved_recipes( *( edevice_without_files ) );
         std::set<recipe_id> combined = recipes1;
         for( const recipe_id &recipe : recipes2 ) {
             combined.insert( recipe );
@@ -2023,12 +2030,13 @@ TEST_CASE( "edevice", "[activity][edevice]" )
         REQUIRE( !recipes1.empty() );
         REQUIRE( !recipes2.empty() );
         std::vector<item_location> lwf_locs;
-        for( item *efile : ccb::domains::items::efiles( *(laptop_with_files) ) ) {
+        for( item *efile : ccb::domains::items::efiles( *( laptop_with_files ) ) ) {
             lwf_locs.emplace_back( laptop_with_files, efile );
         }
         do_activity( laptop_with_files, vector_edevice_without_files, lwf_locs, EF_MOVE_FROM_THIS );
-        REQUIRE( ccb::domains::items::get_saved_recipes( *(laptop_with_files) ).empty() );
-        REQUIRE( combined.size() == ccb::domains::items::get_saved_recipes( *(edevice_without_files) ).size() );
+        REQUIRE( ccb::domains::items::get_saved_recipes( *( laptop_with_files ) ).empty() );
+        REQUIRE( combined.size() == ccb::domains::items::get_saved_recipes( *
+                 ( edevice_without_files ) ).size() );
     }
 }
 
@@ -2095,8 +2103,8 @@ static const std::vector<std::function<player_activity()>> test_activities {
                                             units::from_degrees( 0 ), 0,
                                             veh_spawn_status::UNDAMAGED );
         REQUIRE( target );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(target),  here, point_rel_ms::zero, vpart_controls ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( target ),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( target ),  here, point_rel_ms::zero, vpart_controls ) >= 0 );
         ccb::domains::maps::add_vehicle_to_cache( here,  target );
         target->is_locked = true;
         who.i_add( item( itype_screwdriver ) );

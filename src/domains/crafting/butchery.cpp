@@ -258,8 +258,9 @@ bool accessible_butchery_corpse( Character &who, const item_location &corpse )
     return corpse && corpse->is_corpse() &&
            !activity_helpers::activity_item_reserved_for_other( *corpse, who ) &&
            resolve_item_source( who, here, capture_item_source( who, corpse ) ) == corpse &&
-           ( corpse.held_by( who ) || ( ccb::domains::maps::accessible_items( here,  corpse.pos_bub( here ) ) &&
-                                        here.clear_path( who.pos_bub(), corpse.pos_bub( here ), 1, 1, 100 ) ) );
+           ( corpse.held_by( who ) ||
+             ( ccb::domains::maps::accessible_items( here,  corpse.pos_bub( here ) ) &&
+               here.clear_path( who.pos_bub(), corpse.pos_bub( here ), 1, 1, 100 ) ) );
 }
 
 bool query_butchery_selection( Character &who, const std::vector<item_location> &corpses,
@@ -288,7 +289,7 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
         }
         butchery_selection selection;
         selection.corpse = capture_item_source( who, corpse );
-        selection.type = ccb::domains::items::get_mtype( *(corpse) )->id;
+        selection.type = ccb::domains::items::get_mtype( *( corpse ) )->id;
         selection.action = action;
         selection.allow_theft = !corpse->is_owned_by( who, true );
         if( selection.allow_theft ) {
@@ -324,7 +325,7 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
             }
         }
         if( !lifetime || !context || who.pos_abs() != origin || !corpse ||
-            !corpse->is_corpse() || ccb::domains::items::get_mtype( *(corpse) )->id != selection.type ||
+            !corpse->is_corpse() || ccb::domains::items::get_mtype( *( corpse ) )->id != selection.type ||
             resolve_item_source( who, here, selection.corpse ) != corpse ) {
             return false;
         }
@@ -351,7 +352,8 @@ bool start_owned_butchery( Character &who, const std::vector<butchery_selection>
         item_location corpse = resolve_item_source( who, here, selection.corpse );
         if( selection.corpse.kind != "map" || selection.corpse.path.size() != 1 ||
             selection.action < butcher_type::BLEED || selection.action >= butcher_type::NUM_TYPES ||
-            !accessible_butchery_corpse( who, corpse ) || ccb::domains::items::get_mtype( *(corpse) )->id != selection.type ||
+            !accessible_butchery_corpse( who, corpse ) ||
+            ccb::domains::items::get_mtype( *( corpse ) )->id != selection.type ||
             !seen.insert( corpse->uid().get_value() ).second ||
             !butcher_action_applicable( who, *corpse, selection.action ) ||
             ( !selection.allow_theft && !corpse->is_owned_by( who, true ) ) ||

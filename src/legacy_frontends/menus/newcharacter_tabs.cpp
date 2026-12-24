@@ -41,7 +41,7 @@ static void init_creator_pool_state( pool_type pool )
         cc_uistate.compatibility_pool = pool;
     }
     cc_uistate.selected_pool_index = std::distance( cc_uistate.sorted_pools.begin(),
-        std::find( cc_uistate.sorted_pools.begin(), cc_uistate.sorted_pools.end(), pool ) );
+                                     std::find( cc_uistate.sorted_pools.begin(), cc_uistate.sorted_pools.end(), pool ) );
 }
 
 #if defined(__ANDROID__)
@@ -74,8 +74,9 @@ static void dispatch_adaptive_mobile_action( character_creator_ui &ui,
     if( mobile_action.type == adaptive_character_creator_action_type::set_height ) {
         const ret_val<int> height = try_parse_integer<int>( mobile_action.value, true );
         if( height.success() ) {
-            ccb::domains::character::set_base_height( get_avatar(),  clamp( height.value(), ccb::domains::character::min_height(),
-                                                 Character::max_height() ) );
+            ccb::domains::character::set_base_height( get_avatar(),  clamp( height.value(),
+                    ccb::domains::character::min_height(),
+                    Character::max_height() ) );
         }
         return;
     }

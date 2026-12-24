@@ -237,7 +237,7 @@ static std::vector<item> create_charge_items( const itype *drop, int count,
         if( ccb::domains::items::has_temperature( obj ) ) {
             ccb::domains::items::set_item_temperature( obj,  corpse_item->temperature );
             if( ccb::domains::items::goes_bad( obj ) ) {
-                ccb::domains::items::set_rot( obj,  ccb::domains::items::get_rot( *(corpse_item) ) );
+                ccb::domains::items::set_rot( obj,  ccb::domains::items::get_rot( *( corpse_item ) ) );
             }
         }
         for( const flag_id &flg : entry.flags ) {
@@ -417,7 +417,7 @@ static bool train_butchery_proficiencies(
         }
     } else {
         you.practice( skill_survival, std::max( 0, practice ), std::max( mt.size - creature_size::medium,
-                0 ) + 4 );
+                      0 ) + 4 );
         if( !continuing() ) {
             return false;
         }
@@ -434,13 +434,14 @@ static bool train_butchery_proficiencies(
         double weight;
     };
     const std::array<prof_step, 6> steps = {{
-        { butcher_type::FULL, has_meat_or_offal, &proficiency_prof_butchering_basic, &proficiency_prof_butchering_adv, 0.4 },
-        { butcher_type::FULL, has_skin, &proficiency_prof_skinning_basic, &proficiency_prof_skinning_adv, 0.4 },
-        { butcher_type::QUICK, has_meat_or_offal, &proficiency_prof_butchering_basic, &proficiency_prof_butchering_adv, 0.7 },
-        { butcher_type::QUICK, has_skin, &proficiency_prof_skinning_basic, &proficiency_prof_skinning_adv, 0.15 },
-        { butcher_type::FIELD_DRESS, has_meat_or_offal, &proficiency_prof_butchering_basic, &proficiency_prof_butchering_adv, 1.0 },
-        { butcher_type::SKIN, has_skin, &proficiency_prof_skinning_basic, &proficiency_prof_skinning_adv, 1.0 }
-    }};
+            { butcher_type::FULL, has_meat_or_offal, &proficiency_prof_butchering_basic, &proficiency_prof_butchering_adv, 0.4 },
+            { butcher_type::FULL, has_skin, &proficiency_prof_skinning_basic, &proficiency_prof_skinning_adv, 0.4 },
+            { butcher_type::QUICK, has_meat_or_offal, &proficiency_prof_butchering_basic, &proficiency_prof_butchering_adv, 0.7 },
+            { butcher_type::QUICK, has_skin, &proficiency_prof_skinning_basic, &proficiency_prof_skinning_adv, 0.15 },
+            { butcher_type::FIELD_DRESS, has_meat_or_offal, &proficiency_prof_butchering_basic, &proficiency_prof_butchering_adv, 1.0 },
+            { butcher_type::SKIN, has_skin, &proficiency_prof_skinning_basic, &proficiency_prof_skinning_adv, 1.0 }
+        }
+    };
     for( const prof_step &s : steps ) {
         if( action == s.type && s.condition ) {
             const proficiency_id &target_prof = you.has_proficiency( *s.basic ) ? *s.adv : *s.basic;
@@ -471,7 +472,8 @@ static void collect_butchery_leftovers(
                                    corpse_item.has_flag( flag_QUARTERED ),
                                    corpse_item.has_flag( flag_SKINNED ) );
     const itype_id &leftover_id = mt.harvest->leftovers;
-    const int item_charges = monster_weight_remaining / to_gram( item::find_type( leftover_id )->weight );
+    const int item_charges = monster_weight_remaining / to_gram( item::find_type(
+                                 leftover_id )->weight );
     if( item_charges <= 0 ) {
         return;
     }
@@ -496,7 +498,8 @@ static void collect_butchery_hidden_items(
         return;
     }
     for( item *content : corpse_item.all_items_top( pocket_type::CONTAINER ) ) {
-        if( ( roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you, skill_survival ) ),
+        if( ( roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you,
+                                            skill_survival ) ),
                                      you.get_dex(), tool_quality ) + 10 ) * 5 > ccb::sim::random::range( you.world(),  0, 100 ) ) {
             you.add_msg_if_player( m_good, _( "You discover a %1$s in the %2$s!" ), content->tname(),
                                    ccb::domains::items::get_mtype( corpse_item )->nname() );
@@ -576,7 +579,8 @@ static void collect_butchery_harvest_entry( const butchery_harvest_loop_context 
     ctx.practice++;
 }
 
-std::optional<bool> butchery_detail::collect_butchery_products( const butchery_data &bt, Character &you,
+std::optional<bool> butchery_detail::collect_butchery_products( const butchery_data &bt,
+        Character &you,
         std::vector<butchery_product> &products )
 {
     const character_action_guard lifetime( you );
@@ -594,10 +598,11 @@ std::optional<bool> butchery_detail::collect_butchery_products( const butchery_d
     item corpse_item = *bt.corpse.get_item();
     const mtype &mt = *ccb::domains::items::get_mtype( corpse_item );
     const int tool_quality = you.max_quality( action == butcher_type::DISSECT ? qual_CUT_FINE :
-        qual_BUTCHER, pickup_range );
+                             qual_BUTCHER, pickup_range );
 
     if( action != butcher_type::DISSECT &&
-        roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you, skill_survival ) ),
+        roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you,
+                                      skill_survival ) ),
                                you.get_dex(), tool_quality ) <= ( -15 ) && ccb::sim::random::chance( you.world(),  2 ) ) {
         return false;
     }
@@ -673,7 +678,8 @@ std::optional<bool> butchery_detail::collect_butchery_products( const butchery_d
 
     collect_butchery_leftovers( action, corpse_item, mt, monster_weight, monster_weight_remaining,
                                 corpse_loc, you, products );
-    if( !train_butchery_proficiencies( action, mt, practice, tool_quality, bt.time_to_butcher, you, continuing ) ) {
+    if( !train_butchery_proficiencies( action, mt, practice, tool_quality, bt.time_to_butcher, you,
+                                       continuing ) ) {
         return std::nullopt;
     }
     collect_butchery_hidden_items( action, corpse_item, tool_quality, you, products );
