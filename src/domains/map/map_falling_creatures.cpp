@@ -5,6 +5,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_control.h"
 #include "domains/game/world_ops.h"
+#include "domains/movement/vertical_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/systems/messages.h"
@@ -273,7 +274,7 @@ bool complete_character_fall( map &map_self, Character &you,
         const tripoint_abs_ms landing = map_self.get_abs( where );
         // Remote players use the same vertical costs and move hooks as the host.
         if( player_controlled && rt != nullptr ) {
-            ccb::domains::game::vertical_move( *rt, you, -seg_height, true );
+            ccb::domains::movement::move_falling_character( you, -seg_height );
         } else {
             you.setpos( map_self, where );
         }
