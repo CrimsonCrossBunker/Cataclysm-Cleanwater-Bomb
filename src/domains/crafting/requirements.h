@@ -552,8 +552,13 @@ class deduped_requirement_data
         bool is_too_complex() const {
             return is_too_complex_;
         }
+
+        bool has_overlapping_components() const {
+            return has_overlapping_components_;
+        }
     private:
         bool is_too_complex_ = false;
+        bool has_overlapping_components_ = false;
         std::vector<requirement_data> alternatives_;
 };
 

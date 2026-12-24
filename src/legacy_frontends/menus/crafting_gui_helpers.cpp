@@ -157,7 +157,8 @@ availability::availability( Character &_crafter, const recipe *r, int batch_size
     has_proficiencies = r->character_has_required_proficiencies( crafter );
     const bool meets_character_requirements = r->character_meets_requirements( crafter );
     std::string reason;
-    craft_flags flag = camp_crafting ? craft_flags::none : craft_flags::start_only;
+    craft_flags flag = ( camp_crafting ? craft_flags::none : craft_flags::start_only ) |
+                       craft_flags::stop_on_failure;
 
     if( !( crafter.world() != nullptr && crafter.world()->controls() != nullptr ?
            crafter.world()->controls()->controlled( crafter ) : crafter.has_native_player_control() ) &&
@@ -183,7 +184,7 @@ availability::availability( Character &_crafter, const recipe *r, int batch_size
     useless_practice = r->is_practice() && cannot_gain_skill_or_prof( crafter, *r );
     is_nested_category = r->is_nested();
     apparently_craftable = can_craft;
-    if( !can_craft && !r->is_nested() &&
+    if( !can_craft && !r->is_nested() && req.has_overlapping_components() &&
         ( !r->is_practice() || has_all_skills ) && has_proficiencies &&
         meets_character_requirements &&
         !( !( crafter.world() != nullptr && crafter.world()->controls() != nullptr ?
@@ -273,7 +274,8 @@ bool availability::check_can_craft_nested( Character &crafter, const recipe &r,
                                              crafter.crafting_inventory();
         if( child.deduped_requirements().can_make_with_inventory(
                 &crafter, inv, child.get_component_filter( recipe_filter_flags::none ), 1,
-                camp_crafting ? craft_flags::none : craft_flags::start_only ) ) {
+                ( camp_crafting ? craft_flags::none : craft_flags::start_only ) |
+                craft_flags::stop_on_failure ) ) {
             return true;
         }
     }

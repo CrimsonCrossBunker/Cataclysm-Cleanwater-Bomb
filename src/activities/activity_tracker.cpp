@@ -144,6 +144,19 @@ void activity_tracker::log_activity( const time_point &now, float new_level )
 
 void activity_tracker::new_turn( const time_point &now, bool sleeping )
 {
+    // CTLG #58: high-impact effort produces fatigue beyond its calorie cost.
+    // These are millicalories of additional weariness for one active turn.
+    float fatigue_per_level = 0.0f;
+    if( current_activity >= EXPLOSIVE_EXERCISE ) {
+        fatigue_per_level = 240.0f;
+    } else if( current_activity >= EXTRA_EXERCISE ) {
+        fatigue_per_level = 50.0f;
+    } else if( current_activity >= ACTIVE_EXERCISE ) {
+        fatigue_per_level = 25.0f;
+    } else if( current_activity >= MODERATE_EXERCISE ) {
+        fatigue_per_level = 8.0f;
+    }
+    tracker += std::lround( current_activity * fatigue_per_level );
     float base_activity_level = sleeping ? SLEEP_EXERCISE : NO_EXERCISE;
 
     if( activity_reset ) {

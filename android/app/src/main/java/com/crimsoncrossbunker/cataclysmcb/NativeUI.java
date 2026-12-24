@@ -5,13 +5,16 @@ import java.util.concurrent.Semaphore;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.graphics.Typeface;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.util.TypedValue;
 import android.view.WindowManager;
 import android.view.ContextThemeWrapper;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 public class NativeUI {
     enum YesNoDialogResponse {
@@ -23,6 +26,23 @@ public class NativeUI {
 
     NativeUI(CataclysmDDA activity) {
         this.activity = activity;
+    }
+
+    private TextView buildDialogTitleView(final String titleText) {
+        final Context dialogContext = new ContextThemeWrapper(activity, R.style.AlertDialogTheme);
+        final float density = activity.getResources().getDisplayMetrics().density;
+        final int horizontalPadding = Math.round(24f * density);
+        final int topPadding = Math.round(16f * density);
+        final int bottomPadding = Math.round(10f * density);
+        final TextView titleView = new TextView(dialogContext);
+        titleView.setText(titleText);
+        titleView.setSingleLine(false);
+        titleView.setTextColor(0xFF202020);
+        titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        titleView.setLineSpacing(0f, 1.15f);
+        titleView.setPadding(horizontalPadding, topPadding, horizontalPadding, bottomPadding);
+        return titleView;
     }
 
     private class Popup {
@@ -119,8 +139,12 @@ public class NativeUI {
                     || (singleChoiceResponse != cancel && enabled[singleChoiceResponse] == false)) {
                 activity.runOnUiThread(new Runnable() {
                     public void run() {
-                        AlertDialog dialog = new AlertDialog.Builder(activity, R.style.AlertDialogTheme)
-                                .setTitle(text)
+                        AlertDialog.Builder builder = new AlertDialog.Builder(
+                                activity, R.style.AlertDialogTheme);
+                        if (text != null && !text.isEmpty()) {
+                            builder.setCustomTitle(buildDialogTitleView(text));
+                        }
+                        AlertDialog dialog = builder
                                 .setItems(choices, new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface dialog, int which) {
                                         singleChoiceResponse = which;
@@ -184,9 +208,12 @@ public class NativeUI {
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT));
 
-                    final AlertDialog dialog = new AlertDialog.Builder(
-                            activity, R.style.AlertDialogTheme)
-                        .setTitle(title)
+                    AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(
+                            activity, R.style.AlertDialogTheme);
+                    if (title != null && !title.isEmpty()) {
+                        dialogBuilder.setCustomTitle(buildDialogTitleView(title));
+                    }
+                    final AlertDialog dialog = dialogBuilder
                         .setView(container)
                         .setPositiveButton(R.string.ok, new DialogInterface.OnClickListener() {
                             @Override

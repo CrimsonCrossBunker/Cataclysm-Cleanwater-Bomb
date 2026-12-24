@@ -235,6 +235,7 @@
     <ClInclude Include="..\src\domains\character\addiction.h" />
     <ClInclude Include="..\src\domains\character\anatomy.h" />
     <ClInclude Include="..\src\domains\character\avatar_action.h" />
+    <ClInclude Include="..\src\domains\character\avatar_action_item_choices.h" />
     <ClInclude Include="..\src\domains\character\bionic_activation.h" />
     <ClInclude Include="..\src\domains\character\bionic_water_activity.h" />
     <ClInclude Include="..\src\domains\character\bionic_world_effects.h" />
@@ -628,10 +629,13 @@
     <ClInclude Include="..\src\domains\missions\mission_types.h" />
     <ClInclude Include="..\src\domains\movement\climbing.h" />
     <ClInclude Include="..\src\domains\movement\grab.h" />
+    <ClInclude Include="..\src\domains\movement\grappling.h" />
     <ClInclude Include="..\src\domains\movement\move_mode.h" />
     <ClInclude Include="..\src\domains\movement\movement_system.h" />
+    <ClInclude Include="..\src\domains\movement\movement_walk_feedback.h" />
     <ClInclude Include="..\src\domains\movement\vertical_movement.h" />
     <ClInclude Include="..\src\domains\movement\vertical_movement_internal.h" />
+    <ClInclude Include="..\src\domains\movement\vertical_movement_ops.h" />
     <ClInclude Include="..\src\domains\movement\walking.h" />
     <ClInclude Include="..\src\domains\npc\faction.h" />
     <ClInclude Include="..\src\domains\npc\npc.h" />
@@ -1305,6 +1309,7 @@
     <ClCompile Include="..\src\domains\character\avatar_action.cpp" />
     <ClCompile Include="..\src\domains\character\avatar_action_items.cpp" />
     <ClCompile Include="..\src\domains\character\avatar_action_subtile.cpp" />
+    <ClCompile Include="..\src\domains\character\avatar_action_throw.cpp" />
     <ClCompile Include="..\src\domains\character\bionic_activation.cpp" />
     <ClCompile Include="..\src\domains\character\bionic_water_activity.cpp" />
     <ClCompile Include="..\src\domains\character\bionic_world_effects.cpp" />
@@ -1343,6 +1348,7 @@
     <ClCompile Include="..\src\domains\character\char_mutations_limbs.cpp" />
     <ClCompile Include="..\src\domains\character\char_pain_relief.cpp" />
     <ClCompile Include="..\src\domains\character\char_physics_automove.cpp" />
+    <ClCompile Include="..\src\domains\character\char_physics_gravity.cpp" />
     <ClCompile Include="..\src\domains\character\char_resources_ups.cpp" />
     <ClCompile Include="..\src\domains\character\char_social_desc.cpp" />
     <ClCompile Include="..\src\domains\character\char_spell_cast.cpp" />
@@ -1350,6 +1356,7 @@
     <ClCompile Include="..\src\domains\character\char_thermal_exposure.cpp" />
     <ClCompile Include="..\src\domains\character\char_thermal_wounds.cpp" />
     <ClCompile Include="..\src\domains\character\char_turn_actions.cpp" />
+    <ClCompile Include="..\src\domains\character\char_turn_process.cpp" />
     <ClCompile Include="..\src\domains\character\char_vision.cpp" />
     <ClCompile Include="..\src\domains\character\character.cpp" />
     <ClCompile Include="..\src\domains\character\character_action_guard.cpp" />
@@ -1412,6 +1419,7 @@
     <ClCompile Include="..\src\domains\character\player_control.cpp" />
     <ClCompile Include="..\src\domains\character\player_difficulty.cpp" />
     <ClCompile Include="..\src\domains\character\player_identity.cpp" />
+    <ClCompile Include="..\src\domains\character\player_session_item_use.cpp" />
     <ClCompile Include="..\src\domains\character\player_session_ops_core.cpp" />
     <ClCompile Include="..\src\domains\character\player_session_ops_memory.cpp" />
     <ClCompile Include="..\src\domains\character\player_session_ops_profile.cpp" />
@@ -1422,6 +1430,7 @@
     <ClCompile Include="..\src\domains\character\subbodypart.cpp" />
     <ClCompile Include="..\src\domains\character\suffer.cpp" />
     <ClCompile Include="..\src\domains\character\suffer_body.cpp" />
+    <ClCompile Include="..\src\domains\character\suffer_crowd_crush.cpp" />
     <ClCompile Include="..\src\domains\character\suffer_mutations.cpp" />
     <ClCompile Include="..\src\domains\character\suffer_sun_env.cpp" />
     <ClCompile Include="..\src\domains\character\trait_group.cpp" />
@@ -1449,6 +1458,7 @@
     <ClCompile Include="..\src\domains\combat\kill_tracker.cpp" />
     <ClCompile Include="..\src\domains\combat\melee.cpp" />
     <ClCompile Include="..\src\domains\combat\melee_attack.cpp" />
+    <ClCompile Include="..\src\domains\combat\melee_creature_feedback.cpp" />
     <ClCompile Include="..\src\domains\combat\melee_damage.cpp" />
     <ClCompile Include="..\src\domains\combat\melee_defense_effects.cpp" />
     <ClCompile Include="..\src\domains\combat\melee_eval.cpp" />
@@ -1457,6 +1467,7 @@
     <ClCompile Include="..\src\domains\combat\melee_techniques.cpp" />
     <ClCompile Include="..\src\domains\combat\projectile.cpp" />
     <ClCompile Include="..\src\domains\combat\ranged_aiming.cpp" />
+    <ClCompile Include="..\src\domains\combat\ranged_archery.cpp" />
     <ClCompile Include="..\src\domains\combat\ranged_ballistics.cpp" />
     <ClCompile Include="..\src\domains\combat\ranged_bolt_action.cpp" />
     <ClCompile Include="..\src\domains\combat\ranged_fire_sweep.cpp" />
@@ -1949,6 +1960,7 @@
     <ClCompile Include="..\src\domains\map\map_traps.cpp" />
     <ClCompile Include="..\src\domains\map\map_trees_forage.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicle_keys.cpp" />
+    <ClCompile Include="..\src\domains\map\map_vehicle_step.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_cache.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_collision.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_move.cpp" />
@@ -1992,11 +2004,16 @@
     <ClCompile Include="..\src\domains\movement\climbing.cpp" />
     <ClCompile Include="..\src\domains\movement\grab.cpp" />
     <ClCompile Include="..\src\domains\movement\grab_handling.cpp" />
+    <ClCompile Include="..\src\domains\movement\grappling_grab.cpp" />
+    <ClCompile Include="..\src\domains\movement\grappling_state.cpp" />
+    <ClCompile Include="..\src\domains\movement\grappling_throw.cpp" />
     <ClCompile Include="..\src\domains\movement\move_mode.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_actors.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_avatar.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_vertical.cpp" />
+    <ClCompile Include="..\src\domains\movement\movement_vertical_landing.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_walk.cpp" />
+    <ClCompile Include="..\src\domains\movement\movement_walk_feedback.cpp" />
     <ClCompile Include="..\src\domains\movement\vertical_movement.cpp" />
     <ClCompile Include="..\src\domains\movement\vertical_movement_ledge_peek.cpp" />
     <ClCompile Include="..\src\domains\movement\walking.cpp" />

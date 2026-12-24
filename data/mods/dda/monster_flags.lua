@@ -444,3 +444,6 @@ content.add(content.MonsterFlag { id = "HIBERNATES" })
 
 -- Body temperature follows the environment; cold causes reversible torpor rather than undead freezing.
 content.add(content.MonsterFlag { id = "COLD_BLOODED" })
+
+-- CTLG #58, fairyarmadillo (worm-girl), CC-BY-SA-3.0.
+content.add(content.MonsterFlag { id = "GRAB_IMMUNE" })

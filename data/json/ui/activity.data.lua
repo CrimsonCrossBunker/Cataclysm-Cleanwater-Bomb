@@ -42,6 +42,12 @@ ccb.content.define_widget {
             color = "red",
             when = reading.compare("activity_level", "==", 5),
         },
+        {
+            id = "explosive",
+            text = ccb.content.text("Explosive", "activity description"),
+            color = "red",
+            when = reading.compare("activity_level", "==", 6),
+        },
     },
 }
 

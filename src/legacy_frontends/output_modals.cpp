@@ -48,7 +48,7 @@ bool query_yn( const std::string &text )
         jobject native_ui_obj = env->CallObjectMethod( activity, get_nativeui_method_id );
         jclass native_ui_cls( env->GetObjectClass( native_ui_obj ) );
         jmethodID queryYN_method_id = env->GetMethodID( native_ui_cls, "queryYN", "(Ljava/lang/String;)Z" );
-        jstring jstr = env->NewStringUTF( text.c_str() );
+        jstring jstr = env->NewStringUTF( remove_color_tags( text ).c_str() );
         bool result = env->CallBooleanMethod( native_ui_obj, queryYN_method_id, jstr );
         env->DeleteLocalRef( jstr );
         env->DeleteLocalRef( native_ui_cls );

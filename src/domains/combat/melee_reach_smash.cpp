@@ -200,7 +200,8 @@ static void emit_smash_feedback( map &here, const tripoint_bub_ms &smashp,
     }
 }
 
-Character::smash_result ccb::domains::character::smash( Character &char_self,  map &here, tripoint_bub_ms &smashp,
+Character::smash_result ccb::domains::character::smash( Character &char_self,  map &here,
+        tripoint_bub_ms &smashp,
         std::optional<bool> vehicle_theft )
 {
     Character::smash_result ret;
@@ -267,8 +268,10 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
     }
 
     if( !char_self.has_weapon() ) {
-        std::pair<bodypart_id, int> best_part_to_smash = ccb::domains::character::best_part_to_smash( char_self );
-        if( best_part_to_smash.first != bodypart_str_id::NULL_ID() && ccb::domains::maps::is_bashable( here, smashp ) ) {
+        std::pair<bodypart_id, int> best_part_to_smash = ccb::domains::character::best_part_to_smash(
+                    char_self );
+        if( best_part_to_smash.first != bodypart_str_id::NULL_ID() &&
+            ccb::domains::maps::is_bashable( here, smashp ) ) {
             std::string name_to_bash = _( "thing" );
             if( ccb::domains::maps::is_bashable_furn( here, smashp ) ) {
                 name_to_bash = here.furnname( smashp );
@@ -280,12 +283,13 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
                                           name_to_bash );
             } else {
                 ccb::sim::messages::push( char_self.world(),  _( "You use your %1$s to smash the %2$s." ),
-                         body_part_name_accusative( best_part_to_smash.first ), name_to_bash );
+                                          body_part_name_accusative( best_part_to_smash.first ), name_to_bash );
             }
         }
     }
 
-    const bash_params bash_result = ccb::domains::maps::bash( here, smashp, smash_damage, false, false, smash_floor );
+    const bash_params bash_result = ccb::domains::maps::bash( here, smashp, smash_damage, false, false,
+                                    smash_floor );
     if( !actor || !context || char_self.pos_abs() != origin ) {
         return ret;
     }
@@ -300,7 +304,8 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
             if( !actor || !context || char_self.pos_abs() != origin ) {
                 return ret;
             }
-            weary_mult = 1.0f / ccb::domains::character::exertion_adjusted_move_multiplier( char_self, MODERATE_EXERCISE );
+            weary_mult = 1.0f / ccb::domains::character::exertion_adjusted_move_multiplier( char_self,
+                         MODERATE_EXERCISE );
             const int mod_sta = 2 * ccb::domains::character::get_standard_stamina_cost( char_self );
             ccb::domains::character::burn_energy_arms( char_self, mod_sta );
             if( static_cast<int>( char_self.get_skill_level( skill_melee ) ) == 0 ) {
@@ -319,7 +324,8 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
     return ret;
 }
 
-bool ccb::domains::character::can_reach_attack( const Character &char_self,  const Creature &target )
+bool ccb::domains::character::can_reach_attack( const Character &char_self,
+        const Creature &target )
 {
     if( char_self.pos_bub().z() == target.pos_bub().z() ) {
         return true;
@@ -331,14 +337,15 @@ bool ccb::domains::character::can_reach_attack( const Character &char_self,  con
     item_location maybe_weapon = char_self.get_wielded_item();
     int vert_reach = 0;
     if( maybe_weapon ) {
-        vert_reach = ccb::domains::items::current_reach_range( *(maybe_weapon),  char_self ).second;
+        vert_reach = ccb::domains::items::current_reach_range( *( maybe_weapon ),  char_self ).second;
     } else {
         vert_reach = ccb::domains::items::current_reach_range( null_item_reference(),  char_self ).second;
     }
 
     // CCB: weapons with horizontal reach greater than one keep at least one
     // z-level of vertical reach, even when the derived vertical reach is zero.
-    if( maybe_weapon && ccb::domains::items::reach_range( *(maybe_weapon),  char_self ).first > 1 && vert_reach < 1 ) {
+    if( maybe_weapon && ccb::domains::items::reach_range( *( maybe_weapon ),  char_self ).first > 1 &&
+        vert_reach < 1 ) {
         vert_reach = 1;
     }
 
@@ -369,8 +376,9 @@ bool reach_floor_path_blocked( map &here, Character &char_self, const tripoint_b
 }
 } // namespace
 
-void ccb::domains::character::reach_attack( Character &char_self,  const tripoint_bub_ms &p, int forced_movecost,
-                              std::optional<bool> allow_collateral )
+void ccb::domains::character::reach_attack( Character &char_self,  const tripoint_bub_ms &p,
+        int forced_movecost,
+        std::optional<bool> allow_collateral )
 {
     // Blind attacks are allowed, but a weapon cannot cross a solid floor.
     // Validate the actual path, independently of whether the target is visible.
@@ -402,7 +410,7 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
     // Original target size, used when there are monsters in front of our target
     const int target_size = critter != nullptr ? static_cast<int>( critter->get_size() ) : 2;
     const auto commit_reach_posture = [&char_self]() {
-        ccb::domains::character::set_activity_level( char_self, EXTRA_EXERCISE );
+        ccb::domains::character::set_activity_level( char_self, EXPLOSIVE_EXERCISE );
         char_self.mind().last_target_pos = std::nullopt;
         char_self.body_state().recoil = MAX_RECOIL;
     };
@@ -430,10 +438,10 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                     proceed = *allow_collateral;
                 } else {
                     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                            char_self.world(),
-                        ccb::protocol::ChoiceSpec::confirm(
-                            "melee::reach_collateral",
-                            _( "Your attack may cause accidental injury, continue?" ) ) );
+                                char_self.world(),
+                                ccb::protocol::ChoiceSpec::confirm(
+                                    "melee::reach_collateral",
+                                    _( "Your attack may cause accidental injury, continue?" ) ) );
                     proceed = ans != nullptr && ans->confirmed && !ans->cancelled;
                 }
                 if( proceed ) {
@@ -453,7 +461,9 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, path_point ) ) ) {
             commit_reach_posture();
             /** @ARM_STR increases bash effects when reach attacking past something */
-            ccb::domains::maps::bash( here,  path_point, ccb::domains::character::get_arm_str( char_self ) + ccb::domains::items::damage_melee( char_self.inventory_state().weapon,  damage_bash ) );
+            ccb::domains::maps::bash( here,  path_point,
+                                      ccb::domains::character::get_arm_str( char_self ) + ccb::domains::items::damage_melee(
+                                          char_self.inventory_state().weapon,  damage_bash ) );
             ccb::domains::character::handle_melee_wear( char_self,  char_self.get_wielded_item() );
             ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, move_cost );
             return;
@@ -465,7 +475,8 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
     if( critter == nullptr ) {
         char_self.add_msg_if_player( _( "You swing at the air." ) );
 
-        const ma_technique miss_recovery = char_self.progression().martial_arts_data->get_miss_recovery( char_self );
+        const ma_technique miss_recovery = char_self.progression().martial_arts_data->get_miss_recovery(
+                                               char_self );
 
         if( miss_recovery.id != tec_none ) {
             move_cost /= 3; // "Probing" is faster than a regular miss
@@ -473,7 +484,8 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
         }
 
         const int total_stamina = char_self.enchantment_cache->modify_value(
-                                      enchant_vals::mod::MELEE_STAMINA_CONSUMPTION, ccb::domains::character::get_total_melee_stamina_cost( char_self ) );
+                                      enchant_vals::mod::MELEE_STAMINA_CONSUMPTION,
+                                      ccb::domains::character::get_total_melee_stamina_cost( char_self ) );
         ccb::domains::character::burn_energy_arms( char_self,  std::min( -50, total_stamina ) );
 
         ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, move_cost );
@@ -481,7 +493,8 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
     }
 
     char_self.body_state().reach_attacking = true;
-    ccb::domains::character::melee_attack_abstract( char_self,  *critter, true, force_technique, false, forced_movecost );
+    ccb::domains::character::melee_attack_abstract( char_self,  *critter, true, force_technique, false,
+            forced_movecost );
     char_self.body_state().reach_attacking = false;
 }
 

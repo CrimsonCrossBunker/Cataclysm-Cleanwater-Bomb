@@ -43,6 +43,7 @@
 #include "domains/map/clzones.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/worldgen/north_america_elevation.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
@@ -162,8 +163,8 @@ static void CleanUpAfterVehicleTeleport( vehicle &veh, map &here, const tripoint
 
     if( veh.is_towing() ) {
         ccb::sim::messages::push( here.world(),  m_info, _( "A towing cable snaps off of %s." ),
-                 veh.tow_data.get_towed()->disp_name() );
-        ccb::domains::vehicles::kinematics::invalidate_towing( *(veh.tow_data.get_towed()),  here, true );
+                                  veh.tow_data.get_towed()->disp_name() );
+        ccb::domains::vehicles::kinematics::invalidate_towing( *( veh.tow_data.get_towed() ),  here, true );
     }
     ccb::sim::session::invalidate_main_ui();
     ccb::sim::session::redraw_viewport();
@@ -244,7 +245,7 @@ bool resolve_solid_teleport_target( Creature &critter, Character *p, map &here, 
     critter.apply_damage( nullptr, bodypart_id( "torso" ), 9999 );
     if( c_is_u ) {
         const ccb::sim::WorldRuntime *const wr = critter.world() != nullptr ? critter.world() :
-            ( p != nullptr ? p->world() : here.world() );
+                ( p != nullptr ? p->world() : here.world() );
         if( wr != nullptr && wr->events() != nullptr ) {
             wr->events()->send<event_type::teleports_into_wall>( p->getID(),
                     ccb::domains::maps::obstacle_name( *( dest ), dest_target ) );
@@ -341,8 +342,8 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
                 if( display_message && pwr->player_view() != nullptr &&
                     pwr->player_view()->sees( here, *poor_soul ) ) {
                     ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
-                             _( "%1$s collides with %2$s mid teleport, and they are both knocked away by a violent explosion of energy!" ),
-                             critter.disp_name(), poor_soul->disp_name() );
+                                              _( "%1$s collides with %2$s mid teleport, and they are both knocked away by a violent explosion of energy!" ),
+                                              critter.disp_name(), poor_soul->disp_name() );
                 }
                 collision = true;
                 collision_angle = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, 360 );
@@ -375,7 +376,11 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
     tripoint_abs_ms abs_ms( here.get_abs( target ) );
-    if( abs_ms.z() > OVERMAP_HEIGHT || abs_ms.z() < -OVERMAP_DEPTH ) {
+    const bool outside_bounds = north_america::elevation_active( wr ) ?
+                                !north_america::within_altitude_limits(
+                                    north_america::altitude_at( wr, abs_ms ) ) :
+                                ( abs_ms.z() > OVERMAP_HEIGHT || abs_ms.z() < -OVERMAP_DEPTH );
+    if( outside_bounds ) {
         debugmsg( "%s cannot teleport to point %s: too high or too deep.", critter.get_name(),
                   abs_ms.to_string() );
         return false;
@@ -469,7 +474,8 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
     tileray facing;
     facing.init( veh.turn_dir );
 
-    ccb::domains::vehicles::topology::precalc_mounts( veh,  1, veh.skidding ? veh.turn_dir : facing.dir(), veh.pivot_anchor[0] );
+    ccb::domains::vehicles::topology::precalc_mounts( veh,  1,
+            veh.skidding ? veh.turn_dir : facing.dir(), veh.pivot_anchor[0] );
 
     Character &player_character = wr->player();
     tripoint_bub_ms src = veh.pos_bub( here );
@@ -522,8 +528,9 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
     HandlePassengers( veh, here, dp, need_update, z_change );
 
     const std::set<int> &parts_to_move = {};
-    smzs = ccb::domains::vehicles::topology::advance_precalc_mounts( veh,  dst_offset, &here, src, tripoint_rel_ms( 0, 0, 0 ), 0,
-                                       true, parts_to_move );
+    smzs = ccb::domains::vehicles::topology::advance_precalc_mounts( veh,  dst_offset, &here, src,
+            tripoint_rel_ms( 0, 0, 0 ), 0,
+            true, parts_to_move );
     ccb::domains::vehicles::topology::update_active_fakes( veh );
 
     if( src_submap != dst_submap ) {
@@ -544,15 +551,15 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
         // We don't need to refetch dp because the z coordinate isn't affected by a shift.
         src = veh.pos_bub( here );
     }
-    ccb::domains::maps::add_vehicle_to_cache( *(dest),  &veh );
+    ccb::domains::maps::add_vehicle_to_cache( *( dest ),  &veh );
 
     if( z_change || src.z() != dp.z() ) {
         if( z_change ) {
             ccb::domains::game::vertical_move( *wr, player_character, z_change, true );
             // vertical moves can flush the caches, so make sure we're still in the cache
-            ccb::domains::maps::add_vehicle_to_cache( *(dest),  &veh );
+            ccb::domains::maps::add_vehicle_to_cache( *( dest ),  &veh );
         }
-        ccb::domains::maps::update_vehicle_list( *(dest),  dst_submap, dp.z() );
+        ccb::domains::maps::update_vehicle_list( *( dest ),  dst_submap, dp.z() );
         ccb::domains::vehicles::kinematics::check_is_heli_landed( veh,  *dest );
     }
 

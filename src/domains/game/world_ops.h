@@ -115,6 +115,7 @@ void load_packs( ccb::sim::WorldRuntime &wr, const std::string &msg,
                  const std::vector<mod_id> &packs );
 void toggle_language_to_en( ccb::sim::WorldRuntime &wr );
 void reset_game_state( ccb::sim::WorldRuntime &wr );
+void clear_chargen_transient_state( ccb::sim::WorldRuntime &wr );
 bool reload_active_save( ccb::sim::WorldRuntime &wr, const save_t &save_file );
 bool start_game( ccb::sim::WorldRuntime &wr );
 void start_calendar( ccb::sim::WorldRuntime &wr );

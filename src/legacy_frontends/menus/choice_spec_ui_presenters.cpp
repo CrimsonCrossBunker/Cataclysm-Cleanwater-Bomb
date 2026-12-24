@@ -127,6 +127,7 @@ void configure_target_ui_for_mode( target_ui &ui, const protocol::ChoiceSpec &sp
 {
     const std::string &id = spec.choice_id;
     ui.you = ( ctx != nullptr && ctx->you != nullptr ) ? ctx->you : &you;
+    ui.origin = ctx != nullptr ? ctx->origin : std::nullopt;
     const int parsed_range = parse_option_int_hint( spec, "range", MAX_VIEW_DISTANCE );
     ui.range = ( parsed_range <= 0 && id != "ranged::mode_spell" )
                ? MAX_VIEW_DISTANCE : std::max( 0, parsed_range );
@@ -369,8 +370,10 @@ protocol::ChoiceAnswer present_craft_recipe_spec( const protocol::ChoiceSpec &sp
     protocol::ChoiceAnswer ans;
     ans.choice_id = spec.choice_id;
     int batch_size = 1;
+    const recipe_id goto_recipe = spec.default_text.empty()
+                                  ? recipe_id::NULL_ID() : recipe_id( spec.default_text );
     const auto [crafter, rec] = select_crafter_and_crafting_recipe(
-                                    batch_size, recipe_id::NULL_ID(), &g->sim_world().u,
+                                    batch_size, goto_recipe, &g->sim_world().u,
                                     spec.prompt_key );
     ( void )crafter;
     if( rec == nullptr || rec->is_null() ) {

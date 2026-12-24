@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/uilist.h"
+#include "legacy_frontends/menus/uilist_layout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -42,6 +43,26 @@ ImVec2 calc_wrapped_size( std::string_view text, const float max_width )
     }
     return ImVec2( std::min( max_line_width, max_width ),
                    lines.size() * ImGui::GetTextLineHeight() );
+}
+
+struct menu_column_sizes {
+    float hotkey = 0.0F;
+    float label = 0.0F;
+    float secondary = 0.0F;
+};
+
+menu_column_sizes calc_column_sizes( const std::vector<uilist_entry> &entries )
+{
+    menu_column_sizes sizes;
+    for( const uilist_entry &entry : entries ) {
+        if( entry.hotkey.has_value() ) {
+            sizes.hotkey = std::max( sizes.hotkey,
+                                     calc_size( entry.hotkey.value().short_description() ).x );
+        }
+        sizes.label = std::max( sizes.label, calc_size( entry.txt ).x );
+        sizes.secondary = std::max( sizes.secondary, calc_size( entry.ctxt ).x );
+    }
+    return sizes;
 }
 
 ImVec2 calc_section_size( std::string_view text, const float max_width,
@@ -113,8 +134,15 @@ void assign_entry_hotkeys( std::vector<uilist_entry> &entries,
     }
 }
 
-ImVec2 calc_desc_section_size( uilist &menu, const float max_width,
-                               const float item_spacing_y, const float item_double_spacing_y )
+} // namespace
+
+float uilist_entry_height()
+{
+    // Table cells use CellPadding, not the spacing between ordinary ImGui items.
+    return ImGui::GetTextLineHeight() + 2.0F * ImGui::GetStyle().CellPadding.y;
+}
+
+ImVec2 uilist_description_size( const uilist &menu, const float max_width )
 {
     if( !menu.desc_enabled ) {
         return ImVec2();
@@ -128,15 +156,13 @@ ImVec2 calc_desc_section_size( uilist &menu, const float max_width,
         }
     }
     if( desc_size.y <= 0.0F ) {
-        menu.desc_enabled = false;
+        return ImVec2();
     }
     const float line_height = ImGui::GetTextLineHeight();
     const float expected_num_lines = line_height > 0.0F ? desc_size.y / line_height : 0.0F;
-    desc_size.y += ( item_spacing_y * expected_num_lines ) + item_double_spacing_y;
+    desc_size.y += ImGui::GetStyle().ItemSpacing.y * ( expected_num_lines + 2.0F );
     return desc_size;
 }
-
-} // namespace
 
 void uilist::calc_data()
 {
@@ -165,29 +191,27 @@ void uilist::calc_data()
                              item_double_spacing_y );
     const ImVec2 tabs_size( 0.0F, categories.empty() ? 0.0F :
                             ImGui::GetTextLineHeightWithSpacing() + frame_padding_y );
-    const ImVec2 desc_size = calc_desc_section_size( *this, max_content_width, s.ItemSpacing.y,
-                             item_double_spacing_y );
+    const ImVec2 desc_size = uilist_description_size( *this, max_content_width );
+    if( desc_size.y == 0.0F ) {
+        desc_enabled = false;
+    }
+    // The menu is a child inside an outer table. Both the window padding and the
+    // table cell padding occupy space outside that child, including without a title.
     const float additional_height = title_size.y + text_size.y + desc_size.y + tabs_size.y +
-                                    window_border + frame_padding_y;
+                                    window_border + 2.0F * s.WindowPadding.y +
+                                    2.0F * s.CellPadding.y + s.ItemSpacing.y;
+    const float entry_height = uilist_entry_height();
 
-    if( vmax * ImGui::GetTextLineHeightWithSpacing() + additional_height > main_view_max_y ) {
+    if( vmax * entry_height + additional_height > main_view_max_y ) {
         vmax = std::max( 0, static_cast<int>(
-                             std::floor( ( main_view_max_y - additional_height + frame_padding_y ) /
-                                         ImGui::GetTextLineHeightWithSpacing() ) ) );
+                             std::floor( ( main_view_max_y - additional_height ) / entry_height ) ) );
     }
 
     const float padding = 2.0F * s.CellPadding.x;
-    calculated_hotkey_width = 0.0F;
-    calculated_label_width = 0.0F;
-    calculated_secondary_width = 0.0F;
-    for( const uilist_entry &entry : entries ) {
-        if( entry.hotkey.has_value() ) {
-            calculated_hotkey_width = std::max( calculated_hotkey_width,
-                                                calc_size( entry.hotkey.value().short_description() ).x );
-        }
-        calculated_label_width = std::max( calculated_label_width, calc_size( entry.txt ).x );
-        calculated_secondary_width = std::max( calculated_secondary_width, calc_size( entry.ctxt ).x );
-    }
+    const menu_column_sizes columns = calc_column_sizes( entries );
+    calculated_hotkey_width = columns.hotkey;
+    calculated_label_width = columns.label;
+    calculated_secondary_width = columns.secondary;
     calculated_menu_size = {
         calculated_hotkey_width + calculated_label_width + calculated_secondary_width + 3.0F * padding,
         0.0F
@@ -204,9 +228,9 @@ void uilist::calc_data()
     if( desired_bounds.has_value() && desired_bounds->h != -1 ) {
         max_avail_height = std::min( max_avail_height, desired_bounds->h );
     }
-    calculated_menu_size.y = std::min(
-                                 max_avail_height - additional_height,
-                                 vmax * ImGui::GetTextLineHeightWithSpacing() ) + frame_padding_y;
+    calculated_menu_size.y = std::max( 1.0F, std::min(
+                                           max_avail_height - additional_height,
+                                           vmax * entry_height ) );
 
     float longest_line_width = std::max( { title_size.x, text_size.x,
                                            calculated_menu_size.x, desc_size.x } );

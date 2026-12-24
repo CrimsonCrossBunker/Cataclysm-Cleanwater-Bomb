@@ -49,6 +49,7 @@
 #include "domains/worldgen/overmap_types.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/map/point.h"
+#include "domains/map/simple_pathfinding.h"
 #include "domains/crafting/recipe.h"
 #include "domains/worldgen/regional_settings.h"
 #include "domains/systems/rng.h"
@@ -191,7 +192,7 @@ TEST_CASE( "default_overmap_generation_always_succeeds", "[overmap][slow]" )
             continue;
         }
         overmap_special_batch test_specials = overmap_specials::get_default_batch( candidate_addr,
-            city_size );
+                                              city_size );
         overmap_buffer.create_custom_overmap( candidate_addr, test_specials );
         for( const overmap_special_placement &special_placement : test_specials ) {
             const overmap_special *special = special_placement.special_details;
@@ -379,6 +380,38 @@ TEST_CASE( "mutable_overmap_placement", "[overmap][slow]" )
         CAPTURE( special.id.str() );
         CHECK( successes > num_trials_per_overmap / 2 );
     }
+}
+
+TEST_CASE( "build_connection_start_tile_with_invalid_prev_dir_does_not_rotate_invalid",
+           "[overmap][overmap_connection]" )
+{
+    std::unique_ptr<overmap> om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
+    const point_om_omt start_pos( 20, 20 );
+    const point_om_omt end_pos( 21, 20 );
+    const point_om_omt north_road( 20, 19 );
+
+    for( int dx = -2; dx <= 3; ++dx ) {
+        for( int dy = -2; dy <= 2; ++dy ) {
+            om->ter_set( tripoint_om_omt( start_pos + point( dx, dy ), 0 ), oter_id( "field" ) );
+        }
+    }
+    om->ter_set( tripoint_om_omt( north_road, 0 ), oter_id( "road_ns" ) );
+
+    pf::directed_path<point_om_omt> path;
+    path.nodes.emplace_back( start_pos, om_direction::type::east );
+    path.nodes.emplace_back( end_pos, om_direction::type::invalid );
+
+    const overmap_connection &road = *overmap_connection_id( "local_road" );
+    const std::string errors = capture_debugmsg_during( [&]() {
+        om->build_connection( road, path, 0 );
+    } );
+
+    CHECK( errors.empty() );
+    const oter_id start_ter = om->ter( tripoint_om_omt( start_pos, 0 ) );
+    CHECK( road.has( start_ter ) );
+    CHECK( start_ter->is_linear() );
+    CHECK( om_lines::has_segment( start_ter->get_line(), om_direction::type::north ) );
+    CHECK( om_lines::has_segment( start_ter->get_line(), om_direction::type::east ) );
 }
 
 TEST_CASE( "enumerate_items", "[.]" )

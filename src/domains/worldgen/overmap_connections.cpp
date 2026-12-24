@@ -52,8 +52,10 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
             std::shuffle( border.begin(), border.end(), ccb::sim::random::engine( world() ) );
             for( const tripoint_om_omt &p : border ) {
                 // Make sure these points don't conflict with rivers.
-                const point_rel_omt right_off( four_adjacent_offsets[static_cast<int>( om_direction::turn_right( dir ) )] );
-                const point_rel_omt left_off( four_adjacent_offsets[static_cast<int>( om_direction::turn_left( dir ) )] );
+                const point_rel_omt right_off( four_adjacent_offsets[static_cast<int>( om_direction::turn_right(
+                                                                     dir ) )] );
+                const point_rel_omt left_off( four_adjacent_offsets[static_cast<int>( om_direction::turn_left(
+                                                                    dir ) )] );
                 if( !is_river( ter( p ) ) && !is_river( ter( p + right_off ) ) &&
                     !is_river( ter( p + left_off ) ) ) {
                     roads_out.push_back( p );
@@ -169,7 +171,7 @@ void overmap::place_railroads( const std::vector<const overmap *> &neighbor_over
                 continue;
             }
             const auto component = ff::point_flood_fill_4_connected<std::vector>( p, visited,
-                is_railroad );
+                                   is_railroad );
             if( !component.empty() ) {
                 railroad_points.push_back( p );
             }
@@ -204,7 +206,7 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
     const bool is_road_connection = z == 0 && connection.id == overmap_connection_local_road;
     const bool grade_roads = is_road_connection && north_america::elevation_active( world() );
     const bool avoid_wet_shore = is_road_connection && atlas_active;
-    std::vector<road_cell_info> road_cells( is_road_connection ? OMAPX * OMAPY : 0 );
+    std::vector<road_cell_info> road_cells( is_road_connection ? OMAPX *OMAPY : 0 );
     connection_pass_params params{
         *this, connection, origin, source, dest, z, must_be_unexplored,
         protect_highway, city_streets, is_road_connection, grade_roads, avoid_wet_shore,
@@ -274,7 +276,9 @@ bool apply_linear_connection_tile( overmap &om, const overmap_connection &connec
         }
         if( near_id->is_linear() ) {
             const bool is_endpoint = pos.xy() == start_pos || pos.xy() == end_pos;
-            const bool along_path = dir == new_dir || dir == om_direction::opposite( prev_dir );
+            const bool along_path = dir == new_dir ||
+                                    ( prev_dir != om_direction::type::invalid &&
+                                      dir == om_direction::opposite( prev_dir ) );
             // Avoid stitching perpendicular ladder rungs into existing roads passed in parallel.
             if( is_endpoint || along_path ) {
                 const std::size_t near_line = near_id->get_line();
@@ -414,9 +418,11 @@ void overmap::build_special_connection( const point_om_omt &target,
     const auto *subtype = connection.pick_subtype_for( ter( entrance ) );
     if( subtype && subtype->terrain->is_linear() && initial_dir != cube_direction::last ) {
         const om_direction::type direction = om_direction::from_cube( initial_dir,
-            "Up and down connections not yet supported" );
-        const std::size_t existing_line = connection.has( ter( entrance ) ) ? ter( entrance )->get_line() : 0;
-        const std::size_t line = om_lines::set_segment( existing_line, om_direction::opposite( direction ) );
+                                             "Up and down connections not yet supported" );
+        const std::size_t existing_line = connection.has( ter( entrance ) ) ? ter(
+                                              entrance )->get_line() : 0;
+        const std::size_t line = om_lines::set_segment( existing_line,
+                                 om_direction::opposite( direction ) );
         ter_set( entrance, subtype->terrain->get_linear( line ) );
     }
 }
