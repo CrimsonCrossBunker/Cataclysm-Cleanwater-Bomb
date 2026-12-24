@@ -42,7 +42,7 @@ int kill_statistics::kill_count( const species_id &spec ) const
 {
     int result = 0;
     for( const auto &pair : kills ) {
-        if( pair.first->in_species( spec ) ) {
+        if( pair.first.is_valid() && pair.first->in_species( spec ) ) {
             result += pair.second;
         }
     }
@@ -51,6 +51,9 @@ int kill_statistics::kill_count( const species_id &spec ) const
 
 int kill_statistics::guilt_kill_count( const mtype_id &mon ) const
 {
+    if( !mon.is_valid() ) {
+        return kill_count( mon );
+    }
     int count = 0;
     mon_flag_id flag;
     if( mon->has_flag( mon_flag_GUILT_ANIMAL ) ) {
@@ -62,13 +65,10 @@ int kill_statistics::guilt_kill_count( const mtype_id &mon ) const
     } else if( mon->has_flag( mon_flag_GUILT_OTHERS ) ) {
         flag = mon_flag_GUILT_OTHERS;
     } else { // worst case scenario when no guilt flags are found
-        auto noflag = kills.find( mon );
-        if( noflag != kills.end() ) {
-            return noflag->second;
-        }
+        return kill_count( mon );
     }
     for( const auto &it : kills ) {
-        if( it.first->has_flag( flag ) ) {
+        if( it.first.is_valid() && it.first->has_flag( flag ) ) {
             count += it.second;
         }
     }
