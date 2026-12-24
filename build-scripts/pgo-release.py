@@ -157,6 +157,8 @@ def _common_cmake_flags(args: argparse.Namespace, toolchain: ToolchainSpec) -> l
         flags.append("-DCATA_BINDIST_RPATH=ON")
     if args.warn_stale_data or (args.bindist_archive and not args.skip_bindist):
         flags.append("-DWARN_STALE_DATA=ON")
+    if args.prebuilt_shaders:
+        flags.append("-DCATA_PREBUILT_SHADERS=ON")
     return flags
 
 
@@ -499,6 +501,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--libbacktrace", action="store_true")
     parser.add_argument("--coop-runtime", action="store_true")
     parser.add_argument("--warn-stale-data", action="store_true")
+    parser.add_argument(
+        "--prebuilt-shaders",
+        action="store_true",
+        help="Use precompiled shader artifacts (-DCATA_PREBUILT_SHADERS=ON)",
+    )
     parser.add_argument(
         "--localize",
         dest="localize",

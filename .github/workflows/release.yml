@@ -497,7 +497,7 @@ jobs:
           apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30
                        -o Acquire::https::Timeout=30)
           sudo apt-get "${apt_options[@]}" update --error-on=any
-          sudo apt-get "${apt_options[@]}" install -y libpulse-dev ccache gettext parallel clang-18 lld-18 llvm-18 ninja-build
+          sudo apt-get "${apt_options[@]}" install -y libpulse-dev ccache gettext parallel clang-18 lld-18 llvm-18 ninja-build patchelf
       - name: Setup SDL3 stack (Linux)
         if: runner.os == 'Linux' && matrix.android == 'none' && matrix.tiles == 1
         uses: ./.github/actions/setup-sdl3-stack
@@ -585,6 +585,7 @@ jobs:
             --extra-targets zzip \
             --coop-runtime \
             --warn-stale-data \
+            --prebuilt-shaders \
             --libbacktrace \
             --bundle-languages "${BUNDLED_LANGUAGES}" \
             --bindist-archive "ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.tar.gz"
