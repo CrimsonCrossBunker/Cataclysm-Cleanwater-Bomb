@@ -1,5 +1,6 @@
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/north_america_elevation_internal.h"
+#include "domains/worldgen/north_america_surface_rock.h"
 
 #include <algorithm>
 #include <array>
@@ -90,10 +91,10 @@ void grade_transport_tile( grading_context &ctx, point start )
         return;
     }
     if( ctx.divided ) {
-        const point centerline( ctx.median_offset.y == 0 ? SEEX + ctx.median_offset.x * SEEX : start.x,
-                                ctx.median_offset.x == 0 ? SEEY + ctx.median_offset.y * SEEY : start.y );
+        const point centerline( ctx.median_offset.y == 0 ? SEEX + ctx.median_offset.x *SEEX : start.x,
+                                ctx.median_offset.x == 0 ? SEEY + ctx.median_offset.y *SEEY : start.y );
         ctx.here.set_surface_grade( flat_pt( start ),
-                                    { to_centimetres( surface_elevation( ctx.world, ctx.origin + centerline ) ), 0 } );
+        { to_centimetres( surface_elevation( ctx.world, ctx.origin + centerline ) ), 0 } );
         return;
     }
     const point middle( SEEX, SEEY );
@@ -142,7 +143,7 @@ void grade_transport_tile( grading_context &ctx, point start )
         }
     }
     ctx.here.set_surface_grade( flat_pt( start ),
-                                { to_centimetres( surface_elevation( ctx.world, ctx.origin + projected ) ), 0 } );
+    { to_centimetres( surface_elevation( ctx.world, ctx.origin + projected ) ), 0 } );
 }
 
 void try_bridge_stepping_stones( grading_context &ctx, point p, point step,
@@ -276,7 +277,8 @@ bool check_commercial_or_lot( const std::string &terrain_name, const std::string
             "parking", "s_lot", "s_gas", "restaurant", "diner", "store",
             "supermarket", "megastore", "mall", "shopping", "plaza",
             "cardealer", "garage", "motel", "bank", "warehouse", "factory", "hospital"
-        }};
+        }
+    };
     return std::any_of( keys.begin(), keys.end(), [&]( std::string_view k ) {
         return terrain_name.find( k ) != std::string::npos ||
                terrain_mapgen.find( k ) != std::string::npos;
@@ -317,7 +319,7 @@ bool transport_terrain( ter_id id )
 
 bool natural_surface( ter_id id )
 {
-    return id->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
+    return natural_rock_surface( id ) || id->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
            id->has_flag( ter_furn_flag::TFLAG_TREE ) ||
            id->has_flag( ter_furn_flag::TFLAG_YOUNG ) ||
            id->has_flag( ter_furn_flag::TFLAG_SHRUB );
@@ -423,8 +425,8 @@ void grade_generated_surface( mapgendata &dat )
         return;
     }
     auto ctx_ptr = std::make_unique<grading_detail::grading_context>(
-    grading_detail::grading_context{ dat.m, world,
-                                     project_to<coords::ms>( dat.pos().xy() ), dat.pos().xy() } );
+                       grading_detail::grading_context{ dat.m, world,
+                               project_to<coords::ms>( dat.pos().xy() ), dat.pos().xy() } );
     grading_detail::grading_context &ctx = *ctx_ptr;
     ctx.dirt_road_omt = is_dirt_road_omt( terrain );
     ctx.comp_id.fill( -1 );

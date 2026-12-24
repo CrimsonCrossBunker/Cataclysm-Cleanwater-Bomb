@@ -251,6 +251,7 @@
     <ClInclude Include="..\src\domains\worldgen\north_america_elevation.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_elevation_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_soil.h" />
+    <ClInclude Include="..\src\domains\worldgen\north_america_surface_rock.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_transport.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_transport_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_transport_water_internal.h" />
@@ -806,6 +807,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_habitats.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_shore_hydrology.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_soil.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_surface_rock.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_atlas.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_bridge_queries.cpp" />
