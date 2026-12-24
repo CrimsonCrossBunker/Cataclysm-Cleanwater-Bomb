@@ -415,6 +415,9 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
     if( vpi.has_flag( VPFLAG_AUTO_COOKER ) && vp.enabled ) {
         process_auto_cooker( cur_veh, part, here );
     }
+    if( vpi.has_flag( VPFLAG_AUTO_DRYER ) && vp.enabled ) {
+        ccb::domains::vehicles::interaction::process_auto_dryer_part( cur_veh, here, part );
+    }
     process_vehicle_washer_and_autoclave( cur_veh, vp, vpi );
     if( vpi.has_flag( VPFLAG_MWS ) && vp.enabled ) {
         process_vehicle_mws( cur_veh, vp, vpi, here );

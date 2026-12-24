@@ -122,6 +122,7 @@ content.add(content.Recipe {
         })
     :component_any({
             { id = "corn", count = 2 },
+            { id = "dry_corn_cob", count = 2 },
             { id = "dry_beans", count = 2 },
             { id = "raw_beans", count = 2 }
         })

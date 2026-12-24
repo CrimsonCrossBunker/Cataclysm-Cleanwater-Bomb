@@ -1,7 +1,9 @@
 #include "domains/crafting/smoking_rack.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <set>
 #include <utility>
 
@@ -39,15 +41,82 @@ namespace smoking_rack
 {
 namespace
 {
-const furn_str_id fixed_idle( "f_smoking_rack" );
-const furn_str_id fixed_active( "f_smoking_rack_active" );
-const furn_str_id portable_idle( "f_metal_smoking_rack" );
-const furn_str_id portable_active( "f_metal_smoking_rack_active" );
 const itype_id smoke_plume( "fake_smoke_plume" );
 const itype_id charcoal( "charcoal" );
+const itype_id coal_lump( "coal_lump" );
 const bionic_id lighter( "bio_lighter" );
 constexpr time_duration smoke_duration = 6_hours;
 constexpr size_t max_portions = 4096;
+
+struct rack_spec {
+    furn_str_id idle;
+    furn_str_id active;
+    units::volume capacity;
+    time_duration duration;
+    bool portable;
+    bool accepts_coal;
+    bool grain_dryer;
+    int fuel_per_liter_val;
+    int min_fuel_val;
+};
+
+const std::array<rack_spec, 4> &specs()
+{
+    static const std::array<rack_spec, 4> table = {{
+            {
+                furn_str_id( "f_smoking_rack" ), furn_str_id( "f_smoking_rack_active" ),
+                20_liter, 6_hours, false, false, false, fuel_per_liter, minimum_fuel
+            },
+            {
+                furn_str_id( "f_metal_smoking_rack" ), furn_str_id( "f_metal_smoking_rack_active" ),
+                15_liter, 6_hours, true, false, false, fuel_per_liter, minimum_fuel
+            },
+            {
+                furn_str_id( "f_grain_dryer" ), furn_str_id( "f_grain_dryer_active" ),
+                1000_liter, 6_hours, false, true, true, 60, 600
+            },
+            {
+                furn_str_id( "f_industrial_grain_dryer" ), furn_str_id( "f_industrial_grain_dryer_active" ),
+                3000_liter, 3_hours, false, true, true, 30, 600
+            },
+        }
+    };
+    return table;
+}
+
+const rack_spec *find_spec( const furn_id &furniture )
+{
+    for( const rack_spec &spec : specs() ) {
+        if( furniture == spec.idle || furniture == spec.active ) {
+            return &spec;
+        }
+    }
+    return nullptr;
+}
+
+const rack_spec &spec_or_default( const furn_id &furniture )
+{
+    const rack_spec *spec = find_spec( furniture );
+    return spec != nullptr ? *spec : specs()[0];
+}
+
+int count_loaded_fuel( const furn_id &rack, const map_stack &items )
+{
+    int total = 0;
+    for( const item &it : items ) {
+        if( accepts_fuel( rack, it.typeId() ) ) {
+            total += std::max( it.charges, 0 );
+        }
+    }
+    return total;
+}
+
+int fuel_required_for_spec( const rack_spec &spec, units::volume food )
+{
+    const std::int64_t required = static_cast<std::int64_t>( to_liter( food ) ) *
+                                  spec.fuel_per_liter_val;
+    return static_cast<int>( std::max<std::int64_t>( required, spec.min_fuel_val ) );
+}
 
 int64_t live_batch( const map_stack &items )
 {
@@ -62,10 +131,12 @@ int64_t live_batch( const map_stack &items )
 bool stop( map &here, const tripoint_bub_ms &pos )
 {
     const furn_id rack = here.furn( pos );
-    if( !is_active( rack ) || here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, pos ) ) {
+    const rack_spec *spec = find_spec( rack );
+    if( spec == nullptr || rack != spec->active ||
+        here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, pos ) ) {
         return false;
     }
-    if( !here.furn_set( pos, is_portable( rack ) ? portable_idle : fixed_idle ) ) {
+    if( !here.furn_set( pos, spec->idle ) ) {
         return false;
     }
     map_stack items = here.i_at( pos );
@@ -80,9 +151,9 @@ bool stop( map &here, const tripoint_bub_ms &pos )
     return true;
 }
 
-bool removable( const item &it, operation action )
+bool removable( const item &it, operation action, const furn_id &rack )
 {
-    return action == operation::remove_food ? it.is_food() : it.typeId() == charcoal;
+    return action == operation::remove_food ? it.is_food() : accepts_fuel( rack, it.typeId() );
 }
 
 bool available_to_load( Character &who, map &here, const item_location &source,
@@ -100,6 +171,137 @@ bool available_to_load( Character &who, map &here, const item_location &source,
     return source.pos_abs() != target && pos.z() == origin.z() && here.inbounds( pos ) &&
            ccb::domains::maps::accessible_items( here,  pos ) &&
            ( pos == origin || here.clear_path( origin, pos, pickup_range, 1, 100 ) );
+}
+
+item_location resolve_move_source( Character &who, map &here, const tripoint_bub_ms &pos,
+                                   const furn_id &rack, const command &request,
+                                   const portion &selected, bool loading, bool loading_food )
+{
+    if( !loading ) {
+        // A rack is sealed to the ordinary item selectors. Resolve only
+        // top-level items on this exact rack, never arbitrary sources.
+        if( selected.source.kind != "map" || selected.source.position != request.target.position ||
+            selected.source.path.size() != 1 ) {
+            return {};
+        }
+        item_location source;
+        for( item &it : here.i_at( pos ) ) {
+            if( it.uid().get_value() != selected.source.path.front() ) {
+                continue;
+            }
+            if( source ) {
+                return {};
+            }
+            source = item_location( map_cursor( here, request.target.position ), &it );
+        }
+        if( !source || source->count() != selected.quantity ||
+            !removable( *source, request.action, rack ) ) {
+            return {};
+        }
+        return source;
+    }
+
+    if( selected.source.kind != "carried" && selected.source.kind != "map" &&
+        selected.source.kind != "vehicle" ) {
+        return {};
+    }
+    item_location source = resolve_item_source( who, here, selected.source, pickup_range );
+    if( !available_to_load( who, here, source, request.target.position ) ||
+        source->count() < selected.quantity ) {
+        return {};
+    }
+    if( loading_food && ( !ccb::domains::items::is_smokable( *source ) ||
+                          ccb::domains::items::rotten( *source ) ) ) {
+        return {};
+    }
+    if( !loading_food && !accepts_fuel( rack, source->typeId() ) ) {
+        return {};
+    }
+    return source;
+}
+
+bool apply_load_portion( Character &who, map &here, const tripoint_bub_ms &pos,
+                         const character_action_guard &lifetime,
+                         const safe_reference<map> &context,
+                         item_location &source, const portion &selected, bool loading_food,
+                         units::volume &remaining_food, int &remaining_fuel,
+                         std::vector<tripoint_abs_ms> *changed_tiles, bool &changed,
+                         bool &keep_going )
+{
+    item moved( *source );
+    const tripoint_abs_ms source_pos = source.pos_abs();
+    if( moved.count_by_charges() ) {
+        const int fits = loading_food ?
+                         ccb::domains::items::charges_per_volume( moved, std::max( remaining_food, 0_ml ) ) :
+                         remaining_fuel;
+        moved.charges = std::min( selected.quantity, fits );
+    }
+    const int quantity = moved.count();
+    const units::volume volume = moved.volume();
+    if( quantity <= 0 || ( loading_food && volume > remaining_food ) ) {
+        who.add_msg_if_player( m_info, _( "The %s doesn't fit in the rack." ), moved.tname() );
+        return false;
+    }
+    const int cost = ccb::domains::character::item_handling_cost( who, moved );
+    const std::string name = moved.tname( quantity );
+    // Stage in the sealed rack before debiting the original. Food is
+    // checked for rot again when the rack actually starts smoking.
+    item &placed = ccb::domains::maps::add_item_unprocessed( here, pos, std::move( moved ) );
+    if( placed.is_null() ) {
+        return false;
+    }
+    if( source->count_by_charges() && source->charges > quantity ) {
+        source->charges -= quantity;
+        source.on_contents_changed();
+    } else {
+        source.remove_item();
+    }
+    changed = true;
+    if( changed_tiles ) {
+        changed_tiles->push_back( source_pos );
+    }
+    if( !lifetime || !context ) {
+        keep_going = false;
+        return true;
+    }
+    if( loading_food ) {
+        remaining_food -= volume;
+    } else {
+        remaining_fuel -= quantity;
+    }
+    who.mod_moves( -cost );
+    who.add_msg_if_player( m_info, _( "You carefully place %1$d %2$s in the rack." ), quantity,
+                           name );
+    return true;
+}
+
+bool apply_unload_portion( Character &who, map &here, const tripoint_abs_ms &destination,
+                           const character_action_guard &lifetime,
+                           const safe_reference<map> &context,
+                           item_location &source,
+                           std::vector<tripoint_abs_ms> *changed_tiles, bool &changed,
+                           bool &keep_going )
+{
+    const int cost = ccb::domains::character::item_handling_cost( who, *source );
+    const std::string name = source->tname();
+    item_location placed;
+    if( ccb::domains::maps::unload_furniture_item( here, source, who, &placed ) == 0 ) {
+        return false;
+    }
+    changed = true;
+    if( changed_tiles ) {
+        changed_tiles->push_back( destination );
+        if( placed && placed.pos_abs() != destination ) {
+            changed_tiles->push_back( placed.pos_abs() );
+        }
+    }
+    if( !lifetime || !context ) {
+        keep_going = false;
+        return true;
+    }
+    who.mod_moves( -cost );
+    who.add_msg_if_player( _( "You remove %s from the rack." ), name );
+    return true;
 }
 
 bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
@@ -123,16 +325,17 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
             }
         }
     } else if( loading_fuel ) {
-        remaining_fuel = fuel_capacity( rack ) -
-                         count_charges_in_list( item::find_type( charcoal ), here.i_at( pos ) );
+        remaining_fuel = fuel_capacity( rack ) - count_loaded_fuel( rack, here.i_at( pos ) );
     }
 
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( who );
     std::set<int64_t> handled;
     bool changed = false;
+    bool keep_going = true;
     for( const portion &selected : request.items ) {
-        if( !lifetime || !context || who.pos_abs() != destination || !request.target.matches( here ) ||
+        if( !keep_going || !lifetime || !context || who.pos_abs() != destination ||
+            !request.target.matches( here ) ||
             ( is_active( rack ) && live_batch( here.i_at( pos ) ) != request.batch ) ) {
             break;
         }
@@ -140,102 +343,18 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
             !handled.insert( selected.source.path.back() ).second ) {
             continue;
         }
-        item_location source;
-        if( !loading ) {
-            // A rack is sealed to the ordinary item selectors. Resolve only
-            // top-level items on this exact rack, never arbitrary sources.
-            if( selected.source.kind != "map" || selected.source.position != request.target.position ||
-                selected.source.path.size() != 1 ) {
-                continue;
-            }
-            for( item &it : here.i_at( pos ) ) {
-                if( it.uid().get_value() == selected.source.path.front() ) {
-                    if( source ) {
-                        source = item_location();
-                        break;
-                    }
-                    source = item_location( map_cursor( here, request.target.position ), &it );
-                }
-            }
-            if( !source || source->count() != selected.quantity || !removable( *source, request.action ) ) {
-                continue;
-            }
-        } else {
-            if( selected.source.kind != "carried" && selected.source.kind != "map" &&
-                selected.source.kind != "vehicle" ) {
-                continue;
-            }
-            source = resolve_item_source( who, here, selected.source, pickup_range );
-            if( !available_to_load( who, here, source, request.target.position ) ||
-                source->count() < selected.quantity ||
-                ( loading_food && ( !ccb::domains::items::is_smokable( *(source) ) || ccb::domains::items::rotten( *(source) ) ) ) ||
-                ( loading_fuel && source->typeId() != charcoal ) ) {
-                continue;
-            }
+        item_location source = resolve_move_source( who, here, pos, rack, request, selected,
+                               loading, loading_food );
+        if( !source ) {
+            continue;
         }
-
         if( loading ) {
-            item moved( *source );
-            const tripoint_abs_ms source_pos = source.pos_abs();
-            if( moved.count_by_charges() ) {
-                const int fits = loading_food ? ccb::domains::items::charges_per_volume( moved,  std::max( remaining_food, 0_ml ) ) :
-                                 remaining_fuel;
-                moved.charges = std::min( selected.quantity, fits );
-            }
-            const int quantity = moved.count();
-            const units::volume volume = moved.volume();
-            if( quantity <= 0 || ( loading_food && volume > remaining_food ) ) {
-                who.add_msg_if_player( m_info, _( "The %s doesn't fit in the rack." ), moved.tname() );
-                continue;
-            }
-            const int cost = ccb::domains::character::item_handling_cost( who,  moved );
-            const std::string name = moved.tname( quantity );
-            // Stage in the sealed rack before debiting the original. Food is
-            // checked for rot again when the rack actually starts smoking.
-            item &placed = ccb::domains::maps::add_item_unprocessed( here,  pos, std::move( moved ) );
-            if( placed.is_null() ) {
-                continue;
-            }
-            if( source->count_by_charges() && source->charges > quantity ) {
-                source->charges -= quantity;
-                source.on_contents_changed();
-            } else {
-                source.remove_item();
-            }
-            changed = true;
-            if( changed_tiles ) {
-                changed_tiles->push_back( source_pos );
-            }
-            if( !lifetime || !context ) {
-                break;
-            }
-            if( loading_food ) {
-                remaining_food -= volume;
-            } else {
-                remaining_fuel -= quantity;
-            }
-            who.mod_moves( -cost );
-            who.add_msg_if_player( m_info, _( "You carefully place %1$d %2$s in the rack." ), quantity,
-                                   name );
+            apply_load_portion( who, here, pos, lifetime, context, source, selected, loading_food,
+                                remaining_food, remaining_fuel, changed_tiles, changed,
+                                keep_going );
         } else {
-            const int cost = ccb::domains::character::item_handling_cost( who,  *source );
-            const std::string name = source->tname();
-            item_location placed;
-            if( ccb::domains::maps::unload_furniture_item( here,  source, who, &placed ) == 0 ) {
-                continue;
-            }
-            changed = true;
-            if( changed_tiles ) {
-                changed_tiles->push_back( destination );
-                if( placed && placed.pos_abs() != destination ) {
-                    changed_tiles->push_back( placed.pos_abs() );
-                }
-            }
-            if( !lifetime || !context ) {
-                break;
-            }
-            who.mod_moves( -cost );
-            who.add_msg_if_player( _( "You remove %s from the rack." ), name );
+            apply_unload_portion( who, here, destination, lifetime, context, source, changed_tiles,
+                                  changed, keep_going );
         }
     }
     if( changed && lifetime ) {
@@ -247,17 +366,26 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
 
 bool is_idle( const furn_id &furniture )
 {
-    return furniture == fixed_idle || furniture == portable_idle;
+    const rack_spec *spec = find_spec( furniture );
+    return spec != nullptr && furniture == spec->idle;
 }
 
 bool is_active( const furn_id &furniture )
 {
-    return furniture == fixed_active || furniture == portable_active;
+    const rack_spec *spec = find_spec( furniture );
+    return spec != nullptr && furniture == spec->active;
 }
 
 bool is_portable( const furn_id &furniture )
 {
-    return furniture == portable_idle || furniture == portable_active;
+    const rack_spec *spec = find_spec( furniture );
+    return spec != nullptr && spec->portable;
+}
+
+bool is_grain_dryer( const furn_id &furniture )
+{
+    const rack_spec *spec = find_spec( furniture );
+    return spec != nullptr && spec->grain_dryer;
 }
 
 bool is_embers( const item &it )
@@ -265,50 +393,94 @@ bool is_embers( const item &it )
     return it.typeId() == smoke_plume;
 }
 
+bool accepts_fuel( const furn_id &furniture, const itype_id &fuel )
+{
+    const rack_spec *spec = find_spec( furniture );
+    if( spec == nullptr ) {
+        return false;
+    }
+    return fuel == charcoal || ( spec->accepts_coal && fuel == coal_lump );
+}
+
+int cycle_duration_turns( const furn_id &furniture )
+{
+    const rack_spec *spec = find_spec( furniture );
+    return to_turns<int>( spec != nullptr ? spec->duration : smoke_duration );
+}
+
 units::volume food_capacity( const furn_id &furniture )
 {
-    return is_portable( furniture ) ? 15_liter : 20_liter;
+    return spec_or_default( furniture ).capacity;
 }
 
 int fuel_capacity( const furn_id &furniture )
 {
     const itype *pseudo = furniture->crafting_pseudo_item_type();
-    const itype *fuel = item::find_type( charcoal );
-    return pseudo && fuel->ammo ? ccb::domains::items::ammo_capacity( item( pseudo ), fuel->ammo->type,
-            false, nullptr ) : 0;
+    if( !pseudo ) {
+        return 0;
+    }
+    const item pseudo_item( pseudo );
+    int cap = 0;
+    for( const itype_id &fuel_id : { charcoal, coal_lump } ) {
+        if( !accepts_fuel( furniture, fuel_id ) ) {
+            continue;
+        }
+        const itype *fuel = item::find_type( fuel_id );
+        if( fuel && fuel->ammo ) {
+            cap = std::max( cap, ccb::domains::items::ammo_capacity( pseudo_item, fuel->ammo->type,
+                            false, nullptr ) );
+        }
+    }
+    return cap;
 }
 
 int fuel_required( units::volume food )
 {
-    const int required = to_liter( food ) * fuel_per_liter;
-    return std::max( required, minimum_fuel );
+    return fuel_required_for_spec( specs()[0], food );
+}
+
+int fuel_required( const furn_id &furniture, units::volume food )
+{
+    return fuel_required_for_spec( spec_or_default( furniture ), food );
 }
 
 preparation prepare( Character &who, map &here, const tripoint_bub_ms &pos, bool eject_invalid )
 {
-    if( !here.inbounds( pos ) || !is_idle( here.furn( pos ) ) ||
+    const furn_id rack = here.furn( pos );
+    if( !here.inbounds( pos ) || !is_idle( rack ) ||
         here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, pos ) ) {
         return preparation::unready;
     }
-    const units::volume capacity = food_capacity( here.furn( pos ) );
+    const rack_spec &spec = spec_or_default( rack );
+    const units::volume capacity = spec.capacity;
     units::volume food = 0_ml;
     int fuel = 0;
     for( item &it : here.i_at( pos ) ) {
-        if( it.typeId() == charcoal ) {
+        if( accepts_fuel( rack, it.typeId() ) ) {
             fuel += std::max( it.charges, 0 );
         } else if( ccb::domains::items::is_smokable( it ) ) {
             food += it.volume();
             if( eject_invalid && it.has_flag( flag_SMOKED ) ) {
                 who.add_msg_if_player(
+                    spec.grain_dryer ?
+                    _( "This dryer has some dried food that might be ruined by processing it again." ) :
                     _( "This rack has some smoked food that might be dehydrated by smoking it again." ) );
             }
         } else if( it.has_flag( flag_SMOKED ) ) {
-            who.add_msg_if_player( _( "This rack already contains smoked food." ) );
-            who.add_msg_if_player( _( "Remove it before firing the smoking rack again." ) );
+            if( spec.grain_dryer ) {
+                who.add_msg_if_player( _( "This grain dryer already contains dried food." ) );
+                who.add_msg_if_player( _( "Remove it before firing the grain dryer again." ) );
+            } else {
+                who.add_msg_if_player( _( "This rack already contains smoked food." ) );
+                who.add_msg_if_player( _( "Remove it before firing the smoking rack again." ) );
+            }
             return preparation::unready;
         } else {
             const std::string name = it.tname( 1, false );
-            who.add_msg_if_player( m_bad, _( "This rack contains %s, which can't be smoked!" ), name );
+            who.add_msg_if_player( m_bad,
+                                   spec.grain_dryer ?
+                                   _( "This dryer contains %s, which can't be dried!" ) :
+                                   _( "This rack contains %s, which can't be smoked!" ), name );
             if( !eject_invalid ) {
                 return preparation::unready;
             }
@@ -319,27 +491,44 @@ preparation prepare( Character &who, map &here, const tripoint_bub_ms &pos, bool
                 return preparation::unready;
             }
             if( lifetime ) {
-                who.add_msg_if_player( _( "You remove %s from the rack." ), name );
+                who.add_msg_if_player( spec.grain_dryer ?
+                                       _( "You remove %s from the grain dryer." ) :
+                                       _( "You remove %s from the rack." ), name );
                 who.mod_moves( -cost );
             }
             return preparation::ejected;
         }
     }
+    const int needed = fuel_required( rack, food );
     if( food == 0_ml ) {
         who.add_msg_if_player(
+            spec.grain_dryer ?
+            _( "This grain dryer is empty.  Fill it with grain or food to dry and try again." ) :
             _( "This rack is empty.  Fill it with raw meat, fish or sausages and try again." ) );
     } else if( fuel <= 0 ) {
-        who.add_msg_if_player( _( "There is no charcoal in the rack." ) );
+        who.add_msg_if_player(
+            spec.grain_dryer ?
+            _( "There is no charcoal or coal in the grain dryer." ) :
+            _( "There is no charcoal in the rack." ) );
     } else if( food > capacity ) {
         who.add_msg_if_player(
+            spec.grain_dryer ?
+            _( "This dryer is overloaded and blocks airflow.  Remove some contents and try again." ) :
             _( "This rack is overloaded with food, and it blocks the flow of smoke.  Remove some and try again." ) );
         who.add_msg_if_player( _( "You think that you can load about %s %s in it." ),
                                format_volume( capacity ), volume_units_long() );
-    } else if( fuel < fuel_required( food ) ) {
-        who.add_msg_if_player( _( "There is not enough charcoal in the rack to smoke this much food." ) );
-        who.add_msg_if_player(
-            _( "You need at least %1$s pieces of charcoal, and the smoking rack has %2$s inside." ),
-            fuel_required( food ), fuel );
+    } else if( fuel < needed ) {
+        if( spec.grain_dryer ) {
+            who.add_msg_if_player( _( "There is not enough charcoal or coal in the dryer to dry this much food." ) );
+            who.add_msg_if_player(
+                _( "You need at least %1$s charges of charcoal or coal, and the grain dryer has %2$s inside." ),
+                needed, fuel );
+        } else {
+            who.add_msg_if_player( _( "There is not enough charcoal in the rack to smoke this much food." ) );
+            who.add_msg_if_player(
+                _( "You need at least %1$s pieces of charcoal, and the smoking rack has %2$s inside." ),
+                needed, fuel );
+        }
     } else {
         return preparation::ready;
     }
@@ -351,15 +540,16 @@ bool ignite( Character &who, map &here, const tripoint_bub_ms &pos )
     if( prepare( who, here, pos ) != preparation::ready ) {
         return false;
     }
-    const furn_str_id &next = is_portable( here.furn( pos ) ) ? portable_active : fixed_active;
+    const furn_id rack = here.furn( pos );
+    const rack_spec &spec = spec_or_default( rack );
     item embers( smoke_plume, calendar::now( who.world() != nullptr ? who.world() : here.world() ) );
-    embers.item_counter = to_turns<int>( smoke_duration );
+    embers.item_counter = to_turns<int>( spec.duration );
     embers.activate();
     item &timer = ccb::domains::maps::add_item_unprocessed( here,  pos, std::move( embers ) );
     if( timer.is_null() ) {
         return false;
     }
-    if( !here.furn_set( pos, next ) ) {
+    if( !here.furn_set( pos, spec.active ) ) {
         here.i_rem( pos, &timer );
         return false;
     }
@@ -373,9 +563,9 @@ bool ignite( Character &who, map &here, const tripoint_bub_ms &pos )
             food += it.volume();
         }
     }
-    int fuel = fuel_required( food );
+    int fuel = fuel_required( rack, food );
     for( auto it = items.begin(); it != items.end() && fuel > 0; ) {
-        if( it->typeId() != charcoal ) {
+        if( !accepts_fuel( rack, it->typeId() ) ) {
             ++it;
             continue;
         }
@@ -407,14 +597,58 @@ void reconcile( map &here, const tripoint_bub_ms &pos )
     }
 }
 
+namespace
+{
+void finish_smokable_item( map &here, item &it, const time_point &start_time,
+                           const time_duration &duration )
+{
+    if( !ccb::domains::items::is_smokable( it ) || !it.has_flag( flag_PROCESSING ) ) {
+        return;
+    }
+    if( it.get_comestible()->smoking_result == itype_id::NULL_ID() ) {
+        it.unset_flag( flag_PROCESSING );
+        return;
+    }
+    ccb::domains::items::calc_rot_while_processing( it, duration );
+
+    item result( it.get_comestible()->smoking_result, start_time + duration );
+    if( it.count_by_charges() ) {
+        result.charges = it.charges;
+    }
+
+    // Set flag to tell set_relative_rot() to calc from bday not now
+    result.set_flag( flag_PROCESSING_RESULT );
+    ccb::domains::items::set_relative_rot( result, ccb::domains::items::get_relative_rot( it ),
+                                           calendar::now( here.world() ) );
+    result.unset_flag( flag_PROCESSING_RESULT );
+
+    recipe rec;
+    ccb::domains::items::inherit_flags( result, it, rec );
+    if( !result.has_flag( flag_NUTRIENT_OVERRIDE ) ) {
+        // If the item has "cooks_like" it will be replaced by that item as a component.
+        if( !it.get_comestible()->cooks_like.is_empty() ) {
+            // Set charges to 1 for stacking purposes.
+            it = item( it.get_comestible()->cooks_like, ccb::domains::items::birthday( it ), 1 );
+        }
+        result.components.add( it );
+        // Smoking is always 1:1, so these must be equal for correct kcal/vitamin calculation.
+        result.recipe_charges = it.count();
+        ccb::domains::items::set_flag_recursive( result, flag_COOKED );
+    }
+
+    it = result;
+}
+} // namespace
+
 void finish( map &here, const tripoint_bub_ms &examp,
              const time_point &start_time )
 {
     const furn_id rack = here.furn( examp );
-    if( !is_active( rack ) ) {
+    const rack_spec *spec = find_spec( rack );
+    if( spec == nullptr || rack != spec->active ) {
         return;
     }
-    const furn_str_id &next_smoker_type = is_portable( rack ) ? portable_idle : fixed_idle;
+    const furn_str_id &next_smoker_type = spec->idle;
 
     map_stack items = here.i_at( examp );
     if( items.empty() ) {
@@ -423,40 +657,7 @@ void finish( map &here, const tripoint_bub_ms &examp,
     }
 
     for( item &it : items ) {
-        if( ccb::domains::items::is_smokable( it ) && it.has_flag( flag_PROCESSING ) ) {
-            if( it.get_comestible()->smoking_result == itype_id::NULL_ID() ) {
-                it.unset_flag( flag_PROCESSING );
-            } else {
-                ccb::domains::items::calc_rot_while_processing( it,  6_hours );
-
-                item result( it.get_comestible()->smoking_result, start_time + 6_hours );
-                if( it.count_by_charges() ) {
-                    result.charges = it.charges;
-                }
-
-                // Set flag to tell set_relative_rot() to calc from bday not now
-                result.set_flag( flag_PROCESSING_RESULT );
-                ccb::domains::items::set_relative_rot( result,  ccb::domains::items::get_relative_rot( it ),
-                                                       calendar::now( here.world() ) );
-                result.unset_flag( flag_PROCESSING_RESULT );
-
-                recipe rec;
-                ccb::domains::items::inherit_flags( result,  it, rec );
-                if( !result.has_flag( flag_NUTRIENT_OVERRIDE ) ) {
-                    // If the item has "cooks_like" it will be replaced by that item as a component.
-                    if( !it.get_comestible()->cooks_like.is_empty() ) {
-                        // Set charges to 1 for stacking purposes.
-                        it = item( it.get_comestible()->cooks_like, ccb::domains::items::birthday( it ), 1 );
-                    }
-                    result.components.add( it );
-                    // Smoking is always 1:1, so these must be equal for correct kcal/vitamin calculation.
-                    result.recipe_charges = it.count();
-                    ccb::domains::items::set_flag_recursive( result,  flag_COOKED );
-                }
-
-                it = result;
-            }
-        }
+        finish_smokable_item( here, it, start_time, spec->duration );
     }
     here.furn_set( examp, next_smoker_type );
 }
@@ -506,11 +707,12 @@ void command::deserialize( const JsonObject &data )
 command capture( const Character &who, map &here, const tripoint_bub_ms &pos, operation action )
 {
     const tripoint_abs_ms absolute = here.get_abs( pos );
+    const furn_id rack = here.furn( pos );
     command request{ action, who.pos_abs(), tool_activity_target::capture( here, absolute ),
-                     is_active( here.furn( pos ) ) ? live_batch( here.i_at( pos ) ) : 0, {} };
+                     is_active( rack ) ? live_batch( here.i_at( pos ) ) : 0, {} };
     if( action == operation::remove_food || action == operation::remove_fuel ) {
         for( const item &it : here.i_at( pos ) ) {
-            if( removable( it, action ) ) {
+            if( removable( it, action, rack ) ) {
                 request.items.push_back( { { "map", absolute, { it.uid().get_value() } }, it.count() } );
             }
         }
@@ -551,7 +753,9 @@ bool execute( Character &who, map &here, const command &request,
             if( !request.items.empty() || !stop( here, pos ) ) {
                 return false;
             }
-            who.add_msg_if_player( m_info, _( "You stop the smoking process." ) );
+            who.add_msg_if_player( m_info, is_grain_dryer( rack ) ?
+                                   _( "You extinguish the grain dryer." ) :
+                                   _( "You stop the smoking process." ) );
             return true;
         case operation::fire_bionic: {
             if( !request.items.empty() || !is_idle( rack ) ||
