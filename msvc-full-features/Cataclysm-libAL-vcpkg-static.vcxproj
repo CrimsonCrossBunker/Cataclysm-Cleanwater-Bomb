@@ -635,6 +635,7 @@
     <ClInclude Include="..\src\domains\movement\movement_walk_feedback.h" />
     <ClInclude Include="..\src\domains\movement\vertical_movement.h" />
     <ClInclude Include="..\src\domains\movement\vertical_movement_internal.h" />
+    <ClInclude Include="..\src\domains\movement\vertical_movement_ops.h" />
     <ClInclude Include="..\src\domains\movement\walking.h" />
     <ClInclude Include="..\src\domains\npc\faction.h" />
     <ClInclude Include="..\src\domains\npc\npc.h" />
@@ -1347,6 +1348,7 @@
     <ClCompile Include="..\src\domains\character\char_mutations_limbs.cpp" />
     <ClCompile Include="..\src\domains\character\char_pain_relief.cpp" />
     <ClCompile Include="..\src\domains\character\char_physics_automove.cpp" />
+    <ClCompile Include="..\src\domains\character\char_physics_gravity.cpp" />
     <ClCompile Include="..\src\domains\character\char_resources_ups.cpp" />
     <ClCompile Include="..\src\domains\character\char_social_desc.cpp" />
     <ClCompile Include="..\src\domains\character\char_spell_cast.cpp" />
@@ -2010,6 +2012,7 @@
     <ClCompile Include="..\src\domains\movement\movement_actors.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_avatar.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_vertical.cpp" />
+    <ClCompile Include="..\src\domains\movement\movement_vertical_landing.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_walk.cpp" />
     <ClCompile Include="..\src\domains\movement\movement_walk_feedback.cpp" />
     <ClCompile Include="..\src\domains\movement\vertical_movement.cpp" />
