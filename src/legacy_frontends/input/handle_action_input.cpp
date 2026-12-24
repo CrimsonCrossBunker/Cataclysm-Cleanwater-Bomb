@@ -340,6 +340,7 @@ void configure_animated_input_timeout( game &g_inst, const weather_anim_bounds &
         return;
     }
 #endif
+    const bool allow_ui_frontier_pregen = !ccb::sim::session::is_in_sim_ui_sync_call();
     const bool has_periodic_work =
         ( b.bWeatherEffect && get_option<bool>( "ANIMATION_RAIN" ) ) ||
         ( g_inst.sim_world().uquit != QUIT_WATCH &&
@@ -350,7 +351,9 @@ void configure_animated_input_timeout( game &g_inst, const weather_anim_bounds &
         ( pixel_minimap_option && ccb::legacy_frontends::menus::has_gameplay_pixel_minimap() &&
           ccb::legacy_frontends::has_blinking_minimap_bridge() ) ||
         get_option<float>( "TURN_DURATION" ) > 0.005f ||
-        !g_idle_frontier.is_idle_complete( g_inst );
+        ( allow_ui_frontier_pregen &&
+          ( !g_idle_frontier.is_leading_complete( g_inst ) ||
+            !g_idle_frontier.is_idle_complete( g_inst ) ) );
     if( has_periodic_work ) {
         ctxt.set_timeout( 125 );
     } else {
@@ -367,13 +370,12 @@ void configure_plain_input_timeout( game &g_inst, input_context &ctxt )
         return;
     }
 #endif
-    if( !g_idle_frontier.is_leading_complete( g_inst ) ) {
-        ctxt.set_timeout( 4 );
-        return;
-    }
+    const bool allow_ui_frontier_pregen = !ccb::sim::session::is_in_sim_ui_sync_call();
     const bool need_poll =
         get_option<float>( "TURN_DURATION" ) > 0.005f ||
-        !g_idle_frontier.is_idle_complete( g_inst );
+        ( allow_ui_frontier_pregen &&
+          ( !g_idle_frontier.is_leading_complete( g_inst ) ||
+            !g_idle_frontier.is_idle_complete( g_inst ) ) );
     if( need_poll ) {
         ctxt.set_timeout( 125 );
     } else {
@@ -507,12 +509,13 @@ void run_animated_input_loop( game &g_inst, map &here, const tripoint_bub_ms &po
             if( current_turn.has_timeout_elapsed() ) {
                 break;
             }
-            const bool leading_ready = !g_idle_frontier.is_leading_complete( g_inst );
-            if( leading_ready ) {
-                g_idle_frontier.maybe_pregen_leading( g_inst );
-            } else {
-                g_idle_frontier.maybe_pregen_idle(
-                    g_inst, ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() );
+            const bool is_gliding = ccb::legacy_frontends::has_gliding_or_shake_anim_bridge();
+            if( !is_gliding && !ccb::sim::session::is_in_sim_ui_sync_call() ) {
+                if( !g_idle_frontier.is_leading_complete( g_inst ) ) {
+                    g_idle_frontier.maybe_pregen_leading( g_inst );
+                } else {
+                    g_idle_frontier.maybe_pregen_idle( g_inst, false );
+                }
             }
         }
     } while( true );
@@ -532,11 +535,13 @@ void run_plain_input_loop( game &g_inst, input_context &ctxt, std::string &actio
             if( current_turn.has_timeout_elapsed() || pump_mp_input_poll( g_inst, action, false ) ) {
                 break;
             }
-            if( !g_idle_frontier.is_leading_complete( g_inst ) ) {
-                g_idle_frontier.maybe_pregen_leading( g_inst );
-            } else {
-                g_idle_frontier.maybe_pregen_idle(
-                    g_inst, ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() );
+            if( !ccb::sim::session::is_in_sim_ui_sync_call() ) {
+                if( !g_idle_frontier.is_leading_complete( g_inst ) ) {
+                    g_idle_frontier.maybe_pregen_leading( g_inst );
+                } else {
+                    g_idle_frontier.maybe_pregen_idle(
+                        g_inst, ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() );
+                }
             }
         }
     }
