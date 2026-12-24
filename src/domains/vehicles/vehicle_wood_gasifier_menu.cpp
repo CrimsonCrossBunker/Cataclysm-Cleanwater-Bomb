@@ -32,7 +32,6 @@ namespace
 const std::string flag_gasifier( "WOOD_GASIFIER" );
 const itype_id itype_battery( "battery" );
 constexpr double ready_temp_c = 800.0;
-constexpr double target_temp_c = 980.0;
 
 std::string query_gasifier_choice( ccb::sim::WorldRuntime *rt, std::string choice_id,
                                    std::string prompt,
