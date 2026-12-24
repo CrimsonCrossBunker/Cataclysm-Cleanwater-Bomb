@@ -151,7 +151,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.handler("dlg_act_godco_jeremiah_dnd") },
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_GODCO_Jeremiah_2",
         },
         {

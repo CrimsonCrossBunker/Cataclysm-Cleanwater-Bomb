@@ -97,7 +97,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_isherwood_lisa_isherwood_chris_1_timer_chris_talked_to_lisa"),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
             when = predicates.negate(predicates.wears("speaker", "badge_marshal")),
         },

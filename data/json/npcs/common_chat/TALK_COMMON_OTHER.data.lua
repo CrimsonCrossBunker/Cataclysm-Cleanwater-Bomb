@@ -147,7 +147,7 @@ ccb.content.define_dialogue_topic {
             failure = { next_topic = "TALK_DENY_FOLLOW", actions = { "deny_follow" }, opinion = { trust = -4, value = -5, anger = 20 } },
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_NONE",
             switch = true,
             default = true,
@@ -201,7 +201,7 @@ ccb.content.define_dialogue_topic {
             actions = { "start_trade" },
         },
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -257,7 +257,7 @@ ccb.content.define_dialogue_topic {
             default = true,
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_NONE",
         },
     },
@@ -275,7 +275,7 @@ ccb.content.define_dialogue_topic {
             switch = true,
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_NONE",
         },
     },
@@ -306,7 +306,7 @@ ccb.content.define_dialogue_topic {
             default = true,
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_NONE",
         },
     },
@@ -529,7 +529,7 @@ ccb.content.define_dialogue_topic {
             failure = { next_topic = "TALK_DENY_EQUIPMENT", opinion = { trust = -3, fear = 1, value = -3, anger = 5 } },
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_NONE",
             when = predicates.has_effect("interlocutor", "asked_for_item"),
             switch = true,

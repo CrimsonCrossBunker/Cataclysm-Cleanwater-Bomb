@@ -85,7 +85,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_godco_arturo_1_godco_arturo_angry"),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
             when = predicates.handler("dlg_cond_godco_arturo_1_godco_arturo_2"),
         },

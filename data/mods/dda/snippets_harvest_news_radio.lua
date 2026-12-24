@@ -229,8 +229,8 @@ return function(add_snippets)
         ccb.content.text("This one's very flesh is glowing with a blinding intensity, lighting up your gruesome work"),
     })
     add_snippets("<bug_harvest_wasp_chitin>", {
-        ccb.content.text("<bug_harvest_flying_chitin>"),
-        ccb.content.text("<bug_harvest_general_chitin>"),
+        ccb.content.text_without_extraction("<bug_harvest_flying_chitin>"),
+        ccb.content.text_without_extraction("<bug_harvest_general_chitin>"),
         ccb.content.text("Its chitin is sturdier than usual for the flying insects, and marked by the struggles of its previous victims"),
         ccb.content.text("The stripes on the back of its abdomen are warped into a nauseating spiral you can't tear your eyes away from"),
         ccb.content.text("Upon closer inspection, the uniform black stripes reveal themselves to be rows upon rows of glistening eyes"),
@@ -238,8 +238,8 @@ return function(add_snippets)
         ccb.content.text("The stripes -so uniform at a distance- reveal themselves to be jagged, strangely familiar patterns, like the cursive of an unknown language"),
     })
     add_snippets("<bug_harvest_wasp_deeper>", {
-        ccb.content.text("<bug_harvest_flying_deeper>"),
-        ccb.content.text("<bug_harvest_general_deeper>"),
+        ccb.content.text_without_extraction("<bug_harvest_flying_deeper>"),
+        ccb.content.text_without_extraction("<bug_harvest_general_deeper>"),
         ccb.content.text("The chaotic bundle of organs in its torso look much like those of other mutated insects, but as you near the abdomen there's order to the madness: comparatively neat rows of venom-filled glands, each feeding into a reservoir at the base of the stinger"),
         ccb.content.text("You open a stomach, releasing a gush of sweet-smelling gray fluid"),
         ccb.content.text("For its apparent hunger for meat, its intestines seem almost atrophied"),
@@ -253,7 +253,7 @@ return function(add_snippets)
         ccb.content.text("Some of the egg clusters are ransacked by fat, white worms tunneling blindly through its flesh"),
     })
     add_snippets("<bug_harvest_spider_chitin>", {
-        ccb.content.text("<bug_harvest_general_chitin>"),
+        ccb.content.text_without_extraction("<bug_harvest_general_chitin>"),
         ccb.content.text("The fangs spray a sickly green liquid to the ground when you touch them"),
         ccb.content.text("One of its eyes falls to the ground and shatters into a dozen jagged splinters"),
         ccb.content.text("The stiff hairs of its chitin seem to shift slightly, points reaching for your skin"),
@@ -261,26 +261,26 @@ return function(add_snippets)
         ccb.content.text("You hit a hard, scarred spot with your tool and reveal a cross-section of chitin with hundreds of stripes, like the rings of a tree"),
     })
     add_snippets("<bug_harvest_spider_deeper>", {
-        ccb.content.text("<bug_harvest_general_deeper>"),
+        ccb.content.text_without_extraction("<bug_harvest_general_deeper>"),
         ccb.content.text("The fangs are connected to fist-sized venom glands, still churning with life"),
         ccb.content.text("The imposing mandibles give way to a surprisingly thin tube and atrophied digestive track.  It must have done most of its digesting outside"),
         ccb.content.text("A huge reddish lump reveals itself to be a sort of lung with a deflating noise.  You're blasted with hot air and droplets of hemolymph"),
         ccb.content.text("Something not unlike a heart still spasms in the depth of the corpse, and the legs twitch to its rhythm"),
     })
     add_snippets("<bug_harvest_acid_chitin>", {
-        ccb.content.text("<bug_harvest_general_chitin>"),
+        ccb.content.text_without_extraction("<bug_harvest_general_chitin>"),
         ccb.content.text("Steaming puddles of acid spill from its outer shell as you pull it back"),
         ccb.content.text("Steaming acid burbles from the creature's chitin as you peel it back"),
         ccb.content.text("Several acid glands rupture as you peel back the carapace, sending streams of steaming caustic fluids spraying around"),
     })
     add_snippets("<bug_harvest_acid_deeper>", {
-        ccb.content.text("<bug_harvest_general_deeper>"),
+        ccb.content.text_without_extraction("<bug_harvest_general_deeper>"),
         ccb.content.text("The organs themselves have an acrid odor, but don't seem as caustically acidic as the outer shell"),
         ccb.content.text("You carefully avoid breaking through pockets of what you think may be acid-secreting glands"),
         ccb.content.text("Thick, ropey cords of tissue beneath its chitin protect an inner layer of strange organs, resembling those of a bird more than anything"),
     })
     add_snippets("<bug_harvest_acid_descriptive>", {
-        ccb.content.text("<bug_harvest_general_descriptive>"),
+        ccb.content.text_without_extraction("<bug_harvest_general_descriptive>"),
         ccb.content.text("The powerfully acidic vapors coming from the carcass make it hard to work"),
         ccb.content.text("The tissues of the creature are full of half-formed organs, their purpose unclear"),
         ccb.content.text("Several times, you nearly burn yourself piercing a concealed gland full of acid"),
@@ -308,27 +308,27 @@ return function(add_snippets)
         ccb.content.text("Every so often your tool hits something bone-hard in the deep, but when you cut there the second time the flesh parts smoothly"),
     })
     add_snippets("<zombie_amalgamation_acid_outer>", {
-        ccb.content.text("<zombie_amalgamation_outer>"),
+        ccb.content.text_without_extraction("<zombie_amalgamation_outer>"),
         ccb.content.text("The caustic buboes connect to a web of sickly green veins running down the creature's limbs.  You take care not to nick them"),
         ccb.content.text("You slip and tear into an acid gland and can't help but pause and watch as the substance inside dissolves a good chunk of flesh before growing inert"),
         ccb.content.text("Its skin feels less flexible than usual, and coated in a greasy film on the outside"),
         ccb.content.text("A new, fist-sized green bubo emerges from your cut before your eyes, as if it was waiting just below the surface.  You'll have to be careful"),
     })
     add_snippets("<zombie_amalgamation_acid_inner>", {
-        ccb.content.text("<zombie_amalgamation_inner>"),
+        ccb.content.text_without_extraction("<zombie_amalgamation_inner>"),
         ccb.content.text("No organs beyond various sizes of the acid glands in neat rows, as if they were replacement parts ready to deploy"),
         ccb.content.text("Your tool takes on a rainbow sheen from working in the creature's innards, and seems to give off a thin smoke.  You might want to hurry"),
         ccb.content.text("The green veins stand out before the stark white background and there is a hair-thin space surrounding each, as if the flesh was hesitant to touch whatever is carried inside"),
     })
     add_snippets("<zombie_amalgamation_electric_outer>", {
-        ccb.content.text("<zombie_amalgamation_outer>"),
+        ccb.content.text_without_extraction("<zombie_amalgamation_outer>"),
         ccb.content.text("Sparks still dance around its limbs, and you're hesitant to start cutting"),
         ccb.content.text("There is no movement from the body, but you can still hear a faint crackling from inside"),
         ccb.content.text("Sparks dance between your tool and its skin, but disappear without any harm"),
         ccb.content.text("The skin is filled with tiny black crystals embedded in a dizzying fractal pattern emanating from the central glowing organ"),
     })
     add_snippets("<zombie_amalgamation_electric_inner>", {
-        ccb.content.text("<zombie_amalgamation_inner>"),
+        ccb.content.text_without_extraction("<zombie_amalgamation_inner>"),
         ccb.content.text("Your smell ozone and burned hair as you hack the crackling corpse to pieces"),
         ccb.content.text("Most of its insides are taken up by the warped organ still humming with electricity.  Cutting into it proves harder than expected, not the least because of the sparks"),
         ccb.content.text("Finger-thick strands connect the glowing organ to the base of a limb, and the normally white flesh is blackened along its path"),
@@ -344,11 +344,11 @@ return function(add_snippets)
         ccb.content.text("<bug_harvest_centipede_chitin><punc.>  <bug_harvest_general_deeper><punc.>  <bug_harvest_centipede_descriptive><punc.>"),
     })
     add_snippets("<centipede_mom_harvest>", {
-        ccb.content.text("<centipede_harvest>"),
+        ccb.content.text_without_extraction("<centipede_harvest>"),
         ccb.content.text("<centipede_harvest>  <bug_harvest_centipede_mom><punc.>"),
     })
     add_snippets("<centipede_mega_harvest>", {
-        ccb.content.text("<centipede_harvest>"),
+        ccb.content.text_without_extraction("<centipede_harvest>"),
         ccb.content.text("<centipede_harvest>  <bug_harvest_centipede_mega><punc.>"),
     })
     add_snippets("<ground_beetle_harvest>", {
@@ -356,7 +356,7 @@ return function(add_snippets)
         ccb.content.text("<bug_harvest_ground_beetle_exterior><punc.>  <bug_harvest_ground_beetle_interior><punc.>"),
     })
     add_snippets("<ground_beetle_mega_harvest>", {
-        ccb.content.text("<ground_beetle_harvest>"),
+        ccb.content.text_without_extraction("<ground_beetle_harvest>"),
         ccb.content.text("<ground_beetle_harvest>  <bug_harvest_ground_beetle_mega><punc.>"),
     })
     add_snippets("<arachnid_flying_harvest>", {
@@ -365,7 +365,7 @@ return function(add_snippets)
         ccb.content.text("<bug_harvest_flying_chitin><punc.>  <bug_harvest_general_descriptive><punc.>  <bug_harvest_flying_deeper><punc.>"),
     })
     add_snippets("<spider_harvest>", {
-        ccb.content.text("<bug_harvest_spider_chitin>"),
+        ccb.content.text_without_extraction("<bug_harvest_spider_chitin>"),
         ccb.content.text("<bug_harvest_spider_chitin><punc.>  <bug_harvest_general_descriptive><punc.>"),
         ccb.content.text("<bug_harvest_spider_chitin><punc.>  <bug_harvest_general_descriptive><punc.>  <bug_harvest_spider_deeper><punc.>"),
     })
@@ -419,24 +419,24 @@ return function(add_snippets)
         ccb.content.text("<solar_beetle_outer_harvest>  The plates protecting the creature's soft innards peel away in thinner sections without needing to sever the fragile glass-like strands of sinew.  You manage to find steel chunks haphazardly located throughout its body.  <solar_beetle_solar_harvest>"),
     })
     add_snippets("<backer_name>", {
-        ccb.content.text("<female_backer_name>"),
-        ccb.content.text("<male_backer_name>"),
+        ccb.content.text_without_extraction("<female_backer_name>"),
+        ccb.content.text_without_extraction("<male_backer_name>"),
     })
     add_snippets("<given_name>", {
-        ccb.content.text("<female_given_name>"),
-        ccb.content.text("<male_given_name>"),
+        ccb.content.text_without_extraction("<female_given_name>"),
+        ccb.content.text_without_extraction("<male_given_name>"),
     })
     add_snippets("<full_name>", {
-        ccb.content.text("<female_full_name>"),
-        ccb.content.text("<male_full_name>"),
+        ccb.content.text_without_extraction("<female_full_name>"),
+        ccb.content.text_without_extraction("<male_full_name>"),
     })
     add_snippets("<male_full_name>", {
-        { ccb.content.text("<male_backer_name>"), 10 },
+        { ccb.content.text_without_extraction("<male_backer_name>"), 10 },
         { ccb.content.text("<male_given_name> '<nick_name>' <family_name>"), 19 },
         { ccb.content.text("<male_given_name> <family_name>"), 171 },
     })
     add_snippets("<female_full_name>", {
-        { ccb.content.text("<female_backer_name>"), 10 },
+        { ccb.content.text_without_extraction("<female_backer_name>"), 10 },
         { ccb.content.text("<female_given_name> '<nick_name>' <family_name>"), 19 },
         { ccb.content.text("<female_given_name> <family_name>"), 171 },
     })
@@ -915,8 +915,8 @@ return function(add_snippets)
         ccb.content.text("You don't find anything resembling bones in the creature.  Instead, it seems it's more similar to terrestrial invertebrates."),
         ccb.content.text("A slight electric discharge gives you a minor shock as you pierce what you assume is an electric organ."),
         ccb.content.text("You find no external sensory organs in the plant/beast hybrid, but it's quite possible the main means of perception is through electric fields."),
-        ccb.content.text("<power_leech_harvest>"),
-        ccb.content.text("<power_leech_harvest_deeper>"),
+        ccb.content.text_without_extraction("<power_leech_harvest>"),
+        ccb.content.text_without_extraction("<power_leech_harvest_deeper>"),
         ccb.content.text("<power_leech_harvest>  <power_leech_harvest_deeper>"),
     })
     add_snippets("<power_leech_harvest_deeper>", {

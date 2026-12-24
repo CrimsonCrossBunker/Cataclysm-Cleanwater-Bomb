@@ -32,7 +32,7 @@ ccb.content.define_npc_class {
 
 ccb.content.define_dialogue_topic {
     id = { "TALK_lighthouse_man_1", "TALK_lighthouse_man_Background", "TALK_lighthouse_man_hay", "TALK_lighthouse_man_survivors_yes", "TALK_lighthouse_man_survivors_no" },
-    line = ccb.content.text("<greet>"),
+    line = ccb.content.text_without_extraction("<greet>"),
     replies = {
         {
             text = ccb.content.text("About that job…"),
@@ -40,7 +40,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.assigned_missions(1, 1),
         },
         {
-            text = ccb.content.text("<BGSS_intro_question>"),
+            text = ccb.content.text_without_extraction("<BGSS_intro_question>"),
             next_topic = "TALK_lighthouse_man_Background",
         },
         {
@@ -66,7 +66,7 @@ ccb.content.define_dialogue_topic {
             failure = { next_topic = "TALK_lighthouse_man_survivors_no" },
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -352,7 +352,7 @@ ccb.content.define_mission {
         accepted = ccb.content.text("Great.  Let's do it together.  I'll be right behind you.  We will clean floor by floor.  If you decide that the floor is clean, tell me about it, and we will move on to the next, and so on to the very top."),
         rejected = ccb.content.text("Well, it's your choice."),
         advice = ccb.content.text("Be careful.  These <name_b>s are most dangerous in tight spaces."),
-        inquire = ccb.content.text("<its_safe>"),
+        inquire = ccb.content.text_without_extraction("<its_safe>"),
         success = ccb.content.text("Great, incredibly great.  All that remains is to wash all the floors…"),
         success_lie = ccb.content.text("-"),
         failure = ccb.content.text("-"),

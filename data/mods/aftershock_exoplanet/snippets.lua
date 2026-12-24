@@ -2,7 +2,7 @@ local ccb = require("ccb")
 
 do
     local category = ccb.content.SnippetCategory { id = "<afs_city>" }
-    category:text(ccb.content.text("<afs_rare_city_name>"))
+    category:text(ccb.content.text_without_extraction("<afs_rare_city_name>"))
     category:text(ccb.content.text("Outpost <A#><A#><A#><A#>"))
     category:text(ccb.content.text("Plantation <A#><A#><A#><A#>"))
     category:text(ccb.content.text("landing point <A#><A#><A#><A#>"))

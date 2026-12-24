@@ -56,7 +56,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_FRIEND_CONVERSATION",
         },
         {
-            text = ccb.content.text("<end_talking>"),
+            text = ccb.content.text_without_extraction("<end_talking>"),
             next_topic = "TALK_DONE",
         },
     },

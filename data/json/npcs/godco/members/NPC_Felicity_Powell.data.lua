@@ -34,7 +34,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_godco_felicity_2_godco_felicity_manuscript"),
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_GODCO_Felicity_3",
         },
     },
@@ -197,7 +197,7 @@ ccb.content.define_dialogue_topic {
     line = ccb.content.text("Olwen's a bright girl, always has been.  She studied electricity and computer science when she was in college, found a job with a research and development firm.  My girl's a fiancee now, her and Julian were going to get married in a few months.  She might teach you something, if you ask."),
     replies = {
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_GODCO_Felicity_3",
         },
         {

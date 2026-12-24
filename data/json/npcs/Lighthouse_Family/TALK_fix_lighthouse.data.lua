@@ -28,7 +28,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_ENG_LIGHTHOUSE_1",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_NONE",
         },
     },
