@@ -261,7 +261,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
         place_forest_trails();
     }
     if( settings->place_railroads_before_roads ) {
-        if( settings->place_railroads ) {
+        if( !atlas && settings->place_railroads ) {
             place_railroads( neighbor_overmaps );
         }
         if( settings->place_roads ) {
@@ -271,7 +271,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
         if( settings->place_roads ) {
             place_roads( neighbor_overmaps, atlas_streets );
         }
-        if( settings->place_railroads ) {
+        if( !atlas && settings->place_railroads ) {
             place_railroads( neighbor_overmaps );
         }
     }

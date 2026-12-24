@@ -339,6 +339,9 @@ void overmap::place_railroads( const std::vector<const overmap *> &neighbor_over
     }
     const overmap_connection_id &overmap_connection_local_railroad =
         settings->overmap_connection.rail_connection;
+    if( !overmap_connection_local_railroad.is_valid() ) {
+        return;
+    }
     std::vector<tripoint_om_omt> &railroads_out = connections_out[overmap_connection_local_railroad];
 
     // At least 3 exit points, to guarantee railroad continuity across overmaps

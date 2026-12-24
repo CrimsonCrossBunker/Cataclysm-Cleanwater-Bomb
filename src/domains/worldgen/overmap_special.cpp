@@ -453,6 +453,11 @@ special_rural_tier classify_special_rural_tier( const overmap_special &special )
 }
 } // namespace
 
+bool overmap_special::requires_rail_connection() const
+{
+    return data_ && data_->requires_rail_connection();
+}
+
 void overmap_special::finalize_placement_cache()
 {
     overmap_special_placement_cache cache;
@@ -462,6 +467,7 @@ void overmap_special::finalize_placement_cache()
     cache.safe_at_worldgen = has_flag( "SAFE_AT_WORLDGEN" );
     cache.is_mil_base = id.str() == "mil_base";
     cache.is_farm_mutable = id.str() == "Farm Mutable" || id.str() == "Horse Farm Mutable";
+    cache.requires_rail_connection = data_ && data_->requires_rail_connection();
     cache.exclude_urban = cache.wilderness ||
                           ( constraints_.city_distance.min >= 5 &&
                             constraints_.city_distance.max > std::max( OMAPX, OMAPY ) );
