@@ -43,8 +43,11 @@
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 #if defined(TILES)
+    #include "core/android_ui_mode.h"
+    #include "legacy_frontends/imgui/android_hud.h"
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdltiles.h"
+    #include "legacy_frontends/sdl/sdltiles_android_async.h"
     #include "session/render_snapshot_types.h"
 #endif
 
@@ -329,10 +332,21 @@ void game::publish_gameplay_render_snapshot( const bool map_cache_ready,
     mark( cache_ms );
     std::shared_ptr<ccb::session::RenderSidebarSnapshot> sidebar;
     if( refresh_sidebar ) {
+#if defined(__ANDROID__)
+        if( android_ui_mode::is_new_ui_build() ) {
+            android_hud::publish_snapshot( u, static_cast<int>( sim_world().safe_mode ) );
+        } else {
+            sidebar = std::make_shared<ccb::session::RenderSidebarSnapshot>();
+            ScopedSidebarCapture cap( *sidebar );
+            draw_panels( true );
+        }
+#else
         sidebar = std::make_shared<ccb::session::RenderSidebarSnapshot>();
         ScopedSidebarCapture cap( *sidebar );
         draw_panels( true );
+#endif
     }
+    sdltiles_shared::publish_android_top_level_sim_state( *this, u, here );
     mark( sidebar_ms );
     std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather_snap =
         capture_weather_overlay_snapshot( *this, here, u );

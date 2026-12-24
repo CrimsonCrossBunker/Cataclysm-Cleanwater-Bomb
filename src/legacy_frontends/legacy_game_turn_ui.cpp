@@ -507,15 +507,15 @@ void game::present_turn()
                              std::max( u.get_speed(), 100 ) * 2 < u.get_moves();
     ccb::sim::session::set_time_slowed_hint( slowed_time );
 
+    const bool next_turn_skips_mid_step =
+        ( u.get_moves() + u.get_speed() <= 0 ) ||
+        u.has_effect( effect_sleep ) ||
+        static_cast<bool>( u.mind().activity ) ||
+        sim_world().uquit == QUIT_WATCH ||
+        ccb::domains::character::has_distant_destination( u );
     if( ccb::sim::session::on_sim_thread() &&
         ccb::legacy_frontends::is_tileset_render_active() ) {
         static std::chrono::steady_clock::time_point s_last_async_pub{};
-        const bool next_turn_skips_mid_step =
-            ( u.get_moves() + u.get_speed() <= 0 ) ||
-            u.has_effect( effect_sleep ) ||
-            static_cast<bool>( u.mind().activity ) ||
-            sim_world().uquit == QUIT_WATCH ||
-            ccb::domains::character::has_distant_destination( u );
         if( next_turn_skips_mid_step ) {
             const auto now = std::chrono::steady_clock::now();
             if( std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -527,8 +527,14 @@ void game::present_turn()
         }
     } else if( sim_world().u.get_moves() < 0 &&
                options_manager::get_option<bool>( runtime().options(), "FORCE_REDRAW" ) ) {
-        ccb::sim::prompts::redraw_gameplay_ui();
-        ccb::sim::session::refresh_display();
+        const bool anim_loop_owns_present =
+            ccb::legacy_frontends::is_tileset_render_active() &&
+            options_manager::get_option<bool>( runtime().options(), "ANIMATIONS" ) &&
+            !next_turn_skips_mid_step;
+        if( !anim_loop_owns_present ) {
+            ccb::sim::prompts::redraw_gameplay_ui();
+            ccb::sim::session::refresh_display();
+        }
     }
 
     handle_progress_ui();

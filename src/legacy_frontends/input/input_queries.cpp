@@ -174,15 +174,20 @@ const action_attributes &input_manager::get_action_attributes(
         *overwrites_default = false;
     }
 
-    t_actions &default_action_context = action_contexts_ref[default_context_id];
-    const t_actions::const_iterator default_action = default_action_context.find( action_id );
-    if( default_action == default_action_context.end() ) {
-        // A new action is created in the event that the requested action is
-        // not in the keybindings configuration e.g. the entry is missing.
-        default_action_context[action_id].name = get_default_action_name( action_id );
+    const t_action_contexts::const_iterator default_ctx_it =
+        action_contexts_ref.find( default_context_id );
+    if( default_ctx_it != action_contexts_ref.end() ) {
+        const t_actions::const_iterator default_action = default_ctx_it->second.find( action_id );
+        if( default_action != default_ctx_it->second.end() ) {
+            return default_action->second;
+        }
     }
 
-    return default_action_context[action_id];
+    // A new action is created in the event that the requested action is
+    // not in the keybindings configuration e.g. the entry is missing.
+    action_attributes &created = action_contexts_ref[default_context_id][action_id];
+    created.name = get_default_action_name( action_id );
+    return created;
 }
 
 translation input_manager::get_default_action_name( const std::string &action_id ) const

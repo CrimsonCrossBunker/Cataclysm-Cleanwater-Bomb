@@ -274,8 +274,12 @@ bool add_alt_code( char c );
 int end_alt_code();
 int sdl_keysym_to_curses( const CataKeysym &keysym );
 input_event sdl_keysym_to_keycode_evt( const CataKeysym &keysym );
+input_event sdl_mouse_button_to_input_event( Uint8 button, bool down );
+void handle_imgui_owned_text_event( const SDL_Event &ev, bool &text_refresh );
 void focus_aware_start_text_input();
 void focus_aware_stop_text_input();
+bool enqueue_top_level_event_from_ui_bridge( const input_event &evt, bool is_repeat = false );
+void push_ui_sentinel_to_sim_bridge( const char *sentinel_action );
 void CheckMessages();
 
 #if defined(__ANDROID__)
@@ -313,6 +317,8 @@ void CheckMessages();
     void check_messages_android_textinput( unsigned lc );
     bool handle_android_finger_event_in_check_messages( const SDL_Event &ev, std::uint32_t ticks );
     void handle_android_touch_hold_repeat( std::uint32_t ticks, bool allow_touch_repeat, bool quit );
+    void get_quick_shortcut_dimensions_for_count(
+        std::size_t count, float &border, float &width, float &height );
 #endif
 } // namespace sdltiles_shared
 

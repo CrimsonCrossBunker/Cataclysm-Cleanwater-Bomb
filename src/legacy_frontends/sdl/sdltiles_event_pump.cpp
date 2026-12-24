@@ -25,6 +25,7 @@
 #include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
+#include "legacy_frontends/sdl/sdltiles_android_async.h"
 #include "session/dev_bridge.h"
 #include "session/input_replay.h"
 #include "sim/session/sim_ui_marshal_port.h"
@@ -36,26 +37,6 @@ using namespace sdltiles_shared;
 
 namespace
 {
-
-void handle_imgui_owned_text_event( const SDL_Event &ev, bool &text_refresh )
-{
-    const bool commit_or_cancel =
-        ev.type == CATA_KEYDOWN &&
-        ( GetKeysym( ev ).sym == SDLK_RETURN ||
-          GetKeysym( ev ).sym == SDLK_RETURN2 ||
-          GetKeysym( ev ).sym == SDLK_KP_ENTER ||
-          GetKeysym( ev ).sym == SDLK_ESCAPE );
-    if( commit_or_cancel ) {
-        const int lc = sdl_keysym_to_curses( GetKeysym( ev ) );
-        last_input = input_event( lc, input_event_t::keyboard_char );
-        text_refresh = true;
-    } else {
-        last_input = input_event();
-        last_input.type = input_event_t::timeout;
-        text_refresh = true;
-        ui_manager::redraw_invalidated();
-    }
-}
 
 void handle_window_event_in_check_messages( const SDL_Event &ev, bool &text_refresh )
 {
@@ -544,26 +525,6 @@ bool pump_top_level_dev_bridge_events()
     return true;
 }
 
-input_event sdl_mouse_button_to_input_event( const Uint8 button, const bool down )
-{
-    switch( button ) {
-        case SDL_BUTTON_LEFT:
-            return input_event( down ? MouseInput::LeftButtonPressed
-                                : MouseInput::LeftButtonReleased, input_event_t::mouse );
-        case SDL_BUTTON_RIGHT:
-            return input_event( down ? MouseInput::RightButtonPressed
-                                : MouseInput::RightButtonReleased, input_event_t::mouse );
-        case SDL_BUTTON_X1:
-            return input_event( down ? MouseInput::X1ButtonPressed
-                                : MouseInput::X1ButtonReleased, input_event_t::mouse );
-        case SDL_BUTTON_X2:
-            return input_event( down ? MouseInput::X2ButtonPressed
-                                : MouseInput::X2ButtonReleased, input_event_t::mouse );
-        default:
-            return input_event();
-    }
-}
-
 // Returns true to keep draining SDL events, false to stop pumping immediately.
 bool dispatch_top_level_sdl_event(
     const SDL_Event &ev, const SDL_Event &ev_display,
@@ -738,6 +699,13 @@ void pump_top_level_gameplay_input_from_ui_loop()
     if( !pump_top_level_dev_bridge_events() ) {
         return;
     }
+#if defined(__ANDROID__)
+    const uint32_t android_ticks = static_cast<uint32_t>( ccb::frame_clock::monotonic_now_ms() );
+    if( !pump_android_top_level_pre_sdl_events(
+            ccb::sim::session::is_top_level_driving_mode(), android_ticks ) ) {
+        return;
+    }
+#endif
 
 #if !defined(__ANDROID__) && !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE == 1)
     if( input_manager::actual_keyboard_mode( keyboard_mode::keycode ) == keyboard_mode::keychar ) {
@@ -768,6 +736,19 @@ void pump_top_level_gameplay_input_from_ui_loop()
         if( imclient ) {
             imclient->process_input( &ev_display );
         }
+#if defined(__ANDROID__)
+        if( IsWindowEvent( ev ) && GetWindowEventID( ev ) == CATA_WINDOWEVENT_FOCUS_LOST ) {
+            top_level_imgui_mouse_buttons.clear();
+        }
+        bool android_keep_draining = true;
+        if( dispatch_android_top_level_sdl_event( ev, android_ticks, android_keep_draining ) ) {
+            if( !android_keep_draining ) {
+                last_dispatched_mouse_pos = point( INT_MIN, INT_MIN );
+                return;
+            }
+            continue;
+        }
+#endif
         if( !dispatch_top_level_sdl_event( ev, ev_display, top_level_imgui_mouse_buttons,
                                            had_mouse_move, last_mouse_move_pos ) ) {
             last_dispatched_mouse_pos = point( INT_MIN, INT_MIN );
@@ -777,6 +758,9 @@ void pump_top_level_gameplay_input_from_ui_loop()
     if( saw_reset_event ) {
         last_dispatched_mouse_pos = point( INT_MIN, INT_MIN );
     }
+#if defined(__ANDROID__)
+    pump_android_top_level_post_sdl_events( android_ticks );
+#endif
 
     if( had_mouse_move && ccb::sim::session::is_top_level_input_ready() &&
         !ccb::sim::session::has_queued_hot_gameplay_input() &&
@@ -792,5 +776,18 @@ void pump_top_level_gameplay_input_from_ui_loop()
         }
     }
 }
+
+namespace sdltiles_shared
+{
+bool enqueue_top_level_event_from_ui_bridge( const input_event &evt, const bool is_repeat )
+{
+    return enqueue_top_level_event_from_ui( evt, is_repeat );
+}
+
+void push_ui_sentinel_to_sim_bridge( const char *const sentinel_action )
+{
+    push_ui_sentinel_to_sim( sentinel_action );
+}
+} // namespace sdltiles_shared
 
 #endif // TILES

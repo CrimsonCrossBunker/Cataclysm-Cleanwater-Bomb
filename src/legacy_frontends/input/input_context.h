@@ -368,6 +368,10 @@ class input_context
          *         `register_action()`, or "ERROR" if an error happened.
          *
          */
+        const std::vector<std::string> &registered_action_ids() const {
+            return registered_actions;
+        }
+        void publish_named_actions_if_needed() const;
         const std::string &handle_input();
         const std::string &handle_input( int timeout );
 

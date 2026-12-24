@@ -1,3 +1,4 @@
+#include "legacy_frontends/sdl/sdltiles_android_async.h"
 #include "legacy_frontends/sdl/sdltiles_internal.h"
 
 #if defined(TILES)
@@ -183,6 +184,10 @@ void present_android_hud_minimap()
     const int mm_w = std::max( 1, right - left );
     const int mm_h = std::max( 1, bottom - top );
     if( !tilecontext->draw_minimap_from_latest_snapshot( mm_dest, mm_w, mm_h, true ) ) {
+        if( ccb::sim::session::has_active_sim_thread() &&
+            !ccb::sim::session::is_in_sim_ui_sync_call() ) {
+            return;
+        }
         const auto hdr = tilecontext->latest_snapshot_header();
         const tripoint_bub_ms mm_center = hdr.has_value()
                                           ? tripoint_bub_ms( hdr->observer_pos.xy(),
@@ -193,11 +198,37 @@ void present_android_hud_minimap()
 }
 #endif
 
+void apply_display_buffer_scale_mode_if_changed( const int dst_w, const int dst_h )
+{
+    if( !display_buffer ) {
+        return;
+    }
+    static SDL_Texture *cached_tex = nullptr;
+    static std::optional<SDL_ScaleMode> cached_mode;
+    int buf_w = 0;
+    int buf_h = 0;
+    get_display_buffer_dims( &buf_w, &buf_h );
+#if defined(__ANDROID__)
+    constexpr bool is_android = true;
+#else
+    constexpr bool is_android = false;
+#endif
+    const SDL_ScaleMode desired = resolve_display_buffer_scale_mode(
+                                      get_option<std::string>( "SCALING_MODE" ),
+                                      buf_w, buf_h, dst_w, dst_h, is_android );
+    if( cached_tex != display_buffer.get() || !cached_mode || *cached_mode != desired ) {
+        SDL_SetTextureScaleMode( display_buffer.get(), desired );
+        cached_tex = display_buffer.get();
+        cached_mode = desired;
+    }
+}
+
 bool present_display_buffer( const point &shake )
 {
 #if defined(__ANDROID__)
     SDL_Rect dstrect = get_android_render_rect( TERMINAL_WIDTH * fontwidth,
                        TERMINAL_HEIGHT * fontheight );
+    apply_display_buffer_scale_mode_if_changed( dstrect.w, dstrect.h );
     dstrect.x += shake.x;
     dstrect.y += shake.y;
     if( !RenderCopy( renderer, display_buffer, NULL, &dstrect ) ) {
@@ -212,6 +243,7 @@ bool present_display_buffer( const point &shake )
         return true;
     }
     SDL_Rect dstrect = get_display_buffer_render_rect();
+    apply_display_buffer_scale_mode_if_changed( dstrect.w, dstrect.h );
     if( dstrect.w > 0 && dstrect.h > 0 ) {
         dstrect.x += shake.x;
         dstrect.y += shake.y;
@@ -701,12 +733,19 @@ bool present_published_gameplay_frame_from_ui_loop()
                 }
             }
         }
+#if defined(__ANDROID__)
+        SDL_Event touch_peek[1];
+        if( SDL_PeepEvents( touch_peek, 1, SDL_PEEKEVENT,
+                            SDL_EVENT_FINGER_DOWN, SDL_EVENT_FINGER_DOWN ) > 0 ) {
+            ccb::sim::session::signal_key_interrupt_from_ui();
+        }
+#endif
     }
     if( !use_tiles || !tilecontext ) {
         return false;
     }
     drain_renderer_recovery();
-    if( renderer_should_abort_frame() ) {
+    if( renderer_should_abort_frame() || renderer_coordinator.lifecycle_paused() ) {
         return false;
     }
     if( !render_published_gameplay_frame() ) {

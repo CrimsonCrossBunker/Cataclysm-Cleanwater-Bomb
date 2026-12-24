@@ -289,7 +289,8 @@ std::optional<input_event> try_poll_dev_bridge_key( int &previously_pressed_key 
     return std::nullopt;
 }
 
-std::optional<input_event> wait_for_native_input_event( int &previously_pressed_key )
+std::optional<input_event> wait_for_native_input_event(
+    int &previously_pressed_key, const uint32_t wait_origin_ms )
 {
     if( inputdelay < 0 ) {
         CheckMessages();
@@ -312,7 +313,7 @@ std::optional<input_event> wait_for_native_input_event( int &previously_pressed_
         return std::nullopt;
     }
     if( inputdelay > 0 ) {
-        const uint32_t starttime = static_cast<uint32_t>( ccb::frame_clock::monotonic_now_ms() );
+        const uint32_t starttime = wait_origin_ms;
         const uint32_t timeout = static_cast<uint32_t>( inputdelay );
         CheckMessages();
         while( last_input.type == input_event_t::error ) {
@@ -576,6 +577,46 @@ void focus_aware_stop_text_input()
 #endif
 }
 
+input_event sdl_mouse_button_to_input_event( const Uint8 button, const bool down )
+{
+    switch( button ) {
+        case SDL_BUTTON_LEFT:
+            return input_event( down ? MouseInput::LeftButtonPressed
+                                : MouseInput::LeftButtonReleased, input_event_t::mouse );
+        case SDL_BUTTON_RIGHT:
+            return input_event( down ? MouseInput::RightButtonPressed
+                                : MouseInput::RightButtonReleased, input_event_t::mouse );
+        case SDL_BUTTON_X1:
+            return input_event( down ? MouseInput::X1ButtonPressed
+                                : MouseInput::X1ButtonReleased, input_event_t::mouse );
+        case SDL_BUTTON_X2:
+            return input_event( down ? MouseInput::X2ButtonPressed
+                                : MouseInput::X2ButtonReleased, input_event_t::mouse );
+        default:
+            return input_event();
+    }
+}
+
+void handle_imgui_owned_text_event( const SDL_Event &ev, bool &text_refresh )
+{
+    const bool commit_or_cancel =
+        ev.type == CATA_KEYDOWN &&
+        ( GetKeysym( ev ).sym == SDLK_RETURN ||
+          GetKeysym( ev ).sym == SDLK_RETURN2 ||
+          GetKeysym( ev ).sym == SDLK_KP_ENTER ||
+          GetKeysym( ev ).sym == SDLK_ESCAPE );
+    if( commit_or_cancel ) {
+        const int lc = sdl_keysym_to_curses( GetKeysym( ev ) );
+        last_input = input_event( lc, input_event_t::keyboard_char );
+        text_refresh = true;
+    } else {
+        last_input = input_event();
+        last_input.type = input_event_t::timeout;
+        text_refresh = true;
+        ui_manager::redraw_invalidated();
+    }
+}
+
 } // namespace sdltiles_shared
 
 void input_manager::set_timeout( const int delay )
@@ -652,6 +693,7 @@ input_event input_manager::get_input_event( const keyboard_mode preferred_keyboa
 
     previously_pressed_key = 0;
     wnoutrefresh( catacurses::stdscr );
+    const uint32_t wait_origin_ms = static_cast<uint32_t>( ccb::frame_clock::monotonic_now_ms() );
     if( needupdate ) {
         refresh_display();
     } else if( ui_adaptor::has_imgui() ) {
@@ -677,7 +719,8 @@ input_event input_manager::get_input_event( const keyboard_mode preferred_keyboa
 #if defined(EMSCRIPTEN)
     wait_for_emscripten_input_event();
 #else
-    if( const std::optional<input_event> inj = wait_for_native_input_event( previously_pressed_key ) ) {
+    if( const std::optional<input_event> inj =
+            wait_for_native_input_event( previously_pressed_key, wait_origin_ms ) ) {
         return *inj;
     }
 #endif

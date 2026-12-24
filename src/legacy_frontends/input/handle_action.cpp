@@ -12,6 +12,7 @@
 #include "domains/character/pimpl.h"
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <list>
 #include <map>
 #include <optional>
@@ -73,6 +74,7 @@
 #if defined(TILES)
     #include "legacy_frontends/sdl/frame_profiler.h"
     #include "legacy_frontends/sdl/sdl_gamepad.h"
+    #include "legacy_frontends/sdl/sdltiles_android_async.h"
 #endif
 
 #define MP_ENABLED
@@ -155,6 +157,35 @@ bool can_use_async_top_level_input( game &g_inst, const avatar &player_character
     return true;
 }
 
+bool handle_android_top_level_sentinel(
+    game &g_inst, avatar &player_character, map &here,
+    const ccb::sim::session::QueuedGameplayInput &out_item )
+{
+    if( out_item.action == "__ANDROID_QUICKSAVE__" ) {
+        if( g_inst.sim_world().uquit == QUIT_NO ) {
+            g_inst.quicksave( true );
+        }
+        return true;
+    }
+    if( out_item.action.rfind( "__ANDROID_SET_ZOOM__:", 0 ) == 0 ) {
+        const int target_zoom = std::atoi( out_item.action.c_str() + 21 );
+        if( target_zoom > 0 ) {
+            ccb::sim::session::marshal_to_ui_if_on_sim( [&g_inst, target_zoom]() {
+                g_inst.set_zoom( target_zoom );
+            } );
+#if defined(TILES)
+            sdltiles_shared::publish_android_top_level_sim_state(
+                g_inst, player_character, here );
+#endif
+            g_inst.publish_gameplay_render_snapshot(
+                /*map_cache_ready=*/true, /*refresh_sidebar=*/false );
+            ccb::sim::session::request_viewport_invalidation_from_sim();
+        }
+        return true;
+    }
+    return false;
+}
+
 bool acquire_top_level_input_on_sim_thread(
     game &g_inst, map &here, avatar &player_character,
     ccb::internal::combat_split::user_turn &current_turn,
@@ -194,8 +225,12 @@ bool acquire_top_level_input_on_sim_thread(
                 ccb::sim::session::set_top_level_input_state( false, false );
                 return false;
             }
-            ccb::sim::session::set_top_level_input_state(
-                true, player_character.body_state().controlling_vehicle );
+            const bool driving = player_character.body_state().controlling_vehicle;
+            get_default_mode_input_context_for_mode( driving ).publish_named_actions_if_needed();
+#if defined(TILES)
+            sdltiles_shared::publish_android_top_level_sim_state( g_inst, player_character, here );
+#endif
+            ccb::sim::session::set_top_level_input_state( true, driving );
 
             observe_sim_frontier_position( g_inst );
             const bool leading_pending = !is_sim_leading_frontier_complete( g_inst );
@@ -259,6 +294,9 @@ bool acquire_top_level_input_on_sim_thread(
             g_inst.sim_world().uquit = QUIT_NOSAVED;
             quit_requested = true;
             return false;
+        }
+        if( handle_android_top_level_sentinel( g_inst, player_character, here, out_item ) ) {
+            continue;
         }
         if( out_item.requires_ui_sync ) {
             ccb::sim::session::set_top_level_input_state( false, false );

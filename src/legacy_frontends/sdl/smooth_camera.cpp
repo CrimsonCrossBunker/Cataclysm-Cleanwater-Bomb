@@ -98,8 +98,15 @@ struct smooth_pan_channel {
             last_frame = { now_ms, 0, false, 0.0, 0.0, steady_pan, point::zero };
             return steady_pan;
         }
+        const bool starting_glide = !last_ms.has_value();
         int64_t measured_now = now_ms;
-        const int64_t dt_ms = next_capped_dt_ms( last_ms, measured_now );
+        int64_t dt_ms = next_capped_dt_ms( last_ms, measured_now );
+        if( starting_glide && ( std::abs( raw_dx ) > 1e-6 || std::abs( raw_dy ) > 1e-6 ) ) {
+            const int64_t period_us = ccb::frame_clock::instance().atomic_frame_period_us();
+            dt_ms = period_us > 0
+                    ? std::clamp<int64_t>( ( period_us + 500 ) / 1000, 4, 17 )
+                    : 16;
+        }
         const double tau = std::max( 10.0, static_cast<double>( get_option<int>( "SMOOTH_CAMERA_TIME" ) ) );
         const double alpha = dt_ms > 0 ? ( 1.0 - std::exp( -static_cast<double>( dt_ms ) / tau ) ) : 0.0;
         cur_x += ( target_x - cur_x ) * alpha;
@@ -205,7 +212,14 @@ struct smooth_zoom_channel {
             return smooth_zoom_step{ cur_scale, start_scale, target_scale, false, false, 1.0 };
         }
 
-        const int64_t dt_ms = next_capped_dt_ms( last_ms );
+        const bool starting_zoom = !last_ms.has_value();
+        int64_t dt_ms = next_capped_dt_ms( last_ms );
+        if( starting_zoom ) {
+            const int64_t period_us = ccb::frame_clock::instance().atomic_frame_period_us();
+            dt_ms = period_us > 0
+                    ? std::clamp<int64_t>( ( period_us + 500 ) / 1000, 4, 17 )
+                    : 16;
+        }
         const double tau = std::max( 10.0, static_cast<double>( get_option<int>( "SMOOTH_ZOOM_TIME" ) ) );
         const double alpha = dt_ms > 0 ? ( 1.0 - std::exp( -static_cast<double>( dt_ms ) / tau ) ) : 0.0;
         cur_scale += ( static_cast<double>( target_scale ) - cur_scale ) * alpha;
