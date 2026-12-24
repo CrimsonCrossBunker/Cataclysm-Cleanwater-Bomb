@@ -199,26 +199,26 @@ void draw_look_around_info( game &g_inst, const catacurses::window &w_info,
     monster *const mon = creatures.creature_at<monster>( st.lp, true );
     if( mon && st.u.sees( st.here, *mon ) ) {
         const std::string mon_name_text = string_format( _( "%s - %s" ),
-            st.ctxt.get_desc( "CHANGE_MONSTER_NAME" ),
-            st.ctxt.get_action_name( "CHANGE_MONSTER_NAME" ) );
+                                          st.ctxt.get_desc( "CHANGE_MONSTER_NAME" ),
+                                          st.ctxt.get_action_name( "CHANGE_MONSTER_NAME" ) );
         mvwprintz( w_info, point( 1, getmaxy( w_info ) - 4 ), c_red, mon_name_text );
     }
 
     const std::string ext_desc_text = string_format( _( "%s - %s" ),
-        st.ctxt.get_desc( "EXTENDED_DESCRIPTION" ),
-        st.ctxt.get_action_name( "EXTENDED_DESCRIPTION" ) );
+                                      st.ctxt.get_desc( "EXTENDED_DESCRIPTION" ),
+                                      st.ctxt.get_action_name( "EXTENDED_DESCRIPTION" ) );
     mvwprintz( w_info, point( 1, getmaxy( w_info ) - 3 ), c_light_green, ext_desc_text );
 
     const std::string fast_scroll_text = string_format( _( "%s - %s" ),
-        st.ctxt.get_desc( "TOGGLE_FAST_SCROLL" ),
-        st.ctxt.get_action_name( "TOGGLE_FAST_SCROLL" ) );
+                                         st.ctxt.get_desc( "TOGGLE_FAST_SCROLL" ),
+                                         st.ctxt.get_action_name( "TOGGLE_FAST_SCROLL" ) );
     mvwprintz( w_info, point( 1, getmaxy( w_info ) - 2 ),
                st.fast_scroll ? c_light_green : c_green, fast_scroll_text );
 
     if( !st.ctxt.keys_bound_to( "toggle_pixel_minimap" ).empty() ) {
         const std::string minimap_text = string_format( _( "%s - %s" ),
-            st.ctxt.get_desc( "toggle_pixel_minimap" ),
-            st.ctxt.get_action_name( "toggle_pixel_minimap" ) );
+                                         st.ctxt.get_desc( "toggle_pixel_minimap" ),
+                                         st.ctxt.get_action_name( "toggle_pixel_minimap" ) );
         right_print( w_info, getmaxy( w_info ) - 2, 1,
                      pixel_minimap_option ? c_light_green : c_green, minimap_text );
     }
@@ -288,8 +288,8 @@ void handle_look_around_mouse_or_timeout( game &g_inst, look_around_state &st,
         return;
     }
     const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
-        st.ctxt.get_subtile_coordinates( game_windows( g_inst ).w_terrain,
-                                         g_inst.ter_view_p.raw().xy(), true );
+                st.ctxt.get_subtile_coordinates( game_windows( g_inst ).w_terrain,
+                        g_inst.ter_view_p.raw().xy(), true );
     if( !mouse_sub ) {
         return;
     }
@@ -352,7 +352,7 @@ look_around_step handle_look_around_action( game &g_inst, look_around_state &st,
         return look_around_step::do_break;
     } else if( action == "TRAVEL_TO" ) {
         const std::optional<std::vector<tripoint_bub_ms>> try_route = g_inst.safe_route_to(
-            st.u, st.lp, 0, []( const std::string & msg ) {
+        st.u, st.lp, 0, []( const std::string & msg ) {
             add_msg( msg );
         } );
         if( try_route.has_value() ) {
@@ -369,7 +369,7 @@ look_around_step handle_look_around_action( game &g_inst, look_around_state &st,
         monster *const mon = creatures.creature_at<monster>( st.lp, true );
         if( mon && st.u.sees( st.here, *mon ) ) {
             view_action selected = select_view_action(
-                view_action::kind::rename, st.u, st.here, st.lp, mon );
+                                       view_action::kind::rename, st.u, st.here, st.lp, mon );
             if( const std::optional<std::string> input =
                     ccb::legacy_frontends::menus::prompt_text_imgui(
                         "game::rename_monster", 50, mon->nickname, _( "Nickname:" ) ) ) {
@@ -489,7 +489,7 @@ std::string run_look_around_loop( game &g_inst, look_around_state &st, bool show
             st.blink = !st.blink;
         }
         const look_around_step step = handle_look_around_action(
-            g_inst, st, action, edge_scroll, edge_scrolling, show_window, ui );
+                                          g_inst, st, action, edge_scroll, edge_scrolling, show_window, ui );
         if( step == look_around_step::do_break ) {
             break;
         }
