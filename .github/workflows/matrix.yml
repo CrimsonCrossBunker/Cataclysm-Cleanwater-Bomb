@@ -122,10 +122,7 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'workflow_dispatch' || needs.skip-duplicates-code.outputs.should_skip_code != 'true' || needs.skip-duplicates-data.outputs.should_skip_data != 'true') }}
     uses: ./.github/workflows/build-translations.yml
     permissions:
-      actions: read
       contents: read
-    secrets:
-      TX_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TX_TOKEN || '' }}
   compile-shaders:
     name: Compile shaders
     needs: [ skip-duplicates-code, skip-duplicates-data, matrix-variables ]

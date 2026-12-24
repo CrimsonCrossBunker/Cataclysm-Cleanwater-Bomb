@@ -139,10 +139,7 @@ jobs:
   build-translations:
     uses: ./.github/workflows/build-translations.yml
     permissions:
-      actions: read
       contents: read
-    secrets:
-      TX_TOKEN: ${{ secrets.TX_TOKEN }}
 
   publish-translations:
     name: Publish translations
@@ -354,15 +351,15 @@ jobs:
         run: |
           # Guard against silently shipping an untranslated release: the
           # translations artifact must contain real .po files, not just the
-          # committed placeholder. Catches both a failed Transifex pull
-          # (placeholder-only artifact) and a failed/empty artifact download.
+          # committed placeholder. Catches both an empty CCB-Translations
+          # checkout and a failed/empty artifact download.
           count=$(find lang/po -maxdepth 1 -name '*.po' ! -name 'placeholder.po' | wc -l)
           if [ "$count" -eq 0 ]; then
             if [ "$GITHUB_REF_NAME" = "master" ]; then
               echo "::error::No real translations found in lang/po (placeholder only). Refusing to package an untranslated build."
               exit 1
             else
-              echo "::warning::No real translations found (TX_TOKEN missing?), building without translations."
+              echo "::warning::No real translations found (CCB-Translations checkout empty?), building without translations."
             fi
           fi
           echo "Found $count translation .po file(s)."
