@@ -468,11 +468,9 @@ bool game::do_avatar_action_loop()
         return false;
     }
 
-    static auto start = std::chrono::time_point_cast<std::chrono::milliseconds>(
-                            std::chrono::steady_clock::now() );
-    const auto now = std::chrono::time_point_cast<std::chrono::milliseconds>(
-                         std::chrono::steady_clock::now() );
-    if( ( now - start ).count() > 100 ) {
+    std::chrono::steady_clock::time_point &last_poll = runtime().activity_interrupt_poll_time();
+    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    if( now - last_poll >= std::chrono::milliseconds( 100 ) ) {
         cata_mp::world_session &session = multiplayer_session();
         const bool had_act_pre = cata_mp::is_client_mode( session ) &&
                                  sim_world().u.mind().activity;
@@ -481,7 +479,7 @@ bool game::do_avatar_action_loop()
             !sim_world().u.mind().activity ) {
             end_client_activity_turn( runtime(), "", false );
         }
-        start = now;
+        last_poll = std::chrono::steady_clock::now();
     }
 
     mon_info_update();

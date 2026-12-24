@@ -559,7 +559,15 @@ void android_sync_touch_input_context()
     const bool owner_changed = new_input_context != touch_input_context_owner;
     const bool category_changed = new_input_context->get_category() !=
                                   touch_input_context.get_category();
-    if( ( owner_changed || category_changed ) && touch_input_context.allow_text_entry &&
+    const bool scene_changed = new_input_context->get_hud_scene_id() !=
+                               touch_input_context.get_hud_scene_id();
+    const bool same_default_nonblocking_poll =
+        !category_changed && !scene_changed &&
+        new_input_context->get_category() == "DEFAULTMODE" &&
+        inputdelay == 0;
+    const bool screen_changed =
+        ( owner_changed || category_changed || scene_changed ) && !same_default_nonblocking_poll;
+    if( screen_changed && touch_input_context.allow_text_entry &&
         !android_wants_text_input( *new_input_context ) &&
         IsTextInputActive( sdltiles_shared::window.get() ) &&
         get_option<bool>( "ANDROID_AUTO_KEYBOARD" ) ) {
@@ -567,7 +575,7 @@ void android_sync_touch_input_context()
     }
     touch_input_context = *new_input_context;
     touch_input_context_owner = new_input_context;
-    if( owner_changed || category_changed ) {
+    if( screen_changed ) {
         if( android_ui_mode::is_new_ui_build() ) {
             android_cancel_imgui_touch();
         }

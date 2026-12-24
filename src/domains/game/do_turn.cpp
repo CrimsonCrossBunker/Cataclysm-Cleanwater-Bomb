@@ -396,8 +396,8 @@ void process_avatar_activity( Character &u, ccb::sim::WorldRuntime &wr,
             // fast mount cannot consume all four steps before cancellation input.
             if( u.mind().activity.id() == ACT_MOUNTED_CHARGE ||
                 now - last_poll >= std::chrono::milliseconds( 100 ) ) {
-                last_poll = now;
                 ::handle_key_blocking_activity( 0 );
+                last_poll = std::chrono::steady_clock::now();
                 if( !u.mind().activity || u.get_moves() <= 0 ) {
                     break;
                 }
