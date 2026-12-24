@@ -683,36 +683,3 @@ bool mapbuffer::generate_uniform_omt( const tripoint_abs_sm &p, const oter_id &t
     }
     return ret;
 }
-
-void mapbuffer::deserialize( const JsonArray &ja )
-{
-    for( JsonObject submap_json : ja ) {
-        JsonArray coordinates = submap_json.get_array( "coordinates" );
-        const tripoint_abs_sm submap_coordinates{
-            coordinates.next_int(), coordinates.next_int(), coordinates.next_int()
-        };
-        // A renderer read may have loaded the serialized members of this quad
-        // before the simulation asks to reconstruct one of its uniform submaps.
-        if( submaps.count( submap_coordinates ) != 0 ) {
-            submap_json.allow_omitted_members();
-            continue;
-        }
-        submap_json.bind_world( world() );
-        std::unique_ptr<submap> sm = std::make_unique<submap>();
-        int version = 0;
-        // We have to read version first because the iteration order of json members is undefined.
-        if( submap_json.has_int( "version" ) ) {
-            version = submap_json.get_int( "version" );
-        }
-        for( JsonMember submap_member : submap_json ) {
-            std::string submap_member_name = submap_member.name();
-            if( submap_member_name != "coordinates" ) {
-                sm->load( submap_member, submap_member_name, version );
-            }
-        }
-
-        if( !add_submap( submap_coordinates, sm ) ) {
-            debugmsg( "submap %s was already loaded", submap_coordinates.to_string() );
-        }
-    }
-}

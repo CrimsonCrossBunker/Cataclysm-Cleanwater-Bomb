@@ -1967,6 +1967,7 @@
     <ClCompile Include="..\src\domains\map\map_viewpoint.cpp" />
     <ClCompile Include="..\src\domains\map\map_vision_los.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer.cpp" />
+    <ClCompile Include="..\src\domains\map\mapbuffer_deserialize.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer_io.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata_common.cpp" />
