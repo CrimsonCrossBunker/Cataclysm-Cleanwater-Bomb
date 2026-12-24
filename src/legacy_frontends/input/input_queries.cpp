@@ -39,7 +39,8 @@ static std::string format_known_keyname( int ch, input_event_t inp_type,
 {
     if( inp_type == input_event_t::keyboard_char ) {
         if( IS_F_KEY( ch ) ) {
-            return portable ? raw_name : string_format( pgettext( "function key name", "F%d" ), F_KEY_NUM( ch ) );
+            return portable ? raw_name : string_format( pgettext( "function key name", "F%d" ),
+                    F_KEY_NUM( ch ) );
         }
         if( IS_CTRL_CHAR( ch ) && !IS_NAMED_CTRL_CHAR( ch ) ) {
             return portable ? raw_name : string_format( pgettext( "control key name", "CTRL+%c" ), ch + 64 );
@@ -113,7 +114,7 @@ std::string input_manager::get_keyname( int ch, input_event_t inp_type, bool por
         }
     }
     return portable ? std::string( "UNKNOWN_" ) + int_to_str( ch )
-                    : string_format( _( "unknown key %ld" ), ch );
+           : string_format( _( "unknown key %ld" ), ch );
 }
 
 void input_manager::check_keybind( const std::string &category, const std::string &keybind,

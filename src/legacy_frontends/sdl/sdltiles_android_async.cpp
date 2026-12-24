@@ -206,7 +206,8 @@ std::optional<input_event> find_shortcut_under_finger_async(
     float width = 0.0f;
     float height = 0.0f;
     get_quick_shortcut_dimensions_for_count( snap.shortcuts.size(), border, width, height );
-    const float max_w = WindowWidth * get_option<int>( "ANDROID_SHORTCUT_SCREEN_PERCENTAGE" ) * 0.01f;
+    const float max_w = WindowWidth *
+                        get_option<int>( "ANDROID_SHORTCUT_SCREEN_PERCENTAGE" ) * 0.01f;
     const bool shortcut_right = get_option<std::string>( "ANDROID_SHORTCUT_POSITION" ) == "right";
     const int idx = find_android_shortcut_index_at(
                         snap, down ? finger_down_x : finger_curr_x,
@@ -265,9 +266,11 @@ bool dispatch_finger_direction_or_tap_async( const uint32_t ticks, const bool is
         }
         return true;
     }
-    const uint32_t initial_delay = static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) );
+    const uint32_t initial_delay =
+        static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) );
     if( ticks - finger_down_time >= initial_delay ) {
-        const int tap_key = get_key_event_from_string( get_option<std::string>( "ANDROID_TAP_KEY" ) );
+        const int tap_key = get_key_event_from_string(
+                                get_option<std::string>( "ANDROID_TAP_KEY" ) );
         return forward_android_event(
                    input_event( tap_key, input_event_t::keyboard_char ), is_repeat );
     }
@@ -322,11 +325,13 @@ bool handle_async_two_finger_release()
     const float curr_dist = std::hypot( finger_curr_x - second_finger_curr_x,
                                         finger_curr_y - second_finger_curr_y );
     if( curr_dist < down_dist * 0.9f ) {
-        const int k = get_key_event_from_string( get_option<std::string>( "ANDROID_PINCH_IN_KEY" ) );
+        const int k = get_key_event_from_string(
+                          get_option<std::string>( "ANDROID_PINCH_IN_KEY" ) );
         return forward_android_event( input_event( k, input_event_t::keyboard_char ) );
     }
     if( curr_dist > down_dist / 0.9f ) {
-        const int k = get_key_event_from_string( get_option<std::string>( "ANDROID_PINCH_OUT_KEY" ) );
+        const int k = get_key_event_from_string(
+                          get_option<std::string>( "ANDROID_PINCH_OUT_KEY" ) );
         return forward_android_event( input_event( k, input_event_t::keyboard_char ) );
     }
     return true;
@@ -349,7 +354,8 @@ bool handle_async_three_finger_release()
             quick_shortcuts_enabled = !quick_shortcuts_enabled;
             quick_shortcuts_toggle_handled = true;
             needupdate = true;
-            show_android_toast_async( quick_shortcuts_enabled ? "Shortcuts visible" : "Shortcuts hidden" );
+            show_android_toast_async( quick_shortcuts_enabled
+                                      ? "Shortcuts visible" : "Shortcuts hidden" );
         }
         return true;
     }
@@ -660,7 +666,8 @@ bool pump_android_top_level_pre_sdl_events( const bool driving_mode, const uint3
     if( !is_quick_shortcut_touch && !is_two_finger_touch && !is_three_finger_touch &&
         last_tap_time > 0 && ticks - last_tap_time >= initial_delay ) {
         last_tap_time = 0;
-        const int tap_key = get_key_event_from_string( get_option<std::string>( "ANDROID_TAP_KEY" ) );
+        const int tap_key = get_key_event_from_string(
+                                get_option<std::string>( "ANDROID_TAP_KEY" ) );
         if( !forward_android_event( input_event( tap_key, input_event_t::keyboard_char ) ) ) {
             return false;
         }
@@ -729,7 +736,8 @@ void pump_android_top_level_post_sdl_events( const uint32_t ticks )
         quick_shortcuts_enabled = !quick_shortcuts_enabled;
         quick_shortcuts_toggle_handled = true;
         needupdate = true;
-        show_android_toast_async( quick_shortcuts_enabled ? "Shortcuts visible" : "Shortcuts hidden" );
+        show_android_toast_async( quick_shortcuts_enabled
+                                  ? "Shortcuts visible" : "Shortcuts hidden" );
     }
     if( !ccb::sim::session::is_top_level_input_ready() ||
         is_quick_shortcut_touch || is_two_finger_touch || is_three_finger_touch ||

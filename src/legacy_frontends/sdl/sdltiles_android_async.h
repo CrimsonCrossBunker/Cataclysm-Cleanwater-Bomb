@@ -120,15 +120,15 @@ void publish_android_top_level_sim_state( game &g_inst, const Character &u, map 
 bool pump_android_hud_queued_actions_from_ui( bool driving_mode );
 
 #if defined(__ANDROID__)
-    bool pump_android_top_level_pre_sdl_events( bool driving_mode, uint32_t ticks );
-    bool dispatch_android_top_level_sdl_event( const SDL_Event &ev, uint32_t ticks,
-            bool &out_keep_draining );
-    void pump_android_top_level_post_sdl_events( uint32_t ticks );
-    bool android_is_shortcut_touch_active() noexcept;
-    void android_refresh_surrounding_shortcuts( const std::string &category );
-    int find_android_shortcut_index_at(
-        const android_shortcut_snapshot &snap, float x, float y, float width, float height,
-        float max_w, bool shortcut_right );
+bool pump_android_top_level_pre_sdl_events( bool driving_mode, uint32_t ticks );
+bool dispatch_android_top_level_sdl_event( const SDL_Event &ev, uint32_t ticks,
+        bool &out_keep_draining );
+void pump_android_top_level_post_sdl_events( uint32_t ticks );
+bool android_is_shortcut_touch_active() noexcept;
+void android_refresh_surrounding_shortcuts( const std::string &category );
+int find_android_shortcut_index_at(
+    const android_shortcut_snapshot &snap, float x, float y, float width, float height,
+    float max_w, bool shortcut_right );
 #endif
 
 } // namespace sdltiles_shared

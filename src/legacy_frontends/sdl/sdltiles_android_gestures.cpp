@@ -86,9 +86,12 @@ void android_scan_tile_actions( Character &player_character, map &here, const in
             actions.insert( ACTION_EXAMINE );
         }
     } else {
-        ( can_interact_at( ACTION_BUTCHER, here, bub_pos ) ? actions : actions_remove ).insert( ACTION_BUTCHER );
-        ( can_interact_at( ACTION_MOVE_UP, here, bub_pos ) ? actions : actions_remove ).insert( ACTION_MOVE_UP );
-        ( can_interact_at( ACTION_MOVE_DOWN, here, bub_pos ) ? actions : actions_remove ).insert( ACTION_MOVE_DOWN );
+        ( can_interact_at( ACTION_BUTCHER, here,
+                           bub_pos ) ? actions : actions_remove ).insert( ACTION_BUTCHER );
+        ( can_interact_at( ACTION_MOVE_UP, here,
+                           bub_pos ) ? actions : actions_remove ).insert( ACTION_MOVE_UP );
+        ( can_interact_at( ACTION_MOVE_DOWN, here,
+                           bub_pos ) ? actions : actions_remove ).insert( ACTION_MOVE_DOWN );
     }
     if( can_interact_at( ACTION_PICKUP, here, bub_pos ) ) {
         actions.insert( ACTION_PICKUP );
@@ -107,7 +110,8 @@ bool android_autoadd_surrounding_shortcuts( quick_shortcuts_t &qsl, const std::s
     std::set<action_id> actions_remove;
     Character &player_character = get_player_character();
 
-    if( !ccb::domains::character::get_hostile_creatures( player_character, MAX_VIEW_DISTANCE ).empty() ) {
+    if( !ccb::domains::character::get_hostile_creatures( player_character,
+            MAX_VIEW_DISTANCE ).empty() ) {
         if( !player_character.body_state().controlling_vehicle ) {
             actions.insert( ACTION_CYCLE_MOVE );
         }
@@ -174,7 +178,8 @@ bool android_autoadd_surrounding_shortcuts( quick_shortcuts_t &qsl, const std::s
 
 void android_handle_two_finger_release( const bool is_default_mode )
 {
-    if( pinch_zoom_handled || ( !is_default_mode && touch_input_context.get_category() != "OVERMAP" ) ) {
+    if( pinch_zoom_handled || ( !is_default_mode &&
+                                touch_input_context.get_category() != "OVERMAP" ) ) {
         return;
     }
     const float x1 = finger_curr_x - finger_down_x;
@@ -185,7 +190,8 @@ void android_handle_two_finger_release( const bool is_default_mode )
     const float d2 = std::sqrt( x2 * x2 + y2 * y2 );
     const float longest_window_edge = std::max( WindowWidth, WindowHeight );
     if( std::max( d1, d2 ) < get_option<float>( "ANDROID_DEADZONE_RANGE" ) * longest_window_edge ) {
-        last_input = input_event( get_key_event_from_string( get_option<std::string>( "ANDROID_2_TAP_KEY" ) ),
+        last_input = input_event( get_key_event_from_string(
+                                      get_option<std::string>( "ANDROID_2_TAP_KEY" ) ),
                                   input_event_t::keyboard_char );
         return;
     }
@@ -204,7 +210,7 @@ void android_handle_two_finger_release( const bool is_default_mode )
             } else {
                 last_input = input_event( get_key_event_from_string(
                                               get_option<std::string>( yavg > 0 && yavg > std::abs( xavg )
-                                                      ? "ANDROID_2_SWIPE_DOWN_KEY" : "ANDROID_2_SWIPE_UP_KEY" ) ),
+                                                  ? "ANDROID_2_SWIPE_DOWN_KEY" : "ANDROID_2_SWIPE_UP_KEY" ) ),
                                           input_event_t::keyboard_char );
             }
         }
@@ -460,11 +466,12 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
                 qs->shortcut_last_used_action_counter = g->get_user_action_counter();
             } else {
                 qs = get_quick_shortcut_under_finger( true );
-                if( qs && ticks - finger_down_time <= static_cast<uint32_t>( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) &&
+                if( qs && ticks - finger_down_time <= static_cast<uint32_t>
+                    ( get_option<int>( "ANDROID_INITIAL_DELAY" ) ) &&
                     finger_curr_y < finger_down_y &&
                     finger_down_y - finger_curr_y > std::abs( finger_down_x - finger_curr_x ) ) {
                     quick_shortcuts_map[get_quick_shortcut_name(
-                        touch_input_context.get_category() )].remove( *qs );
+                                            touch_input_context.get_category() )].remove( *qs );
                 }
             }
         } else if( is_two_finger_touch ) {
@@ -475,9 +482,9 @@ void android_handle_finger_up( const SDL_Event &ev, const uint32_t ticks )
             android_handle_single_finger_release( ticks, is_default_mode );
         }
         third_finger_down_x = third_finger_curr_x = second_finger_down_x = second_finger_curr_x =
-            finger_down_x = finger_curr_x = -1.0f;
+        finger_down_x = finger_curr_x = -1.0f;
         third_finger_down_y = third_finger_curr_y = second_finger_down_y = second_finger_curr_y =
-            finger_down_y = finger_curr_y = -1.0f;
+        finger_down_y = finger_curr_y = -1.0f;
         is_two_finger_touch = false;
         is_three_finger_touch = false;
         pinch_start_distance = 0.0f;
@@ -514,7 +521,8 @@ bool check_messages_android_pre_poll( const uint32_t ticks, const bool allow_tou
         last_seen_visible_frame_seq = cur_visible_frame_seq;
         android_force_full_redraw();
     }
-    if( android_is_hardware_keyboard_available() && !IsTextInputActive( sdltiles_shared::window.get() ) ) {
+    if( android_is_hardware_keyboard_available() &&
+        !IsTextInputActive( sdltiles_shared::window.get() ) ) {
         focus_aware_start_text_input();
     }
     if( needs_sdl_surface_visibility_refresh ) {
@@ -596,13 +604,13 @@ void update_android_hover_mouse_source( const SDL_Event &ev )
         android_hover_mouse_input.deactivate();
     } else if( ev.type == CATA_MOUSEMOTION ) {
         ev.motion.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-                                             : android_hover_mouse_input.activate();
+                : android_hover_mouse_input.activate();
     } else if( ev.type == CATA_MOUSEBUTTONDOWN || ev.type == CATA_MOUSEBUTTONUP ) {
         ev.button.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-                                             : android_hover_mouse_input.activate();
+                : android_hover_mouse_input.activate();
     } else if( ev.type == CATA_MOUSEWHEEL ) {
         ev.wheel.which == SDL_TOUCH_MOUSEID ? android_hover_mouse_input.deactivate()
-                                            : android_hover_mouse_input.activate();
+                : android_hover_mouse_input.activate();
     }
 }
 
