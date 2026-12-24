@@ -3239,8 +3239,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
 
 
     if( distant_terrain_enabled() ) {
+        using bucket_ref = std::vector<float> &;
         const far_gather_callbacks far_cb{
-            [&]( const int mode, SDL_Texture * atlas ) -> std::vector<float> & {
+            [&]( const int mode, SDL_Texture * atlas ) -> bucket_ref {
                 return bucket_for( mode, atlas );
             },
             gray_los_visible,
