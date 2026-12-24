@@ -177,7 +177,7 @@ void kill_tracker::notify( const cata::event &event )
     const bool local_follower = killer != &local && !player_proxy &&
                                 ccb::domains::game::get_follower_list( *killer_wr ).count( id ) != 0;
     const bool receives_practice = killer == &local || player_proxy || local_follower;
-    kill_statistics &own = ccb::domains::character::get_kill_statistics( *(killer) );
+    kill_statistics &own = ccb::domains::character::get_kill_statistics( *( killer ) );
     if( event.type() == event_type::character_kills_monster ) {
         const mtype_id victim = event.get<mtype_id>( "victim_type" );
         own.record_monster( victim );
