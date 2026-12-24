@@ -382,7 +382,8 @@ ccb.content.define_mapgen {
                 fuel = 70,
                 status = 2,
             },
-            { id = "trains_and_cars", x = 18, y = 9, chance = 24, rotation = 270, status = 1 },
+            { id = "trains_and_cars", x = 17, y = 9, chance = 24, rotation = 270, status = 1 },
+            { id = "trains_lab_entrance", x = 18, y = 90, chance = 20, rotation = 90, status = 1 },
         },
     },
 }
