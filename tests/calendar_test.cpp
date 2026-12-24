@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
+#include "legacy_frontends/menus/calendar_ui.h"
 #include "cata_catch.h"
 #include "domains/systems/cata_scope_helpers.h"
 #include "domains/worldgen/climate_seasons.h"
@@ -230,4 +231,79 @@ TEST_CASE( "time_point_to_string", "[calendar]" )
     CHECK( to_string( calendar::turn_zero + 364_days - calendar::turn_zero_offset() ) ==
            "Year 2, Winter, day 11 12:00:00AM" );
     CHECK( to_string( calendar::turn_zero + 364_days ) == "Year 2, Spring, day 1 12:00:00AM" );
+}
+
+TEST_CASE( "calendar_ui_day_hour_and_min_bound_behavior", "[calendar]" )
+{
+    regional_climate::set_calendar_location( std::nullopt );
+    const int old_length = to_days<int>( calendar::season_length() );
+    on_out_of_scope restore_season_length( [old_length]() {
+        calendar::set_season_length( old_length );
+    } );
+    calendar::set_season_length( 91 );
+    override_option months_on( "SHOW_MONTHS", "true" );
+    REQUIRE( calendar_ui::uses_civil_months() );
+
+    // March has 31 days in the 364-day calendar; setting every day and hour keeps exact values.
+    const time_point march_21 = calendar::turn_zero + 8_hours;
+    for( int day = 1; day <= 31; ++day ) {
+        const time_point picked = calendar_ui::set_day_value( march_21, day, 0 );
+        const auto [m, d] = month_and_day( picked );
+        CHECK( m == month::MARCH );
+        CHECK( d == day );
+        CHECK( hour_of_day<int>( picked ) == 8 );
+    }
+    for( int hour = 0; hour <= 23; ++hour ) {
+        const time_point picked = calendar_ui::set_hour_value( march_21, hour, 0 );
+        CHECK( month_and_day( picked ) == std::make_pair( month::MARCH, 21 ) );
+        CHECK( hour_of_day<int>( picked ) == hour );
+    }
+
+    // Direct hour input clamps to [0, 23]; stepping wraps across days.
+    const time_point late_day = calendar::turn_zero + 15_days + 23_hours;
+    const time_point clamped_hr = calendar_ui::set_hour_value( late_day, 24, 0 );
+    CHECK( month_and_day( clamped_hr ) == month_and_day( late_day ) );
+    CHECK( hour_of_day<int>( clamped_hr ) == 23 );
+    const time_point wrapped_hr = calendar_ui::set_hour_value( late_day, 23, 1 );
+    CHECK( wrapped_hr == late_day + 1_hours );
+    CHECK( hour_of_day<int>( wrapped_hr ) == 0 );
+
+    // Clamping against min_value preserves hour when still >= min_value, and never goes below.
+    const time_point min_tp = calendar::turn_zero + 10_days + 6_hours;
+    const time_point later_day = calendar::turn_zero + 20_days + 14_hours;
+    const time_point clamped_day = calendar_ui::set_day_value( later_day, 1, 0, min_tp );
+    CHECK( clamped_day >= min_tp );
+    CHECK( hour_of_day<int>( clamped_day ) == 14 );
+    const time_point early_hour_day = calendar::turn_zero + 20_days + 2_hours;
+    CHECK( calendar_ui::set_day_value( early_hour_day, 1, 0, min_tp ) == min_tp );
+}
+
+TEST_CASE( "calendar_ui_season_mode_non_91_day_length", "[calendar]" )
+{
+    regional_climate::set_calendar_location( std::nullopt );
+    const int old_length = to_days<int>( calendar::season_length() );
+    on_out_of_scope restore_season_length( [old_length]() {
+        calendar::set_season_length( old_length );
+    } );
+    calendar::set_season_length( 14 );
+    REQUIRE_FALSE( calendar_ui::uses_civil_months() );
+
+    const time_point start = calendar::turn_zero + 5_days + 10_hours;
+    const time_point day_14 = calendar_ui::set_day_value( start, 14, 0 );
+    CHECK( season_of_year( day_14 ) == SPRING );
+    CHECK( day_of_season<int>( day_14 ) + 1 == 14 );
+    CHECK( hour_of_day<int>( day_14 ) == 10 );
+
+    // Clamping day to season_length (14) and editing hour must never jump the day.
+    CHECK( day_of_season<int>( calendar_ui::set_day_value( start, 30, 0 ) ) + 1 == 14 );
+    for( int hour = 0; hour <= 23; ++hour ) {
+        const time_point h_tp = calendar_ui::set_hour_value( day_14, hour, 0 );
+        CHECK( day_of_season<int>( h_tp ) + 1 == 14 );
+        CHECK( hour_of_day<int>( h_tp ) == hour );
+    }
+
+    const time_point summer = calendar_ui::set_month_or_season_value( day_14, 2, 0 );
+    CHECK( season_of_year( summer ) == SUMMER );
+    CHECK( day_of_season<int>( summer ) + 1 == 14 );
+    CHECK( hour_of_day<int>( summer ) == 10 );
 }
