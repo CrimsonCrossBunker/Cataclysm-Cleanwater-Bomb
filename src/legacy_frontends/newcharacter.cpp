@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/newcharacter_internal.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::legacy_frontends::menus::newcharacter_detail
 {
