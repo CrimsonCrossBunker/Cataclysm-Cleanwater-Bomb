@@ -234,7 +234,11 @@ function M.grant_trait(actor, trait_id) apply_actor_id(services.mutations.replac
 function M.lose_trait(actor, trait_id) apply_actor_id(services.mutations.erase, actor, "mutation", trait_id) end
 function M.add_bionic(actor, bid) apply_actor_id(services.bionics.grant, actor, "bionic", bid) end
 function M.lose_bionic(actor, bid) apply_actor_id(services.bionics.remove_type, actor, "bionic", bid) end
-function M.has_flag(actor, flag_id) return check_actor_id(services.characters.has_flag, actor, "json_flag", flag_id) end
+function M.has_flag(actor, flag_id)
+    if not (actor and type(flag_id) == "string" and flag_id ~= "") then return false end
+    local r = services.creatures.has_flag_text(actor, flag_id)
+    return r.ok and r.value == true
+end
 function M.has_worn_flag(actor, flag_id) return check_actor_id(services.inventory.has_worn_flag, actor, "json_flag", flag_id) end
 function M.has_item(actor, item_id) return check_actor_id(services.inventory.has_type, actor, "item", item_id) end
 function M.remove_item(actor, item_id) apply_actor_id(services.inventory.remove_type, actor, "item", item_id) end
