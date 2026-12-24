@@ -460,8 +460,11 @@ void npc::heal_player( Character &patient )
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr );
     const map &here = rt->current_map();
 
-    // Avoid more than one first aid activity at a time.
+    // Avoid more than one first aid activity at a time; advance the active one.
     if( Character::has_activity( ACT_FIRSTAID ) ) {
+        if( !do_player_activity() ) {
+            move_pause();
+        }
         return;
     }
 
@@ -485,11 +488,16 @@ void npc::heal_player( Character &patient )
     item &used = get_healing_item( ai_cache.can_heal );
     if( used.is_null() ) {
         debugmsg( "%s tried to heal you but has no healing item", disp_name() );
+        move_pause();
         return;
     }
     if( !is_hallucination() ) {
+        const int old_moves = moves;
         int charges_used = used.type->invoke( this, used, patient.pos_bub(), "heal" ).value_or( 0 );
         ccb::domains::character::consume_charges( *this,  used, charges_used );
+        if( moves == old_moves ) {
+            move_pause();
+        }
     } else {
         pretend_heal( patient, used );
     }
@@ -552,14 +560,18 @@ void npc::heal_self()
         }
     }
 
-    // Avoid more than one first aid activity at a time.
+    // Avoid more than one first aid activity at a time; advance the active one.
     if( Character::has_activity( ACT_FIRSTAID ) ) {
+        if( !do_player_activity() ) {
+            move_pause();
+        }
         return;
     }
 
     item &used = get_healing_item( ai_cache.can_heal );
     if( used.is_null() ) {
         debugmsg( "%s tried to heal self but has no healing item", disp_name() );
+        move_pause();
         return;
     }
 
@@ -567,9 +579,13 @@ void npc::heal_self()
     add_msg_if_player_sees( *this, _( "%1$s starts applying a %2$s." ), disp_name(), used.tname() );
     warn_about( "heal_self", 1_turns );
 
+    const int old_moves = moves;
     int charges_used = used.type->invoke( this, used, pos_bub(), "heal" ).value_or( 0 );
     if( used.is_medication() && charges_used > 0 ) {
         ccb::domains::character::consume_charges( *this,  used, charges_used );
+    }
+    if( moves == old_moves ) {
+        move_pause();
     }
 }
 

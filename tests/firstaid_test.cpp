@@ -9,6 +9,7 @@
 #include "cata_catch.h"
 #include "domains/character/character.h"
 #include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
 #include "item.h"
 #include "domains/items/item_location.h"
 #include "domains/items/itype.h"
@@ -24,6 +25,8 @@
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 
 static const efftype_id effect_bandaged( "bandaged" );
+
+static const flag_id json_flag_FILTHY( "FILTHY" );
 
 static const itype_id itype_bandages( "bandages" );
 
@@ -152,4 +155,49 @@ TEST_CASE( "npc_does_healing", "[activity][firstaid][npc]" )
             }
         }
     }
+}
+
+TEST_CASE( "npc_firstaid_progresses_and_skips_filthy_items", "[activity][firstaid][npc]" )
+{
+    avatar &dummy = get_avatar();
+    clear_avatar();
+    clear_map_without_vision();
+    const bodypart_id right_arm( "arm_r" );
+    npc &dunsel = spawn_npc( dummy.pos_bub().xy() + point::east, "test_talker" );
+    clear_character( dunsel, true );
+    set_time( calendar::turn_zero + 12_hours );
+    dunsel.set_skill_level( skill_firstaid, 10 );
+    dunsel.set_mission( NPC_MISSION_SHELTER );
+    dunsel.set_attitude( NPCATT_NULL );
+    dunsel.apply_damage( nullptr, right_arm, 40 );
+
+    item filthy_bandage( itype_bandages, calendar::turn, 1 );
+    filthy_bandage.set_flag( json_flag_FILTHY );
+    dunsel.i_add( filthy_bandage );
+    const healing_options needed = dunsel.patient_assessment( dunsel );
+    REQUIRE( needed.bandage );
+    CHECK_FALSE( dunsel.has_healing_options( needed ).any_true() );
+    CHECK( dunsel.get_healing_item( needed ).is_null() );
+
+    item_location bandages = dunsel.i_add( item( itype_bandages, calendar::turn, 1 ) );
+    REQUIRE( dunsel.has_healing_options( needed ).bandage );
+    const std::string diagnostic = capture_debugmsg_during( [&]() {
+        bandages->type->invoke( &dunsel, *bandages, dunsel.pos_bub(), "heal" );
+        REQUIRE( dunsel.has_activity( ACT_FIRSTAID ) );
+        dunsel.set_moves( dunsel.get_speed() );
+        const int moves_before_heal = dunsel.get_moves();
+        dunsel.heal_self();
+        CHECK( dunsel.get_moves() < moves_before_heal );
+        for( int step = 0; step < 20 && dunsel.has_activity( ACT_FIRSTAID ); ++step ) {
+            dunsel.set_moves( dunsel.get_speed() );
+            const int moves_before_move = dunsel.get_moves();
+            dunsel.move();
+            CHECK( dunsel.get_moves() < moves_before_move );
+        }
+    } );
+    CHECK( diagnostic.empty() );
+    CHECK_FALSE( dunsel.has_activity( ACT_FIRSTAID ) );
+    CHECK( dunsel.has_effect( effect_bandaged, right_arm ) );
+    CHECK( dunsel.mission == NPC_MISSION_SHELTER );
+    CHECK( dunsel.get_attitude() == NPCATT_NULL );
 }
