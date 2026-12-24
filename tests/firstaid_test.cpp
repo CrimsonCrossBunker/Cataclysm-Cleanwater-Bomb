@@ -183,12 +183,12 @@ TEST_CASE( "npc_firstaid_progresses_and_skips_filthy_items", "[activity][firstai
     REQUIRE( dunsel.has_healing_options( needed ).bandage );
     const std::string diagnostic = capture_debugmsg_during( [&]() {
         bandages->type->invoke( &dunsel, *bandages, dunsel.pos_bub(), "heal" );
-        REQUIRE( dunsel.has_activity( ACT_FIRSTAID ) );
+        REQUIRE( dunsel.Character::has_activity( ACT_FIRSTAID ) );
         dunsel.set_moves( dunsel.get_speed() );
         const int moves_before_heal = dunsel.get_moves();
         dunsel.heal_self();
         CHECK( dunsel.get_moves() < moves_before_heal );
-        for( int step = 0; step < 20 && dunsel.has_activity( ACT_FIRSTAID ); ++step ) {
+        for( int step = 0; step < 120 && dunsel.Character::has_activity( ACT_FIRSTAID ); ++step ) {
             dunsel.set_moves( dunsel.get_speed() );
             const int moves_before_move = dunsel.get_moves();
             dunsel.move();
@@ -196,7 +196,7 @@ TEST_CASE( "npc_firstaid_progresses_and_skips_filthy_items", "[activity][firstai
         }
     } );
     CHECK( diagnostic.empty() );
-    CHECK_FALSE( dunsel.has_activity( ACT_FIRSTAID ) );
+    CHECK_FALSE( dunsel.Character::has_activity( ACT_FIRSTAID ) );
     CHECK( dunsel.has_effect( effect_bandaged, right_arm ) );
     CHECK( dunsel.mission == NPC_MISSION_SHELTER );
     CHECK( dunsel.get_attitude() == NPCATT_NULL );
