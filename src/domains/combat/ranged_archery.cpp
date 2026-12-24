@@ -23,6 +23,7 @@
 #include "domains/systems/cached_options.h" // IWYU pragma: keep
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/color.h"
 #include "domains/creatures/creature.h"

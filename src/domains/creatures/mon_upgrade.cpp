@@ -1,5 +1,8 @@
 #include "mon_internal.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 #include "domains/game/world_ops.h"
+#include "domains/map/map.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
@@ -37,7 +40,7 @@ void spawn_multi_upgrade_pack( monster &self, map &here,
                 monster *spawned = ccb::domains::game::place_critter_at( *rt, mgr.id, spawn_pos );
                 if( spawned ) {
                     spawned->friendly = self.friendly;
-                    spawned->inherit_weather_exposure( self );
+                    ccb::domains::creatures::inherit_weather_exposure( *spawned, self );
                 }
             }
         }
