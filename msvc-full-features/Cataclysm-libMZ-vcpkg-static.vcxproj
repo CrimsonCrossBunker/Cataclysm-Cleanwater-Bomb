@@ -2512,6 +2512,11 @@
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\hook_specs.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\platform_event_dispatch.cpp">
       <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />

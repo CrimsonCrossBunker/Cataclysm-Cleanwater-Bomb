@@ -1593,6 +1593,7 @@
     <ClCompile Include="..\src\domains\creatures\mon_lifecycle.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_pets_items.cpp" />
     <ClCompile Include="..\src\domains\creatures\mon_turns_death.cpp" />
+    <ClCompile Include="..\src\domains\creatures\mon_upgrade.cpp" />
     <ClCompile Include="..\src\domains\creatures\monattack.cpp" />
     <ClCompile Include="..\src\domains\creatures\monattack_blob_swarm.cpp" />
     <ClCompile Include="..\src\domains\creatures\monattack_bots_medical_ops.cpp" />

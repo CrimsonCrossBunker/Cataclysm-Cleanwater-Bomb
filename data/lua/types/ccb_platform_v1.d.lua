@@ -12780,10 +12780,21 @@ function CcbPlatformRuntime.on(event_name, handler_id) end
 ---@class CcbNativeHookOptions
 ---@field priority? integer Native signed-int execution priority; defaults to zero. Higher priorities run first across Mods. Equal priorities retain Mod-load and subscription order.
 
+---@class CcbMonsterUpgradedHookPayload
+---@field hook 'on_monster_upgraded'
+---@field cancellable boolean Always false for this observe-only hook.
+---@field monster GameHandle Live upgraded monster handle; in-place native upgrade preserves `services.variables`.
+---@field from_type GameId GameId<monster> before this upgrade step.
+---@field to_type GameId GameId<monster> after this upgrade step.
+---@field position {coordinate_space:'abs_ms',x:integer,y:integer,z:integer} Copied absolute map-square coordinates; use services.coords.tripoint_abs_ms to construct a coordinate value for world services.
+---@field reason 'age_grow'|'half_life' Native upgrade trigger category.
+
 ---@param hook_name string Native synchronous hook name from the checked hook catalog.
 ---@param handler_id string Named Platform handler.
 ---@param options? CcbNativeHookOptions Optional ordering within this hook; handler payload versions are independent.
 ---Each dispatch snapshots its subscriber order; registrations made by callbacks begin on later dispatches.
+---`on_monster_upgraded` receives CcbMonsterUpgradedHookPayload synchronously after each native upgrade step
+---(including `grow_at_age` and `half_life`), while preserving the monster's native `services.variables`.
 function CcbPlatformRuntime.hook(hook_name, handler_id, options) end
 
 ---Render a low-level Lua-owned topic inside the native NPC dialogue window.
