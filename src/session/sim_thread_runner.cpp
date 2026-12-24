@@ -89,7 +89,7 @@ void run_ui_pump_loop(
         if( bridge.try_service_sync_ui_request() ) {
             const auto after_sync = std::chrono::steady_clock::now();
             if( after_sync >= next_frame_due + clamped_period ) {
-                next_frame_due = after_sync + clamped_period;
+                next_frame_due = after_sync;
                 jitter.reset();
             }
             continue;

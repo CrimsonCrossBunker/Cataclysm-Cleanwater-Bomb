@@ -346,7 +346,7 @@ void cataimgui::client::new_frame( int display_buffer_w, int display_buffer_h )
             GetRendererOutputSize( sdl_renderer, &output_w, &output_h );
         }
         const point sz = imgui_frame_display_size( display_buffer_w, display_buffer_h,
-            output_w, output_h );
+                         output_w, output_h );
         if( sz.x > 0 && sz.y > 0 ) {
             io.DisplaySize = ImVec2( static_cast<float>( sz.x ), static_cast<float>( sz.y ) );
             io.DisplayFramebufferScale = ImVec2( 1.0f, 1.0f );
@@ -498,12 +498,14 @@ bool cataimgui::client::want_capture_mouse()
 
 bool cataimgui::client::want_capture_keyboard()
 {
-    return ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().WantCaptureKeyboard;
+    return ImGui::GetCurrentContext() != nullptr && ui_adaptor::has_imgui() &&
+           ImGui::GetIO().WantCaptureKeyboard;
 }
 
 bool cataimgui::client::want_text_input()
 {
-    return ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().WantTextInput;
+    return ImGui::GetCurrentContext() != nullptr && ui_adaptor::has_imgui() &&
+           ImGui::GetIO().WantTextInput;
 }
 
 ImGuiID cataimgui::client::vertical_scroll_window_at( const float x, const float y )
@@ -885,6 +887,9 @@ cataimgui::window::~window()
             ImGui::ClearActiveID();
             ImGui::GetIO().ClearInputKeys();
             ImGui::GetIO().ClearInputMouse();
+            ImGui::GetIO().WantCaptureMouse = false;
+            ImGui::GetIO().WantCaptureKeyboard = false;
+            ImGui::GetIO().WantTextInput = false;
             GImGui->InputEventsQueue.resize( 0 );
 #ifdef TILES
             // Removes leftover ImGui artifacts
