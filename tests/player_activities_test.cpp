@@ -51,10 +51,13 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_reload.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/choice_session.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_BOLTCUTTING( "ACT_BOLTCUTTING" );
@@ -2316,4 +2319,126 @@ TEST_CASE( "trunk_construction_starts_owned_plank_activity", "[activity][constru
     who.mind().activity.do_turn( who );
     CHECK( who.mind().activity.id() == ACT_CHOP_PLANKS );
     who.cancel_activity();
+}
+
+TEST_CASE( "efiledevice_filters_locked_incompatible_and_empty_devices", "[activity][edevice]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    avatar &who = get_avatar();
+    who.wear_item( item( itype_test_backpack ) );
+
+    auto make_charged = []( const std::string &id, const bool browsed ) {
+        item dev( itype_id( id ), calendar::turn );
+        const int cap = ccb::domains::items::ammo_capacity( dev, ammotype( "battery" ) );
+        if( cap > 0 ) {
+            dev.ammo_set( itype_id( "battery" ), cap );
+        }
+        ccb::domains::items::set_browsed( dev, browsed );
+        return dev;
+    };
+
+    auto query_devs = [&]( item_location &used_loc, const int op_index ) -> ccb::protocol::ChoiceSpec {
+        std::vector<ccb::protocol::ChoiceAnswer> answers;
+        ccb::protocol::ChoiceAnswer pick_op;
+        pick_op.choice_id = "iuse::manage_efiles";
+        pick_op.selected_index = op_index;
+        answers.push_back( pick_op );
+        ccb::sim::ChoiceSession session( answers );
+        const ccb::sim::ScopedChoiceSession bind_choices( *who.world(), &session );
+        iuse::efiledevice( &who, used_loc.get_item(), who.pos_bub() );
+        REQUIRE( session.pending_choice().has_value() );
+        return *session.pending_choice();
+    };
+
+    item_location phone = who.i_add( make_charged( "smart_phone", true ) );
+    item_location laptop = who.i_add( make_charged( "laptop", true ) );
+    item_location locked = who.i_add( make_charged( "smart_phone_locked", false ) );
+    item_location usb = who.i_add( make_charged( "usb_drive", false ) );
+    item_location mem_card = who.i_add( make_charged( "memory_card", false ) );
+    item_location other_phone = who.i_add( make_charged( "smart_phone", false ) );
+    item dead_phone( itype_id( "smart_phone" ), calendar::turn );
+    ccb::domains::items::set_browsed( dead_phone, false );
+    ccb::domains::items::ammo_unset( dead_phone );
+    item_location dead_phone_loc = who.i_add( dead_phone );
+    REQUIRE( phone );
+    REQUIRE( laptop );
+    REQUIRE( locked );
+    REQUIRE( usb );
+    REQUIRE( mem_card );
+    REQUIRE( other_phone );
+    REQUIRE( dead_phone_loc );
+
+    SECTION( "combo_browse_move_from_smartphone_excludes_locked_usb_and_discharged" ) {
+        // menu_opts[0] == efd_combo_bm
+        const ccb::protocol::ChoiceSpec spec = query_devs( phone, 0 );
+        CHECK( spec.choice_id == "iuse::manage_efiles_devs" );
+        CHECK( spec.kind == ccb::protocol::ChoiceKind::select_many );
+        std::string all_labels;
+        for( const ccb::protocol::ChoiceOption &opt : spec.options ) {
+            all_labels += opt.label + "\n";
+        }
+        CAPTURE( all_labels );
+        // Only the charged unbrowsed smartphone and the memory card should be eligible.
+        CHECK( spec.options.size() == 2 );
+        CHECK( all_labels.find( "locked" ) == std::string::npos );
+        CHECK( all_labels.find( "USB" ) == std::string::npos );
+        CHECK( all_labels.find( "memory card" ) != std::string::npos );
+        CHECK( all_labels.find( "smartphone" ) != std::string::npos );
+    }
+
+    SECTION( "combo_browse_move_from_laptop_includes_usb_but_excludes_locked" ) {
+        const ccb::protocol::ChoiceSpec spec = query_devs( laptop, 0 );
+        CHECK( spec.choice_id == "iuse::manage_efiles_devs" );
+        std::string all_labels;
+        for( const ccb::protocol::ChoiceOption &opt : spec.options ) {
+            all_labels += opt.label + "\n";
+        }
+        CAPTURE( all_labels );
+        // Unbrowsed usb_drive, memory_card, and charged smart_phone (excludes locked and dead).
+        CHECK( spec.options.size() == 3 );
+        CHECK( all_labels.find( "locked" ) == std::string::npos );
+        CHECK( all_labels.find( "USB" ) != std::string::npos );
+        CHECK( all_labels.find( "memory card" ) != std::string::npos );
+        CHECK( all_labels.find( "smartphone" ) != std::string::npos );
+    }
+
+    SECTION( "move_onto_this_requires_browsed_device_with_files" ) {
+        ccb::domains::items::set_browsed( *mem_card, true );
+        ccb::domains::items::set_browsed( *other_phone, true );
+        REQUIRE( mem_card->put_in( item( itype_test_efile_copiable ),
+                                   pocket_type::E_FILE_STORAGE ).success() );
+        // menu_opts[4] == efd_move_onto_this when used device is browsed.
+        const ccb::protocol::ChoiceSpec spec = query_devs( phone, 4 );
+        CHECK( spec.choice_id == "iuse::manage_efiles_devs" );
+        CHECK( spec.kind == ccb::protocol::ChoiceKind::select_many );
+        std::string all_labels;
+        for( const ccb::protocol::ChoiceOption &opt : spec.options ) {
+            all_labels += opt.label + "\n";
+        }
+        CAPTURE( all_labels );
+        // Only the browsed memory card contains files; empty other_phone and laptop are excluded.
+        CHECK( spec.options.size() == 1 );
+        CHECK( all_labels.find( "memory card" ) != std::string::npos );
+    }
+
+    SECTION( "read_external_uses_single_select_and_requires_fast_unusable_device" ) {
+        ccb::domains::items::set_browsed( *mem_card, true );
+        ccb::domains::items::set_browsed( *usb, true );
+        ccb::domains::items::set_browsed( *other_phone, true );
+        // menu_opts[3] == efd_read_external when used device is browsed.
+        const ccb::protocol::ChoiceSpec spec = query_devs( phone, 3 );
+        CHECK( spec.choice_id == "iuse::manage_efiles_read_dev" );
+        CHECK( spec.kind == ccb::protocol::ChoiceKind::select_one );
+        std::string all_labels;
+        for( const ccb::protocol::ChoiceOption &opt : spec.options ) {
+            all_labels += opt.label + "\n";
+        }
+        CAPTURE( all_labels );
+        // Only memory_card is browsed, non-usable, and fast-compatible with smart_phone.
+        CHECK( spec.options.size() == 1 );
+        CHECK( all_labels.find( "memory card" ) != std::string::npos );
+        CHECK( all_labels.find( "USB" ) == std::string::npos );
+        CHECK( all_labels.find( "smartphone" ) == std::string::npos );
+    }
 }
