@@ -398,9 +398,9 @@ struct butcher_menu_descriptor {
     bool use_fine_tool;
 };
 
-static const std::array<butcher_menu_descriptor, 8> &butcher_menu_descriptors()
+static const std::array<butcher_menu_descriptor, 7> &butcher_menu_descriptors()
 {
-    static const std::array<butcher_menu_descriptor, 8> table = {{
+    static const std::array<butcher_menu_descriptor, 7> table = {{
             {
                 butcher_type::QUICK, "quick", translate_marker( "Quick butchery" ), 'B',
                 translate_marker( "This technique is used when you are in a hurry, "

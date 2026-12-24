@@ -1,9 +1,11 @@
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "domains/crafting/butchery.h"
+#include "domains/crafting/butchery_submenu.h"
 #include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "domains/systems/coordinates.h"
@@ -24,12 +26,16 @@
 #include "domains/crafting/recipe_dictionary.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/type_id.h"
+#include "protocol/command.h"
+#include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_knife_combat( "knife_combat" );
 static const itype_id itype_test_rag_bundle( "test_rag_bundle" );
 
 static const mtype_id mon_chicken( "mon_chicken" );
 static const mtype_id mon_deer( "mon_deer" );
+static const mtype_id mon_turtle_snapping_common( "mon_turtle_snapping_common" );
 static const mtype_id mon_zombie( "mon_zombie" );
 
 static const skill_id skill_survival( "survival" );
@@ -157,4 +163,70 @@ TEST_CASE( "coarse_butchery_progress_only_blocks_its_own_corpse", "[butchery][ba
     CHECK( butcher_action_applicable( you, fresh, butcher_type::FULL ) );
     CHECK( butcher_action_applicable( you, started, butcher_type::QUICK ) );
     CHECK( butcher_action_applicable( you, started, butcher_type::DISMEMBER ) );
+}
+
+TEST_CASE( "butcher_submenu_emits_seven_valid_options_without_null_entry",
+           "[butchery][submenu][regression]" )
+{
+    clear_avatar();
+    clear_map();
+    avatar &you = get_avatar();
+    map &here = get_map();
+    item knife( itype_knife_combat );
+    you.wield( knife );
+
+    const tripoint_bub_ms pos = you.pos_bub();
+    item_location corpse = here.add_item_or_charges_ret_loc(
+                               pos, item::make_corpse( mon_turtle_snapping_common, calendar::turn ) );
+    REQUIRE( corpse );
+
+    map_stack items = here.i_at( pos );
+    std::vector<map_stack::iterator> corpses;
+    for( map_stack::iterator it = items.begin(); it != items.end(); ++it ) {
+        if( it->is_corpse() ) {
+            corpses.push_back( it );
+        }
+    }
+    REQUIRE( corpses.size() == 1 );
+
+    SECTION( "fresh_corpse_lists_seven_non_empty_options" ) {
+        std::vector<ccb::protocol::ChoiceAnswer> answers;
+        ccb::sim::ChoiceSession session( answers );
+        const ccb::sim::ScopedChoiceSession bind_choices( *you.world(), &session );
+
+        CHECK_FALSE( butcher_submenu( you, corpses, 0 ).has_value() );
+        REQUIRE( session.pending_choice().has_value() );
+        const ccb::protocol::ChoiceSpec &spec = *session.pending_choice();
+        CHECK( spec.choice_id == "butchery::choose_type" );
+        REQUIRE( spec.options.size() == 7 );
+        for( const ccb::protocol::ChoiceOption &opt : spec.options ) {
+            CHECK_FALSE( opt.id.empty() );
+            CHECK_FALSE( opt.label.empty() );
+            CHECK( opt.id != "dismember" );
+        }
+
+        ccb::protocol::ChoiceAnswer pick_quick;
+        pick_quick.choice_id = "butchery::choose_type";
+        pick_quick.selected_id = "quick";
+        session.push_answer( pick_quick );
+        CHECK( butcher_submenu( you, corpses, 0 ) == butcher_type::QUICK );
+    }
+
+    SECTION( "frozen_corpse_without_metal_saw_disables_all_seven_options" ) {
+        corpse->set_flag( flag_FROZEN );
+        std::vector<ccb::protocol::ChoiceAnswer> answers;
+        ccb::sim::ChoiceSession session( answers );
+        const ccb::sim::ScopedChoiceSession bind_choices( *you.world(), &session );
+
+        CHECK_FALSE( butcher_submenu( you, corpses, 0 ).has_value() );
+        REQUIRE( session.pending_choice().has_value() );
+        const ccb::protocol::ChoiceSpec &spec = *session.pending_choice();
+        CHECK( spec.choice_id == "butchery::choose_type" );
+        REQUIRE( spec.options.size() == 7 );
+        for( const ccb::protocol::ChoiceOption &opt : spec.options ) {
+            CHECK_FALSE( opt.id.empty() );
+            CHECK_FALSE( opt.label.empty() );
+            CHECK_FALSE( opt.enabled );
+        }
+    }
 }
