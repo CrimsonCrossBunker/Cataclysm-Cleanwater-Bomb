@@ -561,8 +561,8 @@ std::optional<std::string> presentation_input_text_ui(
     }
     string_input_popup popup;
     popup.title( prompt ).text( initial ).description( description )
-         .width( width ).max_length( maximum )
-         .only_digits( only_digits );
+    .width( width ).max_length( maximum )
+    .only_digits( only_digits );
     popup.query();
     if( popup.canceled() ) {
         return std::nullopt;

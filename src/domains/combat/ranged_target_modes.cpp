@@ -92,9 +92,9 @@ target_handler::trajectory query_target_trajectory(
     hints.push_back( { "range", std::to_string( effective_range ), true } );
     const ccb::sim::ScopedChoiceContext bind_ctx( you.world(), ctx );
     const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active(
-        you.world(),
-        ccb::protocol::ChoiceSpec::target_coord( choice_id, _( "Select target" ),
-            std::move( hints ) ) );
+                you.world(),
+                ccb::protocol::ChoiceSpec::target_coord( choice_id, _( "Select target" ),
+                        std::move( hints ) ) );
     if( !ans ) {
         if( out_cancelled != nullptr &&
             ccb::sim::active_choice_session( you.world() ) == nullptr ) {
@@ -120,7 +120,8 @@ target_handler::trajectory query_target_trajectory(
     if( !here.inbounds( target_abs ) ) {
         return {};
     }
-    const tripoint_bub_ms origin = ccb::domains::maps::observer_position( here, you );
+    const tripoint_bub_ms origin = ctx != nullptr && ctx->origin ? here.get_bub( *ctx->origin ) :
+                                   ccb::domains::maps::observer_position( here, you );
     const tripoint_bub_ms dst = here.get_bub( target_abs );
     if( dst == origin ) {
         return { dst };
@@ -129,13 +130,29 @@ target_handler::trajectory query_target_trajectory(
 }
 } // namespace
 
-target_handler::trajectory target_handler::mode_select_only( Character &you, int range )
+namespace
+{
+target_handler::trajectory select_only_from( Character &you, int range,
+        const std::optional<tripoint_abs_ms> &origin )
 {
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     ccb::domains::combat::ActiveTargetUiContext ctx;
     ctx.you = &you;
     ctx.range = range > 0 ? range : MAX_VIEW_DISTANCE;
+    ctx.origin = origin;
     return query_target_trajectory( you, "ranged::mode_select_only", ctx.range, &ctx );
+}
+} // namespace
+
+target_handler::trajectory target_handler::mode_select_only( Character &you, int range )
+{
+    return select_only_from( you, range, std::nullopt );
+}
+
+target_handler::trajectory target_handler::mode_select_only( Character &you, int range,
+        const tripoint_abs_ms &origin )
+{
+    return select_only_from( you, range, origin );
 }
 
 target_handler::trajectory target_handler::mode_fire( Character &you, aim_activity_actor &activity )
@@ -303,7 +320,7 @@ bool gunmode_checks_common( Character &you, const map &m, std::vector < std::str
         result = false;
     }
 
-    if( you.has_trait( trait_GUNSHY ) && ccb::domains::items::is_firearm( *(gmode) ) ) {
+    if( you.has_trait( trait_GUNSHY ) && ccb::domains::items::is_firearm( *( gmode ) ) ) {
         messages.push_back( string_format( _( "You're too gun-shy to use this." ) ) );
         result = false;
     }
@@ -316,15 +333,17 @@ bool gunmode_checks_common( Character &you, const map &m, std::vector < std::str
     }
 
     const optional_vpart_position vp = m.veh_at( you.pos_bub() );
-    if( vp && vp->vehicle().player_in_control( m, you ) && ( ccb::domains::items::is_two_handed( *(gmode),  you ) ||
-            gmode->has_flag( flag_FIRE_TWOHAND ) ) ) {
+    if( vp && vp->vehicle().player_in_control( m, you ) &&
+        ( ccb::domains::items::is_two_handed( *( gmode ),  you ) ||
+          gmode->has_flag( flag_FIRE_TWOHAND ) ) ) {
         messages.push_back( string_format( _( "You can't fire your %s while driving." ),
                                            gmode->tname() ) );
         result = false;
     }
 
-    if( gmode->has_flag( flag_FIRE_TWOHAND ) && ( !ccb::domains::character::has_two_arms_lifting( you ) ||
-            you.worn_with_flag( flag_RESTRICT_HANDS ) ) ) {
+    if( gmode->has_flag( flag_FIRE_TWOHAND ) &&
+        ( !ccb::domains::character::has_two_arms_lifting( you ) ||
+          you.worn_with_flag( flag_RESTRICT_HANDS ) ) ) {
         messages.push_back( string_format( _( "You need two free hands to fire your %s." ),
                                            gmode->tname() ) );
         result = false;
@@ -337,27 +356,27 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
                             const gun_mode &gmode )
 {
     bool result = true;
-    if( !ccb::domains::items::ammo_sufficient( *(gmode),  &you ) &&
+    if( !ccb::domains::items::ammo_sufficient( *( gmode ),  &you ) &&
         !gmode->has_flag( flag_RELOAD_AND_SHOOT ) &&
-        !ccb::domains::items::has_spent_chamber_casing( *(gmode) ) ) {
+        !ccb::domains::items::has_spent_chamber_casing( *( gmode ) ) ) {
         if( !gmode->ammo_remaining( ) ) {
             messages.push_back( string_format( _( "Your %s is empty!" ), gmode->tname() ) );
-        } else if( ccb::domains::items::uses_firing_requirements( *(gmode) ) ) {
+        } else if( ccb::domains::items::uses_firing_requirements( *( gmode ) ) ) {
             messages.push_back( string_format( _( "Your %s needs to fire: %s." ),
                                                gmode->tname(),
-                                               ccb::domains::items::format_consumption_requirements( *(gmode), 
-                                                   /*method=*/"", ccb::domains::items::gun_get_mode_id( *(gmode) ) ) ) );
+                                               ccb::domains::items::format_consumption_requirements( *( gmode ),
+                                                       /*method=*/"", ccb::domains::items::gun_get_mode_id( *( gmode ) ) ) ) );
         } else {
             messages.push_back( string_format( _( "Your %s needs %i charges to fire!" ),
-                                               gmode->tname(), ccb::domains::items::ammo_required( *(gmode) ) ) );
+                                               gmode->tname(), ccb::domains::items::ammo_required( *( gmode ) ) ) );
         }
         result = false;
     }
 
-    if( ccb::domains::items::get_gun_energy_drain( *(gmode) ) > 0_kJ &&
-        ( !ccb::domains::items::uses_firing_requirements( *(gmode) ) ||
+    if( ccb::domains::items::get_gun_energy_drain( *( gmode ) ) > 0_kJ &&
+        ( !ccb::domains::items::uses_firing_requirements( *( gmode ) ) ||
           gmode->has_flag( flag_FIRING_EXT_POWER ) ) ) {
-        const units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( *(gmode) );
+        const units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( *( gmode ) );
         bool is_mech_weapon = false;
         if( you.is_mounted() ) {
             monster *mons = you.body_state().mounted_creature.get();
@@ -366,8 +385,8 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
             }
         }
 
-        units::energy available_energy = ccb::domains::items::energy_remaining( *(gmode),  &you );
-        if( ccb::domains::items::uses_firing_requirements( *(gmode) ) ) {
+        units::energy available_energy = ccb::domains::items::energy_remaining( *( gmode ),  &you );
+        if( ccb::domains::items::uses_firing_requirements( *( gmode ) ) ) {
             available_energy = 0_kJ;
             if( gmode->has_flag( flag_USE_UPS ) ) {
                 available_energy += ccb::domains::character::available_ups( you );
@@ -396,8 +415,8 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
 
     if( gmode->has_flag( flag_MOUNTED_GUN ) ) {
         const bool v_mountable = static_cast < bool >( m.veh_at(
-                you.pos_bub() ).part_with_feature( "MOUNTABLE",
-                    true ) );
+                                     you.pos_bub() ).part_with_feature( "MOUNTABLE",
+                                             true ) );
         bool t_mountable = m.has_flag_ter_or_furn( ter_furn_flag::TFLAG_MOUNTABLE, you.pos_bub() );
         if( !t_mountable && !v_mountable ) {
             messages.push_back( string_format(

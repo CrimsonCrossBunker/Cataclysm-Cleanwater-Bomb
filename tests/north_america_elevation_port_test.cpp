@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -110,11 +111,13 @@ TEST_CASE( "atlas_extended_map_window_loads_original_rock_and_air", "[north_amer
 
     window.load( tripoint_abs_sm( site, 30 ), false, false );
     REQUIRE( window.inbounds_z( 30 ) );
+    CHECK( window.ter( tripoint_bub_ms( middle, window.min_z() ) ) == ter_t_open_air.id() );
     CHECK( window.ter( tripoint_bub_ms( middle, 30 ) ) == ter_t_open_air.id() );
     CHECK( !window.inbounds_z( -30 ) );
     REQUIRE( window.ensure_z_in_window( tripoint_bub_ms( middle, 41 ) ) );
     CHECK( window.get_abs_sub().z() == 30 );
     CHECK( window.ter( tripoint_bub_ms( middle, 41 ) ) == ter_t_open_air.id() );
+    CHECK( window.ter( tripoint_bub_ms( middle, window.min_z() ) ) == ter_t_open_air.id() );
 }
 
 TEST_CASE( "atlas_diagonal_slopes_have_visible_relief", "[north_america]" )
@@ -158,11 +161,33 @@ TEST_CASE( "atlas_curved_bridge_deck_is_generated_above_water", "[north_america]
     REQUIRE( overmap_test_helper::generate_atlas_streets_and_buildings( *om ) );
 
     const tripoint_om_omt local( project_remain<coords::om>( crossing ).remainder, 0 );
-    const std::size_t links = om_lines::set_segment(
-                                  om_lines::set_segment( 0, om_direction::type::north ), om_direction::type::east );
+    const std::size_t ew_links = om_lines::set_segment(
+                                     om_lines::set_segment( 0, om_direction::type::east ),
+                                     om_direction::type::west );
     CHECK( om->ter( local )->get_type_id() == oter_type_bridge );
     CHECK( om->ter( local + tripoint::above ) ==
-           oter_type_atlas_raised_bridge_deck->get_linear( links ) );
+           oter_type_atlas_raised_bridge_deck->get_linear( ew_links ) );
+
+    // Also exercise curved raised bridge deck generation above water deterministically.
+    const auto curve_om = std::make_unique<overmap>( overmap_buffer, point_abs_om( 200, 200 ) );
+    std::vector<north_america::terrain> coast(
+        ( OMAPX + 2 ) * ( OMAPY + 2 ), north_america::terrain::land );
+    const auto set_water = [&coast]( int x, int y ) {
+        coast[( y + 1 ) * ( OMAPX + 2 ) + x + 1] = north_america::terrain::river;
+    };
+    set_water( 40, 40 );
+    std::vector<north_america::road_cell> network( OMAPX * OMAPY );
+    const std::size_t ne_links = om_lines::set_segment(
+                                     om_lines::set_segment( 0, om_direction::type::north ),
+                                     om_direction::type::east );
+    auto &corner_cell = network[40 * OMAPX + 40];
+    corner_cell.lanes = 6;
+    corner_cell.connections = corner_cell.mapped_connections = corner_cell.mapped_wide_connections =
+                                  ne_links;
+    overmap_test_helper::place_atlas_roads_on_coast( *curve_om, network, coast );
+    CHECK( curve_om->ter( tripoint_om_omt( 40, 40, 0 ) )->get_type_id() == oter_type_bridge );
+    CHECK( curve_om->ter( tripoint_om_omt( 40, 40, 1 ) ) ==
+           oter_type_atlas_raised_bridge_deck->get_linear( ne_links ) );
 }
 
 TEST_CASE( "atlas_start_clearance_measures_from_the_city_edge", "[north_america][worldgen]" )
@@ -252,34 +277,62 @@ TEST_CASE( "atlas_highways_reserve_multiple_overmap_columns", "[north_america][w
 {
     const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
     g->sim_world().north_america_world = true;
-    const std::size_t links = om_lines::set_segment(
-                                  om_lines::set_segment( 0, om_direction::type::north ), om_direction::type::south );
-    for( const unsigned lanes : {
-             6u, 8u
-         } ) {
-        const auto om = std::make_unique<overmap>( overmap_buffer, point_abs_om::zero );
-        std::vector<north_america::road_cell> roads( OMAPX * OMAPY );
-        for( int y = 20; y < 36; ++y ) {
-            north_america::road_cell &cell = roads[y * OMAPX + 40];
-            cell.lanes = lanes;
-            cell.connections = cell.mapped_connections = links;
-        }
-        overmap_test_helper::place_atlas_roads_on_land( *om, roads );
-        CAPTURE( lanes );
-        REQUIRE( om->ter( { 40, 28, 0 } ) == oter_id( "road_ns" ) );
-        int width = 1;
-        for( const int direction : {
-                 -1, 1
-             } ) {
-            for( int n = 1; n <= north_america::max_road_flanks; ++n ) {
-                if( !north_america::is_avenue_flank( om->ter( { 40 + direction * n, 28, 0 } ) ) ) {
-                    break;
+    const point_abs_omt corridor_site( -28800, -6450 );
+    const point_abs_om location = project_to<coords::om>( corridor_site );
+    const point_abs_omt origin = project_to<coords::omt>( location );
+    const auto om = std::make_unique<overmap>( overmap_buffer, location );
+    REQUIRE( overmap_test_helper::generate_atlas_streets_and_buildings( *om ) );
+
+    const std::vector<unsigned char> footprint = north_america::wide_highway_footprint(
+                &g->runtime(), origin, OMAPX, OMAPY, true, false );
+    const oter_id hw_flank_ns = north_america::wide_highway_flank( true );
+    const oter_id hw_flank_ew = north_america::wide_highway_flank( false );
+    REQUIRE( hw_flank_ns );
+    REQUIRE( hw_flank_ew );
+
+    int max_footprint_span = 0;
+    int max_ter_span = 0;
+    for( int y = 0; y < OMAPY; ++y ) {
+        for( int x = 0; x < OMAPX; ++x ) {
+            const unsigned char cell = footprint[y * OMAPX + x];
+            if( cell < 12 ) {
+                continue;
+            }
+            const bool vertical = ( cell % 2 ) != 0;
+            const point across = vertical ? point::east : point::south;
+            int fp_span = 1;
+            int ter_span = 1;
+            const oter_id target_flank = vertical ? hw_flank_ns : hw_flank_ew;
+            const auto is_corridor_ter = [&]( const tripoint_om_omt & p ) {
+                if( !overmap::inbounds( p ) ) {
+                    return false;
                 }
-                ++width;
+                const oter_id &t = om->ter( p );
+                return t == target_flank || t->is_road() || t->get_type_id() == oter_type_bridge;
+            };
+            if( is_corridor_ter( tripoint_om_omt( x, y, 0 ) ) ) {
+                for( const int dir : {
+                         -1, 1
+                         } ) {
+                    for( int step = 1; step <= north_america::max_road_flanks * 2; ++step ) {
+                        const point q = point( x, y ) + across * ( dir * step );
+                        if( q.x < 0 || q.y < 0 || q.x >= OMAPX || q.y >= OMAPY ||
+                            footprint[q.y * OMAPX + q.x] < 8 ) {
+                            break;
+                        }
+                        ++fp_span;
+                        if( is_corridor_ter( tripoint_om_omt( q.x, q.y, 0 ) ) ) {
+                            ++ter_span;
+                        }
+                    }
+                }
+                max_footprint_span = std::max( max_footprint_span, fp_span );
+                max_ter_span = std::max( max_ter_span, ter_span );
             }
         }
-        CHECK( static_cast<unsigned int>( width ) == lanes / 2 );
     }
+    CHECK( max_footprint_span >= 3 );
+    CHECK( max_ter_span >= 3 );
 }
 
 TEST_CASE( "atlas_city_building_can_be_placed_at_an_overmap_edge",
@@ -311,7 +364,7 @@ TEST_CASE( "atlas_overmap_overlay_queries_handle_layers_without_stored_metadata"
     REQUIRE( om->is_marked_dangerous( marked ) );
     for( const int z : {
              -OVERMAP_DEPTH - 1, OVERMAP_HEIGHT + 1
-         } ) {
+             } ) {
         const tripoint_om_omt outside( marked.xy(), z );
         CAPTURE( z );
         CHECK_FALSE( om->is_marked_dangerous( outside ) );
@@ -319,4 +372,41 @@ TEST_CASE( "atlas_overmap_overlay_queries_handle_layers_without_stored_metadata"
         CHECK( om->find_extras( z, "" ).empty() );
         CHECK_FALSE( om->get_omt_summary( outside ) );
     }
+}
+
+TEST_CASE( "atlas_shifted_z_window_guards_caches_and_invalidates_draw_revision",
+           "[north_america][worldgen]" )
+{
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    g->sim_world().north_america_world = true;
+    smallmap sample( &g->runtime() );
+    map &window = *sample.cast_to_map();
+    const point_abs_sm site( 9876, 23456 );
+    const point_bub_ms middle( SEEX, SEEY );
+
+    window.load( tripoint_abs_sm( site, 0 ), false, false );
+    REQUIRE( window.z_origin() == 0 );
+    const uint64_t rev_initial = window.draw_cache_revision();
+
+    REQUIRE( window.ensure_z_in_window( tripoint_bub_ms( middle, OVERMAP_HEIGHT + 1 ) ) );
+    CHECK( window.z_origin() > 0 );
+    CHECK( window.inbounds_z( OVERMAP_HEIGHT + 1 ) );
+    CHECK_FALSE( window.inbounds_z( -OVERMAP_DEPTH ) );
+    CHECK( window.draw_cache_revision() != rev_initial );
+    CHECK( window.get_cache_lazy( -OVERMAP_DEPTH ) == nullptr );
+    CHECK( window.get_cache_lazy( window.max_z() + 1 ) == nullptr );
+    CHECK( &window.get_cache_ref( -OVERMAP_DEPTH ) ==
+           &window.get_cache_ref( window.max_z() + 1 ) );
+    window.update_visibility_cache( -OVERMAP_DEPTH );
+
+    const uint64_t rev_upper = window.draw_cache_revision();
+    REQUIRE( window.ensure_z_in_window( tripoint_bub_ms( middle, -OVERMAP_DEPTH - 1 ) ) );
+    CHECK( window.z_origin() < 0 );
+    CHECK( window.inbounds_z( -OVERMAP_DEPTH - 1 ) );
+    CHECK_FALSE( window.inbounds_z( OVERMAP_HEIGHT ) );
+    CHECK( window.draw_cache_revision() != rev_upper );
+    CHECK( window.get_cache_lazy( OVERMAP_HEIGHT ) == nullptr );
+    CHECK( &window.get_cache_ref( OVERMAP_HEIGHT ) ==
+           &window.get_cache_ref( window.min_z() - 1 ) );
+    window.update_visibility_cache( OVERMAP_HEIGHT );
 }

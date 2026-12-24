@@ -207,9 +207,10 @@ ccb.content.define_item {
     symbol = "(",
     color = "dark_gray",
     pockets = { { magazine_well = "82 ml", kind = "MAGAZINE_WELL", allowed_items = { "exodiisapramag5" } } },
-    flags = { "NEVER_JAMS", "EASY_CLEAN" },
+    flags = { "NEVER_JAMS", "EASY_CLEAN", "BOLT_ACTION" },
     melee_damage = { bash = 8 },
     gun = {
+        chamber_capacity = 1,
         ammunition = { "273x44" },
         skill = "launcher",
         dispersion = 300,

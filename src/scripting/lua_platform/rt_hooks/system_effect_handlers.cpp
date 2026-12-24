@@ -46,14 +46,13 @@ void invoke_damage_type_handler( const std::string_view damage_id,
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first damage handler '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' is no longer registered";
+            detail::report_lua_error( *owner, handler_id, "damage_type",
+                                      "Lua-first damage handler is no longer registered" );
             return;
         }
         if( owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first damage handler recursion limit reached for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "damage_type",
+                                      "Lua-first damage handler recursion limit reached" );
             return;
         }
         sol::table payload = owner->lua->create_table();
@@ -72,7 +71,8 @@ void invoke_damage_type_handler( const std::string_view damage_id,
                             sol::make_object( *owner->lua, sol::lua_nil );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -102,14 +102,13 @@ void invoke_ammo_effect_handler( const std::string_view ammo_effect_id,
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first ammo-effect handler '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' is no longer registered";
+            detail::report_lua_error( *owner, handler_id, "ammo_effect",
+                                      "Lua-first ammo-effect handler is no longer registered" );
             return;
         }
         if( owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first ammo-effect handler recursion limit reached for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "ammo_effect",
+                                      "Lua-first ammo-effect handler recursion limit reached" );
             return;
         }
         sol::table payload = owner->lua->create_table();
@@ -139,7 +138,8 @@ void invoke_ammo_effect_handler( const std::string_view ammo_effect_id,
         payload["position"] = std::move( point );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -166,8 +166,8 @@ std::optional<bool> invoke_addiction_type_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first addiction policy unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "addiction_policy",
+                                      "Lua-first addiction policy unavailable" );
             return false;
         }
         sol::table payload = owner->lua->create_table();
@@ -177,15 +177,15 @@ std::optional<bool> invoke_addiction_type_handler(
         payload["character"] = platform_creature_handle( *owner, character );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner, &character );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return false;
         }
         if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first addiction policy '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' must return one boolean";
+            detail::report_lua_error( *owner, handler_id, "addiction_policy",
+                                      "Lua-first addiction policy must return one boolean" );
             return false;
         }
         return result.get<bool>();
@@ -212,8 +212,8 @@ std::optional<double> invoke_character_modifier_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first character-modifier evaluator unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "character_modifier",
+                                      "Lua-first character-modifier evaluator unavailable" );
             return 0.0;
         }
         sol::table payload = owner->lua->create_table();
@@ -222,23 +222,22 @@ std::optional<double> invoke_character_modifier_handler(
         payload["character"] = platform_creature_handle( *owner, character );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return 0.0;
         }
         if( result.return_count() != 1 || result.get_type() != sol::type::number ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first character-modifier evaluator '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' must return one finite number";
+            detail::report_lua_error( *owner, handler_id, "character_modifier",
+                                      "Lua-first character-modifier evaluator must return one finite number" );
             return 0.0;
         }
         const double value = result.get<double>();
         if( !std::isfinite( value ) ||
             std::abs( value ) > std::numeric_limits<float>::max() ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first character-modifier evaluator '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' returned a value outside the native float range";
+            detail::report_lua_error( *owner, handler_id, "character_modifier",
+                                      "Lua-first character-modifier evaluator returned a value outside the native float range" );
             return 0.0;
         }
         return value;
@@ -269,8 +268,8 @@ std::optional<bool> invoke_weather_type_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first weather condition unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "weather_condition",
+                                      "Lua-first weather condition unavailable" );
             return false;
         }
         sol::table payload = owner->lua->create_table();
@@ -298,15 +297,15 @@ std::optional<bool> invoke_weather_type_handler(
         payload["location"] = std::move( location );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return false;
         }
         if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first weather condition '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' must return one boolean";
+            detail::report_lua_error( *owner, handler_id, "weather_condition",
+                                      "Lua-first weather condition must return one boolean" );
             return false;
         }
         return result.get<bool>();
@@ -334,8 +333,8 @@ bool invoke_weather_debug_handler( const std::string_view weather_type_id_value,
         const auto handler = owner->handlers.find( handler_id );
         if( !owner->world_is_ready || handler == owner->handlers.end() ||
             owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first weather debug action unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "weather_debug",
+                                      "Lua-first weather debug action unavailable" );
             return true;
         }
         sol::table payload = owner->lua->create_table();
@@ -344,7 +343,8 @@ bool invoke_weather_debug_handler( const std::string_view weather_type_id_value,
         payload["character"] = platform_creature_handle( *owner, character );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner, &character );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
         }
@@ -372,8 +372,8 @@ std::optional<bool> invoke_end_screen_handler(
         }
         const auto handler = owner->handlers.find( handler_id );
         if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first end-screen policy unavailable for '"
-                                        << owner->mod_id << ':' << handler_id << "'";
+            detail::report_lua_error( *owner, handler_id, "end_screen_policy",
+                                      "Lua-first end-screen policy unavailable" );
             return false;
         }
         sol::table payload = owner->lua->create_table();
@@ -401,15 +401,15 @@ std::optional<bool> invoke_end_screen_handler(
         payload["items"] = std::move( items );
         sol::protected_function callback = handler->second.callback;
         callback_scope scope( *owner );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result = detail::call_protected_with_traceback( callback,
+                payload );
         if( !result.valid() ) {
             report_callback_error( *owner, handler_id, result );
             return false;
         }
         if( result.return_count() != 1 || result.get_type() != sol::type::boolean ) {
-            DebugLog( D_ERROR, D_MAIN ) << "Lua-first end-screen policy '"
-                                        << owner->mod_id << ':' << handler_id
-                                        << "' must return one boolean";
+            detail::report_lua_error( *owner, handler_id, "end_screen_policy",
+                                      "Lua-first end-screen policy must return one boolean" );
             return false;
         }
         return result.get<bool>();

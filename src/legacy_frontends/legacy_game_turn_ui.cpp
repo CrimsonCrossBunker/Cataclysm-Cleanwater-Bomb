@@ -32,7 +32,6 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/map/map.h"
-#include "domains/map/map_scale_constants.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
@@ -70,7 +69,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = std::strtod( raw, &end );
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -267,7 +267,7 @@ bool game::do_turn()
             runtime().weather()->clear_local_temp_cache();
             runtime().weather()->update_weather();
             reset_light_level();
-            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+            for( int z = here.min_z(); z <= here.max_z(); ++z ) {
                 ccb::domains::maps::set_lightmap_cache_dirty( here, z );
             }
             const bool sleeping = sim_world().u.has_effect( effect_sleep );
@@ -456,8 +456,8 @@ bool game::do_avatar_action_loop()
         for( std::pair<const distraction_type, std::string> &dist :
              sim_world().u.mind().activity.get_distractions( sim_world().u ) ) {
             if( ccb::legacy_frontends::menus::run_with_interactive_choices(
-                    runtime(), [&]() {
-                return cancel_activity_or_ignore_query( dist.first, dist.second );
+            runtime(), [&]() {
+            return cancel_activity_or_ignore_query( dist.first, dist.second );
             } ) ) {
                 break;
             }
@@ -504,7 +504,7 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
     if( !skip_mid_step_render ) {
         wait_popup_reset();
         const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
-            "ANIMATIONS" ) &&
+                                       "ANIMATIONS" ) &&
                                        !u.has_destination() && !u.has_destination_activity() &&
                                        !uistate.open_menu &&
                                        !cata_mp::is_hosting( *runtime().multiplayer_session() ) &&

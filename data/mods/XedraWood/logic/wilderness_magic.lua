@@ -594,7 +594,7 @@ hooks.define {
             return true
         end
         local mr = services.monsters.count_nearby(pos, nil, { radius = 30, attitude = "both" })
-        local cr = services.characters.count_nearby(pos, { radius = 20, attitude = "allies" })
+        local cr = services.characters.count_nearby(pos, actor, { radius = 20, attitude = "allies" })
         if ((mr.ok and mr.value) or 0) ~= 0 or ((cr.ok and cr.value) or 0) ~= 0 then
             return true
         end

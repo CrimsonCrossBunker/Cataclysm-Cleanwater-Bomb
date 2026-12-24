@@ -274,7 +274,7 @@ class MpSessionHooksImpl final : public sim::session::IMpSessionHooks
         std::vector<sim::session::PlayerLight> player_lights(
             const sim::WorldRuntime &rt ) const override;
         std::vector<std::reference_wrapper<map>> active_maps(
-            const sim::WorldRuntime &rt, map &primary ) const override;
+                const sim::WorldRuntime &rt, map &primary ) const override;
         void with_simulation_regions(
             const sim::WorldRuntime &rt, map &primary,
             const std::function<void( const map_simulation_regions * )> &visitor ) const override;
@@ -283,6 +283,8 @@ class MpSessionHooksImpl final : public sim::session::IMpSessionHooks
             const std::function<void( const sim::session::ResidentRegionView & )> &visitor )
         const override;
 
+        bool client_creature_throw( sim::WorldRuntime &rt,
+                                    const grab_selection &choice ) const override;
         // IMpDomainActionHooks overrides (mp_session_hooks_impl_actions.cpp)
         bool can_prepare_throw(
             Character &who, const item_location &source ) const override;

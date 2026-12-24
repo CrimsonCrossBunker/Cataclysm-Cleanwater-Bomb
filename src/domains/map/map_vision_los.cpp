@@ -10,21 +10,22 @@ static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
 void map::update_visibility_cache( const int zlev )
 {
     CATA_PROFILE_SCOPE();
-    if( world() == nullptr || world()->primary_character() == nullptr ) {
+    if( world() == nullptr || world()->primary_character() == nullptr || !inbounds_z( zlev ) ) {
         return;
     }
     Character &player_character = world()->player();
     const tripoint_bub_ms pos = ccb::domains::maps::observer_position( *this,  player_character );
 
-    const float vision_threshold = ccb::domains::character::get_vision_threshold( player_character, 
-                                       get_cache_ref( pos.z() ).lm[pos.x()][pos.y()].max() );
+    const float vision_threshold = ccb::domains::character::get_vision_threshold( player_character,
+                                   get_cache_ref( pos.z() ).lm[pos.x()][pos.y()].max() );
     const int clairvoyance = ccb::domains::character::clairvoyance( player_character );
     const int unimpaired_range = player_character.unimpaired_range();
     const int light_level = static_cast<int>( ccb::domains::game::light_level( *world(), zlev ) );
     const bool sight_impaired = ccb::domains::character::sight_impaired( player_character );
     const bool boomered = player_character.has_effect( effect_boomered );
     // Perception can change before a render-driven map-cache rebuild.
-    const bool perception_changed = vision_threshold != cache_state_.visibility_variables_cache.vision_threshold ||
+    const bool perception_changed = vision_threshold !=
+                                    cache_state_.visibility_variables_cache.vision_threshold ||
                                     clairvoyance != cache_state_.visibility_variables_cache.u_clairvoyance ||
                                     sight_impaired != cache_state_.visibility_variables_cache.u_sight_impaired ||
                                     boomered != cache_state_.visibility_variables_cache.u_is_boomered ||
@@ -41,8 +42,10 @@ void map::update_visibility_cache( const int zlev )
         pos != cache_state_.visibility_variables_cache.last_pos || perception_changed ) {
         cache_state_.visibility_variables_cache.cached_levels.reset();
     }
-    const bool rebuild_level = !cache_state_.visibility_variables_cache.cached_levels[layer_for_z( zlev )];
-    if( rebuild_level && pos.z() - zlev < ccb::domains::maps::observer_z_range( *this,  player_character ) &&
+    const bool rebuild_level = !cache_state_.visibility_variables_cache.cached_levels[layer_for_z(
+                                   zlev )];
+    if( rebuild_level &&
+        pos.z() - zlev < ccb::domains::maps::observer_z_range( *this,  player_character ) &&
         zlev > min_z() ) {
         update_visibility_cache( zlev - 1 );
     }
@@ -119,7 +122,7 @@ const visibility_variables &map::get_visibility_variables_cache() const
 
 
 visibility_type ccb::domains::maps::get_visibility( const map &/*map_self*/, const lit_level ll,
-                                     const visibility_variables &cache )
+        const visibility_variables &cache )
 {
     switch( ll ) {
         case lit_level::DARK:
@@ -166,7 +169,8 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
 
 // TODO: Change this to a hash function on the map implementation. This will also allow us to
 // account for the complete lack of entropy in the top 16 bits.
-point ccb::domains::maps::sees_cache_key( const map &map_self, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
+point ccb::domains::maps::sees_cache_key( const map &map_self, const tripoint_bub_ms &from,
+        const tripoint_bub_ms &to )
 {
     // Canonicalize the order of the tripoints so the cache is reflexive.
     const tripoint_bub_ms &min = from < to ? from : to;
@@ -188,7 +192,8 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
 {
     bool ( *f_transparent )( const map &, const tripoint_bub_ms & ) =
         with_fields ? &ccb::domains::maps::is_transparent : &ccb::domains::maps::is_transparent_wo_fields;
-    ccb::domains::maps::MapCacheState::lru_cache_t &skew_cache = with_fields ? cache_state_.skew_vision_cache : cache_state_.skew_vision_wo_fields_cache;
+    ccb::domains::maps::MapCacheState::lru_cache_t &skew_cache = with_fields ?
+            cache_state_.skew_vision_cache : cache_state_.skew_vision_wo_fields_cache;
     if( std::abs( F.z() - T.z() ) > z_range() ||
         ( range >= 0 && range < rl_dist( F, T ) ) ||
         !inbounds( T ) ) {
@@ -239,7 +244,8 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
             }
         } else {
             const int max_z = std::max( new_point.z(), last_point.z() );
-            if( ( ccb::domains::maps::has_floor_or_support( *this,  { point_bub_ms( new_point.xy() ), max_z } ) ||
+            if( ( ccb::domains::maps::has_floor_or_support( *this,  { point_bub_ms( new_point.xy() ), max_z } )
+                  ||
                   !f_transparent( *this, { point_bub_ms( new_point.xy() ), last_point.z()} ) ) &&
                 ( ccb::domains::maps::has_floor_or_support( *this,  { point_bub_ms( last_point.xy() ), max_z } ) ||
                   !f_transparent( *this, { point_bub_ms( last_point.xy() ), new_point.z()} ) ) ) {
@@ -256,11 +262,12 @@ bool map::sees( const tripoint_bub_ms &F, const tripoint_bub_ms &T, const int ra
 }
 
 
-int ccb::domains::maps::obstacle_coverage( const map &map_self,  const tripoint_bub_ms &loc1, const tripoint_bub_ms &loc2 )
+int ccb::domains::maps::obstacle_coverage( const map &map_self,  const tripoint_bub_ms &loc1,
+        const tripoint_bub_ms &loc2 )
 {
     // Can't hide if you are standing on furniture, or non-flat slowing-down terrain tile.
     if( map_self.furn( loc2 ).obj().id || ( map_self.move_cost( loc2 ) > 2 &&
-                                   !map_self.has_flag_ter( ter_furn_flag::TFLAG_FLAT, loc2 ) ) ) {
+                                            !map_self.has_flag_ter( ter_furn_flag::TFLAG_FLAT, loc2 ) ) ) {
         return 0;
     }
     const point a( std::abs( loc1.x() - loc2.x() ) * 2, std::abs( loc1.y() - loc2.y() ) * 2 );
@@ -297,7 +304,8 @@ double Character::eye_level_stance_multiplier( const map &here ) const
     return 1.0;
 }
 
-int ccb::domains::maps::ledge_coverage( const map &map_self,  const Creature &viewer, const tripoint_bub_ms &target_p )
+int ccb::domains::maps::ledge_coverage( const map &map_self,  const Creature &viewer,
+                                        const tripoint_bub_ms &target_p )
 {
     tripoint_bub_ms viewer_p = ccb::domains::maps::observer_position( map_self,  viewer );
     creature_size viewer_size = viewer.get_size();
@@ -335,8 +343,9 @@ int ccb::domains::maps::ledge_coverage( const map &map_self,  const Creature &vi
 }
 
 
-int ccb::domains::maps::ledge_coverage( const map &map_self,  const tripoint_bub_ms &viewer_p, const tripoint_bub_ms &target_p,
-                         const float &eye_level )
+int ccb::domains::maps::ledge_coverage( const map &map_self,  const tripoint_bub_ms &viewer_p,
+                                        const tripoint_bub_ms &target_p,
+                                        const float &eye_level )
 {
     if( viewer_p.z() == target_p.z() ) {
         return 0;
@@ -366,7 +375,7 @@ int ccb::domains::maps::ledge_coverage( const map &map_self,  const tripoint_bub
     // Height of each z-level in grids
     const float zlevel_to_grid_ratio = 2.0f;
     float dist_to_ledge_base = trig_dist( viewer_p, tripoint_bub_ms( ledge_p.x(), ledge_p.y(),
-        viewer_p.z() ) );
+                                          viewer_p.z() ) );
     // Adjustment to ledge distance because ledge is assumed to be between two grids
     dist_to_ledge_base += ( viewer_p.z() < target_p.z() ) ? -0.5f : 0.5f;
     const float flat_dist = trig_dist( viewer_p, tripoint_bub_ms( target_p.xy(), viewer_p.z() ) );
@@ -413,7 +422,8 @@ int ccb::domains::maps::coverage( const map &map_self,  const tripoint_bub_ms &p
 }
 
 
-bool ccb::domains::maps::has_potential_los( const map &map_self,  const tripoint_bub_ms &from, const tripoint_bub_ms &to )
+bool ccb::domains::maps::has_potential_los( const map &map_self,  const tripoint_bub_ms &from,
+        const tripoint_bub_ms &to )
 {
     const point key = ccb::domains::maps::sees_cache_key( map_self,  from, to );
     char cached = map_self.cache_state().skew_vision_cache.get( key, -1 );

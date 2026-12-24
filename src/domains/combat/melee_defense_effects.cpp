@@ -206,13 +206,13 @@ static void finalize_block_hit_effects( Character &defender, Creature *source,
                                         const item_location &shield, const float damage_blocked )
 {
     const int base_burn_rate = options_manager::get_option<int>( ( defender.world() != nullptr ?
-        defender.world()->options() : nullptr ),
-        player_base_stamina_burn_rate );
+                               defender.world()->options() : nullptr ),
+                               player_base_stamina_burn_rate );
     const float block_skill_modifier = ( 20.0f - defender.get_skill_level( skill_melee ) ) / 20.0f;
     const float block_stamina_cost = static_cast<float>( base_burn_rate ) * 6.0f *
                                      block_skill_modifier;
     ccb::domains::character::burn_energy_legs( defender, -block_stamina_cost );
-    ccb::domains::character::set_activity_level( defender, EXTRA_EXERCISE );
+    ccb::domains::character::set_activity_level( defender, EXPLOSIVE_EXERCISE );
     add_msg_debug( debugmode::DF_MELEE, "Blocking stamina cost %.1f", block_stamina_cost );
 
     ma_data.ma_onblock_effects( defender );
@@ -343,9 +343,11 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
     return true;
 }
 
-void ccb::domains::character::perform_special_attacks( Character &char_self,  Creature &t, dealt_damage_instance &dealt_dam )
+void ccb::domains::character::perform_special_attacks( Character &char_self,  Creature &t,
+        dealt_damage_instance &dealt_dam )
 {
-    std::vector<special_attack> special_attacks = ccb::domains::character::mutation_attacks( char_self,  t );
+    std::vector<special_attack> special_attacks = ccb::domains::character::mutation_attacks( char_self,
+            t );
 
     bool practiced = false;
     for( const special_attack &att : special_attacks ) {
@@ -358,10 +360,10 @@ void ccb::domains::character::perform_special_attacks( Character &char_self,  Cr
         }
 
         // TODO: Make this hit roll use unarmed skill, not weapon skill + weapon to_hit
-        int hit_spread = t.deal_melee_attack( (&char_self), char_self.hit_roll() * 0.8 );
+        int hit_spread = t.deal_melee_attack( ( &char_self ), char_self.hit_roll() * 0.8 );
         if( hit_spread >= 0 ) {
             weakpoint_attack attack;
-            t.deal_melee_hit( (&char_self), hit_spread, false, att.damage, dealt_dam, attack );
+            t.deal_melee_hit( ( &char_self ), hit_spread, false, att.damage, dealt_dam, attack );
             if( !practiced ) {
                 // Practice unarmed, at most once per combo
                 practiced = true;
@@ -370,19 +372,22 @@ void ccb::domains::character::perform_special_attacks( Character &char_self,  Cr
         }
         int dam = dealt_dam.total_damage();
         if( dam > 0 ) {
-            player_hit_message( (&char_self), att.text, t, dam );
+            player_hit_message( ( &char_self ), att.text, t, dam );
         }
     }
 }
 
-std::string ccb::domains::character::melee_special_effects( Character &char_self,  Creature &t, damage_instance &d, item &weap )
+std::string ccb::domains::character::melee_special_effects( Character &char_self,  Creature &t,
+        damage_instance &d, item &weap )
 {
     std::string dump;
 
     std::string target = t.disp_name();
 
-    if( ccb::domains::character::has_active_bionic( char_self,  bio_shock ) && char_self.get_power_level() >= bio_shock->power_trigger &&
-        ( weap.is_null() || ccb::domains::items::conductive( weap ) || ccb::domains::items::conductive( char_self.inventory_state().weapon ) ) ) {
+    if( ccb::domains::character::has_active_bionic( char_self,  bio_shock ) &&
+        char_self.get_power_level() >= bio_shock->power_trigger &&
+        ( weap.is_null() || ccb::domains::items::conductive( weap ) ||
+          ccb::domains::items::conductive( char_self.inventory_state().weapon ) ) ) {
         ccb::domains::character::mod_power_level( char_self,  -bio_shock->power_trigger );
         d.add_damage( damage_electric, ccb::sim::random::range( char_self.world(),  2, 10 ) );
 
@@ -395,7 +400,8 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
         }
     }
 
-    if( ccb::domains::character::has_active_bionic( char_self,  bio_heat_absorb ) && weap.is_null() && t.is_warm() ) {
+    if( ccb::domains::character::has_active_bionic( char_self,  bio_heat_absorb ) && weap.is_null() &&
+        t.is_warm() ) {
         ccb::domains::character::mod_power_level( char_self,  bio_heat_absorb->power_trigger );
         d.add_damage( damage_cold, 3 );
         if( ( char_self.world() != nullptr &&
@@ -449,8 +455,8 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
             dump += string_format( _( "Your %s shatters!" ), weap.tname() ) + "\n";
         } else {
             char_self.add_msg_player_or_npc( m_bad, _( "Your %s shatters!" ),
-                                   _( "<npcname>'s %s shatters!" ),
-                                   weap.tname() );
+                                             _( "<npcname>'s %s shatters!" ),
+                                             weap.tname() );
         }
 
         sounds::sound( char_self.world(), char_self.pos_bub(), 16, sounds::sound_t::combat, "Crack!", true,
@@ -490,7 +496,8 @@ static damage_instance hardcoded_mutation_attack( const Character &u, const trai
             num_attacks = 7;
         }
         // Note: we're counting arms, so we want wielded item here, not weapon used for attack
-        if( ( u.get_wielded_item() && ccb::domains::items::is_two_handed( *(u.get_wielded_item()),  u ) ) ||
+        if( ( u.get_wielded_item() &&
+              ccb::domains::items::is_two_handed( *( u.get_wielded_item() ),  u ) ) ||
             !ccb::domains::character::has_two_arms_lifting( u ) || u.worn_with_flag( flag_RESTRICT_HANDS ) ) {
             num_attacks--;
         }
@@ -516,13 +523,15 @@ static damage_instance hardcoded_mutation_attack( const Character &u, const trai
     return damage_instance();
 }
 
-std::vector<special_attack> ccb::domains::character::mutation_attacks( const Character &char_self,  Creature &t )
+std::vector<special_attack> ccb::domains::character::mutation_attacks( const Character &char_self,
+        Creature &t )
 {
     std::vector<special_attack> ret;
 
     std::string target = t.disp_name();
 
-    const body_part_set usable_body_parts = ccb::domains::character::exclusive_flag_coverage( char_self,  flag_ALLOWS_NATURAL_ATTACKS );
+    const body_part_set usable_body_parts = ccb::domains::character::exclusive_flag_coverage( char_self,
+                                            flag_ALLOWS_NATURAL_ATTACKS );
     const int unarmed = char_self.get_skill_level( skill_unarmed );
 
     for( const trait_id &pr : ccb::domains::character::get_functioning_mutations( char_self ) ) {

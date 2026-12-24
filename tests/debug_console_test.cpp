@@ -142,6 +142,23 @@ TEST_CASE( "tab_registry_invariants", "[debug_console]" )
             }
         }
     }
+    SECTION( "lua_errors and hooks tabs replace retired eoc tab" ) {
+        bool has_lua_errors = false;
+        bool has_hooks = false;
+        bool has_eoc = false;
+        for( const debug_menu::tab_registry_view_entry &e : reg ) {
+            if( e.id == "lua_errors" ) {
+                has_lua_errors = true;
+            } else if( e.id == "hooks" ) {
+                has_hooks = true;
+            } else if( e.id == "eoc" ) {
+                has_eoc = true;
+            }
+        }
+        CHECK( has_lua_errors );
+        CHECK( has_hooks );
+        CHECK_FALSE( has_eoc );
+    }
 }
 
 TEST_CASE( "all_monitor_targets_table_invariants", "[debug_console]" )
@@ -249,22 +266,71 @@ TEST_CASE( "tab_items_view_persistence_roundtrip", "[debug_console][persistence]
     }
 }
 
-TEST_CASE( "tab_eoc_view_persistence_roundtrip", "[debug_console][persistence]" )
+TEST_CASE( "tab_hooks_view_persistence_roundtrip", "[debug_console][persistence]" )
 {
     SECTION( "nested-only load preserves every field on save" ) {
-        debug_menu::tab_eoc_view tab;
+        debug_menu::tab_hooks_view tab;
         tab.load_state(
-            json_object_from( R"({"filter":"npc_","type_filter":2,"selected_id":"some_eoc"})" ) );
+            json_object_from(
+                R"({"filter":"npc_","type_filter":2,"selected_id":"some_hook",)"
+                R"("eval_mod":"my_mod","eval_expr":"1 + 2","eval_auto":true})" ) );
         JsonObject out = save_to_object( tab );
         std::string filter;
         std::string sel;
+        std::string eval_mod;
+        std::string eval_expr;
         int type = -1;
+        bool eval_auto = false;
         CHECK( out.read( "filter", filter ) );
         CHECK( filter == "npc_" );
         CHECK( out.read( "type_filter", type ) );
         CHECK( type == 2 );
         CHECK( out.read( "selected_id", sel ) );
-        CHECK( sel == "some_eoc" );
+        CHECK( sel == "some_hook" );
+        CHECK( out.read( "eval_mod", eval_mod ) );
+        CHECK( eval_mod == "my_mod" );
+        CHECK( out.read( "eval_expr", eval_expr ) );
+        CHECK( eval_expr == "1 + 2" );
+        CHECK( out.read( "eval_auto", eval_auto ) );
+        CHECK( eval_auto );
+    }
+}
+
+TEST_CASE( "tab_lua_and_errors_persistence_roundtrip", "[debug_console][persistence]" )
+{
+    SECTION( "tab_lua_view preserves mod, source, and history" ) {
+        debug_menu::tab_lua_view tab;
+        tab.load_state(
+            json_object_from(
+                R"json({"selected_mod":"demo","source":"return 1","history":["return 1","print(2)"]})json" ) );
+        JsonObject out = save_to_object( tab );
+        std::string mod;
+        std::string src;
+        std::vector<std::string> history;
+        CHECK( out.read( "selected_mod", mod ) );
+        CHECK( mod == "demo" );
+        CHECK( out.read( "source", src ) );
+        CHECK( src == "return 1" );
+        CHECK( out.read( "history", history ) );
+        REQUIRE( history.size() == 2 );
+        CHECK( history[0] == "return 1" );
+        CHECK( history[1] == "print(2)" );
+    }
+    SECTION( "tab_lua_errors_view preserves filters" ) {
+        debug_menu::tab_lua_errors_view tab;
+        tab.load_state(
+            json_object_from(
+                R"({"mod_filter":"mod_a","source_filter":"hook","text_filter":"boom"})" ) );
+        JsonObject out = save_to_object( tab );
+        std::string mod_filter;
+        std::string source_filter;
+        std::string text_filter;
+        CHECK( out.read( "mod_filter", mod_filter ) );
+        CHECK( mod_filter == "mod_a" );
+        CHECK( out.read( "source_filter", source_filter ) );
+        CHECK( source_filter == "hook" );
+        CHECK( out.read( "text_filter", text_filter ) );
+        CHECK( text_filter == "boom" );
     }
 }
 

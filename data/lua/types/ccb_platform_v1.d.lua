@@ -323,7 +323,7 @@ function CcbCoordsApi.box(from, to, max_points) end
 
 ---@class TimeDuration
 ---@field turns integer
----@field value integer
+---@field value fun(self: TimeDuration, unit: string): number
 ---@field display fun(self: TimeDuration): string
 ---@field compare fun(self: TimeDuration, other: TimeDuration): integer
 ---@field scale fun(self: TimeDuration, factor: number): TimeDuration
@@ -411,9 +411,9 @@ function CcbTimeApi.reschedule(key, duration) end
 
 ---@class UnitValue
 ---@field kind string Native unit kind.
----@field value number
+---@field value fun(self: UnitValue, unit: string): number
 ---@field canonical_unit string
----@field is_integral boolean
+---@field is_integral fun(self: UnitValue): boolean
 ---@field add fun(self: UnitValue, other: UnitValue): UnitValue
 ---@field subtract fun(self: UnitValue, other: UnitValue): UnitValue
 ---@field scale fun(self: UnitValue, factor: number): UnitValue
@@ -500,7 +500,7 @@ function CcbTimeApi.reschedule(key, duration) end
 ---@class GameHandle
 ---@field kind 'creature'|'item'|'vehicle'|'vehicle_part'|'camp'|'computer'|'none' Broad native storage kind.
 ---@field subtype 'avatar'|'character'|'npc'|'monster'|'creature'|'item'|'vehicle'|'vehicle_part'|'camp'|'computer' Diagnostic subtype hint; exact domain APIs validate the live subtype again.
----@field locator table<string, any> Bounded locator copied from native identity data.
+---@field locator fun(self: GameHandle): table<string, any> Bounded locator copied from native identity data.
 ---@field identity_generation integer Native identity generation; changes when the referenced object is replaced, relocated, unloaded, or retired.
 ---@field is_valid fun(self: GameHandle): boolean False after owner/runtime/world/entity invalidation.
 ---@field status fun(self: GameHandle): CcbResult Typed status with a fail-closed error when stale, dead, or destroyed.
@@ -9889,13 +9889,19 @@ function CcbPlatformContent.Item(options) end
 ---@field reload_noise? string|LocalizedText
 ---@field reload_noise_volume? integer
 ---@field open_bolt? boolean Open-bolt firearm: cannot hold a +1 round in the chamber or single-load without a magazine.
+---@field open_bolt_auto? boolean Dual-bolt firearm: closed bolt in semi-auto (+1 chamber supported), open bolt in burst/full-auto (e.g. FG 42-2). Defaults to false.
 ---@field chamber_capacity? integer Max chamber rounds (-1 = auto, 0 = disabled, 1 = enabled, e.g. Mosin 4+1 or Kar98k 5+1).
 ---@field reload_fills_chamber? boolean When true, one reload fills both the integral magazine and chamber (e.g. Mosin 4+1 loads 5 at once); default false fills magazine first then +1 on a second reload (e.g. M1903).
 ---@field clip_eject? "on_empty"|"on_last_shot" Controls when an empty MAG_EJECT/MAG_DESTROY clip ejects: "on_empty" (default) drops it once the last round is chambered (bolt-action en-bloc), "on_last_shot" ejects it together with the final spent casing (e.g. M1 Garand).
+---@field clip_eject_noise? string|LocalizedText Sound description emitted when a MAG_EJECT clip ejects (e.g. "ping!" on M1 Garand).
+---@field clip_eject_noise_volume? integer Hearing volume of the clip-ejection sound (0 = silent).
+---@field clip_eject_sound? string Soundpack SFX variant name under "fire_gun" played when a MAG_EJECT clip ejects (empty = silent).
+---@field bolt_hold_open? boolean When true, firing the last round locks the bolt/slide open; inserting a loaded magazine drops it to chamber the first round without racking. Defaults to false.
 ---@field bolt_cycle_time? integer Base moves required to cycle a manual bolt or chamber a round (0 uses action default).
 ---@field bolt_cycle_noise? string|LocalizedText Sound description emitted when cycling the bolt or chambering.
 ---@field bolt_cycle_noise_volume? integer Volume of the bolt-cycling / chambering sound.
 ---@field bolt_cycle_sound? string Soundpack SFX variant name under "fire_gun" played when cycling the bolt.
+---@field bolt_release_sound? string Soundpack SFX variant name under "fire_gun" played when releasing a locked-open bolt. Defaults to "bolt_release".
 ---@field barrel_volume? string
 ---@field barrel_length? string
 ---@field built_in_mods? string[]
@@ -12774,10 +12780,21 @@ function CcbPlatformRuntime.on(event_name, handler_id) end
 ---@class CcbNativeHookOptions
 ---@field priority? integer Native signed-int execution priority; defaults to zero. Higher priorities run first across Mods. Equal priorities retain Mod-load and subscription order.
 
+---@class CcbMonsterUpgradedHookPayload
+---@field hook 'on_monster_upgraded'
+---@field cancellable boolean Always false for this observe-only hook.
+---@field monster GameHandle Live upgraded monster handle; in-place native upgrade preserves `services.variables`.
+---@field from_type GameId GameId<monster> before this upgrade step.
+---@field to_type GameId GameId<monster> after this upgrade step.
+---@field position {coordinate_space:'abs_ms',x:integer,y:integer,z:integer} Copied absolute map-square coordinates; use services.coords.tripoint_abs_ms to construct a coordinate value for world services.
+---@field reason 'age_grow'|'half_life' Native upgrade trigger category.
+
 ---@param hook_name string Native synchronous hook name from the checked hook catalog.
 ---@param handler_id string Named Platform handler.
 ---@param options? CcbNativeHookOptions Optional ordering within this hook; handler payload versions are independent.
 ---Each dispatch snapshots its subscriber order; registrations made by callbacks begin on later dispatches.
+---`on_monster_upgraded` receives CcbMonsterUpgradedHookPayload synchronously after each native upgrade step
+---(including `grow_at_age` and `half_life`), while preserving the monster's native `services.variables`.
 function CcbPlatformRuntime.hook(hook_name, handler_id, options) end
 
 ---Render a low-level Lua-owned topic inside the native NPC dialogue window.

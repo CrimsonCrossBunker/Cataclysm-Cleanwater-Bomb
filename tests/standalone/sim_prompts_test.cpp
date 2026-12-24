@@ -323,7 +323,7 @@ class MockScriptingPromptPort final : public IScriptingPromptPort
             return std::nullopt;
         }
         std::optional<std::pair<world_coord, world_coord>> choose_scripting_area(
-            const world_coord & /*c*/, const std::string & /*m*/, const bool /*v*/ ) override {
+        const world_coord & /*c*/, const std::string & /*m*/, const bool /*v*/ ) override {
             return std::nullopt;
         }
         std::optional<world_coord> choose_scripting_overmap_point(

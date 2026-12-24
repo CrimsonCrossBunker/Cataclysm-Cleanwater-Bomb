@@ -286,7 +286,7 @@ TEST_CASE( "lua_platform_canvas_fps_option_validation",
     lua.open_libraries( sol::lib::base, sol::lib::string );
     sol::table ccb = lua.create_table();
     const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
-            "ccb_platform_canvas_fps", 6112, lua );
+                "ccb_platform_canvas_fps", 6112, lua );
     const on_out_of_scope clear_runtimes( []() {
         platform::clear_active_runtimes();
     } );

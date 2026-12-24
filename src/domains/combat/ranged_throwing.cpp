@@ -116,7 +116,7 @@ static float railgun_throw_multiplier( const Character &character, float base,
         result *= wielded->type->throw_correction.value().*multiplier;
     }
     if( wielded->is_gun() ) {
-        for( const item *mod : ccb::domains::items::gunmods( *(wielded) ) ) {
+        for( const item *mod : ccb::domains::items::gunmods( *( wielded ) ) ) {
             if( has_railgun_throw_multiplier &&
                 mod->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) &&
                 mod->type->gunmod->throw_correction ) {
@@ -137,9 +137,10 @@ int throw_cost( const Character &c, const item &to_throw )
     const int base_move_cost = ccb::domains::items::attack_time( to_throw,  c ) / 2;
     // Throw leverage multiplier: scale the weight-based portion of attack_time
     const bool do_railgun = ccb::domains::character::is_fcl_railgun_throw( c,  to_throw );
-    const float weight_mult = do_railgun ? 1.0f : ccb::domains::character::throw_weight_multiplier( c,  to_throw );
+    const float weight_mult = do_railgun ? 1.0f : ccb::domains::character::throw_weight_multiplier( c,
+                              to_throw );
     const int weight_adjust = static_cast<int>( to_throw.weight() * ( weight_mult - 1.0f ) /
-        60_gram / to_throw.count() / 2 );
+                              60_gram / to_throw.count() / 2 );
     const int effective_base_cost = base_move_cost + weight_adjust;
     const float throw_skill = std::min( static_cast<float>( MAX_SKILL ),
                                         c.get_skill_level( skill_throw ) );
@@ -149,15 +150,17 @@ int throw_cost( const Character &c, const item &to_throw )
     const float stamina_penalty = 1.0 + std::max( ( 0.25f - stamina_ratio ) * 4.0f, 0.0f );
 
     int move_cost = effective_base_cost;
-    move_cost *= ccb::domains::character::get_modifier( c,  character_modifier_melee_thrown_move_lift_mod );
-    move_cost *= ccb::domains::character::get_modifier( c,  character_modifier_melee_thrown_move_balance_mod );
+    move_cost *= ccb::domains::character::get_modifier( c,
+                 character_modifier_melee_thrown_move_lift_mod );
+    move_cost *= ccb::domains::character::get_modifier( c,
+                 character_modifier_melee_thrown_move_balance_mod );
     // Stamina penalty only affects base/2 and encumbrance parts of the cost
     move_cost *= stamina_penalty;
     move_cost += skill_cost;
     move_cost -= c.get_dex();
     move_cost = c.enchantment_cache->modify_value( enchant_vals::mod::ATTACK_SPEED, move_cost );
     move_cost = static_cast<int>( std::round( move_cost *
-        ( do_railgun ? 1.0f : ccb::domains::character::throw_speed_multiplier( c,  to_throw ) ) ) );
+                                  ( do_railgun ? 1.0f : ccb::domains::character::throw_speed_multiplier( c,  to_throw ) ) ) );
 
     return std::max( 25, move_cost );
 }
@@ -205,7 +208,8 @@ double calc_steadiness( const Character &you, const item &weapon, const tripoint
                         double predicted_recoil )
 {
     const double min_recoil = calculate_aim_cap( you, pos );
-    const double effective_recoil = ccb::domains::character::most_accurate_aiming_method_limit( you,  weapon );
+    const double effective_recoil = ccb::domains::character::most_accurate_aiming_method_limit( you,
+                                    weapon );
     const double min_dispersion = std::max( min_recoil, effective_recoil );
     const double steadiness_range = MAX_RECOIL - min_dispersion;
     // This is a relative measure of how steady the player's aim is,
@@ -215,21 +219,24 @@ double calc_steadiness( const Character &you, const item &weapon, const tripoint
     return 1.0 - ( steady_score / steadiness_range );
 }
 
-int ccb::domains::character::throw_dispersion_per_dodge( const Character &char_self,  bool /* add_encumbrance */ )
+int ccb::domains::character::throw_dispersion_per_dodge( const Character &char_self,
+        bool /* add_encumbrance */ )
 {
     // +200 per dodge point at 0 dexterity
     // +100 at 8, +80 at 12, +66.6 at 16, +57 at 20, +50 at 24
     // Each 10 encumbrance on either hand is like -1 dex (can bring penalty to +400 per dodge)
     ///\EFFECT_DEX increases throwing accuracy against targets with good dodge stat
     float effective_dex = 2 + char_self.get_dex() / 4.0f;
-    effective_dex *= ccb::domains::character::get_modifier( char_self,  character_modifier_thrown_dex_mod );
+    effective_dex *= ccb::domains::character::get_modifier( char_self,
+                     character_modifier_thrown_dex_mod );
     return static_cast<int>( 100.0f / std::max( 1.0f, effective_dex ) );
 }
 
 // Perfect situation gives us 1000 dispersion at lvl 0
 // This goes down linearly to 250  dispersion at lvl 10
-int ccb::domains::character::throwing_dispersion( const Character &char_self,  const item &to_throw, Creature *critter,
-                                    bool is_blind_throw )
+int ccb::domains::character::throwing_dispersion( const Character &char_self,  const item &to_throw,
+        Creature *critter,
+        bool is_blind_throw )
 {
     const bool do_railgun = ccb::domains::character::is_fcl_railgun_throw( char_self,  to_throw );
     units::mass weight = to_throw.weight() *
@@ -247,7 +254,8 @@ int ccb::domains::character::throwing_dispersion( const Character &char_self,  c
     // 1 penalty for gram above str*100 grams (at 0 skill)
     ///\ARM_STR decreases throwing dispersion when throwing heavy objects
     const int weight_in_gram = units::to_gram( weight );
-    throw_difficulty += std::max( 0, weight_in_gram - ccb::domains::character::get_arm_str( char_self ) * 100 );
+    throw_difficulty += std::max( 0,
+                                  weight_in_gram - ccb::domains::character::get_arm_str( char_self ) * 100 );
 
     // Dispersion from difficult throws goes from 100% at lvl 0 to 25% at lvl 10
     ///\EFFECT_THROW increases throwing accuracy
@@ -260,12 +268,14 @@ int ccb::domains::character::throwing_dispersion( const Character &char_self,  c
         // It's easier to dodge at close range (thrower needs to adjust more)
         // Dodge x10 at point blank, x5 at 1 dist, then flat
         float effective_dodge = critter->get_dodge() * std::max( 1, 10 - 5 * rl_dist( char_self.pos_bub(),
-            critter->pos_bub() ) );
-        dispersion += ccb::domains::character::throw_dispersion_per_dodge( char_self,  true ) * effective_dodge;
+                                critter->pos_bub() ) );
+        dispersion += ccb::domains::character::throw_dispersion_per_dodge( char_self,
+                      true ) * effective_dodge;
     }
     // 1 perception per 1 eye encumbrance
     ///\EFFECT_PER decreases throwing accuracy penalty from eye encumbrance
-    dispersion += std::max( 0, ( ccb::domains::character::encumb( char_self,  bodypart_id( "eyes" ) ) - char_self.get_per() ) * 10 );
+    dispersion += std::max( 0, ( ccb::domains::character::encumb( char_self,
+                                 bodypart_id( "eyes" ) ) - char_self.get_per() ) * 10 );
 
     // If throwing blind, we're assuming they mechanically can't achieve the
     // accuracy of a normal throw.
@@ -275,7 +285,7 @@ int ccb::domains::character::throwing_dispersion( const Character &char_self,  c
 
     const float dispersion_multiplier = do_railgun ?
                                         railgun_throw_multiplier( char_self, 0.5f,
-                                            &throw_correction_data::dispersion_multiplier ) :
+                                                &throw_correction_data::dispersion_multiplier ) :
                                         ccb::domains::character::throw_dispersion_multiplier( char_self,  to_throw );
     dispersion = static_cast<int>( std::round( dispersion * dispersion_multiplier ) );
 
@@ -311,7 +321,7 @@ static double thrown_item_weight_damage( const Character &thrower, const item &t
 {
     const bool do_railgun = ccb::domains::character::is_fcl_railgun_throw( thrower,  thrown );
     const float weight_mult = do_railgun ? railgun_throw_multiplier( thrower, 1.8f,
-        &throw_correction_data::weight_multiplier ) :
+                              &throw_correction_data::weight_multiplier ) :
                               ccb::domains::character::throw_weight_multiplier( thrower,  thrown, true );
     const float weight_dmg = thrown.weight() * weight_mult / 100.0_gram;
     const float skill = throwing_skill_adjusted( thrower );
@@ -347,7 +357,8 @@ static double thrown_item_weight_damage( const Character &thrower, const item &t
     return thrown_dmg;
 }
 
-int ccb::domains::character::thrown_item_adjusted_damage( const Character &char_self,  const item &thrown )
+int ccb::domains::character::thrown_item_adjusted_damage( const Character &char_self,
+        const item &thrown )
 {
     const std::optional<int> throw_assist = character_throw_assist( char_self );
     const bool do_railgun = ccb::domains::character::is_fcl_railgun_throw( char_self,  thrown );
@@ -357,8 +368,10 @@ int ccb::domains::character::thrown_item_adjusted_damage( const Character &char_
     // Railgun uses intelligence and base kinetic energy boosts as a form of power
     // to simulate a character's ability to operate and calculate with high-tech equipment.
     ///\ARM_STR increases throwing damage
-    double modifier = std::max( 0.85f, ccb::domains::character::get_modifier( char_self,  character_modifier_limb_str_mod ) );
-    double stats_mod = do_railgun ? ( 10 + ( char_self.get_int() * modifier ) / 2.0 ) : ( ccb::domains::character::get_arm_str( char_self ) / 2.0 );
+    double modifier = std::max( 0.85f, ccb::domains::character::get_modifier( char_self,
+                                character_modifier_limb_str_mod ) );
+    double stats_mod = do_railgun ? ( 10 + ( char_self.get_int() * modifier ) / 2.0 ) :
+                       ( ccb::domains::character::get_arm_str( char_self ) / 2.0 );
     stats_mod = throw_assist ? *throw_assist / 2.0 : stats_mod;
     // modify strength impact based on skill level, clamped to [0.15 - 1]
     // mod = mod * [ ( ( skill / max_skill ) * 0.85 ) + 0.15 ]
@@ -368,7 +381,8 @@ int ccb::domains::character::thrown_item_adjusted_damage( const Character &char_
     return stats_mod;
 }
 
-projectile ccb::domains::character::thrown_item_projectile( const Character &char_self,  const item &thrown )
+projectile ccb::domains::character::thrown_item_projectile( const Character &char_self,
+        const item &thrown )
 {
     // We'll be constructing a projectile
     projectile proj;
@@ -377,7 +391,8 @@ projectile ccb::domains::character::thrown_item_projectile( const Character &cha
     return proj;
 }
 
-int ccb::domains::character::thrown_item_total_damage_raw( const Character &char_self,  const item &thrown )
+int ccb::domains::character::thrown_item_total_damage_raw( const Character &char_self,
+        const item &thrown )
 {
     projectile proj = ccb::domains::character::thrown_item_projectile( char_self,  thrown );
     proj.impact.add_damage( damage_bash, thrown_item_weight_damage( char_self, thrown ) );
@@ -402,9 +417,10 @@ int ccb::domains::character::thrown_item_total_damage_raw( const Character &char
     for( damage_unit &du : proj.impact.damage_units ) {
         total_damage += du.amount * du.damage_multiplier;
     }
-    const float throw_damage_mult = ccb::domains::character::is_fcl_railgun_throw( char_self,  thrown ) ?
+    const float throw_damage_mult = ccb::domains::character::is_fcl_railgun_throw( char_self,
+                                    thrown ) ?
                                     railgun_throw_multiplier( char_self, 3.5f,
-                                        &throw_correction_data::damage_multiplier ) :
+                                            &throw_correction_data::damage_multiplier ) :
                                     ccb::domains::character::throw_damage_multiplier( char_self,  thrown );
     return std::round( total_damage * throw_damage_mult );
 }
@@ -494,9 +510,9 @@ static void award_throw_practice( Character &thrower, Creature *critter,
                               !critter->has_flag( json_flag_CANNOT_MOVE );
     if( valid_target && dealt_attack.headshot ) {
         thrower.practice( skill_throw, final_xp_mult, MAX_SKILL );
-    if( thrower.world() != nullptr && thrower.world()->events() != nullptr ) {
-        thrower.world()->events()->send<event_type::character_gets_headshot>( thrower.getID() );
-    }
+        if( thrower.world() != nullptr && thrower.world()->events() != nullptr ) {
+            thrower.world()->events()->send<event_type::character_gets_headshot>( thrower.getID() );
+        }
     } else if( valid_target && missed_by > 0.0f ) {
         thrower.practice( skill_throw, final_xp_mult / ( 1.0f + missed_by ), MAX_SKILL );
     } else {
@@ -538,8 +554,8 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
     Creature *critter = ( world() != nullptr && world()->creatures() != nullptr ) ?
                         world()->creatures()->creature_at( target, true ) : nullptr;
     const dispersion_sources dispersion( ccb::domains::character::throwing_dispersion( *this, thrown,
-            critter,
-            blind_throw_from_pos.has_value() ) );
+                                         critter,
+                                         blind_throw_from_pos.has_value() ) );
     const itype *thrown_type = thrown.type;
 
     proj.set_drop( std::move( thrown ) );
@@ -592,106 +608,11 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
         }
     } );
 
+    // CTLG #58: effort follows projectile mass relative to arm strength.
+    const float effort = static_cast<float>( to_throw.weight() / 3000.0_gram ) /
+                         std::max( 1, get_str() );
+    ccb::domains::character::set_activity_level( *this,
+            EXPLOSIVE_EXERCISE * std::clamp( effort, 0.5f, 1.0f ) );
     return dealt_attack;
-}
-
-void practice_archery_proficiency( Character &p, const item &relevant )
-{
-    // Do nothing, we are not doing archery
-    if( ccb::domains::items::gun_skill( relevant ) != skill_archery ) {
-        return;
-    }
-
-    // We are already a master, practice has no effect
-    if( p.has_proficiency( proficiency_prof_bow_master ) ) {
-        return;
-    }
-
-    // Only train archery in multiples of 100 moves (or 1 turn) for performance, focus, and simplifying calculations
-    p.archery_aim_counter++;
-    if( p.archery_aim_counter > 100 ) {
-        // Reset our counter
-        p.archery_aim_counter = 0;
-
-        // Intended to train prof_bow_basic from 0 to 100% in ~200 arrows in 5 hours from max aim, or 90s/arrow.
-        // Additionally, a shortbow is used as the basis for number of moves per max aim shot at ~250 moves.
-        // 90s/arrow / 2.5turns/arrow = 36s/turn. It is important to note, this is 200 arrows pre-focus.
-        time_duration prof_exp = 36_seconds;
-
-        // We don't know how to handle a bow yet
-        if( !p.has_proficiency( proficiency_prof_bow_basic ) ) {
-            p.practice_proficiency( proficiency_prof_bow_basic, prof_exp );
-            return;
-        }
-        // We know how to handle a bow, but we are not an expert yet
-        else if( !p.has_proficiency( proficiency_prof_bow_expert ) ) {
-            p.practice_proficiency( proficiency_prof_bow_expert, prof_exp );
-            return;
-        }
-        // We are an expert, lets practice to become a master
-        else {
-            p.practice_proficiency( proficiency_prof_bow_master, prof_exp );
-            return;
-        }
-    }
-}
-
-// Apply stamina cost to archery which decreases due to proficiency
-static void mod_stamina_archery( Character &you, const item &relevant )
-{
-    // Set activity level to 10 * str_ratio, with 10 being max (EXTRA_EXERCISE)
-    // This ratio should never be below 0 and above 1
-    const float str_ratio = static_cast<float>( ccb::domains::items::get_min_str( relevant, you ) ) / you.get_str();
-    ccb::domains::character::set_activity_level( you,  10 * str_ratio );
-
-    // Calculate stamina drain based on archery, athletics skill, and effective bow strength ratio
-    const float archery_skill = you.get_skill_level( skill_archery );
-    const float athletics_skill = you.get_skill_level( skill_swimming );
-    const float skill_modifier = ( 2.0f * archery_skill + athletics_skill ) / 3.0f;
-    const int stamina_cost = pow( 10.0f * str_ratio + 10 - skill_modifier, 2 );
-
-    you.mod_stamina( -stamina_cost );
-    add_msg_debug( debugmode::DF_RANGED,
-                   "-%i stamina: %.1f str ratio, %.1f skill mod",
-                   stamina_cost, str_ratio, skill_modifier );
-}
-
-
-namespace ccb::internal::combat_split
-{
-void do_aim( Character &you, const item &relevant, const Target_attributes &target,
-             const double min_recoil )
-{
-    const aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( you,  relevant );
-    const double aim_amount = ccb::domains::character::aim_per_move( you,  relevant, you.body_state().recoil, target, aim_cache );
-    if( aim_amount > 0 && you.body_state().recoil > min_recoil ) {
-        // Increase aim at the cost of moves
-        you.mod_moves( -1 );
-        you.body_state().recoil = std::max( min_recoil, you.body_state().recoil - aim_amount );
-
-        // Train archery proficiencies if we are doing archery
-        if( ccb::domains::items::gun_skill( relevant ) == skill_archery ) {
-            practice_archery_proficiency( you, relevant );
-
-            // Only drain stamina on initial draw
-            if( you.get_moves() == 1 ) {
-                mod_stamina_archery( you, relevant );
-            }
-        }
-    } else {
-        // If aim is already maxed, we're just waiting, so pass the turn.
-        you.set_moves( 0 );
-    }
-}
-} // namespace ccb::internal::combat_split
-
-void aim_gun_for_moves( Character &you, const item &weapon,
-                        const tripoint_bub_ms &target_pos, int moves )
-{
-    const Target_attributes target( you.world(), you.pos_bub(), target_pos );
-    const double minimum = calculate_aim_cap( you, target_pos );
-    for( int i = 0; i < moves; ++i ) {
-        do_aim( you, weapon, target, minimum );
-    }
 }
 

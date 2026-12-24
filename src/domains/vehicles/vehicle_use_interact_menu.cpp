@@ -86,6 +86,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_use_internal.h"
+#include "domains/vehicles/vehicle_wood_gasifier.h"
 
 static const quality_id qual_SCREW( "SCREW" );
 static const skill_id skill_mechanics( "mechanics" );
@@ -101,13 +102,14 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
 {
     if( !veh_self.is_appliance() ) {
         menu.add( _( "Examine vehicle" ) )
-            .skip_theft_check()
-            .skip_locked_check()
-            .hotkey( "EXAMINE_VEHICLE" )
+        .skip_theft_check()
+        .skip_locked_check()
+        .hotkey( "EXAMINE_VEHICLE" )
         .on_submit( [&veh_self, here, vp] {
             ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
-                                               ( here != nullptr ? here->world() : nullptr );
-            if( wr == nullptr ) {
+            ( here != nullptr ? here->world() : nullptr );
+            if( wr == nullptr )
+            {
                 return;
             }
             const vpart_position non_fake( veh_self, veh_self.get_non_fake_part( vp.part_index() ) );
@@ -116,18 +118,18 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
         } );
 
         menu.add( veh_self.tracking_on ? _( "Forget vehicle position" ) : _( "Remember vehicle position" ) )
-            .skip_theft_check()
-            .skip_locked_check()
-            .keep_menu_open()
-            .hotkey( "TOGGLE_TRACKING" )
-            .on_submit( [&veh_self] { veh_self.toggle_tracking(); } );
+        .skip_theft_check()
+        .skip_locked_check()
+        .keep_menu_open()
+        .hotkey( "TOGGLE_TRACKING" )
+        .on_submit( [&veh_self] { veh_self.toggle_tracking(); } );
     }
 
     if( veh_self.has_visible_effect() ) {
         menu.add( _( "Examine vehicle effects" ) )
-            .skip_theft_check()
-            .skip_locked_check()
-            .on_submit( [&veh_self] { ccb::domains::vehicles::interaction::display_effects( veh_self ); } );
+        .skip_theft_check()
+        .skip_locked_check()
+        .on_submit( [&veh_self] { ccb::domains::vehicles::interaction::display_effects( veh_self ); } );
     }
 
     ccb::internal::vehicle_use_split::add_vehicle_hood_menu(
@@ -145,7 +147,8 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
             ///\EFFECT_MECHANICS speeds up vehicle hotwiring
             const float skill = std::max( 1.0f, player_character.get_skill_level( skill_mechanics ) );
             const time_duration required_time = 6000_seconds / skill;
-            const std::string time_string = colorize( to_string( player_character.world(), required_time, true ),
+            const std::string time_string = colorize( to_string( player_character.world(), required_time,
+                                            true ),
                                             c_light_gray );
             std::string description = _( "Attempt to hotwire the car using a screwdriver." );
             description += "\n";
@@ -153,30 +156,31 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
             description += time_string;
 
             menu.add( _( "Hotwire" ) )
-                .skip_theft_check()
-                .enable( player_character.crafting_inventory().has_quality( qual_SCREW ) )
-                .desc( description )
-                .skip_locked_check()
-                .hotkey( "HOTWIRE" )
-                .on_submit( [control_action] { control_action( "hotwire" ); } );
+            .skip_theft_check()
+            .enable( player_character.crafting_inventory().has_quality( qual_SCREW ) )
+            .desc( description )
+            .skip_locked_check()
+            .hotkey( "HOTWIRE" )
+            .on_submit( [control_action] { control_action( "hotwire" ); } );
         }
 
-        if( !veh_self.is_alarm_on && ccb::domains::vehicles::interaction::has_security_working( veh_self,  *here ) ) {
+        if( !veh_self.is_alarm_on &&
+            ccb::domains::vehicles::interaction::has_security_working( veh_self,  *here ) ) {
             menu.add( _( "Trigger the alarm" ) )
-                .skip_theft_check()
-                .desc( _( "Trigger the alarm to make noise." ) )
-                .skip_locked_check()
-                .hotkey( "TOGGLE_ALARM" )
-                .on_submit( [control_action] { control_action( "alarm" ); } );
+            .skip_theft_check()
+            .desc( _( "Trigger the alarm to make noise." ) )
+            .skip_locked_check()
+            .hotkey( "TOGGLE_ALARM" )
+            .on_submit( [control_action] { control_action( "alarm" ); } );
         }
     }
 
     if( veh_self.is_alarm_on && controls_here && !veh_self.is_moving() && player_inside ) {
         menu.add( _( "Try to smash alarm" ) )
-            .skip_theft_check()
-            .skip_locked_check()
-            .hotkey( "TOGGLE_ALARM" )
-            .on_submit( [control_action] { control_action( "smash_alarm" ); } );
+        .skip_theft_check()
+        .skip_locked_check()
+        .hotkey( "TOGGLE_ALARM" )
+        .on_submit( [control_action] { control_action( "smash_alarm" ); } );
     }
     for( const vpart_reference &act_vp : veh_self.get_all_parts() ) {
         vehicle_part &part = act_vp.part();
@@ -195,14 +199,58 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
 }
 
 template<typename ControlActionFn>
+void add_wood_gasifier_menu( vehicle &veh_self, map *here, Character &player_character,
+                             veh_menu &menu, const vpart_position &vp,
+                             bool remote, bool controls_here,
+                             const ControlActionFn &/*control_action*/ )
+{
+    if( remote || here == nullptr || !veh_self.has_part( "WOOD_GASIFIER" ) ||
+        ( !controls_here && !vp.avail_part_with_feature( "WOOD_GASIFIER" ).has_value() ) ) {
+        return;
+    }
+    const tripoint_bub_ms pos = vp.pos_bub( *here );
+    menu.add( _( "Operate wood gasifier" ) )
+    .skip_theft_check()
+    .on_submit( [&veh_self, here, &player_character, pos] {
+        ccb::domains::vehicles::gasifier::open_wood_gasifier_menu(
+            veh_self, *here, player_character, pos );
+    } );
+}
+
+void add_smart_controller_menu( vehicle &veh_self, veh_menu &menu, bool has_electronic_controls )
+{
+    if( !has_electronic_controls || !veh_self.has_part( "SMART_ENGINE_CONTROLLER" ) ) {
+        return;
+    }
+    menu.add( _( "Smart controller settings" ) )
+    .hotkey( "CONTROL_SMART_ENGINE" )
+    .on_submit( [&veh_self] {
+        if( !veh_self.smart_controller_cfg )
+        {
+            veh_self.smart_controller_cfg = smart_controller_config();
+        }
+
+        ccb::sim::prompts::run_smart_controller_ui(
+            veh_self.has_enabled_smart_controller,
+            veh_self.smart_controller_cfg->battery_lo,
+            veh_self.smart_controller_cfg->battery_hi );
+        for( const vpart_reference &ctrl_vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
+        {
+            ctrl_vp.part().enabled = veh_self.has_enabled_smart_controller;
+        }
+    } );
+}
+
+template<typename ControlActionFn>
 void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu, map *here,
-        const vpart_position &vp, bool remote, bool controls_here, bool player_is_driving,
-        bool has_electronic_controls, const ControlActionFn &control_action )
+        const vpart_position &vp, Character &player_character, bool remote, bool controls_here,
+        bool player_is_driving, bool has_electronic_controls,
+        const ControlActionFn &control_action )
 {
     if( remote ) {
         menu.add( _( "Stop controlling" ) )
-            .hotkey( "RELEASE_CONTROLS" )
-            .skip_theft_check()
+        .hotkey( "RELEASE_CONTROLS" )
+        .skip_theft_check()
         .on_submit( [control_action] {
             control_action( "release" );
         } );
@@ -210,15 +258,18 @@ void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu
         if( veh_self.has_part( "ENGINE" ) ) {
             if( ( controls_here && player_is_driving ) || ( remote && veh_self.engine_on ) ) {
                 menu.add( _( "Stop driving" ) )
-                    .hotkey( "TOGGLE_ENGINE" )
-                    .skip_theft_check()
+                .hotkey( "TOGGLE_ENGINE" )
+                .skip_theft_check()
                 .on_submit( [control_action] {
                     control_action( "stop_driving" );
                 } );
-            } else if( controls_here && ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  ccb::internal::vehicle_use_split::fuel_type_muscle_id(), true ) ) {
-                menu.add( veh_self.engine_on ? colorize( _( "Turn off the engine" ), c_pink ) : _( "Turn on the engine" ) )
-                    .hotkey( "TOGGLE_ENGINE" )
-                    .skip_theft_check()
+            } else if( controls_here &&
+                       ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,
+                               ccb::internal::vehicle_use_split::fuel_type_muscle_id(), true ) ) {
+                menu.add( veh_self.engine_on ? colorize( _( "Turn off the engine" ),
+                          c_pink ) : _( "Turn on the engine" ) )
+                .hotkey( "TOGGLE_ENGINE" )
+                .skip_theft_check()
                 .on_submit( [&veh_self, control_action] {
                     control_action( veh_self.engine_on ? "stop" : "start" );
                 } );
@@ -227,24 +278,25 @@ void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu
 
         if( player_is_driving ) {
             menu.add( _( "Let go of controls" ) )
-                .hotkey( "RELEASE_CONTROLS" )
-                .skip_locked_check() // in case player somehow controls locked vehicle
-                .skip_theft_check()
+            .hotkey( "RELEASE_CONTROLS" )
+            .skip_locked_check() // in case player somehow controls locked vehicle
+            .skip_theft_check()
             .on_submit( [control_action] {
                 control_action( "release" );
             } );
 
             menu.add( _( "Pull handbrake" ) )
-                .hotkey( "PULL_HANDBRAKE" )
-                .on_submit( [here] { handbrake( *here ); } );
+            .hotkey( "PULL_HANDBRAKE" )
+            .on_submit( [here] { handbrake( *here ); } );
 
             ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
                                                ( here != nullptr ? here->world() : nullptr );
             menu.add( veh_self.turning_arc ? _( "Cancel turning assistance" ) :
                       _( "Choose turning control point" ) )
-                .skip_theft_check()
+            .skip_theft_check()
             .on_submit( [wr] {
-                if( wr != nullptr ) {
+                if( wr != nullptr )
+                {
                     ccb::domains::game::vehicle_turning_assist( *wr );
                 }
             } );
@@ -252,9 +304,10 @@ void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu
             menu.add( ( wr != nullptr && ccb::domains::game::is_vehicle_guidance( *wr ) )
                       ? _( "Hide driving guidance" ) :
                       _( "Show driving guidance" ) )
-                .skip_theft_check()
+            .skip_theft_check()
             .on_submit( [wr] {
-                if( wr != nullptr ) {
+                if( wr != nullptr )
+                {
                     ccb::domains::game::toggle_vehicle_guidance( *wr );
                 }
             } );
@@ -267,47 +320,34 @@ void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu
 
         if( controls_here && has_engine_or_fuel_controls ) {
             menu.add( _( "Control individual engines" ) )
-                .skip_theft_check()
-                .hotkey( "CONTROL_ENGINES" )
-                .on_submit( [control_action] { control_action( "engines" ); } );
+            .skip_theft_check()
+            .hotkey( "CONTROL_ENGINES" )
+            .on_submit( [control_action] { control_action( "engines" ); } );
         }
     }
 
     if( veh_self.transmission().type == "AMT" && ( controls_here || remote ) ) {
         menu.add( _( "AMT shift mode" ) )
-            .enable( veh_self.has_gear_selector() )
-            .skip_theft_check()
-            .on_submit( [control_action] { control_action( "transmission_mode" ); } );
+        .enable( veh_self.has_gear_selector() )
+        .skip_theft_check()
+        .on_submit( [control_action] { control_action( "transmission_mode" ); } );
     }
+
+    add_wood_gasifier_menu( veh_self, here, player_character, menu, vp, remote, controls_here,
+                            control_action );
 
     if( controls_here && veh_self.has_part( "AUTOPILOT" ) && has_electronic_controls ) {
         menu.add( _( "Control autopilot" ) )
-            .skip_theft_check()
-            .hotkey( "CONTROL_AUTOPILOT" )
-            .on_submit( [control_action] { control_action( "autopilot" ); } );
+        .skip_theft_check()
+        .hotkey( "CONTROL_AUTOPILOT" )
+        .on_submit( [control_action] { control_action( "autopilot" ); } );
     }
 
     if( veh_self.is_appliance() || vp.avail_part_with_feature( "CTRL_ELECTRONIC" ) ) {
         ccb::domains::vehicles::interaction::build_electronics_menu( veh_self,  *here, menu );
     }
 
-    if( has_electronic_controls && veh_self.has_part( "SMART_ENGINE_CONTROLLER" ) ) {
-        menu.add( _( "Smart controller settings" ) )
-            .hotkey( "CONTROL_SMART_ENGINE" )
-        .on_submit( [&veh_self] {
-            if( !veh_self.smart_controller_cfg ) {
-                veh_self.smart_controller_cfg = smart_controller_config();
-            }
-
-            ccb::sim::prompts::run_smart_controller_ui(
-                veh_self.has_enabled_smart_controller,
-                veh_self.smart_controller_cfg->battery_lo,
-                veh_self.smart_controller_cfg->battery_hi );
-            for( const vpart_reference &ctrl_vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) ) {
-                ctrl_vp.part().enabled = veh_self.has_enabled_smart_controller;
-            }
-        } );
-    }
+    add_smart_controller_menu( veh_self, menu, has_electronic_controls );
 }
 
 template<typename ControlActionFn>
@@ -317,12 +357,13 @@ void add_vehicle_turret_and_cable_menu( vehicle &veh_self, veh_menu &menu, map *
                                         bool power_linked, bool item_linked, bool tow_linked,
                                         const ControlActionFn &control_action )
 {
-    const turret_data turret = ccb::domains::vehicles::interaction::turret_query( veh_self,  vp.pos_abs( ) );
+    const turret_data turret = ccb::domains::vehicles::interaction::turret_query( veh_self,
+                               vp.pos_abs( ) );
 
     if( turret.can_unload() ) {
         menu.add( string_format( _( "Unload %s" ), turret.name() ) )
-            .hotkey( "UNLOAD_TURRET" )
-            .skip_locked_check()
+        .hotkey( "UNLOAD_TURRET" )
+        .skip_locked_check()
         .on_submit( [&veh_self, vppos, here, &player_character] {
             item_location loc = ccb::domains::vehicles::interaction::turret_query( veh_self,  here, vppos ).base();
             ccb::domains::character::unload( player_character,  loc );
@@ -331,12 +372,13 @@ void add_vehicle_turret_and_cable_menu( vehicle &veh_self, veh_menu &menu, map *
 
     if( turret.can_reload() ) {
         menu.add( string_format( _( "Reload %s" ), turret.name() ) )
-            .hotkey( "RELOAD_TURRET" )
-            .skip_locked_check()
+        .hotkey( "RELOAD_TURRET" )
+        .skip_locked_check()
         .on_submit( [&veh_self, vppos, here, &player_character] {
             item_location loc = ccb::domains::vehicles::interaction::turret_query( veh_self,  here, vppos ).base();
             item::reload_option opt = player_character.select_ammo( loc, true );
-            if( opt ) {
+            if( opt )
+            {
                 reload_activity_actor reload_act( std::move( opt ) );
                 player_character.assign_activity( reload_act );
             }
@@ -345,38 +387,38 @@ void add_vehicle_turret_and_cable_menu( vehicle &veh_self, veh_menu &menu, map *
 
     if( controls_here && veh_self.has_part( "TURRET" ) ) {
         menu.add( _( "Set turret targeting modes" ) )
-            .hotkey( "TURRET_TARGET_MODE" )
-            .skip_theft_check()
+        .hotkey( "TURRET_TARGET_MODE" )
+        .skip_theft_check()
         .on_submit( [&veh_self, here, vppos, &player_character] {
             use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "targeting" );
         } );
 
         menu.add( _( "Set turret firing modes" ) )
-            .hotkey( "TURRET_FIRE_MODE" )
-            .skip_theft_check()
+        .hotkey( "TURRET_FIRE_MODE" )
+        .skip_theft_check()
         .on_submit( [&veh_self, here, vppos, &player_character] {
             use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "mode" );
         } );
 
         // We can also fire manual turrets with ACTION_FIRE while standing at the controls.
         menu.add( _( "Aim turrets manually" ) )
-            .hotkey( "TURRET_MANUAL_AIM" )
-            .skip_theft_check()
+        .hotkey( "TURRET_MANUAL_AIM" )
+        .skip_theft_check()
         .on_submit( [&veh_self, here, vppos, &player_character] {
             use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "aim_manual" );
         } );
 
         // This lets us manually override and set the target for the automatic turrets instead.
         menu.add( _( "Aim automatic turrets" ) )
-            .hotkey( "TURRET_MANUAL_OVERRIDE" )
-            .skip_theft_check()
+        .hotkey( "TURRET_MANUAL_OVERRIDE" )
+        .skip_theft_check()
         .on_submit( [&veh_self, here, vppos, &player_character] {
             use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "aim_auto" );
         } );
 
         menu.add( _( "Aim individual turret" ) )
-            .hotkey( "TURRET_SINGLE_FIRE" )
-            .skip_theft_check()
+        .hotkey( "TURRET_SINGLE_FIRE" )
+        .skip_theft_check()
         .on_submit( [&veh_self, here, vppos, &player_character] {
             use_vehicle_turrets( player_character, *here, veh_self, here->get_abs( vppos ), "aim_single" );
         } );
@@ -385,19 +427,19 @@ void add_vehicle_turret_and_cable_menu( vehicle &veh_self, veh_menu &menu, map *
     if( controls_here ) {
         if( veh_self.has_part( "HORN" ) ) {
             menu.add( _( "Honk horn" ) )
-                .skip_theft_check()
-                .skip_locked_check()
-                .hotkey( "SOUND_HORN" )
-                .on_submit( [control_action] { control_action( "horn" ); } );
+            .skip_theft_check()
+            .skip_locked_check()
+            .hotkey( "SOUND_HORN" )
+            .on_submit( [control_action] { control_action( "horn" ); } );
         }
     }
 
     if( power_linked ) {
         menu.add( _( "Disconnect power connections" ) )
-            .enable( !item_linked && !tow_linked )
-            .desc( string_format( !item_linked && !tow_linked ? "" : _( "Remove other cables first" ) ) )
-            .skip_locked_check()
-            .hotkey( "DISCONNECT_CABLES" )
+        .enable( !item_linked && !tow_linked )
+        .desc( string_format( !item_linked && !tow_linked ? "" : _( "Remove other cables first" ) ) )
+        .skip_locked_check()
+        .hotkey( "DISCONNECT_CABLES" )
         .on_submit( [here, &veh_self, vp, &player_character] {
             ccb::domains::vehicles::topology::unlink_cables( veh_self,  *here, vp.mount_pos3(), player_character, true, true, true );
             ccb::domains::character::pause( player_character );
@@ -407,8 +449,8 @@ void add_vehicle_turret_and_cable_menu( vehicle &veh_self, veh_menu &menu, map *
         std::string menu_text = item_linked && tow_linked ? _( "Disconnect items and tow cables" ) :
                                 item_linked ? _( "Disconnect items" ) : _( "Disconnect tow cables" );
         menu.add( menu_text )
-            .skip_locked_check()
-            .hotkey( "DISCONNECT_CABLES" )
+        .skip_locked_check()
+        .hotkey( "DISCONNECT_CABLES" )
         .on_submit( [here, &veh_self, vp, &player_character] {
             ccb::domains::vehicles::topology::unlink_cables( veh_self,  *here, vp.mount_pos3(), player_character, true, true, false );
             ccb::domains::character::pause( player_character );
@@ -432,7 +474,8 @@ void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *h
             immediate_vehicle_tool_method( tool_type->use_methods.begin()->first ) ) {
             continue; // Stable owner-aware entries are added below.
         }
-        const auto &[tool_ammo, ammo_amount] = ccb::domains::vehicles::interaction::tool_ammo_available( veh_self,  *here, tool_type );
+        const auto &[tool_ammo, ammo_amount] = ccb::domains::vehicles::interaction::tool_ammo_available(
+                veh_self,  *here, tool_type );
         bool enabled;
         if( !tool_type->firing_requirements.empty() ) {
             item tmp( tool_type, calendar::now( veh_self.world() ) );
@@ -442,10 +485,11 @@ void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *h
             enabled = ammo_amount >= tool_item.typeId()->charges_to_use();
         }
         menu.add( string_format( _( "Use %s" ), tool_type->nname( 1 ) ) )
-            .enable( enabled )
-            .hotkey( hk )
-            .skip_locked_check( tool_ammo.is_null() || tool_ammo->ammo->type != ccb::internal::vehicle_use_split::ammo_battery_id() )
-            .on_submit( [&veh_self, vppos, tool_type, here] { vehicle::use_vehicle_tool( veh_self, here, vppos, tool_type ); } );
+        .enable( enabled )
+        .hotkey( hk )
+        .skip_locked_check( tool_ammo.is_null() ||
+                            tool_ammo->ammo->type != ccb::internal::vehicle_use_split::ammo_battery_id() )
+        .on_submit( [&veh_self, vppos, tool_type, here] { vehicle::use_vehicle_tool( veh_self, here, vppos, tool_type ); } );
     }
 
     add_vehicle_tool_use_menu( menu, *here, veh_self, here->get_abs( vppos ) );
@@ -458,16 +502,17 @@ void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *h
     if( with_pickup && (
             here->has_items( vp.pos_bub( *here ) ) ||
             ( !cargo_locked &&
-              std::any_of( vp_cargo.begin(), vp_cargo.end(), []( const vpart_reference & vpr ) {
-                  return !vpr.items().empty();
-              } ) ) ) ) {
+    std::any_of( vp_cargo.begin(), vp_cargo.end(), []( const vpart_reference & vpr ) {
+    return !vpr.items().empty();
+    } ) ) ) ) {
         menu.add( _( "Get items" ) )
-            .hotkey( "GET_ITEMS" )
-            .skip_locked_check()
-            .skip_theft_check()
+        .hotkey( "GET_ITEMS" )
+        .skip_locked_check()
+        .skip_theft_check()
         .on_submit( [&veh_self, here, vppos] {
             if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
-                                                   ( here != nullptr ? here->world() : nullptr ) ) {
+                ( here != nullptr ? here->world() : nullptr ) )
+            {
                 ccb::domains::game::pickup( *wr, vppos );
             }
         } );
@@ -476,13 +521,14 @@ void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *h
     const std::optional<vpart_reference> vp_curtain = vp.avail_part_with_feature( "CURTAIN" );
     if( vp_curtain && !vp_curtain->part().open ) {
         menu.add( _( "Peek through the closed curtains" ) )
-            .hotkey( "CURTAIN_PEEK" )
-            .skip_locked_check()
+        .hotkey( "CURTAIN_PEEK" )
+        .skip_locked_check()
         .on_submit( [&veh_self, here, vppos] {
             ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
-                                               ( here != nullptr ? here->world() : nullptr );
+            ( here != nullptr ? here->world() : nullptr );
             ccb::sim::messages::push( wr, _( "You carefully peek through the curtains." ) );
-            if( wr != nullptr ) {
+            if( wr != nullptr )
+            {
                 ccb::domains::game::peek( *wr, vppos );
             }
         } );
@@ -502,8 +548,8 @@ void add_vehicle_parts_and_doors_menu( vehicle &veh_self, veh_menu &menu, map *h
     if( vp_monster_capture ) {
         const size_t mc_idx = vp_monster_capture->part_index();
         menu.add( _( "Capture or release a creature" ) )
-            .hotkey( "USE_CAPTURE_MONSTER_VEH" )
-            .on_submit( [&veh_self, mc_idx, vppos, here] { ccb::domains::vehicles::interaction::use_monster_capture( veh_self,  mc_idx, here, vppos ); } );
+        .hotkey( "USE_CAPTURE_MONSTER_VEH" )
+        .on_submit( [&veh_self, mc_idx, vppos, here] { ccb::domains::vehicles::interaction::use_monster_capture( veh_self,  mc_idx, here, vppos ); } );
     }
 
     const std::optional<vpart_reference> vp_furniture_tiedown =
@@ -511,36 +557,37 @@ void add_vehicle_parts_and_doors_menu( vehicle &veh_self, veh_menu &menu, map *h
     if( vp_furniture_tiedown ) {
         const size_t mc_idx = vp_furniture_tiedown->part_index();
         menu.add( _( "Tie down or remove a furniture" ) )
-            .hotkey( "USE_TIEDOWN_FURNITURE_VEH" )
-            .on_submit( [&veh_self, mc_idx, vppos, here] { ccb::domains::vehicles::interaction::use_tiedown_furniture( veh_self,  mc_idx, here, vppos ); } );
+        .hotkey( "USE_TIEDOWN_FURNITURE_VEH" )
+        .on_submit( [&veh_self, mc_idx, vppos, here] { ccb::domains::vehicles::interaction::use_tiedown_furniture( veh_self,  mc_idx, here, vppos ); } );
     }
 
     const std::optional<vpart_reference> vp_bike_rack = vp.avail_part_with_feature( "BIKE_RACK_VEH" );
     if( vp_bike_rack ) {
-        ccb::domains::vehicles::interaction::build_bike_rack_menu( veh_self,  *here, menu, vp_bike_rack->part_index() );
+        ccb::domains::vehicles::interaction::build_bike_rack_menu( veh_self,  *here, menu,
+                vp_bike_rack->part_index() );
     }
 
     const std::optional<vpart_reference> vp_harness = vp.avail_part_with_feature( "ANIMAL_CTRL" );
     if( vp_harness ) {
         const size_t hn_idx = vp_harness->part_index();
         menu.add( _( "Harness an animal" ) )
-            .hotkey( "USE_ANIMAL_CTRL" )
-            .on_submit( [&veh_self, hn_idx, here, vppos] { ccb::domains::vehicles::interaction::use_harness( veh_self,  hn_idx, here, vppos ); } )
-            .skip_theft_check();
+        .hotkey( "USE_ANIMAL_CTRL" )
+        .on_submit( [&veh_self, hn_idx, here, vppos] { ccb::domains::vehicles::interaction::use_harness( veh_self,  hn_idx, here, vppos ); } )
+        .skip_theft_check();
     }
 
     if( vp.avail_part_with_feature( "PLANTER" ) ) {
         menu.add( _( "Reload seed drill with seeds" ) )
-            .hotkey( "USE_PLANTER" )
-            .on_submit( [&veh_self, vppos, here] { ccb::domains::vehicles::interaction::reload_seeds( veh_self,  here, vppos ); } );
+        .hotkey( "USE_PLANTER" )
+        .on_submit( [&veh_self, vppos, here] { ccb::domains::vehicles::interaction::reload_seeds( veh_self,  here, vppos ); } );
     }
 
     const std::optional<vpart_reference> vp_workbench = vp.avail_part_with_feature( "WORKBENCH" );
     if( vp_workbench ) {
         const size_t wb_idx = vp_workbench->part_index();
         menu.add( string_format( _( "Craft at the %s" ), vp_workbench->part().name() ) )
-            .hotkey( "USE_WORKBENCH" )
-            .skip_locked_check()
+        .hotkey( "USE_WORKBENCH" )
+        .skip_locked_check()
         .on_submit( [&veh_self, wb_idx, vppos, &player_character] {
             const vpart_reference wb_ref( veh_self, wb_idx );
             iexamine::workbench_internal( player_character, vppos, wb_ref );
@@ -553,10 +600,10 @@ void add_vehicle_parts_and_doors_menu( vehicle &veh_self, veh_menu &menu, map *h
 
     if( ccb::domains::vehicles::topology::is_foldable( veh_self ) && !remote ) {
         menu.add( string_format( _( "Fold %s" ), veh_self.name ) )
-            .hotkey( "FOLD_VEHICLE" )
-            .skip_theft_check()
-            .skip_locked_check()
-            .on_submit( [control_action] { control_action( "fold" ); } );
+        .hotkey( "FOLD_VEHICLE" )
+        .skip_theft_check()
+        .skip_locked_check()
+        .on_submit( [control_action] { control_action( "fold" ); } );
     }
 
     ccb::internal::vehicle_use_split::add_vehicle_door_locks_menu(
@@ -565,8 +612,9 @@ void add_vehicle_parts_and_doors_menu( vehicle &veh_self, veh_menu &menu, map *h
 
 } // namespace
 
-void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self,  veh_menu &menu, map *here, const tripoint_bub_ms &p,
-                                   bool with_pickup )
+void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self,  veh_menu &menu,
+        map *here, const tripoint_bub_ms &p,
+        bool with_pickup )
 {
     const optional_vpart_position ovp = here->veh_at( p );
     if( !ovp ) {
@@ -576,7 +624,8 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
     const vpart_position vp = *ovp;
     const tripoint_bub_ms vppos = vp.pos_bub( *here );
 
-    std::vector<vehicle_part *> vp_parts = veh_self.get_parts_at( here, vppos, "", part_status_flag::working );
+    std::vector<vehicle_part *> vp_parts = veh_self.get_parts_at( here, vppos, "",
+                                           part_status_flag::working );
 
     // @returns true if pos contains available part with a flag
     const auto has_part_here = [vp_parts]( const std::string & flag ) {
@@ -598,15 +647,15 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
     Character &player_character = wr->player();
     const bool player_is_driving = veh_self.player_in_control( *here, player_character );
     const bool player_inside = here->veh_at( player_character.pos_abs() ) ?
-                               &here->veh_at( player_character.pos_abs() )->vehicle() == (&veh_self) :
+                               &here->veh_at( player_character.pos_abs() )->vehicle() == ( &veh_self ) :
                                false;
     const auto control_action = [&veh_self, here, wr, vppos, &player_character,
-    remote_source = menu.remote_controller]( const std::string & action ) {
+               remote_source = menu.remote_controller]( const std::string & action ) {
         Character &who = player_character;
         const auto selection = action == "autopilot" ?
                                query_vehicle_autopilot( who, *here, veh_self, here->get_abs( vppos ), remote_source ) :
                                action == "engines" ? query_vehicle_engines( who, *here, veh_self, here->get_abs( vppos ),
-                                   remote_source ) :
+                                       remote_source ) :
                                query_vehicle_control( who, *here, veh_self, here->get_abs( vppos ), action, remote_source );
         if( selection && ( wr->mp_hooks() == nullptr ||
                            !wr->mp_hooks()->client_vehicle_control( *wr, *selection ) ) ) {
@@ -626,7 +675,7 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
         veh_self, menu, here, vp, vppos, player_character, player_inside );
     add_vehicle_security_and_activation_menu( veh_self, menu, here, vp, vp_parts,
             player_character, controls_here, player_inside, control_action );
-    add_vehicle_driving_and_electronics_menu( veh_self, menu, here, vp, remote,
+    add_vehicle_driving_and_electronics_menu( veh_self, menu, here, vp, player_character, remote,
             controls_here, player_is_driving, has_electronic_controls, control_action );
     add_vehicle_turret_and_cable_menu( veh_self, menu, here, vp, vppos, player_character,
                                        controls_here, power_linked, item_linked, tow_linked, control_action );
@@ -636,7 +685,8 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
                                       remote, control_action );
 }
 
-void ccb::domains::vehicles::interaction::interact_with( vehicle &veh_self,  map *here, const tripoint_bub_ms &p, bool with_pickup )
+void ccb::domains::vehicles::interaction::interact_with( vehicle &veh_self,  map *here,
+        const tripoint_bub_ms &p, bool with_pickup )
 {
     const optional_vpart_position ovp = here->veh_at( p );
     if( !ovp ) {

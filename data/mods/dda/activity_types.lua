@@ -14,7 +14,7 @@ content.add(content.ActivityType {
     id = "ACT_RELOAD",
     verb = ccb.content.text("reloading"),
     based_on = "speed",
-    activity_level = 1,
+    activity_level = 2,
     can_resume = false,
 })
 
@@ -118,7 +118,7 @@ content.add(content.ActivityType {
     id = "ACT_VEHICLE_DECONSTRUCTION",
     verb = ccb.content.text("deconstructing a vehicle"),
     based_on = "neither",
-    activity_level = 6,
+    activity_level = 8,
     multi_activity = true,
 })
 
@@ -144,7 +144,7 @@ content.add(content.ActivityType {
     id = "ACT_VEHICLE_REPAIR",
     verb = ccb.content.text("repairing a vehicle"),
     based_on = "neither",
-    activity_level = 4,
+    activity_level = 8,
     multi_activity = true,
 })
 
@@ -193,7 +193,7 @@ content.add(content.ActivityType {
     id = "ACT_BIKERACK_RACKING",
     verb = ccb.content.text("mounting a vehicle onto rack"),
     based_on = "time",
-    activity_level = 4,
+    activity_level = 8,
     rooted = true,
     can_resume = false,
     refuel_fires = false,
@@ -204,7 +204,7 @@ content.add(content.ActivityType {
     id = "ACT_BIKERACK_UNRACKING",
     verb = ccb.content.text("taking a vehicle from rack"),
     based_on = "time",
-    activity_level = 4,
+    activity_level = 8,
     rooted = true,
     can_resume = false,
     refuel_fires = false,
@@ -271,7 +271,7 @@ content.add(content.ActivityType {
     id = "ACT_HARVEST",
     verb = ccb.content.text("harvesting"),
     based_on = "speed",
-    activity_level = 2,
+    activity_level = 4,
 })
 
 content.add(content.ActivityType {
@@ -353,28 +353,28 @@ content.add(content.ActivityType {
     id = "ACT_BUTCHER",
     verb = ccb.content.text("butchering"),
     based_on = "speed",
-    activity_level = 6,
+    activity_level = 8,
 })
 
 content.add(content.ActivityType {
     id = "ACT_BUTCHER_FULL",
     verb = ccb.content.text("butchering"),
     based_on = "speed",
-    activity_level = 6,
+    activity_level = 8,
 })
 
 content.add(content.ActivityType {
     id = "ACT_FIELD_DRESS",
     verb = ccb.content.text("field dressing"),
     based_on = "speed",
-    activity_level = 4,
+    activity_level = 8,
 })
 
 content.add(content.ActivityType {
     id = "ACT_SKIN",
     verb = ccb.content.text("skinning"),
     based_on = "speed",
-    activity_level = 4,
+    activity_level = 8,
 })
 
 content.add(content.ActivityType {
@@ -460,7 +460,7 @@ content.add(content.ActivityType {
     id = "ACT_FIRSTAID",
     verb = ccb.content.text("using first aid"),
     based_on = "speed",
-    activity_level = 2,
+    activity_level = 4,
     can_resume = false,
 })
 
@@ -484,7 +484,7 @@ content.add(content.ActivityType {
     id = "ACT_PULP",
     verb = ccb.content.text("smashing"),
     based_on = "speed",
-    activity_level = 10,
+    activity_level = 12,
     can_resume = false,
 })
 
@@ -492,7 +492,7 @@ content.add(content.ActivityType {
     id = "ACT_HAND_CRANK",
     verb = ccb.content.text("cranking"),
     based_on = "time",
-    activity_level = 4,
+    activity_level = 8,
     rooted = true,
 })
 
@@ -500,7 +500,7 @@ content.add(content.ActivityType {
     id = "ACT_HEATING",
     verb = ccb.content.text("heating"),
     based_on = "time",
-    activity_level = 1,
+    activity_level = 2,
     rooted = true,
 })
 
@@ -594,7 +594,7 @@ content.add(content.ActivityType {
     id = "ACT_MULTIPLE_FARM",
     verb = ccb.content.text("farming"),
     based_on = "neither",
-    activity_level = 6,
+    activity_level = 8,
     multi_activity = true,
     auto_needs = true,
 })
@@ -603,7 +603,7 @@ content.add(content.ActivityType {
     id = "ACT_START_FIRE",
     verb = ccb.content.text("lighting the fire"),
     based_on = "neither",
-    activity_level = 1,
+    activity_level = 2,
     rooted = true,
     can_resume = false,
 })
@@ -635,7 +635,7 @@ content.add(content.ActivityType {
     id = "ACT_FILL_LIQUID",
     verb = ccb.content.text("filling the container"),
     based_on = "neither",
-    activity_level = 1,
+    activity_level = 2,
     rooted = true,
     can_resume = false,
 })
@@ -644,7 +644,7 @@ content.add(content.ActivityType {
     id = "ACT_MILK",
     verb = ccb.content.text("milking an animal"),
     based_on = "time",
-    activity_level = 2,
+    activity_level = 4,
     rooted = true,
     can_resume = false,
 })
@@ -653,7 +653,7 @@ content.add(content.ActivityType {
     id = "ACT_SHEARING",
     verb = ccb.content.text("shearing an animal"),
     based_on = "speed",
-    activity_level = 4,
+    activity_level = 8,
     rooted = true,
     can_resume = false,
 })
@@ -662,14 +662,14 @@ content.add(content.ActivityType {
     id = "ACT_HOTWIRE_CAR",
     verb = ccb.content.text("hotwiring the vehicle"),
     based_on = "speed",
-    activity_level = 1,
+    activity_level = 2,
 })
 
 content.add(content.ActivityType {
     id = "ACT_AIM",
     verb = ccb.content.text("aiming"),
     based_on = "neither",
-    activity_level = 2,
+    activity_level = 4,
     can_resume = false,
 }:ignore("hunger"):ignore("thirst"):ignore("hostile_spotted_near"):ignore("hostile_spotted_far"))
 
@@ -701,7 +701,7 @@ content.add(content.ActivityType {
     id = "ACT_OXYTORCH",
     verb = ccb.content.text("welding"),
     based_on = "time",
-    activity_level = 1,
+    activity_level = 4,
 })
 
 content.add(content.ActivityType {
@@ -716,7 +716,7 @@ content.add(content.ActivityType {
     id = "ACT_LOCKPICK",
     verb = ccb.content.text("picking lock"),
     based_on = "speed",
-    activity_level = 1,
+    activity_level = 2,
     rooted = true,
     can_resume = false,
 })
@@ -725,7 +725,7 @@ content.add(content.ActivityType {
     id = "ACT_REPAIR_ITEM",
     verb = ccb.content.text("repairing"),
     based_on = "neither",
-    activity_level = 1,
+    activity_level = 4,
     rooted = true,
     refuel_fires = true,
     auto_needs = true,
@@ -735,7 +735,7 @@ content.add(content.ActivityType {
     id = "ACT_MEND_ITEM",
     verb = ccb.content.text("mending"),
     based_on = "speed",
-    activity_level = 1,
+    activity_level = 4,
     rooted = true,
     refuel_fires = true,
     auto_needs = true,
@@ -755,7 +755,7 @@ content.add(content.ActivityType {
     id = "ACT_GUNMOD_ADD",
     verb = ccb.content.text("modifying gun"),
     based_on = "speed",
-    activity_level = 1,
+    activity_level = 2,
     can_resume = false,
 })
 
@@ -763,7 +763,7 @@ content.add(content.ActivityType {
     id = "ACT_GUNMOD_REMOVE",
     verb = ccb.content.text("modifying gun"),
     based_on = "speed",
-    activity_level = 1,
+    activity_level = 2,
     can_resume = false,
 })
 
@@ -771,7 +771,7 @@ content.add(content.ActivityType {
     id = "ACT_TOOLMOD_ADD",
     verb = ccb.content.text("modifying tool"),
     based_on = "speed",
-    activity_level = 1,
+    activity_level = 2,
     can_resume = false,
 })
 
@@ -837,42 +837,42 @@ content.add(content.ActivityType {
     id = "ACT_HACKSAW",
     verb = ccb.content.text("cutting the metal"),
     based_on = "speed",
-    activity_level = 4,
+    activity_level = 10,
 })
 
 content.add(content.ActivityType {
     id = "ACT_BOLTCUTTING",
     verb = ccb.content.text("cutting the wire"),
     based_on = "speed",
-    activity_level = 4,
+    activity_level = 6,
 })
 
 content.add(content.ActivityType {
     id = "ACT_PRYING",
     verb = ccb.content.text("prying open"),
     based_on = "speed",
-    activity_level = 4,
+    activity_level = 10,
 })
 
 content.add(content.ActivityType {
     id = "ACT_CHOP_TREE",
     verb = ccb.content.text("chopping down a tree"),
     based_on = "speed",
-    activity_level = 8,
+    activity_level = 10,
 })
 
 content.add(content.ActivityType {
     id = "ACT_CHOP_LOGS",
     verb = ccb.content.text("chopping a log"),
     based_on = "speed",
-    activity_level = 8,
+    activity_level = 10,
 })
 
 content.add(content.ActivityType {
     id = "ACT_CHOP_PLANKS",
     verb = ccb.content.text("cutting planks"),
     based_on = "speed",
-    activity_level = 8,
+    activity_level = 10,
     can_resume = false,
 })
 
@@ -916,7 +916,7 @@ content.add(content.ActivityType {
     id = "ACT_HAIRCUT",
     verb = ccb.content.text("cutting your hair"),
     based_on = "speed",
-    activity_level = 1,
+    activity_level = 2,
     rooted = true,
 })
 
@@ -1145,7 +1145,7 @@ content.add(content.ActivityType {
     id = "ACT_TENT_PLACE",
     verb = ccb.content.text("pitching a tent"),
     based_on = "time",
-    activity_level = 2,
+    activity_level = 4,
     rooted = true,
     can_resume = false,
     refuel_fires = false,
@@ -1194,7 +1194,7 @@ content.add(content.ActivityType {
     id = "ACT_GLIDE",
     verb = ccb.content.text("gliding"),
     based_on = "neither",
-    activity_level = 1,
+    activity_level = 12,
     interruptable = false,
     interruptable_with_keyboard = false,
     can_resume = false,

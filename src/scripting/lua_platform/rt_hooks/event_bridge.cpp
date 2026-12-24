@@ -2,6 +2,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_creatures.h"
 #include "scripting/lua_platform/lua_platform_missions.h"
 #include "domains/computer/computer.h"
@@ -76,16 +77,8 @@ void report_callback_error( const runtime &owner, std::string_view handler,
                             const sol::protected_function_result &result,
                             const std::string_view context )
 {
-    const sol::error error = result;
-    std::string message = "Lua-first handler '" + owner.mod_id + ":" +
-                          std::string( handler ) + "'";
-    if( !context.empty() ) {
-        message += " [" + std::string( context ) + "]";
-    }
-    message += " failed: ";
-    message += error.what();
-    DebugLog( D_ERROR, D_MAIN ) << message;
-    ccb::sim::messages::push( owner.world_runtime, m_bad, message );
+    const std::string source = context.empty() ? std::string( "callback" ) : std::string( context );
+    report_lua_error_from_result( owner, handler, source, result, true );
 }
 
 static sol::object platform_callback_entity_to_lua(
@@ -353,15 +346,13 @@ bool dispatch_event_handler( runtime &owner, const std::string &name,
                              const bool cancellable, const bool explicit_character )
 {
     if( owner.callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first event recursion limit reached for '"
-                                    << owner.mod_id << ':' << name << "'";
+        report_lua_error( owner, name, "event", "event recursion limit reached" );
         return true;
     }
     const auto handler = owner.handlers.find( handler_id );
     if( handler == owner.handlers.end() ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first event '" << name
-                                    << "' references missing handler '"
-                                    << owner.mod_id << ":" << handler_id << "'";
+        report_lua_error( owner, handler_id, "event",
+                          "event '" + name + "' references missing handler" );
         return true;
     }
     sol::protected_function callback = handler->second.callback;
@@ -382,7 +373,8 @@ bool dispatch_event_handler( runtime &owner, const std::string &name,
             }
         }
     }
-    const sol::protected_function_result result = callback( payload );
+    const sol::protected_function_result result =
+        call_protected_with_traceback( callback, payload );
     if( !result.valid() ) {
         report_callback_error( owner, handler_id, result, "event " + name );
         return true;
@@ -395,8 +387,8 @@ bool dispatch_event_handler( runtime &owner, const std::string &name,
         return true;
     }
     if( returned.get_type() != sol::type::boolean ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first event '" << owner.mod_id << ':' << name
-                                    << ':' << handler_id << "' must return boolean or nil; ignoring";
+        report_lua_error( owner, handler_id, "event " + name,
+                          "event handler must return boolean or nil; ignoring" );
         return true;
     }
     return returned.as<bool>();
@@ -411,8 +403,7 @@ static void dispatch_event( runtime &owner, const std::string &name, sol::object
         return;
     }
     if( owner.callback_depth >= 16 ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Lua-first event recursion limit reached for '"
-                                    << owner.mod_id << ':' << name << "'";
+        report_lua_error( owner, name, "event", "event recursion limit reached" );
         return;
     }
     const std::vector<std::string> handler_ids = subscription->second;

@@ -251,7 +251,7 @@ void platform_canvas_context::rect( const float x, const float y, const float w,
     operation( x, y, w, h );
     require_canvas_color( r, g, b, a );
     ccb::sim::prompts::canvas_draw_rect_ui( origin_x_ + x * scale_, origin_y_ + y * scale_,
-            w * scale_, h * scale_, r, g, b, a );
+                                            w * scale_, h * scale_, r, g, b, a );
 }
 
 void platform_canvas_context::text( const float x, const float y, const std::string &value,
@@ -261,7 +261,7 @@ void platform_canvas_context::text( const float x, const float y, const std::str
     require_canvas_string( value, 4096 );
     require_canvas_color( r, g, b, a );
     ccb::sim::prompts::canvas_draw_text_ui( origin_x_ + x * scale_, origin_y_ + y * scale_,
-            value, r, g, b, a );
+                                            value, r, g, b, a );
 }
 
 bool platform_canvas_context::sprite( const std::string &id, const float x, const float y,
@@ -584,9 +584,9 @@ std::uint64_t register_platform_dialogue_topic( runtime &owner,
     replacement.speaker_effects = speaker_effects;
     replacement.repeat_responses = repeat_responses;
     replacement.replace_built_in_responses = descriptor.get_or(
-            "replace_built_in_responses", true );
+                "replace_built_in_responses", true );
     replacement.insert_before_standard_exits = descriptor.get_or(
-            "insert_before_standard_exits", false );
+                "insert_before_standard_exits", false );
     const auto existing = owner.declarative_dialogue_topics.find( id );
     if( existing != owner.declarative_dialogue_topics.end() ) {
         replacement.registration_id = existing->second.registration_id;

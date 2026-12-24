@@ -227,6 +227,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_uid.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_use_internal.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_water.h" />
+    <ClInclude Include="..\src\domains\vehicles\vehicle_wood_gasifier.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_work_types.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_position.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_range.h" />
@@ -250,6 +251,7 @@
     <ClInclude Include="..\src\domains\worldgen\north_america_elevation.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_elevation_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_soil.h" />
+    <ClInclude Include="..\src\domains\worldgen\north_america_surface_rock.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_transport.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_transport_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\north_america_transport_water_internal.h" />
@@ -390,6 +392,7 @@
     <ClInclude Include="..\src\legacy_frontends\menus\ui_profile.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\ui_style_picker.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\uilist.h" />
+    <ClInclude Include="..\src\legacy_frontends\menus\uilist_layout.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\veh_appliance_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\veh_interact.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\veh_interact_internal.h" />
@@ -525,6 +528,7 @@
     <ClInclude Include="..\src\scripting\lua_platform\loader\loader_internal.h" />
     <ClInclude Include="..\src\scripting\lua_platform\loader\static_dialogue_types.h" />
     <ClInclude Include="..\src\scripting\lua_platform\loader\static_writers.h" />
+    <ClInclude Include="..\src\scripting\lua_platform\lua_error_reporter.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_achievements.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_activities.h" />
     <ClInclude Include="..\src\scripting\lua_platform\lua_platform_activities_helpers.h" />
@@ -762,6 +766,8 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_use_locks_hoods.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_use_tools.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_water.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_wood_gasifier.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_wood_gasifier_menu.cpp" />
     <ClCompile Include="..\src\domains\worldgen\ascii_art.cpp" />
     <ClCompile Include="..\src\domains\worldgen\city.cpp" />
     <ClCompile Include="..\src\domains\worldgen\climate_seasons.cpp" />
@@ -802,6 +808,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_habitats.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_shore_hydrology.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_soil.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_surface_rock.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_atlas.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_bridge_queries.cpp" />
@@ -809,6 +816,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_crosswalks.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_driveways.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_footprints.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_transport_local_links.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_markings.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpass_exits.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_overpass_paths.cpp" />
@@ -833,6 +841,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_city_streets.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_connection.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_connections.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_connections_routing.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_debug.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_directions.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_display.cpp" />
@@ -899,7 +908,12 @@
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_controls.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_creatures_tab.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_data_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_hooks_tab.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_items_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_lua_errors_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_lua_tab.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_monitors.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_persistence.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_snap.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_trace_tab.cpp" />
     <ClCompile Include="..\src\legacy_frontends\imgui\debug_console_utility_tabs.cpp" />
@@ -1097,6 +1111,8 @@
     <ClCompile Include="..\src\legacy_frontends\menus\ui_profile.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\ui_style_picker.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\uilist.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\uilist_draw.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\menus\uilist_entries.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\uilist_layout.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\veh_appliance_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\menus\veh_interact_display.cpp" />
@@ -1803,6 +1819,11 @@
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\loader\mod_console.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\loader\mod_definition.cpp">
       <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
@@ -1924,6 +1945,11 @@
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\lua_content_registry_forwarders_world.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\lua_error_reporter.cpp">
       <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
@@ -2500,6 +2526,11 @@
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\hook_dispatch.cpp">
+      <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
+      <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
+      <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\src\scripting\lua_platform\rt_hooks\hook_specs.cpp">
       <Optimization Condition="$(Configuration.StartsWith(Release))">MinSpace</Optimization>
       <ForcedIncludeFiles Condition="$(Configuration.StartsWith(Release))" />
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>

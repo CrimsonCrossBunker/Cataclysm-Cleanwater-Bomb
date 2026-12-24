@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -207,7 +208,8 @@ talk_effect_fun_t::func adjust_faction_trust( dbl_or_var amount );
 talk_effect_fun_t::func add_effect( bool is_npc, str_or_var effect, duration_or_var duration,
                                     str_or_var part, bool permanent, bool force, dbl_or_var intensity );
 talk_effect_fun_t give_equipment( int allowance, std::vector<trial_mod> modifiers );
-bool apply_builtin_action( talk_effect_t &target, std::string_view action_id, std::string_view src );
+bool apply_builtin_action( talk_effect_t &target, std::string_view action_id,
+                           std::string_view src );
 } // namespace dialogue_action
 
 /**
@@ -261,7 +263,7 @@ struct talk_response {
     std::optional<std::uint64_t> lua_response_id;
 
     dialogue_option_line create_option_line( dialogue &d, const std::string &hotkey_short_desc = {},
-                                             bool is_computer = false );
+            bool is_computer = false );
     std::set<dialogue_consequence> get_consequences( dialogue &d ) const;
     // debug: conditional / effect
     std::map<std::string, std::string> debug_info;
@@ -315,7 +317,7 @@ struct const_dialogue {
 
         global_variables::impl_t const &get_context() const;
         const std::unordered_map<std::string, std::function<bool( const_dialogue const & )>>
-        &get_conditionals() const;
+                &get_conditionals() const;
         void amend_callstack( const std::string &value );
         std::string get_callstack() const;
 
@@ -525,6 +527,21 @@ struct dialogue:
         std::vector<std::string> build_debug_info( const dialogue_debug_flags &flags,
                 const talk_topic &topic, int do_response = -1 );
 };
+
+namespace ccb::domains::dialogue_choice
+{
+struct ui_flags {
+    bool is_computer = false;
+    bool is_not_conversation = false;
+    bool is_remote = false;
+};
+
+bool is_special_talk_action( std::string_view action ) noexcept;
+std::string encode_ui_flags( const ui_flags &flags );
+ui_flags decode_ui_flags( std::string_view encoded ) noexcept;
+std::string make_special_choice_id( std::string_view action );
+std::optional<std::string> parse_special_choice_id( std::string_view selected_id );
+} // namespace ccb::domains::dialogue_choice
 
 #include "domains/dialogue/talk_topic.h"
 

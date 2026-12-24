@@ -90,10 +90,7 @@ jobs:
   build-translations:
     uses: ./.github/workflows/build-translations.yml
     permissions:
-      actions: read
       contents: read
-    secrets:
-      TX_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TX_TOKEN || '' }}
 
   build_catatclysm:
     name: Build
@@ -112,7 +109,7 @@ jobs:
         name: translations
 
     - name: Setup msys2
-      uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+      uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
       with:
         msystem: mingw64
         install: >-
@@ -135,7 +132,7 @@ jobs:
         cmakeVersion: 3.31.6
 
     - name: Install vcpkg
-      uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11.6
+      uses: lukka/run-vcpkg@c44e6faf1a63061f4191a7cca2814d3873963165 # v11.7
       id: runvcpkg
       with:
         vcpkgDirectory: '${{ github.workspace }}/../b/vcpkg'
@@ -211,7 +208,11 @@ jobs:
       env:
         CDDA_RELEASE_BUILD: 1
       run: |
-          msbuild -m -p:Configuration=Release -p:Platform=x64 -p:UseSDL3=true -p:VcpkgManifestInstall=false "-target:Cataclysm-vcpkg-static;Cataclysm-test-vcpkg-static;JsonFormatter-vcpkg-static;zzip" msvc-full-features/Cataclysm-vcpkg-static.sln
+          $targets = "Cataclysm-vcpkg-static;JsonFormatter-vcpkg-static;zzip"
+          if ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.run_tests }}" -eq "true") {
+              $targets = "Cataclysm-vcpkg-static;Cataclysm-test-vcpkg-static;JsonFormatter-vcpkg-static;zzip"
+          }
+          msbuild -m -p:Configuration=Release -p:Platform=x64 -p:UseSDL3=true -p:VcpkgManifestInstall=false "-target:$targets" msvc-full-features/Cataclysm-vcpkg-static.sln
 
     - name: Build Windows co-op runtime
       run: python build-scripts/build-coop-runtime.py --target x86_64-pc-windows-msvc --target-dir coop-rust --library-dir .
@@ -252,7 +253,7 @@ jobs:
         RUNNER_WORKSPACE: ${{ github.workspace }}/..
 
     - name: Compile .mo files for localization
-      if: ${{ github.ref_name != 'master' }}
+      if: ${{ github.event_name == 'workflow_dispatch' && (inputs.run_tests || inputs.package_artifacts) }}
       shell: msys2 {0}
       run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.run_tests }}" = "true" ]; then
@@ -268,7 +269,7 @@ jobs:
           msgfmt -f -o ./data/mods/TEST_DATA/lang/mo/ru/LC_MESSAGES/TEST_DATA.mo ./data/mods/TEST_DATA/lang/po/ru.po
 
     - name: Enable GitHub Actions problem matchers
-      if: ${{ github.ref_name != 'master' }}
+      if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests == true }}
       run: |
           Write-Output "::add-matcher::build-scripts/problem-matchers/catch2.json"
           Write-Output "::add-matcher::build-scripts/problem-matchers/debugmsg.json"
@@ -299,8 +300,7 @@ jobs:
       shell: bash
     - name: package PR Windows tiles x64 artifact
       id: package-pr-windows-tiles-x64
-      if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name == 'workflow_dispatch' && inputs.package_artifacts)) && success() }}
-      continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
+      if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_artifacts && success() }}
       env:
         PR_NUMBER: ${{ github.event.pull_request.number || github.run_id }}
       shell: pwsh
@@ -325,7 +325,6 @@ jobs:
     - name: upload PR Windows tiles x64 artifact
       id: upload-pr-windows-tiles-x64
       if: ${{ steps.package-pr-windows-tiles-x64.outcome == 'success' }}
-      continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_artifacts }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ccb-pr-windows-tiles-x64-pr-${{ github.event.pull_request.number || github.run_id }}

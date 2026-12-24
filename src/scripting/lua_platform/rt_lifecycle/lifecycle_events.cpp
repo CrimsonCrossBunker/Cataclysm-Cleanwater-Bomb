@@ -53,6 +53,7 @@
 #include "domains/items/item_location.h"
 #include "domains/items/item_uid.h"
 #include "scripting/lua_platform/hook_registry.h"
+#include "scripting/lua_platform/lua_error_reporter.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/rt_lifecycle/task_migration.h"
 #include "scripting/lua_platform/lua_platform_runtime.h"
@@ -376,7 +377,8 @@ void invoke_character_task( Character &actor, time_point due, const std::string 
     }
     const auto callback = owner->handlers.find( handler );
     if( callback == owner->handlers.end() ) {
-        DebugLog( D_ERROR, D_MAIN ) << "Missing Lua-first Character turn task " << mod << ':' << handler;
+        detail::report_lua_error( *owner, handler, "character_task",
+                                  "Missing Lua-first Character turn task handler" );
         return;
     }
     sol::table payload = owner->lua->create_table();
@@ -387,15 +389,16 @@ void invoke_character_task( Character &actor, time_point due, const std::string 
         if( key.compare( 0, character_task_data_prefix.size(), character_task_data_prefix ) == 0 ) {
             const JsonValue serialized = json_loader::from_string( value.str() );
             data[key.substr( character_task_data_prefix.size() )] = script_persistent_value_to_lua(
-                    *owner->lua, detail::read_persistent_value( serialized.get_object() ) );
+                        *owner->lua, detail::read_persistent_value( serialized.get_object() ) );
         }
     }
     payload["data"] = std::move( data );
     const sol::protected_function callable = callback->second.callback;
     callback_scope scope( *owner, &actor );
-    const sol::protected_function_result result = callable( payload );
+    const sol::protected_function_result result =
+        detail::call_protected_with_traceback( callable, payload );
     if( !result.valid() ) {
-        report_callback_error( *owner, handler, result );
+        report_callback_error( *owner, handler, result, "character_task" );
     }
 }
 
@@ -435,9 +438,10 @@ void process_legacy_character_recurring(
         }
         sol::protected_function callback = effect->second.callback;
         callback_scope scope( owner, &character );
-        const sol::protected_function_result result = callback( payload );
+        const sol::protected_function_result result =
+            detail::call_protected_with_traceback( callback, payload );
         if( !result.valid() ) {
-            report_callback_error( owner, registration.effect_handler, result );
+            report_callback_error( owner, registration.effect_handler, result, "character_recurring" );
         }
     }
     if( !lifetime ) {
@@ -449,7 +453,8 @@ void process_legacy_character_recurring(
     }
     sol::protected_function interval_callback = interval->second.callback;
     callback_scope scope( owner, &character );
-    const sol::protected_function_result interval_result = interval_callback( payload );
+    const sol::protected_function_result interval_result =
+        detail::call_protected_with_traceback( interval_callback, payload );
     if( !lifetime ) {
         return;
     }
@@ -463,15 +468,15 @@ void process_legacy_character_recurring(
             interval_turns = static_cast<std::int64_t>( raw );
         }
     } else if( !interval_result.valid() ) {
-        report_callback_error( owner, registration.interval_handler, interval_result );
+        report_callback_error( owner, registration.interval_handler, interval_result,
+                               "character_recurring_interval" );
     }
     if( !interval_turns ) {
         if( owner.reported_character_recurring_failures.insert( failure_key ).second ) {
-            DebugLog( D_ERROR, D_MAIN )
-                    << "Lua-first character recurrence '" << owner.mod_id
-                    << ':' << registration.interval_handler
-                    << "' must return one integral interval from 1 through "
-                    << maximum_character_recurrence_turns;
+            detail::report_lua_error(
+                owner, registration.interval_handler, "character_recurring_interval",
+                "must return one integral interval from 1 through " +
+                std::to_string( maximum_character_recurrence_turns ) );
         }
         character.set_value(
             registration.due_variable,
@@ -559,7 +564,7 @@ std::vector<lua_turn_task> extract_due_turn_tasks( std::vector<lua_turn_task> &q
     }
     queue = std::move( remaining );
     std::stable_sort( due_tasks.begin(), due_tasks.end(),
-                      []( const lua_turn_task & lhs, const lua_turn_task & rhs ) {
+    []( const lua_turn_task & lhs, const lua_turn_task & rhs ) {
         return lhs.due < rhs.due;
     } );
     return due_tasks;

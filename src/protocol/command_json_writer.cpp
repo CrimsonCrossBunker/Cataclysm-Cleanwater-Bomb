@@ -585,7 +585,12 @@ std::string to_json( const CommandResult &result )
             write_escaped( os, c.options[i].id );
             os << ",\"label\":";
             write_escaped( os, c.options[i].label );
-            os << ",\"enabled\":" << ( c.options[i].enabled ? "true" : "false" ) << '}';
+            os << ",\"enabled\":" << ( c.options[i].enabled ? "true" : "false" );
+            if( !c.options[i].description.empty() ) {
+                os << ",\"description\":";
+                write_escaped( os, c.options[i].description );
+            }
+            os << '}';
         }
         os << "]}";
     }

@@ -11,25 +11,37 @@
 #include <utility>
 #include <vector>
 
+#include "activities/activity_actor.h"
 #include "activities/activity_actor_definitions.h"
 #include "activities/player_activity.h"
-#include "avatar.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/character/character.h"
+#include "domains/character/character_components.h"
 #include "domains/character/martial_style_selection.h"
+#include "domains/combat/ranged.h"
 #include "domains/combat/ranged_target_modes.h"
 #include "domains/crafting/recipe.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/game/game_types.h"
 #include "domains/game/sim_world.h"
 #include "domains/items/game_inventory.h"
 #include "domains/items/gun_mode.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_types.h"
 #include "domains/map/map.h"
 #include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
 #include "domains/systems/cached_options.h"
+#include "domains/systems/clone_ptr.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
+#include "domains/systems/input_enums.h"
+#include "domains/systems/output_text.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 #include "domains/vehicles/vehicle_part.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "game.h"
@@ -39,10 +51,13 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/crafting_gui.h"
 #include "legacy_frontends/menus/dialogue_win.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/ranged_target_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/ui_prompt_hook.h"
+#include "protocol/command.h"
+#include "protocol/handles.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::legacy_frontends::menus::choice_ui_detail
@@ -114,6 +129,7 @@ void configure_target_ui_for_mode( target_ui &ui, const protocol::ChoiceSpec &sp
 {
     const std::string &id = spec.choice_id;
     ui.you = ( ctx != nullptr && ctx->you != nullptr ) ? ctx->you : &you;
+    ui.origin = ctx != nullptr ? ctx->origin : std::nullopt;
     const int parsed_range = parse_option_int_hint( spec, "range", MAX_VIEW_DISTANCE );
     ui.range = ( parsed_range <= 0 && id != "ranged::mode_spell" )
                ? MAX_VIEW_DISTANCE : std::max( 0, parsed_range );
@@ -157,7 +173,7 @@ void configure_target_ui_for_mode( target_ui &ui, const protocol::ChoiceSpec &sp
     }
 }
 
-bool choice_id_is_step_zero( const std::string &choice_id ) noexcept
+bool choice_id_is_step_zero( const std::string_view choice_id ) noexcept
 {
     constexpr std::string_view suffix = "::0";
     return choice_id.size() >= suffix.size() &&
@@ -223,11 +239,31 @@ void populate_dialogue_responses( dialogue_window &d_win, input_context &ctxt,
     d_win.set_responses( response_lines );
 }
 
-std::optional<std::size_t> run_dialogue_window_select(
+struct dialogue_select_result {
+    std::optional<std::size_t> selected_index;
+    std::string special_action;
+};
+
+bool is_allowed_special_talk_action( const dialogue_window &d_win, const std::string &action )
+{
+    if( d_win.is_computer || d_win.is_not_conversation ) {
+        return false;
+    }
+    const bool is_special = action == "LOOK_AT" || action == "SIZE_UP_STATS" ||
+                            action == "ASSESS_PERSONALITY" || action == "YELL" ||
+                            action == "CHECK_OPINION";
+    if( !is_special ) {
+        return false;
+    }
+    return !d_win.is_remote || action == "YELL" || action == "CHECK_OPINION";
+}
+
+dialogue_select_result run_dialogue_window_select(
     dialogue_window &d_win, const std::string &speaker,
     const std::vector<protocol::ChoiceOption> &options,
     std::vector<talk_data> &response_lines )
 {
+    dialogue_select_result result;
     ui_adaptor ui;
     const auto resize_cb = [&]( ui_adaptor & adaptor ) {
         d_win.resize( adaptor );
@@ -253,29 +289,35 @@ std::optional<std::size_t> run_dialogue_window_select(
         ui_manager::redraw();
         std::string action = ctxt.handle_input();
         if( g != nullptr && g->sim_world().u.is_dead_state() ) {
-            return std::nullopt;
+            return result;
         }
         const input_event evt = ctxt.get_raw_input();
         if( evt.type == input_event_t::error || evt.type == input_event_t::timeout ) {
             continue;
         }
         d_win.handle_scrolling( action, ctxt );
+        if( is_allowed_special_talk_action( d_win, action ) ) {
+            result.special_action = action;
+            return result;
+        }
         if( action == "HELP_KEYBINDINGS" ) {
             populate_dialogue_responses( d_win, ctxt, options, response_lines, response_hotkeys );
         } else if( action == "CONFIRM" ) {
             const std::size_t idx = static_cast<std::size_t>( std::max( 0, d_win.sel_response ) );
             if( idx < options.size() && options[idx].enabled ) {
-                return idx;
+                result.selected_index = idx;
+                return result;
             }
         } else if( action == "ANY_INPUT" ) {
             const auto it = std::find( response_hotkeys.begin(), response_hotkeys.end(), evt );
             const std::size_t idx = static_cast<std::size_t>(
                                         std::distance( response_hotkeys.begin(), it ) );
             if( idx < options.size() && options[idx].enabled ) {
-                return idx;
+                result.selected_index = idx;
+                return result;
             }
         } else if( action == "QUIT" ) {
-            return std::nullopt;
+            return result;
         }
     }
 }
@@ -300,22 +342,70 @@ protocol::ChoiceAnswer present_dialogue_topic_spec( const protocol::ChoiceSpec &
         rt.set_domain_slot( sim::WorldDomainSlot::dialogue_ui_window, win_ptr );
     }
     const auto [speaker, challenge] = split_dialogue_prompt( prompt );
-    win_ptr->is_not_conversation = speaker.empty();
+    const ccb::domains::dialogue_choice::ui_flags flags =
+        ccb::domains::dialogue_choice::decode_ui_flags( spec.default_text );
+    win_ptr->is_computer = flags.is_computer;
+    win_ptr->is_not_conversation = flags.is_not_conversation || speaker.empty();
+    win_ptr->is_remote = flags.is_remote;
+    win_ptr->remote_name = flags.is_remote ? speaker : std::string();
     append_dialogue_challenge( *win_ptr, speaker, challenge );
 
     std::vector<talk_data> response_lines;
-    const std::optional<std::size_t> picked =
+    const dialogue_select_result picked =
         run_dialogue_window_select( *win_ptr, speaker, spec.options, response_lines );
-    if( !picked || *picked >= spec.options.size() ) {
+    if( !picked.special_action.empty() ) {
+        ans.confirmed = true;
+        ans.selected_id = ccb::domains::dialogue_choice::make_special_choice_id(
+                              picked.special_action );
+        return ans;
+    }
+    if( !picked.selected_index || *picked.selected_index >= spec.options.size() ) {
         rt.set_domain_slot( sim::WorldDomainSlot::dialogue_ui_window, nullptr );
         ans.cancelled = true;
         return ans;
     }
+    const std::size_t idx = *picked.selected_index;
     win_ptr->add_history_separator();
-    win_ptr->add_to_history( response_lines[*picked].text, _( "You" ), c_light_blue );
+    win_ptr->add_to_history( response_lines[idx].text, _( "You" ), c_light_blue );
     ans.confirmed = true;
-    ans.selected_index = static_cast<int>( *picked );
-    ans.selected_id = spec.options[*picked].id;
+    ans.selected_index = static_cast<int>( idx );
+    ans.selected_id = spec.options[idx].id;
+    return ans;
+}
+
+std::optional<protocol::ChoiceAnswer> present_mp_dialogue_choice_spec(
+    const protocol::ChoiceSpec &spec, const std::string &prompt )
+{
+    std::shared_ptr<dialogue_window> win_ptr = menus::active_mp_dialogue_window();
+    if( !win_ptr || spec.options.empty() ) {
+        return std::nullopt;
+    }
+    if( !spec.default_text.empty() ) {
+        const ccb::domains::dialogue_choice::ui_flags flags =
+            ccb::domains::dialogue_choice::decode_ui_flags( spec.default_text );
+        win_ptr->is_computer = flags.is_computer;
+        win_ptr->is_not_conversation = flags.is_not_conversation;
+        win_ptr->is_remote = flags.is_remote;
+    }
+    std::vector<talk_data> response_lines;
+    const dialogue_select_result picked =
+        run_dialogue_window_select( *win_ptr, prompt, spec.options, response_lines );
+    protocol::ChoiceAnswer ans;
+    ans.choice_id = spec.choice_id;
+    if( !picked.special_action.empty() ) {
+        ans.confirmed = true;
+        ans.selected_id = ccb::domains::dialogue_choice::make_special_choice_id(
+                              picked.special_action );
+        return ans;
+    }
+    if( !picked.selected_index || *picked.selected_index >= spec.options.size() ) {
+        ans.cancelled = true;
+        return ans;
+    }
+    const std::size_t idx = *picked.selected_index;
+    ans.confirmed = true;
+    ans.selected_index = static_cast<int>( idx );
+    ans.selected_id = spec.options[idx].id;
     return ans;
 }
 
@@ -324,8 +414,10 @@ protocol::ChoiceAnswer present_craft_recipe_spec( const protocol::ChoiceSpec &sp
     protocol::ChoiceAnswer ans;
     ans.choice_id = spec.choice_id;
     int batch_size = 1;
+    const recipe_id goto_recipe = spec.default_text.empty()
+                                  ? recipe_id::NULL_ID() : recipe_id( spec.default_text );
     const auto [crafter, rec] = select_crafter_and_crafting_recipe(
-                                    batch_size, recipe_id::NULL_ID(), &g->sim_world().u,
+                                    batch_size, goto_recipe, &g->sim_world().u,
                                     spec.prompt_key );
     ( void )crafter;
     if( rec == nullptr || rec->is_null() ) {
@@ -585,6 +677,9 @@ std::optional<protocol::ChoiceAnswer> try_present_rich_select_one(
     }
     if( spec.choice_id.rfind( "dialogue::topic::", 0 ) == 0 ) {
         return present_dialogue_topic_spec( spec, prompt );
+    }
+    if( spec.choice_id == "mp::dialogue_choice" ) {
+        return present_mp_dialogue_choice_spec( spec, prompt );
     }
     if( spec.choice_id == "martial_style::pick" ) {
         return present_martial_style_spec( spec );

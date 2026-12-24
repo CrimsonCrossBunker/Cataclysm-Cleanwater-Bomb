@@ -107,6 +107,7 @@ ccb.content.define_mapgen {
             { id = "cattlefodder_medium", x = 39, y = 17, amount = { 0, 2 } },
             { id = "livestock_scale", x = 28, y = 4 },
         },
+        furniture_placements = { { id = "f_grain_dryer", x = 37, y = 11 } },
         vehicle_placements = {
             { id = "cube_van_cheap", x = 7, y = 4, chance = 50, rotation = 0 },
             { id = "quad_bike", x = 15, y = 6, chance = 30, rotation = 0 },

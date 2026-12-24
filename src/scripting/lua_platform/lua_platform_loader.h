@@ -2,6 +2,8 @@
 #ifndef CATA_SRC_LUA_PLATFORM_LOADER_H
 #define CATA_SRC_LUA_PLATFORM_LOADER_H
 
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -96,7 +98,8 @@ struct mod_source {
 void load_core_content( const std::filesystem::path &root );
 
 /** Execute a Mod's static entry at the native data load position. */
-void load_mod_content_with_data( const mod_source &source, const std::set<std::string> &selected_mod_ids );
+void load_mod_content_with_data( const mod_source &source,
+                                 const std::set<std::string> &selected_mod_ids );
 
 /** Flush any newly compiled Lua 5.4 bytecode chunks to the disk pack cache. */
 void flush_bytecode_cache();
@@ -178,6 +181,26 @@ void release_baseline_session_for_tests();
 /** IDs whose entry states are currently active, in dependency/load order. */
 std::vector<std::string> loaded_mod_ids();
 
+/** Read-only runtime health snapshot for one loaded Lua Mod state. */
+struct mod_runtime_stats {
+    std::string mod_id;
+    std::size_t lua_memory_kb = 0;
+    std::size_t lua_memory_bytes = 0;
+    std::size_t registered_handlers = 0;
+    std::size_t registered_hooks = 0;
+    std::size_t pending_persistent_tasks = 0;
+};
+
+/** Collect read-only memory, handler, hook, and task statistics for active Lua Mods. */
+std::vector<mod_runtime_stats> collect_runtime_stats();
+
+/**
+ * Run a single Lua GC step or full collection for @p mod_id (or "*" for all active Mods).
+ * Rejects execution while a reload is active or Lua code is on the target state's call stack.
+ */
+bool run_lua_gc( const std::string &mod_id, bool full_collect,
+                 std::size_t &before_bytes, std::size_t &after_bytes, std::string &error );
+
 /** Whether the prepared candidate, or otherwise the active runtime, handles this concrete OMT. */
 bool has_primary_mapgen_for( std::string_view terrain_id );
 
@@ -196,8 +219,9 @@ bool reload_active_mods( std::string &error );
 /**
  * Run an explicitly submitted console chunk in an existing Mod state. This is
  * not a sandbox or a transaction: changes survive a later script error.
- * Output describes up to 16 return values, expanding at most 20 raw fields of
- * each returned table without traversing nested tables or invoking metamethods.
+ * Output captures print(...) lines and describes up to 16 return values,
+ * expanding nested non-cyclic tables safely (depth <= 2, at most 20 raw fields
+ * per table) without invoking metamethods.
  */
 bool execute_console( const std::string &mod_id, const std::string &source,
                       std::string &output, std::string &error );

@@ -587,7 +587,7 @@ function M.attach(H)
     H.chars_nearby = function(actor, rad, attitude)
         local s = H.char_snap(actor)
         if not s or not s.creature then return 0 end
-        local r = services.characters.count_nearby(s.creature.position, { radius = math.floor(rad or 1000), attitude = attitude or "any" })
+        local r = services.characters.count_nearby(s.creature.position, actor, { radius = math.floor(rad or 1000), attitude = attitude or "any" })
         if not r.ok then return 0 end
         return r.value or 0
     end
@@ -777,8 +777,7 @@ function M.attach(H)
         if not pos then return 0 end
         local gid = H.safe_id("field", fid)
         if not gid then return 0 end
-        local r = services.world.field_strength(pos, gid)
-        return (r.ok and r.value) or 0
+        return services.world.field_strength(pos, gid) or 0
     end
     end
     if H.find_and_store_loc == nil then

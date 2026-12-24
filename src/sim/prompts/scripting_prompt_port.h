@@ -53,7 +53,7 @@ struct ScriptingCanvasFrameParams {
 };
 
 using ScriptingCanvasFrameCallback = std::function<void(
-    const ScriptingCanvasFrameParams &, bool &, std::string & )>;
+        const ScriptingCanvasFrameParams &, bool &, std::string & )>;
 
 class IScriptingPromptPort
 {
@@ -68,10 +68,10 @@ class IScriptingPromptPort
             const std::string &message,
             int range ) = 0;
         virtual std::optional<std::pair<ccb::protocol::world_coord, ccb::protocol::world_coord>>
-        choose_scripting_area(
-            const ccb::protocol::world_coord &center,
-            const std::string &message,
-            bool allow_vertical ) = 0;
+                choose_scripting_area(
+                    const ccb::protocol::world_coord &center,
+                    const std::string &message,
+                    bool allow_vertical ) = 0;
         virtual std::optional<ccb::protocol::world_coord> choose_scripting_overmap_point(
             const std::string &message,
             const ccb::protocol::world_coord &center,
@@ -167,10 +167,10 @@ std::optional<ccb::protocol::world_coord> choose_scripting_visible_map_square(
     const std::string &message,
     int range );
 std::optional<std::pair<ccb::protocol::world_coord, ccb::protocol::world_coord>>
-choose_scripting_area(
-    const ccb::protocol::world_coord &center,
-    const std::string &message,
-    bool allow_vertical );
+        choose_scripting_area(
+            const ccb::protocol::world_coord &center,
+            const std::string &message,
+            bool allow_vertical );
 std::optional<ccb::protocol::world_coord> choose_scripting_overmap_point(
     const std::string &message,
     const ccb::protocol::world_coord &center,

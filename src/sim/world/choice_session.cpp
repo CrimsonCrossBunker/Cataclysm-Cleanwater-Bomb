@@ -165,16 +165,17 @@ ScopedChoiceSession::~ScopedChoiceSession() noexcept
 }
 
 ScopedInteractiveChoiceHandler::ScopedInteractiveChoiceHandler(
-    WorldRuntime &rt, InteractiveChoiceHandler handler ) noexcept :
+    WorldRuntime &rt, InteractiveChoiceHandler handler, const bool rich_ui ) noexcept :
     rt_( &rt ),
-    prev_( rt.swap_interactive_choice_handler( std::move( handler ) ) )
+    prev_rich_ui_( rt.has_rich_interactive_ui() )
 {
+    prev_ = rt.swap_interactive_choice_handler( std::move( handler ), rich_ui );
 }
 
 ScopedInteractiveChoiceHandler::~ScopedInteractiveChoiceHandler() noexcept
 {
     if( rt_ != nullptr ) {
-        rt_->set_interactive_choice_handler( std::move( prev_ ) );
+        rt_->set_interactive_choice_handler( std::move( prev_ ), prev_rich_ui_ );
     }
 }
 

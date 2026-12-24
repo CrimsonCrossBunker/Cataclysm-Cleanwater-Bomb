@@ -607,7 +607,7 @@ class LegacyScriptingPromptPort final : public sp::IScriptingPromptPort
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
             const cata::lua_platform::canvas_frame_callback adapter =
                 [&on_frame]( const cata::lua_platform::canvas_frame_params & p,
-                             bool & keep_open, std::string & err ) {
+            bool & keep_open, std::string & err ) {
                 if( on_frame ) {
                     const sp::ScriptingCanvasInputState sp_input{
                         p.input.keys_down, p.input.keys_pressed,

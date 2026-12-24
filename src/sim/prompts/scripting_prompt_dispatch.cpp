@@ -33,10 +33,10 @@ std::optional<ccb::protocol::world_coord> choose_scripting_visible_map_square(
 }
 
 std::optional<std::pair<ccb::protocol::world_coord, ccb::protocol::world_coord>>
-choose_scripting_area(
-    const ccb::protocol::world_coord &center,
-    const std::string &message,
-    const bool allow_vertical )
+        choose_scripting_area(
+            const ccb::protocol::world_coord &center,
+            const std::string &message,
+            const bool allow_vertical )
 {
     if( active_scripted_prompt_driver() != nullptr ) {
         return std::nullopt;

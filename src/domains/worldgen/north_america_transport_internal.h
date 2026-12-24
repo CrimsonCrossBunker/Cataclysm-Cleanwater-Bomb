@@ -271,7 +271,7 @@ struct embankment_sample {
 
 enum class crosswalk_tile : unsigned char { none, junction, asphalt, yellow_line, stop_line, zebra, stop_sign, signal };
 
-using junction_markings = std::array<crosswalk_tile, road_span * road_span>;
+using junction_markings = std::array<crosswalk_tile, road_span *road_span>;
 
 struct crossing_arm {
     std::vector<point> path;
@@ -477,6 +477,12 @@ bool draw_wide_bridge( mapgendata &dat );
 void draw_bridge_water( mapgendata &dat );
 void draw_curve_support( mapgendata &dat, const oter_id &deck );
 void draw_raised_deck( mapgendata &dat );
+void sample_local_road_sources( mapgendata &dat, bool mapped, bool arterials,
+                                const road_cell &road, std::size_t local_links,
+                                bool had_mapped_narrow, bool had_ramp_outlet,
+                                const point *mapped_junction,
+                                const std::vector<wide_route> &narrow_routes,
+                                const std::function<void( const wide_route & )> &sample_route );
 marking_adjustment resolve_corridor_markings( const std::vector<active_corridor> &corridors,
         std::size_t chosen_idx, point absolute, const route_projection &chosen_proj,
         const wide_bridge_query *bridges, int zlevel );

@@ -30,6 +30,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_reload.h"
+#include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 
@@ -44,7 +46,7 @@ const flag_id detergent_flag( "DETERGENT" );
 std::string appliance_kind( const vehicle_part &part )
 {
     for( const char *flag : {
-             "AUTOCLAVE", "WASHING_MACHINE", "DISHWASHER", "MWS", "AUTO_COOKER", "NL_BOILER"
+             "AUTOCLAVE", "WASHING_MACHINE", "DISHWASHER", "MWS", "AUTO_COOKER", "AUTO_DRYER", "NL_BOILER"
          } ) {
         if( part.info().has_flag( flag ) ) {
             return flag;
@@ -69,29 +71,59 @@ bool needs_detergent( const std::string &kind )
     return kind == "WASHING_MACHINE" || kind == "DISHWASHER";
 }
 
-bool cookable( const item &food )
+template <typename Pred>
+bool any_in_item_tree( const item &food, const Pred &pred )
 {
-    if( food.is_comestible() && !food.get_comestible()->cook_result.is_null() &&
-        !food.get_comestible()->cook_result.is_empty() ) {
+    if( pred( food ) ) {
         return true;
     }
     for( const item *inside : food.all_items_top( pocket_type::CONTAINER ) ) {
-        if( cookable( *inside ) ) {
+        if( any_in_item_tree( *inside, pred ) ) {
             return true;
         }
     }
     return false;
 }
 
-void reset_cooking( item &food )
+template <typename Fn>
+void for_each_in_item_tree( item &food, const Fn &fn )
 {
-    if( food.is_comestible() && !food.get_comestible()->cook_result.is_null() &&
-        !food.get_comestible()->cook_result.is_empty() ) {
-        food.set_var( "cook_energy_done", "0" );
-    }
+    fn( food );
     for( item *inside : food.all_items_top( pocket_type::CONTAINER ) ) {
-        reset_cooking( *inside );
+        for_each_in_item_tree( *inside, fn );
     }
+}
+
+bool is_cookable_item( const item &food )
+{
+    return food.is_comestible() && !food.get_comestible()->cook_result.is_null() &&
+           !food.get_comestible()->cook_result.is_empty();
+}
+
+bool is_dryable_item( const item &food )
+{
+    return ccb::domains::items::is_smokable( food ) && !food.has_flag( flag_SMOKED ) &&
+           !food.get_comestible()->smoking_result.is_empty() &&
+           !ccb::domains::items::rotten( food );
+}
+
+bool cookable( const item &food )
+{
+    return any_in_item_tree( food, is_cookable_item );
+}
+
+bool dryable( const item &food )
+{
+    return any_in_item_tree( food, is_dryable_item );
+}
+
+void reset_thermal_progress( item &food, const char *var_name, bool ( *pred )( const item & ) )
+{
+    for_each_in_item_tree( food, [var_name, pred]( item & entry ) {
+        if( pred( entry ) ) {
+            entry.set_var( var_name, "0" );
+        }
+    } );
 }
 
 // Native content and supply rules, shared by menu preparation and execution.
@@ -164,6 +196,13 @@ std::string start_failure( map &here, vehicle &target, vehicle_part &part )
         }
         if( target.connected_battery_power_level( here ).first <= 0 ) {
             return _( "The electric cooker has no power." );
+        }
+    } else if( kind == "AUTO_DRYER" ) {
+        if( !std::any_of( items.begin(), items.end(), dryable ) ) {
+            return _( "The food dryer cabinet has no food that can be dried." );
+        }
+        if( target.connected_battery_power_level( here ).first <= 0 ) {
+            return _( "The food dryer cabinet has no power." );
         }
     }
     return {};
@@ -353,6 +392,8 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
         } else if( kind == "MWS" ) {
             who.add_msg_if_player( m_bad,
                                    _( "You switch off the sensor array before it is finished its recording." ) );
+        } else if( kind == "AUTO_DRYER" ) {
+            who.add_msg_if_player( m_bad, _( "You turn off the food dryer cabinet." ) );
         } else {
             who.add_msg_if_player( m_bad, _( "You turn off the electric cooker." ) );
         }
@@ -399,7 +440,9 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
     }
     for( item &i : items ) {
         if( kind == "AUTO_COOKER" ) {
-            reset_cooking( i );
+            reset_thermal_progress( i, "cook_energy_done", is_cookable_item );
+        } else if( kind == "AUTO_DRYER" ) {
+            reset_thermal_progress( i, "dry_energy_done", is_dryable_item );
         } else {
             ccb::domains::items::set_age( i,  0_turns, calendar::now( ccb::sim::map_world( here ) ) );
         }
@@ -420,6 +463,8 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
     } else if( kind == "MWS" ) {
         who.add_msg_if_player( m_good,
                                _( "The printer whirs and the instruments start to spin as you switch on the sensor array." ) );
+    } else if( kind == "AUTO_DRYER" ) {
+        who.add_msg_if_player( m_good, _( "You turn on the food dryer cabinet." ) );
     } else {
         who.add_msg_if_player( m_good, _( "You turn on the electric cooker." ) );
     }
@@ -455,6 +500,7 @@ void add_vehicle_appliance_menu( veh_menu &menu, map &here, vehicle &target,
         { "DISHWASHER", "TOGGLE_DISHWASHER", _( "Activate the dishwasher (1.5 hours)" ), _( "Deactivate the dishwasher" ) },
         { "MWS", "TOGGLE_MWS", _( "Activate the recording subroutine (1 hour)" ), _( "Deactivate the sensor array" ) },
         { "AUTO_COOKER", "TOGGLE_AUTO_COOKER", _( "Activate the electric cooker" ), _( "Deactivate the electric cooker" ) },
+        { "AUTO_DRYER", "TOGGLE_AUTO_DRYER", _( "Activate the food dryer cabinet" ), _( "Deactivate the food dryer cabinet" ) },
         { "NL_BOILER", "", _( "Crank the boiler to generate power" ), _( "Crank the boiler to generate power" ) }
     };
     for( const entry &option : entries ) {

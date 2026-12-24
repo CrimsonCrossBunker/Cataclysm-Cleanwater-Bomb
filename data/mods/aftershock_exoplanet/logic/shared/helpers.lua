@@ -286,7 +286,7 @@ end
 function M.grant_mutation(actor, trait_id)
     local gid = M.safe_id("mutation", trait_id)
     if actor and gid then
-        services.mutations.grant(actor, gid)
+        services.mutations.replace(actor, gid)
     end
 end
 

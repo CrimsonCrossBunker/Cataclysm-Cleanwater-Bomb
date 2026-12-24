@@ -1,12 +1,16 @@
-#include "domains/systems/cata_assert.h"
+#include "core/world_services_fwd.h"
 #include "dialogue_internal.h"
+#include "domains/character/character.h"
+#include "domains/character/character_components.h"
 #include "domains/character/player_session_state.h"
+#include "domains/dialogue/dialogue_tags.h"
 #include "domains/game/world_ops.h"
-#include "sim/world/choice_session.h"
+#include "protocol/command.h"
+#include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
-#include "sim/world/world_session_hooks.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "domains/systems/rng.h"
+#include "sim/world/world_session_hooks.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_SOCIALIZE( "ACT_SOCIALIZE" );
@@ -243,10 +247,49 @@ void dialogue::finish_conversation()
     } );
     if( mission_dialogue::participants_live( *this ) ) {
         ccb::sim::scripting::domain_script_port( world() ).dispatch_native_dialogue_hook(
-                    "on_dialogue_end", *actor( false ), *actor( true ), last_topic_, std::nullopt,
-                    by_radio, reason.empty() ? std::nullopt : std::optional < std::string_view > ( reason ) );
+            "on_dialogue_end", *actor( false ), *actor( true ), last_topic_, std::nullopt,
+            by_radio, reason.empty() ? std::nullopt : std::optional < std::string_view > ( reason ) );
     }
 }
+
+namespace
+{
+
+enum class dialogue_choice_status {
+    advance,
+    retry,
+    stop
+};
+
+dialogue_choice_status resolve_dialogue_choice(
+    dialogue &d, const ccb::protocol::ChoiceAnswer &ans,
+    const bool is_computer, const bool is_not_conversation,
+    const bool is_remote, std::optional<talk_topic> &out_topic )
+{
+    if( ans.cancelled ) {
+        return dialogue_choice_status::stop;
+    }
+    if( !ans.selected_index ) {
+        if( const std::optional<std::string> action =
+                ccb::domains::dialogue_choice::parse_special_choice_id( ans.selected_id ) ) {
+            out_topic = d.select_special_talk(
+                            *action, d.response_revision(),
+                            is_computer, is_not_conversation, is_remote );
+            return out_topic ? dialogue_choice_status::advance
+                   : dialogue_choice_status::retry;
+        }
+    }
+    if( !ans.selected_index || *ans.selected_index < 0 ||
+        static_cast<std::size_t>( *ans.selected_index ) >= d.responses.size() ) {
+        return dialogue_choice_status::stop;
+    }
+    out_topic = d.select_response( static_cast<std::size_t>( *ans.selected_index ),
+                                   d.response_revision(), false );
+    return out_topic ? dialogue_choice_status::advance
+           : dialogue_choice_status::stop;
+}
+
+} // namespace
 
 avatar_talk_to_result ccb::domains::character::talk_to(
     Character &who,
@@ -268,7 +311,7 @@ avatar_talk_to_result ccb::domains::character::talk_to(
             return avatar_talk_to_result::not_started;
         }
         if( const std::optional < bool > handled = wr->mp_hooks()->client_start_dialogue(
-                *wr, *talk_with, radio_contact, is_computer, is_not_conversation, remote_name ) ) {
+                    *wr, *talk_with, radio_contact, is_computer, is_not_conversation, remote_name ) ) {
             return *handled ? avatar_talk_to_result::completed : avatar_talk_to_result::not_started;
         }
     }
@@ -299,18 +342,25 @@ avatar_talk_to_result ccb::domains::character::talk_to(
         const std::string prompt = speaker.empty()
                                    ? d.prepared_challenge()
                                    : string_format( "%s: %s", speaker, d.prepared_challenge() );
+        ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_one(
+                                             "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
+                                             prompt, std::move( options ) );
+        spec.default_text = ccb::domains::dialogue_choice::encode_ui_flags( {
+            is_computer, is_not_conversation, !remote_name.empty()
+        } );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( who.world(), ccb::protocol::ChoiceSpec::select_one(
-                    "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
-                    prompt, std::move( options ) ) );
-        if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
-            static_cast<std::size_t>( *ans->selected_index ) >= d.responses.size() ) {
+            ccb::sim::ChoiceSession::consume_active( who.world(), std::move( spec ) );
+        if( !ans ) {
             break;
         }
-        const std::optional<talk_topic> next =
-            d.select_response( static_cast<std::size_t>( *ans->selected_index ),
-                               d.response_revision(), false );
-        if( !next || !d.advance_conversation( *next ) ) {
+        std::optional<talk_topic> next;
+        const dialogue_choice_status status = resolve_dialogue_choice(
+                d, *ans, is_computer, is_not_conversation, !remote_name.empty(), next );
+        if( status == dialogue_choice_status::retry ) {
+            continue;
+        }
+        if( status == dialogue_choice_status::stop || !next ||
+            !d.advance_conversation( *next ) ) {
             break;
         }
     }
@@ -424,7 +474,7 @@ global_variables::impl_t const &const_dialogue::get_context() const
 }
 
 const std::unordered_map < std::string, std::function < bool( const_dialogue const & )>>
-&const_dialogue::get_conditionals() const
+        &const_dialogue::get_conditionals() const
 {
     return conditionals;
 }
@@ -551,7 +601,7 @@ const_dialogue &const_dialogue::operator=( const_dialogue &&d ) noexcept
     if( this == &d ) {
         return *this;
     }
-    cur_item = std::move( d.cur_item );
+    cur_item = d.cur_item;
     reason = std::move( d.reason );
     missions_assigned = std::move( d.missions_assigned );
     by_radio = d.by_radio;

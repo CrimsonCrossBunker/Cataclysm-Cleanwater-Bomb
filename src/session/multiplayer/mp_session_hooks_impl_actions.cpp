@@ -29,6 +29,12 @@
 
 namespace ccb::session::mp
 {
+bool MpSessionHooksImpl::client_creature_throw( sim::WorldRuntime &rt,
+        const grab_selection &choice ) const
+{
+    return cata_mp::client_grab( rt, choice );
+}
+
 namespace
 {
 

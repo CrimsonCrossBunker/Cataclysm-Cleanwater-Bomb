@@ -139,10 +139,7 @@ jobs:
   build-translations:
     uses: ./.github/workflows/build-translations.yml
     permissions:
-      actions: read
       contents: read
-    secrets:
-      TX_TOKEN: ${{ secrets.TX_TOKEN }}
 
   publish-translations:
     name: Publish translations
@@ -354,15 +351,15 @@ jobs:
         run: |
           # Guard against silently shipping an untranslated release: the
           # translations artifact must contain real .po files, not just the
-          # committed placeholder. Catches both a failed Transifex pull
-          # (placeholder-only artifact) and a failed/empty artifact download.
+          # committed placeholder. Catches both an empty CCB-Translations
+          # checkout and a failed/empty artifact download.
           count=$(find lang/po -maxdepth 1 -name '*.po' ! -name 'placeholder.po' | wc -l)
           if [ "$count" -eq 0 ]; then
             if [ "$GITHUB_REF_NAME" = "master" ]; then
               echo "::error::No real translations found in lang/po (placeholder only). Refusing to package an untranslated build."
               exit 1
             else
-              echo "::warning::No real translations found (TX_TOKEN missing?), building without translations."
+              echo "::warning::No real translations found (CCB-Translations checkout empty?), building without translations."
             fi
           fi
           echo "Found $count translation .po file(s)."
@@ -444,7 +441,7 @@ jobs:
         uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
       - name: Install dependencies (windows msvc) (2/4)
         if: runner.os == 'Windows'
-        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11.6
+        uses: lukka/run-vcpkg@c44e6faf1a63061f4191a7cca2814d3873963165 # v11.7
         id: runvcpkg
         with:
           vcpkgDirectory: '${{ github.workspace }}/../b/vcpkg'
@@ -455,7 +452,7 @@ jobs:
           vcpkg integrate install --vcpkg-root '${{ github.workspace }}/../b/vcpkg'
       - name: Install dependencies (windows msvc) (4/4)
         if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
         with:
           msystem: mingw64
           install: >-

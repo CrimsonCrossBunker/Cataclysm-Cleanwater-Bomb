@@ -35,7 +35,7 @@ std::function<std::string()> world_timed_event_count();
 std::function<std::string()> world_item_wakeup_count();
 std::function<std::string()> world_creature_counts_in_bubble();
 std::function<std::string()> world_active_mission_count();
-std::function<std::string()> world_active_eoc_depth();
+std::function<std::string()> world_lua_turn_task_depth();
 std::function<std::string()> world_active_items();
 std::function<std::string()> world_weather();
 std::function<std::string()> world_calendar();

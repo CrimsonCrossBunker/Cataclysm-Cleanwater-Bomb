@@ -238,6 +238,13 @@ bool handle_vertical_move_action( const action_id act, avatar &player_character,
         action_pldrive( tripoint_rel_ms( 0, 0, direction ) );
         return false;
     }
+    // Load the landing before querying it, and before capturing the context:
+    // scrolling the altitude window replaces that context's submaps/caches.
+    if( !here.ensure_z_in_window( player_character.pos_bub( here ) +
+                                  tripoint_rel_ms( 0, 0, direction ) ) ) {
+        player_character.add_msg_if_player( _( "The way is blocked off." ) );
+        return false;
+    }
     const auto pending_move = capture_automove_step( player_character, here,
                               player_character.pos_abs() + tripoint_rel_ms( 0, 0, direction ) );
     const character_action_guard mover( player_character );

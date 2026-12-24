@@ -305,6 +305,7 @@ content.add(content.JsonFlag { id = "ANIMAL_CTRL" })
 content.add(content.JsonFlag { id = "ATOMIC_LIGHT" })
 content.add(content.JsonFlag { id = "AUTOCLAVE" })
 content.add(content.JsonFlag { id = "AUTO_COOKER" })
+content.add(content.JsonFlag { id = "AUTO_DRYER" })
 content.add(content.JsonFlag { id = "AUTOPILOT" })
 content.add(content.JsonFlag { id = "BATTERY" })
 content.add(content.JsonFlag { id = "BATTERY_MOUNT" })
@@ -654,4 +655,14 @@ content.add(content.JsonFlag {
 content.add(content.JsonFlag {
     id = "EXHAUST_PIPE",
     info = ccb.content.text("This part carries combustion exhaust between neighboring chassis mounts.  Missing or broken sections disconnect the silencer."),
+})
+
+content.add(content.JsonFlag {
+    id = "WOOD_GASIFIER",
+    info = ccb.content.text("Downdraft gasifier that turns dry wood or charcoal into combustible producer gas once heated to roughly 800 C.  Connect to a gasoline engine with wood gas pipes."),
+})
+
+content.add(content.JsonFlag {
+    id = "WOOD_GAS_PIPE",
+    info = ccb.content.text("Carries cooled wood gas from a wood gasifier to a gasoline engine along neighboring chassis mounts."),
 })

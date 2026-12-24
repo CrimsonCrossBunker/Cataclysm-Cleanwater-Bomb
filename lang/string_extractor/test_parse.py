@@ -45,13 +45,32 @@ class JsonFileParsingTest(unittest.TestCase):
         self.assertFalse(messages)
 
     def test_mounted_data_extracts_pet_slot_text(self):
-        root = Path(__file__).resolve().parents[2]
         messages.clear()
         self.addCleanup(messages.clear)
 
-        parse_json_file(root / "data/json/riding_config.json")
-        self.assertFalse(messages)
-        parse_json_file(root / "data/json/pet_slots/pet_slots.json")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            riding = root / "riding_config.json"
+            riding.write_text(
+                json.dumps([{"type": "riding_config", "id": "test_mount"}]),
+                encoding="utf-8",
+            )
+            pet_slots = root / "pet_slots.json"
+            pet_slots.write_text(
+                json.dumps([
+                    {
+                        "type": "pet_slot",
+                        "id": "saddle",
+                        "name": "saddle",
+                        "description": "Holds tack used to control and "
+                                       "ride a mount.",
+                    }
+                ]),
+                encoding="utf-8",
+            )
+            parse_json_file(riding)
+            self.assertFalse(messages)
+            parse_json_file(pet_slots)
         self.assertIn(("", "saddle"), messages)
         self.assertIn(
             ("", "Holds tack used to control and ride a mount."), messages
