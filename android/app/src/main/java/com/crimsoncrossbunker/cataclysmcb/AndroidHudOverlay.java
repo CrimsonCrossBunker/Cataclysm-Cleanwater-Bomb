@@ -984,8 +984,8 @@ final class AndroidHudOverlay extends FrameLayout {
     }
 
     private static final class ControlView extends LinearLayout {
-        private static final long REPEAT_DELAY_MS = 200L;
-        private static final long REPEAT_INTERVAL_MS = 80L;
+        private static final long REPEAT_DELAY_MS = 350L;
+        private static final long REPEAT_INTERVAL_MS = 90L;
 
         private final AndroidHudControlButton trigger;
         private final AndroidHudControlButton selector;
