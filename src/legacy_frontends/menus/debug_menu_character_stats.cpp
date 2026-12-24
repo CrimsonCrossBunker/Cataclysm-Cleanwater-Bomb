@@ -4,6 +4,10 @@
 
 #include "domains/systems/try_parse_integer.h"
 #include "domains/worldgen/north_america.h"
+#include "domains/character/char_health_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "legacy_frontends/input/pending_teleport.h"
 
 namespace debug_menu
 {
@@ -37,8 +41,8 @@ void spawn_artifact()
                     artifact_is_resonant = true;
                 }
                 ccb::domains::maps::spawn_artifact( here,  *center, relic_list[relic_menu.ret],
-                                     artifact_max_attributes,
-                                     artifact_power_level, artifact_max_negative_value, artifact_is_resonant );
+                                                    artifact_max_attributes,
+                                                    artifact_power_level, artifact_max_negative_value, artifact_is_resonant );
             }
         }
     }
@@ -59,7 +63,7 @@ void teleport_short()
 void teleport_long()
 {
     const tripoint_abs_omt where( ui::omap::choose_point( _( "Choose a teleport destination." ),
-            true ) );
+                                  true ) );
     if( where.is_invalid() ) {
         return;
     }
@@ -132,7 +136,7 @@ void teleport_overmap( bool specific_coordinates )
         where = query_teleport_coordinates();
     } else {
         const std::optional<tripoint_rel_ms> dir_ = choose_direction(
-                _( "Where is the desired overmap?" ) );
+                    _( "Where is the desired overmap?" ) );
         if( !dir_ ) {
             return;
         }
@@ -142,7 +146,7 @@ void teleport_overmap( bool specific_coordinates )
     if( specific_coordinates && where && north_america::elevation_active( &g->runtime() ) ) {
         debug_menu::teleport_to_overmap( *where );
     } else if( !!where ) {
-        g->place_player_overmap( *where );
+        ccb::legacy_frontends::execute_or_queue_overmap_teleport( *g, *where, true, false );
 
         const tripoint_abs_om new_pos =
             project_to<coords::om>( player_character.pos_abs_omt() );
@@ -206,7 +210,7 @@ void teleport_city()
         if( north_america::elevation_active( &g->runtime() ) ) {
             debug_menu::teleport_to_overmap( where );
         } else {
-            g->place_player_overmap( where );
+            ccb::legacy_frontends::execute_or_queue_overmap_teleport( *g, where, true, false );
         }
     }
 }
@@ -298,9 +302,9 @@ std::string build_needs_summary( const Character &you )
 
     std::stringstream data;
     data << string_format( _( "Hunger: %d  %s" ), you.get_hunger(), colorize( hunger_pair.first,
-            hunger_pair.second ) ) << std::endl;
+                           hunger_pair.second ) ) << std::endl;
     data << string_format( _( "Thirst: %d  %s" ), you.get_thirst(), colorize( thirst_pair.first,
-            thirst_pair.second ) ) << std::endl;
+                           thirst_pair.second ) ) << std::endl;
     data << string_format( _( "Sleepiness: %d  %s" ), you.get_sleepiness(),
                            colorize( sleepiness_pair.first,
                                      sleepiness_pair.second ) ) << std::endl;
@@ -312,8 +316,10 @@ std::string build_needs_summary( const Character &you )
          you.metabolism().guts.get_calories() << std::endl;
     data << std::endl;
     data << _( "Stomach contents" ) << std::endl;
-    data << _( "  Total volume: " ) << vol_to_string( you.metabolism().stomach.contains() ) << std::endl;
-    data << _( "  Water volume: " ) << vol_to_string( you.metabolism().stomach.get_water() ) << std::endl;
+    data << _( "  Total volume: " ) << vol_to_string( you.metabolism().stomach.contains() ) <<
+         std::endl;
+    data << _( "  Water volume: " ) << vol_to_string( you.metabolism().stomach.get_water() ) <<
+         std::endl;
     data << string_format( _( "  kcal: %d" ), you.metabolism().stomach.get_calories() ) << std::endl;
     data << std::endl;
     data << _( "Gut contents" ) << std::endl;
@@ -401,7 +407,7 @@ void apply_needs_menu_choice( Character &you, int choice, int vitamin_entry_base
                 const vitamin &vit = *std::next( vits.begin(), choice - vitamin_entry_base );
                 value = you.vitamin_get( vit.id );
                 if( query_int( value, true, _( "Set %s to?" ), vit.name() ) ) {
-                    you.vitamin_set( vit.id, value );
+                    ccb::domains::character::vitamin_set( you,  vit.id, value );
                 }
             }
             break;
@@ -417,12 +423,14 @@ void character_edit_needs_menu( Character &you )
     smenu.text = build_needs_summary( you );
     smenu.addentry( 0, true, 'h', "%s: %d", _( "Hunger" ), you.get_hunger() );
     smenu.addentry( 1, true, 's', "%s: %d", _( "Stored kcal" ), you.get_stored_kcal() );
-    smenu.addentry( 2, true, 'S', "%s: %d", _( "Stomach kcal" ), you.metabolism().stomach.get_calories() );
+    smenu.addentry( 2, true, 'S', "%s: %d", _( "Stomach kcal" ),
+                    you.metabolism().stomach.get_calories() );
     smenu.addentry( 3, true, 'G', "%s: %d", _( "Gut kcal" ), you.metabolism().guts.get_calories() );
     smenu.addentry( 4, true, 't', "%s: %d", _( "Thirst" ), you.get_thirst() );
     smenu.addentry( 5, true, 'f', "%s: %d", _( "Sleepiness" ), you.get_sleepiness() );
     smenu.addentry( 6, true, 'd', "%s: %d", _( "Sleep Deprivation" ), you.get_sleep_deprivation() );
-    smenu.addentry( 7, true, 'w', "%s: %d", _( "Weariness" ), ccb::domains::character::weariness( you ) );
+    smenu.addentry( 7, true, 'w', "%s: %d", _( "Weariness" ),
+                    ccb::domains::character::weariness( you ) );
     smenu.addentry( 8, true, 'W', "%s: %d", _( "Weariness tracker" ),
                     you.metabolism().activity_history.debug_get_tracker() );
     smenu.addentry( 9, true, 'a', _( "Reset all basic needs" ) );
@@ -433,7 +441,7 @@ void character_edit_needs_menu( Character &you )
     int vitamin_idx = 0;
     for( const vitamin &v : vits ) {
         smenu.addentry( vitamin_entry_base + vitamin_idx, true, 0, _( "%s: daily %d, overall %d" ),
-                        v.name(), you.get_daily_vitamin( v.id ), you.vitamin_get( v.id ) );
+                        v.name(), ccb::domains::character::get_daily_vitamin( you,  v.id ), you.vitamin_get( v.id ) );
         ++vitamin_idx;
     }
     smenu.query();
@@ -451,7 +459,8 @@ void character_edit_hp_menu( Character &you )
         pos++;
         hotkey++;
     }
-    smenu.addentry( pos, true, hotkey, "%s: %d-%d", _( "All" ), ccb::domains::character::get_lowest_hp( you ),
+    smenu.addentry( pos, true, hotkey, "%s: %d-%d", _( "All" ),
+                    ccb::domains::character::get_lowest_hp( you ),
                     ccb::domains::character::get_highest_hp( you ) );
     part_ids.emplace_back( bodypart_str_id::NULL_ID().id() );
     smenu.query();
@@ -578,16 +587,19 @@ void character_edit_personality_menu( npc *np )
 void character_edit_desc_menu( Character &you )
 {
     uilist smenu;
-    std::string current_bloodt = io::enum_to_string( you.body_state().my_blood_type ) + ( you.body_state().blood_rh_factor ? "+" :
-        "-" );
+    std::string current_bloodt = io::enum_to_string( you.body_state().my_blood_type ) +
+                                 ( you.body_state().blood_rh_factor ? "+" :
+                                   "-" );
     smenu.text = _( "Select a value and press enter to change it." );
     if( &you == &get_avatar() ) {
         smenu.addentry( 0, true, 's', "%s: %s", _( "Current save file name" ),
                         ccb::domains::character::get_save_id( get_avatar() ) );
     }
     smenu.addentry( 1, true, 'n', "%s: %s", _( "Current pre-Cataclysm name" ), you.identity().name );
-    smenu.addentry( 2, true, 'a', "%s: %d", _( "Current age" ), you.base_age() );
-    smenu.addentry( 3, true, 'h', "%s: %d", _( "Current height in cm" ), you.base_height() );
+    smenu.addentry( 2, true, 'a', "%s: %d", _( "Current age" ),
+                    ccb::domains::character::base_age( you ) );
+    smenu.addentry( 3, true, 'h', "%s: %d", _( "Current height in cm" ),
+                    ccb::domains::character::base_height( you ) );
     smenu.addentry( 4, true, 'b', "%s: %s", _( "Current blood type" ), current_bloodt );
     smenu.query();
     switch( smenu.ret ) {
@@ -612,18 +624,20 @@ void character_edit_desc_menu( Character &you )
         }
         break;
         case 2: {
-            int result = you.base_age();
+            int result = ccb::domains::character::base_age( you );
             if( query_int( result, true, _( "Enter age in years.  Minimum %d, maximum %d" ), CHARACTER_AGE_MIN,
                            CHARACTER_AGE_MAX ) && result > 0 ) {
-                ccb::domains::character::set_base_age( you,  clamp( result, CHARACTER_AGE_MIN, CHARACTER_AGE_MAX ) );
+                ccb::domains::character::set_base_age( you,  clamp( result, CHARACTER_AGE_MIN,
+                                                       CHARACTER_AGE_MAX ) );
             }
         }
         break;
         case 3: {
-            int result = you.base_height();
+            int result = ccb::domains::character::base_height( you );
             if( query_int( result, true, _( "Enter height in centimeters.  Minimum %d, maximum %d" ),
-                           Character::min_height(), Character::max_height() ) && result > 0 ) {
-                you.set_base_height( clamp( result, Character::min_height(), Character::max_height() ) );
+                           ccb::domains::character::min_height(), Character::max_height() ) && result > 0 ) {
+                ccb::domains::character::set_base_height( you,  clamp( result,
+                        ccb::domains::character::min_height(), Character::max_height() ) );
             }
         }
         break;

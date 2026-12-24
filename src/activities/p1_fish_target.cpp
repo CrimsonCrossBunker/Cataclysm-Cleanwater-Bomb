@@ -8,7 +8,9 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "activities/activity_helpers.h"
 #include "activities/activity_liquid_handling.h"
 #include "domains/character/avatar_action.h"
@@ -59,6 +61,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 static const activity_id ACT_MULTIPLE_FISH( "ACT_MULTIPLE_FISH" );
 static const itype_id itype_attachable_ear_muffs( "attachable_ear_muffs" );
@@ -107,7 +111,7 @@ static void rod_fish( Character &who, const std::vector<monster *> &fishables )
     //if the vector is empty (no fish around) the player is still given a small chance to get a (let us say it was hidden) fish
     if( fishables.empty() ) {
         const std::vector<mtype_id> fish_group = MonsterGroupManager::GetMonstersFromGroup(
-                GROUP_FISH, true );
+                    GROUP_FISH, true );
         const mtype_id fish_mon = random_entry_ref( who.world(),  fish_group );
         caught_corpse( who, here, fish_mon.obj() );
     } else {
@@ -137,7 +141,7 @@ void fish_activity_actor::do_turn( player_activity &, Character &who )
 
     float fish_chance = 1.0f;
     float survival_skill = who.get_skill_level( skill_survival );
-    switch( ccb::domains::items::get_quality( *(fishing_rod),  qual_FISHING_ROD ) ) {
+    switch( ccb::domains::items::get_quality( *( fishing_rod ),  qual_FISHING_ROD ) ) {
         case 1:
             survival_skill += dice( who.world(),  1, 6 );
             break;
@@ -254,7 +258,7 @@ bool target_practice_activity_actor::check_character_and_gun( Character &who )
     // todo: move this to pick_target_practice_gun() maybe?
     // todo2: limb scores boogalo
     if( who.is_limb_broken( body_part_arm_l ) || who.is_limb_broken( body_part_arm_r ) ) {
-        const bool is_pistol = ccb::domains::items::gun_type( *(gun_loc) ) == gun_type_type( "pistol" );
+        const bool is_pistol = ccb::domains::items::gun_type( *( gun_loc ) ) == gun_type_type( "pistol" );
 
         if( is_pistol ) {
             who.add_msg_if_player( m_good,
@@ -284,8 +288,8 @@ bool target_practice_activity_actor::check_character_and_gun( Character &who )
 
     const bool immune = who.has_flag( json_flag_IMMUNE_HEARING_DAMAGE );
     const bool gun_is_quiet = gun_loc->has_flag( flag_PRIMITIVE_RANGED_WEAPON ) ||
-                              ccb::domains::items::gun_type( *(gun_loc) ) == gun_type_type( "bow" ) ||
-                              ccb::domains::items::gun_type( *(gun_loc) ) == gun_type_type( "crossbow" );
+                              ccb::domains::items::gun_type( *( gun_loc ) ) == gun_type_type( "bow" ) ||
+                              ccb::domains::items::gun_type( *( gun_loc ) ) == gun_type_type( "crossbow" );
 
     if( !has_hearing_protection && !immune && !gun_is_quiet ) {
         who.add_msg_if_player( m_bad,
@@ -299,8 +303,8 @@ bool target_practice_activity_actor::check_character_and_gun( Character &who )
 bool target_practice_activity_actor::get_round_qty()
 {
     const std::optional<int> choice = ccb::sim::prompts::prompt_item_int(
-            "p1_fish_target::round_qty", _( "How many rounds to fire?" ), 45, 0,
-            _( "Enter the number of rounds (500 max):" ) );
+                                          "p1_fish_target::round_qty", _( "How many rounds to fire?" ), 45, 0,
+                                          _( "Enter the number of rounds (500 max):" ) );
     if( !choice ) {
         return false;
     }
@@ -310,7 +314,7 @@ bool target_practice_activity_actor::get_round_qty()
 
 bool target_practice_activity_actor::get_trajectory( Character &who )
 {
-    const int range = ccb::domains::items::gun_range( *(gun_loc) );
+    const int range = ccb::domains::items::gun_range( *( gun_loc ) );
     target_handler::trajectory traj = target_handler::mode_select_only( who, range );
 
     if( traj.empty() ) {
@@ -337,7 +341,7 @@ bool target_practice_activity_actor::get_trajectory( Character &who )
 
 bool target_practice_activity_actor::check_target_valid( Character &who )
 {
-    const int range = ccb::domains::items::gun_range( *(gun_loc) );
+    const int range = ccb::domains::items::gun_range( *( gun_loc ) );
     const int distance = rl_dist( who.pos_abs(), target_position );
 
     if( distance > range ) {
@@ -465,8 +469,8 @@ bool target_practice_activity_actor::attempt_reload( Character &who )
     ammo_locs = ccb::domains::character::find_ammo( who,  *gun, false, 3 );
 
     // Didn't find loaded magazines, try to find loose ammo for the magazine inside the gun
-    if( ammo_locs.empty() && ccb::domains::items::magazine_current( *(gun) ) ) {
-        const item *mag = ccb::domains::items::magazine_current( *(gun) );
+    if( ammo_locs.empty() && ccb::domains::items::magazine_current( *( gun ) ) ) {
+        const item *mag = ccb::domains::items::magazine_current( *( gun ) );
         ammo_locs = ccb::domains::character::find_ammo( who,  *mag, false, 3 );
         reload_target = item_location( gun_loc, const_cast<item *>( mag ) );
     }
@@ -479,10 +483,11 @@ bool target_practice_activity_actor::attempt_reload( Character &who )
     item_location ammo_loc = ammo_locs.front();
     item *ammo = ammo_loc.get_item();
 
-    int quantity_to_reload = ccb::domains::items::ammo_capacity( *reload_target, ammo->ammo_type(), false,
+    int quantity_to_reload = ccb::domains::items::ammo_capacity( *reload_target, ammo->ammo_type(),
+                             false,
                              who.world() );
 
-    if( !ccb::domains::items::reload( *(reload_target),  who, ammo_loc, quantity_to_reload ) ) {
+    if( !ccb::domains::items::reload( *( reload_target ),  who, ammo_loc, quantity_to_reload ) ) {
         who.add_msg_if_player( m_bad, _( "Failed to reload." ) );
         return false;
     }
@@ -506,7 +511,7 @@ void target_practice_activity_actor::fire_shot( Character &who, player_activity 
     } else {
         // Firing failed, check if it requires player attention to fix
         // otherwise it's a simple misfire that can be fixed by firing again
-        if( ccb::domains::items::has_fault_of_type( *(gun),  gun_mechanical_simple ) ) {
+        if( ccb::domains::items::has_fault_of_type( *( gun ),  gun_mechanical_simple ) ) {
             finish( act, who );
         }
     }
@@ -544,7 +549,7 @@ npc *target_practice_activity_actor::find_coach( Character &who, const skill_id 
 
     std::vector<npc *> potential_coaches =
         ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
-        who.world()->creatures()->get_npcs_if( [&]( const npc & npc ) {
+    who.world()->creatures()->get_npcs_if( [&]( const npc & npc ) {
         if( !npc.is_player_ally() || !npc.is_following() ) {
             return false;
         }
@@ -595,7 +600,7 @@ void target_practice_activity_actor::apply_coaching( Character &who,
         // 1XP (+20%) for each point of skill difference
         // For reference, the normal XP gain for 1 shot is 5XP, with a bonus 5XP for hitting a living target
         const int marksmanship_bonus = std::max( 0,
-            static_cast<int>( coach_marksmanship_skill - trainee_marksmanship_skill ) );
+                                       static_cast<int>( coach_marksmanship_skill - trainee_marksmanship_skill ) );
         const int weapon_bonus = std::max( 0,
                                            static_cast<int>( coach_weapon_skill - trainee_weapon_skill ) );
 
@@ -685,7 +690,7 @@ void target_practice_activity_actor::do_turn( player_activity &act, Character &w
         return;
     }
 
-    const skill_id &weapon_skill = ccb::domains::items::gun_skill( *(gun) );
+    const skill_id &weapon_skill = ccb::domains::items::gun_skill( *( gun ) );
     const float effective_skill = who.get_skill_level( weapon_skill ) +
                                   ( who.get_skill_level( skill_gun ) * 0.5f );
     apply_coaching( who, weapon_skill );

@@ -322,10 +322,11 @@ std::string obscure_message( const std::string_view str,
 
 std::string serialize_wrapper( const std::function<void( JsonOut & )> &callback )
 {
-    std::ostringstream buffer;
-    JsonOut jsout( buffer );
+    std::string out;
+    out.reserve( 1024U );
+    JsonOut jsout( out );
     callback( jsout );
-    return buffer.str();
+    return out;
 }
 
 void deserialize_wrapper( const std::function<void( const JsonValue & )> &callback,

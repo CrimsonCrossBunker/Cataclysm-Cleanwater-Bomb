@@ -312,6 +312,11 @@ bool Creature::has_effect_with_flag( const flag_id &flag ) const
     } );
 }
 
+bool Creature::has_any_effects() const noexcept
+{
+    return !effects->empty();
+}
+
 std::vector<std::reference_wrapper<const effect>> Creature::get_effects_with_flag(
             const flag_id &flag ) const
 {

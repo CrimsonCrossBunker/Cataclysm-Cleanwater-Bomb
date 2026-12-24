@@ -12,6 +12,10 @@
 #include "domains/systems/memorial_logger.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 static const bionic_id bio_uncanny_dodge( "bio_uncanny_dodge" );
 static const damage_type_id damage_cut( "cut" );
@@ -95,7 +99,7 @@ bool fungus_fortify_hedgerows( monster *z, ccb::sim::WorldRuntime *wr,
         }
         if( monster *const wall = ccb::domains::game::place_critter_at(
                                       *wr, mon_fungal_hedgerow, dest ) ) {
-            wall->make_ally( *z );
+            ccb::domains::creatures::make_ally( *wall,  *z );
             fortified = true;
         }
     }
@@ -132,7 +136,7 @@ void fungus_fortify_spawn_tendril( monster *z, ccb::sim::WorldRuntime *wr,
                                             *wr, mon_fungal_tendril, hit_pos ) ) {
         ccb::sim::messages::push( player_character.world(),  m_bad,
                                   _( "A fungal tendril bursts forth from the earth!" ) );
-        tendril->make_ally( *z );
+        ccb::domains::creatures::make_ally( *tendril,  *z );
     }
 }
 
@@ -272,7 +276,7 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
                 ccb::domains::character::mod_power_level( *( foe ), -bio_uncanny_dodge->power_trigger );
             }
             ccb::sim::messages::push( here.world(),  m_good,
-                     _( "You deftly slip out of the handcuffs just as the robot closes them.  The robot didn't seem to notice!" ) );
+                                      _( "You deftly slip out of the handcuffs just as the robot closes them.  The robot didn't seem to notice!" ) );
             foe->i_add( handcuffs );
         } else {
             foe->wield( foe->i_add( handcuffs ) );
@@ -301,7 +305,7 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
     if( choice == ur_trick ) {
         if( !ccb::sim::random::chance( here.world(),  foe->get_int() - 10 ) ) {
             ccb::sim::messages::push( here.world(),  m_good,
-                     _( "You fall to the ground and feign a sudden convulsive attack.  Though you're obviously still alive, the robot cannot tell the difference between your 'attack' and a potentially fatal medical condition.  It backs off, signaling for medical help." ) );
+                                      _( "You fall to the ground and feign a sudden convulsive attack.  Though you're obviously still alive, the robot cannot tell the difference between your 'attack' and a potentially fatal medical condition.  It backs off, signaling for medical help." ) );
             z->mod_moves( -to_moves<int>( 3_seconds ) );
             z->anger = -ccb::sim::random::range( here.world(),  0, 50 );
             return;

@@ -38,6 +38,7 @@
 
 #include "core/android_ui_mode.h"
 #include "domains/items/auto_pickup.h"
+#include "domains/savegame/async_save_writer.h"
 #include "avatar.h"
 #include "domains/systems/cata_path.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -241,7 +242,8 @@ std::optional<int> select_world_character( const std::string &title,
     return character_menu.ret;
 }
 
-void copy_world_personal_zones( const std::string &worldname, std::string &clipboard_personal_zones )
+void copy_world_personal_zones( const std::string &worldname,
+                                std::string &clipboard_personal_zones )
 {
     WORLD *cur_world = world_generator->get_world( worldname );
     const std::vector<save_t> &saves = cur_world->world_saves;
@@ -444,6 +446,11 @@ void main_menu_detail::clear_world_saves( main_menu &m, const std::string &world
     const bool shift_last_world_pos = m.last_world_pos > 0 && removed_world != world_names.end() &&
                                       static_cast<size_t>( std::distance( world_names.begin(), removed_world ) ) <= m.last_world_pos;
 
+    if( g && !ccb::domains::savegame::flush_async_saves( &g->runtime() ) && do_delete ) {
+        popup( _( "Unable to flush pending saves for world \"%s\" before deleting it.  "
+                  "Try again after resolving disk errors." ), worldname );
+        return;
+    }
     m.savegames.clear();
     MAPBUFFER.clear();
     overmap_buffer.clear();
@@ -647,7 +654,7 @@ bool main_menu::load_character_tab( const std::string &worldname )
 #if defined(__ANDROID__)
     if( use_adaptive_dialogs ) {
         const std::optional<int> selected_save = adaptive_imgui_dialog::select(
-                string_format( _( "Load character from \"%s\"" ), worldname ), save_entries );
+                    string_format( _( "Load character from \"%s\"" ), worldname ), save_entries );
         if( !selected_save ) {
             return false;
         }

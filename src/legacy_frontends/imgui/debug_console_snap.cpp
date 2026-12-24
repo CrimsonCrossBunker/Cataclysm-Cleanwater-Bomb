@@ -57,6 +57,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace debug_menu::snap
 {
@@ -267,8 +268,8 @@ std::function<std::string()> world_active_mission_count()
         avatar &a = get_avatar();
         return string_format( "active=%d completed=%d failed=%d",
                               static_cast<int>( a.get_active_missions().size() ),
-                              static_cast<int>( a.get_completed_missions().size() ),
-                              static_cast<int>( a.get_failed_missions().size() ) );
+                              static_cast<int>( ccb::domains::character::get_completed_missions( a ).size() ),
+                              static_cast<int>( ccb::domains::character::get_failed_missions( a ).size() ) );
     };
 }
 
@@ -415,7 +416,7 @@ std::function<std::string()> proficiency_progress( proficiency_id pid )
     return [pid]() {
         const avatar &a = get_avatar();
         const bool learned = a.has_proficiency( pid );
-        const time_duration prac = a.get_proficiency_practiced_time( pid );
+        const time_duration prac = ccb::domains::character::get_proficiency_practiced_time( a,  pid );
         const time_duration need = pid->time_to_learn();
         const int prac_s = to_seconds<int>( prac );
         const int need_s = to_seconds<int>( need );
@@ -503,7 +504,7 @@ std::function<std::string()> char_proficiency( character_id id, proficiency_id p
             return std::string( "(gone)" );
         }
         const bool learned = c->has_proficiency( pid );
-        const time_duration prac = c->get_proficiency_practiced_time( pid );
+        const time_duration prac = ccb::domains::character::get_proficiency_practiced_time( *c,  pid );
         const time_duration need = pid->time_to_learn();
         const int prac_s = to_seconds<int>( prac );
         const int need_s = to_seconds<int>( need );

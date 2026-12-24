@@ -32,7 +32,6 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_bindings_values.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/overmap.h"
 #include "domains/systems/overmapbuffer.h"

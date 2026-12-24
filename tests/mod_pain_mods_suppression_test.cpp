@@ -228,7 +228,7 @@ TEST_CASE( "aftershock_pain_suppression_injector_only_masks_burns_while_powered"
     }
     const auto process_with_relief_roll = [&u, &bio, &triggering_draw] {
         rng_get_engine() = triggering_draw;
-        u.process_bionic( bio );
+        ccb::domains::character::process_bionic( u,  bio );
     };
     process_with_relief_roll();
     CHECK( u.get_perceived_pain() == 11 );
@@ -263,7 +263,7 @@ TEST_CASE( "aftershock_pain_suppression_injector_only_masks_burns_while_powered"
         REQUIRE( u.get_effect_dur( effect_sleep ) == 1_hours );
         u.set_power_level( 0_kJ );
         bio.charge_timer = 1_turns;
-        u.process_bionic( bio );
+        ccb::domains::character::process_bionic( u,  bio );
         CHECK_FALSE( ccb::domains::character::has_active_bionic( u, injector ) );
         CHECK( u.get_effect_dur( effect_sleep ) == 0_turns );
     }

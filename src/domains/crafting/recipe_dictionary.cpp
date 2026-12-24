@@ -3,16 +3,18 @@
 #include "domains/crafting/recipe.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
 #include "domains/character/bodypart.h"
+#include "domains/crafting/build_reqs.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_algo.h"
 #include "domains/systems/cata_utility.h"
-#include "domains/character/character.h"
 #include "item.h"
 #include "domains/crafting/recipe_categories.h"
 #include "domains/systems/debug.h"
@@ -281,8 +283,9 @@ void recipe_dictionary::finalize_internal( std::map<recipe_id, recipe> &obj )
     } );
     flush_worker_debugmsgs();
 
+    build_reqs_lookup_cache bp_cache;
     for( recipe *r : serial_recipes ) {
-        r->finalize();
+        r->finalize( &bp_cache );
         ccb::sim::session::pump_input_events();
     }
     // remove any blacklisted or invalid recipes...
@@ -320,7 +323,7 @@ void recipe_dictionary::find_items_on_loops()
         }
         std::vector<itype_id> &potential_components = potential_components_of[i->get_id()];
         for( const recipe_id &rec : i->recipes ) {
-            const requirement_data requirements = rec->simple_requirements();
+            const requirement_data &requirements = rec->simple_requirements();
             const requirement_data::alter_item_comp_vector &component_requirements =
                 requirements.get_components();
 
@@ -355,15 +358,29 @@ void recipe_dictionary::resolve_deferred()
 
 void recipe_dictionary::finalize()
 {
+    static const bool profile_startup = std::getenv( "CCB_STARTUP_PROFILE" ) != nullptr;
+    using clock = std::chrono::steady_clock;
+    const auto elapsed_since = []( const clock::time_point t ) {
+        return std::chrono::duration<double, std::milli>( clock::now() - t ).count();
+    };
+    const clock::time_point t_deferred = profile_startup ? clock::now() : clock::time_point{};
     DynamicDataLoader::get_instance().load_deferred( deferred_recipes() );
 
     // remove abstract recipes
     delete_if( []( const recipe & element ) {
         return element.abstract;
     } );
+    const double ms_deferred = profile_startup ? elapsed_since( t_deferred ) : 0.0;
 
+    const clock::time_point t_recipes = profile_startup ? clock::now() : clock::time_point{};
     finalize_internal( recipe_dict.recipes );
+    const double ms_recipes = profile_startup ? elapsed_since( t_recipes ) : 0.0;
+
+    const clock::time_point t_uncraft = profile_startup ? clock::now() : clock::time_point{};
     finalize_internal( recipe_dict.uncraft );
+    const double ms_uncraft = profile_startup ? elapsed_since( t_uncraft ) : 0.0;
+
+    const clock::time_point t_book = profile_startup ? clock::now() : clock::time_point{};
 
     for( const auto &e : recipe_dict.recipes ) {
         const recipe &r = e.second;
@@ -375,7 +392,7 @@ void recipe_dictionary::finalize()
         for( const auto &bk : r.booksets ) {
             const itype *booktype = item::find_type( bk.first );
             int req = bk.second.skill_req > 0 ? bk.second.skill_req : std::max( booktype->book->req,
-                r.difficulty );
+                      r.difficulty );
             islot_book::recipe_with_description_t desc{ &r, req, bk.second.alt_name, bk.second.hidden };
             const_cast<islot_book &>( *booktype->book ).recipes.insert( desc );
         }
@@ -444,7 +461,16 @@ void recipe_dictionary::finalize()
         }
     }
 
+    const double ms_book = profile_startup ? elapsed_since( t_book ) : 0.0;
+    const clock::time_point t_loops = profile_startup ? clock::now() : clock::time_point{};
     recipe_dict.find_items_on_loops();
+    if( profile_startup ) {
+        const double ms_loops = elapsed_since( t_loops );
+        DebugLog( D_INFO, D_MAIN )
+                << "[startup_profile] Finalizing/Crafting recipes subphases: load_deferred="
+                << ms_deferred << "ms recipes=" << ms_recipes << "ms uncraft=" << ms_uncraft
+                << "ms booksets_reversible=" << ms_book << "ms loops=" << ms_loops << "ms";
+    }
 }
 
 void recipe_dictionary::check_consistency()

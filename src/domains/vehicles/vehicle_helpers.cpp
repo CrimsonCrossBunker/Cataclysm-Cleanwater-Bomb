@@ -55,7 +55,6 @@
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
-#include "domains/creatures/monster.h"
 #include "domains/movement/move_mode.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
@@ -95,6 +94,11 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace ccb::internal::vehicle_split
 {
@@ -141,7 +145,7 @@ int get_turn_from_angle( const units::angle &angle, const tripoint_abs_ms &vehpo
 }
 
 bool is_sm_tile_over_water( const ccb::sim::WorldRuntime *world,
-                             const tripoint_abs_ms &real_global_pos )
+                            const tripoint_abs_ms &real_global_pos )
 {
     tripoint_abs_sm smp;
     point_sm_ms_ib p;
@@ -340,14 +344,15 @@ void vehicle_work_selection::deserialize( const JsonObject &data )
 double vehicle_jack_quality( map &here, const vehicle &veh )
 {
     const units::quantity<double, units::mass::unit_type> mass = std::min( veh.total_mass( here ),
-        VEHICLE_JACK_LIMIT );
+            VEHICLE_JACK_LIMIT );
     return std::ceil( mass / lifting_quality_to_mass( 1 ) );
 }
 
 int available_vehicle_jack_quality( Character &who, map &here, vehicle &target )
 {
     const tripoint_bub_ms origin = who.pos_bub( here );
-    const int mech = who.is_mounted() ? who.body_state().mounted_creature->mech_str_addition() + 10 : 0;
+    const int mech = who.is_mounted() ? ccb::domains::creatures::mech_str_addition(
+                         *who.body_state().mounted_creature ) + 10 : 0;
     return std::max( { who.max_quality( qual_JACK ), mech,
                        map_selector( here, origin, pickup_range ).max_quality( qual_JACK ),
                        vehicle_selector( here, origin, 2, true, target ).max_quality( qual_JACK ) } );
@@ -444,7 +449,8 @@ bool can_refill_vehicle_part( const vehicle_part &part, const item &source )
                part.can_reload( source.only_item() );
     }
     return part.is_fuel_store() &&
-           ( part.can_reload( source ) || ccb::domains::items::can_reload_with( part.get_base(),  source, true ) );
+           ( part.can_reload( source ) ||
+             ccb::domains::items::can_reload_with( part.get_base(),  source, true ) );
 }
 
 bool vehicle_work_in_reach( const Character &who, map &here, const vehicle &target )
@@ -461,7 +467,8 @@ bool vehicle_work_in_reach( const Character &who, map &here, const vehicle &targ
 std::optional<time_duration> validate_vehicle_work( Character &who, map &here, vehicle &target,
         const vehicle_work_selection &selection, const vehicle_part *part, item_location fuel )
 {
-    if( who.is_dead_state() || who.pos_abs() != selection.origin || who.body_state().controlling_vehicle ||
+    if( who.is_dead_state() || who.pos_abs() != selection.origin ||
+        who.body_state().controlling_vehicle ||
         !here.inbounds( selection.origin ) || !here.inbounds( selection.position ) ||
         selection.origin.z() != selection.position.z() || std::abs( target.velocity ) > 100 ||
         target.magic || target.get_owner() != selection.owner ||
@@ -475,7 +482,8 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
     if( install && ( std::abs( static_cast<int64_t>( selection.mount.x() ) ) > max_mount ||
                      std::abs( static_cast<int64_t>( selection.mount.y() ) ) > max_mount ||
                      selection.mount.z() < 0 || selection.mount.z() > vehicle::max_deck_level ||
-                     ccb::domains::vehicles::topology::mount_to_tripoint_abs( target,  selection.mount ) != selection.position ) ) {
+                     ccb::domains::vehicles::topology::mount_to_tripoint_abs( target,
+                             selection.mount ) != selection.position ) ) {
         return std::nullopt;
     }
     if( !install && ( !part || part->removed || part->is_fake ||
@@ -503,7 +511,8 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
     }
     const bool appliance_removal = action == VEHICLE_REMOVE_APPLIANCE;
     const bool debug = who.has_trait( trait_DEBUG_HS );
-    if( !appliance_removal && ( !who.has_morale_to_craft() || who.fine_detail_vision_mod() > 4 ) ) {
+    if( !appliance_removal && ( !ccb::domains::character::has_morale_to_craft( who ) ||
+                                who.fine_detail_vision_mod() > 4 ) ) {
         return std::nullopt;
     }
     requirement_data requirements;
@@ -520,8 +529,10 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
                         selection.mount.z() ) ||
                 ( !debug && who.get_knowledge_level( skill_mechanics ) <
                   std::max( extra.engine_skill, extra.steering_skill ) ) ||
-                ( ccb::domains::vehicles::kinematics::would_install_prevent_flyable( target,  info, who ) && !selection.allow_flight_loss ) ||
-                ( ccb::domains::vehicles::topology::is_foldable( target ) && !info.folded_volume && !selection.allow_fold_loss ) ||
+                ( ccb::domains::vehicles::kinematics::would_install_prevent_flyable( target,  info, who ) &&
+                  !selection.allow_flight_loss ) ||
+                ( ccb::domains::vehicles::topology::is_foldable( target ) && !info.folded_volume &&
+                  !selection.allow_fold_loss ) ||
                 ( !selection.variant.empty() && !info.variants.count( selection.variant ) ) ) {
                 return std::nullopt;
             }
@@ -539,7 +550,8 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
         }
         case VEHICLE_REPAIR:
             if( ( !part->is_broken() && !part->is_repairable() ) ||
-                ( ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( target,  *part, who ) && !selection.allow_flight_loss ) ) {
+                ( ccb::domains::vehicles::kinematics::would_repair_prevent_flyable( target,  *part, who ) &&
+                  !selection.allow_flight_loss ) ) {
                 return std::nullopt;
             }
             requirements = part->is_broken() ? info.install_requirements() :
@@ -552,8 +564,10 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
             if( appliance_removal != target.is_appliance() ||
                 ( appliance_removal && !info.has_flag( VPFLAG_APPLIANCE ) ) ||
                 vehicle_part_removal_denial( target, *part ) ||
-                ( !appliance_removal && !ccb::domains::vehicles::topology::can_unmount( target,  *part ).success() ) ||
-                ( ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( target,  *part, who ) && !selection.allow_flight_loss ) ) {
+                ( !appliance_removal &&
+                  !ccb::domains::vehicles::topology::can_unmount( target,  *part ).success() ) ||
+                ( ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( target,  *part, who ) &&
+                  !selection.allow_flight_loss ) ) {
                 return std::nullopt;
             }
             requirements = info.removal_requirements();
@@ -584,7 +598,8 @@ std::optional<std::string> vehicle_service_installation_denial( const vehicle &v
     } ) ) {
         return _( "Unracking is required before installing any parts here." );
     }
-    if( const std::optional<std::string> conflict = ccb::domains::vehicles::fuel::has_engine_conflict( veh,  vpart ) ) {
+    if( const std::optional<std::string> conflict = ccb::domains::vehicles::fuel::has_engine_conflict(
+                veh,  vpart ) ) {
         return string_format( _( "Only one %s powered engine can be installed." ), *conflict );
     }
     if( veh.has_part( "NO_MODIFY_VEHICLE" ) && !vpart.has_flag( "SIMPLE_PART" ) ) {
@@ -614,7 +629,8 @@ std::optional<std::string> vehicle_service_installation_denial( const vehicle &v
             return _( "No more complex engines can be installed on this vehicle." );
         }
     }
-    const ret_val<void> can_mount = ccb::domains::vehicles::topology::can_mount( veh,  deck_mount, vpart );
+    const ret_val<void> can_mount = ccb::domains::vehicles::topology::can_mount( veh,  deck_mount,
+                                    vpart );
     if( !can_mount.success() ) {
         return can_mount.str();
     }
@@ -625,7 +641,7 @@ std::optional<std::string> vehicle_service_installation_position_denial( map &he
         const vehicle &veh, const point_rel_ms &mount, const vpart_info &vpart, int mount_level )
 {
     const tripoint_bub_ms position = ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here,
-        tripoint_rel_ms( mount, mount_level ) );
+                                     tripoint_rel_ms( mount, mount_level ) );
     if( !here.inbounds( position ) ) {
         return _( "The installation position is outside the loaded map." );
     }

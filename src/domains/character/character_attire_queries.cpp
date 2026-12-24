@@ -49,6 +49,7 @@
 #include "domains/character/player_control.h"
 
 #include "domains/character/character_attire_internal.h"
+#include "domains/character/character.h"
 
 static const flag_id json_flag_ONE_PER_LAYER( "ONE_PER_LAYER" );
 static const flag_id json_flag_SHAPESHIFTED_ARMOR( "SHAPESHIFTED_ARMOR" );
@@ -56,7 +57,8 @@ static const flag_id json_flag_SHAPESHIFTED_ARMOR( "SHAPESHIFTED_ARMOR" );
 ret_val<void> Character::can_takeoff( const item &it, const std::list<item> *res )
 {
     if( !inventory_.worn.is_worn( it ) ) {
-        return ret_val<void>::make_failure( attire_character_controlled( *this ) ? _( "You are not wearing that item." ) :
+        return ret_val<void>::make_failure( attire_character_controlled( *this ) ?
+                                            _( "You are not wearing that item." ) :
                                             _( "<npcname> isn't wearing that item." ) );
     }
 
@@ -115,7 +117,8 @@ bool Character::is_wearing( const itype_id &it ) const
     return inventory_.worn.is_worn( it );
 }
 
-bool ccb::domains::character::is_wearing_on_bp( const Character &char_self,  const itype_id &it, const bodypart_id &bp )
+bool ccb::domains::character::is_wearing_on_bp( const Character &char_self,  const itype_id &it,
+        const bodypart_id &bp )
 {
     return char_self.inventory_state().worn.is_wearing_on_bp( it, bp );
 }
@@ -130,7 +133,8 @@ bool Character::worn_with_flag( const flag_id &f ) const
     return inventory_.worn.worn_with_flag( f );
 }
 
-item ccb::domains::character::item_worn_with_flag( const Character &char_self,  const flag_id &f, const bodypart_id &bp )
+item ccb::domains::character::item_worn_with_flag( const Character &char_self,  const flag_id &f,
+        const bodypart_id &bp )
 {
     return char_self.inventory_state().worn.item_worn_with_flag( f, bp );
 }
@@ -145,12 +149,14 @@ item *ccb::domains::character::item_worn_with_id( Character &char_self,  const i
     return char_self.inventory_state().worn.item_worn_with_id( i );
 }
 
-bool ccb::domains::character::wearing_something_on( const Character &char_self,  const bodypart_id &bp )
+bool ccb::domains::character::wearing_something_on( const Character &char_self,
+        const bodypart_id &bp )
 {
     return char_self.inventory_state().worn.wearing_something_on( bp );
 }
 
-bool ccb::domains::character::wearing_fitting_on( const Character &char_self,  const bodypart_id &bp )
+bool ccb::domains::character::wearing_fitting_on( const Character &char_self,
+        const bodypart_id &bp )
 {
     return char_self.inventory_state().worn.wearing_fitting_on( bp );
 }
@@ -209,7 +215,8 @@ side outfit::is_wearing_shoes( const bodypart_id &bp ) const
     }
 }
 
-bool ccb::domains::character::is_wearing_shoes( const Character &char_self,  const side &check_side )
+bool ccb::domains::character::is_wearing_shoes( const Character &char_self,
+        const side &check_side )
 {
     side side_covered = side::num_sides;
     bool any_left_foot_is_covered = false;
@@ -254,13 +261,16 @@ bool ccb::domains::character::is_wearing_shoes( const Character &char_self,  con
     return false;
 }
 
-bool ccb::domains::character::is_worn_item_visible( const Character &char_self,  std::list<item>::const_iterator worn_item )
+bool ccb::domains::character::is_worn_item_visible( const Character &char_self,
+        std::list<item>::const_iterator worn_item )
 {
-    const body_part_set worn_item_body_parts = ccb::domains::items::get_covered_body_parts( *(worn_item) );
+    const body_part_set worn_item_body_parts = ccb::domains::items::get_covered_body_parts( *
+            ( worn_item ) );
     return char_self.inventory_state().worn.is_worn_item_visible( worn_item, worn_item_body_parts );
 }
 
-std::list<item_location> ccb::domains::character::get_visible_worn_items( const Character &char_self )
+std::list<item_location> ccb::domains::character::get_visible_worn_items(
+    const Character &char_self )
 {
     return const_cast<outfit &>( char_self.inventory_state().worn ).get_visible_worn_items( char_self );
 }
@@ -301,7 +311,8 @@ bool outfit::one_per_layer_change_side( item &it, const Character &guy ) const
             continue;
         }
         if( item_one_per_layer && worn_item.has_flag( json_flag_ONE_PER_LAYER ) ) {
-            const std::optional<side> sidedness_conflict = ccb::domains::items::covers_overlaps( it_copy,  worn_item );
+            const std::optional<side> sidedness_conflict = ccb::domains::items::covers_overlaps( it_copy,
+                    worn_item );
             if( sidedness_conflict ) {
                 const std::string player_msg = string_format(
                                                    _( "Your %s conflicts with %s, so you cannot swap its side." ),
@@ -338,9 +349,9 @@ bool ccb::domains::character::change_side( Character &char_self,  item &it, bool
     if( !ccb::domains::items::is_sided( it ) ) {
         if( interactive ) {
             char_self.add_msg_player_or_npc( m_info,
-                                   _( "You cannot swap the side on which your %s is worn." ),
-                                   _( "<npcname> cannot swap the side on which their %s is worn." ),
-                                   it.tname() );
+                                             _( "You cannot swap the side on which your %s is worn." ),
+                                             _( "<npcname> cannot swap the side on which their %s is worn." ),
+                                             it.tname() );
         }
         return false;
     }
@@ -358,8 +369,8 @@ bool ccb::domains::character::change_side( Character &char_self,  item &it, bool
 
     if( interactive ) {
         char_self.add_msg_player_or_npc( m_info, _( "You swap the side on which your %s is worn." ),
-                               _( "<npcname> swaps the side on which their %s is worn." ),
-                               it.tname() );
+                                         _( "<npcname> swaps the side on which their %s is worn." ),
+                                         it.tname() );
     }
 
     char_self.mod_moves( -250 );
@@ -369,13 +380,14 @@ bool ccb::domains::character::change_side( Character &char_self,  item &it, bool
     return true;
 }
 
-bool ccb::domains::character::change_side( Character &char_self,  item_location &loc, bool interactive )
+bool ccb::domains::character::change_side( Character &char_self,  item_location &loc,
+        bool interactive )
 {
     if( !loc || !char_self.is_worn( *loc ) ) {
         if( interactive ) {
             char_self.add_msg_player_or_npc( m_info,
-                                   _( "You are not wearing that item." ),
-                                   _( "<npcname> isn't wearing that item." ) );
+                                             _( "You are not wearing that item." ),
+                                             _( "<npcname> isn't wearing that item." ) );
         }
         return false;
     }

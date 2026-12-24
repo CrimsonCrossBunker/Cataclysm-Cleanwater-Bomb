@@ -92,6 +92,30 @@ struct enum_traits<overmap_special_subtype> {
 struct overmap_special_data;
 struct special_placement_result;
 
+enum class special_rural_tier : std::uint8_t {
+    none = 0,
+    agricultural_estate,
+    rural_homestead
+};
+
+struct overmap_special_placement_cache {
+    bool valid = false;
+    bool globally_unique = false;
+    bool overmap_unique = false;
+    bool wilderness = false;
+    bool safe_at_worldgen = false;
+    bool is_mil_base = false;
+    bool is_farm_mutable = false;
+    bool dry_footprint = true;
+    bool exclude_urban = false;
+    int urban_clearance = 4;
+    int longest_side = 1;
+    special_rural_tier rural_tier = special_rural_tier::none;
+    std::vector<overmap_special_locations> req_locations;
+    std::vector<unsigned char> loc_allows_road;
+    std::vector<unsigned char> loc_is_z0;
+};
+
 class overmap_special
 {
         friend class cata::lua_platform::world_content_transaction;
@@ -136,6 +160,11 @@ class overmap_special
             return monster_spawns_;
         }
 
+        const overmap_special_placement_cache &placement_cache() const {
+            return placement_cache_;
+        }
+        void finalize_placement_cache();
+
         void force_one_occurrence();
 
         const mapgen_parameters &get_params() const {
@@ -168,6 +197,7 @@ class overmap_special
         // These locations are the default values if ones are not specified for the individual OMTs.
         cata::flat_set<string_id<overmap_location>> default_locations_;
         mapgen_parameters mapgen_params_;
+        overmap_special_placement_cache placement_cache_;
 };
 
 struct overmap_special_migration {
@@ -225,6 +255,7 @@ namespace overmap_specials
 void load( const JsonObject &jo, const std::string &src );
 void finalize();
 void finalize_mapgen_parameters();
+void finalize_placement_caches();
 void check_consistency();
 void reset();
 

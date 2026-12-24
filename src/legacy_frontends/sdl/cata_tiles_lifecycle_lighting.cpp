@@ -26,7 +26,9 @@
 #include "domains/systems/overlay_ordering.h"
 #include "domains/systems/type_id.h"
 #include "legacy_frontends/output.h"
+#include "legacy_frontends/sdl/frame_profiler.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
@@ -120,7 +122,7 @@ tile_type &tileset::create_tile_type( const std::string &id, tile_type &&new_til
         if( string_ends_with( id, season_suffix[i] ) ) {
             has_season_suffix = true;
             season_tile_value &value = tile_ids_by_season[i][id.substr( 0,
-                id.size() - strlen( season_suffix[i] ) )];
+                                       id.size() - strlen( season_suffix[i] ) )];
             value.season_tile = tile_lookup_res( inserted_id, inserted_tile );
             break;
         }
@@ -210,7 +212,7 @@ void cata_tiles::load_tileset( const std::string &tileset_id, const bool prechec
     }
     set_draw_scale( 16 );
     fog_alpha = is_isometric() ? std::min( std::max( int( 255.0f - 255.0f * pow( 155.0f / 255.0f,
-        zlevel_height / 100.0f ) ), 40 ), 150 ) : 100;
+                                           zlevel_height / 100.0f ) ), 40 ), 150 ) : 100;
 
     if( !precheck && published ) {
         drain_renderer_recovery();
@@ -226,6 +228,10 @@ void cata_tiles::reinit()
     reset_smooth_entities();
     reset_smooth_overmap_camera();
     void_bullet_anim();
+    if( snapshot_producer_ ) {
+        snapshot_producer_->reset();
+    }
+    active_snapshot_ = nullptr;
     display_buffer_draw_scope draw_scope;
     if( !draw_scope.should_draw() ) {
         return;
@@ -257,6 +263,7 @@ void cata_tiles::set_draw_scale( int scale )
         debugmsg( "Invalid tileset draw scale %d, using default %d", scale, DEFAULT_TILESET_ZOOM );
         scale = DEFAULT_TILESET_ZOOM;
     }
+    current_draw_scale_ = scale;
     const int mult = tileset_ptr->get_tile_pixelscale() * scale;
     const int div = 16;
     tile_width = tileset_ptr->get_tile_width() * mult / div;
@@ -278,9 +285,9 @@ void cata_tiles::set_draw_scale_exact( double scale )
     const double mult = static_cast<double>( tileset_ptr->get_tile_pixelscale() ) * scale;
     const double div = 16.0;
     tile_width = std::max( 1, static_cast<int>( std::lround(
-            static_cast<double>( tileset_ptr->get_tile_width() ) * mult / div ) ) );
+                               static_cast<double>( tileset_ptr->get_tile_width() ) * mult / div ) ) );
     tile_height = std::max( 1, static_cast<int>( std::lround(
-            static_cast<double>( tileset_ptr->get_tile_height() ) * mult / div ) ) );
+                                static_cast<double>( tileset_ptr->get_tile_height() ) * mult / div ) ) );
     max_tile_extent = tileset_ptr->get_max_tile_extent();
     max_tile_extent.p_min.x = static_cast<int>( std::floor( max_tile_extent.p_min.x * mult / div ) );
     max_tile_extent.p_min.y = static_cast<int>( std::floor( max_tile_extent.p_min.y * mult / div ) );
@@ -291,14 +298,34 @@ void cata_tiles::set_draw_scale_exact( double scale )
 
 void cata_tiles::set_draw_cache_dirty()
 {
-    draw_cache_state_.dirty = true;
+    external_draw_cache_dirty_.store( true, std::memory_order_release );
 }
 
 void cata_tiles::draw_minimap( const point &dest, const tripoint_bub_ms &center, int width,
                                int height, const bool force_scale_to_fit )
 {
     minimap->set_type( is_isometric() ? pixel_minimap_type::iso : pixel_minimap_type::ortho );
+    if( const std::shared_ptr<const ccb::session::RenderMinimapSnapshot> mm =
+            latest_minimap_snapshot(); mm && mm->center == center ) {
+        minimap->draw_from_snapshot( SDL_Rect{ dest.x, dest.y, width, height }, *mm,
+                                     force_scale_to_fit );
+        return;
+    }
     minimap->draw( SDL_Rect{ dest.x, dest.y, width, height }, center, force_scale_to_fit );
+}
+
+bool cata_tiles::draw_minimap_from_latest_snapshot( const point &dest, int width, int height,
+        const bool force_scale_to_fit )
+{
+    const std::shared_ptr<const ccb::session::RenderMinimapSnapshot> mm =
+        latest_minimap_snapshot();
+    if( !mm ) {
+        return false;
+    }
+    minimap->set_type( is_isometric() ? pixel_minimap_type::iso : pixel_minimap_type::ortho );
+    minimap->draw_from_snapshot( SDL_Rect{ dest.x, dest.y, width, height }, *mm,
+                                 force_scale_to_fit );
+    return true;
 }
 
 bool cata_tiles::has_blinking_minimap() const
@@ -352,36 +379,59 @@ void smooth_lightmap::reset()
     failures_.reset();
 }
 
-std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill( const map &here,
-        const smooth_lighting::lightmap_fill_settings &settings, const int min_z, const int max_z )
+bool smooth_lightmap::needs_fill_snapshot( const render_world_snapshot &snap,
+        const smooth_lighting::lightmap_fill_settings &settings,
+        const int min_z, const int max_z ) const
 {
-    keys_.begin_frame( settings );
-    extent_ = { settings.area, min_z, max_z };
-    const avatar &u = get_avatar();
+    if( !texture_ || !keys_.covers_settings( settings ) ) {
+        return true;
+    }
     for( int z = min_z; z <= max_z; ++z ) {
-        const level_cache &ch = here.access_cache( z );
-        const smooth_lighting::layer_inputs inputs{ ch.lightmap_generation, ch.visibility_generation,
-                here.seen_generation(), ccb::domains::character::aim_generation( u ),
-                ( u.body_state().recoil < MAX_RECOIL ) &&u.mind().last_target_pos.has_value() };
-        if( !keys_.needs_fill( z, inputs ) ) {
+        if( keys_.needs_fill( z, snap.light_layer( z ).inputs ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void smooth_lightmap::update_extent( const int min_z, const int max_z )
+{
+    extent_ = { keys_.covered_area().value_or( extent_.area ), min_z, max_z };
+}
+
+std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill_from_snapshot(
+    const render_world_snapshot &snap, const smooth_lighting::lightmap_fill_settings &settings,
+    const int min_z, const int max_z, int *out_filled_layers )
+{
+    const smooth_lighting::lightmap_fill_settings &effective = keys_.begin_frame( settings );
+    extent_ = { effective.area, min_z, max_z };
+    for( int z = min_z; z <= max_z; ++z ) {
+        const render_light_z_slice &slice = snap.light_layer( z );
+        if( !keys_.needs_fill( z, slice.inputs ) ) {
             continue;
         }
-        smooth_lighting::encode_lightmap_layer( here, z, settings, scratch_ );
+        if( !slice.encoded || !slice.texels ) {
+            return smooth_lighting::lit_failure::upload;
+        }
         const int layer = z + OVERMAP_DEPTH;
         std::vector<smooth_lighting::lightmap_texel> &uploaded = uploaded_[layer];
-        if( scratch_ != uploaded ) {
+        const std::vector<smooth_lighting::lightmap_texel> &src = *slice.texels;
+        if( src != uploaded ) {
             const SDL_Rect rect = { 0, layer * MAPSIZE_Y,
-                                    settings.masks ? smooth_lighting::lightmap_width : smooth_lighting::reach_column,
+                                    effective.masks ? smooth_lighting::lightmap_width : smooth_lighting::reach_column,
                                     MAPSIZE_Y
                                   };
-            if( !UpdateTexture( texture_, &rect, scratch_.data(), smooth_lighting::lightmap_width * 4 ) ) {
+            if( !UpdateTexture( texture_, &rect, src.data(), smooth_lighting::lightmap_width * 4 ) ) {
                 uploaded.clear();
                 keys_.forget( z );
                 return smooth_lighting::lit_failure::upload;
             }
-            uploaded.swap( scratch_ );
+            uploaded = src;
         }
-        keys_.mark_filled( z, inputs );
+        keys_.mark_filled( z, slice.inputs );
+        if( out_filled_layers != nullptr ) {
+            ++( *out_filled_layers );
+        }
     }
     return std::nullopt;
 }
@@ -422,6 +472,128 @@ cata_shader::memory_look cata_tiles::memory_look_from_options(
     return look;
 }
 
+namespace
+{
+
+bool record_lighting_failure( smooth_lighting::failure_policy &failures,
+                              const smooth_lighting::lit_failure f,
+                              smooth_lighting::lighting_status &out_status )
+{
+    if( failures.fail( f ) ) {
+        DebugLog( D_ERROR, DC_ALL ) << "smooth lighting off until the renderer is rebuilt: "
+                                    << smooth_lighting::to_string( f );
+        out_status = smooth_lighting::lighting_status::classic_failed;
+        return true;
+    }
+    out_status = smooth_lighting::lighting_status::classic_this_frame;
+    return false;
+}
+
+cata_shader::lit_frame make_lit_frame_state( cata_shader::variant_pass &vp,
+        smooth_lightmap &lightmap, const std::string &mode, const bool iso,
+        const bool night_vision )
+{
+    cata_shader::lit_frame frame;
+    frame.lightmap = lightmap.texture();
+    frame.memory = cata_tiles::memory_look_from_options( vp.active_memory_preset() );
+    frame.blend_memory = get_option<bool>( "LIGHTING_MEMORY_BLEND" );
+    frame.per_tile = ( mode == "smooth" );
+    frame.iso = iso;
+    frame.night_vision = night_vision;
+    return frame;
+}
+
+} // namespace
+
+void cata_tiles::prewarm_smooth_lighting()
+{
+    using smooth_lighting::lighting_status;
+    if( test_mode || !tileset_ptr ) {
+        return;
+    }
+    const std::string &mode = get_option<std::string>( "LIGHTING_MODE" );
+    if( mode == "classic" ) {
+        note_lighting_status( lighting_status::classic_by_option );
+        return;
+    }
+    cata_shader::variant_pass *vp = get_shared_variant_pass();
+    smooth_lightmap *lightmap = get_shared_lightmap();
+    if( !vp || !vp->available() || !lightmap ) {
+        note_lighting_status( lighting_status::classic_no_shader_path );
+        return;
+    }
+    smooth_lighting::failure_policy &failures = lightmap->failures();
+    failures.rebuilt( vp->resource_generation() );
+    if( failures.latched() ) {
+        note_lighting_status( lighting_status::classic_failed );
+        return;
+    }
+    const auto fail_warmup = [&]( const smooth_lighting::lit_failure f ) {
+        lighting_status next_status = lighting_status_;
+        record_lighting_failure( failures, f, next_status );
+        note_lighting_status( next_status );
+    };
+    if( const std::optional<smooth_lighting::lit_failure> f = lightmap->ensure_texture( renderer ) ) {
+        fail_warmup( *f );
+        return;
+    }
+    SDL_Texture_Ptr warmup_target = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA32,
+                                    SDL_TEXTUREACCESS_TARGET, 4, 4 );
+    SDL_Texture_Ptr warmup_src = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA32,
+                                 SDL_TEXTUREACCESS_STATIC, 1, 1 );
+    if( warmup_src ) {
+        const uint32_t white_px = 0xFFFFFFFFU;
+        SDL_UpdateTexture( warmup_src.get(), nullptr, &white_px, sizeof( white_px ) );
+    }
+    if( !warmup_target || !warmup_src ) {
+        return;
+    }
+    scoped_render_target target_scope( renderer, warmup_target.get(), vp );
+    if( !target_scope.is_valid() ) {
+        display_buffer_scope_signal_recovery_required();
+        drain_renderer_recovery();
+        return;
+    }
+    const SDL_FRect dst{ 0.0f, 0.0f, 1.0f, 1.0f };
+    for( const bool nv : {
+             false, true
+         } ) {
+        const cata_shader::lit_frame frame = make_lit_frame_state(
+                *vp, *lightmap, mode, is_isometric(), nv );
+        const cata_shader::lit_begin_result begun = vp->begin_lit( frame );
+        switch( cata_shader::action_for( begun.outcome ) ) {
+            case smooth_lighting::lit_frame_action::abort_frame:
+                target_scope.restore();
+                display_buffer_scope_signal_recovery_required();
+                drain_renderer_recovery();
+                return;
+            case smooth_lighting::lit_frame_action::draw_classic:
+                target_scope.restore();
+                if( begun.failure ) {
+                    fail_warmup( *begun.failure );
+                } else {
+                    note_lighting_status( lighting_status::classic_no_shader_path );
+                }
+                return;
+            case smooth_lighting::lit_frame_action::draw_lit:
+                SDL_RenderTexture( renderer.get(), warmup_src.get(), nullptr, &dst );
+                vp->end_lit();
+                if( !vp->flush() ) {
+                    target_scope.restore();
+                    display_buffer_scope_signal_recovery_required();
+                    drain_renderer_recovery();
+                    return;
+                }
+                break;
+        }
+    }
+    SDL_FlushRenderer( renderer.get() );
+    if( !target_scope.restore() ) {
+        display_buffer_scope_signal_recovery_required();
+        drain_renderer_recovery();
+    }
+}
+
 void cata_tiles::note_lighting_status( const smooth_lighting::lighting_status s )
 {
     if( s != lighting_status_ ) {
@@ -430,13 +602,14 @@ void cata_tiles::note_lighting_status( const smooth_lighting::lighting_status s 
     }
 }
 
-bool cata_tiles::begin_smooth_lighting( const visibility_variables &cache,
+bool cata_tiles::begin_smooth_lighting( const render_world_snapshot &snap,
                                         const half_open_rectangle<point> &fill_area, const int min_z, const int max_z )
 {
+    ccb::frame_profiler::scoped_phase prof_lighting( ccb::frame_profiler::frame_phase::draw_lighting );
     using smooth_lighting::lighting_status;
     smooth_lighting_active = false;
     const std::string &mode = get_option<std::string>( "LIGHTING_MODE" );
-    if( mode == "classic" || get_map().z_origin() != 0 ) {
+    if( mode == "classic" || snap.header.z_origin != 0 ) {
         note_lighting_status( lighting_status::classic_by_option );
         return false;
     }
@@ -453,25 +626,17 @@ bool cata_tiles::begin_smooth_lighting( const visibility_variables &cache,
         return false;
     }
     const auto fail_frame = [&]( const smooth_lighting::lit_failure f ) {
-        if( failures.fail( f ) ) {
-            DebugLog( D_ERROR, DC_ALL ) << "smooth lighting off until the renderer is rebuilt: "
-                                        << smooth_lighting::to_string( f );
-            note_lighting_status( lighting_status::classic_failed );
-        } else {
-            note_lighting_status( lighting_status::classic_this_frame );
-        }
+        lighting_status next_status = lighting_status_;
+        record_lighting_failure( failures, f, next_status );
+        note_lighting_status( next_status );
         return false;
     };
     if( const std::optional<smooth_lighting::lit_failure> f = lightmap->ensure_texture( renderer ) ) {
         return fail_frame( *f );
     }
-    cata_shader::lit_frame frame;
-    frame.lightmap = lightmap->texture();
-    frame.memory = memory_look_from_options( vp->active_memory_preset() );
-    frame.blend_memory = get_option<bool>( "LIGHTING_MEMORY_BLEND" );
-    frame.per_tile = mode == "smooth";
-    frame.iso = is_isometric();
-    frame.night_vision = nv_goggles_activated && get_option<bool>( "NV_GREEN_TOGGLE" );
+    const cata_shader::lit_frame frame = make_lit_frame_state(
+            *vp, *lightmap, mode, is_isometric(),
+            nv_goggles_activated && get_option<bool>( "NV_GREEN_TOGGLE" ) );
     const cata_shader::lit_begin_result begun = vp->begin_lit( frame );
     switch( cata_shader::action_for( begun.outcome ) ) {
         case smooth_lighting::lit_frame_action::abort_frame:
@@ -485,15 +650,38 @@ bool cata_tiles::begin_smooth_lighting( const visibility_variables &cache,
         case smooth_lighting::lit_frame_action::draw_lit:
             break;
     }
-    smooth_lighting::lightmap_fill_settings settings;
-    settings.area = fill_area;
-    settings.vision_threshold = cache.vision_threshold;
-    settings.tint = !tint_overlay_disabled();
-    settings.masks = mode == "smooth_filtered";
-    if( const std::optional<smooth_lighting::lit_failure> f = lightmap->fill( get_map(), settings,
-        std::max( min_z, -OVERMAP_DEPTH ), std::min( max_z, OVERMAP_HEIGHT ) ) ) {
-        vp->end_lit();
-        return fail_frame( *f );
+    smooth_lighting::lightmap_fill_settings raw_settings;
+    raw_settings.area = fill_area;
+    raw_settings.vision_threshold = snap.header.vis_vars.vision_threshold;
+    raw_settings.tint = !tint_overlay_disabled();
+    raw_settings.masks = mode == "smooth_filtered";
+    const int clamped_min_z = std::max( min_z, -OVERMAP_DEPTH );
+    const int clamped_max_z = std::min( max_z, OVERMAP_HEIGHT );
+    if( lightmap->needs_fill_snapshot( snap, raw_settings, clamped_min_z, clamped_max_z ) ) {
+        smooth_lighting::lightmap_fill_settings fill_settings = raw_settings;
+        if( !test_mode && smooth_terrain_camera_active() ) {
+            constexpr int pan_pad = 4;
+            fill_settings.area = half_open_rectangle<point>(
+                                     point( std::max( 0, fill_settings.area.p_min.x - pan_pad ),
+                                            std::max( 0, fill_settings.area.p_min.y - pan_pad ) ),
+                                     point( std::min( MAPSIZE_X, fill_settings.area.p_max.x + pan_pad ),
+                                            std::min( MAPSIZE_Y, fill_settings.area.p_max.y + pan_pad ) ) );
+        }
+        int filled_layers = 0;
+        std::optional<smooth_lighting::lit_failure> f;
+        {
+            ccb::frame_profiler::scoped_phase prof_fill(
+                ccb::frame_profiler::frame_phase::draw_lightmap_fill );
+            f = lightmap->fill_from_snapshot( snap, fill_settings, clamped_min_z, clamped_max_z,
+                                              &filled_layers );
+        }
+        if( f ) {
+            vp->end_lit();
+            return fail_frame( *f );
+        }
+        ccb::frame_profiler::profiler().note_lightmap_fill( filled_layers );
+    } else {
+        lightmap->update_extent( clamped_min_z, clamped_max_z );
     }
     failures.succeed();
     lit_extent = lightmap->extent();

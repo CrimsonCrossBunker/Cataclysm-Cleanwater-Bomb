@@ -23,6 +23,9 @@
     #include "legacy_frontends/imgui/android_hud.h"
     #include "core/android_ui_mode.h"
 #endif
+#if defined(TILES)
+    #include "legacy_frontends/sdl/frame_profiler.h"
+#endif
 #include "domains/worldgen/ascii_art.h"
 #include "avatar.h"
 #include "domains/systems/cached_options.h"
@@ -63,7 +66,6 @@
     #include "legacy_frontends/sdl/smooth_camera.h"
 #endif
 #include "legacy_frontends/input/input_context.h"
-#include "item.h"
 #include "domains/items/item_factory.h"
 #include "domains/items/iteminfo_query.h"
 #include "domains/items/itype.h"
@@ -87,7 +89,6 @@
 #include "domains/systems/messages.h"
 #include "domains/systems/mod_manager.h"
 #include "domains/creatures/monattack.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_world_session.h"
 #include "domains/creatures/mtype.h"
 #include "domains/worldgen/omdata.h"
@@ -118,7 +119,6 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/uistate.h"
 #include "domains/systems/value_ptr.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/game/worldfactory.h"
@@ -239,6 +239,9 @@ void game::reload_tileset()
         closetilecontext->do_tile_loading_report();
 
         tilecontext = closetilecontext;
+        if( !test_mode && tilecontext ) {
+            tilecontext->prewarm_smooth_lighting();
+        }
     } catch( const std::exception &err ) {
         const std::string msg = string_format( _( "Loading the tileset failed: %s" ), err.what() );
         if( ccb::legacy_frontends::menus::notify_popup( "game::reload_tileset", msg ) ) {
@@ -337,14 +340,27 @@ shared_ptr_fast<ui_adaptor> game::create_or_get_main_ui_adaptor()
 
 void game::invalidate_main_ui_adaptor() const
 {
+    viewport_only_redraw_pending_ = false;
+    bump_render_state_revision();
     shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
     if( ui ) {
         ui->invalidate_ui();
     }
 }
 
+void game::invalidate_main_ui_viewport_only() const
+{
+    bump_render_state_revision();
+    shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
+    if( ui && !ui->is_invalidated() ) {
+        viewport_only_redraw_pending_ = true;
+        ui->invalidate_ui();
+    }
+}
+
 void game::mark_main_ui_adaptor_resize() const
 {
+    bump_render_state_revision();
     shared_ptr_fast<ui_adaptor> ui = main_ui_adaptor.lock();
     if( ui ) {
         ui->mark_resize();
@@ -386,6 +402,7 @@ void game::add_draw_callback( const shared_ptr_fast<draw_callback_t> &cb )
 
 void game::draw( ui_adaptor &ui )
 {
+    const bool viewport_only = std::exchange( viewport_only_redraw_pending_, false );
     if( !should_draw ) {
         return;
     }
@@ -432,15 +449,22 @@ void game::draw( ui_adaptor &ui )
     }
     wnoutrefresh( w_ter );
 
-#if defined(__ANDROID__)
-    if( android_ui_mode::is_new_ui_build() ) {
-        android_hud::publish_snapshot( sim_world().u, static_cast<int>( sim_world().safe_mode ) );
-    } else {
-        draw_panels( true );
-    }
-#else
-    draw_panels( true );
+    {
+#if defined(TILES)
+        ccb::frame_profiler::scoped_phase prof_ui( ccb::frame_profiler::frame_phase::draw_sidebar_ui );
 #endif
+#if defined(__ANDROID__)
+        if( android_ui_mode::is_new_ui_build() ) {
+            if( !viewport_only ) {
+                android_hud::publish_snapshot( sim_world().u, static_cast<int>( sim_world().safe_mode ) );
+            }
+        } else {
+            draw_panels( !viewport_only );
+        }
+#else
+        draw_panels( !viewport_only );
+#endif
+    }
 
     ui.set_cursor( w_ter, -sim_world().u.mind().view_offset.xy().raw() + point( POSX, POSY ) );
 

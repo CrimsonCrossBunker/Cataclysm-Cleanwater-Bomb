@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -316,6 +317,8 @@ struct sfx_resources_t {
 using music_playlist = ccb::legacy_frontends::audio_internal::music_playlist_data;
 
 bool sound_init_success = false;
+static std::atomic<bool> g_sound_init_atomic{ false };
+static std::atomic<bool> g_sound_enabled_atomic{ false };
 static std::map<std::string, music_playlist> playlists;
 static cata_path current_soundpack_path;
 
@@ -362,10 +365,15 @@ bool init_sound()
         &ccb::legacy_frontends::audio_internal::is_time_slowed );
 
     sound_init_success = true;
+    g_sound_init_atomic.store( true, std::memory_order_release );
+    g_sound_enabled_atomic.store( sounds::sound_enabled, std::memory_order_release );
     return true;
 }
 void shutdown_sound()
 {
+    g_sound_init_atomic.store( false, std::memory_order_release );
+    g_sound_enabled_atomic.store( false, std::memory_order_release );
+    sound_init_success = false;
     ccb::legacy_frontends::audio_internal::clear_ambient_and_music_on_shutdown();
     sfx_resources.resource.clear();
     sfx_resources.sound_effects.clear();
@@ -633,6 +641,17 @@ bool check_sound( const int volume )
     return ::check_sound( volume );
 }
 
+bool is_sound_initialized_atomic() noexcept
+{
+    return g_sound_init_atomic.load( std::memory_order_acquire );
+}
+
+bool is_sound_enabled_atomic() noexcept
+{
+    return g_sound_init_atomic.load( std::memory_order_acquire ) &&
+           g_sound_enabled_atomic.load( std::memory_order_acquire );
+}
+
 const cata_path &current_soundpack_path()
 {
     return ::current_soundpack_path;
@@ -641,6 +660,16 @@ const cata_path &current_soundpack_path()
 sound_backend::sfx_audio *get_sfx_resource( const int resource_id )
 {
     return ::get_sfx_resource( resource_id );
+}
+
+bool has_effect( const std::string &id, const std::string &variant,
+                 const std::string &season, const std::optional<bool> &is_indoors,
+                 const std::optional<bool> &is_night, const bool no_fallback )
+{
+    const std::vector<sound_effect> *iter = no_fallback ?
+                                            sfx_resources.sound_effects.find_no_fallback( id, variant, season, is_indoors, is_night ) :
+                                            sfx_resources.sound_effects.find( id, variant, season, is_indoors, is_night );
+    return iter != nullptr && !iter->empty();
 }
 
 bool find_random_effect( const std::string &id, const std::string &variant,
@@ -654,14 +683,12 @@ bool find_random_effect( const std::string &id, const std::string &variant,
     if( !iter || iter->empty() ) {
         return false;
     }
-    const sound_effect *selected = nullptr;
-    if( presentation_rng ) {
-        const size_t index = std::uniform_int_distribution<size_t>( 0, iter->size() - 1 )(
-                                 *presentation_rng );
-        selected = &( *iter )[index];
-    } else {
-        selected = &random_entry_ref( *iter );
-    }
+    // Presentation-only sound variant choice: never mutate gameplay WorldRuntime RNG.
+    // NOLINTNEXTLINE(cata-determinism)
+    static std::minstd_rand0 fallback_audio_rng( 0xA0D105EEDu );
+    std::minstd_rand0 &eng = presentation_rng != nullptr ? *presentation_rng : fallback_audio_rng;
+    const size_t index = std::uniform_int_distribution<size_t>( 0, iter->size() - 1 )( eng );
+    const sound_effect *selected = &( *iter )[index];
     out_volume = selected->volume;
     out_resource_id = selected->resource_id;
     return true;
@@ -674,6 +701,12 @@ const music_playlist_data *find_playlist( const std::string &name )
 }
 
 } // namespace ccb::legacy_frontends::audio_internal
+
+void sync_sound_enabled_state( const bool enabled ) noexcept
+{
+    sounds::sound_enabled = enabled;
+    g_sound_enabled_atomic.store( enabled, std::memory_order_release );
+}
 
 void load_soundset()
 {

@@ -50,7 +50,6 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/character/player_control.h"
 #include "activities/player_activity.h"
@@ -86,6 +85,9 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "domains/vehicles/vehicle_use_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 #include "domains/vehicles/vehicle_wood_gasifier.h"
 
 static const quality_id qual_SCREW( "SCREW" );

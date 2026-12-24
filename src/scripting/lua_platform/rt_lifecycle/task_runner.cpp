@@ -72,6 +72,9 @@
 #include "scripting/lua_platform/lua_platform_sol.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
+#include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/npc/npc.h"
 
 namespace cata::lua_platform
 {
@@ -513,6 +516,32 @@ void runtime_process_tasks()
         for( const persistent_task &task : due ) {
             dispatch_due_task( *owner, task, now );
         }
+    }
+}
+
+void runtime_step_incremental_gc()
+{
+    constexpr int step_kb = 8;
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( !owner || !owner->world_is_ready || !owner->lua || owner->callback_depth != 0 ) {
+            continue;
+        }
+        lua_State *const lua = owner->lua->lua_state();
+        if( !owner->gc_inc_configured ) {
+            lua_gc( lua, LUA_GCINC, 150, 200, 11 );
+            owner->gc_inc_configured = true;
+            owner->gc_cycle_pending = true;
+        }
+        const std::size_t cur_bytes =
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNT, 0 ) ) * 1024U +
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNTB, 0 ) );
+        if( cur_bytes <= owner->last_gc_mem_bytes && !owner->gc_cycle_pending ) {
+            continue;
+        }
+        owner->gc_cycle_pending = ( lua_gc( lua, LUA_GCSTEP, step_kb ) == 0 );
+        owner->last_gc_mem_bytes =
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNT, 0 ) ) * 1024U +
+            static_cast<std::size_t>( lua_gc( lua, LUA_GCCOUNTB, 0 ) );
     }
 }
 

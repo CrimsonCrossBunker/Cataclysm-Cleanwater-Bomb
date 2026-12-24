@@ -16,6 +16,7 @@
 #include "domains/crafting/craft_reservation.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/filesystem.h"
 #include "domains/items/flag.h"
 #include "domains/systems/flat_set.h"
@@ -40,6 +41,13 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
+namespace ccb::domains::registries
+{
+struct auto_pickup_settings_state {
+    auto_pickup::player_settings settings;
+};
+} // namespace ccb::domains::registries
+
 using namespace auto_pickup;
 
 static const ammotype ammo_battery( "battery" );
@@ -49,8 +57,9 @@ static bool check_special_rule( const std::map<material_id, int> &materials,
 
 auto_pickup::player_settings &get_auto_pickup()
 {
-    static auto_pickup::player_settings single_instance;
-    return single_instance;
+    return DynamicDataLoader::get_instance()
+           .persistent_domain_state<ccb::domains::registries::auto_pickup_settings_state>()
+           .settings;
 }
 
 /**
@@ -93,7 +102,7 @@ static rule_state get_autopickup_rule( const item *pickup_item )
  */
 static void empty_autopickup_target( map &here, item *what, tripoint_bub_ms where )
 {
-    bool is_rigid = ccb::domains::items::all_pockets_rigid( *(what) );
+    bool is_rigid = ccb::domains::items::all_pockets_rigid( *( what ) );
     for( item *entry : what->all_items_top() ) {
         const rule_state ap_rule = get_autopickup_rule( entry );
         // rigid containers want to keep as much items as possible so drop only blacklisted items
@@ -109,7 +118,7 @@ static std::vector<item_location> get_autopickup_items( map &here, item_location
 {
     item *container_item = from.get_item();
     // items sealed in containers should never be unsealed by auto pickup
-    bool force_pick_container = ccb::domains::items::any_pockets_sealed( *(container_item) );
+    bool force_pick_container = ccb::domains::items::any_pockets_sealed( *( container_item ) );
     bool pick_all_items = true;
 
     std::vector<item_location> result;
@@ -152,7 +161,7 @@ static std::vector<item_location> get_autopickup_items( map &here, item_location
                 result.emplace_back( from, item_entry );
             }
         } else if( !force_pick_container && item_entry->is_container() &&
-                   !ccb::domains::items::is_container_empty( *(item_entry) ) ) {
+                   !ccb::domains::items::is_container_empty( *( item_entry ) ) ) {
             // get pickup list from nested item container
             item_location location = item_location( from, item_entry );
             std::vector<item_location> result_nested = get_autopickup_items( here, location );
@@ -179,13 +188,13 @@ static std::vector<item_location> get_autopickup_items( map &here, item_location
             return result;
         }
         bool all_batteries = true;
-        bool powered_container = ccb::domains::items::ammo_capacity( *(container_item),  ammo_battery );
+        bool powered_container = ccb::domains::items::ammo_capacity( *( container_item ),  ammo_battery );
         if( powered_container ) {
             // when dealing with battery powered tools there should only be one pocket
             // and one battery inside but this could change in future so account for that here
             all_batteries = std::all_of( result.begin(), result.end(),
             []( const item_location & il ) {
-                return ccb::domains::items::is_battery( *(il.get_item()) );
+                return ccb::domains::items::is_battery( *( il.get_item() ) );
             } );
         }
         bool batteries_from_tool = powered_container && all_batteries;
@@ -239,7 +248,8 @@ static drop_locations select_items_on_map(
             continue;
         }
         rule_state pickup_state = get_autopickup_rule( item_entry );
-        bool is_container = item_entry->is_container() && !ccb::domains::items::empty_container( *(item_entry) );
+        bool is_container = item_entry->is_container() &&
+                            !ccb::domains::items::empty_container( *( item_entry ) );
 
         // before checking contents check if item is on pickup list
         if( pickup_state == rule_state::WHITELISTED ) {
@@ -254,7 +264,7 @@ static drop_locations select_items_on_map(
             item_location it_location = item_location( map_location, item_entry );
             picking_up_itype_id = true;
             result.emplace_back( std::make_pair( it_location, it_count ) );
-        } else if( is_container || ccb::domains::items::ammo_capacity( *(item_entry),  ammo_battery ) ) {
+        } else if( is_container || ccb::domains::items::ammo_capacity( *( item_entry ),  ammo_battery ) ) {
             picking_up_itype_id = true; // Always check containers or tools with batteries
             item_location container_location = item_location( map_location, item_entry );
             for( const item_location &add_item : get_autopickup_items( here, container_location ) ) {
@@ -496,7 +506,11 @@ bool player_settings::save( const ccb::sim::WorldRuntime *const world, const boo
         const cata_path player_save = PATH_INFO::player_base_save_path( world ) + ".sav";
         const cata_path player_save_zzip = player_save + zzip_suffix;
         //Character not saved yet.
-        if( !file_exist( player_save ) && !file_exist( player_save_zzip ) ) {
+        if( !file_exist( player_save ) && !file_exist( player_save_zzip ) &&
+            !ccb::domains::savegame::has_pending_async_save_path(
+                world, player_save.get_unrelative_path() ) &&
+            !ccb::domains::savegame::has_pending_async_save_path(
+                world, player_save_zzip.get_unrelative_path() ) ) {
             return true;
         }
     }

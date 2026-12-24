@@ -19,7 +19,7 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -63,7 +63,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -100,6 +99,10 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {
@@ -252,7 +255,7 @@ std::optional<int> salvage_actor::use_with_choices( Character *p, item &cutter, 
         return std::nullopt;
     }
     if( !choices.salvage_batch.empty() ) {
-        if( p->mind().activity || !p->has_morale_to_craft() ||
+        if( p->mind().activity || !ccb::domains::character::has_morale_to_craft( *p ) ||
             choices.salvage_batch.size() > here->i_at( p->pos_bub() ).size() ) {
             return std::nullopt;
         }

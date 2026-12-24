@@ -1,5 +1,7 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/activity_item_handling.h"
+#include "activities/actor_defs_vehicle_leisure.h"
+#include "activities/actor_defs_zone_multi.h"
 
 #include "domains/vehicles/vehicle_uid.h"
 #include <cmath>
@@ -42,6 +44,8 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {

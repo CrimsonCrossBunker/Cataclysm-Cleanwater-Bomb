@@ -1,4 +1,5 @@
 #include "domains/items/game_inventory.h"
+#include "domains/items/game_inventory_ammo.h"
 
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "domains/systems/coordinates.h"
@@ -21,7 +22,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -93,14 +93,12 @@
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_unload.h"
 #include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
@@ -210,7 +208,7 @@ class select_ammo_inventory_preset : public inventory_selector_preset
             _collate_entries = true;
 
             append_cell( [&you]( const item_location & loc ) {
-                bool is_ammo_container = ccb::domains::items::is_ammo_container( *(loc) );
+                bool is_ammo_container = ccb::domains::items::is_ammo_container( *( loc ) );
                 Character &player_character = get_player_character();
                 if( is_ammo_container || loc->is_container() ) {
                     if( is_ammo_container && you.is_worn( *loc ) ) {
@@ -249,8 +247,9 @@ class select_ammo_inventory_preset : public inventory_selector_preset
             }, _( "MOVES" ) );
 
             append_cell( []( const item_location & loc ) {
-                const itype *ammo = ccb::domains::items::is_ammo_container( *(loc) ) ? ccb::domains::items::ammo_data( ccb::domains::items::first_ammo( *(loc) ) ) :
-                                    ccb::domains::items::ammo_data( *(loc) );
+                const itype *ammo = ccb::domains::items::is_ammo_container( *( loc ) ) ?
+                                    ccb::domains::items::ammo_data( ccb::domains::items::first_ammo( *( loc ) ) ) :
+                                    ccb::domains::items::ammo_data( *( loc ) );
                 if( ammo ) {
                     const damage_instance &dam = ammo->ammo->damage;
                     return std::to_string( static_cast<int>( dam.total_damage() ) );
@@ -259,8 +258,9 @@ class select_ammo_inventory_preset : public inventory_selector_preset
             }, _( "DAMAGE" ) );
 
             append_cell( []( const item_location & loc ) {
-                const itype *ammo = ccb::domains::items::is_ammo_container( *(loc) ) ? ccb::domains::items::ammo_data( ccb::domains::items::first_ammo( *(loc) ) ) :
-                                    ccb::domains::items::ammo_data( *(loc) );
+                const itype *ammo = ccb::domains::items::is_ammo_container( *( loc ) ) ?
+                                    ccb::domains::items::ammo_data( ccb::domains::items::first_ammo( *( loc ) ) ) :
+                                    ccb::domains::items::ammo_data( *( loc ) );
                 if( ammo ) {
                     const damage_instance &dam = ammo->ammo->damage;
                     return std::to_string( static_cast<int>( dam.empty() ? 0.0f : ( *dam.begin() ).res_pen ) );
@@ -283,7 +283,7 @@ class select_ammo_inventory_preset : public inventory_selector_preset
                 }
             }
 
-            if( ccb::domains::items::is_frozen_liquid( *(loc) ) ) {
+            if( ccb::domains::items::is_frozen_liquid( *( loc ) ) ) {
                 return false;
             }
 
@@ -295,7 +295,8 @@ class select_ammo_inventory_preset : public inventory_selector_preset
             for( const reload_target &rt : targets ) {
                 // Speedloader compatibility is queried on the owner gun, not
                 // on a specific well pocket.
-                if( loc->has_flag( flag_SPEEDLOADER ) && ccb::domains::items::allows_speedloader( *(rt.target),  loc->typeId() ) &&
+                if( loc->has_flag( flag_SPEEDLOADER ) &&
+                    ccb::domains::items::allows_speedloader( *( rt.target ),  loc->typeId() ) &&
                     loc->ammo_remaining() > 1 && rt.target->ammo_remaining() < 1 &&
                     rt.target.can_reload_with( loc, true ) ) {
                     return true;
@@ -336,14 +337,14 @@ namespace
 {
 
 std::string format_well_target_label( const reload_target &rt, int wells_on_owner,
-                                        std::map<const item *, int> &well_counters )
+                                      std::map<const item *, int> &well_counters )
 {
     int idx = 0;
     std::string well_desc;
     for( const item_pocket *p : ccb::domains::items::get_pockets( *rt.owner,
     []( const item_pocket & ) {
-        return true;
-    } ) ) {
+    return true;
+} ) ) {
         if( idx == rt.pocket_index && p->is_type( pocket_type::MAGAZINE_WELL ) ) {
             const pocket_data *pd = p->get_pocket_data();
             const std::string display = pd ? pd->pocket_name.translated() : std::string();
@@ -374,8 +375,8 @@ std::string format_integral_mag_label( const reload_target &rt )
     std::string mag_desc;
     for( const item_pocket *p : ccb::domains::items::get_pockets( *rt.owner,
     []( const item_pocket & ) {
-        return true;
-    } ) ) {
+    return true;
+} ) ) {
         if( idx == rt.pocket_index && p->is_type( pocket_type::MAGAZINE ) ) {
             const pocket_data *pd = p->get_pocket_data();
             const std::string display = pd ? pd->pocket_name.translated() : std::string();
@@ -437,7 +438,7 @@ const reload_target *disambiguate_reload_target(
     menu.text = string_format( _( "Reload which destination on %s?" ), loc->display_name() );
     for( size_t i = 0; i < matches.size(); ++i ) {
         const std::string label = format_reload_target_label(
-            *matches[i], wells_per_owner, mags_per_owner_type, well_counters, mag_counters );
+                                      *matches[i], wells_per_owner, mags_per_owner_type, well_counters, mag_counters );
         menu.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, label );
     }
     menu.query();
@@ -455,7 +456,8 @@ item::reload_option game_menus::inv::select_ammo( Character &you, const item_loc
     const select_ammo_inventory_preset preset( you, loc, empty );
     ammo_inventory_selector inv_s( you, loc, preset );
 
-    inv_s.set_title( string_format( ccb::domains::items::is_watertight_container( *loc ) ? _( "Refill %s" ) :
+    inv_s.set_title( string_format( ccb::domains::items::is_watertight_container(
+                                        *loc ) ? _( "Refill %s" ) :
                                     loc->has_flag( flag_RELOAD_AND_SHOOT ) ? _( "Select ammo for %s" ) : _( "Reload %s" ),
                                     loc->display_name() ) );
     inv_s.set_hint( _( "Choose ammo to reload" ) );

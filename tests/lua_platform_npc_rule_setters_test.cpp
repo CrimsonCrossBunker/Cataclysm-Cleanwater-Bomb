@@ -1,4 +1,5 @@
 #include "lua_platform_effects_test_helpers.h"
+#include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 static const faction_id faction_your_followers( "your_followers" );
@@ -128,7 +129,7 @@ TEST_CASE( "lua_platform_intimidation_reads_exact_live_actor_and_stimulant_chang
     const bool npc_target = GENERATE( false, true );
     Character &target = npc_target ? static_cast<Character &>( fixture.other ) : fixture.player;
     target.set_stim( 0 );
-    const int baseline = target.intimidation();
+    const int baseline = ccb::domains::character::intimidation( target );
     const cata::lua_platform::game_handle handle = fixture.handle( npc_target );
     sol::protected_function query = fixture.services["characters"]["intimidation"];
     const auto read = [&]() {

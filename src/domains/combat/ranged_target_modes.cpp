@@ -15,7 +15,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "domains/combat/ballistics.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -66,6 +67,9 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/world/choice_session.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
 
 namespace
 {

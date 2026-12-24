@@ -716,7 +716,7 @@ TEST_CASE( "check_and_recover_morale_preserves_temporary_morale", "[player_moral
         // The inconsistency triggers a debugmsg; capture it so the test
         // framework does not treat it as a failure.
         std::string dmsg = capture_debugmsg_during( [&dummy]() {
-            dummy.check_and_recover_morale();
+            ccb::domains::character::check_and_recover_morale( dummy );
         } );
         CHECK( dmsg.empty() );
 
@@ -736,7 +736,7 @@ TEST_CASE( "check_and_recover_morale_preserves_temporary_morale", "[player_moral
         m.set_permanent( morale_perm_constrained, -3 );
 
         std::string dmsg = capture_debugmsg_during( [&dummy]() {
-            dummy.check_and_recover_morale();
+            ccb::domains::character::check_and_recover_morale( dummy );
         } );
         CHECK( dmsg.empty() );
 
@@ -796,7 +796,7 @@ TEST_CASE( "morale_mutation_state_after_load_like_sequence", "[player_morale]" )
         REQUIRE( m.has( morale_perm_constrained ) == -10 );
 
         // check_and_recover should find consistency -- no wipe
-        dummy.check_and_recover_morale();
+        ccb::domains::character::check_and_recover_morale( dummy );
         CHECK( m.has( morale_food_good ) == 20 );
         CHECK( m.has( morale_perm_constrained ) == -10 );
     }

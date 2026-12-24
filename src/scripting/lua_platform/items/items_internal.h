@@ -60,7 +60,6 @@ extern "C" {
 #include "domains/systems/calendar.h" // IWYU pragma: export
 #include "domains/systems/cata_utility.h" // IWYU pragma: export
 #include "domains/systems/catacharset.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/combat/damage.h" // IWYU pragma: export
 #include "domains/npc/faction.h" // IWYU pragma: export
@@ -83,7 +82,6 @@ extern "C" {
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_handle.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_world.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/systems/math_parser_diag_value.h" // IWYU pragma: export
 #include "domains/systems/output_text.h" // IWYU pragma: export
 #include "domains/crafting/requirements.h" // IWYU pragma: export
@@ -93,7 +91,8 @@ extern "C" {
 #include "domains/dialogue/talker_character.h" // IWYU pragma: export
 #include "domains/systems/type_id.h" // IWYU pragma: export
 #include "domains/systems/units.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
+#include "core/character_fwd.h" // IWYU pragma: export
+#include "core/vehicle_fwd.h" // IWYU pragma: export
 
 static const flag_id json_flag_ONE_PER_LAYER( "ONE_PER_LAYER" );
 
@@ -745,46 +744,6 @@ void register_equipment_services(
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
     const std::function<void()> &require_item_write );
-
-
-template<typename Predicate>
-sol::table inventory_matching_items(
-    sol::this_state lua, const game_handle &handle, const Predicate &matches_item, const bool shuffle,
-    const game_handle_runtime &runtime_generation, const std::size_t world_generation )
-{
-    sol::state_view state( lua );
-    std::optional<game_handle_error> error;
-    Character *character = resolve_exact_character( handle, runtime_generation, world_generation,
-        error );
-    if( character == nullptr ) {
-        return make_game_error_result( state, *error );
-    }
-
-    std::vector<item_location> matches = character->all_items_loc();
-    matches.erase( std::remove_if( matches.begin(),
-    matches.end(), [&]( const item_location & location ) {
-        return !location || !matches_item( *character, *location );
-    } ), matches.end() );
-    if( shuffle && !matches.empty() ) {
-        std::shuffle( matches.begin(), matches.end(),
-                      ccb::sim::random::engine( ( character != nullptr ? character->world() : nullptr ) ) );
-    }
-
-    const tripoint_abs_ms position = character->pos_abs();
-    sol::table value = state.create_table();
-    for( std::size_t i = 0; i < matches.size(); ++i ) {
-        item &entry = *matches[i];
-        game_handle_locator locator;
-        locator.scope = "character_carried";
-        locator.stable_id = entry.uid().get_value();
-        locator.x = position.x();
-        locator.y = position.y();
-        locator.z = position.z();
-        value[i + 1] = game_handle::from_item( entry, std::move( locator ), runtime_generation,
-                                               world_generation );
-    }
-    return make_game_value_result( state, sol::make_object( state, std::move( value ) ) );
-}
 
 } // namespace cata::lua_platform::items_service_detail
 

@@ -679,6 +679,7 @@ void after_save( bool success, std::string_view error )
 void on_turn()
 {
     runtime_process_tasks();
+    runtime_step_incremental_gc();
 }
 } // namespace cata::lua_platform
 #endif // CATA_ENABLE_LUA_PLATFORM

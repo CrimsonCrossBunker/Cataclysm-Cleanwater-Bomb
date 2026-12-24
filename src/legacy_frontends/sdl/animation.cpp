@@ -14,7 +14,6 @@
 #include "avatar.h"
 #include "domains/combat/explosion.h"
 #include "domains/combat/explosion_light.h" // IWYU pragma: keep
-#include "domains/map/map.h"
 #include "domains/map/point.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
@@ -33,6 +32,7 @@
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdltiles.h"
+    #include "session/render_snapshot_types.h"
 #endif
 
 namespace
@@ -102,7 +102,7 @@ constexpr explosion_neighbors operator ^ ( explosion_neighbors lhs, explosion_ne
 }
 
 void draw_custom_explosion_curses_cell( const catacurses::window &w_draw, const tripoint &p,
-                                      const explosion_neighbors ngh, const nc_color &col )
+                                        const explosion_neighbors ngh, const nc_color &col )
 {
     switch( ngh ) {
         case N_NORTH:
@@ -274,6 +274,11 @@ void map_draw_ui::draw_explosion_ui( const tripoint_bub_ms &p, const int r, cons
         return;
     }
 
+    if( ccb::sim::session::on_sim_thread() ) {
+        ccb::sim::session::request_viewport_invalidation_from_sim();
+        return;
+    }
+
     explosion_animation anim;
 
     int i = 1;
@@ -320,7 +325,7 @@ static void draw_explosion_light( const std::map<tripoint_bub_ms, nc_color> &all
 
     avatar &player_character = get_avatar();
     const tripoint_rel_ms view_center = relative_view_pos( player_character,
-        player_character.pos_bub() );
+                                        player_character.pos_bub() );
 
     std::map<tripoint_bub_ms, float> radial;
     double sx = 0.0;
@@ -385,8 +390,12 @@ static void draw_explosion_light( const std::map<tripoint_bub_ms, nc_color> &all
     if( eff.screen_shake_magnitude > 0.0f && eff.screen_shake_duration_ms > 0.0f ) {
         const uint32_t seed = ( static_cast<uint32_t>( center.x() ) * 73856093U ) ^
                               ( static_cast<uint32_t>( center.y() ) * 19349663U );
-        maybe_trigger_screen_shake_recipe( eff.screen_shake_magnitude,
-                                           eff.screen_shake_duration_ms, seed );
+        ccb::session::RenderVfxEvent shake_ev;
+        shake_ev.kind = ccb::session::RenderVfxKind::screen_shake;
+        shake_ev.fparam0 = eff.screen_shake_magnitude;
+        shake_ev.fparam1 = eff.screen_shake_duration_ms;
+        shake_ev.iparam0 = static_cast<int>( seed );
+        tilecontext->enqueue_vfx_event( std::move( shake_ev ) );
     }
 
     shockwave_state::sw_shape shock_shape = shockwave_state::sw_shape::disc;
@@ -402,9 +411,25 @@ static void draw_explosion_light( const std::map<tripoint_bub_ms, nc_color> &all
     }
     const tripoint_bub_ms shock_tgt = shock_target.value_or( center );
 
-    tilecontext->init_explosion_light( radial, effect, center, max_d, per_ms, end_progress,
-                                       circular_shockwave, shock_shape, shock_tgt,
-                                       shock_half_angle );
+    ccb::session::RenderVfxEvent blast_ev;
+    blast_ev.kind = ccb::session::RenderVfxKind::explosion_light;
+    blast_ev.text = effect.str();
+    blast_ev.bub_pos = center;
+    blast_ev.target_pos = shock_tgt;
+    blast_ev.fparam0 = max_d;
+    blast_ev.fparam1 = per_ms;
+    blast_ev.fparam2 = end_progress;
+    blast_ev.fparam3 = shock_half_angle;
+    blast_ev.flag0 = circular_shockwave;
+    blast_ev.iparam0 = static_cast<int>( shock_shape );
+    blast_ev.radial_tiles.reserve( radial.size() );
+    for( const auto &kv : radial ) {
+        blast_ev.radial_tiles.emplace_back( kv.first, kv.second );
+    }
+    tilecontext->enqueue_vfx_event( std::move( blast_ev ) );
+    if( ccb::sim::session::on_sim_thread() ) {
+        ccb::sim::session::request_viewport_invalidation_from_sim();
+    }
 }
 #endif
 
@@ -443,7 +468,13 @@ void map_draw_ui::draw_custom_explosion_ui(
 
 #if defined(TILES)
     if( !use_tiles ) {
-        draw_custom_explosion_curses( *g, layers );
+        if( !ccb::sim::session::on_sim_thread() ) {
+            draw_custom_explosion_curses( *g, layers );
+        }
+        return;
+    }
+    if( ccb::sim::session::on_sim_thread() ) {
+        ccb::sim::session::request_viewport_invalidation_from_sim();
         return;
     }
 

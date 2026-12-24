@@ -60,6 +60,8 @@
 #include "domains/map/map_world_ops.h"
 
 #include "domains/creatures/mattack_actors_internal.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_badpoison( "badpoison" );
 static const efftype_id effect_bite( "bite" );
@@ -92,7 +94,8 @@ int prepare_grab_bodypart( monster &z, Creature *target, const melee_actor &acto
     if( target->has_effect_with_flag( json_flag_GRAB ) && actor.grab_data.exclusive_grab ) {
         add_msg_debug( debugmode::DF_MATTACK, "Exclusive grab, begin filtering" );
         map &here = ccb::internal::mattack_actors_split::target_map( z );
-        const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( target->pos_bub(), 1, 0 );
+        const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( target->pos_bub(), 1,
+                0 );
         const ccb::sim::WorldRuntime *const rt = z.world();
         cata_assert( rt != nullptr && rt->creatures() != nullptr );
         creature_tracker &creatures = *rt->creatures();
@@ -208,7 +211,8 @@ void apply_non_dmg_effects( const melee_actor &actor, Creature *target,
                 continue;
             }
             const int dur_turns = ccb::sim::random::range( eff_world, eff.duration.first, eff.duration.second );
-            const int intensity = ccb::sim::random::range( eff_world, eff.intensity.first, eff.intensity.second );
+            const int intensity = ccb::sim::random::range( eff_world, eff.intensity.first,
+                                  eff.intensity.second );
             target->add_effect( eff.id, time_duration::from_turns( dur_turns ), affected_bp, eff.permanent,
                                 intensity );
         }

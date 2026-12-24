@@ -273,6 +273,39 @@ bool runtime_has_primary_mapgen_for( const std::shared_ptr<runtime> &value,
     } );
 }
 
+bool has_platform_mapgen_postprocess_for( const std::string_view terrain_id, const int zlevel )
+{
+    const std::string terrain_key( terrain_id );
+    for( const std::shared_ptr<runtime> &owner : rt_services_detail::active_runtimes ) {
+        if( !owner || owner->lua == nullptr ) {
+            continue;
+        }
+        const bool decl_match = std::any_of(
+                                    owner->declarative_mapgens.begin(), owner->declarative_mapgens.end(),
+        [&]( const runtime::declarative_mapgen_definition & def ) {
+            return !def.primary && zlevel >= def.z_min && zlevel <= def.z_max &&
+                   ( def.terrain_ids.empty() ||
+                     std::binary_search( def.terrain_ids.begin(), def.terrain_ids.end(),
+                                         terrain_key ) );
+        } );
+        if( decl_match ) {
+            return true;
+        }
+        const bool handler_match = std::any_of(
+                                       owner->mapgen_handlers.begin(), owner->mapgen_handlers.end(),
+        [&]( const runtime::mapgen_registration & reg ) {
+            return !reg.primary && zlevel >= reg.z_min && zlevel <= reg.z_max &&
+                   ( reg.terrain_ids.empty() ||
+                     std::binary_search( reg.terrain_ids.begin(), reg.terrain_ids.end(),
+                                         terrain_key ) );
+        } );
+        if( handler_match ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool dispatch_platform_mapgen_generate( mapgendata &data )
 {
     return dispatch_platform_mapgen_phase( data, true );

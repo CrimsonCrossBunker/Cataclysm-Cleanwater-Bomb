@@ -14,7 +14,7 @@
 #include <memory>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/calendar.h"
@@ -58,7 +58,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/items/material.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -94,6 +93,8 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const efftype_id effect_bandaged( "bandaged" );
@@ -183,7 +184,7 @@ std::optional<int> heal_actor::use( Character *p, item &it, map *here,
     if( p->cant_do_underwater() ) {
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     if( it.is_filthy() ) {
@@ -266,7 +267,7 @@ int heal_actor::get_bandaged_level( const Character &healer ) const
         /** @EFFECT_FIRSTAID increases healing item effects */
         float total_bonus = bandages_power + bandages_scaling * prof_bonus;
         total_bonus = healer.enchantment_cache->modify_value( enchant_vals::mod::BANDAGE_BONUS,
-            total_bonus );
+                      total_bonus );
         return round( total_bonus );
     }
 
@@ -284,7 +285,7 @@ int heal_actor::get_disinfected_level( const Character &healer ) const
                      prof_bonus + 2 : prof_bonus;
         float total_bonus = disinfectant_power + disinfectant_scaling * prof_bonus;
         total_bonus = healer.enchantment_cache->modify_value( enchant_vals::mod::DISINFECTANT_BONUS,
-            total_bonus );
+                      total_bonus );
         return round( total_bonus );
     }
 
@@ -302,7 +303,7 @@ int heal_actor::get_stopbleed_level( const Character &healer ) const
                      prof_bonus + 2 : prof_bonus;
         float total_bonus = bleed * prof_bonus;
         total_bonus = healer.enchantment_cache->modify_value( enchant_vals::mod::BLEED_STOP_BONUS,
-            total_bonus );
+                      total_bonus );
         return round( total_bonus );
     }
 
@@ -496,9 +497,10 @@ static bodypart_id pick_part_to_heal(
                              ( healer.has_proficiency( proficiency_prof_wound_care ) ? 0 : 2 ) ) * 4 +
                            healer.get_per() >= 20 );
     while( true ) {
-        bodypart_id healed_part = ccb::domains::character::body_window( patient,  menu_header, force, precise,
-            limb_power, head_bonus, torso_bonus,
-            bleed_stop, bite_chance, infect_chance, bandage_power, disinfectant_power );
+        bodypart_id healed_part = ccb::domains::character::body_window( patient,  menu_header, force,
+                                  precise,
+                                  limb_power, head_bonus, torso_bonus,
+                                  bleed_stop, bite_chance, infect_chance, bandage_power, disinfectant_power );
         if( healed_part == bodypart_str_id::NULL_ID() ) {
             return healed_part;
         }
@@ -593,9 +595,9 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
         // Player healing NPC
         // TODO: Remove this hack, allow using activities on NPCs
         const std::string menu_header = string_format( pgettext( "healing",
-            //~ %1$s: patient name, %2$s: healing item name
-            "Select a body part of %1$s for %2$s:" ),
-            patient.disp_name(), it.tname() );
+                                        //~ %1$s: patient name, %2$s: healing item name
+                                        "Select a body part of %1$s for %2$s:" ),
+                                        patient.disp_name(), it.tname() );
         healed = pick_part_to_heal( healer, patient, menu_header, limb_power, head_bonus, torso_bonus,
                                     get_stopbleed_level( healer ), bite, infect, force, get_bandaged_level( healer ),
                                     get_disinfected_level( healer ) );
@@ -632,7 +634,7 @@ void heal_actor::info_for_character( const item &, std::vector<iteminfo> &dump,
             dump.emplace_back( "HEAL_ACT", _( "  Torso: " ), "", iteminfo::no_newline,
                                get_heal_value( *who, bodypart_id( "torso" ) ) );
             dump.emplace_back( "HEAL_ACT", _( "  Limbs: " ), get_heal_value( *who,
-                    bodypart_id( "arm_l" ) ) );
+                               bodypart_id( "arm_l" ) ) );
         }
     }
 

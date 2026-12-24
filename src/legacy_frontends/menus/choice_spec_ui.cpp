@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/coordinates.h"

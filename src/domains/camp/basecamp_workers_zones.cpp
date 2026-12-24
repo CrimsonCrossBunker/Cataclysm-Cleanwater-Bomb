@@ -15,11 +15,12 @@
 #include "domains/map/map_iterator.h"
 #include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/map/mapdata.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const flag_id json_flag_PSEUDO( "PSEUDO" );
 static const zone_type_id zone_type_CAMP_STORAGE( "CAMP_STORAGE" );
@@ -255,7 +256,7 @@ void basecamp::form_storage_zones( map &here, const tripoint_abs_ms &abspos )
     std::vector<tripoint_abs_ms> possible_liquid_dumps;
     if( mgr.has_near( zone_type_CAMP_STORAGE, abspos, MAX_VIEW_DISTANCE ) ) {
         const std::vector<const zone_data *> zones = mgr.get_near_zones( zone_type_CAMP_STORAGE, abspos,
-            MAX_VIEW_DISTANCE, get_owner() );
+                MAX_VIEW_DISTANCE, get_owner() );
         // Find the nearest unsorted zone to dump objects at
         if( !zones.empty() ) {
             std::unordered_set<tripoint_abs_ms> src_set;

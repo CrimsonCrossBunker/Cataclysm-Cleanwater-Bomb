@@ -9,6 +9,7 @@
 
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
+#include "domains/map/level_cache.h"
 #include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/map/point.h"
@@ -34,7 +35,7 @@ namespace
 
 constexpr int room_heat_radius = 18;
 constexpr std::array<point, 4> cardinal_steps{ point::north, point::east,
-        point::south, point::west };
+              point::south, point::west };
 
 double room_heat_retention( const map &here, const tripoint_bub_ms &location, double wind )
 {
@@ -123,12 +124,15 @@ struct weather_room_heat_ops {
         weather_manager &weather, map &here, const tripoint_bub_ms &center,
         const weather_manager::room_heat_layer &previous ) {
         std::unordered_map<tripoint_bub_ms, double> appliance_heat;
-        constexpr point extent( room_heat_radius, room_heat_radius );
-        for( const wrapped_vehicle &wrapped : here.get_vehicles( center - extent, center + extent ) ) {
-            if( !wrapped.v->is_appliance() ) {
+        const level_cache *const lc = here.get_cache_lazy( center.z() );
+        if( lc == nullptr || lc->vehicle_list.empty() ) {
+            return appliance_heat;
+        }
+        for( vehicle *const veh : lc->vehicle_list ) {
+            if( veh == nullptr || !veh->is_appliance() ) {
                 continue;
             }
-            for( const vpart_reference &part : wrapped.v->get_all_parts() ) {
+            for( const vpart_reference &part : veh->get_all_parts() ) {
                 if( !is_room_heat_source( part ) ) {
                     continue;
                 }
@@ -300,7 +304,7 @@ void weather_manager::sample_room_heat( map &here, const tripoint_bub_ms &center
         weather_room_heat_ops::collect_appliance_heat( *this, here, center, previous );
     const field_type_id fire = field_fd_fire.id();
     const bool has_residual = std::any_of( previous.rooms.begin(), previous.rooms.end(),
-    []( const room_heat &room ) {
+    []( const room_heat & room ) {
         return std::abs( room.excess ) >= 0.05;
     } );
     for( const tripoint_bub_ms &p : here.points_in_radius( center, room_heat_radius ) ) {
@@ -312,7 +316,8 @@ void weather_manager::sample_room_heat( map &here, const tripoint_bub_ms &center
             continue;
         }
         const auto old = has_residual ? previous.assignments.find( absolute ) : previous.assignments.end();
-        if( ( old != previous.assignments.end() && std::abs( previous.rooms[old->second].excess ) >= 0.05 ) ||
+        if( ( old != previous.assignments.end() &&
+              std::abs( previous.rooms[old->second].excess ) >= 0.05 ) ||
             appliance_heat.count( p ) || here.get_field_intensity( p, fire ) > 0 ) {
             weather_room_heat_ops::add_room( here, center, p, windspeed, previous, appliance_heat, layer );
         }
@@ -362,5 +367,6 @@ double weather_manager::sheltered_temperature(
         indoor_reference_time = now;
     }
     const double retention = room_heat_retention( here, location, windspeed );
-    return ambient_c * ( 1 - retention ) + units::to_celsius( indoor_reference_temperature ) * retention;
+    return ambient_c * ( 1 - retention ) + units::to_celsius( indoor_reference_temperature ) *
+           retention;
 }

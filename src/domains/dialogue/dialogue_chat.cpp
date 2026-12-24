@@ -10,6 +10,9 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -41,7 +44,8 @@ static void tell_veh_stop_following( ccb::sim::WorldRuntime &world )
     Character &player_character = world.player();
     for( wrapped_vehicle &veh : world.current_map().get_vehicles() ) {
         vehicle *v = veh.v;
-        if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
+        if( ccb::domains::vehicles::fuel::has_engine_type( *( v ),  itype_animal, false ) &&
+            v->is_owned_by( player_character ) ) {
             v->is_following = false;
             v->engine_on = false;
         }
@@ -56,8 +60,9 @@ static void assign_veh_to_follow( ccb::sim::WorldRuntime &world )
 
     for( wrapped_vehicle &veh : here.get_vehicles() ) {
         vehicle *v = veh.v;
-        if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
-            ccb::domains::vehicles::autopilot::activate_animal_follow( *(v),  here, player_character );
+        if( ccb::domains::vehicles::fuel::has_engine_type( *( v ),  itype_animal, false ) &&
+            v->is_owned_by( player_character ) ) {
+            ccb::domains::vehicles::autopilot::activate_animal_follow( *( v ),  here, player_character );
         }
     }
 }
@@ -72,7 +77,7 @@ static void tell_magic_veh_to_follow( ccb::sim::WorldRuntime &world )
             for( const vpart_reference &vp : v->get_all_parts() ) {
                 const vpart_info &vpi = vp.info();
                 if( vpi.has_flag( "MAGIC_FOLLOW" ) && v->is_owned_by( player_character ) ) {
-                    ccb::domains::vehicles::autopilot::activate_magical_follow( *(v),  player_character );
+                    ccb::domains::vehicles::autopilot::activate_magical_follow( *( v ),  player_character );
                     break;
                 }
             }
@@ -119,7 +124,7 @@ std::vector<training_option_entry> build_training_options( const Character &c )
             p->is_teachable()
         } );
     }
-    for( const matype_id &m : c.known_styles( true ) ) {
+    for( const matype_id &m : ccb::domains::character::known_styles( c,  true ) ) {
         entries.push_back( {
             m.c_str(),
             string_format( "%s: %s", _( "Style" ), m->name.translated() ),
@@ -139,11 +144,12 @@ std::vector<training_option_entry> build_training_options( const Character &c )
 std::string build_temp_orders_footer( const std::vector<npc *> &npc_list )
 {
     npc *guy = npc_list.front();
-    cata_assert( guy != nullptr && guy->world() != nullptr && guy->world()->primary_avatar() != nullptr );
+    cata_assert( guy != nullptr && guy->world() != nullptr &&
+                 guy->world()->primary_avatar() != nullptr );
     Character &player_character = guy->world()->player();
     int override_count = 0;
     std::string output_string = string_format( _( "%s currently has these temporary orders:" ),
-        guy->get_name() );
+                                guy->get_name() );
     for( const auto &rule : ally_rule_strs ) {
         if( guy->rules.has_override_enable( rule.second.rule ) ) {
             override_count++;
@@ -170,34 +176,34 @@ std::vector<temp_order_entry_data> build_temp_order_entries( const npc &guy )
         {
             NPC_CHAT_FORBID_ENGAGE, 'f',
             guy.rules.has_override_enable( ally_rule::forbid_engage ) ?
-                     _( "Go back to your usual engagement habits" ) : _( "Don't engage hostiles for the time being" )
+            _( "Go back to your usual engagement habits" ) : _( "Don't engage hostiles for the time being" )
         },
         {
             NPC_CHAT_NO_GUNS, 'g',
             guy.rules.has_override_enable( ally_rule::use_guns ) ?
-                     _( "Use whatever weapon you normally would" ) : _( "Don't use ranged weapons for a while" )
+            _( "Use whatever weapon you normally would" ) : _( "Don't use ranged weapons for a while" )
         },
         {
             NPC_CHAT_PULP, 'p',
             guy.rules.has_override_enable( ally_rule::allow_pulp ) ?
-                     _( "Pulp zombies if you like" ) : _( "Hold off on pulping zombies for a while" )
+            _( "Pulp zombies if you like" ) : _( "Hold off on pulping zombies for a while" )
         },
         {
             NPC_CHAT_FOLLOW_CLOSE, 'c',
             guy.rules.has_override_enable( ally_rule::follow_close ) &&
-                     guy.rules.has_override( ally_rule::follow_close ) ?
-                     _( "Go back to keeping your usual distance" ) : _( "Stick close to me for now" )
+            guy.rules.has_override( ally_rule::follow_close ) ?
+            _( "Go back to keeping your usual distance" ) : _( "Stick close to me for now" )
         },
         {
             NPC_CHAT_MOVE_FREELY, 'm',
             guy.rules.has_override_enable( ally_rule::follow_close ) &&
-                     !guy.rules.has_override( ally_rule::follow_close ) ?
-                     _( "Go back to keeping your usual distance" ) : _( "Move farther from me if you need to" )
+            !guy.rules.has_override( ally_rule::follow_close ) ?
+            _( "Go back to keeping your usual distance" ) : _( "Move farther from me if you need to" )
         },
         {
             NPC_CHAT_SLEEP, 's',
             guy.rules.has_override_enable( ally_rule::allow_sleep ) ?
-                     _( "Go back to your usual sleeping habits" ) : _( "Take a nap if you need it" )
+            _( "Go back to your usual sleeping habits" ) : _( "Take a nap if you need it" )
         },
         { NPC_CHAT_CLEAR_OVERRIDES, 'o', _( "Let's go back to your usual behaviors" ) }
     };

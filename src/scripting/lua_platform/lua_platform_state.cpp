@@ -405,6 +405,7 @@ script_persistent_state read_persistent_state( const JsonValue &input )
 
 script_persistent_state &character_script_state::for_mod( const std::string &mod_id )
 {
+    ++revision_;
     return mods_[mod_id];
 }
 
@@ -419,7 +420,9 @@ const script_persistent_state *character_script_state::find_for_mod(
 void character_script_state::migrate_legacy( const std::string &mod_id,
         script_persistent_state values ) // NOLINT(performance-unnecessary-value-param)
 {
-    mods_.try_emplace( mod_id, std::move( values ) );
+    if( mods_.try_emplace( mod_id, std::move( values ) ).second ) {
+        ++revision_;
+    }
 }
 
 void character_script_state::serialize( JsonOut &json ) const
@@ -429,8 +432,7 @@ void character_script_state::serialize( JsonOut &json ) const
         std::ostringstream encoded;
         write_persistent_state( encoded, values );
         json.member( mod_id );
-        *json.get_stream() << encoded.str();
-        json.set_need_separator();
+        json.write_raw_value( encoded.str() );
     }
     json.end_object();
 }
@@ -442,6 +444,7 @@ void character_script_state::deserialize( const JsonObject &json )
         candidate.emplace( member.name(), read_persistent_state( member ) );
     }
     mods_ = std::move( candidate );
+    ++revision_;
 }
 
 } // namespace ccb::sim::scripting

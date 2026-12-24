@@ -326,8 +326,14 @@ struct map_data_common_t {
 
         int symbol( const time_point &now,
                     const ccb::sim::WorldRuntime *world = nullptr ) const;
+        int symbol( const season_type season ) const noexcept {
+            return symbol_[season];
+        }
         nc_color color( const time_point &now,
                         const ccb::sim::WorldRuntime *world = nullptr ) const;
+        nc_color color( const season_type season ) const noexcept {
+            return color_[season];
+        }
 
         const harvest_id &get_harvest( const time_point &now,
                                        const ccb::sim::WorldRuntime *world = nullptr ) const;
@@ -406,6 +412,8 @@ struct ter_t : map_data_common_t {
 
     ter_t();
 
+    std::uint16_t actualize_feature_mask = 0;
+
     std::optional<map_common_bash_info> bash_info() const override {
         return bash;
     }
@@ -471,6 +479,8 @@ struct furn_t : map_data_common_t {
     std::vector<const itype *> crafting_ammo_item_types() const;
 
     furn_t();
+
+    std::uint16_t actualize_feature_mask = 0;
 
     std::optional<map_common_bash_info> bash_info() const override {
         return bash;

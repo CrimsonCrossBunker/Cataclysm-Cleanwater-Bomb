@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -89,7 +88,6 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
@@ -217,7 +215,8 @@ std::pair<std::vector<item *>, bool> collect_item_action_pseudos( const item_loc
     if( loc.get_item()->type->has_use() ) {
         pseudos.push_back( const_cast<item *>( loc.get_item() ) );
     }
-    ccb::domains::items::visit_contents( *const_cast<item *>( loc.get_item() ), [&pseudos]( item * node, item * ) {
+    ccb::domains::items::visit_contents( *const_cast<item *>( loc.get_item() ), [&pseudos]( item * node,
+    item * ) {
         if( node->type->use_methods.empty() ) {
             return VisitResponse::NEXT;
         }
@@ -245,7 +244,8 @@ item_action_row make_item_action_row( const std::pair<item_action_id, item *> &e
     if( method ) {
         return std::make_tuple( method->get_type(), method->get_name(), ss, method->get_description() );
     }
-    return std::make_tuple( item_action_errstring, std::string( "NO USE FUNCTION" ), ss, std::string() );
+    return std::make_tuple( item_action_errstring, std::string( "NO USE FUNCTION" ), ss,
+                            std::string() );
 }
 
 std::vector<item_action_row> build_item_action_menu_rows(
@@ -321,9 +321,9 @@ void ccb::legacy_frontends::menus::open_item_action_menu( avatar &u, item_locati
     item *it = iactions[action];
     std::string method = action;
     if( it && u.has_item( *it ) &&
-        ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-            return cata_mp::client_activate_item( form_loc_recursive<Character>( u, *it ), method );
-        } ) ) {
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+    return cata_mp::client_activate_item( form_loc_recursive<Character>( u, *it ), method );
+    } ) ) {
         return;
     }
     ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
@@ -507,7 +507,7 @@ void game::reload_item()
 {
     const reload_selector_preset preset;
     item_location item_loc = inv_map_splice( preset,
-        _( "Reload item" ), 1, _( "You have nothing to reload." ) );
+                             _( "Reload item" ), 1, _( "You have nothing to reload." ) );
 
     if( !item_loc ) {
         add_msg( _( "Never mind." ) );

@@ -35,9 +35,9 @@
 #include "domains/items/item_group.h"
 #include "domains/map/line.h"
 #include "domains/systems/magic_enchantment.h"
-#include "domains/map/map.h"
+#include "core/map_fwd.h"
 #include "domains/systems/math_parser_diag_value.h"
-#include "domains/npc/npc.h"
+#include "core/npc_fwd.h"
 #include "domains/map/point.h"
 #include "domains/systems/ret_val.h"
 #include "domains/systems/safe_reference.h"
@@ -56,7 +56,6 @@
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
 
-// IWYU pragma: no_forward_declare npc // behind unique_ptr
 class Character;
 struct firearm_sweep;
 class Creature;
@@ -141,13 +140,18 @@ class vehicle
         std::vector < int > fake_parts; // NOLINT(cata-serialize)
         std::vector < int > control_req_parts; // NOLINT(cata-serialize)
         std::vector < int > shells; // NOLINT(cata-serialize)
+        std::vector < int > light_parts; // NOLINT(cata-serialize)
+        std::vector < int > uncovered_cargo_parts; // NOLINT(cata-serialize)
+        std::vector < int > item_processor_parts; // NOLINT(cata-serialize)
+        std::vector < int > misc_active_parts; // NOLINT(cata-serialize)
         int grid_scale = 1;
         units::mass chassis_ballast_mass = 0_gram;
         int initial_structure_count = 0;
         std::string name;   // vehicle name
         vproto_id type;
         std::map < point_rel_ms, std::vector < int>> relative_parts; // NOLINT(cata-serialize)
-        std::unordered_map < tripoint_rel_ms, std::vector < int>> world_tile_parts; // NOLINT(cata-serialize)
+        std::unordered_map < tripoint_rel_ms, std::vector < int>>
+                world_tile_parts; // NOLINT(cata-serialize)
         std::set < label > labels;         // stores labels
         std::set < std::string > tags;     // Properties of the vehicle
         std::map < itype_id, units::energy > fuel_remainder;
@@ -235,6 +239,15 @@ class vehicle
         bool insides_dirty = true; // NOLINT(cata-serialize)
         bool is_falling = false;
         bool zones_dirty = true; // NOLINT(cata-serialize)
+        bool sim_sleeping = false; // NOLINT(cata-serialize)
+        bool enchantment_cache_dirty = true; // NOLINT(cata-serialize)
+        bool has_dynamic_enchantments = false; // NOLINT(cata-serialize)
+        bool support_check_dirty = true; // NOLINT(cata-serialize)
+        bool actualize_overflow_checked = false; // NOLINT(cata-serialize)
+        mutable bool cargo_light_cache_dirty = true; // NOLINT(cata-serialize)
+        mutable bool has_luminous_cargo = false; // NOLINT(cata-serialize)
+        bool has_fluid_tanks = false; // NOLINT(cata-serialize)
+        bool has_multi_z_parts = false; // NOLINT(cata-serialize)
         std::uint64_t map_cache_revision = 0; // NOLINT(cata-serialize)
         unsigned char vehicle_noise = 0;
 
@@ -387,7 +400,7 @@ class vehicle
         std::map < itype_id, int > fuels_left( ) const;
         int64_t fuel_left( map &here, const itype_id &ftype,
                            const std::function < bool( const vehicle_part & ) > &filter = return_true < const vehicle_part
-                               & > )
+                                   & > )
         const;
         int fuel_capacity( map &here, const itype_id &ftype ) const;
         std::map < itype_id, units::power > fuel_usage() const;
@@ -448,11 +461,15 @@ class vehicle
         double operating_altitude( const map &here ) const;
         units::power total_power_at_altitude( map &here, bool fueled, bool safe, double altitude_m ) const;
         double rotor_disk_area() const;
-        double rotor_ground_effect( const map &here, const tripoint_bub_ms &position, double altitude_m ) const;
-        double rotor_lift_at_altitude( map &here, bool fueled, bool safe, double altitude_m, double disk_area ) const;
+        double rotor_ground_effect( const map &here, const tripoint_bub_ms &position,
+                                    double altitude_m ) const;
+        double rotor_lift_at_altitude( map &here, bool fueled, bool safe, double altitude_m,
+                                       double disk_area ) const;
         bool can_climb_to( map &here, const tripoint_bub_ms &position, double altitude_m ) const;
-        vehicle *move_atlas_aircraft( map &here, tripoint_rel_ms dp, const tileray &facing, Character *pilot );
-        bool change_speed_on_grade( map &here, const tripoint_bub_ms &from, const tripoint_bub_ms &to, float traction );
+        vehicle *move_atlas_aircraft( map &here, tripoint_rel_ms dp, const tileray &facing,
+                                      Character *pilot );
+        bool change_speed_on_grade( map &here, const tripoint_bub_ms &from, const tripoint_bub_ms &to,
+                                    float traction );
         bool is_rotorcraft( map &here ) const;
         bool is_airship( map &here ) const;
         bool is_flyable() const;
@@ -517,7 +534,8 @@ class vehicle
                                        const map &here ) const;
         bool subtile_overlaps_point( const tripoint_abs_ms &world_tile, const tripoint_rel_ms &dp_this,
                                      int part_idx ) const;
-        point_rel_ms world_subtile_to_mount( const map &here, const tripoint_bub_ms &tile, point sub ) const;
+        point_rel_ms world_subtile_to_mount( const map &here, const tripoint_bub_ms &tile,
+                                             point sub ) const;
         std::vector<int> parts_at_subtile_world( const map &here, const tripoint_bub_ms &tile,
                 point sub, std::optional<int> deck_filter = std::nullopt ) const;
         bool can_stand_on_part( int part_idx ) const;

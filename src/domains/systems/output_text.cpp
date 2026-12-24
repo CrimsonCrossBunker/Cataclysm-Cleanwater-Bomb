@@ -16,7 +16,7 @@
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
 #include "domains/systems/color.h"
-#include "item.h"
+#include "domains/items/item_types.h"
 #include "domains/systems/rng.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/unicode.h"
@@ -363,16 +363,16 @@ static const std::vector<ItemFilterPrefix> item_filter_prefixes = {
 };
 
 static const translation item_filter_help_1 = to_translation(
-        "The default is to search item names.  Some single-character prefixes "
-        "can be used with a colon <color_red>:</color> to search in other ways.  Additional filters "
-        "are separated by commas <color_red>,</color>.\n"
-        "Example: back,flash,aid, ,band\n\n" // NOLINT(cata-text-style): literal comma
-    );
+            "The default is to search item names.  Some single-character prefixes "
+            "can be used with a colon <color_red>:</color> to search in other ways.  Additional filters "
+            "are separated by commas <color_red>,</color>.\n"
+            "Example: back,flash,aid, ,band\n\n" // NOLINT(cata-text-style): literal comma
+        );
 static const translation item_filter_help_2 = to_translation(
-        "\nPlace [<color_red>--</color>] in front to include only matching items.\n"
-        // An example of how to exclude items with - when filtering items.
-        "Example: steel,-chunk,--c:spare parts"
-    );
+            "\nPlace [<color_red>--</color>] in front to include only matching items.\n"
+            // An example of how to exclude items with - when filtering items.
+            "Example: steel,-chunk,--c:spare parts"
+        );
 
 std::string item_filter_rule_string( const item_filter_type type )
 {

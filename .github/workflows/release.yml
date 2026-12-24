@@ -11,9 +11,12 @@ on:
       - '.github/workflows/build-translations.yml'
       - '.github/workflows/compose-tilesets.yml'
       - '.github/workflows/release.yml'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
       - 'android/**'
       - 'build-data/**'
       - 'build-scripts/generate-release-notes.js'
+      - 'build-scripts/pgo-release.py'
       - 'cataclysm-launcher'
       - 'data/**'
       - 'doc/**'
@@ -297,6 +300,7 @@ jobs:
             tiles: 1
             sdl3: 1
             sound: 0
+            pgo: 1
             artifact: linux-with-graphics-x64
             sounds_artifact: linux-with-graphics-and-sounds-x64
             ext: tar.gz
@@ -481,47 +485,6 @@ jobs:
         run: |
           echo "Adding GNU tar to PATH"
           echo C:\Program Files\Git\usr\bin>>"%GITHUB_PATH%"
-      - name: Download ccache (windows)
-        if: runner.os == 'Windows'
-        uses: robinraju/release-downloader@28fc21f50d76778e7023361aa1f863e717d3d56f # v1.13
-        with:
-          repository: 'ccache/ccache'
-          tag: 'v4.6.1'
-          fileName: 'ccache-4.6.1-windows-x86_64.zip'
-      - name: Install ccache (windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Expand-Archive -LiteralPath ccache-4.6.1-windows-x86_64.zip -DestinationPath . -Force
-          Copy-Item -LiteralPath ccache-4.6.1-windows-x86_64/ccache.exe -Destination ccache-4.6.1-windows-x86_64/cl.exe
-          Copy-Item -LiteralPath ccache-4.6.1-windows-x86_64/ccache.exe -Destination ccache-4.6.1-windows-x86_64/clang-cl.exe
-          Move-Item -LiteralPath ccache-4.6.1-windows-x86_64 -Destination "${{ github.workspace }}\ccache"
-          Remove-Item -LiteralPath ccache-4.6.1-windows-x86_64.zip -Force
-      - name: Get ccache vars (windows)
-        id: win-ccache-vars
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          echo "ccache-path=$(echo "$APPDATA\\ccache")" >> $GITHUB_OUTPUT
-      - name: Restore ccache (windows)
-        id: win-ccache
-        if: runner.os == 'Windows'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.win-ccache-vars.outputs.ccache-path }}
-          key: ccache-release-Windows-msvc--${{ github.sha }}
-          restore-keys: |
-            ccache-release-Windows-msvc--
-            ccache-master-Windows-msvc--
-      - name: Configure ccache (windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          CCACHE_HARDLINK: true
-        run: |
-          & "${{ github.workspace }}\ccache\ccache.exe" -M 10G
-          & "${{ github.workspace }}\ccache\ccache.exe" -s -v
-          & "${{ github.workspace }}\ccache\ccache.exe" -z
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux' && matrix.android == 'none'
         timeout-minutes: 10
@@ -530,7 +493,7 @@ jobs:
           apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30
                        -o Acquire::https::Timeout=30)
           sudo apt-get "${apt_options[@]}" update --error-on=any
-          sudo apt-get "${apt_options[@]}" install -y libpulse-dev ccache gettext parallel
+          sudo apt-get "${apt_options[@]}" install -y libpulse-dev ccache gettext parallel clang-18 lld-18 llvm-18 ninja-build
       - name: Setup SDL3 stack (Linux)
         if: runner.os == 'Linux' && matrix.android == 'none' && matrix.tiles == 1
         uses: ./.github/actions/setup-sdl3-stack
@@ -595,15 +558,34 @@ jobs:
           sudo ldconfig
       - name: Restore ccache (linux)
         id: linux-ccache
-        if: runner.os == 'Linux' && matrix.android == 'none'
+        if: runner.os == 'Linux' && matrix.android == 'none' && matrix.pgo != 1
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ccache
           key: ccache-release-linux-clang18-sdl3--${{ github.sha }}
           restore-keys: |
             ccache-release-linux-clang18-sdl3--
+      - name: Build CDDA (linux, ThinLTO + PGO)
+        if: runner.os == 'Linux' && matrix.android == 'none' && matrix.pgo == 1
+        env:
+          CCACHE_DISABLE: 1
+        run: |
+          if [ "${{ matrix.sdl3 }}" = "1" ]; then
+            export CMAKE_PREFIX_PATH="$RUNNER_WORKSPACE/sdl3_prefix${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+            export PKG_CONFIG_PATH="$RUNNER_WORKSPACE/sdl3_prefix/lib/pkgconfig:$RUNNER_WORKSPACE/sdl3_prefix/lib/x86_64-linux-gnu/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+            export LD_LIBRARY_PATH="$RUNNER_WORKSPACE/sdl3_prefix/lib:$RUNNER_WORKSPACE/sdl3_prefix/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          fi
+          python3 build-scripts/pgo-release.py \
+            --compiler clang-18 \
+            --pgo-dir out/pgo-profile \
+            --extra-targets zzip \
+            --coop-runtime \
+            --warn-stale-data \
+            --libbacktrace \
+            --bundle-languages "${BUNDLED_LANGUAGES}" \
+            --bindist-archive "ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.tar.gz"
       - name: Build CDDA (linux)
-        if: runner.os == 'Linux' && matrix.android == 'none'
+        if: runner.os == 'Linux' && matrix.android == 'none' && matrix.pgo != 1
         env:
           CCACHE_MAXSIZE: 4G
           CCACHE_BASEDIR: ${{ github.workspace }}
@@ -621,13 +603,13 @@ jobs:
           mv cataclysmdda-0.J.tar.gz ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.tar.gz
       - name: Trim ccache (linux)
         id: trim-linux-ccache
-        if: ${{ always() && !cancelled() && runner.os == 'Linux' && matrix.android == 'none' && steps.linux-ccache.outcome == 'success' }}
+        if: ${{ always() && !cancelled() && runner.os == 'Linux' && matrix.android == 'none' && matrix.pgo != 1 && steps.linux-ccache.outcome == 'success' }}
         run: |
           ccache -M 4G
           ccache -c
           ccache --show-stats
       - name: Save ccache (linux)
-        if: ${{ always() && !cancelled() && runner.os == 'Linux' && matrix.android == 'none' && steps.trim-linux-ccache.outcome == 'success' && steps.linux-ccache.outputs.cache-hit != 'true' }}
+        if: ${{ always() && !cancelled() && runner.os == 'Linux' && matrix.android == 'none' && matrix.pgo != 1 && steps.trim-linux-ccache.outcome == 'success' && steps.linux-ccache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ccache
@@ -665,28 +647,10 @@ jobs:
         shell: pwsh
         env:
           BACKTRACE: 1
-          CCACHE_HARDLINK: true
-          CDDA_CCACHE_PATH: ${{ github.workspace }}\ccache\
           CDDA_RELEASE_BUILD: 1
-          CDDA_USE_CCACHE: true
           VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}\.github\vcpkg_triplets
         run: |
-          msbuild -m -p:Configuration=Release -p:Platform=${{ matrix.arch }} -p:UseSDL3=true -p:VcpkgManifestInstall=false "-target:Cataclysm-vcpkg-static;zzip" msvc-full-features\Cataclysm-vcpkg-static.sln
-      - name: Trim ccache (windows)
-        id: trim-win-ccache
-        if: ${{ always() && !cancelled() && runner.os == 'Windows' && matrix.sdl3 == 1 && steps.win-ccache.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          & "${{ github.workspace }}\ccache\ccache.exe" -s -v
-          & "${{ github.workspace }}\ccache\ccache.exe" -M 10G
-          & "${{ github.workspace }}\ccache\ccache.exe" -c
-          & "${{ github.workspace }}\ccache\ccache.exe" -s -v
-      - name: Save ccache (windows)
-        if: ${{ always() && !cancelled() && runner.os == 'Windows' && matrix.sdl3 == 1 && steps.trim-win-ccache.outcome == 'success' && steps.win-ccache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.win-ccache-vars.outputs.ccache-path }}
-          key: ${{ steps.win-ccache.outputs.cache-primary-key }}
+          msbuild -m -p:Configuration=Release -p:Platform=${{ matrix.arch }} -p:UseSDL3=true -p:CDDA_LTO=true -p:VcpkgManifestInstall=false "-target:Cataclysm-vcpkg-static;zzip" msvc-full-features\Cataclysm-vcpkg-static.sln
       - name: Build Windows co-op runtime
         if: runner.os == 'Windows' && matrix.sdl3 == 1
         run: python build-scripts/build-coop-runtime.py --target x86_64-pc-windows-msvc --target-dir coop-rust --library-dir .
@@ -788,9 +752,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ccache
-          key: ccache-release-android-${{ matrix.android }}--${{ github.sha }}
+          key: ccache-release-android-${{ matrix.android }}-thinlto--${{ github.sha }}
           restore-keys: |
-            ccache-release-android-${{ matrix.android }}--
+            ccache-release-android-${{ matrix.android }}-thinlto--
       - name: Build CDDA (android)
         if: runner.os == 'Linux' && matrix.android != 'none'
         working-directory: ./android
@@ -810,7 +774,7 @@ jobs:
           chmod +x gradlew
           if [ ${{ matrix.android }} = arm64 ]
           then
-               ./gradlew -Pj=$((`nproc`+0)) -Pabi_arm_32=false -Pprebuilt_shaders=true -Planguages="${BUNDLED_LANGUAGES}" assembleExperimentalRelease
+               ./gradlew -Pj=$((`nproc`+0)) -Pabi_arm_32=false -Pprebuilt_shaders=true -Pthinlto=true -Planguages="${BUNDLED_LANGUAGES}" assembleExperimentalRelease
                mv ./app/build/outputs/apk/experimental/release/*.apk ../ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.apk
           fi
           ccache --show-stats

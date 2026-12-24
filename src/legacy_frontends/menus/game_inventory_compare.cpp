@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -89,11 +88,9 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
@@ -175,7 +172,8 @@ class smokable_selector_preset : public inventory_selector_preset
 {
     public:
         bool is_shown( const item_location &location ) const override {
-            return !ccb::domains::items::rotten( *(location) ) && ccb::domains::items::is_smokable( *(location) );
+            return !ccb::domains::items::rotten( *( location ) ) &&
+                   ccb::domains::items::is_smokable( *( location ) );
         }
 };
 } // namespace
@@ -484,7 +482,7 @@ static item_location autodoc_internal( Character &you, Character &patient,
     }
 
     std::vector<const item *> install_programs = patient.crafting_inventory().items_with( [](
-            const item & it ) -> bool { return it.has_flag( flag_BIONIC_INSTALLATION_DATA ); } );
+                const item & it ) -> bool { return it.has_flag( flag_BIONIC_INSTALLATION_DATA ); } );
 
     if( !install_programs.empty() ) {
         hint += string_format(
@@ -540,13 +538,15 @@ class bionic_install_preset: public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return ccb::domains::items::is_bionic( *(loc) );
+            return ccb::domains::items::is_bionic( *( loc ) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
 
-            const ret_val<void> installable = ccb::domains::character::is_installable( pa,  loc.get_item(), true );
-            if( installable.success() && !ccb::domains::character::has_enough_anesth( you,  *loc.get_item()->type, pa ) ) {
+            const ret_val<void> installable = ccb::domains::character::is_installable( pa,  loc.get_item(),
+                                              true );
+            if( installable.success() &&
+                !ccb::domains::character::has_enough_anesth( you,  *loc.get_item()->type, pa ) ) {
                 const int weight = units::to_kilogram( ccb::domains::character::bodyweight( pa ) ) / 10;
                 const int duration = loc.get_item()->type->bionic->difficulty * 2;
                 const requirement_data req_anesth = *requirement_data_anesthetic *
@@ -579,7 +579,7 @@ class bionic_install_preset: public inventory_selector_preset
             Character &installer = you;
 
             std::vector<const item *> install_programs = you.crafting_inventory().items_with( [loc](
-                    const item & it ) -> bool { return it.typeId() == loc.get_item()->type->bionic->installation_data; } );
+                        const item & it ) -> bool { return it.typeId() == loc.get_item()->type->bionic->installation_data; } );
 
             const bool has_install_program = !install_programs.empty();
 
@@ -588,7 +588,7 @@ class bionic_install_preset: public inventory_selector_preset
                 chance_of_failure = 0;
             } else {
                 chance_of_failure = 100 - bionic_success_chance( true, has_install_program ? 10 : -1, difficulty,
-                    installer );
+                                    installer );
             }
 
             return string_format( has_install_program ? _( "<color_white>*</color> %i%%" ) : _( "%i%%" ),
@@ -629,7 +629,8 @@ class bionic_install_surgeon_preset : public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return ( loc->is_owned_by( you ) || loc->is_owned_by( pa ) ) && ccb::domains::items::is_bionic( *(loc) );
+            return ( loc->is_owned_by( you ) || loc->is_owned_by( pa ) ) &&
+                   ccb::domains::items::is_bionic( *( loc ) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -643,7 +644,8 @@ class bionic_install_surgeon_preset : public inventory_selector_preset
                     return refused_text;
                 }
             }
-            const ret_val<void> installable = ccb::domains::character::is_installable( pa,  loc.get_item(), false );
+            const ret_val<void> installable = ccb::domains::character::is_installable( pa,  loc.get_item(),
+                                              false );
             return installable.str();
         }
 
@@ -703,7 +705,7 @@ class change_sprite_inventory_preset: public inventory_selector_preset
             you( pl ) {
             append_cell( []( const item_location & loc ) -> std::string {
                 if( loc->has_var( "sprite_override" ) ) {
-                const itype_id sprite_override( std::string( loc->get_var( "sprite_override" ) ) );
+                    const itype_id sprite_override( std::string( loc->get_var( "sprite_override" ) ) );
                     const std::string variant = loc->get_var( "sprite_override_variant" );
                     if( !item::type_is_defined( sprite_override ) ) {
                         return _( "Unknown" );

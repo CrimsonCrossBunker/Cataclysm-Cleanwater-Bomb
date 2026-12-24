@@ -11,9 +11,6 @@
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "sim/world/choice_session.h" // IWYU pragma: export
 #include "sim/world/world_runtime.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 
 class map;
 class monster;

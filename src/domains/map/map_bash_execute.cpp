@@ -1,9 +1,11 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/vehicles/vehicle.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const item_group_id Item_spawn_data_EMPTY_GROUP( "EMPTY_GROUP" );
@@ -150,8 +152,8 @@ bool try_damage_bash_target( map &map_self, const tripoint_bub_ms &p, bash_param
 }
 
 void take_down_bashed_tent( map &map_self, const tripoint_bub_ms &p,
-                          const std::pair<tripoint_bub_ms, furn_id> &tentp,
-                          const std::set<furn_id> &centers )
+                            const std::pair<tripoint_bub_ms, furn_id> &tentp,
+                            const std::set<furn_id> &centers )
 {
     const std::optional<map_furn_bash_info> &tent_bash = tentp.second.obj().bash;
     const int rad = tent_bash ? tent_bash->collapse_radius : 0;
@@ -263,7 +265,8 @@ void apply_bash_tile_destruction( map &map_self, const tripoint_bub_ms &p,
             ccb::domains::maps::bash_ter_furn( map_self, state.below, params_below );
         }
 
-        set_to_air = state.roof_of_below_tile; //do not add the roof for the tile below if it was already removed
+        set_to_air =
+            state.roof_of_below_tile; //do not add the roof for the tile below if it was already removed
         map_self.furn_set( p, furn_str_id::NULL_ID() );
         if( repair_missing_ground && ter_below.has_flag( "NATURAL_UNDERGROUND" ) ) {
             map_self.ter_set( p, ter_below.roof );
@@ -275,9 +278,14 @@ void apply_bash_tile_destruction( map &map_self, const tripoint_bub_ms &p,
 
 } // namespace
 
-void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p, bash_params &params,
+void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p,
+                                        bash_params &params,
                                         bool repair_missing_ground )
 {
+    ccb::domains::maps::materialize_deferred_at_bub( map_self, p );
+    if( map_self.supports_zlevels() ) {
+        ccb::domains::maps::materialize_deferred_at_bub( map_self, p + tripoint_rel_ms::below );
+    }
     bash_target_state state = resolve_bash_target( map_self, p, params );
 
     if( map_self.has_flag( ter_furn_flag::TFLAG_ALARMED, p ) ) {
@@ -383,18 +391,20 @@ void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p,
 
 
 bash_params ccb::domains::maps::bash( map &map_self,  const tripoint_bub_ms &p, const int str,
-                       bool silent, bool destroy, bool bash_floor,
-                       const vehicle *bashing_vehicle, bool repair_missing_ground )
+                                      bool silent, bool destroy, bool bash_floor,
+                                      const vehicle *bashing_vehicle, bool repair_missing_ground )
 {
     // Temporary map is bound to a const reference for the call duration; bash returns by value.
     // NOLINTNEXTLINE(clang-analyzer-core.StackAddressEscape)
-    return ccb::domains::maps::bash( map_self,  p, {{{damage_bash, str}}}, silent, destroy, bash_floor, bashing_vehicle,
+    return ccb::domains::maps::bash( map_self,  p, {{{damage_bash, str}}}, silent, destroy, bash_floor,
+    bashing_vehicle,
     repair_missing_ground );
 }
 
-bash_params ccb::domains::maps::bash( map &map_self,  const tripoint_bub_ms &p, const std::map<damage_type_id, int> &str,
-                       bool silent, bool destroy, bool bash_floor,
-                       const vehicle *bashing_vehicle, bool repair_missing_ground )
+bash_params ccb::domains::maps::bash( map &map_self,  const tripoint_bub_ms &p,
+                                      const std::map<damage_type_id, int> &str,
+                                      bool silent, bool destroy, bool bash_floor,
+                                      const vehicle *bashing_vehicle, bool repair_missing_ground )
 {
     bash_params bsh{
         str, silent, destroy, bash_floor, static_cast<float>( rng_float( map_self.world(),  0, 1.0f ) ), false, false, false, false
@@ -479,7 +489,8 @@ void ccb::domains::maps::bash_items( map &map_self,  const tripoint_bub_ms &p, b
 }
 
 
-void ccb::domains::maps::bash_vehicle( map &map_self,  const tripoint_bub_ms &p, bash_params &params )
+void ccb::domains::maps::bash_vehicle( map &map_self,  const tripoint_bub_ms &p,
+                                       bash_params &params )
 {
     // Smash vehicle if present
     if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
@@ -490,7 +501,8 @@ void ccb::domains::maps::bash_vehicle( map &map_self,  const tripoint_bub_ms &p,
             ++parts_before;
         }
         for( const std::pair<const damage_type_id, int> &dam : params.strength ) {
-            ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(), dam.second, dam.first );
+            ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(), dam.second,
+                    dam.first );
         }
         int hp_after = 0;
         int parts_after = 0;
@@ -562,7 +574,8 @@ void ccb::domains::maps::drop_bash_results( map &map_self, const map_data_common
 
         for( const std::pair<itype_id, int> &it_qty : it_qty_v )
         {
-            const std::vector<item_comp> sub_uncraft_components = ccb::domains::items::get_uncraft_components( item( it_qty.first ) );
+            const std::vector<item_comp> sub_uncraft_components = ccb::domains::items::get_uncraft_components(
+                item( it_qty.first ) );
 
             if( sub_uncraft_components.empty() ) {
                 // if no subcomponents, just straight drop 100% of item count

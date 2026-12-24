@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -60,7 +60,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/worldgen/overmap_ui.h"
@@ -101,6 +100,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/character/character.h"
 #include "domains/character/player_control.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -120,7 +120,7 @@ static const furn_str_id furn_f_translocator_buoy( "f_translocator_buoy" );
 std::optional<int> iuse::change_eyes( Character *p, item *, const tripoint_bub_ms & )
 {
     if( p != nullptr && p->world() != nullptr && p == &p->world()->player() ) {
-        ccb::domains::character::customize_appearance( *(p),  customize_appearance_choice::EYES );
+        ccb::domains::character::customize_appearance( *( p ),  customize_appearance_choice::EYES );
     }
     return std::nullopt;
 }
@@ -128,7 +128,7 @@ std::optional<int> iuse::change_eyes( Character *p, item *, const tripoint_bub_m
 std::optional<int> iuse::change_skin( Character *p, item *, const tripoint_bub_ms & )
 {
     if( p != nullptr && p->world() != nullptr && p == &p->world()->player() ) {
-        ccb::domains::character::customize_appearance( *(p),  customize_appearance_choice::SKIN );
+        ccb::domains::character::customize_appearance( *( p ),  customize_appearance_choice::SKIN );
     }
     return std::nullopt;
 }
@@ -187,7 +187,7 @@ std::optional<int> iuse::gasmask_activate( Character *p, item *it, const tripoin
     } else {
         p->add_msg_if_player( _( "You prepare your %s." ), it->tname() );
         it->active = true;
-        it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
+        it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *( it ) ) );
     }
 
     return 0;
@@ -207,7 +207,7 @@ std::optional<int> iuse::papr_mask_activate( Character *p, item *it, const tripo
     } else {
         p->add_msg_if_player( _( "You prepare your %s." ), it->tname() );
         it->active = true;
-        it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
+        it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *( it ) ) );
     }
 
     return 0;
@@ -220,7 +220,7 @@ std::optional<int> iuse::gasmask( Character *p, item *it, const tripoint_bub_ms 
     if( p && p->is_worn( *it ) ) {
         if( ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             // In case if failed the previous tick.
-            it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
+            it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *( it ) ) );
         } else {
             p->add_msg_if_player( m_bad, _( "Your damaged %s is leaking." ), it->tname() );
             it->set_var( "overwrite_env_resist", 0 );
@@ -281,7 +281,7 @@ std::optional<int> iuse::papr_mask( Character *p, item *it, const tripoint_bub_m
     if( p && p->is_worn( *it ) ) {
         if( ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             // In case if failed the previous tick.
-            it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
+            it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *( it ) ) );
         } else {
             p->add_msg_if_player( m_bad, _( "Your damaged %s is leaking." ), it->tname() );
             it->set_var( "overwrite_env_resist", 0 );
@@ -321,9 +321,9 @@ std::optional<int> iuse::papr_blower( Character *p, item *it, const tripoint_bub
         }
     }
     if( it->get_var( "gas_absorbed", 0 ) >= 60 ) {
-        ccb::domains::items::ammo_consume_in_pocket( *(it),  "papr_blower_filter", 1, here, pos );
+        ccb::domains::items::ammo_consume_in_pocket( *( it ),  "papr_blower_filter", 1, here, pos );
         it->set_var( "gas_absorbed", 0 );
-        if( ccb::domains::items::ammo_remaining_in_pocket( *(it),  "papr_blower_filter" ) < 10 ) {
+        if( ccb::domains::items::ammo_remaining_in_pocket( *( it ),  "papr_blower_filter" ) < 10 ) {
             p->add_msg_player_or_npc(
                 m_bad,
                 _( "Your %s is struggling to filter gas!" ),
@@ -331,7 +331,7 @@ std::optional<int> iuse::papr_blower( Character *p, item *it, const tripoint_bub
                 , it->tname() );
         }
     }
-    if( ccb::domains::items::ammo_remaining_in_pocket( *(it),  "papr_blower_filter" ) == 0 ) {
+    if( ccb::domains::items::ammo_remaining_in_pocket( *( it ),  "papr_blower_filter" ) == 0 ) {
         p->add_msg_player_or_npc(
             m_bad,
             _( "Your %s requires new filters!" ),
@@ -358,7 +358,7 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
 {
     if( target_map( p ).has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos.xy() ) ) {
         it->unset_flag( flag_NO_UNWIELD );
-        ccb::domains::items::ammo_unset( *(it) );
+        ccb::domains::items::ammo_unset( *( it ) );
         it->active = false;
         ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_good,
                                   _( "%s automatically turned off!" ), it->tname() );
@@ -388,9 +388,10 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
         return 0;
     }
 
-    if( ccb::domains::character::has_active_bionic( *(p),  bio_shock ) && p->get_power_level() >= bio_shock->power_trigger &&
+    if( ccb::domains::character::has_active_bionic( *( p ),  bio_shock ) &&
+        p->get_power_level() >= bio_shock->power_trigger &&
         ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  5 ) ) {
-        ccb::domains::character::mod_power_level( *(p),  -bio_shock->power_trigger );
+        ccb::domains::character::mod_power_level( *( p ),  -bio_shock->power_trigger );
 
         it->unset_flag( flag_NO_UNWIELD );
         it->charges = 0;
@@ -461,20 +462,20 @@ std::optional<int> iuse::ehandcuffs( Character *const p, item *it, const tripoin
 
 std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         return std::nullopt;
     }
 
     map &here = target_map( p );
     const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
-        p != nullptr ? p->world() : nullptr,
-        ccb::protocol::ChoiceSpec::target_coord( "iuse::afs_translocator", _( "Create buoy where?" ) ) );
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::target_coord( "iuse::afs_translocator", _( "Create buoy where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
     }
 
     tripoint_bub_ms dest = here.get_bub( tripoint_abs_ms(
-        dest_ans->target_coord->x, dest_ans->target_coord->y, dest_ans->target_coord->z ) );
+            dest_ans->target_coord->x, dest_ans->target_coord->y, dest_ans->target_coord->z ) );
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
@@ -507,12 +508,13 @@ std::optional<int> iuse::foodperson_voice( Character *p, item *, const tripoint_
 std::optional<int> iuse::foodperson( Character *p, item *it, const tripoint_bub_ms & )
 {
     // Prevent crash if battery was somehow removed.
-    if( !ccb::domains::items::magazine_current( *(it) ) ) {
+    if( !ccb::domains::items::magazine_current( *( it ) ) ) {
         return std::nullopt;
     }
 
-    time_duration shift = time_duration::from_turns( ccb::domains::items::magazine_current( *(it) )->ammo_remaining( ) *
-        it->type->tool->turns_per_charge );
+    time_duration shift = time_duration::from_turns( ccb::domains::items::magazine_current( *
+                          ( it ) )->ammo_remaining( ) *
+                          it->type->tool->turns_per_charge );
 
     if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_info, _( "Your HUD of your %s remains dark." ),
@@ -527,7 +529,7 @@ std::optional<int> iuse::foodperson( Character *p, item *it, const tripoint_bub_
 
 std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
         p->add_msg_if_player( m_info, _( "The device doesn't have enough power to function!" ) );
         return std::nullopt;
     }
@@ -542,10 +544,11 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     std::vector<item_location> artifacts;
     for( const item_location &item_loc : p->all_items_loc() ) {
         const item *tested_item = item_loc.get_item();
-        if( !ccb::domains::items::get_proc_enchantments( *(tested_item) ).empty() ) {
+        if( !ccb::domains::items::get_proc_enchantments( *( tested_item ) ).empty() ) {
             // We've found an item with an enchantment. This doesn't guarantee it is an artifact! Prune the list to only items with resonance
             bool is_resonant_artifact = false;
-            for( enchant_cache &maybe_artifact : ccb::domains::items::get_proc_enchantments( *(tested_item) ) ) {
+            for( enchant_cache &maybe_artifact : ccb::domains::items::get_proc_enchantments( *
+                    ( tested_item ) ) ) {
                 if( maybe_artifact.get_value_add( enchant_vals::mod::ARTIFACT_RESONANCE ) ) {
                     // Found an artifact with resonance!
                     is_resonant_artifact = true;
@@ -570,9 +573,9 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     const std::string scan_title =
         _( "The device found these items have resonant properties.\nChoose one to scan." );
     const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active(
-        p != nullptr ? p->world() : nullptr,
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::measure_resonance_select", scan_title, std::move( scan_options ) ) );
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::measure_resonance_select", scan_title, std::move( scan_options ) ) );
     const int choice = ( scan_ans && !scan_ans->cancelled && scan_ans->selected_index )
                        ? *scan_ans->selected_index : -1;
 
@@ -583,7 +586,8 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
 
     int actual_resonance = 0;
     // Add up the resonance of all the enchantments on the selected item to get the item's total resonance
-    for( enchant_cache &this_ench : ccb::domains::items::get_proc_enchantments( *(artifacts.at( choice ).get_item()) ) ) {
+    for( enchant_cache &this_ench : ccb::domains::items::get_proc_enchantments( *( artifacts.at(
+                choice ).get_item() ) ) ) {
         actual_resonance += this_ench.get_value_add( enchant_vals::mod::ARTIFACT_RESONANCE );
     }
     // Random 15% +- on the detection, no freebies here.
@@ -646,7 +650,8 @@ ret_val<void> iuse::can_attach_toolmod( const item_location &mod, const item *to
         } else if( const vehicle_cursor *cursor = mod.veh_cursor() ) {
             installed = cursor->visit_items( find_mod ) == VisitResponse::ABORT;
         } else if( mod.where_recursive() == item_location::type::map ) {
-            installed = map_cursor( mod.world(), mod.pos_abs() ).visit_items( find_mod ) == VisitResponse::ABORT;
+            installed = map_cursor( mod.world(),
+                                    mod.pos_abs() ).visit_items( find_mod ) == VisitResponse::ABORT;
         }
     }
     if( installed ) {
@@ -684,7 +689,7 @@ ret_val<void> iuse::can_attach_toolmod( const item_location &mod, const item *to
 
 std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it || !ccb::domains::items::is_toolmod( *(it) ) ) {
+    if( !it || !ccb::domains::items::is_toolmod( *( it ) ) ) {
         debugmsg( "tried to attach non-toolmod" );
         return std::nullopt;
     }
@@ -731,9 +736,9 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                here.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::toolmod_attach", _( "Select tool to modify:" ), std::move( opts ) ) );
+                    here.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::toolmod_attach", _( "Select tool to modify:" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
             static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
             loc = candidates[*ans->selected_index];
@@ -746,13 +751,13 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
     }
 
     if( loc->ammo_remaining( ) ) {
-        if( !ccb::domains::character::unload( *(p), loc ) ) {
+        if( !ccb::domains::character::unload( *( p ), loc ) ) {
             p->add_msg_if_player( m_info, _( "You cancel unloading the tool." ) );
             return std::nullopt;
         }
     }
 
-    ccb::domains::character::toolmod_add( *(p), std::move( loc ), std::move( mod ) );
+    ccb::domains::character::toolmod_add( *( p ), std::move( loc ), std::move( mod ) );
     return 0;
 }
 

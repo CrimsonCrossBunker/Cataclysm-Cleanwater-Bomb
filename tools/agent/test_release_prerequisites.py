@@ -113,6 +113,7 @@ class FormatterCheckoutTest(unittest.TestCase):
             shutil.copyfile(ROOT / "Makefile", root / "Makefile")
             for rel in (
                 "src/domains/systems/json.cpp",
+                "src/domains/systems/json_out.cpp",
                 "src/domains/systems/json_object.cpp",
                 "src/domains/systems/json_array.cpp",
                 "src/domains/systems/json_text_in.cpp",

@@ -12,7 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_zone_multi.h"
 #include "activities/activity_type.h"
 #include "domains/crafting/butchery.h"
 #include "domains/systems/cached_options.h"
@@ -68,6 +69,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 static const flag_id json_flag_CUT_HARVEST( "CUT_HARVEST" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -230,7 +234,8 @@ activity_reason_info multi_study_activity_actor::multi_activity_can_do( Characte
         const tripoint_bub_ms &src_loc )
 {
     const auto query = query_for( you );
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
     }
     const map &here = you.world()->current_map();
@@ -280,7 +285,8 @@ activity_reason_info multi_build_construction_activity_actor::multi_activity_can
     if( you.world() == nullptr || !you.world()->active_map_context() ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
     }
-    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
     }
     map &here = you.world()->current_map();
@@ -435,9 +441,9 @@ activity_reason_info multi_craft_activity_actor::multi_activity_can_do( Characte
         item_location to_craft = p->get_item_to_craft();
         if( to_craft && to_craft->is_craft() ) {
             const temp_crafting_inventory &inv = you.crafting_inventory( src_loc, pickup_range, false );
-            const recipe &r = ccb::domains::items::get_making( *(to_craft) );
+            const recipe &r = ccb::domains::items::get_making( *( to_craft ) );
             std::vector<std::vector<item_comp>> item_comp_vector =
-                ccb::domains::items::get_continue_reqs( *(to_craft) ).get_components();
+                                                 ccb::domains::items::get_continue_reqs( *( to_craft ) ).get_components();
             std::vector<std::vector<quality_requirement>> quality_comp_vector;
             std::vector<std::vector<tool_comp>> tool_comp_vector;
             if( r.has_steps() ) {
@@ -446,7 +452,8 @@ activity_reason_info multi_craft_activity_actor::multi_activity_can_do( Characte
                 // not the whole recipe, so a later step's tool cannot block the
                 // current one.
                 const int n_steps = static_cast<int>( r.steps().size() );
-                const int cur = std::clamp( ccb::domains::items::get_current_step( *(to_craft) ), 0, n_steps - 1 );
+                const int cur = std::clamp( ccb::domains::items::get_current_step( *( to_craft ) ), 0,
+                                            n_steps - 1 );
                 const recipe_step &step = r.steps()[cur];
                 const requirement_data &root = r.root_requirements();
                 quality_comp_vector = step.requirements.get_qualities();
@@ -492,7 +499,7 @@ activity_reason_info multi_disassemble_activity_actor::multi_activity_can_do( Ch
         if( ccb::domains::items::is_disassemblable( i ) ) {
             // Are the requirements fulfilled?
             const recipe &r = recipe_dictionary::get_uncraft( ( i.typeId() == itype_disassembly ) ?
-                i.components.only_item().typeId() : i.typeId() );
+                              i.components.only_item().typeId() : i.typeId() );
             req = r.disassembly_requirements();
             if( !std::all_of( req.get_qualities().begin(),
             req.get_qualities().end(), [&inv, &you]( const std::vector<quality_requirement> &cur ) {

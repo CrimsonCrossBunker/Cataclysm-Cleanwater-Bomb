@@ -100,10 +100,10 @@ struct level_cache : level_cache_default_zero_members {
         // Observer adjustments belong to this level's derived vision cache.
         std::optional<tripoint_bub_ms> vision_transparency_override_origin;
         bool vision_transparency_low_profile = false;
-        bool outside_cache_dirty = false;
-        bool floor_cache_dirty = false;
+        bool outside_cache_dirty = true;
+        bool floor_cache_dirty = true;
         bool vehicle_overlay_dirty = true;
-        bool seen_cache_dirty = false;
+        bool seen_cache_dirty = true;
         bool lightmap_dirty = true;
         // set from next_cache_generation each time generate_lightmap rebuilds
         // lm and sm; a reader compares it to tell the light changed
@@ -119,11 +119,18 @@ struct level_cache : level_cache_default_zero_members {
         bool has_colored_lights = false;
         // This is a single value indicating that the entire level is floored.
         bool no_floor_gaps = false;
+        // Empty-grid summaries for fast O(1) unseen/blank visibility skipping.
+        bool seen_cache_empty = false;
+        bool camera_cache_empty = false;
+        bool floor_blocked_seen_empty = false;
+        bool visibility_cache_all_blank = false;
 
         // Cache of natural light level is useful if it needs to be in sync with the light cache.
         float natural_light_level_cache = 0.0f;
 
         std::set<vehicle *> vehicle_list;
+        std::set<vehicle *> active_vehicle_list;
+        std::set<vehicle *> weather_gen_vehicles;
         std::set<vehicle *> zone_vehicles;
 
         bool get_veh_in_active_range() const;

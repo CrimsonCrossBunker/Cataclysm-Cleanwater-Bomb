@@ -12,6 +12,8 @@
 #include "domains/systems/rng.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/creatures/monster.h"
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 static const efftype_id effect_psi_stunned( "psi_stunned" );

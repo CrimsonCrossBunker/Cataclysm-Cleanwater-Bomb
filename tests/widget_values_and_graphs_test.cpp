@@ -1,4 +1,5 @@
 #include "widget_test_helpers.h"
+#include "domains/character/char_health_ops.h"
 
 using namespace widget_test_helpers;
 
@@ -371,25 +372,25 @@ TEST_CASE( "widgets_showing_avatar_health_with_color_for_normal_value", "[widget
     avatar &ava = get_avatar();
     clear_avatar();
 
-    ava.set_lifestyle( -200 );
+    ccb::domains::character::set_lifestyle( ava,  -200 );
     CHECK( health_w.layout( ava ) == "Health: <color_c_red>-200</color>" );
     CHECK( health_clause_w.layout( ava ) == "Health: <color_c_red>Horrible</color>" );
-    ava.set_lifestyle( -99 );
+    ccb::domains::character::set_lifestyle( ava,  -99 );
     CHECK( health_w.layout( ava ) == "Health: <color_c_light_red>-99</color>" );
     CHECK( health_clause_w.layout( ava ) == "Health: <color_c_light_red>Very bad</color>" );
-    ava.set_lifestyle( -49 );
+    ccb::domains::character::set_lifestyle( ava,  -49 );
     CHECK( health_w.layout( ava ) == "Health: <color_c_light_red>-49</color>" );
     CHECK( health_clause_w.layout( ava ) == "Health: <color_c_yellow>Bad</color>" );
-    ava.set_lifestyle( 0 );
+    ccb::domains::character::set_lifestyle( ava,  0 );
     CHECK( health_w.layout( ava ) == "Health: <color_c_white>0</color>" );
     CHECK( health_clause_w.layout( ava ) == "Health: <color_c_light_gray>OK</color>" );
-    ava.set_lifestyle( 49 );
+    ccb::domains::character::set_lifestyle( ava,  49 );
     CHECK( health_w.layout( ava ) == "Health: <color_c_light_green>49</color>" );
     CHECK( health_clause_w.layout( ava ) == "Health: <color_c_white>Good</color>" );
-    ava.set_lifestyle( 99 );
+    ccb::domains::character::set_lifestyle( ava,  99 );
     CHECK( health_w.layout( ava ) == "Health: <color_c_light_green>99</color>" );
     CHECK( health_clause_w.layout( ava ) == "Health: <color_c_green>Very good</color>" );
-    ava.set_lifestyle( 200 );
+    ccb::domains::character::set_lifestyle( ava,  200 );
     CHECK( health_w.layout( ava ) == "Health: <color_c_green>200</color>" );
     CHECK( health_clause_w.layout( ava ) == "Health: <color_c_light_green>Excellent</color>" );
 }

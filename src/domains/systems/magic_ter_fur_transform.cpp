@@ -27,6 +27,7 @@
 #include "domains/map/trap.h"
 #include "domains/systems/type_id.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 template<typename T> struct weighted_int_list;
 

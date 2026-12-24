@@ -36,6 +36,7 @@
 #include "options_helpers.h"
 #include "player_helpers.h"
 #include "scripting/lua_platform/lua_platform_content.h"
+#include "domains/character/char_health_ops.h"
 
 static const bodypart_str_id body_part_test_alt_arm_l( "test_alt_arm_l" );
 static const damage_type_id damage_cold( "cold" );
@@ -430,7 +431,7 @@ TEST_CASE( "data_driven_wound_writes_use_thermal_policy", "[character][limb][the
             if( direct_part_write ) {
                 hand.add_or_worsen_wound( dude, ordinary );
             } else {
-                dude.apply_wound( body_part_hand_l, ordinary );
+                ccb::domains::character::apply_wound( dude,  body_part_hand_l, ordinary );
             }
         }
         CHECK_FALSE( hand.has_wound( wound_thermal_burn ) );

@@ -27,7 +27,9 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_mining_daily.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -117,6 +119,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -187,9 +191,9 @@ drop_locations pick_efile_devices( Character *p, const item_location &used_edevi
         return out;
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        p->world(),
-        ccb::protocol::ChoiceSpec::select_many(
-            choice_id, _( "Select storage devices:" ), std::move( opts ) ) );
+                p->world(),
+                ccb::protocol::ChoiceSpec::select_many(
+                    choice_id, _( "Select storage devices:" ), std::move( opts ) ) );
     if( ans && !ans->cancelled ) {
         for( const int idx : ans->selected_indices ) {
             if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
@@ -225,9 +229,9 @@ drop_locations pick_efile_items( const Character *p, const std::string &choice_i
     }
     ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::select_many(
-            choice_id, _( "Select files:" ), std::move( opts ) ) );
+                world,
+                ccb::protocol::ChoiceSpec::select_many(
+                    choice_id, _( "Select files:" ), std::move( opts ) ) );
     if( ans && !ans->cancelled ) {
         for( const int idx : ans->selected_indices ) {
             if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
@@ -244,8 +248,8 @@ void read_efile_from_device( Character *p, const item_location &used_edevice,
     item_location edevice = used_edevice;
     if( !( p != nullptr && p->world() != nullptr && p == &p->world()->player() ) ) {
         if( p == nullptr || !( p->world() != nullptr &&
-               p->world()->controls() != nullptr ? p->world()->controls()->controlled(
-                   *p ) : p->has_native_player_control() ) ) {
+                               p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+                                   *p ) : p->has_native_player_control() ) ) {
             debugmsg( "NPC attempted to read e-file; not yet supported" );
         }
         return;
@@ -297,7 +301,7 @@ int query_efile_operation( const Character *p, const item_location &used_edevice
         menu_opts.push_back( { efd_move_off_this, has_files, 'o', _( "Move files off of this device" ) } );
         menu_opts.push_back( { efd_copy_from_this, has_files, 'f', _( "Copy files off of this device" ) } );
         const int unread_map_caches = std::count_if( device_efiles.begin(),
-            device_efiles.end(),
+                                      device_efiles.end(),
         []( const item * efile ) {
             return efile->typeId() == itype_efile_map && efile->get_var( "map_cache" ) != "read";
         } );
@@ -315,9 +319,9 @@ int query_efile_operation( const Character *p, const item_location &used_edevice
     }
     ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
     const ccb::protocol::ChoiceAnswer *const op_ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::manage_efiles", _( "Select operation:" ), std::move( efile_options ) ) );
+                world,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::manage_efiles", _( "Select operation:" ), std::move( efile_options ) ) );
     if( op_ans && !op_ans->cancelled && op_ans->selected_index && *op_ans->selected_index >= 0 &&
         static_cast<std::size_t>( *op_ans->selected_index ) < menu_opts.size() &&
         menu_opts[*op_ans->selected_index].enabled ) {
@@ -410,7 +414,8 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
             return std::nullopt;
     }
 
-    const bool auto_include_used_device = !efile_activity_actor::efile_action_exclude_used( new_action );
+    const bool auto_include_used_device = !efile_activity_actor::efile_action_exclude_used(
+            new_action );
     const bool not_browsing = new_action != efile_action::EF_BROWSE;
     drop_locations processed_devices = pick_efile_devices(
                                            p, used_edevice, "iuse::manage_efiles_devs",
@@ -430,10 +435,11 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
     if( not_browsing ) {
         const std::vector<item_location> &file_sources =
             efile_activity_actor::efile_action_is_from( new_action )
-            ? std::vector<item_location>{ used_edevice }
-            : processed_edevices_locs;
+            ? std::vector<item_location> { used_edevice }
+            :
+            processed_edevices_locs;
         drop_locations efiles = pick_efile_items( p, "iuse::manage_efiles_files", file_sources,
-                                                  new_action );
+                                new_action );
         if( efiles.empty() ) {
             return std::nullopt;
         }
@@ -455,8 +461,9 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
 }
 
 // throws exception
-bool ccb::domains::items::read_extended_photos( const item &item_self,  std::vector<item::extended_photo_def> &extended_photos,
-                                 std::string_view var_name, bool insert_at_begin )
+bool ccb::domains::items::read_extended_photos( const item &item_self,
+        std::vector<item::extended_photo_def> &extended_photos,
+        std::string_view var_name, bool insert_at_begin )
 {
     bool result = false;
     std::optional<JsonValue> json_opt = json_loader::from_string_opt( item_self.get_var( var_name ) );
@@ -476,8 +483,9 @@ bool ccb::domains::items::read_extended_photos( const item &item_self,  std::vec
 }
 
 // throws exception
-void ccb::domains::items::write_extended_photos( item &item_self,  const std::vector<item::extended_photo_def> &extended_photos,
-                                  const std::string &var_name )
+void ccb::domains::items::write_extended_photos( item &item_self,
+        const std::vector<item::extended_photo_def> &extended_photos,
+        const std::string &var_name )
 {
     std::ostringstream extended_photos_data;
     JsonOut json( extended_photos_data );
@@ -530,10 +538,10 @@ static bool show_photo_selection( Character &p, item &it, const std::string &var
         photo_opts.push_back( { std::to_string( i ), menu_labels[i], true } );
     }
     const ccb::protocol::ChoiceAnswer *const photo_ans = ccb::sim::ChoiceSession::query_active(
-        p.world(),
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::show_photo_selection", _( "Photos saved on camera:" ),
-            std::move( photo_opts ) ) );
+                p.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::show_photo_selection", _( "Photos saved on camera:" ),
+                    std::move( photo_opts ) ) );
     if( photo_ans && !photo_ans->cancelled && photo_ans->selected_index &&
         *photo_ans->selected_index >= 0 &&
         static_cast<std::size_t>( *photo_ans->selected_index ) < descriptions.size() ) {
@@ -552,9 +560,9 @@ std::optional<int> iuse::view_photos( Character *p, item *it, const tripoint_bub
     };
     ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
     const ccb::protocol::ChoiceAnswer *const view_ans = ccb::sim::ChoiceSession::query_active(
-        world,
-        ccb::protocol::ChoiceSpec::select_one(
-            "iuse::view_photos", _( "View which photos?" ), std::move( view_options ) ) );
+                world,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::view_photos", _( "View which photos?" ), std::move( view_options ) ) );
     const int choice = ( view_ans && !view_ans->cancelled && view_ans->selected_index )
                        ? *view_ans->selected_index : -1;
 
@@ -600,10 +608,10 @@ std::optional<int> iuse::view_photos( Character *p, item *it, const tripoint_bub
             mon_opts.push_back( { std::to_string( i ), menu_labels[i], true } );
         }
         const ccb::protocol::ChoiceAnswer *const mon_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::view_monster_photos", _( "Your collection of monsters:" ),
-                std::move( mon_opts ) ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::view_monster_photos", _( "Your collection of monsters:" ),
+                        std::move( mon_opts ) ) );
         if( mon_ans && !mon_ans->cancelled && mon_ans->selected_index &&
             *mon_ans->selected_index >= 0 &&
             static_cast<std::size_t>( *mon_ans->selected_index ) < descriptions.size() ) {

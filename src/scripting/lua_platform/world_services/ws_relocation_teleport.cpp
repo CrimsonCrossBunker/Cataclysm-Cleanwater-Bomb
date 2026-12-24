@@ -1,4 +1,7 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
+#include "domains/character/char_movement_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -28,7 +31,7 @@ creature_teleport_outcome perform_creature_teleport(
     const tripoint_abs_ms before = creature.pos_abs();
     const bool was_in_vehicle = character && character->body_state().in_vehicle;
     const bool accepted = teleport::teleport_to_point( creature, *target_local, true, false, false,
-        options.force, options.force_safe );
+                          options.force, options.force_safe );
     Creature *moved = reference.get();
     if( !moved ) {
         bump_map_mutation_epoch();
@@ -60,9 +63,9 @@ sol::table teleport_creature_to_position(
                                       any_creature ? "services.relocation.teleport_creature" :
                                       "services.relocation.teleport_character";
     const std::string supported = std::string( api_name ) + ( avatar_only ?
-        " supports only an exact Avatar handle" : any_creature ?
-        " supports only an exact Creature handle" :
-        " supports only an exact Avatar or NPC handle" );
+                                  " supports only an exact Avatar handle" : any_creature ?
+                                  " supports only an exact Creature handle" :
+                                  " supports only an exact Avatar or NPC handle" );
     sol::state_view state( lua );
     const character_teleport_options options =
         read_character_teleport_options( requested_options, api_name );
@@ -91,8 +94,8 @@ sol::table teleport_creature_to_position(
         return make_game_error_result( state, error.value_or( game_handle_error{
             "invalid_handle",
             std::string( api_name ) + ( avatar_only ? " could not resolve the Avatar handle" :
-            any_creature ? " could not resolve the Creature handle" :
-            " could not resolve the Character handle" )
+                                        any_creature ? " could not resolve the Creature handle" :
+                                        " could not resolve the Character handle" )
         } ) );
     }
 
@@ -252,7 +255,7 @@ std::optional<game_handle_error> validate_npc_relocation_state( const npc &value
         };
     }
     if( value.is_auto_moving() || value.has_destination() ||
-        value.has_destination_activity() ) {
+        ccb::domains::character::has_destination_activity( value ) ) {
         return game_handle_error{
             "unsupported_state",
             "services.relocation.move does not support an auto-moving NPC or an NPC with a destination"

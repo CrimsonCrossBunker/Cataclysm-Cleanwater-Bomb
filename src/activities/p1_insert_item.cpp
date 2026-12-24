@@ -5,7 +5,8 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
 #include "activities/activity_item_handling.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
@@ -52,6 +53,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
 
@@ -90,13 +92,13 @@ static bool is_bulk_load( const item_location &lhs, const item_location &rhs )
 static bool is_empty_stackable_container_stack( const item_location &loc )
 {
     return loc && loc->count_by_charges() && loc->charges > 1 &&
-           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *(loc) );
+           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *( loc ) );
 }
 
 static bool is_empty_stackable_container( const item_location &loc )
 {
     return loc && loc->count_by_charges() && loc->charges > 0 &&
-           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *(loc) );
+           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *( loc ) );
 }
 
 static item_location single_container_from_stack( item_location &loc )
@@ -120,7 +122,7 @@ insert_item_activity_actor insert_item_activity_actor::client_view()
 void insert_item_activity_actor::remember_owned_locations( const Character &who )
 {
     owned_selection = capture_insert_selection( who, holster, items,
-        allow_fill_count_by_charge_item_nested );
+                      allow_fill_count_by_charge_item_nested );
     owned_unsealed.clear();
     for( const item_location &container : handler.pending_containers() ) {
         if( container ) {
@@ -171,7 +173,7 @@ void insert_item_activity_actor::start( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    all_pockets_rigid = ccb::domains::items::all_pockets_rigid( *(holster) );
+    all_pockets_rigid = ccb::domains::items::all_pockets_rigid( *( holster ) );
     const int total_moves = item_move_cost( who, items.front().first, false );
     act.moves_left = total_moves;
     act.moves_total = total_moves;
@@ -198,7 +200,7 @@ ret_val<void> try_insert_single_item( item_location &holster, item &it,
                                            holster->tname() );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
             ccb::sim::ChoiceSession::consume_active( carrier->world(),
-                ccb::protocol::ChoiceSpec::confirm( "activity::wield_to_fit", prompt_msg ) );
+                    ccb::protocol::ChoiceSpec::confirm( "activity::wield_to_fit", prompt_msg ) );
         if( ans && ans->confirmed && !ans->cancelled && carrier->wield( *holster.get_item() ) ) {
             holster = carrier->get_wielded_item();
             ret = holster.parents_can_contain_recursive( &it );
@@ -239,7 +241,7 @@ ret_val<void> try_insert_charges( item_location &holster, drop_location &holster
                                            max_parent_charges.value(), it.tname( max_parent_charges.value() ), holster->tname() );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
             ccb::sim::ChoiceSession::consume_active( carrier->world(),
-                ccb::protocol::ChoiceSpec::confirm( "activity::wield_to_fit_charges", prompt_msg ) );
+                    ccb::protocol::ChoiceSpec::confirm( "activity::wield_to_fit_charges", prompt_msg ) );
         ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( carrier->world() );
         if( !ans && session != nullptr && session->has_pending_choice() ) {
             return ret_val<void>::make_failure( std::string() );

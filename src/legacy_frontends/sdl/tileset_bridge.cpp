@@ -1,5 +1,7 @@
 #include "legacy_frontends/tileset_bridge.h"
 
+#include "domains/systems/cached_options.h"
+
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/screen_shake.h"
@@ -18,6 +20,15 @@ bool is_tileset_build_enabled()
 {
 #if defined(TILES)
     return true;
+#else
+    return false;
+#endif
+}
+
+bool is_tileset_render_active()
+{
+#if defined(TILES)
+    return use_tiles && static_cast<bool>( tilecontext );
 #else
     return false;
 #endif
@@ -126,6 +137,15 @@ bool expire_tileset_hit_animations_bridge()
 {
 #if defined(TILES)
     return tilecontext && tilecontext->expire_hit_animations();
+#else
+    return false;
+#endif
+}
+
+bool has_tileset_pending_hit_or_async_anim_bridge()
+{
+#if defined(TILES)
+    return tilecontext && tilecontext->has_pending_hit_or_async_anim();
 #else
     return false;
 #endif

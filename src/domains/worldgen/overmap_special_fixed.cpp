@@ -15,6 +15,7 @@
 
 #include "domains/camp/basecamp.h"
 #include "domains/systems/cata_assert.h"
+#include "domains/worldgen/overmap_speculative_prefetch.h"
 #include "domains/worldgen/city.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/debug.h"
@@ -266,9 +267,9 @@ int fixed_overmap_special_data::score_rotation_at( const overmap &om, const trip
             con.connection == overmap_connection_local_road &&
             ( region.place_roads || region.overmap_highway.has_value() ) &&
             !oter->has_flag( oter_flags::bridge ) &&
-            north_america::controlled_highway_at( om.world(),
-                    project_to<coords::omt>( om.pos() ) + rp.xy().raw(),
-                    region.city_spec && region.get_settings_city().city_size > 0 ) ) {
+            om.cached_controlled_highway(
+                project_to<coords::omt>( om.pos() ) + rp.xy().raw(),
+                region.city_spec && region.get_settings_city().city_size > 0 ) ) {
             return -1;
         }
 
@@ -295,23 +296,9 @@ special_placement_result fixed_overmap_special_data::place(
             om.ter_set( location, tid );
             if( elem.camp_owner.has_value() ) {
                 // This always results in z=0, but pos() doesn't return z-level information...
-                tripoint_abs_omt camp_loc = { project_combine( om.pos(), location.xy() ), 0 };
-                ccb::sim::WorldRuntime *const wr = om.world();
-                cata_assert( wr != nullptr && wr->active_map_context() != nullptr &&
-                             wr->overmaps() != nullptr );
-                map &here = wr->current_map();
-                here.add_camp( camp_loc, "faction_camp", false );
-                overmapbuffer &omb = *wr->overmaps();
-                std::optional<basecamp *> bcp = omb.find_camp( camp_loc.xy() );
-                if( !bcp ) {
-                    debugmsg( "Camp placement during special generation failed at %s", camp_loc.to_string() );
-                } else {
-                    basecamp *temp_camp = *bcp;
-                    temp_camp->set_owner( elem.camp_owner.value() );
-                    temp_camp->set_name( elem.camp_name.translated() );
-                    // FIXME? Camp types are raw strings! Not ideal.
-                    temp_camp->define_camp( camp_loc, "faction_base_bare_bones_NPC_camp_0", false );
-                }
+                const tripoint_abs_omt camp_loc = { project_combine( om.pos(), location.xy() ), 0 };
+                place_or_defer_special_camp( om, camp_loc, elem.camp_owner.value(),
+                                             elem.camp_name.translated() );
             }
             if( blob ) {
                 for( int x = -2; x <= 2; x++ ) {

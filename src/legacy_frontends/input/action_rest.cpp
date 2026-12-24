@@ -25,7 +25,7 @@
 #include <utility>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_wait_service.h"
 #include "core/android_ui_mode.h" // IWYU pragma: keep
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
@@ -75,7 +75,6 @@
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/mdarray.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/movement/move_mode.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_world_session.h"
@@ -119,6 +118,8 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/map/map.h"
 
 enum class direction : unsigned int;
 
@@ -170,7 +171,7 @@ void action_wait()
         return;
     }
 
-    if( player_character.has_alarm_clock() ) {
+    if( ccb::domains::character::has_alarm_clock( player_character ) ) {
         int alarm_query = try_set_alarm();
         if( !lifetime || !context ||
             alarm_query == ccb::sim::prompts::PROMPT_CANCEL ) {
@@ -179,7 +180,7 @@ void action_wait()
         setting_alarm = alarm_query == 1;
     }
 
-    const bool has_watch = player_character.has_watch() || setting_alarm;
+    const bool has_watch = ccb::domains::character::has_watch( player_character ) || setting_alarm;
 
     struct wait_menu_entry {
         int retval;
@@ -202,7 +203,7 @@ void action_wait()
                                    : target;
         menu_entries.push_back( { retval, hotkey, opt_id, text } );
         choices.emplace( retval, wait_selection{ origin, target,
-                target == "duration" ? duration : 0_turns, setting_alarm } );
+                         target == "duration" ? duration : 0_turns, setting_alarm } );
     };
 
     if( setting_alarm ) {
@@ -257,7 +258,7 @@ void action_wait()
 
     // NOLINTNEXTLINE(cata-text-style): spaces required for concatenation
     std::string prompt_text = has_watch ? string_format( _( "It's %s now.  " ),
-        to_string_time_of_day( calendar::turn ) ) : "";
+                              to_string_time_of_day( calendar::turn ) ) : "";
     prompt_text += setting_alarm ? _( "Set alarm for when?" ) : _( "Wait for how long?" );
 
     std::vector<ccb::sim::prompts::PromptMenuOption> options;
@@ -304,7 +305,8 @@ void action_sleep()
     // List all active items, bionics or mutations so player can deactivate them
     std::vector<std::string> active;
     for( item_location &it : player_character.all_items_loc() ) {
-        if( it->has_flag( flag_LITCIG ) || ( it->active && ccb::domains::items::ammo_sufficient( *(it),  &player_character ) &&
+        if( it->has_flag( flag_LITCIG ) || ( it->active &&
+                                             ccb::domains::items::ammo_sufficient( *( it ),  &player_character ) &&
                                              it->is_tool() && !it->has_flag( flag_SLEEP_IGNORE ) ) ) {
             active.push_back( it->tname() );
         }
@@ -377,14 +379,14 @@ void action_sleep()
     if( player_character.is_deaf() && !player_character.has_flag( json_flag_ALARMCLOCK ) ) {
         deaf_text = _( "<color_c_red> (DEAF!)</color>" );
     }
-    if( player_character.has_alarm_clock() ) {
+    if( ccb::domains::character::has_alarm_clock( player_character ) ) {
         /* Ask player whether they want to set an alarm. */
         bool can_hibernate = player_character.get_hunger() < -60 &&
                              player_character.has_active_mutation( trait_HIBERNATE );
 
         std::string alarm_text = can_hibernate ?
                                  _( "You're engorged to hibernate.  The alarm would only attract attention.  "
-           "Set an alarm anyway?" ) :
+                                    "Set an alarm anyway?" ) :
                                  _( "You have an alarm clock.  Set an alarm?" );
         alarm_text += deaf_text;
 

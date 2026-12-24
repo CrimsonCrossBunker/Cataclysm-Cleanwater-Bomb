@@ -44,7 +44,6 @@ extern "C" {
 
 #include "domains/character/bodypart.h" // IWYU pragma: export
 #include "domains/systems/calendar.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/systems/coordinates.h" // IWYU pragma: export
 #include "domains/creatures/creature.h" // IWYU pragma: export
 #include "domains/creatures/creature_tracker.h" // IWYU pragma: export
@@ -55,7 +54,6 @@ extern "C" {
 #include "domains/items/gun_mode.h" // IWYU pragma: export
 #include "sim/world/world_runtime.h" // IWYU pragma: export
 #include "sim/world/world_sim_ops.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/itype.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_coords.h" // IWYU pragma: export
 #include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: export
@@ -64,15 +62,12 @@ extern "C" {
 #include "domains/systems/magic.h" // IWYU pragma: export
 #include "domains/systems/magic_enchantment.h" // IWYU pragma: export
 #include "domains/character/martialarts.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/systems/memorial_logger.h" // IWYU pragma: export
 #include "domains/systems/memory_fast.h" // IWYU pragma: export
 #include "domains/creatures/mongroup.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/npc/npctalk.h" // IWYU pragma: export
 #include "domains/movement/move_mode.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/systems/overmapbuffer.h" // IWYU pragma: export
 #include "domains/systems/profession.h" // IWYU pragma: export
 #include "domains/systems/rng.h" // IWYU pragma: export
@@ -81,7 +76,6 @@ extern "C" {
 #include "domains/dialogue/talker_topic.h" // IWYU pragma: export
 #include "domains/systems/translation.h" // IWYU pragma: export
 #include "domains/systems/units.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/vehicles/vpart_position.h" // IWYU pragma: export
 #include "domains/worldgen/weather.h" // IWYU pragma: export
 #include "domains/systems/widget.h" // IWYU pragma: export

@@ -19,9 +19,12 @@ class quad_batch
 {
     public:
         void append_quad( float x, float y, float w, float h, const SDL_FColor &color );
+        void append_diamond( float x, float y, float w, float h, const SDL_FColor &color );
         // `src` in texels of a tex_w x tex_h texture
         void append_textured_quad( const SDL_Rect &dst, const SDL_Rect &src, int tex_w, int tex_h,
                                    const SDL_FColor &color );
+        void append_textured_diamond( float x, float y, float w, float h, const SDL_Rect &src,
+                                      int tex_w, int tex_h, const SDL_FColor &color );
         void clear();
         bool empty() const;
         int vertex_count() const;
@@ -31,6 +34,9 @@ class quad_batch
         void reserve_quads( int quads );
 
     private:
+        void append_four( const SDL_FPoint &p0, const SDL_FPoint &p1, const SDL_FPoint &p2,
+                          const SDL_FPoint &p3, const SDL_FColor &color,
+                          float u0, float v0, float u1, float v1 );
         void append( float x, float y, float w, float h, const SDL_FColor &color,
                      float u0, float v0, float u1, float v1 );
         std::vector<SDL_Vertex> vertices_;

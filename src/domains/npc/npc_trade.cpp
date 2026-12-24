@@ -12,6 +12,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/systems/options.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
 
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
 static const efftype_id effect_lying_down( "lying_down" );
@@ -54,7 +55,7 @@ ret_val<void> npc::wants_to_sell( const item_location &it, const int at_price,
         if( ig.can_sell( *this, &buyer ) ) {
             continue;
         }
-        item const *const check_it = ccb::domains::items::this_or_single_content( *(it) );
+        item const *const check_it = ccb::domains::items::this_or_single_content( *( it ) );
         if( item_group::group_contains_item( ig.id, check_it->typeId() ) ) {
             return ret_val<void>::make_failure( ig.get_refusal() );
         }
@@ -461,7 +462,8 @@ double npc::value( const item &it, double market_price ) const
     float ret = 1;
     if( ccb::domains::items::is_maybe_melee_weapon( it ) || it.is_gun() ) {
         // todo: remove when weapon_value takes an item_location
-        double wield_val = weapon ? ccb::domains::character::evaluate_weapon( *this,  *weapon ) : ccb::domains::character::evaluate_weapon( *this,  null_item_reference() );
+        double wield_val = weapon ? ccb::domains::character::evaluate_weapon( *this,
+                           *weapon ) : ccb::domains::character::evaluate_weapon( *this,  null_item_reference() );
         double weapon_val = ccb::domains::character::evaluate_weapon( *this,  it ) - wield_val;
 
         if( weapon_val > 0 ) {

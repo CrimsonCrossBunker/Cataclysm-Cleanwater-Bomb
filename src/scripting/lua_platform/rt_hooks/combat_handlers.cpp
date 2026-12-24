@@ -1,5 +1,8 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -10,6 +13,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/combat/weakpoint.h"
 #include "domains/character/player_control.h"
+#include "domains/character/char_movement_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -277,9 +281,9 @@ std::optional<bool> invoke_technique_condition_handler(
 
     const item_location weapon = character.used_weapon();
     std::string mount_kind = "none";
-    if( character.get_steed_type() == steed_type::ANIMAL ) {
+    if( ccb::domains::character::get_steed_type( character ) == steed_type::ANIMAL ) {
         mount_kind = "animal";
-    } else if( character.get_steed_type() == steed_type::MECH ) {
+    } else if( ccb::domains::character::get_steed_type( character ) == steed_type::MECH ) {
         mount_kind = "mech";
     }
 

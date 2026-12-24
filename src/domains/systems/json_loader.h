@@ -35,6 +35,7 @@ class json_loader
         static JsonValue from_flexbuffer( std::vector<uint8_t> buffer ) noexcept( false );
         static JsonValue from_flexbuffer_slice( std::shared_ptr<const std::string> owner,
                                                 size_t offset, size_t size ) noexcept( false );
+        static void clear_caches();
 
 };
 

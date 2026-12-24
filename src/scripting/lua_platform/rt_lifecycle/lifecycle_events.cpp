@@ -126,6 +126,7 @@ void notify_character_ready( Character &actor, bool new_character )
         if( owner->world_is_ready ) {
             dispatch_character_lifecycle( *owner, "character_ready", actor, new_character );
             if( !lifetime ) {
+                owner->char_recurring_schedule_cache.erase( &actor );
                 return;
             }
         } else {
@@ -290,6 +291,15 @@ void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
                                   "Lua-first world state was not loaded: " + world_error );
     }
     runtime_process_tasks();
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( !owner || !owner->lua || owner->callback_depth != 0 ) {
+            continue;
+        }
+        lua_State *const lua = owner->lua->lua_state();
+        lua_gc( lua, LUA_GCCOLLECT );
+        lua_gc( lua, LUA_GCINC, 150, 200, 11 );
+        owner->gc_inc_configured = true;
+    }
 }
 
 void resume_world_ready_for_tests( ccb::sim::WorldRuntime *const world )
@@ -307,6 +317,10 @@ void resume_world_ready_for_tests( ccb::sim::WorldRuntime *const world )
             target_world = owner->world_runtime;
         }
         owner->world_is_ready = true;
+        if( owner->lua && !owner->gc_inc_configured ) {
+            lua_gc( owner->lua->lua_state(), LUA_GCINC, 150, 200, 11 );
+            owner->gc_inc_configured = true;
+        }
     }
     if( target_world != nullptr ) {
         detail::start_runtime_event_bridge( target_world );
@@ -405,22 +419,22 @@ void invoke_character_task( Character &actor, time_point due, const std::string 
 namespace
 {
 
-void process_legacy_character_recurring(
+rt_lifecycle_detail::recurring_step_result process_legacy_character_recurring(
     runtime &owner, const runtime::character_recurring_registration &registration,
     Character &character, const character_action_guard &lifetime,
     const std::int64_t now )
 {
-    const std::string failure_key = registration.due_variable + ':' +
-                                    std::to_string( character.getID().get_value() );
     const std::optional<std::int64_t> due =
         rt_lifecycle_detail::read_character_recurring_due( character, registration.due_variable );
     const bool first_schedule = !due.has_value();
     if( due && *due > now ) {
-        return;
+        return rt_lifecycle_detail::recurring_step_result{ true, *due };
     }
     if( owner.callback_depth >= 16 ) {
-        return;
+        return rt_lifecycle_detail::recurring_step_result{ false, 0 };
     }
+    const std::string failure_key = registration.due_variable + ':' +
+                                    std::to_string( character.getID().get_value() );
     sol::table payload = owner.lua->create_table();
     payload["character"] = platform_creature_handle( owner, character );
     payload["first_schedule"] = first_schedule;
@@ -434,7 +448,7 @@ void process_legacy_character_recurring(
     if( !first_schedule ) {
         const auto effect = owner.handlers.find( registration.effect_handler );
         if( effect == owner.handlers.end() ) {
-            return;
+            return rt_lifecycle_detail::recurring_step_result{ false, 0 };
         }
         sol::protected_function callback = effect->second.callback;
         callback_scope scope( owner, &character );
@@ -445,18 +459,18 @@ void process_legacy_character_recurring(
         }
     }
     if( !lifetime ) {
-        return;
+        return rt_lifecycle_detail::recurring_step_result{ false, 0 };
     }
     const auto interval = owner.handlers.find( registration.interval_handler );
     if( interval == owner.handlers.end() ) {
-        return;
+        return rt_lifecycle_detail::recurring_step_result{ false, 0 };
     }
     sol::protected_function interval_callback = interval->second.callback;
     callback_scope scope( owner, &character );
     const sol::protected_function_result interval_result =
         detail::call_protected_with_traceback( interval_callback, payload );
     if( !lifetime ) {
-        return;
+        return rt_lifecycle_detail::recurring_step_result{ false, 0 };
     }
     std::optional<std::int64_t> interval_turns;
     if( interval_result.valid() && interval_result.return_count() == 1 &&
@@ -485,7 +499,7 @@ void process_legacy_character_recurring(
                 maximum_character_recurrence_turns ?
                 std::numeric_limits<std::int64_t>::max() :
                 now + maximum_character_recurrence_turns ) );
-        return;
+        return rt_lifecycle_detail::recurring_step_result{ false, 0 };
     }
     owner.reported_character_recurring_failures.erase( failure_key );
     if( now > std::numeric_limits<std::int64_t>::max() - *interval_turns ) {
@@ -495,6 +509,7 @@ void process_legacy_character_recurring(
     } else {
         character.set_value( registration.due_variable, static_cast<double>( now + *interval_turns ) );
     }
+    return rt_lifecycle_detail::recurring_step_result{ false, 0 };
 }
 
 } // namespace
@@ -527,21 +542,53 @@ void runtime_process_character_recurring( Character &character )
         return;
     }
     const std::int64_t now = to_turn<std::int64_t>( calendar::now( character.world() ) );
+    const bool is_avatar = character.script_actor_kind() == "avatar";
+    const character_id actor_id = character.getID();
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
-        if( !owner || !owner->world_is_ready ) {
+        if( !owner || !owner->world_is_ready || owner->character_recurring_handlers.empty() ) {
             continue;
         }
+        const std::uint64_t val_rev = character.values_revision();
+        const std::uint64_t script_rev = character.identity().lua_character_state.revision();
+        const auto cached = owner->char_recurring_schedule_cache.find( &character );
+        if( cached != owner->char_recurring_schedule_cache.end() &&
+            cached->second.id == actor_id &&
+            cached->second.is_avatar == is_avatar &&
+            cached->second.handler_count == owner->character_recurring_handlers.size() &&
+            cached->second.values_revision == val_rev &&
+            cached->second.script_state_revision == script_rev &&
+            now >= cached->second.cached_at_turn &&
+            now < cached->second.next_due_turn ) {
+            continue;
+        }
+        bool cacheable = true;
+        std::int64_t min_next_due = std::numeric_limits<std::int64_t>::max();
         for( std::size_t idx = 0; idx < owner->character_recurring_handlers.size(); ++idx ) {
-            if( !owner->character_recurring_handlers[idx].hook_id.empty() ) {
-                rt_lifecycle_detail::process_hook_character_recurring(
-                    *owner, idx, character, lifetime, now );
-            } else {
-                process_legacy_character_recurring(
+            const rt_lifecycle_detail::recurring_step_result step =
+                !owner->character_recurring_handlers[idx].hook_id.empty()
+                ? rt_lifecycle_detail::process_hook_character_recurring(
+                    *owner, idx, character, lifetime, now )
+                : process_legacy_character_recurring(
                     *owner, owner->character_recurring_handlers[idx], character, lifetime, now );
-            }
             if( !lifetime ) {
+                owner->char_recurring_schedule_cache.erase( &character );
                 return;
             }
+            cacheable &= step.cacheable;
+            min_next_due = std::min( min_next_due, step.next_due );
+        }
+        if( cacheable && min_next_due > now ) {
+            owner->char_recurring_schedule_cache[&character] = runtime::char_recurring_schedule_entry{
+                actor_id,
+                is_avatar,
+                owner->character_recurring_handlers.size(),
+                character.values_revision(),
+                character.identity().lua_character_state.revision(),
+                now,
+                min_next_due
+            };
+        } else {
+            owner->char_recurring_schedule_cache.erase( &character );
         }
     }
 }
@@ -658,9 +705,19 @@ void process_character_turn_tasks( Character &actor )
     }
 }
 
+void runtime_forget_character_recurring_cache( const Character &character )
+{
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( owner ) {
+            owner->char_recurring_schedule_cache.erase( &character );
+        }
+    }
+}
+
 void clear_character_turn_tasks( Character &actor )
 {
     actor.identity().lua_turn_tasks.clear();
+    runtime_forget_character_recurring_cache( actor );
     ccb::sim::WorldRuntime *const world = actor.world();
     auto *const tasks =
         world != nullptr && world->sim_ops() != nullptr ?

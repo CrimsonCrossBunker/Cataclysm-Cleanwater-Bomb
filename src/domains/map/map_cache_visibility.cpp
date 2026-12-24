@@ -1,175 +1,17 @@
 #include "map_internal.h"
+#include "domains/map/map_cache_vehicle_overlay.h"
+#include <chrono>
+#include <cstdlib>
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/player_session_state.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/creatures/monster.h"
 
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );
-
-
-void map::set_transparency_cache_dirty( const int zlev )
-{
-    if( inbounds_z( zlev ) ) {
-        get_cache( zlev ).transparency_cache_dirty.set();
-        ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  zlev );
-    }
-}
-
-
-void map::set_transparency_cache_dirty( const tripoint_bub_ms &p, bool field )
-{
-    if( inbounds( p ) ) {
-        const tripoint_bub_sm smp = coords::project_to<coords::sm>( p );
-        get_cache( smp.z() ).transparency_cache_dirty.set( smp.x() * MAPSIZE + smp.y() );
-        ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  smp.z() );
-        if( !field && world() != nullptr && world()->creatures() != nullptr ) {
-            world()->creatures()->invalidate_reachability_cache();
-        }
-    }
-}
-
-
-void map::set_seen_cache_dirty( const tripoint_bub_ms &change_location )
-{
-    if( inbounds( change_location ) ) {
-        level_cache &cache = get_cache( change_location.z() );
-        if( cache.seen_cache_dirty ) {
-            return;
-        }
-        if( cache.seen_cache[change_location.x()][change_location.y()] != 0.0 ||
-            cache.camera_cache[change_location.x()][change_location.y()] != 0.0 ) {
-            cache.seen_cache_dirty = true;
-        }
-    }
-}
-
-
-void map::set_seen_cache_dirty( const int zlevel )
-{
-    if( inbounds_z( zlevel ) ) {
-        level_cache &cache = get_cache( zlevel );
-        cache.seen_cache_dirty = true;
-    }
-}
-
-
-void map::set_draw_points_cache_dirty()
-{
-    // Saturation keeps all observers dirty instead of wrapping to a version
-    // they may have already acknowledged.
-    if( cache_state_.draw_cache_revision_ != std::numeric_limits<uint64_t>::max() ) {
-        ++cache_state_.draw_cache_revision_;
-    }
-}
-
-
-void map::set_outside_cache_dirty( const int zlev )
-{
-    if( inbounds_z( zlev ) ) {
-        get_cache( zlev ).outside_cache_dirty = true;
-        ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  zlev );
-    }
-}
-
-
-void map::set_floor_cache_dirty( const int zlev )
-{
-    if( inbounds_z( zlev ) ) {
-        get_cache( zlev ).floor_cache_dirty = true;
-        ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  zlev );
-    }
-}
-
-
-void ccb::domains::maps::set_lightmap_cache_dirty( map &map_self,  const int zlev )
-{
-    if( map_self.inbounds_z( zlev ) ) {
-        map_self.get_cache( zlev ).lightmap_dirty = true;
-    }
-}
-
-
-void ccb::domains::maps::set_lightmap_cache_dirty_below( map &map_self,  const int zlev )
-{
-    for( int z = zlev; z >= map_self.min_z(); z-- ) {
-        if( map_self.inbounds_z( z ) ) {
-            map_self.get_cache( z ).lightmap_dirty = true;
-        }
-    }
-}
-
-
-bool ccb::domains::maps::memory_cache_dec_is_dirty( const map &map_self,  const tripoint_bub_ms &p )
-{
-    if( !map_self.inbounds( p ) ) {
-        debugmsg( "memory_cache_dec_is_dirty called on out of bounds position" );
-        return true;
-    }
-    return !map_self.get_cache( p.z() ).map_memory_cache_dec[p.x() + p.y() * MAPSIZE_Y];
-}
-
-
-void ccb::domains::maps::memory_cache_dec_set_dirty( const map &map_self,  const tripoint_bub_ms &p,
-        bool value )
-{
-    if( !map_self.inbounds( p ) ) {
-        debugmsg( "memory_cache_dec_set_dirty called on out of bounds position" );
-        return;
-    }
-    map_self.get_cache( p.z() ).map_memory_cache_dec[p.x() + p.y() * MAPSIZE_Y] = !value;
-}
-
-
-bool ccb::domains::maps::memory_cache_ter_is_dirty( const map &map_self,  const tripoint_bub_ms &p )
-{
-    if( !map_self.inbounds( p ) ) {
-        debugmsg( "memory_cache_ter_is_dirty called on out of bounds position" );
-        return true;
-    }
-    return !map_self.get_cache( p.z() ).map_memory_cache_ter[p.x() + p.y() * MAPSIZE_Y];
-}
-
-
-void ccb::domains::maps::memory_cache_ter_set_dirty( const map &map_self,  const tripoint_bub_ms &p,
-        bool value )
-{
-    if( !map_self.inbounds( p ) ) {
-        debugmsg( "memory_cache_ter_set_dirty called on out of bounds position" );
-        return;
-    }
-    map_self.get_cache( p.z() ).map_memory_cache_ter[p.x() + p.y() * MAPSIZE_Y] = !value;
-}
-
-
-void ccb::domains::maps::memory_clear_vehicle_points( const map &map_self,  const vehicle &veh )
-{
-    Character *const player_character = map_self.world() != nullptr ? map_self.world()->primary_avatar()
-                                        : nullptr;
-    if( player_character == nullptr ) {
-        return;
-    }
-    for( const tripoint_abs_ms &p : veh.get_points() ) {
-        if( !map_self.inbounds( p ) ) {
-            continue;
-        }
-        ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  map_self.get_bub( p ), true );
-        ccb::domains::character::memorize_clear_decoration( *player_character, p, "vp_" );
-    }
-}
-
-
-void map::invalidate_map_cache( const int zlev )
-{
-    if( inbounds_z( zlev ) ) {
-        level_cache &ch = get_cache( zlev );
-        ch.floor_cache_dirty = true;
-        ch.seen_cache_dirty = true;
-        ch.outside_cache_dirty = true;
-        ch.lightmap_dirty = true;
-        set_transparency_cache_dirty( zlev );
-    }
-}
 
 
 const_maptile map::maptile_at( const tripoint_bub_ms &p ) const
@@ -254,11 +96,10 @@ void mark_nonuniform_floor_gaps( const submap &cur_submap, const submap *const b
 
 void ccb::domains::maps::build_outside_cache( map &map_self,  const int zlev )
 {
-    auto *ch_lazy = map_self.get_cache_lazy( zlev );
-    if( !ch_lazy || !ch_lazy->outside_cache_dirty ) {
+    level_cache &ch = map_self.get_cache( zlev );
+    if( !ch.outside_cache_dirty ) {
         return;
     }
-    level_cache &ch = *ch_lazy;
     ch.vehicle_overlay_dirty = true;
 
     // Make a bigger cache to avoid bounds checking
@@ -429,11 +270,10 @@ std::bitset<OVERMAP_LAYERS> ccb::domains::maps::get_inter_level_visibility( cons
 
 bool ccb::domains::maps::build_floor_cache( map &map_self,  const int zlev )
 {
-    auto *ch_lazy = map_self.get_cache_lazy( zlev );
-    if( !ch_lazy || !ch_lazy->floor_cache_dirty ) {
+    level_cache &ch = map_self.get_cache( zlev );
+    if( !ch.floor_cache_dirty ) {
         return false;
     }
-    level_cache &ch = *ch_lazy;
     ch.vehicle_overlay_dirty = true;
 
     auto &floor_cache = ch.floor_cache;
@@ -491,114 +331,26 @@ void ccb::domains::maps::build_floor_caches( map &map_self )
     }
 }
 
-
-static void vehicle_caching_internal( level_cache &zch, const vpart_reference &vp, vehicle &v,
-                                      const tripoint_bub_ms &part_pos )
-{
-    auto &outside_cache = zch.outside_cache;
-    auto &transparency_cache = zch.transparency_cache;
-    auto &floor_cache = zch.floor_cache;
-
-    const size_t part = vp.part_index();
-
-    bool vehicle_is_opaque = vp.has_feature( VPFLAG_OPAQUE ) && !vp.part().is_broken();
-
-    if( vehicle_is_opaque ) {
-        int dpart = v.part_with_feature( part, VPFLAG_OPENABLE, true );
-        if( dpart < 0 || !v.part( dpart ).open ) {
-            transparency_cache[part_pos.x()][part_pos.y()] = LIGHT_TRANSPARENCY_SOLID;
-        } else {
-            vehicle_is_opaque = false;
-        }
-    }
-
-    if( vehicle_is_opaque || vp.is_inside() ) {
-        outside_cache[part_pos.x()][part_pos.y()] = false;
-    }
-
-    if( ( vp.has_feature( VPFLAG_BOARDABLE ) && !vp.part().is_broken() ) ||
-        ( v.is_subtile() && v.can_stand_on_part( static_cast<int>( vp.part_index() ) ) ) ) {
-        if( v.is_subtile() ) {
-            zch.vehicle_roof_cache[part_pos.x()][part_pos.y()] = true;
-        } else {
-            floor_cache[part_pos.x()][part_pos.y()] = true;
-        }
-    }
-}
-
-
-void ccb::domains::maps::do_vehicle_caching( map &map_self,  int z )
-{
-    level_cache *ch = map_self.get_cache_lazy( z );
-    if( !ch ) {
-        return;
-    }
-    for( vehicle *v : ch->vehicle_list ) {
-        for( const vpart_reference &vp : v->get_all_parts_with_fakes() ) {
-            const tripoint_bub_ms part_pos = v->bub_part_pos( map_self, vp.part() );
-            if( !map_self.inbounds( part_pos.xy() ) ) {
-                continue;
-            }
-            vehicle_caching_internal( map_self.get_cache( part_pos.z() ), vp, *v, part_pos );
-            if( part_pos.z() < map_self.max_z() &&
-                ( vp.has_feature( VPFLAG_ROOF ) || vp.has_feature( VPFLAG_OPAQUE ) ) ) {
-                level_cache &above = map_self.get_cache( part_pos.z() + 1 );
-                if( v->is_subtile() ) {
-                    above.vehicle_roof_cache[part_pos.x()][part_pos.y()] = true;
-                } else {
-                    above.floor_cache[part_pos.x()][part_pos.y()] = true;
-                }
-            }
-        }
-    }
-}
-
-
 namespace
 {
-bool collect_vehicle_overlay_dirty( map &map_self, const int minz, const int maxz,
-                                    std::size_t &vehicle_index )
-{
-    bool dirty = false;
-    auto &versions = map_self.cache_state().vehicle_overlay_versions_;
-    for( int z = minz; z <= maxz; z++ ) {
-        const level_cache *cache = map_self.get_cache_lazy( z );
-        if( !cache ) {
-            dirty = true;
-            continue;
-        }
-        dirty |= cache->vehicle_overlay_dirty || cache->outside_cache_dirty ||
-                 cache->floor_cache_dirty || cache->transparency_cache_dirty.any();
-        for( const vehicle *veh : cache->vehicle_list ) {
-            const auto version = std::make_pair( veh, veh->map_cache_revision );
-            if( vehicle_index == versions.size() ) {
-                versions.push_back( version );
-                dirty = true;
-            } else if( versions[vehicle_index] != version ) {
-                versions[vehicle_index] = version;
-                dirty = true;
-            }
-            dirty |= veh->map_cache_revision == UINT64_MAX;
-            ++vehicle_index;
-        }
-    }
-    return dirty;
-}
-
 void update_character_light_cache( map &map_self, const Character &player_character )
 {
     CATA_PROFILE_SCOPE_NAMED( "map.character_light_cache" );
     map_self.cache_state().current_char_lights.clear();
     const auto record_light = [&map_self]( const Character & ch ) {
-        float light = ccb::domains::character::active_light( ch );
+        const float held_luminance = ccb::domains::character::active_light( ch );
+        float light = 0.0f;
         if( ch.has_effect( effect_onfire ) ) {
-            light += 8.0f;
+            light = 8.0f;
         } else if( ch.has_effect( effect_haslight ) ) {
-            light += 4.0f;
+            light = 4.0f;
         }
-        // A non-emitting character cannot change the lightmap by moving.
-        // Still track all emitting characters so movement and extinction invalidate it.
-        if( light != 0.0f ) {
+        // Match apply_character_light(): sub-threshold items (<= LIGHT_AMBIENT_LOW)
+        // emit no light source and must not dirty the lightmap when walking.
+        if( held_luminance > LIGHT_AMBIENT_LOW ) {
+            light = std::max( light, held_luminance );
+        }
+        if( light > 0.0f ) {
             map_self.cache_state().current_char_lights.push_back( { light, ch.pos_bub() } );
         }
     };
@@ -609,108 +361,233 @@ void update_character_light_cache( map &map_self, const Character &player_charac
             record_light( guy );
         }
     }
-    if( map_self.cache_state().current_char_lights != map_self.cache_state().cached_char_lights ) {
-        for( const ccb::domains::maps::MapCacheState::char_light_state &s :
-             map_self.cache_state().cached_char_lights ) {
+    auto &prev_lights = map_self.cache_state().cached_char_lights;
+    auto &cur_lights = map_self.cache_state().current_char_lights;
+    if( cur_lights != prev_lights ) {
+        const bool same_size = cur_lights.size() == prev_lights.size();
+        for( std::size_t i = 0; i < prev_lights.size(); ++i ) {
+            const auto &s = prev_lights[i];
+            if( same_size && cur_lights[i] == s ) {
+                continue;
+            }
             ccb::domains::maps::set_lightmap_cache_dirty( map_self, s.pos.z() );
         }
-        for( const ccb::domains::maps::MapCacheState::char_light_state &s :
-             map_self.cache_state().current_char_lights ) {
+        for( std::size_t i = 0; i < cur_lights.size(); ++i ) {
+            const auto &s = cur_lights[i];
+            if( same_size && prev_lights[i] == s ) {
+                continue;
+            }
             ccb::domains::maps::set_lightmap_cache_dirty( map_self, s.pos.z() );
         }
-        map_self.cache_state().cached_char_lights.swap( map_self.cache_state().current_char_lights );
+        prev_lights.swap( cur_lights );
     }
 }
-} // namespace
 
-void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool skip_lightmap )
+double map_cache_slow_threshold_ms()
 {
-    CATA_PROFILE_SCOPE();
-    const int minz = map_self.supports_zlevels() ? map_self.min_z() : zlev;
-    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : zlev;
-    bool seen_cache_dirty = false;
-    bool camera_cache_dirty = false;
-    std::size_t vehicle_index = 0;
-    bool vehicle_overlay_dirty = collect_vehicle_overlay_dirty(
-                                     map_self, minz, maxz, vehicle_index );
-    for( int z = minz; z <= maxz; z++ ) {
-        ccb::domains::maps::build_outside_cache( map_self, z );
-        ccb::domains::maps::build_transparency_cache( map_self, z );
-        bool floor_cache_was_dirty = ccb::domains::maps::build_floor_cache( map_self, z );
-        vehicle_overlay_dirty |= map_self.get_cache( z ).vehicle_overlay_dirty;
-        seen_cache_dirty |= floor_cache_was_dirty;
-        seen_cache_dirty |= map_self.get_cache( z ).seen_cache_dirty;
+    static const double threshold = []() {
+        const char *const raw = std::getenv( "CCB_SLOW_TURN_MS" );
+        if( raw == nullptr || raw[0] == '\0' ) {
+            return 0.0;
+        }
+        char *end = nullptr;
+        const double val = std::strtod( raw, &end );
+        return ( end != raw && val > 0.0 ) ? val : 0.0;
     }
-    auto &versions = map_self.cache_state().vehicle_overlay_versions_;
-    vehicle_overlay_dirty |= vehicle_index != versions.size();
-    versions.resize( vehicle_index );
-    // Reapply overlays after all terrain caches, including floors on adjacent levels.
-    if( vehicle_overlay_dirty ) {
-        for( int z = minz; z <= maxz; z++ ) {
-            map_self.get_cache( z ).vehicle_roof_cache.fill( false );
-        }
-        for( int z = minz; z <= maxz; z++ ) {
-            ccb::domains::maps::do_vehicle_caching( map_self, z );
-        }
-        for( int z = minz; z <= maxz; z++ ) {
-            map_self.get_cache( z ).vehicle_overlay_dirty = false;
-        }
+    ();
+    return threshold;
+}
+
+template<typename Fn>
+double timed_cache_ms( const double slow_ms, Fn &&fn )
+{
+    if( slow_ms <= 0.0 ) {
+        fn();
+        return 0.0;
     }
-    for( int z = minz; z <= maxz; z++ ) {
-        seen_cache_dirty |= ccb::domains::maps::build_vision_transparency_cache( map_self,  z );
+    const auto t0 = std::chrono::steady_clock::now();
+    fn();
+    return std::chrono::duration<double, std::milli>(
+               std::chrono::steady_clock::now() - t0 ).count();
+}
+
+struct MapCacheDetailProbe {
+    double slow_ms = map_cache_slow_threshold_ms();
+    std::chrono::steady_clock::time_point t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
+            : std::chrono::steady_clock::time_point{};
+    double outside_ms = 0.0;
+    double transp_ms = 0.0;
+    double floor_ms = 0.0;
+    double veh_ov_ms = 0.0;
+    double vtransp_ms = 0.0;
+    double seen_ms = 0.0;
+    double lightmap_ms = 0.0;
+    std::size_t dirty_transp_sm = 0;
+    int dirty_seen = 0;
+    int dirty_floor = 0;
+    bool dirty_vtransp = false;
+    bool dirty_obs = false;
+    bool dirty_lm = false;
+
+    void sample_dirty_inputs( const map &map_self, const int zlev,
+                              const int minz, const int maxz ) {
+        dirty_lm = map_self.get_cache_lazy( zlev ) != nullptr &&
+                   map_self.get_cache_lazy( zlev )->lightmap_dirty;
+        if( slow_ms <= 0.0 ) {
+            return;
+        }
+        for( int z = minz; z <= maxz; z++ ) {
+            if( const level_cache *const lc = map_self.get_cache_lazy( z ) ) {
+                dirty_transp_sm += lc->transparency_cache_dirty.count();
+                dirty_seen += lc->seen_cache_dirty ? 1 : 0;
+                dirty_floor += lc->floor_cache_dirty ? 1 : 0;
+            }
+        }
     }
 
-    if( seen_cache_dirty ) {
-        map_self.cache_state().skew_vision_cache.clear();
-        map_self.cache_state().skew_vision_wo_fields_cache.clear();
-    }
-    if( map_self.world() == nullptr || map_self.world()->primary_avatar() == nullptr ||
-        map_self.world()->primary_character() == nullptr ) {
-        if( !skip_lightmap ) {
-            ccb::domains::maps::generate_lightmap( map_self, zlev );
+    void report( const int zlev, const bool skip_lightmap ) const {
+        if( slow_ms <= 0.0 ) {
+            return;
         }
-        return;
+        const double total_ms = std::chrono::duration<double, std::milli>(
+                                    std::chrono::steady_clock::now() - t0 ).count();
+        if( total_ms < slow_ms ) {
+            return;
+        }
+        DebugLog( D_WARNING, D_MAIN )
+                << "slow map_cache_detail: z=" << zlev
+                << " skip_lm=" << skip_lightmap
+                << " total_ms=" << total_ms
+                << " outside_ms=" << outside_ms
+                << " transp_ms=" << transp_ms
+                << " floor_ms=" << floor_ms
+                << " veh_ov_ms=" << veh_ov_ms
+                << " vtransp_ms=" << vtransp_ms
+                << " seen_ms=" << seen_ms
+                << " lightmap_ms=" << lightmap_ms
+                << " dirty_transp_sm=" << dirty_transp_sm
+                << " dirty_seen=" << dirty_seen
+                << " dirty_floor=" << dirty_floor
+                << " dirty_vtransp=" << dirty_vtransp
+                << " dirty_obs=" << dirty_obs
+                << " dirty_lm=" << dirty_lm;
     }
+};
+
+void update_map_cache_visibility_and_lights( map &map_self, const int zlev,
+        bool seen_cache_dirty, MapCacheDetailProbe &probe )
+{
     Character &u = map_self.world()->u();
     Character::moncam_cache_t mcache = ccb::domains::character::get_active_moncams( u );
     Character::moncam_cache_t diff;
     std::set_symmetric_difference( u.body_state().moncam_cache.begin(),
                                    u.body_state().moncam_cache.end(), mcache.begin(),
                                    mcache.end(), std::inserter( diff, diff.end() ) );
-    camera_cache_dirty |= !diff.empty();
+    bool camera_cache_dirty = !diff.empty();
     const Character &player_character = map_self.world()->player();
     const tripoint_abs_ms p = map_self.get_abs( ccb::domains::maps::observer_position( map_self,
-        player_character ) );
-    int const sr = u.unimpaired_range();
+                              player_character ) );
+    const int sr = ccb::domains::character::unimpaired_range( u );
     const auto observer = std::make_pair( p, sr );
-    seen_cache_dirty |= !map_self.cache_state().previous_visibility_observer ||
-                        *map_self.cache_state().previous_visibility_observer != observer || camera_cache_dirty;
-    if( seen_cache_dirty ) {
-        if( map_self.inbounds( p ) ) {
-            ccb::domains::maps::build_seen_cache( map_self,  map_self.get_bub( p ), zlev, sr );
+    probe.dirty_obs = !map_self.cache_state().previous_visibility_observer ||
+                      *map_self.cache_state().previous_visibility_observer != observer ||
+                      camera_cache_dirty;
+    seen_cache_dirty |= probe.dirty_obs;
+    probe.seen_ms = timed_cache_ms( probe.slow_ms, [&]() {
+        if( seen_cache_dirty ) {
+            if( map_self.inbounds( p ) ) {
+                ccb::domains::maps::build_seen_cache( map_self, map_self.get_bub( p ), zlev, sr );
+            }
+            map_self.cache_state().previous_visibility_observer = observer;
+            camera_cache_dirty = true;
+            map_self.set_draw_points_cache_dirty();
         }
-        map_self.cache_state().previous_visibility_observer = observer;
-        camera_cache_dirty = true;
-        map_self.set_draw_points_cache_dirty();
-    }
-    if( camera_cache_dirty ) {
-        u.body_state().moncam_cache = mcache;
-        bool cumulative = seen_cache_dirty;
-        for( Character::cached_moncam const &mon : u.body_state().moncam_cache ) {
-            if( map_self.inbounds( mon.second ) ) {
-                int const range = mon.first->type->vision_day;
-                ccb::domains::maps::build_seen_cache( map_self,  map_self.get_bub( mon.second ), mon.second.z(),
-                                                      range, cumulative,
-                                                      true, std::max( MAX_VIEW_DISTANCE - range, 0 ) );
-                cumulative = true;
+        if( camera_cache_dirty ) {
+            u.body_state().moncam_cache = mcache;
+            bool cumulative = seen_cache_dirty;
+            for( Character::cached_moncam const &mon : u.body_state().moncam_cache ) {
+                if( map_self.inbounds( mon.second ) ) {
+                    const int range = mon.first->type->vision_day;
+                    ccb::domains::maps::build_seen_cache( map_self, map_self.get_bub( mon.second ), mon.second.z(),
+                                                          range, cumulative,
+                                                          true, std::max( MAX_VIEW_DISTANCE - range, 0 ) );
+                    cumulative = true;
+                }
             }
         }
-    }
-    // Detect character/NPC light changes reactively.
-    // Covers equipment, effects, trade/dialogue mutations, and position changes.
-    update_character_light_cache( map_self, player_character );
+        update_character_light_cache( map_self, player_character );
+    } );
+}
+} // namespace
 
-    if( !skip_lightmap ) {
-        ccb::domains::maps::generate_lightmap( map_self,  zlev );
+void ccb::domains::maps::build_map_cache( map &map_self, const int zlev, bool skip_lightmap )
+{
+    CATA_PROFILE_SCOPE();
+    MapCacheDetailProbe probe;
+    const int minz = map_self.supports_zlevels() ? map_self.min_z() : zlev;
+    const int maxz = map_self.supports_zlevels() ? map_self.max_z() : zlev;
+    probe.sample_dirty_inputs( map_self, zlev, minz, maxz );
+    bool seen_cache_dirty = false;
+    bool transparency_cache_was_dirty = false;
+    std::array<std::bitset<MAPSIZE *MAPSIZE>, OVERMAP_LAYERS> dirty_transp_sm{};
+    std::array<bool, OVERMAP_LAYERS> pre_veh_ov_dirty{};
+    std::array<bool, OVERMAP_LAYERS> pre_outside_dirty{};
+    std::array<bool, OVERMAP_LAYERS> floor_was_dirty{};
+    for( int z = minz; z <= maxz; z++ ) {
+        const int layer = map_self.layer_for_z( z );
+        const level_cache *const pre_ch = map_self.get_cache_lazy( z );
+        if( layer >= 0 && layer < OVERMAP_LAYERS ) {
+            if( pre_ch != nullptr ) {
+                dirty_transp_sm[layer] = pre_ch->transparency_cache_dirty;
+                pre_veh_ov_dirty[layer] = pre_ch->vehicle_overlay_dirty;
+                pre_outside_dirty[layer] = pre_ch->outside_cache_dirty;
+                floor_was_dirty[layer] = pre_ch->floor_cache_dirty;
+            } else {
+                dirty_transp_sm[layer].set();
+                pre_veh_ov_dirty[layer] = true;
+                pre_outside_dirty[layer] = true;
+                floor_was_dirty[layer] = true;
+            }
+        }
+        probe.outside_ms += timed_cache_ms( probe.slow_ms, [&]() {
+            ccb::domains::maps::build_outside_cache( map_self, z );
+        } );
+        probe.transp_ms += timed_cache_ms( probe.slow_ms, [&]() {
+            transparency_cache_was_dirty |= ccb::domains::maps::build_transparency_cache( map_self, z );
+        } );
+        bool floor_cache_was_dirty = false;
+        probe.floor_ms += timed_cache_ms( probe.slow_ms, [&]() {
+            floor_cache_was_dirty = ccb::domains::maps::build_floor_cache( map_self, z );
+        } );
+        if( layer >= 0 && layer < OVERMAP_LAYERS ) {
+            floor_was_dirty[layer] = floor_was_dirty[layer] || floor_cache_was_dirty;
+        }
+        seen_cache_dirty |= floor_cache_was_dirty || map_self.get_cache( z ).seen_cache_dirty;
     }
+    probe.veh_ov_ms = timed_cache_ms( probe.slow_ms, [&]() {
+        ccb::internal::map_split::update_vehicle_overlays_for_cache(
+            map_self, minz, maxz, dirty_transp_sm,
+            pre_veh_ov_dirty, pre_outside_dirty, floor_was_dirty );
+    } );
+    probe.vtransp_ms = timed_cache_ms( probe.slow_ms, [&]() {
+        for( int z = minz; z <= maxz; z++ ) {
+            const bool vt = ccb::domains::maps::build_vision_transparency_cache( map_self, z );
+            probe.dirty_vtransp |= vt;
+            seen_cache_dirty |= vt;
+        }
+    } );
+    if( seen_cache_dirty || transparency_cache_was_dirty ) {
+        map_self.cache_state().skew_vision_cache.clear();
+        map_self.cache_state().skew_vision_wo_fields_cache.clear();
+    }
+    if( map_self.world() != nullptr && map_self.world()->primary_avatar() != nullptr &&
+        map_self.world()->primary_character() != nullptr ) {
+        update_map_cache_visibility_and_lights( map_self, zlev, seen_cache_dirty, probe );
+    }
+    if( !skip_lightmap ) {
+        probe.lightmap_ms = timed_cache_ms( probe.slow_ms, [&]() {
+            ccb::domains::maps::generate_lightmap( map_self, zlev );
+        } );
+    }
+    probe.report( zlev, skip_lightmap );
 }

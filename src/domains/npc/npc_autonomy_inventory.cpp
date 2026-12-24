@@ -27,6 +27,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -95,11 +97,12 @@ bool pack_retired( npc &who, item &prepared, item &retired, const item *avoid,
     }
     for( const item *it : cargo ) {
         const int insertion_cost = ccb::domains::items::insert_cost( prepared,  *it );
-        if( ccb::domains::items::is_dangerous( *(it) ) || ccb::domains::items::has_link_data( *(it) ) ||
+        if( ccb::domains::items::is_dangerous( *( it ) ) || ccb::domains::items::has_link_data( *( it ) ) ||
             !store_directly( who.world(), prepared, *it ) ) {
             return false;
         }
-        cost += ccb::domains::character::item_handling_cost( who,  *it, true, ccb::domains::items::obtain_cost( retired,  *it ) ) +
+        cost += ccb::domains::character::item_handling_cost( who,  *it, true,
+                ccb::domains::items::obtain_cost( retired,  *it ) ) +
                 ccb::domains::character::item_handling_cost( who,  *it, true, insertion_cost );
     }
     retired.get_contents().clear_pockets_if( []( const item_pocket & p ) {
@@ -108,7 +111,8 @@ bool pack_retired( npc &who, item &prepared, item &retired, const item *avoid,
     retired.on_contents_changed();
     const int storage_cost = ccb::domains::items::insert_cost( prepared,  retired );
     retired_inside = store_directly( who.world(), prepared, retired );
-    cost += ccb::domains::character::item_handling_cost( who,  retired, true, retired_inside ? storage_cost : 100 );
+    cost += ccb::domains::character::item_handling_cost( who,  retired, true,
+            retired_inside ? storage_cost : 100 );
     return retired_inside || ccb::domains::character::best_pocket( who,  retired, avoid ).second;
 }
 
@@ -117,7 +121,8 @@ bool prepare_outfit( npc &who, const item_location &candidate, const item_locati
 {
     if( !ccb::internal::npc_autonomy_inventory_split::accessible_source( who, candidate ) ||
         who.is_worn( *candidate ) ||
-        !candidate->is_owned_by( who, true ) || candidate->is_filthy() || ccb::domains::items::is_dangerous( *(candidate) ) ||
+        !candidate->is_owned_by( who, true ) || candidate->is_filthy() ||
+        ccb::domains::items::is_dangerous( *( candidate ) ) ||
         ( candidate->count_by_charges() && candidate->charges != 1 ) ||
         craft_reservation::contains_reserved( who.world(), *candidate ) ||
         craft_reservation::contains_live_craft( *candidate ) ||
@@ -135,7 +140,8 @@ bool prepare_outfit( npc &who, const item_location &candidate, const item_locati
     }
     if( !previous.held_by( who ) || !previous->is_owned_by( who, true ) ||
         !who.is_worn( *previous ) || previous->is_favorite ||
-        ccb::domains::items::any_pockets_sealed( *(previous) ) || ccb::domains::items::has_link_data( *(previous) ) || previous->active ||
+        ccb::domains::items::any_pockets_sealed( *( previous ) ) ||
+        ccb::domains::items::has_link_data( *( previous ) ) || previous->active ||
         previous->has_flag( flag_id( "SPLINT" ) ) || !who.can_takeoff( *previous ).success() ||
         craft_reservation::contains_reserved( who.world(), *previous ) ||
         craft_reservation::contains_live_craft( *previous ) ) {
@@ -171,8 +177,9 @@ namespace ccb::internal::npc_autonomy_inventory_split
 
 bool accessible_source( npc &who, item_location loc )
 {
-    if( !loc || !loc.held_by( who ) || loc->is_favorite || ccb::domains::items::is_dangerous( *(loc) ) || loc->active ||
-        ccb::domains::items::has_link_data( *(loc) ) || !loc->is_owned_by( who, true ) ||
+    if( !loc || !loc.held_by( who ) || loc->is_favorite ||
+        ccb::domains::items::is_dangerous( *( loc ) ) || loc->active ||
+        ccb::domains::items::has_link_data( *( loc ) ) || !loc->is_owned_by( who, true ) ||
         craft_reservation::contains_reserved( who.world(), *loc ) ||
         craft_reservation::contains_live_craft( *loc ) ) {
         return false;
@@ -184,7 +191,7 @@ bool accessible_source( npc &who, item_location loc )
             return false;
         }
         loc = loc.parent_item();
-        if( !loc || !loc->is_owned_by( who, true ) || ccb::domains::items::has_link_data( *(loc) ) ||
+        if( !loc || !loc->is_owned_by( who, true ) || ccb::domains::items::has_link_data( *( loc ) ) ||
             craft_reservation::contains_reserved( who.world(), *loc ) ||
             craft_reservation::contains_live_craft( *loc ) ) {
             return false;
@@ -215,12 +222,12 @@ int spare_quantity( npc &who, const item &it, bool sharing )
         if( kcal > 0 ) {
             spare = std::min( spare,
                               std::max( 0, who.autonomy.food_kcal - ( sharing ? who.autonomy.food_target / 2 :
-                                  who.autonomy.food_target ) ) / kcal );
+                                        who.autonomy.food_target ) ) / kcal );
         }
         if( water > 0 ) {
             spare = std::min( spare,
                               std::max( 0, who.autonomy.water_quench - ( sharing ? who.autonomy.water_target / 2 :
-                                  who.autonomy.water_target ) ) / water );
+                                        who.autonomy.water_target ) ) / water );
         }
         if( kcal <= 0 && water <= 0 ) {
             spare = 0;
@@ -235,21 +242,21 @@ int team_transfer_quantity( npc &donor, npc &recipient, const item &it )
                              recipient.autonomous_pickup_quantity( it ) );
     if( it.get_use( "heal" ) ) {
         quantity = std::min( quantity, npc_autonomy::balanced_units( donor.autonomy.healing_units,
-            recipient.autonomy.healing_units ) );
+                             recipient.autonomy.healing_units ) );
     } else if( it.is_ammo() ) {
         quantity = std::min( quantity,
                              npc_autonomy::balanced_units( donor.autonomy.ammunition[it.ammo_type()],
-                                 recipient.autonomy.ammunition[it.ammo_type()] ) );
+                                     recipient.autonomy.ammunition[it.ammo_type()] ) );
     } else if( it.is_food() ) {
         const int kcal = ccb::domains::character::compute_effective_nutrients( donor,  it ).kcal();
         const int water = it.get_comestible()->quench;
         if( kcal > 0 ) {
             quantity = std::min( quantity, npc_autonomy::balanced_units( donor.autonomy.food_kcal,
-                recipient.autonomy.food_kcal, kcal ) );
+                                 recipient.autonomy.food_kcal, kcal ) );
         }
         if( water > 0 ) {
             quantity = std::min( quantity, npc_autonomy::balanced_units( donor.autonomy.water_quench,
-                recipient.autonomy.water_quench, water ) );
+                                 recipient.autonomy.water_quench, water ) );
         }
     }
     return quantity;

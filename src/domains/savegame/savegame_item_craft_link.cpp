@@ -29,6 +29,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/systems/value_ptr.h"
+#include "item.h"
 
 static const char *step_choice_to_string( step_choice c )
 {
@@ -252,7 +253,7 @@ static bool bindings_fit_recipe( const recipe &making, int step_index,
             // step's allocation order, so the step's own tool groups come first and the
             // recipe-root ones after them.
             const std::vector<std::vector<tool_comp>> &root_tools =
-                making.root_requirements().get_tools();
+                    making.root_requirements().get_tools();
             int tool_group = b.group_index - static_cast<int>( quals.size() );
             if( tool_group < 0 ) {
                 return false;
@@ -293,7 +294,7 @@ static bool step_tool_allocs_fit_recipe(
     }
     const int batch_mult = std::max( batch, 1 );
     const std::vector<std::vector<tool_comp>> &root_groups =
-        making.root_requirements().get_tools();
+            making.root_requirements().get_tools();
     int64_t total_time = 0;
     for( const recipe_step &step : making.steps() ) {
         total_time += std::max<int64_t>( step.time, 0 );
@@ -305,7 +306,7 @@ static bool step_tool_allocs_fit_recipe(
     for( size_t s = 0; s < allocs.size(); ++s ) {
         const recipe_step &step = making.steps()[s];
         const std::vector<std::vector<tool_comp>> &step_groups =
-            step.requirements.get_tools();
+                step.requirements.get_tools();
         const bool step_timed = total_time > 0 && step.time > 0;
         std::vector<const step_tool_alloc *> owned;
         std::vector<const step_tool_alloc *> root;
@@ -355,7 +356,8 @@ bool stepless_tool_allocs_fit_recipe(
     const int batch_mult = std::max( batch_size, 1 );
     const std::vector<std::vector<tool_comp>> &tool_groups = making.simple_requirements().get_tools();
     const std::vector<step_tool_alloc> empty_row;
-    const std::vector<step_tool_alloc> &step0 = step_tool_allocs.empty() ? empty_row : step_tool_allocs[0];
+    const std::vector<step_tool_alloc> &step0 = step_tool_allocs.empty() ? empty_row :
+            step_tool_allocs[0];
     for( const step_tool_alloc &a : step0 ) {
         if( a.consumed_buckets < 0 || a.consumed_buckets > 20 ||
             a.step_count_units != std::max( 0, a.sel.comp.count ) * batch_mult ||
@@ -512,16 +514,17 @@ void ccb::domains::items::ItemCraftData::deserialize( const JsonObject &obj )
         }
     }
     const std::array<std::pair<const char *, time_point *>, 9> time_fields = {{
-        { "passive_started_at", &passive_started_at },
-        { "ready_at", &ready_at },
-        { "alarm_at", &alarm_at },
-        { "fail_at", &fail_at },
-        { "pause_started_at", &pause_started_at },
-        { "saved_ready_at", &saved_ready_at },
-        { "saved_alarm_at", &saved_alarm_at },
-        { "saved_fail_at", &saved_fail_at },
-        { "env_check_at", &env_check_at }
-    }};
+            { "passive_started_at", &passive_started_at },
+            { "ready_at", &ready_at },
+            { "alarm_at", &alarm_at },
+            { "fail_at", &fail_at },
+            { "pause_started_at", &pause_started_at },
+            { "saved_ready_at", &saved_ready_at },
+            { "saved_alarm_at", &saved_alarm_at },
+            { "saved_fail_at", &saved_fail_at },
+            { "env_check_at", &env_check_at }
+        }
+    };
     for( const auto &[key, field] : time_fields ) {
         if( obj.has_member( key ) ) {
             obj.read( key, *field );

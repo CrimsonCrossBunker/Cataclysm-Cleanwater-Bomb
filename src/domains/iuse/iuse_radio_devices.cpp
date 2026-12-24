@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -63,7 +62,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
@@ -100,6 +98,8 @@
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_radio_mod( "radio_mod" );
 static const itype_id itype_radio_on( "radio_on" );
@@ -169,8 +169,8 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
         }
         if( !candidates.empty() ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                world, ccb::protocol::ChoiceSpec::select_one(
-                    "iuse::radio_mod_target", _( "Modify what?" ), std::move( opts ) ) );
+                        world, ccb::protocol::ChoiceSpec::select_one(
+                            "iuse::radio_mod_target", _( "Modify what?" ), std::move( opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
                 static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
                 loc = candidates[*ans->selected_index];
@@ -191,8 +191,8 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
         { "green", _( "\"Green\"" ), true },
     };
     const ccb::protocol::ChoiceAnswer *const sig_ans = ccb::sim::ChoiceSession::query_active(
-        world, ccb::protocol::ChoiceSpec::select_one(
-            "iuse::radio_mod", title, std::move( signal_options ) ) );
+                world, ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::radio_mod", title, std::move( signal_options ) ) );
     const int choice = ( sig_ans && !sig_ans->cancelled && sig_ans->selected_index )
                        ? *sig_ans->selected_index : -1;
 
@@ -226,9 +226,9 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
         _( "You modify your %1$s to listen for the %2$s activation signal on the radio." ),
         modded.tname(), colorname );
     modded.set_flag( flag_RADIO_ACTIVATION )
-          .set_flag( flag_RADIOCARITEM )
-          .set_flag( flag_RADIO_MOD )
-          .set_flag( newtag );
+    .set_flag( flag_RADIOCARITEM )
+    .set_flag( flag_RADIO_MOD )
+    .set_flag( newtag );
     return 1;
 }
 
@@ -271,8 +271,8 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            here.world(), ccb::protocol::ChoiceSpec::select_one(
-                "iuse::remove_all_mods", _( "Remove mods from tool?" ), std::move( opts ) ) );
+                    here.world(), ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::remove_all_mods", _( "Remove mods from tool?" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
             static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
             loc = candidates[*ans->selected_index];
@@ -284,8 +284,8 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
         return std::nullopt;
     }
 
-    if( !loc->ammo_remaining( ) || ccb::domains::character::unload( *(p),  loc ) ) {
-        item *mod = ccb::domains::items::get_item_with( *(loc), 
+    if( !loc->ammo_remaining( ) || ccb::domains::character::unload( *( p ),  loc ) ) {
+        item *mod = ccb::domains::items::get_item_with( *( loc ),
         []( const item & e ) {
             return ccb::domains::items::is_toolmod( e ) && !ccb::domains::items::is_irremovable( e );
         } );
@@ -303,7 +303,7 @@ std::optional<int> iuse::directional_antenna( Character *p, item *it, const trip
 {
     map &here = target_map( p );
     // Find out if we have an active radio
-    auto radios = ccb::domains::character::cache_get_items_with( *(p),  itype_radio_on );
+    auto radios = ccb::domains::character::cache_get_items_with( *( p ),  itype_radio_on );
     // If we don't wield the radio, also check on the ground
     if( radios.empty() ) {
         map_stack items = here.i_at( p->pos_bub( here ) );
@@ -502,8 +502,8 @@ std::optional<int> iuse::radio_on( Character *const p, item *it, const tripoint_
         } );
     }
     const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active(
-        world, ccb::protocol::ChoiceSpec::select_one( "iuse::radio_scan", scan_title,
-            std::move( prompt_opts ) ) );
+                world, ccb::protocol::ChoiceSpec::select_one( "iuse::radio_scan", scan_title,
+                        std::move( prompt_opts ) ) );
     const int sel = ( scan_ans && !scan_ans->cancelled && scan_ans->selected_index )
                     ? *scan_ans->selected_index : -1;
     if( sel >= 0 && static_cast<size_t>( sel ) < options.size() ) {

@@ -5,8 +5,10 @@
 
 #include "legacy_frontends/sdl/animation.h"
 #include "legacy_frontends/sdl/animation_internal.h"
+#if defined(TILES)
+    #include "legacy_frontends/sdl/render_world_snapshot.h"
+#endif
 #include "avatar.h"
-#include "domains/character/character.h"
 #include "domains/creatures/creature.h"
 #include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
@@ -211,6 +213,19 @@ void game::draw_bullet( const tripoint_bub_ms &t, const int /*i*/,
         : bullet == '`' ? bullet_shrapnel
         : bullet_unknown;
 
+    if( ccb::sim::session::on_sim_thread() ) {
+        ccb::session::RenderVfxEvent ev;
+        ev.kind = ccb::session::RenderVfxKind::bullet_anim;
+        ev.points = { t };
+        ev.sprites = { bullet_type };
+        ev.rotations = { 0 };
+        ev.flag0 = true;
+        ev.fparam0 = 1.0f / static_cast<float>( std::max( 1, get_option<int>( "ANIMATION_DELAY" ) ) );
+        tilecontext->enqueue_vfx_event( std::move( ev ) );
+        ccb::sim::session::request_viewport_invalidation_from_sim();
+        return;
+    }
+
     shared_ptr_fast<draw_callback_t> bullet_cb = make_shared_fast<draw_callback_t>( [&]() {
         tilecontext->init_draw_bullet( t, bullet_type );
     } );
@@ -228,6 +243,9 @@ void game::draw_bullet_line( const std::vector<tripoint_bub_ms> &trajectory, con
     }
 
     if( !use_tiles ) {
+        if( ccb::sim::session::on_sim_thread() ) {
+            return;
+        }
         avatar &player_character = get_avatar();
         const tripoint_bub_ms vp = player_character.pos_bub() + player_character.mind().view_offset;
         map &here = get_map();
@@ -262,6 +280,22 @@ void game::draw_bullet_line( const std::vector<tripoint_bub_ms> &trajectory, con
         rotations.push_back( get_bullet_rotation( get_bullet_dir( trajectory, i ) ) );
     }
     if( points.empty() ) {
+        return;
+    }
+
+    if( ccb::sim::session::on_sim_thread() ) {
+        const int delay_ms = std::max( 1, get_option<int>( "ANIMATION_DELAY" ) );
+        const float line_life_ms = std::min( 400.0f,
+                                             static_cast<float>( delay_ms ) * static_cast<float>( points.size() ) );
+        ccb::session::RenderVfxEvent ev;
+        ev.kind = ccb::session::RenderVfxKind::bullet_anim;
+        ev.points = std::move( points );
+        ev.sprites = std::move( sprites );
+        ev.rotations = std::move( rotations );
+        ev.flag0 = true;
+        ev.fparam0 = 1.0f / std::max( 1.0f, line_life_ms );
+        tilecontext->enqueue_vfx_event( std::move( ev ) );
+        ccb::sim::session::request_viewport_invalidation_from_sim();
         return;
     }
 
@@ -306,9 +340,19 @@ void game::draw_bullet_async( const std::vector<tripoint_bub_ms> &trajectory, co
                                          static_cast<float>( delay_ms ) * static_cast<float>( points.size() ) );
     const float line_per_ms = 1.0f / std::max( 1.0f, line_life_ms );
 
-    tilecontext->init_bullet_anim( points, sprites, rotations, as_line,
-                                   as_line ? line_per_ms : dot_per_ms );
-    g->invalidate_main_ui_adaptor();
+    ccb::session::RenderVfxEvent ev;
+    ev.kind = ccb::session::RenderVfxKind::bullet_anim;
+    ev.points = std::move( points );
+    ev.sprites = std::move( sprites );
+    ev.rotations = std::move( rotations );
+    ev.flag0 = as_line;
+    ev.fparam0 = as_line ? line_per_ms : dot_per_ms;
+    tilecontext->enqueue_vfx_event( std::move( ev ) );
+    if( ccb::sim::session::on_sim_thread() ) {
+        ccb::sim::session::request_viewport_invalidation_from_sim();
+    } else {
+        g->invalidate_main_ui_adaptor();
+    }
 }
 #else
 void game::draw_bullet( const tripoint_bub_ms &t, const int i,
@@ -321,7 +365,7 @@ void game::draw_bullet( const tripoint_bub_ms &t, const int i,
 void game::draw_bullet_line( const std::vector<tripoint_bub_ms> &trajectory, const char /*bullet*/,
                              std::string_view /*custom_sprite*/ )
 {
-    if( trajectory.size() < 2 ) {
+    if( trajectory.size() < 2 || ccb::sim::session::on_sim_thread() ) {
         return;
     }
     avatar &player_character = get_avatar();
@@ -367,7 +411,15 @@ void game::draw_hit_mon( const tripoint_bub_ms &p, const monster &m, const bool 
         const tripoint_rel_ms d = m.pos_abs() - source->pos_abs();
         dir = point( std::clamp( d.x(), -1, 1 ), std::clamp( d.y(), -1, 1 ) );
     }
-    tilecontext->init_draw_hit( m, frac, dir, dead );
+    ccb::session::RenderVfxEvent ev;
+    ev.kind = ccb::session::RenderVfxKind::creature_hit;
+    ev.creature_stable_id = render_creature_stable_id( m );
+    ev.abs_pos = m.pos_abs();
+    ev.fparam0 = frac;
+    ev.delta = dir;
+    ev.flag0 = dead;
+    ev.flag1 = false;
+    tilecontext->enqueue_vfx_event( std::move( ev ) );
 }
 
 void game::draw_hit_player( const Character &p, const int dam, const float damage_fraction,
@@ -377,7 +429,9 @@ void game::draw_hit_player( const Character &p, const int dam, const float damag
         return;
     }
     if( !use_tiles ) {
-        draw_hit_player_curses( *this, p, dam );
+        if( !ccb::sim::session::on_sim_thread() ) {
+            draw_hit_player_curses( *this, p, dam );
+        }
         return;
     }
     point dir;
@@ -385,7 +439,15 @@ void game::draw_hit_player( const Character &p, const int dam, const float damag
         const tripoint_rel_ms d = p.pos_abs() - source->pos_abs();
         dir = point( std::clamp( d.x(), -1, 1 ), std::clamp( d.y(), -1, 1 ) );
     }
-    tilecontext->init_draw_hit( p, damage_fraction, dir, false );
+    ccb::session::RenderVfxEvent ev;
+    ev.kind = ccb::session::RenderVfxKind::creature_hit;
+    ev.creature_stable_id = render_creature_stable_id( p );
+    ev.abs_pos = p.pos_abs();
+    ev.fparam0 = damage_fraction;
+    ev.delta = dir;
+    ev.flag0 = false;
+    ev.flag1 = &p == &sim_world().u;
+    tilecontext->enqueue_vfx_event( std::move( ev ) );
     bullet_animation().progress();
 }
 
@@ -396,7 +458,12 @@ void game::draw_creature_attack( const Creature &attacker, const Creature &targe
     }
     const tripoint_rel_ms d = target.pos_abs() - attacker.pos_abs();
     const point dir( std::clamp( d.x(), -1, 1 ), std::clamp( d.y(), -1, 1 ) );
-    tilecontext->start_creature_attack_anim( attacker.pos_abs(), dir, &attacker == &get_avatar() );
+    ccb::session::RenderVfxEvent ev;
+    ev.kind = ccb::session::RenderVfxKind::creature_attack;
+    ev.abs_pos = attacker.pos_abs();
+    ev.delta = dir;
+    ev.flag0 = &attacker == &get_avatar();
+    tilecontext->enqueue_vfx_event( std::move( ev ) );
 }
 #else
 void game::draw_hit_mon( const tripoint_bub_ms &p, const monster &m, const bool dead, const int,

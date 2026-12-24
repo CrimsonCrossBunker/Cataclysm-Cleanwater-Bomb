@@ -63,6 +63,8 @@ enum class WorldDomainSlot : std::size_t {
     dialogue_ui_window,
     monster_path_batch,
     monster_scent_batch,
+    async_save_writer,
+    npc_perception_cache,
     count
 };
 
@@ -435,6 +437,18 @@ class WorldRuntime
             WorldDomainSlot slot,
             const std::function<std::shared_ptr<void>()> &factory ) const;
 
+        template<typename T, typename Factory>
+        T *get_or_init_cache_ptr( const WorldDomainSlot slot, Factory &&factory ) const {
+            const std::size_t index = static_cast<std::size_t>( slot );
+            if( index < domain_slot_ptrs_.size() ) {
+                if( void *const cached = domain_slot_ptrs_[index].load( std::memory_order_acquire ) ) {
+                    return static_cast<T *>( cached );
+                }
+            }
+            return static_cast<T *>(
+                       get_or_init_cache_slot( slot, std::forward<Factory>( factory ) ).get() );
+        }
+
         std::shared_ptr<void> &craft_reservations_slot() noexcept {
             return domain_slot( WorldDomainSlot::craft_reservations );
         }
@@ -532,6 +546,8 @@ class WorldRuntime
         mutable std::vector<DestroyHook> destroy_hooks_;
         mutable std::array < std::shared_ptr<void>,
                 static_cast<std::size_t>( WorldDomainSlot::count ) > domain_slots_;
+        mutable std::array < std::atomic<void *>,
+                static_cast<std::size_t>( WorldDomainSlot::count ) > domain_slot_ptrs_{};
         ChoiceSession *choice_session_ = nullptr;
         void *active_choice_context_ = nullptr;
         InteractiveChoiceHandler interactive_choice_handler_;

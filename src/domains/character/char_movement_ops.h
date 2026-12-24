@@ -24,6 +24,7 @@ class Creature;
 class map;
 class monster;
 struct w_point;
+enum class steed_type : int;
 
 namespace ccb::domains::character
 {
@@ -140,6 +141,18 @@ bool defer_move( Character &char_self, const tripoint_bub_ms &next );
 bool can_sleep( Character &char_self );
 const comfort_data &get_comfort_data_for( const Character &char_self, const tripoint_bub_ms &p );
 const comfort_data::response &get_comfort_at( Character &char_self, const tripoint_bub_ms &p );
+int unimpaired_range( const Character &char_self );
+bool is_invisible( const Character &char_self );
+bool can_switch_to( const Character &char_self, const move_mode_id &mode );
+int move_mode_switch_cost( const Character &char_self, const move_mode_id &old_mode,
+                           const move_mode_id &new_mode );
+steed_type get_steed_type( const Character &char_self );
+move_mode_id get_desired_move_mode( const Character &char_self );
+bool is_quiet( const Character &char_self );
+bool is_stealthy( const Character &char_self );
+void resume_backlog_activity( Character &char_self );
+bool is_driving( const Character &char_self );
+bool has_destination_activity( const Character &char_self );
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_MOVEMENT_OPS_H

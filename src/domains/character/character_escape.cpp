@@ -33,6 +33,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/creatures/monster_ops.h"
 
 static const character_modifier_id
 character_modifier_grab_break_limb_mod( "grab_break_limb_mod" );

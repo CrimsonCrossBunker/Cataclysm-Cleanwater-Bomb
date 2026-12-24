@@ -34,10 +34,8 @@
 #include "domains/map/field.h"
 #include "domains/items/inventory.h"
 #include "domains/combat/kill_statistics.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/sounds.h"
-#include "domains/vehicles/vehicle.h"
 #include "session/multiplayer/mp_combat_result.h"
 #include "session/multiplayer/mp_firearm.h"
 #include "session/multiplayer/mp_throw.h"
@@ -47,6 +45,8 @@
 #include "domains/systems/type_id.h"
 #include "domains/game/world_identity.h"
 #include "sim/session/session_domain_ops.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -129,7 +129,7 @@ bool try_apply_action_result_message( ccb::sim::WorldRuntime &rt, const std::str
             }
         } catch( const JsonError & ) {
             leave_client_replica( rt,
-                _( "Could not restore your saved character from the host.  Reconnect to retry." ) );
+                                  _( "Could not restore your saved character from the host.  Reconnect to retry." ) );
             return true;
         }
     }
@@ -144,7 +144,7 @@ bool try_apply_action_result_message( ccb::sim::WorldRuntime &rt, const std::str
             }
         } catch( const JsonError & ) {
             leave_client_replica( rt,
-                _( "Invalid inventory activity response.  Reconnect to synchronize your character." ) );
+                                  _( "Invalid inventory activity response.  Reconnect to synchronize your character." ) );
             return true;
         }
     }
@@ -327,7 +327,7 @@ std::optional<bool> try_apply_lifecycle_and_social_message( ccb::sim::WorldRunti
                                       _( "The host saved the shared world and your character." ) );
         } else {
             ccb::sim::messages::push( you.world(),  m_bad,
-                     _( "The host did not confirm a successful save.  Keep the session open and ask the host to retry saving." ) );
+                                      _( "The host did not confirm a successful save.  Keep the session open and ask the host to retry saving." ) );
         }
         return true;
     }
@@ -504,7 +504,7 @@ void apply_host_proxy_visuals_and_actions( ccb::sim::WorldRuntime &rt, JsonObjec
 
     if( jo.has_float( "host_light" ) || jo.has_int( "host_light" ) ) {
         session.host_observation.mp_host_luminance = static_cast<float>
-            ( jo.get_float( "host_light" ) );
+                ( jo.get_float( "host_light" ) );
     }
 
     // Dress the host NPC with the items the host player is wearing and apply

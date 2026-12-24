@@ -42,6 +42,7 @@
 
 #include "scripting/lua_platform/snapshots/snapshots_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_movement_ops.h"
 
 namespace cata::lua_platform::snapshots_detail
 {
@@ -119,7 +120,7 @@ sol::table character_snapshot( sol::this_state lua, const Character &player )
     result["bionic_power_kj"] = units::to_kilojoule( player.get_power_level() );
     result["bionic_power_max_kj"] = units::to_kilojoule( player.get_max_power_level() );
     const move_mode_id current_mode = player.current_movement_mode();
-    const move_mode_id desired_mode = player.get_desired_move_mode();
+    const move_mode_id desired_mode = ccb::domains::character::get_desired_move_mode( player );
     result["movement_mode_id"] = current_mode.str();
     result["movement_mode_name"] = current_mode.is_valid() ? current_mode->name() : current_mode.str();
     result["desired_movement_mode_id"] = desired_mode.str();
@@ -135,17 +136,18 @@ sol::table character_snapshot( sol::this_state lua, const Character &player )
 sol::table movement_modes_snapshot( sol::this_state lua, const Character &player )
 {
     const move_mode_id current_mode = player.current_movement_mode();
-    const move_mode_id desired_mode = player.get_desired_move_mode();
+    const move_mode_id desired_mode = ccb::domains::character::get_desired_move_mode( player );
     const std::vector<move_mode_id> &modes = move_modes_by_speed();
     sol::state_view state( lua );
     sol::table items = state.create_table();
     for( std::size_t index = 0; index < modes.size(); ++index ) {
         const move_mode_id &mode = modes[index];
-        const int switch_moves = player.move_mode_switch_cost( current_mode, mode );
+        const int switch_moves = ccb::domains::character::move_mode_switch_cost( player,  current_mode,
+                                 mode );
         sol::table item = state.create_table();
         item["id"] = mode.str();
         item["name"] = mode->name();
-        item["available"] = player.can_switch_to( mode );
+        item["available"] = ccb::domains::character::can_switch_to( player,  mode );
         item["current"] = mode == current_mode;
         item["desired"] = mode == desired_mode;
         item["switch_moves"] = switch_moves;

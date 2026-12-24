@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
 #include "activities/activity_liquid_handling.h"
 #include "domains/systems/calendar.h"
@@ -80,6 +79,8 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const itype_id itype_disassembly( "disassembly" );
 

@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/crafting/build_reqs.h"
 #include "domains/systems/calendar.h"
@@ -57,6 +56,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const construction_category_id construction_category_DECONSTRUCT( "DECONSTRUCT" );
 static const construction_category_id construction_category_REPAIR( "REPAIR" );
@@ -196,24 +197,18 @@ bool construction::is_blacklisted() const
     return requirements->is_blacklisted();
 }
 
-// Using BFS to find the shortest route to create target terrain from empty or base terrain,
-std::vector < construction_id > find_build_sequence( const std::string &target_id,
-        std::function < bool( construction const & ) > const &filter,
-        std::function < bool( construction const & ) > const &can_build )
+namespace
 {
-    // make a post_terrain->construction multimap for speedy search
-    std::unordered_multimap < std::string, const construction * > construction_map;
-    for( construction const &cons : get_constructions() ) {
-        if( !filter( cons ) || cons.is_blacklisted() ) {
-            continue;
-        }
-        construction_map.insert( { cons.post_terrain, &cons } );
-    }
 
-    std::queue < std::string > terrain_queue;
-    std::unordered_map < std::string, std::pair < const construction *, std::string>>
-    parent; // pre, cons , post
-    std::unordered_set < std::string > visited;
+std::vector<construction_id> find_build_sequence_from_map(
+    const std::string &target_id,
+    const std::unordered_multimap<std::string, const construction *> &construction_map,
+    const std::function<bool( construction const & )> &can_build )
+{
+    std::queue<std::string> terrain_queue;
+    std::unordered_map<std::string, std::pair<const construction *, std::string>>
+            parent; // pre, cons , post
+    std::unordered_set<std::string> visited;
 
     terrain_queue.push( target_id );
     visited.insert( target_id );
@@ -234,8 +229,8 @@ std::vector < construction_id > find_build_sequence( const std::string &target_i
             }
         }
 
-        for( auto it = range.first; it != range.second; ++it ) {
-            const construction *cons = it->second;
+        for( auto map_it = range.first; map_it != range.second; ++map_it ) {
+            const construction *cons = map_it->second;
             // Does this construction require a pre_terrain or not
             std::string pre_terrain = cons->pre_terrain.empty() ? "" : *cons->pre_terrain.begin();
 
@@ -263,7 +258,7 @@ std::vector < construction_id > find_build_sequence( const std::string &target_i
     if( !found ) {
         return {};
     }
-    std::vector < construction_id > ret;
+    std::vector<construction_id> ret;
     // go through the parent chain until we find target_terrain
     while( current_terrain != target_id ) {
         auto it = parent.find( current_terrain );
@@ -274,26 +269,64 @@ std::vector < construction_id > find_build_sequence( const std::string &target_i
     return ret;
 }
 
+} // namespace
+
+// Using BFS to find the shortest route to create target terrain from empty or base terrain,
+std::vector < construction_id > find_build_sequence( const std::string &target_id,
+        std::function < bool( construction const & ) > const &filter,
+        std::function < bool( construction const & ) > const &can_build )
+{
+    // make a post_terrain->construction multimap for speedy search
+    std::unordered_multimap < std::string, const construction * > construction_map;
+    for( construction const &cons : get_constructions() ) {
+        if( !filter( cons ) || cons.is_blacklisted() ) {
+            continue;
+        }
+        construction_map.insert( { cons.post_terrain, &cons } );
+    }
+
+    return find_build_sequence_from_map( target_id, construction_map, can_build );
+}
+
 build_reqs get_build_reqs_for_furn_ter_ids(
-    const std::pair < std::map < ter_id, int>, std::map<furn_id, int >> &changed_ids )
+    const std::pair < std::map < ter_id, int>, std::map<furn_id, int >> &changed_ids,
+    build_reqs_lookup_cache *const cache )
 {
     ter_id const &base_ter = ter_t_dirt.id();
     build_reqs total_reqs;
 
     std::map < construction_id, int > total_builds;
+    build_reqs_lookup_cache local_cache;
+    build_reqs_lookup_cache &active_cache = cache != nullptr ? *cache : local_cache;
+    if( !active_cache.initialized ) {
+        for( construction const &cons : get_constructions() ) {
+            if( cons.post_terrain.empty() || cons.pre_terrain.size() > 1 ||
+                cons.category == construction_category_REPAIR ||
+                cons.category == construction_category_DECONSTRUCT ||
+                cons.is_blacklisted() ) {
+                continue;
+            }
+            active_cache.construction_map.insert( { cons.post_terrain, &cons } );
+        }
+        active_cache.initialized = true;
+    }
+
+    const auto can_build = [&base_ter]( construction const & cons ) {
+        return cons.pre_terrain.empty() || *cons.pre_terrain.begin() == base_ter.id().str();
+    };
 
     // find the shortest route to create target terrain from empty or base terrain,
     // adding the constructions to the total_builds map
-    const auto add_builds = [&total_builds, &base_ter]( const std::string & target_id, int count ) {
-
-        std::vector < construction_id > construction_chain = find_build_sequence( target_id, [](
-        construction const & cons ) {
-            return !( cons.post_terrain.empty() || cons.pre_terrain.size() > 1 ||
-                      cons.category == construction_category_REPAIR ||
-                      cons.category == construction_category_DECONSTRUCT );
-        }, [&base_ter]( construction const & cons ) {
-            return cons.pre_terrain.empty() || *cons.pre_terrain.begin() == base_ter.id().str();
-        } );
+    const auto add_builds = [&total_builds, &active_cache, &can_build](
+    const std::string & target_id, const int count ) {
+        auto seq_it = active_cache.sequence_cache.find( target_id );
+        if( seq_it == active_cache.sequence_cache.end() ) {
+            seq_it = active_cache.sequence_cache.emplace(
+                         target_id,
+                         find_build_sequence_from_map(
+                             target_id, active_cache.construction_map, can_build ) ).first;
+        }
+        const std::vector<construction_id> &construction_chain = seq_it->second;
 
         // count == 0 means we cannot find a valid route to construct this terrain from the ground up
         // thus skip it.
@@ -407,7 +440,7 @@ std::vector<std::string> format_construction_stage_buffer(
                                              player_character, current_con ) )
                                    ? c_green : c_red;
         add_line( _( "Requires: " ) + colorize( enumerate_as_string( require_names,
-                  enumeration_conjunction::or_ ), pre_color ) );
+                                                enumeration_conjunction::or_ ), pre_color ) );
     }
     if( !current_con.pre_flags.empty() && player_character.world() != nullptr &&
         player_character.world()->active_map_context() ) {

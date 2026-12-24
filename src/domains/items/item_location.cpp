@@ -49,6 +49,9 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 
 #include "domains/items/item_location_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 class item_location::impl::nowhere : public item_location::impl
 {
@@ -299,7 +302,7 @@ bool item_location::has_parent() const
 
 bool item_location::is_efile() const
 {
-    return parent_item() && ccb::domains::items::is_estorage( *(parent_item()) );
+    return parent_item() && ccb::domains::items::is_estorage( *( parent_item() ) );
 }
 
 bool item_location::is_invisible_installed_gunmod() const
@@ -354,7 +357,8 @@ ret_val<void> item_location::parents_can_contain_recursive( item *it ) const
     item_location current_location = *this;
     //item_location class cannot return current pocket so use first pocket for innermost container
     //Only used for weight and volume multipliers
-    const item_pocket *current_pocket = ccb::domains::items::get_standard_pockets( *(get_item()) ).front();
+    const item_pocket *current_pocket = ccb::domains::items::get_standard_pockets( *
+                                        ( get_item() ) ).front();
     const pocket_data *current_pocket_data = current_pocket->get_pocket_data();
 
     int recursion_depth = DFS_nesting( it );
@@ -407,7 +411,8 @@ ret_val<int> item_location::max_charges_by_parent_recursive( const item &it ) co
     item_location current_location = *this;
     //item_location class cannot return current pocket so use first pocket for innermost container
     //Only used for weight and volume multipliers
-    const item_pocket *current_pocket = ccb::domains::items::get_standard_pockets( *(get_item()) ).front();
+    const item_pocket *current_pocket = ccb::domains::items::get_standard_pockets( *
+                                        ( get_item() ) ).front();
     const pocket_data *current_pocket_data = current_pocket->get_pocket_data();
 
     //Repeat until top-most container reached
@@ -465,7 +470,7 @@ bool item_location::eventually_contains( item_location loc ) const
 
 void item_location::overflow( map &here )
 {
-    ccb::domains::items::overflow( *(get_item()),  here, pos_bub( here ), *this );
+    ccb::domains::items::overflow( *( get_item() ),  here, pos_bub( here ), *this );
 }
 
 item_location::type item_location::where() const

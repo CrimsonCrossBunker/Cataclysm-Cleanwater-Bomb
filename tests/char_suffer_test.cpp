@@ -401,7 +401,7 @@ TEST_CASE( "suffering_from_asphyxiation", "[char][suffer][oxygen][grab]" )
     clear_avatar();
     Character &dummy = get_player_character();
     ccb::domains::character::set_underwater( dummy,  false );
-    dummy.metabolism().oxygen = dummy.get_oxygen_max();
+    dummy.metabolism().oxygen = ccb::domains::character::get_oxygen_max( dummy );
     REQUIRE( dummy.metabolism().oxygen == 46 );
 
     GIVEN( "character is not grabbed or underwater" ) {

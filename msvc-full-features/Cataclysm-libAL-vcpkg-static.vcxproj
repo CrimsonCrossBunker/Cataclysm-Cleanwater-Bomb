@@ -329,6 +329,7 @@
     <ClInclude Include="..\src\domains\crafting\butchery.h" />
     <ClInclude Include="..\src\domains\crafting\butchery_internal.h" />
     <ClInclude Include="..\src\domains\crafting\butchery_requirements.h" />
+    <ClInclude Include="..\src\domains\crafting\butchery_submenu.h" />
     <ClInclude Include="..\src\domains\crafting\charcoal_kiln.h" />
     <ClInclude Include="..\src\domains\crafting\clothing_mod.h" />
     <ClInclude Include="..\src\domains\crafting\construction.h" />
@@ -393,6 +394,7 @@
     <ClInclude Include="..\src\domains\creatures\mongroup_internal.h" />
     <ClInclude Include="..\src\domains\creatures\monmove_internal.h" />
     <ClInclude Include="..\src\domains\creatures\monster.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_ai_tier.h" />
     <ClInclude Include="..\src\domains\creatures\monster_batch_policy.h" />
     <ClInclude Include="..\src\domains\creatures\monster_destination_plan.h" />
     <ClInclude Include="..\src\domains\creatures\monster_disposition.h" />
@@ -400,8 +402,10 @@
     <ClInclude Include="..\src\domains\creatures\monster_local_cache.h" />
     <ClInclude Include="..\src\domains\creatures\monster_motion_profile.h" />
     <ClInclude Include="..\src\domains\creatures\monster_movement_plan.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_ops.h" />
     <ClInclude Include="..\src\domains\creatures\monster_oracle.h" />
     <ClInclude Include="..\src\domains\creatures\monster_path_batch.h" />
+    <ClInclude Include="..\src\domains\creatures\monster_pet_ops.h" />
     <ClInclude Include="..\src\domains\creatures\monster_planning_reaction.h" />
     <ClInclude Include="..\src\domains\creatures\monster_scent_batch.h" />
     <ClInclude Include="..\src\domains\creatures\monster_scent_search.h" />
@@ -478,6 +482,7 @@
     <ClInclude Include="..\src\domains\items\flag.h" />
     <ClInclude Include="..\src\domains\items\furniture_reload.h" />
     <ClInclude Include="..\src\domains\items\game_inventory.h" />
+    <ClInclude Include="..\src\domains\items\game_inventory_ammo.h" />
     <ClInclude Include="..\src\domains\items\gun_mode.h" />
     <ClInclude Include="..\src\domains\items\gunmod_ui.h" />
     <ClInclude Include="..\src\domains\items\handle_liquid.h" />
@@ -573,6 +578,7 @@
     <ClInclude Include="..\src\domains\map\map.h" />
     <ClInclude Include="..\src\domains\map\map_accessories.h" />
     <ClInclude Include="..\src\domains\map\map_altitude_window.h" />
+    <ClInclude Include="..\src\domains\map\map_cache_vehicle_overlay.h" />
     <ClInclude Include="..\src\domains\map\map_deps.h" />
     <ClInclude Include="..\src\domains\map\map_destruction_ops.h" />
     <ClInclude Include="..\src\domains\map\map_entity_stack.h" />
@@ -586,7 +592,9 @@
     <ClInclude Include="..\src\domains\map\map_internal.h" />
     <ClInclude Include="..\src\domains\map\map_items_ops.h" />
     <ClInclude Include="..\src\domains\map\map_iterator.h" />
+    <ClInclude Include="..\src\domains\map\map_lazy_z.h" />
     <ClInclude Include="..\src\domains\map\map_memory.h" />
+    <ClInclude Include="..\src\domains\map\map_memory_internal.h" />
     <ClInclude Include="..\src\domains\map\map_movement_query.h" />
     <ClInclude Include="..\src\domains\map\map_pathfinding_ops.h" />
     <ClInclude Include="..\src\domains\map\map_query_ops.h" />
@@ -601,6 +609,7 @@
     <ClInclude Include="..\src\domains\map\map_vision_ops.h" />
     <ClInclude Include="..\src\domains\map\map_world_ops.h" />
     <ClInclude Include="..\src\domains\map\mapbuffer.h" />
+    <ClInclude Include="..\src\domains\map\mapbuffer_internal.h" />
     <ClInclude Include="..\src\domains\map\mapdata.h" />
     <ClInclude Include="..\src\domains\map\mapdata_flags.h" />
     <ClInclude Include="..\src\domains\map\mapdata_info.h" />
@@ -616,6 +625,7 @@
     <ClInclude Include="..\src\domains\map\shadowcasting.h" />
     <ClInclude Include="..\src\domains\map\simple_pathfinding.h" />
     <ClInclude Include="..\src\domains\map\submap.h" />
+    <ClInclude Include="..\src\domains\map\submap_actualize_flags.h" />
     <ClInclude Include="..\src\domains\map\submap_prefetch.h" />
     <ClInclude Include="..\src\domains\map\tileray.h" />
     <ClInclude Include="..\src\domains\map\tinymap.h" />
@@ -652,6 +662,7 @@
     <ClInclude Include="..\src\domains\npc\npc_internal.h" />
     <ClInclude Include="..\src\domains\npc\npc_lifetime.h" />
     <ClInclude Include="..\src\domains\npc\npc_opinion.h" />
+    <ClInclude Include="..\src\domains\npc\npc_perception_cache.h" />
     <ClInclude Include="..\src\domains\npc\npc_radio.h" />
     <ClInclude Include="..\src\domains\npc\npc_state.h" />
     <ClInclude Include="..\src\domains\npc\npc_templates.h" />
@@ -660,10 +671,12 @@
     <ClInclude Include="..\src\domains\npc\npctalk_rules.h" />
     <ClInclude Include="..\src\domains\npc\npctrade.h" />
     <ClInclude Include="..\src\domains\npc\npctrade_utils.h" />
+    <ClInclude Include="..\src\domains\savegame\async_save_writer.h" />
     <ClInclude Include="..\src\domains\savegame\character_component_codec.h" />
     <ClInclude Include="..\src\domains\savegame\save_snapshot.h" />
     <ClInclude Include="..\src\domains\savegame\savegame.h" />
     <ClInclude Include="..\src\domains\savegame\savegame_internal.h" />
+    <ClInclude Include="..\src\domains\savegame\savegame_overmap_internal.h" />
     <ClInclude Include="..\src\domains\savegame\savegame_stream_internal.h" />
     <ClInclude Include="..\src\domains\systems\achievement.h" />
     <ClInclude Include="..\src\domains\systems\achievement_internal.h" />
@@ -762,6 +775,7 @@
     <ClInclude Include="..\src\domains\systems\json_loader.h" />
     <ClInclude Include="..\src\domains\systems\json_loader_buffer.h" />
     <ClInclude Include="..\src\domains\systems\json_out.h" />
+    <ClInclude Include="..\src\domains\systems\json_out_tuples.h" />
     <ClInclude Include="..\src\domains\systems\lang_stats.h" />
     <ClInclude Include="..\src\domains\systems\list.h" />
     <ClInclude Include="..\src\domains\systems\loading_ui.h" />
@@ -963,8 +977,10 @@
     <ClInclude Include="..\src\sim\scripting\domain_script_types.h" />
     <ClInclude Include="..\src\sim\scripting\script_hook_registry.h" />
     <ClInclude Include="..\src\sim\session\legacy_runtime_bridge.h" />
+    <ClInclude Include="..\src\sim\session\save_writer_port.h" />
     <ClInclude Include="..\src\sim\session\session_domain_ops.h" />
     <ClInclude Include="..\src\sim\session\sim_session.h" />
+    <ClInclude Include="..\src\sim\session\sim_ui_marshal_port.h" />
     <ClInclude Include="..\src\sim\session\viewport_presentation_port.h" />
     <ClInclude Include="..\src\sim\stats\modifier_stack.h" />
     <ClInclude Include="..\src\sim\vehicles\vehicle_ops.h" />
@@ -1620,6 +1636,7 @@
     <ClCompile Include="..\src\domains\creatures\monmove_movement.cpp" />
     <ClCompile Include="..\src\domains\creatures\monmove_planning.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster.cpp" />
+    <ClCompile Include="..\src\domains\creatures\monster_ai_tier.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_destination_plan.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_movement_plan.cpp" />
     <ClCompile Include="..\src\domains\creatures\monster_oracle.cpp" />
@@ -1681,6 +1698,7 @@
     <ClCompile Include="..\src\domains\game\game_interact_doors.cpp" />
     <ClCompile Include="..\src\domains\game\game_inventory_items.cpp" />
     <ClCompile Include="..\src\domains\game\game_io.cpp" />
+    <ClCompile Include="..\src\domains\game\game_io_async_save.cpp" />
     <ClCompile Include="..\src\domains\game\game_io_save.cpp" />
     <ClCompile Include="..\src\domains\game\game_io_snapshots.cpp" />
     <ClCompile Include="..\src\domains\game\game_lifecycle.cpp" />
@@ -1695,6 +1713,7 @@
     <ClCompile Include="..\src\domains\game\game_movement_hazards.cpp" />
     <ClCompile Include="..\src\domains\game\game_movement_place.cpp" />
     <ClCompile Include="..\src\domains\game\game_npcs_followers.cpp" />
+    <ClCompile Include="..\src\domains\game\game_overmap_seen.cpp" />
     <ClCompile Include="..\src\domains\game\game_reload_pickup.cpp" />
     <ClCompile Include="..\src\domains\game\game_vision_fov.cpp" />
     <ClCompile Include="..\src\domains\game\game_wait_sleep_zones.cpp" />
@@ -1921,6 +1940,8 @@
     <ClCompile Include="..\src\domains\map\map_accessories.cpp" />
     <ClCompile Include="..\src\domains\map\map_bash_execute.cpp" />
     <ClCompile Include="..\src\domains\map\map_bash_rating.cpp" />
+    <ClCompile Include="..\src\domains\map\map_cache_dirty.cpp" />
+    <ClCompile Include="..\src\domains\map\map_cache_vehicle_overlay.cpp" />
     <ClCompile Include="..\src\domains\map\map_cache_visibility.cpp" />
     <ClCompile Include="..\src\domains\map\map_construct_load.cpp" />
     <ClCompile Include="..\src\domains\map\map_coords_bounds.cpp" />
@@ -1946,7 +1967,9 @@
     <ClCompile Include="..\src\domains\map\map_items_consume.cpp" />
     <ClCompile Include="..\src\domains\map\map_items_process.cpp" />
     <ClCompile Include="..\src\domains\map\map_items_query.cpp" />
+    <ClCompile Include="..\src\domains\map\map_lazy_z.cpp" />
     <ClCompile Include="..\src\domains\map\map_memory.cpp" />
+    <ClCompile Include="..\src\domains\map\map_memory_save.cpp" />
     <ClCompile Include="..\src\domains\map\map_misc.cpp" />
     <ClCompile Include="..\src\domains\map\map_movement_pass.cpp" />
     <ClCompile Include="..\src\domains\map\map_pathfinding_reach.cpp" />
@@ -1965,12 +1988,15 @@
     <ClCompile Include="..\src\domains\map\map_vehicle_step.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_cache.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_collision.cpp" />
+    <ClCompile Include="..\src\domains\map\map_vehicles_grid.cpp" />
+    <ClCompile Include="..\src\domains\map\map_vehicles_idle.cpp" />
     <ClCompile Include="..\src\domains\map\map_vehicles_move.cpp" />
     <ClCompile Include="..\src\domains\map\map_viewpoint.cpp" />
     <ClCompile Include="..\src\domains\map\map_vision_los.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer_deserialize.cpp" />
     <ClCompile Include="..\src\domains\map\mapbuffer_io.cpp" />
+    <ClCompile Include="..\src\domains\map\mapbuffer_quad_save.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata_common.cpp" />
     <ClCompile Include="..\src\domains\map\mapdata_props.cpp" />
@@ -2026,6 +2052,7 @@
     <ClCompile Include="..\src\domains\npc\npc.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_attack.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_attack_ranged_throw.cpp" />
+    <ClCompile Include="..\src\domains\npc\npc_attitude.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_autonomy.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_autonomy_gear.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_autonomy_inventory.cpp" />
@@ -2039,6 +2066,7 @@
     <ClCompile Include="..\src\domains\npc\npc_lifecycle.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_lifetime.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_opinion.cpp" />
+    <ClCompile Include="..\src\domains\npc\npc_perception_cache.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_radio.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_rules_messaging.cpp" />
     <ClCompile Include="..\src\domains\npc\npc_template.cpp" />
@@ -2084,12 +2112,15 @@
     <ClCompile Include="..\src\domains\savegame\savegame_migrations.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_mission_faction.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_npc.cpp" />
+    <ClCompile Include="..\src\domains\savegame\savegame_overmap_dynamic_sig.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_overmap_load.cpp" />
+    <ClCompile Include="..\src\domains\savegame\savegame_overmap_metadata_cache.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_overmap_omap.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_overmap_save.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_player_session.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_submap.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_submap_elevation.cpp" />
+    <ClCompile Include="..\src\domains\savegame\savegame_submap_tiles.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_vehicle.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_weather_room_heat.cpp" />
     <ClCompile Include="..\src\domains\savegame\savegame_world.cpp" />
@@ -2154,6 +2185,7 @@
     <ClCompile Include="..\src\domains\systems\json_errors_read.cpp" />
     <ClCompile Include="..\src\domains\systems\json_loader.cpp" />
     <ClCompile Include="..\src\domains\systems\json_object.cpp" />
+    <ClCompile Include="..\src\domains\systems\json_out.cpp" />
     <ClCompile Include="..\src\domains\systems\json_text_in.cpp" />
     <ClCompile Include="..\src\domains\systems\lang_stats.cpp" />
     <ClCompile Include="..\src\domains\systems\localized_comparator.cpp" />
@@ -2311,7 +2343,9 @@
     <ClCompile Include="..\src\sim\scripting\domain_script_port_ext.cpp" />
     <ClCompile Include="..\src\sim\scripting\script_hook_registry.cpp" />
     <ClCompile Include="..\src\sim\session\legacy_runtime_bridge.cpp" />
+    <ClCompile Include="..\src\sim\session\save_writer_port.cpp" />
     <ClCompile Include="..\src\sim\session\sim_session.cpp" />
+    <ClCompile Include="..\src\sim\session\sim_ui_marshal_port.cpp" />
     <ClCompile Include="..\src\sim\session\viewport_presentation_port.cpp" />
     <ClCompile Include="..\src\sim\session\viewport_presentation_port_audio.cpp" />
     <ClCompile Include="..\src\sim\stats\modifier_stack.cpp" />

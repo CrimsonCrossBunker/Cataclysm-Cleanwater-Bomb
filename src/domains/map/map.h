@@ -363,7 +363,9 @@ class map
         void set_graffiti( const tripoint_bub_ms &p, const std::string &contents );
         void delete_graffiti( const tripoint_bub_ms &p );
         void generate( const tripoint_abs_omt &p, const time_point &when, bool save_results,
-                       bool run_post_process = true );
+                       bool run_post_process = true,
+                       std::optional<int> lazy_focus_z = std::nullopt,
+                       bool replace_deferred = false );
         void delete_unmerged_submaps();
         void place_spawns( const mongroup_id &group, int chance,
                            const point_bub_ms &p1, const point_bub_ms &p2, int z_level, float density,
@@ -388,17 +390,27 @@ class map
         lit_level light_at( const tripoint_bub_ms &p ) const;
         float ambient_light_at( const tripoint_bub_ms &p ) const;
         bool pl_sees( const tripoint_bub_ms &t, int max_range ) const;
-        tripoint_abs_sm get_abs_sub() const;
+        tripoint_abs_sm get_abs_sub() const noexcept {
+            return abs_sub;
+        }
         safe_reference<map> get_context_reference();
-        tripoint_abs_ms get_abs( const tripoint_bub_ms &p ) const;
-        tripoint_bub_ms get_bub( const tripoint_abs_ms &p ) const;
+        tripoint_abs_ms get_abs( const tripoint_bub_ms &p ) const noexcept {
+            return tripoint_abs_ms{ p.x() + abs_ms.x(), p.y() + abs_ms.y(), p.z() };
+        }
+        tripoint_bub_ms get_bub( const tripoint_abs_ms &p ) const noexcept {
+            return tripoint_bub_ms{ p.x() - abs_ms.x(), p.y() - abs_ms.y(), p.z() };
+        }
         point_bub_ms get_bub( const point_abs_ms &p ) const {
             return get_bub( tripoint_abs_ms( p, abs_sub.z() ) ).xy();
         }
-        bool inbounds( const tripoint_bub_ms &p ) const;
+        bool inbounds( const tripoint_bub_ms &p ) const noexcept {
+            return grid_view_.inbounds_tile( p.x(), p.y(), p.z() );
+        }
         bool has_loaded_submap( const tripoint_bub_ms &p ) const;
         bool has_loaded_submap( const tripoint_abs_sm &p ) const;
-        bool inbounds( const tripoint_abs_ms &p ) const;
+        bool inbounds( const tripoint_abs_ms &p ) const noexcept {
+            return inbounds( get_bub( p ) );
+        }
         bool inbounds( const tripoint_abs_sm &p ) const {
             return inbounds( project_to<coords::omt>( p ) );
         }
@@ -452,20 +464,34 @@ class map
         field &get_field( const tripoint_bub_ms &p );
         submap *getsubmap( size_t grididx );
         const submap *getsubmap( size_t grididx ) const;
-        submap *unsafe_get_submap_at( const tripoint_bub_ms &p );
-        const submap *unsafe_get_submap_at( const tripoint_bub_ms &p ) const;
+        submap *unsafe_get_submap_at( const tripoint_bub_ms &p ) noexcept {
+            return inbounds( p ) ? grid_view_.submap_at_grid( p.x() / SEEX, p.y() / SEEY, p.z() ) : nullptr;
+        }
+        const submap *unsafe_get_submap_at( const tripoint_bub_ms &p ) const noexcept {
+            return inbounds( p ) ? grid_view_.submap_at_grid( p.x() / SEEX, p.y() / SEEY, p.z() ) : nullptr;
+        }
         submap *get_submap_at( const tripoint_bub_ms &p );
         const submap *get_submap_at( const tripoint_bub_ms &p ) const;
-        submap *unsafe_get_submap_at( const tripoint_bub_ms p, point_sm_ms &offset_p ) {
-            tripoint_bub_sm sm;
-            std::tie( sm, offset_p ) = project_remain<coords::sm>( p );
-            return unsafe_get_submap_at( p );
+        submap *unsafe_get_submap_at( const tripoint_bub_ms p, point_sm_ms &offset_p ) noexcept {
+            if( !inbounds( p ) ) {
+                offset_p = project_remain<coords::sm>( p ).remainder;
+                return nullptr;
+            }
+            const int gx = p.x() / SEEX;
+            const int gy = p.y() / SEEY;
+            offset_p = point_sm_ms( p.x() - gx * SEEX, p.y() - gy * SEEY );
+            return grid_view_.submap_at_grid( gx, gy, p.z() );
         }
         const submap *unsafe_get_submap_at(
-            const tripoint_bub_ms p, point_sm_ms &offset_p ) const {
-            tripoint_bub_sm sm;
-            std::tie( sm, offset_p ) = project_remain<coords::sm>( p );
-            return unsafe_get_submap_at( p );
+            const tripoint_bub_ms p, point_sm_ms &offset_p ) const noexcept {
+            if( !inbounds( p ) ) {
+                offset_p = project_remain<coords::sm>( p ).remainder;
+                return nullptr;
+            }
+            const int gx = p.x() / SEEX;
+            const int gy = p.y() / SEEY;
+            offset_p = point_sm_ms( p.x() - gx * SEEX, p.y() - gy * SEEY );
+            return grid_view_.submap_at_grid( gx, gy, p.z() );
         }
         submap *get_submap_at( const tripoint_bub_ms &p, point_sm_ms &offset_p ) {
             offset_p.x() = p.x() % SEEX;

@@ -12,6 +12,8 @@
 #include "domains/systems/options.h"
 #include "sim/world/world_runtime.h"
 #include "domains/systems/rng.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/npc/npc.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );
@@ -37,7 +39,7 @@ static void apply_npc_class_traits_and_abilities( npc &who )
     for( const auto &mr : who.myclass->mutation_rounds ) {
         const int rounds = mr.second.roll();
         for( int i = 0; i < rounds; ++i ) {
-            who.mutate_category( mr.first );
+            ccb::domains::character::mutate_category( who,  mr.first );
         }
     }
     for( const auto &bl : who.myclass->bionic_list ) {
@@ -81,7 +83,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         Character::randomize( false );
         starting_inv_passtime();
         if( lifetime.get() ) {
-            notify_gender_change( previous_gender );
+            ccb::domains::character::notify_gender_change( *this,  previous_gender );
         }
         return;
     }
@@ -115,7 +117,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         int_base = tem.intl.value_or( int_base );
         per_base = tem.per.value_or( per_base );
         if( tem.height.has_value() ) {
-            set_base_height( *tem.height );
+            ccb::domains::character::set_base_height( *this,  *tem.height );
         }
         if( tem.age.has_value() ) {
             ccb::domains::character::set_base_age( *this, *tem.age );
@@ -152,7 +154,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     set_body();
     ccb::domains::character::recalc_hp( *this );
     const int days_since_cata = to_days<int>(
-        calendar::now( world() ) - calendar::start_of_cataclysm_for( world() ) );
+                                    calendar::now( world() ) - calendar::start_of_cataclysm_for( world() ) );
     const double time_influence =
         days_since_cata >= 180 ? 3.0 : 6.0 - 3.0 * days_since_cata / 180.0;
     const double weight_percent = std::clamp<double>( chi_squared_roll( world(),
@@ -172,7 +174,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 void npc::catchup_skills()
 {
     const int cataclysm_days = to_days<int>(
-        calendar::now( world() ) - calendar::start_of_cataclysm_for( world() ) );
+                                   calendar::now( world() ) - calendar::start_of_cataclysm_for( world() ) );
     const options_manager *const opts = world() != nullptr && world()->options() != nullptr ?
                                         world()->options() :
                                         DynamicDataLoader::get_instance().options();
@@ -230,7 +232,7 @@ void npc::randomize_personality()
     personality.collector = ccb::sim::random::range( world(),  -1, NPC_PERSONALITY_MAX );
     // Normal distribution. Mean = 0, stddev = 3, clamp at NPC_PERSONALITY_MIN and NPC_PERSONALITY_MAX. Rounded to return integer value.
     personality.altruism = std::round( std::clamp( normal_roll( world(),  0, 3 ),
-        static_cast<double>( NPC_PERSONALITY_MIN ), static_cast<double>( NPC_PERSONALITY_MAX ) ) );
+                                       static_cast<double>( NPC_PERSONALITY_MIN ), static_cast<double>( NPC_PERSONALITY_MAX ) ) );
 }
 
 void npc::learn_ma_styles_from_traits()
@@ -432,7 +434,7 @@ void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier )
     item ammo = item();
     ammo_quantity = ccb::sim::random::range( who.world(),  1, 2 ) * multiplier;
     if( weapon && weapon->is_gun() ) {
-        const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *(weapon) );
+        const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *( weapon ) );
         std::vector<itype_id> non_null_defaults;
         for( const itype_id &mag_id : well_defaults ) {
             if( !mag_id.is_null() ) {
@@ -502,7 +504,8 @@ void npc::starting_inv_passtime()
     for( const item_location &i : items ) {
         if( i->is_melee() && !i->is_armor() ) {
             //if a great weapon was selected, poor weapons don't count
-            if( !found_great_weapon || ccb::domains::items::base_damage_melee( *(i) ).total_damage() >= MELEE_STAT * 2 ) {
+            if( !found_great_weapon ||
+                ccb::domains::items::base_damage_melee( *( i ) ).total_damage() >= MELEE_STAT * 2 ) {
                 has_melee_weapon = true;
             }
             break;
@@ -524,7 +527,7 @@ void npc::starting_inv_passtime()
     //extra items if storage allows
     int items_added = 0;
     int items_limit = 2 + rng_normal( world(),  4 * ( static_cast<double>( std::min( days_since_cata,
-                                            max_time ) ) / static_cast<double>( max_time ) ) );
+                                      max_time ) ) / static_cast<double>( max_time ) ) );
     if( ccb::sim::random::chance( world(),  16 ) ) {
         items_limit += ccb::sim::random::range( world(),  8, 12 );
     } else if( ccb::sim::random::chance( world(),  16 ) ) {

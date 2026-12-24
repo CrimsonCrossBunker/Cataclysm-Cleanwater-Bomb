@@ -52,6 +52,8 @@ extern "C" {
 #include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/mapgen/mapgen_internal.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
 
 namespace cata::lua_platform::mapgen_detail
 {

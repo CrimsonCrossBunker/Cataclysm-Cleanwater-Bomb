@@ -20,7 +20,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/translations.h"
-#include "domains/vehicles/vehicle.h"
 #include "item.h"
 
 namespace ccb::legacy_frontends::menus::game_inv_detail

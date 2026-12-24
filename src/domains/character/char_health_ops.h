@@ -25,7 +25,9 @@ class Creature;
 class effect;
 class item;
 class map;
+struct encumbrance_data;
 struct islot_comestible;
+enum class creature_size : int;
 
 namespace ccb::domains::character
 {
@@ -188,6 +190,52 @@ time_duration estimate_effect_dur( const Character &char_self, const skill_id &r
                                    int threshold, const Creature &target );
 int vitamin_RDA( const Character &char_self, const vitamin_id &vitamin, int amount );
 std::map < bodypart_id, float > bodypart_exposure( Character &char_self );
+int get_daily_health( const Character &char_self );
+int get_health_tally( const Character &char_self );
+void mod_livestyle( Character &char_self, int nhealthy );
+void mod_health_tally( Character &char_self, int mod );
+void set_lifestyle( Character &char_self, int nhealthy );
+void set_daily_health( Character &char_self, int nhealthy_mod );
+int kcal_speed_penalty( const Character &char_self );
+time_duration get_daily_sleep( const Character &char_self );
+void mod_daily_sleep( Character &char_self, time_duration mod );
+void reset_daily_sleep( Character &char_self );
+time_duration get_continuous_sleep( const Character &char_self );
+void mod_continuous_sleep( Character &char_self, time_duration mod );
+void reset_continuous_sleep( Character &char_self );
+void mod_sleep_deprivation( Character &char_self, int nsleep_deprivation );
+int thirst_speed_penalty( int thirst );
+void apply_wound( Character &char_self, bodypart_id bp, wound_type_id wd );
+std::pair<int, int> climate_control_strength( const Character &char_self );
+void calc_all_parts_hp( Character &char_self, float hp_mod = 0.0, float hp_adjust = 0.0,
+                        int str_max = 0, int dex_max = 0, int per_max = 0, int int_max = 0,
+                        int healthy_mod = 0, int fat_to_max_hp = 0 );
+void conduct_blood_analysis( Character &char_self );
+float healing_rate_medicine( const Character &char_self, float at_rest_quality,
+                             const bodypart_id &bp );
+int get_oxygen_max( const Character &char_self );
+void add_addiction( Character &char_self, const addiction_id &type, int strength );
+void rem_addiction( Character &char_self, const addiction_id &type );
+float get_bmi( const Character &char_self );
+float get_bmi_lean( const Character &char_self );
+int base_age( const Character &char_self );
+void mod_base_age( Character &char_self, int mod );
+int base_height( const Character &char_self );
+void set_base_height( Character &char_self, int height );
+int min_height();
+int min_height( creature_size size_category );
+int default_height();
+int default_height( creature_size size_category );
+int get_daily_vitamin( const Character &char_self, const vitamin_id &vit, bool actual = true );
+void vitamin_set( Character &char_self, const vitamin_id &vit, int qty );
+time_duration vitamin_rate( const Character &char_self, const vitamin_id &vit );
+std::map<vitamin_id, int> effect_vitamin_mod( const Character &char_self,
+        const std::map<vitamin_id, int> &vits );
+void reset_daily_vitamin( Character &char_self, const vitamin_id &vit );
+void calc_bmi_encumb( const Character &char_self, std::map<bodypart_id, encumbrance_data> &vals );
+float hearing_ability( const Character &char_self );
+void recalc_speed_bonus( Character &char_self );
+int activity_level_index( const Character &char_self );
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_HEALTH_OPS_H

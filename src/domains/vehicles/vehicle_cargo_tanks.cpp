@@ -1,5 +1,6 @@
 #include "domains/vehicles/vehicle_control.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vpart_tool_source.h"
 #include "domains/vehicles/vpart_range.h"
 
 #include "domains/items/active_item_cache.h"
@@ -47,7 +48,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -73,6 +73,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -196,12 +198,13 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
         item *item_ptr = istack.stacks_with( itm );
         if( item_ptr ) {
             ccb::domains::vehicles::kinematics::invalidate_mass( *this );
-            if( !ccb::domains::items::merge_charges( *(item_ptr),  itm ) ) {
+            if( !ccb::domains::items::merge_charges( *( item_ptr ),  itm ) ) {
                 return std::nullopt;
             } else {
                 if( itm.is_emissive() ) {
                     ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
                 }
+                cargo_light_cache_dirty = true;
                 return std::optional < vehicle_stack::iterator > ( istack.get_iterator_from_pointer( item_ptr ) );
             }
         }
@@ -223,6 +226,7 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
     if( itm_copy.is_emissive() ) {
         ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
     }
+    cargo_light_cache_dirty = true;
 
     ccb::domains::vehicles::kinematics::invalidate_mass( *this );
     return std::optional < vehicle_stack::iterator > ( new_pos );
@@ -245,6 +249,7 @@ void vehicle::restore_cargo( map &here, vehicle_part &part, std::vector<item> co
     if( light_changed ) {
         ccb::domains::maps::set_lightmap_cache_dirty( here,  z );
     }
+    cargo_light_cache_dirty = true;
     ccb::domains::vehicles::kinematics::invalidate_mass( *this );
 }
 
@@ -266,6 +271,7 @@ vehicle_stack::iterator vehicle::remove_item( vehicle_part &vp,
         map &here = world()->current_map();
         ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
     }
+    cargo_light_cache_dirty = true;
     ccb::domains::vehicles::kinematics::invalidate_mass( *this );
     return vp.items.erase( it );
 }
@@ -290,7 +296,8 @@ const std::vector < item > &vehicle::get_tools( const vehicle_part &vp ) const
     return vp.tools;
 }
 
-std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const vehicle &veh_self,  map &here, const vehicle_part &vp )
+std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const vehicle &veh_self,
+        map &here, const vehicle_part &vp )
 {
     std::map < item, int > res;
     for( const std::pair < itype_id, int > &pair : vp.info().get_pseudo_tools() ) {
@@ -320,6 +327,36 @@ std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const
     return res;
 }
 
+namespace
+{
+void dress_spawned_vehicle_item( map &here, item &e, const vehicle_item_spawn &spawn )
+{
+    if( !e.is_tool() && !e.is_gun() && !e.is_magazine() ) {
+        return;
+    }
+    const std::vector < itype_id > well_defaults = ccb::domains::items::magazines_default( e );
+    const bool is_multi_well = well_defaults.size() > 1;
+    bool spawn_ammo = ccb::sim::random::range( here.world(), 0, 99 ) < spawn.with_ammo;
+    bool spawn_mag  = ccb::sim::random::range( here.world(), 0, 99 ) < spawn.with_magazine &&
+                      !ccb::domains::items::magazine_integral( e );
+    if( !is_multi_well ) {
+        spawn_ammo = spawn_ammo && e.ammo_remaining() == 0;
+        spawn_mag = spawn_mag && !ccb::domains::items::magazine_current( e );
+    }
+    if( is_multi_well ) {
+        ccb::domains::items::dress_magazine_wells( e, spawn_mag, spawn_ammo );
+    } else if( spawn_mag ) {
+        item mag( ccb::domains::items::magazine_default( e ), ccb::domains::items::birthday( e ) );
+        if( spawn_ammo ) {
+            mag.ammo_set( mag.ammo_default() );
+        }
+        e.put_in( mag, pocket_type::MAGAZINE_WELL );
+    } else if( spawn_ammo && e.is_magazine() ) {
+        e.ammo_set( e.ammo_default() );
+    }
+}
+} // namespace
+
 void vehicle::place_spawn_items( map &here )
 {
     if( !type.is_valid() ) {
@@ -345,77 +382,53 @@ void vehicle::place_spawn_items( map &here )
         int part = part_with_feature( tripoint_rel_ms( spawn.pos, spawn.mount_level ), "CARGO", false );
         if( part < 0 ) {
             debugmsg( "No CARGO parts at (%d, %d) of %s!", spawn.pos.x(), spawn.pos.y(), name );
-        } else {
-            vehicle_part &vp = parts[part];
-            const bool broken = vp.is_broken();
+            continue;
+        }
+        vehicle_part &vp = parts[part];
+        const bool broken = vp.is_broken();
 
-            std::vector < item > created;
-            const int spawn_count = roll_remainder( here.world(),  spawn.chance * std::max( spawn_rate,
-                                                    1.0f ) / 100.0f );
-            for( int i = 0; i < spawn_count; ++i ) {
-                // if vehicle part is broken only 50% of items spawn and they will be variably damaged
-                if( broken && ccb::sim::random::chance( here.world(),  2 ) ) {
-                    continue;
-                }
+        std::vector < item > created;
+        const int spawn_count = roll_remainder( here.world(),  spawn.chance * std::max( spawn_rate,
+                                                1.0f ) / 100.0f );
+        for( int i = 0; i < spawn_count; ++i ) {
+            // if vehicle part is broken only 50% of items spawn and they will be variably damaged
+            if( broken && ccb::sim::random::chance( here.world(),  2 ) ) {
+                continue;
+            }
 
-                for( const std::pair < itype_id, std::string > &e : spawn.item_ids ) {
-                    if( rng_float( here.world(),  0, 1 ) < spawn_rate ) {
-                        item spawn( e.first );
-                        if( !e.second.empty() ) {
-                            ccb::domains::items::set_itype_variant( spawn,  e.second, here.world() );
-                        }
-                        item added = ccb::domains::items::in_its_container( spawn );
-                        created.push_back( added );
+            for( const std::pair < itype_id, std::string > &e : spawn.item_ids ) {
+                if( rng_float( here.world(),  0, 1 ) < spawn_rate ) {
+                    item spawn( e.first );
+                    if( !e.second.empty() ) {
+                        ccb::domains::items::set_itype_variant( spawn,  e.second, here.world() );
                     }
-                }
-                for( const item_group_id &e : spawn.item_groups ) {
-                    item_group::ItemList group_items = item_group::items_from( e,
-                                                       calendar::start_of_cataclysm_for( here.world() ),
-                                                       spawn_flags::use_spawn_rate, here.world() );
-                    created.insert( created.end(), group_items.begin(), group_items.end() );
+                    created.push_back( ccb::domains::items::in_its_container( spawn ) );
                 }
             }
-            for( item &e : created ) {
-                if( e.is_null() ) {
-                    continue;
-                }
-                if( broken &&
-                    ccb::domains::items::mod_damage( e,  ccb::sim::random::range( here.world(),  1,
-                                                     e.max_damage() ) ) ) {
-                    continue; // we destroyed the item
-                }
-                if( e.is_tool() || e.is_gun() || e.is_magazine() ) {
-                    const std::vector < itype_id > well_defaults = ccb::domains::items::magazines_default( e );
-                    const bool is_multi_well = well_defaults.size() > 1;
-                    bool spawn_ammo = ccb::sim::random::range( here.world(),  0, 99 ) < spawn.with_ammo;
-                    bool spawn_mag  = ccb::sim::random::range( here.world(),  0, 99 ) < spawn.with_magazine &&
-                                      !ccb::domains::items::magazine_integral( e );
-                    if( !is_multi_well ) {
-                        spawn_ammo = spawn_ammo && e.ammo_remaining( ) == 0;
-                        spawn_mag = spawn_mag && !ccb::domains::items::magazine_current( e );
-                    }
-
-                    if( is_multi_well ) {
-                        // TODO(multimag): per-well chance keys for vehicle gun-mount initial load.
-                        ccb::domains::items::dress_magazine_wells( e,  spawn_mag, spawn_ammo );
-                    } else if( spawn_mag ) {
-                        item mag( ccb::domains::items::magazine_default( e ), ccb::domains::items::birthday( e ) );
-                        if( spawn_ammo ) {
-                            mag.ammo_set( mag.ammo_default() );
-                        }
-                        e.put_in( mag, pocket_type::MAGAZINE_WELL );
-                    } else if( spawn_ammo && e.is_magazine() ) {
-                        e.ammo_set( e.ammo_default() );
-                    }
-                }
-
-                // Copy vehicle owner for items within
-                if( has_owner() ) {
-                    e.set_owner( get_owner() );
-                }
-
-                add_item( here, vp, e );
+            for( const item_group_id &e : spawn.item_groups ) {
+                item_group::ItemList group_items = item_group::items_from( e,
+                                                   calendar::start_of_cataclysm_for( here.world() ),
+                                                   spawn_flags::use_spawn_rate, here.world() );
+                created.insert( created.end(), group_items.begin(), group_items.end() );
             }
+        }
+        for( item &e : created ) {
+            if( e.is_null() ) {
+                continue;
+            }
+            if( broken &&
+                ccb::domains::items::mod_damage( e,  ccb::sim::random::range( here.world(),  1,
+                                                 e.max_damage() ) ) ) {
+                continue; // we destroyed the item
+            }
+            dress_spawned_vehicle_item( here, e, spawn );
+
+            // Copy vehicle owner for items within
+            if( has_owner() ) {
+                e.set_owner( get_owner() );
+            }
+
+            add_item( here, vp, e );
         }
     }
 }
@@ -426,7 +439,8 @@ void vehicle::place_zones( map &pmap ) const
         return;
     }
     for( vehicle_prototype::zone_def const &d : type->zone_defs ) {
-        const tripoint_abs_ms pt = ccb::domains::vehicles::topology::mount_to_tripoint_abs( *this,  tripoint_rel_ms( d.pt, d.mount_level ) );
+        const tripoint_abs_ms pt = ccb::domains::vehicles::topology::mount_to_tripoint_abs( *this,
+                                   tripoint_rel_ms( d.pt, d.mount_level ) );
         mapgen_place_zone( pt, pt, d.zone_type, get_owner(), d.name, d.filter, &pmap );
     }
 }
@@ -446,7 +460,8 @@ std::list < item * > ccb::domains::vehicles::fuel::fuel_items_left( vehicle &veh
 {
     std::list < item * > result;
     for( vehicle_part &p : veh_self.parts ) {
-        if( p.is_fuel_store() && !p.ammo_current().is_null() && !ccb::domains::items::is_container_empty( p.base ) &&
+        if( p.is_fuel_store() && !p.ammo_current().is_null() &&
+            !ccb::domains::items::is_container_empty( p.base ) &&
             !p.has_flag( vp_flag::carried_flag ) ) {
             result.push_back( &p.base.only_item() );
         }
@@ -492,8 +507,9 @@ std::list < item > vehicle::use_charges( map &here, const vpart_position &vp, co
     }
 
     if( const std::optional < vpart_reference > cargo_vp = vp.cargo() ) {
-        std::list < item > tmp = cargo_vp->items().use_charges( here, type, quantity, vp.pos_bub( here ), filter,
-            in_tools );
+        std::list < item > tmp = cargo_vp->items().use_charges( here, type, quantity, vp.pos_bub( here ),
+                                 filter,
+                                 in_tools );
         ret.splice( ret.end(), tmp );
         if( quantity <= 0 ) {
             return ret;

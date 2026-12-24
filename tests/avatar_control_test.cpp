@@ -338,7 +338,7 @@ TEST_CASE( "host_wait_activity_keeps_monsters_advancing",
     fixture.local.assign_activity( wait_activity_actor( 100_seconds ) );
     REQUIRE( cata_mp::host_is_in_wait_activity() );
     auto zombie = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
-        tripoint_bub_ms( 65, 60, 0 ) );
+                  tripoint_bub_ms( 65, 60, 0 ) );
     const efftype_id stunned( "stunned" );
     zombie->add_effect( stunned, 10_turns );
     REQUIRE( get_creature_tracker().add( zombie ) );
@@ -369,7 +369,7 @@ TEST_CASE( "remote_player_body_and_combat_effects_advance_without_npc_ai",
     actor.set_value( "mp_proxy", std::string( "1" ) );
     actor.set_value( "mp_player_id", owner.str() );
     peer.actor.bind_player( actor, owner, g->npc_lifetimes(), g->player_controls().claim( owner,
-            actor ) );
+                            actor ) );
     peer.connected = true;
     REQUIRE( g->player_controls().controlled( actor ) );
     REQUIRE( cata_mp::is_partner_npc( actor.getID() ) );
@@ -435,7 +435,7 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
         REQUIRE_FALSE( owned->is_assigned() );
     }
     ccb::domains::character::control_npc( fixture.local, follower );
-    CHECK( fixture.local.get_active_mission() == owned );
+    CHECK( ccb::domains::character::get_active_mission( fixture.local ) == owned );
     CHECK( fixture.local.get_active_missions() == std::vector<mission *> { owned } );
     CHECK( owned->get_assigned_player_id() == target );
     CHECK( ccb::domains::character::get_kill_statistics( fixture.local ).kill_count( killed ) == 8 );
@@ -448,7 +448,7 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
     CHECK( owned->get_assigned_player_id() == original );
     CHECK( ccb::domains::character::get_kill_statistics( fixture.local ).kill_count( killed ) == 8 );
     CHECK( ccb::domains::character::get_kill_statistics( follower ).monster_kill_count() == 0 );
-    CHECK( fixture.local.get_active_mission() == owned );
+    CHECK( ccb::domains::character::get_active_mission( fixture.local ) == owned );
     CHECK( follower.get_active_missions().empty() );
     CHECK_FALSE( unassigned->is_assigned() );
     CHECK( other->get_assigned_player_id() == other_player );

@@ -17,7 +17,10 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_build_camp.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "activities/player_activity.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/coordinates.h"

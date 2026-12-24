@@ -1,5 +1,6 @@
 #include "item_sub_internal.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/map/map.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -131,7 +132,7 @@ ret_val<void> item_contents::can_contain_rigid( const item &it, int &copies_rema
             continue;
         }
         const ret_val<item_pocket::contain_code> pocket_contain_code = pocket.can_contain( it,
-            copies_remaining, false );
+                copies_remaining, false );
         if( copies_remaining <= 0 || pocket_contain_code.success() ) {
             return ret_val<void>::make_success();
         }
@@ -178,7 +179,7 @@ ret_val<void> item_contents::can_contain( const item &it, int &copies_remaining,
             continue;
         }
         const ret_val<item_pocket::contain_code> pocket_contain_code = pocket.can_contain( it,
-            copies_remaining );
+                copies_remaining );
         if( copies_remaining <= 0 ) {
             return ret_val<void>::make_success();
         }
@@ -318,7 +319,7 @@ int item_contents::ammo_consume( int qty, map *here, const tripoint_bub_ms &pos,
             if( mag == nullptr ) {
                 continue;
             }
-            const int res = ccb::domains::items::ammo_consume( *(mag),  qty, *here, pos, nullptr );
+            const int res = ccb::domains::items::ammo_consume( *( mag ),  qty, *here, pos, nullptr );
             if( res && mag->ammo_remaining() == 0 ) {
                 if( mag->has_flag( json_flag_MAG_DESTROY ) ) {
                     pocket.remove_item( *mag );
@@ -334,12 +335,14 @@ int item_contents::ammo_consume( int qty, map *here, const tripoint_bub_ms &pos,
                 // if using fuel instead of battery, everything is in kJ
                 // charges is going to be the energy needed over the energy in 1 unit of fuel * the efficiency of the generator
                 int charges_used = ceil( static_cast<float>( units::from_kilojoule( static_cast<std::int64_t>
-                    ( qty ) ).value() ) / (
-                                             static_cast<float>( ccb::domains::items::fuel_energy( pocket.front() ).value() ) * fuel_efficiency ) );
+                                         ( qty ) ).value() ) / (
+                                             static_cast<float>( ccb::domains::items::fuel_energy( pocket.front() ).value() ) *
+                                             fuel_efficiency ) );
 
                 const int res = pocket.ammo_consume( charges_used );
                 //calculate the amount of energy generated
-                int energy_generated = res * units::to_kilojoule( ccb::domains::items::fuel_energy( pocket.front() ) );
+                int energy_generated = res * units::to_kilojoule( ccb::domains::items::fuel_energy(
+                                           pocket.front() ) );
                 consumed += energy_generated;
                 qty -= energy_generated;
                 qty = std::max( 0, qty );
@@ -369,7 +372,7 @@ int item_contents::ammo_consume_in_pocket( const std::string &id, int qty, map *
             if( mag == nullptr ) {
                 return 0;
             }
-            const int res = ccb::domains::items::ammo_consume( *(mag),  qty, *here, pos, nullptr );
+            const int res = ccb::domains::items::ammo_consume( *( mag ),  qty, *here, pos, nullptr );
             if( res && mag->ammo_remaining() == 0 ) {
                 if( mag->has_flag( json_flag_MAG_DESTROY ) ) {
                     pocket.remove_item( *mag );
@@ -477,7 +480,7 @@ item &item_contents::first_ammo()
             }
             item *mag = pocket.magazine_current();
             if( mag != nullptr ) {
-                item &ammo = ccb::domains::items::first_ammo( *(mag) );
+                item &ammo = ccb::domains::items::first_ammo( *( mag ) );
                 if( !ammo.is_null() ) {
                     return ammo;
                 }
@@ -513,7 +516,7 @@ const item &item_contents::first_ammo() const
             }
             const item *mag = pocket.magazine_current();
             if( mag != nullptr ) {
-                const item &ammo = ccb::domains::items::first_ammo( *(mag) );
+                const item &ammo = ccb::domains::items::first_ammo( *( mag ) );
                 if( !ammo.is_null() ) {
                     return ammo;
                 }

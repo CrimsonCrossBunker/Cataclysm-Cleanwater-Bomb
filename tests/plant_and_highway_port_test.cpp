@@ -21,6 +21,7 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
+#include "domains/creatures/monster_weather_dormancy.h"
 
 static const activity_id ACT_HARVEST( "ACT_HARVEST" );
 
@@ -97,13 +98,13 @@ TEST_CASE( "shatter_frozen_tool_selection_and_estimated_moves",
 
     monster z( mon_zombie );
     z.bind_world( &g->runtime() );
-    z.init_frozen_temperature( -16.0 );
+    ccb::domains::creatures::init_frozen_temperature( z,  -16.0 );
     const int deep_moves = shatter_frozen_activity_actor::estimated_moves( who, z );
     CHECK( deep_moves > 0 );
 
     monster shallow_z( mon_zombie );
     shallow_z.bind_world( &g->runtime() );
-    shallow_z.init_frozen_temperature( -10.0 );
+    ccb::domains::creatures::init_frozen_temperature( shallow_z,  -10.0 );
     const int shallow_moves = shatter_frozen_activity_actor::estimated_moves( who, shallow_z );
     CHECK( shallow_moves >= deep_moves );
 

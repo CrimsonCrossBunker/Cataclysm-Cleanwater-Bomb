@@ -39,12 +39,14 @@ class FakeWorldMessageBackend final : public ccb::sim::IWorldMessageBackend
         const ccb::sim::WorldRuntime *world = nullptr;
         std::vector<std::pair<std::string, std::string>> messages;
         std::vector<std::optional<player_id>> excluded_owners;
+        std::uint64_t revision_counter = 0;
 
         void push( std::string text, const int /*type*/, const int /*flags*/,
                    const std::string *const exclude_player_id ) override {
             if( text.empty() ) {
                 return;
             }
+            ++revision_counter;
             messages.emplace_back( to_string_time_of_day( calendar::now( world ) ),
                                    std::move( text ) );
             if( exclude_player_id != nullptr && !exclude_player_id->empty() ) {
@@ -55,6 +57,7 @@ class FakeWorldMessageBackend final : public ccb::sim::IWorldMessageBackend
         }
 
         void clear() override {
+            ++revision_counter;
             messages.clear();
             excluded_owners.clear();
         }
@@ -160,6 +163,11 @@ void deactivate( const WorldRuntime * ) {}
 size_t size( const WorldRuntime *const world )
 {
     return resolve_fake_backend( world )->size();
+}
+
+std::uint64_t revision( const WorldRuntime *const world )
+{
+    return resolve_fake_backend( world )->revision_counter;
 }
 
 bool has_undisplayed( const WorldRuntime * )

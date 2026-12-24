@@ -20,7 +20,8 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -103,6 +104,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -186,7 +189,7 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
         { "combat", rc_opts[2], true },
     };
     if( isComputer ) {
-        if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
             p->add_msg_if_player( _( "The %s's batteries are dead." ), it->tname() );
             return std::nullopt;
         }
@@ -216,21 +219,21 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
         }
 
         const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::robotcontrol_computer", _( "Welcome to hackPRO!" ), std::move( options ) ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::robotcontrol_computer", _( "Welcome to hackPRO!" ), std::move( options ) ) );
         choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
                  ? *rc_ans->selected_index : -1;
     } else {
-        if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *( it ),  p ) ) {
             p->add_msg_if_player( _( "The %s lacks charge to function." ), it->tname() );
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::robotcontrol_magic", _( "You prepare to manipulate nearby robots!" ),
-                std::move( options ) ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::robotcontrol_magic", _( "You prepare to manipulate nearby robots!" ),
+                        std::move( options ) ) );
         choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
                  ? *rc_ans->selected_index : -1;
     }
@@ -257,10 +260,10 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
                 mon_opts.push_back( { std::to_string( i ), mons[i]->name(), true } );
             }
             const ccb::protocol::ChoiceAnswer *const pick_ans = ccb::sim::ChoiceSession::query_active(
-                world,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "iuse::robotcontrol_pick_robot", _( "Choose an endpoint to hack." ),
-                    std::move( mon_opts ) ) );
+                        world,
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "iuse::robotcontrol_pick_robot", _( "Choose an endpoint to hack." ),
+                            std::move( mon_opts ) ) );
             const int picked_idx = ( pick_ans && !pick_ans->cancelled && pick_ans->selected_index )
                                    ? *pick_ans->selected_index : -1;
             if( picked_idx < 0 || static_cast<size_t>( picked_idx ) >= mons.size() ) {
@@ -274,7 +277,7 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             /** @EFFECT_INT speeds up hacking preparation */
             /** @EFFECT_COMPUTER speeds up hacking preparation */
             const time_duration move_cost = time_duration::from_moves<int>( std::max( 100,
-                1000 - static_cast<int>( p->get_int() * 10 - p->get_skill_level( skill_computer ) * 10 ) ) );
+                                            1000 - static_cast<int>( p->get_int() * 10 - p->get_skill_level( skill_computer ) * 10 ) ) );
             const int monster_temp_id = creatures.temporary_id( *z );
             p->assign_activity( robot_control_activity_actor( move_cost, monster_temp_id ) );
 
@@ -290,7 +293,7 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::capture_monster_veh( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     if( !it->has_flag( flag_VEHICLE ) ) {
@@ -343,9 +346,10 @@ int ccb::domains::items::contain_monster( item &item_self,  const tripoint_bub_m
     item_self.set_var( "contained_json", ::serialize( f ) );
     item_self.set_var( "contained_name", f.type->nname() );
     item_self.set_var( "name", string_format( _( "%s holding %s" ), item_self.type->nname( 1 ),
-                                    f.type->nname() ) );
+                       f.type->nname() ) );
     // Need to add the weight of the empty container because item::weight uses the "weight" variable directly.
-    item_self.set_var( "weight", static_cast<double>( to_milligram( item_self.type->weight + f.get_weight() ) ) );
+    item_self.set_var( "weight", static_cast<double>( to_milligram( item_self.type->weight +
+                       f.get_weight() ) ) );
     world->creatures()->remove( f );
     return 0;
 }
@@ -400,11 +404,12 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             return std::nullopt;
         }
     } else {
-        if( !ccb::domains::items::has_property( *(it),  "creature_size_capacity" ) ) {
+        if( !ccb::domains::items::has_property( *( it ),  "creature_size_capacity" ) ) {
             debugmsg( "%s has no creature_size_capacity.", it->tname() );
             return std::nullopt;
         }
-        const std::string capacity = ccb::domains::items::get_property_string( *(it),  "creature_size_capacity" );
+        const std::string capacity = ccb::domains::items::get_property_string( *( it ),
+                                     "creature_size_capacity" );
         if( Creature::size_map.count( capacity ) == 0 ) {
             debugmsg( "%s has invalid creature_size_capacity %s.",
                       it->tname(), capacity.c_str() );
@@ -427,17 +432,17 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             return std::nullopt;
         }
         const std::string query = string_format( _( "Grab which creature to place in the %s?" ),
-            it->tname() );
+                                  it->tname() );
         const ccb::protocol::ChoiceAnswer *const cap_ans = ccb::sim::ChoiceSession::query_active(
-            world,
-            ccb::protocol::ChoiceSpec::target_coord(
-                "iuse::capture_monster", query, std::move( cap_hints ) ) );
+                    world,
+                    ccb::protocol::ChoiceSpec::target_coord(
+                        "iuse::capture_monster", query, std::move( cap_hints ) ) );
         if( !cap_ans || cap_ans->cancelled || !cap_ans->target_coord ) {
             p->add_msg_if_player( m_info, _( "You can't use a %s there." ), it->tname() );
             return std::nullopt;
         }
         const tripoint_bub_ms target = here.get_bub( tripoint_abs_ms(
-            cap_ans->target_coord->x, cap_ans->target_coord->y, cap_ans->target_coord->z ) );
+                                           cap_ans->target_coord->x, cap_ans->target_coord->y, cap_ans->target_coord->z ) );
 
         // Capture the thing, if it's on the target square.
         if( const monster *const mon_ptr = creatures.creature_at<monster>( target ) ) {

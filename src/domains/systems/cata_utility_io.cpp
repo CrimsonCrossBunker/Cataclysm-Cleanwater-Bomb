@@ -33,9 +33,21 @@
 #include "zlib.h"
 #include "domains/systems/zzip.h"
 #include "domains/systems/zzip_stack.h"
+#include "sim/session/save_writer_port.h"
 
 void write_to_file( const std::string &path, const std::function<void( std::ostream & )> &writer )
 {
+    if( ccb::domains::savegame::ISaveWriterPort *const sink =
+            ccb::domains::savegame::active_async_file_sink() ) {
+        std::ostringstream ss;
+        writer( ss );
+        if( !sink->enqueue_file_write(
+                std::filesystem::u8path( path ),
+                std::make_shared<std::string>( std::move( ss ).str() ), true ) ) {
+            throw std::runtime_error( "Failed to enqueue async write to \"" + path + "\"" );
+        }
+        return;
+    }
     // Any of the below may throw. ofstream_wrapper will clean up the temporary path on its own.
     ofstream_wrapper fout( std::filesystem::u8path( path ), std::ios::binary );
     writer( fout.stream() );
@@ -66,6 +78,18 @@ bool write_to_file( const std::string &path, const std::function<void( std::ostr
 
 void write_to_file( const cata_path &path, const std::function<void( std::ostream & )> &writer )
 {
+    if( ccb::domains::savegame::ISaveWriterPort *const sink =
+            ccb::domains::savegame::active_async_file_sink() ) {
+        std::ostringstream ss;
+        writer( ss );
+        if( !sink->enqueue_file_write(
+                path.get_unrelative_path(),
+                std::make_shared<std::string>( std::move( ss ).str() ), true ) ) {
+            throw std::runtime_error( "Failed to enqueue async write to \"" +
+                                      path.generic_u8string() + "\"" );
+        }
+        return;
+    }
     // Any of the below may throw. ofstream_wrapper will clean up the temporary path on its own.
     ofstream_wrapper fout( path.get_unrelative_path(), std::ios::binary );
     writer( fout.stream() );

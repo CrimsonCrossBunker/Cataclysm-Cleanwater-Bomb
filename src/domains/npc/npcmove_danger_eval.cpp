@@ -5,8 +5,12 @@
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/npc/npc_perception_cache.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "domains/creatures/monster.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -19,6 +23,60 @@ static const efftype_id effect_npc_run_away( "npc_run_away" );
 static const trait_id trait_RETURN_TO_START_POS( "RETURN_TO_START_POS" );
 static const zone_type_id zone_type_NPC_RETREAT( "NPC_RETREAT" );
 static constexpr float MAX_FLOAT = 5000000000.0f;
+
+static std::optional<tripoint_bub_ms> try_find_retreat_or_ally_escape_path(
+    npc &who, const ccb::sim::WorldRuntime &rt, map &here,
+    const bool careful_retreat, const bool run_to_friend )
+{
+    if( who.path.empty() && careful_retreat ) {
+        add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                       "%s doesn't already have an escape path.  Checking for retreat zone.", who.identity().name );
+        const zone_type_id retreat_zone = zone_type_NPC_RETREAT;
+        const tripoint_abs_ms abs_pos = who.pos_abs();
+        cata_assert( rt.zones() != nullptr );
+        const std::optional<tripoint_abs_ms> retreat_target =
+            rt.zones()->get_nearest( retreat_zone, abs_pos, MAX_VIEW_DISTANCE, who.identity().fac_id );
+        if( retreat_target && *retreat_target != abs_pos ) {
+            add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                           "<color_light_gray>%s is </color><color_brown>repositioning</color> to %s",
+                           who.identity().name, here.get_bub( *retreat_target ).to_string_writable() );
+            who.update_path( here.get_bub( *retreat_target ) );
+        }
+        if( !who.path.empty() ) {
+            return who.path[0];
+        }
+        add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                       "<color_light_gray>%s did not detect a zone to reposition to, or is too panicked.  Checking to see if there's an ally.</color>",
+                       who.identity().name );
+    }
+    if( who.path.empty() && run_to_friend && who.is_player_ally() ) {
+        cata_assert( rt.primary_character() != nullptr );
+        Character &player_character = rt.player();
+        const int dist = rl_dist( who.pos_bub(), player_character.pos_bub() );
+        if( dist > who.desired_follow_radius() ) {
+            add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                           "<color_light_gray>%s is repositioning closer to</color> you", who.identity().name );
+            tripoint_bub_ms destination = player_character.pos_bub();
+            int loop_avoider = 0;
+            while( !who.can_move_to( destination ) && loop_avoider < 10 ) {
+                destination.x() += ccb::sim::random::range( player_character.world(), -2, 2 );
+                destination.y() += ccb::sim::random::range( player_character.world(), -2, 2 );
+                loop_avoider += 1;
+            }
+            who.update_path( destination );
+            if( loop_avoider == 10 ) {
+                add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                               "<color_red>%s had to break out of an infinite loop when looking for a good escape destination</color>.  This might not be that big a deal but if you're seeing this a lot, there might be something wrong in good_escape_direction().",
+                               who.identity().name );
+            }
+        }
+    } else {
+        add_msg_debug( debugmode::DF_NPC_MOVEAI,
+                       "<color_light_gray>%s couldn't find anywhere preset to reposition to.  Looking for a random location.</color>",
+                       who.identity().name );
+    }
+    return std::nullopt;
+}
 
 tripoint_bub_ms npc::good_escape_direction( bool include_pos )
 {
@@ -48,58 +106,9 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
     if( !run_to_friend ) {
         run_to_friend = mem_combat.panic < 10 + personality.bravery + op_of_u.trust;
     }
-    if( path.empty() && careful_retreat ) {
-        add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                       "%s doesn't already have an escape path.  Checking for retreat zone.", identity_.name );
-        zone_type_id retreat_zone = zone_type_NPC_RETREAT;
-        const tripoint_abs_ms abs_pos = pos_abs();
-        cata_assert( rt->zones() != nullptr );
-        const zone_manager &mgr = *rt->zones();
-        std::optional<tripoint_abs_ms> retreat_target = mgr.get_nearest( retreat_zone, abs_pos,
-            MAX_VIEW_DISTANCE, identity_.fac_id );
-        // if there is a retreat zone in range, go there
-
-
-        if( retreat_target && *retreat_target != abs_pos ) {
-            add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                           "<color_light_gray>%s is </color><color_brown>repositioning</color> to %s", identity_.name,
-                           here.get_bub( *retreat_target ).to_string_writable() );
-            update_path( here.get_bub( *retreat_target ) );
-        }
-        if( !path.empty() ) {
-            return path[0];
-        } else {
-            add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                           "<color_light_gray>%s did not detect a zone to reposition to, or is too panicked.  Checking to see if there's an ally.</color>",
-                           identity_.name );
-        }
-    }
-    if( path.empty() && run_to_friend && is_player_ally() ) {
-        cata_assert( rt->primary_character() != nullptr );
-        Character &player_character = rt->player();
-        int dist = rl_dist( pos_bub(), player_character.pos_bub() );
-        int def_radius = desired_follow_radius();
-        if( dist > def_radius ) {
-            add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                           "<color_light_gray>%s is repositioning closer to</color> you", identity_.name );
-            tripoint_bub_ms destination = player_character.pos_bub();
-            int loop_avoider = 0;
-            while( !can_move_to( destination ) && loop_avoider < 10 ) {
-                destination.x() += ccb::sim::random::range( player_character.world(),  -2, 2 );
-                destination.y() += ccb::sim::random::range( player_character.world(),  -2, 2 );
-                loop_avoider += 1;
-            }
-            update_path( destination );
-            if( loop_avoider == 10 ) {
-                add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                               "<color_red>%s had to break out of an infinite loop when looking for a good escape destination</color>.  This might not be that big a deal but if you're seeing this a lot, there might be something wrong in good_escape_direction().",
-                               identity_.name );
-            }
-        }
-    } else {
-        add_msg_debug( debugmode::DF_NPC_MOVEAI,
-                       "<color_light_gray>%s couldn't find anywhere preset to reposition to.  Looking for a random location.</color>",
-                       identity_.name );
+    if( const std::optional<tripoint_bub_ms> step =
+            try_find_retreat_or_ally_escape_path( *this, *rt, here, careful_retreat, run_to_friend ) ) {
+        return *step;
     }
 
 
@@ -208,8 +217,19 @@ std::vector<sphere> npc::find_dangerous_explosives() const
 
     std::vector<sphere> result;
 
-    const auto active_items = ccb::domains::maps::get_active_items_in_radius( here,  pos_bub(), MAX_VIEW_DISTANCE,
-        special_item_type::explosive );
+    const ccb::domains::npcs::NpcTurnPerceptionCache *const perception_cache =
+        ccb::domains::npcs::get_active_npc_perception_cache( rt );
+    const bool has_explosives = ( perception_cache != nullptr && perception_cache->active_map == &here )
+                                ? perception_cache->has_active_explosives
+                                : ccb::domains::npcs::map_has_active_special(
+                                    here, special_item_type::explosive );
+    if( !has_explosives ) {
+        return result;
+    }
+
+    const auto active_items = ccb::domains::maps::get_active_items_in_radius( here,  pos_bub(),
+                              MAX_VIEW_DISTANCE,
+                              special_item_type::explosive );
 
     for( const item_location &elem : active_items ) {
         const use_function *use = elem->type->get_use( "explosion" );
@@ -335,13 +355,15 @@ float npc::evaluate_character( const Character &candidate, bool my_gun, bool ene
                    identity_.name, candidate.disp_name( true ), speed * 100.0f );
     threat *= candidate_health;
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
-                   "<color_light_gray>%s scales %s threat by %1.0f%% based on remaining health.</color>", identity_.name,
+                   "<color_light_gray>%s scales %s threat by %1.0f%% based on remaining health.</color>",
+                   identity_.name,
                    candidate.disp_name( true ), candidate_health * 100.0f );
 
     if( is_fleeing ) {
         threat *= 0.5f;
         add_msg_debug( debugmode::DF_NPC_COMBATAI,
-                       "<color_light_gray>%s scales %s threat by 50%% because they're running away.</color>", identity_.name,
+                       "<color_light_gray>%s scales %s threat by 50%% because they're running away.</color>",
+                       identity_.name,
                        candidate.disp_name( true ) );
     }
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
@@ -358,7 +380,8 @@ float npc::evaluate_character( const Character &candidate, bool my_gun, bool ene
 
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s randomizes %s threat by %1.1f%% based on perception factor %i.</color>  Final threat %1.2f",
-                   identity_.name, candidate.disp_name( true ), threat * perception_factor / 1000.0f, perception_factor,
+                   identity_.name, candidate.disp_name( true ), threat * perception_factor / 1000.0f,
+                   perception_factor,
                    threat +  threat * perception_factor / 1000.0f );
     threat += threat * perception_factor / 1000.0f;
 
@@ -377,7 +400,7 @@ float npc::evaluate_self( bool my_gun )
     // the more perceptive they are, the more they're able to see how bad it really is.
     // Randomize it such that it becomes more swingy as their emotions and pain grow higher.
     float pain_factor = ccb::sim::random::range( world(),  0.0f,
-                             static_cast<float>( get_pain() ) / static_cast<float>( get_per() ) );
+                        static_cast<float>( get_pain() ) / static_cast<float>( get_per() ) );
     mem_combat.my_health = ( hp_percentage() - pain_factor ) / 100.0f;
     float armour = estimate_armour( *this );
     float speed = std::max( 0.5f, get_speed() / 100.0f );
@@ -513,7 +536,7 @@ void npc::regen_ai_cache()
         if( sees( here,  here.get_bub( tripoint_abs_ms( i->abs_pos ) ) ) ) {
             // if they were responding to a call for guards because of thievery
             npc *const sound_source = creatures.creature_at<npc>( here.get_bub( tripoint_abs_ms(
-                    i->abs_pos ) ) );
+                                          i->abs_pos ) ) );
             if( sound_source ) {
                 if( identity_.my_fac == sound_source->identity().my_fac && sound_source->known_stolen_item ) {
                     sound_source->known_stolen_item = nullptr;
@@ -529,9 +552,7 @@ void npc::regen_ai_cache()
         }
     }
     float old_assessment = ai_cache.danger_assessment;
-    ai_cache.friends.clear();
     ai_cache.hostile_guys.clear();
-    ai_cache.neutral_guys.clear();
     ai_cache.target = shared_ptr_fast<Creature>();
     ai_cache.ally = shared_ptr_fast<Creature>();
     ai_cache.can_heal.clear_all();
@@ -561,7 +582,8 @@ void npc::regen_ai_cache()
     assess_danger();
     if( autonomy.plan.task != npc_autonomy_task::none ) {
         const Character *leader = follower_leader();
-        if( attitude != NPCATT_FOLLOW || body_state_.in_vehicle || ( leader && leader->body_state().in_vehicle ) ) {
+        if( attitude != NPCATT_FOLLOW || body_state_.in_vehicle || ( leader &&
+                leader->body_state().in_vehicle ) ) {
             autonomy.plan = {};
         }
     }

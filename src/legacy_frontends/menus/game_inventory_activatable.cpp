@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -89,18 +88,15 @@
 #include "domains/iuse/iuse_actor.h"
 #include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_unload.h"
 #include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
@@ -182,7 +178,7 @@ class activatable_inventory_preset : public pickup_inventory_preset
 
         bool is_shown( const item_location &loc ) const override {
             return ( ( loc->is_gun() && !loc->is_gunmod() ) || loc->is_craft() ||
-                     ( ( loc->type->has_use() || ccb::domains::items::has_relic_activation( *(loc) ) ) &&
+                     ( ( loc->type->has_use() || ccb::domains::items::has_relic_activation( *( loc ) ) ) &&
                        ( !loc->is_comestible() || loc->type->can_use( "PETFOOD" ) ) ) ) &&
                    !loc.is_invisible_installed_gunmod();
         }
@@ -195,7 +191,8 @@ class activatable_inventory_preset : public pickup_inventory_preset
                 return pickup_inventory_preset::get_denial( loc );
             }
 
-            if( ccb::domains::items::has_relic_activation( it ) && !ccb::domains::items::can_use_relic( it,  you ) ) {
+            if( ccb::domains::items::has_relic_activation( it ) &&
+                !ccb::domains::items::can_use_relic( it,  you ) ) {
                 return string_format( _( "The %s can't be used like that." ), it.tname() );
             }
 
@@ -211,7 +208,7 @@ class activatable_inventory_preset : public pickup_inventory_preset
             const use_function *consume_drug = it.type->get_use( "consume_drug" );
             if( consume_drug != nullptr ) { //its a drug)
                 const consume_drug_iuse *consume_drug_use = dynamic_cast<const consume_drug_iuse *>
-                    ( consume_drug->get_actor_ptr() );
+                        ( consume_drug->get_actor_ptr() );
                 for( const auto &tool : consume_drug_use->tools_needed ) {
                     const bool has = item::count_by_charges( tool.first )
                                      ? you.has_charges( tool.first, ( tool.second == -1 ) ? 1 : tool.second )
@@ -237,7 +234,8 @@ class activatable_inventory_preset : public pickup_inventory_preset
                 }
             }
 
-            if( it.is_medication() && !ccb::domains::character::can_use_heal_item( you,  it ) && !it.is_craft() ) {
+            if( it.is_medication() && !ccb::domains::character::can_use_heal_item( you,  it ) &&
+                !it.is_craft() ) {
                 return _( "Your biology is not compatible with that item." );
             }
 
@@ -253,8 +251,8 @@ class activatable_inventory_preset : public pickup_inventory_preset
                 }
                 return string_format(
                            n_gettext( "Needs at least %d charge.",
-                                      "Needs at least %d charges.", ccb::domains::items::ammo_required( *(loc) ) ),
-                           ccb::domains::items::ammo_required( *(loc) ) );
+                                      "Needs at least %d charges.", ccb::domains::items::ammo_required( *( loc ) ) ),
+                           ccb::domains::items::ammo_required( *( loc ) ) );
             }
 
             if( ccb::domains::items::is_frozen_liquid( it ) && it.is_comestible() ) {
@@ -325,15 +323,15 @@ class gunmod_inventory_preset : public inventory_selector_preset
         }
 
         std::string get_denial( const item_location &loc ) const override {
-            const auto ret = ccb::domains::items::is_gunmod_compatible( *(loc),  gunmod );
+            const auto ret = ccb::domains::items::is_gunmod_compatible( *( loc ),  gunmod );
 
             if( !ret.success() ) {
                 return ret.str();
             }
 
-            if( !you.meets_requirements( gunmod, *loc ) ) {
+            if( !ccb::domains::character::meets_requirements( you,  gunmod, *loc ) ) {
                 return string_format( _( "requires at least %s" ),
-                                      you.enumerate_unmet_requirements( gunmod, *loc ) );
+                                      ccb::domains::character::enumerate_unmet_requirements( you,  gunmod, *loc ) );
             }
 
             if( get_odds( loc ).first <= 0 ) {
@@ -380,7 +378,7 @@ class gunmod_remove_inventory_preset : public inventory_selector_preset
     public:
         gunmod_remove_inventory_preset( const Character &you, const item &gun ) : you( you ), gun( gun ) {
             append_cell( [this]( const item_location & loc ) {
-                if( !this->you.meets_requirements( *loc.get_item(), this->gun ) ) {
+                if( !ccb::domains::character::meets_requirements( this->you,  *loc.get_item(), this->gun ) ) {
                     return string_format( "<color_yellow>%s</color>", _( "you lack the skills to reinstall" ) );
                 }
 
@@ -389,7 +387,7 @@ class gunmod_remove_inventory_preset : public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return loc->is_gunmod() && !ccb::domains::items::is_irremovable( *(loc) );
+            return loc->is_gunmod() && !ccb::domains::items::is_irremovable( *( loc ) );
         }
 
         // TODO: Need to represent gun mods with a tree structure
@@ -446,7 +444,7 @@ class ereader_inventory_preset : public pickup_inventory_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return ccb::domains::items::is_estorage( *(loc) );
+            return ccb::domains::items::is_estorage( *( loc ) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -463,8 +461,8 @@ class ereader_inventory_preset : public pickup_inventory_preset
                 }
                 return string_format(
                            n_gettext( "Needs at least %d charge.",
-                                      "Needs at least %d charges.", ccb::domains::items::ammo_required( *(loc) ) ),
-                           ccb::domains::items::ammo_required( *(loc) ) );
+                                      "Needs at least %d charges.", ccb::domains::items::ammo_required( *( loc ) ) ),
+                           ccb::domains::items::ammo_required( *( loc ) ) );
             }
 
             if( !it.has_flag( flag_ALLOWS_REMOTE_USE ) ) {
@@ -492,11 +490,12 @@ item_location game_menus::inv::ereader_to_use( Character &you )
 std::string game_menus::inv::read_chapter_time( const Character &you, const item &book,
         const Character &reader )
 {
-    const time_duration reading_work = you.time_to_read( book, reader );
-    const time_duration normal_work = book.type->book->time * ccb::domains::character::read_speed( reader ) / 100;
+    const time_duration reading_work = ccb::domains::character::time_to_read( you,  book, reader );
+    const time_duration normal_work = book.type->book->time * ccb::domains::character::read_speed(
+                                          reader ) / 100;
     // ACT_READ consumes the activity owner's moves, even when someone else reads aloud.
     const time_duration estimate = time_duration::from_turns( divide_round_up(
-            to_moves<int>( reading_work ), std::max( 1, you.get_speed() ) ) );
+                                       to_moves<int>( reading_work ), std::max( 1, you.get_speed() ) ) );
     const std::string duration = to_string_approx( estimate, false );
 
     if( reading_work > normal_work ) {

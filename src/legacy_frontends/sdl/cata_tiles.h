@@ -42,6 +42,7 @@ struct explosion_light;
 struct field_render_view;
 struct item_layer_view;
 struct level_cache;
+struct render_world_snapshot;
 struct sprite_command_frame_fwd;
 struct sprite_draw_command;
 struct sprite_geometry_input;
@@ -76,11 +77,10 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                     tileset_cache &cache );
         ~cata_tiles();
 
-        /** Reload tileset, with the given scale (divided by 16 for scales < 1). */
         void set_draw_scale( int scale );
+        struct sim_viewport_proj;
         void set_draw_scale_exact( double scale );
         void on_options_changed();
-
         smooth_lighting::lighting_status effective_lighting() const {
             return lighting_status_;
         }
@@ -88,19 +88,15 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
             TILE_CATEGORY category, const std::string &id );
         static cata_shader::memory_look memory_look_from_options(
             std::optional<cata_shader::memory_preset> active );
-
         bool is_valid() {
             return tileset_ptr != nullptr;
         }
-
         const texture *ui_sprite( const std::string &id ) const;
-
         static constexpr int snow_tile_pixels = 32;
         static constexpr int snow_sheet_width = 16 * snow_tile_pixels;
         static constexpr int snow_sheet_height = 12 * snow_tile_pixels;
         const SDL_Texture_Ptr &get_snow_texture();
         static SDL_Rect snow_sprite( snow_cover depth, const point_abs_ms &pos );
-
         const std::shared_ptr<const tileset> &get_tileset_3d() const {
             return tileset_ptr;
         }
@@ -109,11 +105,34 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         void draw( const point &dest, const tripoint_bub_ms &center, int width, int height,
                    std::multimap<point, formatted_text> &overlay_strings,
                    color_block_overlay_container &color_blocks );
+        void publish_viewport_geometry( const point &dest, int width, int height );
+        ccb::session::RenderViewportGeometry latest_viewport_geometry() const;
+        void capture_sim_snapshot( const point &dest, const tripoint_bub_ms &center,
+                                   int width, int height, const point &op_shift,
+                                   std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar,
+                                   bool capture_minimap,
+                                   std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather = nullptr );
+        void capture_sim_snapshot_async(
+            const tripoint_bub_ms &center,
+            std::shared_ptr<const ccb::session::RenderSidebarSnapshot> sidebar,
+            std::shared_ptr<const ccb::session::RenderWeatherSnapshot> weather = nullptr );
+        bool draw_from_published_snapshot( const point &dest, int width, int height,
+                                           std::multimap<point, formatted_text> &overlay_strings,
+                                           color_block_overlay_container &color_blocks );
+        bool acquire_latest_snapshot();
+        bool has_published_snapshot() const;
+        std::optional<ccb::session::RenderFrameHeader> latest_snapshot_header() const;
+        std::shared_ptr<const ccb::session::RenderSidebarSnapshot> latest_sidebar_snapshot() const;
+        std::shared_ptr<const ccb::session::RenderMinimapSnapshot> latest_minimap_snapshot() const;
+        void enqueue_vfx_event( ccb::session::RenderVfxEvent ev );
+        void drain_vfx_events();
         void draw_om( const point &dest, const tripoint_abs_omt &center_abs_omt, bool blink );
 
         /** Minimap functionality */
         void draw_minimap( const point &dest, const tripoint_bub_ms &center,
                            int width, int height, bool force_scale_to_fit = false );
+        bool draw_minimap_from_latest_snapshot( const point &dest, int width, int height,
+                                                bool force_scale_to_fit = false );
 
         std::string find_bullet_sprite_id( const std::string &id, TILE_CATEGORY category );
 
@@ -124,16 +143,9 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                        const std::optional<color_grading_mask> &mask = std::nullopt,
                                        bool frozen_fallback = false );
 
-        // 3D-only: the same HSV recolor 2D applies to a painted vehicle part
-        // (draw_sprite_at -> tileset::get_tinted_tile), as a standalone texture
-        // the 3D decal stream can bind. Returns nullopt when the recolor is
-        // unavailable, in which case the caller keeps the untinted sprite.
-        // The 2D draw path never calls this, so 2D rendering is unaffected.
+        // 3D-only: HSV recolor for painted vehicle parts and paper-doll overlay lookup.
         std::optional<texture_draw_data> resolve_tinted_sprite_3d( int sprite_index,
                 const RGBColor &tint, std::shared_ptr<SDL_Texture> &owner );
-
-        // 3D-only: the paper-doll overlay lookup 2D's draw_entity_with_overlays
-        // performs through find_overlay_looks_like.
         bool find_overlay_looks_like_3d( bool male, const std::string &overlay,
                                          const std::string &variant, std::string &draw_id );
 
@@ -156,13 +168,11 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         SDL_Texture *render_character_preview( const Character &ch, int scale, int &out_w,
                                                int &out_h );
 
-        // Animation draw frames & cursor/highlight init (defined in cata_tiles.cpp / effects_draw).
         void draw_explosion_frame();
         void draw_custom_explosion_frame();
         void draw_explosion_light_frame( int view_z );
         void draw_bullet_anim_frame( int view_z );
-        void draw_sct_frame( int view_z,
-                             std::multimap<point, formatted_text> &overlay_strings );
+        void draw_sct_frame( int view_z, std::multimap<point, formatted_text> &overlay_strings );
         void draw_bullet_frame();
         void draw_hit_frame();
         void draw_footsteps_frame( const tripoint_bub_ms &center );
@@ -177,11 +187,10 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         void draw_sct_frame( std::multimap<point, formatted_text> &overlay_strings );
         void draw_zones_frame();
         void draw_async_anim();
-
         void load_tileset( const std::string &tileset_id, bool precheck = false,
                            bool force = false, bool pump_events = false, bool terrain = false );
+        void prewarm_smooth_lighting();
         void reinit();
-
         bool is_isometric() const {
             return tileset_ptr->is_isometric();
         }
@@ -324,7 +333,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         bool draw_vpart_roof( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                               const std::array<bool, 5> &invisible );
         std::optional<std::pair<std::string, std::string>> resolve_subtile_vpart_tile(
-            const vehicle_part_sprite &entry ) const;
+                    const vehicle_part_sprite &entry ) const;
         int subtile_vpart_z_order( const vehicle_part_sprite &entry ) const;
         bool draw_subtile_vpart_entry( const vehicle_part_sprite &entry,
                                        const tripoint_bub_ms &p, lit_level ll, int &height_3d,
@@ -341,7 +350,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
             const point_rel_ms &cursor_vp_mount, int &cpart,
             const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection, int deck,
             const point &win_px_beg, const point &win_px_size, bool coarse );
-        bool defer_or_offset_subtile_critter( const map &here, const tripoint_bub_ms &p,
+        bool defer_or_offset_subtile_critter( const render_world_snapshot &snap, const tripoint_bub_ms &p,
                                               lit_level ll, int height_3d,
                                               const std::array<bool, 5> &invisible, point &off );
         void draw_subtile_cursor_marker( const tripoint_bub_ms &p );
@@ -392,7 +401,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         void init_light();
         void ensure_tint_mask_texture( int w, int h );
         void note_lighting_status( smooth_lighting::lighting_status s );
-        bool begin_smooth_lighting( const visibility_variables &cache,
+        bool begin_smooth_lighting( const render_world_snapshot &snap,
                                     const half_open_rectangle<point> &fill_area, int min_z,
                                     int max_z );
         smooth_lighting::lit_quad_params prepare_lit_sprite( const texture &tex,
@@ -408,7 +417,7 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         struct tinted_tile_scratch;
         struct row_sprite_entry;
 
-        unsigned int resolve_sprite_seed( const map &here, const std::string &found_id,
+        unsigned int resolve_sprite_seed( const std::string &found_id,
                                           TILE_CATEGORY category,
                                           const tripoint_bub_ms &pos ) const;
         bool draw_from_id_string_internal( const std::string &id, const tripoint_bub_ms &pos,
@@ -424,14 +433,18 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
         std::pair<std::string, bool> get_omt_id_rotation_and_subtile( const tripoint_abs_omt &omp,
                 int &rota, int &subtile );
 
-        void apply_smooth_terrain_camera( const tripoint_abs_ms &center_abs,
-                                          int width, int height, const point &dest );
-        void setup_draw_viewport_and_memory( const tripoint_bub_ms &center, int width, int height,
+        void apply_smooth_terrain_camera( const tripoint_bub_ms &center,
+                                          const tripoint_abs_ms &center_abs,
+                                          int width, int height, const point &dest,
+                                          double subtile_dx = 0.0, double subtile_dy = 0.0 );
+        void setup_draw_viewport_and_memory( map &here, avatar &you, const sim_viewport_proj &proj,
+                                             const tripoint_bub_ms &center, int width, int height,
                                              std::vector<half_open_rectangle<point>> &z_any_tile_range,
                                              const point &min_visible, const point &max_visible,
                                              point &screen_min, point &screen_max,
                                              bool underwater_view, const point &op_shift );
-        void rebuild_draw_cache_grid( map &here, avatar &you, const visibility_variables &cache,
+        void rebuild_draw_cache_grid( map &here, avatar &you, const sim_viewport_proj &proj,
+                                      const visibility_variables &cache,
                                       const tripoint_bub_ms &center, int width, int height,
                                       int draw_min_z, const point &min_visible,
                                       const point &max_visible,
@@ -439,7 +452,8 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                       bool underwater_view, visibility_type offscreen_type,
                                       const std::map<tripoint_bub_ms, int> &npc_attack_rating_map,
                                       int max_npc_effectiveness );
-        void rebuild_draw_cache_column( map &here, avatar &you, const visibility_variables &cache,
+        void rebuild_draw_cache_column( map &here, avatar &you, const sim_viewport_proj &proj,
+                                        const visibility_variables &cache,
                                         const std::vector<const level_cache *> &draw_levels,
                                         const tripoint_bub_ms &center, int draw_min_z,
                                         const point &min_visible, const point &max_visible,
@@ -447,44 +461,43 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                         const std::map<tripoint_bub_ms, int> &npc_attack_rating_map,
                                         int max_npc_effectiveness, creature_tracker &creatures,
                                         const point &tile_pt, int row );
-        void capture_debug_tile_overlays( map &here, const tripoint_bub_ms &pos,
+        void capture_debug_tile_overlays( map &here, const sim_viewport_proj &proj,
+                                          const tripoint_bub_ms &pos,
                                           int center_z, const std::array<bool, 5> &invisible,
                                           const std::map<tripoint_bub_ms, int> &npc_attack_rating_map,
                                           int max_npc_effectiveness );
         void capture_tile_static_layers( map &here, const avatar &you, const tripoint_bub_ms &pos,
                                          const std::array<bool, 5> &invisible,
                                          tile_render_info &target_entry ) const;
-        void refresh_dynamic_draw_cache( const tripoint_bub_ms &center, int draw_min_z,
-                                         int min_row, int max_row );
-        void refresh_dynamic_tile_entry( map &here, const avatar &you, tile_render_info &tri );
         tile_preparation::frame::lease acquire_and_run_tile_preparation(
-            map &here, const tripoint_bub_ms &center, int cur_zlevel,
+            const render_world_snapshot &snap, const tripoint_bub_ms &center, int cur_zlevel,
             const half_open_rectangle<point> &top_any_tile_range,
             const std::vector<half_open_rectangle<point>> &z_any_tile_range,
             bool tint_overlay );
-        void draw_z_levels_and_overlays( map &here, const tripoint_bub_ms &center,
-                                         int width, int height,
+        void draw_z_levels_and_overlays( render_world_snapshot &snap,
+                                         const tripoint_bub_ms &center, int width, int height,
                                          const half_open_rectangle<point> &top_any_tile_range,
                                          const std::vector<half_open_rectangle<point>> &z_any_tile_range,
                                          sprite_command_frame &command_frame, bool &draw_aborted,
                                          std::optional<int> &invalid_silhouette_sprite );
-        void draw_zlevel_rows( map &here, const tripoint_bub_ms &center, int cur_zlevel,
+        void draw_zlevel_rows( render_world_snapshot &snap, const tripoint_bub_ms &center,
+                               int cur_zlevel,
                                const half_open_rectangle<point> &cur_any_tile_range,
-                               const level_cache &zlev_cache, bool zlev_has_color, bool iso,
-                               bool shader_tint, bool captured_frame, bool do_draw_shadow,
+                               bool zlev_has_color, bool iso, bool shader_tint,
+                               bool captured_frame, bool do_draw_shadow,
+                               const std::vector<decltype( &cata_tiles::draw_furniture )> &drawing_layers,
                                std::size_t &preparation_index,
                                std::vector<row_sprite_entry> &row_sprites,
                                std::vector<tinted_tile_scratch> &row_tinted,
-                               std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell,
                                sprite_command_frame &command_frame, bool &draw_aborted,
                                std::optional<int> &invalid_silhouette_sprite );
-        void draw_single_row_layers( map &here, const tripoint_bub_ms &center, int cur_zlevel,
-                                     bool iso, bool shader_tint, bool do_draw_shadow,
+        void draw_single_row_layers( const render_world_snapshot &snap, const tripoint_bub_ms &center,
+                                     int cur_zlevel, bool iso, bool shader_tint, bool do_draw_shadow,
+                                     const std::vector<decltype( &cata_tiles::draw_furniture )> &drawing_layers,
                                      draw_points_cache_t::row_vec &points,
-                                     std::vector<row_sprite_entry> &row_sprites,
-                                     std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell );
+                                     std::vector<row_sprite_entry> &row_sprites );
         void prepare_row_sprites_and_tints( draw_points_cache_t::row_vec &row_points,
-                                            const level_cache &zlev_cache, int cur_zlevel,
+                                            const render_world_snapshot &snap, int cur_zlevel,
                                             int center_z, bool zlev_has_color, bool captured_frame,
                                             std::size_t &preparation_index,
                                             std::vector<row_sprite_entry> &row_sprites,
@@ -499,39 +512,42 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                   std::optional<int> &invalid_silhouette_sprite );
         void draw_deferred_glide_critters_for_z();
         void draw_deferred_glide_vparts_for_z( bool roof );
-        void draw_active_map_animations( const avatar &you, const tripoint_bub_ms &center,
+        void draw_active_map_animations( const render_world_snapshot &snap,
+                                         const tripoint_bub_ms &center,
                                          std::multimap<point, formatted_text> &overlay_strings );
-        void draw_post_layer_animations( const avatar &you, const tripoint_bub_ms &center,
+        void draw_post_layer_animations( const render_world_snapshot &snap,
+                                         const tripoint_bub_ms &center,
                                          const half_open_rectangle<point> &top_any_tile_range,
                                          std::multimap<point, formatted_text> &overlay_strings );
-        void capture_upper_wall_points( map &here, const visibility_variables &cache,
+        void capture_upper_wall_points( map &here, const sim_viewport_proj &proj,
+                                        const visibility_variables &cache,
                                         const tripoint_bub_ms &center, int width, int height,
                                         const point &you_pos_xy, const point &min_visible,
                                         const point &max_visible,
                                         const half_open_rectangle<point> &top_any_tile_range );
-        void capture_upper_wall_zlevel( map &here, const visibility_variables &cache,
+        void capture_upper_wall_zlevel( map &here, const sim_viewport_proj &proj,
+                                        const visibility_variables &cache,
                                         int zlevel, const half_open_rectangle<point> &range,
                                         const point &you_pos_xy, const point &min_visible,
                                         const point &max_visible );
-        void draw_upper_wall_points_pass( map &here, int &cur_zlevel,
+        void draw_upper_wall_points_pass( const render_world_snapshot &snap, int &cur_zlevel,
                                           const tripoint_bub_ms &center, int width, int height,
                                           const half_open_rectangle<point> &top_any_tile_range,
                                           sprite_command_frame &command_frame,
                                           bool &draw_aborted );
-        void draw_ground_snow_row( map &here, int cur_zlevel, int center_z, bool iso,
-                                   const std::vector<row_sprite_entry> &row_sprites,
-                                   std::unordered_map<tripoint_abs_omt, snow_cover> &snow_cover_for_cell );
+        void draw_ground_snow_row( const render_world_snapshot &snap, int cur_zlevel, int center_z,
+                                   bool iso, const std::vector<row_sprite_entry> &row_sprites );
 
         static unsigned sparse_layer_for( decltype( &cata_tiles::draw_furniture ) f );
         static std::vector<decltype( &cata_tiles::draw_furniture )> build_drawing_layers(
-            const std::shared_ptr<const tileset> &tileset_ptr );
+            const std::shared_ptr<const tileset> &tileset_ptr, bool zones_manager_open );
         int compute_occlusion_retract( const tripoint_bub_ms &pos, int retract ) const;
         bool try_draw_ascii_fallback( const std::string &id, const std::string &found_id,
                                       TILE_CATEGORY category, const tripoint_bub_ms &pos,
                                       int subtile, int rota, lit_level ll, int retract,
                                       bool nv_color_active, int &height_3d,
                                       const std::string &variant );
-        bool finish_draw_matched_tile( map &here, const std::optional<tile_lookup_res> &res,
+        bool finish_draw_matched_tile( const std::optional<tile_lookup_res> &res,
                                        const tile_type *tt, const std::string &found_id,
                                        TILE_CATEGORY category, const std::string &subcategory,
                                        const tripoint_bub_ms &pos, const point &screen_pos,
@@ -552,10 +568,12 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                           const field_type_id &fld,
                                           const field_render_view &view );
         bool draw_contextual_item_layers( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
-                                          const dynamic_tile_context &tile, bool &drawtop );
+                                          const dynamic_tile_context &tile,
+                                          const std::vector<item_layer_view> &layer_items,
+                                          bool &drawtop );
         bool draw_contextual_item_key( const std::string &terfurn_key, const tripoint_bub_ms &p,
                                        lit_level ll, int &height_3d,
-                                       std::optional<std::vector<item_layer_view>> &layer_items,
+                                       const std::vector<item_layer_view> &layer_items,
                                        bool &drawtop );
         bool draw_uppermost_item_at( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                                      const std::array<bool, 5> &invisible, bool it_overridden,
@@ -563,12 +581,13 @@ class cata_tiles : public cata_tiles_effects, protected cata_tiles_render_state
                                      bool drawtop );
         bool render_character_preview_work_pass( const Character &ch, int work_w, int work_h,
                 sprite_screen_bounds &bounds );
-        bool apply_critter_animation_offset( const map &here, const tripoint_bub_ms &p,
+        bool apply_critter_animation_offset( const render_world_snapshot &snap,
+                                             const tripoint_bub_ms &p,
                                              lit_level ll, int height_3d,
                                              const std::array<bool, 5> &invisible, point &off,
                                              bool &deferred );
-        void compute_active_critter_offset( const map &here, const tripoint_bub_ms &p,
-                                            point &off );
+        void compute_active_critter_offset( const render_world_snapshot &snap,
+                                            const tripoint_bub_ms &p, point &off );
         void draw_sct_ascii_effect( const sct_effect &eff, const point &screen_p, int fg );
         std::optional<shockwave_state> build_explosion_shockwave(
             const active_explosion_light &blast, const explosion_light &eff, float tile_px ) const;

@@ -4,6 +4,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/player_control.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -88,7 +90,7 @@ bool item_pocket::remove_internal( const std::function<bool( item & )> &filter,
                 return true;
             }
         } else {
-            ccb::domains::items::remove_internal( *(it),  filter, count, res );
+            ccb::domains::items::remove_internal( *( it ),  filter, count, res );
             ++it;
         }
     }
@@ -111,7 +113,7 @@ static void move_to_parent_pocket_recursive( map &here, const tripoint_bub_ms &p
         if( parent_pocket && parent_pocket->can_contain( it ).success() ) {
             if( carrier ) {
                 carrier->add_msg_if_player( m_bad, _( "Your %1$s falls into your %2$s." ),
-                                            it.display_name(), ccb::domains::items::label( *(loc.parent_item()),  1 ) );
+                                            it.display_name(), ccb::domains::items::label( *( loc.parent_item() ),  1 ) );
             }
             parent_pocket->insert_item( it );
             return;
@@ -338,11 +340,11 @@ void item_pocket::process( map &here, Character *carrier, const tripoint_bub_ms 
                            temperature_flag flag, float spoil_multiplier_parent, bool watertight_container )
 {
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( ccb::domains::items::process( *(iter),  here, carrier, pos, insulation, flag,
-                           // spoil multipliers on pockets are not additive or multiplicative, they choose the best
-                           std::min( spoil_multiplier_parent, spoil_multiplier() ),
-                           watertight_container || can_contain_liquid( false ) ) ) {
-            ccb::domains::items::spill_contents( *(iter),  &here, pos );
+        if( ccb::domains::items::process( *( iter ),  here, carrier, pos, insulation, flag,
+                                          // spoil multipliers on pockets are not additive or multiplicative, they choose the best
+                                          std::min( spoil_multiplier_parent, spoil_multiplier() ),
+                                          watertight_container || can_contain_liquid( false ) ) ) {
+            ccb::domains::items::spill_contents( *( iter ),  &here, pos );
             iter = contents.erase( iter );
         } else {
             ++iter;
@@ -355,7 +357,7 @@ void item_pocket::leak( map &here, Character *carrier, const tripoint_bub_ms &po
 {
     std::vector<item *> erases;
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( ccb::domains::items::leak( *(iter),  here, carrier, pos, this ) ) {
+        if( ccb::domains::items::leak( *( iter ),  here, carrier, pos, this ) ) {
             if( watertight() ) {
                 ++iter;
                 continue;
@@ -592,7 +594,7 @@ int item_pocket::fill_with( const item &contained, Character &guy, int amount,
     if( allow_unseal ) {
         unseal();
     }
-    ccb::domains::items::on_pickup( *(result.value()),  guy );
+    ccb::domains::items::on_pickup( *( result.value() ),  guy );
     return num_contained;
 }
 
@@ -601,29 +603,59 @@ std::list<item> &item_pocket::edit_contents()
     return contents;
 }
 
+namespace
+{
+item *restack_inserted_charge( std::list<item> &contents, std::list<item>::iterator inserted_it,
+                               const bool into_bottom )
+{
+    if( !into_bottom ) {
+        for( auto other = std::next( inserted_it ); other != contents.end(); ) {
+            if( other->count_by_charges() && ccb::domains::items::combine( *inserted_it, *other ) ) {
+                other = contents.erase( other );
+            } else {
+                ++other;
+            }
+        }
+        return &*inserted_it;
+    }
+    for( auto other = contents.begin(); other != inserted_it; ++other ) {
+        if( other->count_by_charges() && ccb::domains::items::combine( *other, *inserted_it ) ) {
+            contents.erase( inserted_it );
+            return &*other;
+        }
+    }
+    return &*inserted_it;
+}
+} // namespace
+
 ret_val<item *> item_pocket::insert_item( const item &it,
-        const bool into_bottom, bool restack_charges, bool ignore_contents )
+        const bool into_bottom, bool restack_charges, bool ignore_contents, bool already_checked )
 {
     if( is_invalid_stackable_container_payload( it ) ) {
         return ret_val<item *>::make_failure( nullptr,
                                               _( "can't put a stackable container stack with contents in a pocket" ) );
     }
-    ret_val<item_pocket::contain_code> containable = can_contain( it, ignore_contents );
-
-    if( !containable.success() ) {
-        return ret_val<item *>::make_failure( nullptr, containable.str() );
+    if( !already_checked ) {
+        ret_val<item_pocket::contain_code> containable = can_contain( it, ignore_contents );
+        if( !containable.success() ) {
+            return ret_val<item *>::make_failure( nullptr, containable.str() );
+        }
     }
 
     item *inserted = nullptr;
+    std::list<item>::iterator inserted_it;
     if( !into_bottom ) {
         contents.push_front( it );
-        inserted = &contents.front();
+        inserted_it = contents.begin();
     } else {
         contents.push_back( it );
-        inserted = &contents.back();
+        inserted_it = std::prev( contents.end() );
     }
-    if( restack_charges && it.count_by_charges() ) {
-        inserted = restack( inserted );
+    inserted = &*inserted_it;
+    if( restack_charges && it.count_by_charges() && contents.size() > 1 ) {
+        inserted = ( bulk_fill_volume.has_value() && !is_type( pocket_type::MAGAZINE ) ) ?
+                   restack_inserted_charge( contents, inserted_it, into_bottom ) :
+                   restack( inserted );
     }
     if( bulk_fill_volume ) {
         // restack conserves total volume/weight, so the inserted item's own
@@ -635,30 +667,35 @@ ret_val<item *> item_pocket::insert_item( const item &it,
 }
 
 ret_val<item *> item_pocket::insert_item( item &&it,
-        const bool into_bottom, bool restack_charges, bool ignore_contents )
+        const bool into_bottom, bool restack_charges, bool ignore_contents, bool already_checked )
 {
     if( is_invalid_stackable_container_payload( it ) ) {
         return ret_val<item *>::make_failure( nullptr,
                                               _( "can't put a stackable container stack with contents in a pocket" ) );
     }
-    ret_val<item_pocket::contain_code> containable = can_contain( it, ignore_contents );
-
-    if( !containable.success() ) {
-        return ret_val<item *>::make_failure( nullptr, containable.str() );
+    if( !already_checked ) {
+        ret_val<item_pocket::contain_code> containable = can_contain( it, ignore_contents );
+        if( !containable.success() ) {
+            return ret_val<item *>::make_failure( nullptr, containable.str() );
+        }
     }
 
     const units::volume inserted_volume = it.volume();
     const units::mass inserted_weight = it.weight();
     item *inserted = nullptr;
+    std::list<item>::iterator inserted_it;
     if( !into_bottom ) {
         contents.push_front( std::move( it ) );
-        inserted = &contents.front();
+        inserted_it = contents.begin();
     } else {
         contents.push_back( std::move( it ) );
-        inserted = &contents.back();
+        inserted_it = std::prev( contents.end() );
     }
-    if( restack_charges && inserted->count_by_charges() ) {
-        inserted = restack( inserted );
+    inserted = &*inserted_it;
+    if( restack_charges && inserted->count_by_charges() && contents.size() > 1 ) {
+        inserted = ( bulk_fill_volume.has_value() && !is_type( pocket_type::MAGAZINE ) ) ?
+                   restack_inserted_charge( contents, inserted_it, into_bottom ) :
+                   restack( inserted );
     }
     if( bulk_fill_volume ) {
         // restack conserves total volume/weight, so the inserted item's own

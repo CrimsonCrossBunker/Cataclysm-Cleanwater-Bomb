@@ -59,7 +59,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
 #include "domains/worldgen/north_america.h"
 #include "domains/npc/npc.h"
@@ -99,6 +98,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/map/map.h"
 
 static const character_modifier_id character_modifier_slip_prevent_mod( "slip_prevent_mod" );
 static const climbing_aid_id climbing_aid_default( "default" );
@@ -341,7 +341,7 @@ bool can_climb_down_using( ccb::sim::WorldRuntime &wr, Character &who,
     }
     const climbing_aid::fall_scan fall( wr, examp );
     const int height = ccb::internal::game_split::effective_vehicle_ladder_climb_height( aid,
-        conditions, aid.down.max_height );
+                       conditions, aid.down.max_height );
     return fall.height > 0 && height > 0 &&
            ( !aid.down.deploys_furniture() ||
              fall.height_until_furniture >= std::min( fall.height, height ) ) &&
@@ -364,8 +364,9 @@ std::optional<std::string> climb_down_prompt( ccb::sim::WorldRuntime &wr, Charac
                                          aid.down.max_height );
     const int effective_easy_climb_back_up =
         ccb::internal::game_split::effective_vehicle_ladder_climb_height( aid, conditions,
-            aid.down.easy_climb_back_up );
-    int estimated_climb_cost = ccb::domains::character::climbing_cost( you,  tripoint_bub_ms( fall.pos_bottom() ), examp );
+                aid.down.easy_climb_back_up );
+    int estimated_climb_cost = ccb::domains::character::climbing_cost( you,
+                               tripoint_bub_ms( fall.pos_bottom() ), examp );
     const float fall_mod = you.fall_damage_mod();
     add_msg_debug( debugmode::DF_IEXAMINE, "Climb cost %d", estimated_climb_cost );
     add_msg_debug( debugmode::DF_IEXAMINE, "Fall damage modifier %.2f", fall_mod );
@@ -636,8 +637,8 @@ void climb_down_using( ccb::sim::WorldRuntime &wr, Character &you, const tripoin
         }
         if( !prompt->empty() && &you == &sw.u ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    &wr,
-                    ccb::protocol::ChoiceSpec::confirm( "game::climb_down", *prompt, false ) );
+                        &wr,
+                        ccb::protocol::ChoiceSpec::confirm( "game::climb_down", *prompt, false ) );
             if( ans == nullptr || ans->cancelled || !ans->confirmed ) {
                 return;
             }
@@ -744,8 +745,8 @@ void draw_sprint_trail_anim( const tripoint_bub_ms &oldpos, const char *const an
                              const char *const glyph )
 {
     ccb::sim::session::draw_async_anim(
-        { oldpos.x(), oldpos.y(), oldpos.z() }, anim_id, glyph,
-        { c_light_gray.to_color_pair_index(), c_light_gray.is_bold(), c_light_gray.is_blink() } );
+    { oldpos.x(), oldpos.y(), oldpos.z() }, anim_id, glyph,
+    { c_light_gray.to_color_pair_index(), c_light_gray.is_bold(), c_light_gray.is_blink() } );
 }
 
 bool is_tileset_isometric()
@@ -757,7 +758,7 @@ void draw_hit_mon( const tripoint_bub_ms &dest_loc, const monster &critter, cons
                    const int dam_dealt, Character *const attacker )
 {
     ccb::sim::session::draw_hit_mon(
-        { dest_loc.x(), dest_loc.y(), dest_loc.z() }, critter, dead, dam_dealt, attacker );
+    { dest_loc.x(), dest_loc.y(), dest_loc.z() }, critter, dead, dam_dealt, attacker );
 }
 
 void open_npc_menu( npc &np )

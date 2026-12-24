@@ -13,7 +13,6 @@
 #include "domains/map/map.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/point.h"
-#include "domains/npc/npc.h"
 #include "domains/systems/coordinates.h"
 #include "domains/systems/enums.h"
 #include "domains/systems/translations.h"

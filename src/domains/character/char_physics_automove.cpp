@@ -108,6 +108,10 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/npc/npc.h"
 
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
@@ -328,7 +332,7 @@ bool Character::has_destination() const
     return !mind_.auto_move_route.empty();
 }
 
-bool Character::has_destination_activity() const
+bool ccb::domains::character::has_destination_activity( const Character &char_self )
 {
     // The last step is removed before movement is dispatched. An empty route
     // alone therefore proves neither arrival nor a successful movement reply.
@@ -340,7 +344,7 @@ bool Character::has_destination_activity() const
 
 void ccb::domains::character::start_destination_activity( Character &char_self )
 {
-    if( !char_self.has_destination_activity() ) {
+    if( !ccb::domains::character::has_destination_activity( char_self ) ) {
         debugmsg( "Tried to start invalid destination activity" );
         return;
     }

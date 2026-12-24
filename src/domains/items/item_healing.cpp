@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/character/bodypart.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -74,11 +75,12 @@ bool healing_allowed( Character &healer, Character &patient, const item_location
     map &here = target_map( healer );
     if( healer.is_dead_state() || patient.is_dead_state() || !source ||
         !healing_action( source ) || source->is_filthy() || source->is_broken() ||
-        source->count() <= 0 || !ccb::domains::items::ammo_sufficient( *(source),  &healer, "heal" ) ||
+        source->count() <= 0 || !ccb::domains::items::ammo_sufficient( *( source ),  &healer, "heal" ) ||
         healer.cant_do_underwater( false ) || ccb::domains::character::cant_do_mounted( healer,  false ) ||
-        !ccb::domains::character::can_use_heal_item( patient,  *source ) || !part.is_valid() || !patient.has_part( part ) ||
+        !ccb::domains::character::can_use_heal_item( patient,  *source ) || !part.is_valid() ||
+        !patient.has_part( part ) ||
         ( !source->is_owned_by( healer, true ) && !allow_theft ) ||
-        ( source->is_container() && !ccb::domains::items::is_container_empty( *(source) ) ) ) {
+        ( source->is_container() && !ccb::domains::items::is_container_empty( *( source ) ) ) ) {
         return false;
     }
     const auto parts = patient.get_all_body_parts( get_body_part_flags::only_main );
@@ -114,7 +116,8 @@ bool start_owned_healing( Character &healer, Character &patient, const item_loca
     if( !use->can_treat_bodypart( patient, part ) ) {
         return false;
     }
-    firstaid_activity_actor activity( use->healing_action_cost( healer ), source->tname(), patient.getID() );
+    firstaid_activity_actor activity( use->healing_action_cost( healer ), source->tname(),
+                                      patient.getID() );
     activity.set_owned_target( capture_item_source( healer, source ), source->typeId(), part.id(),
                                allow_theft );
     healer.inventory_state().last_item = source->typeId();
@@ -150,7 +153,8 @@ void select_client_healing( Character &healer, const item_location &source,
         std::vector<safe_reference<Creature>> candidates{ healer.get_safe_reference() };
         std::vector<std::string> labels{ _( "Yourself" ) };
         map &here = target_map( healer );
-        for( const tripoint_bub_ms &pos : ccb::domains::maps::points_in_radius( here, healer.pos_bub(), 1 ) ) {
+        for( const tripoint_bub_ms &pos : ccb::domains::maps::points_in_radius( here, healer.pos_bub(),
+                1 ) ) {
             Character *other = wr->creatures() != nullptr ?
                                wr->creatures()->creature_at<Character>( pos ) : nullptr;
             if( other && other != &healer && !other->is_dead_state() ) {

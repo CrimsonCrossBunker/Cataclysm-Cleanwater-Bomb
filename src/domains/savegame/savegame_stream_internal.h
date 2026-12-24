@@ -4,7 +4,6 @@
 
 #include <cstddef> // IWYU pragma: export
 #include <iosfwd> // IWYU pragma: export
-#include "domains/npc/npc.h" // IWYU pragma: export
 
 namespace savegame_detail
 {

@@ -19,6 +19,7 @@
 #include "domains/systems/options.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/render3d/render3d_math_geometry.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace render3d::detail
 {
@@ -747,6 +748,10 @@ uint8_t terrain_connections_cached( map &here, const avatar &you,
 // Sub-tile (0.125 m) vehicles: 2D draws a whole SET of parts per tile through
 // vehicle::get_subtile_sprites, each with its own sub-tile offset, scale and
 
+bool map_inbounds( const tripoint_bub_ms &p )
+{
+    return get_map().inbounds( p );
+}
 
 } // namespace render3d::detail
 

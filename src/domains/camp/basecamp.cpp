@@ -583,7 +583,7 @@ const recipe *select_camp_recipe_choice(
         bool can_craft;
     };
     std::vector<candidate_recipe> candidates;
-    for( const recipe *const rec : dummy.get_learned_recipes() ) {
+    for( const recipe *const rec : ccb::domains::character::get_learned_recipes( dummy ) ) {
         if( rec == nullptr || rec->is_null() || rec->obsolete || rec->is_nested() ||
             rec->has_steps() ) {
             continue;

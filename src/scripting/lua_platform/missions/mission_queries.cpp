@@ -37,6 +37,7 @@ extern "C" {
 
 #include "scripting/lua_platform/missions/missions_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform::missions_detail
 {
@@ -268,8 +269,8 @@ sol::table list_instances(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -361,12 +362,12 @@ sol::table selected_instance(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    mission *entry = owner->get_active_mission();
+    mission *entry = ccb::domains::character::get_active_mission( *owner );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, game_handle_error{
@@ -661,8 +662,8 @@ sol::table select_instance(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *owner = resolve_exact_avatar(
-                        owner_handle, runtime_generation,
-                        world_generation, error );
+                           owner_handle, runtime_generation,
+                           world_generation, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }

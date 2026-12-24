@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/npcs/npcs_internal.h"
+#include "domains/npc/npc.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -346,13 +347,13 @@ sol::table add_npc_faction_rep(
         const std::int64_t after =
         static_cast<std::int64_t>( before ) + amount;
         if( after < std::numeric_limits<int>::min() ||
-        after > std::numeric_limits<int>::max() )
-    {
-        return std::nullopt;
-    }
-    return static_cast<int>( after );
-};
-const std::optional<int> likes_after = checked_add( fac->likes_u );
+            after > std::numeric_limits<int>::max() )
+        {
+            return std::nullopt;
+        }
+        return static_cast<int>( after );
+    };
+    const std::optional<int> likes_after = checked_add( fac->likes_u );
     const std::optional<int> respects_after = checked_add( fac->respects_u );
     const std::optional<int> trusts_after = checked_add( fac->trusts_u );
     if( !likes_after || !respects_after || !trusts_after ) {

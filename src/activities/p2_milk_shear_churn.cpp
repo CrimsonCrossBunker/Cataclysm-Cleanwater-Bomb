@@ -21,6 +21,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/character/character.h"
 
 namespace
 {
@@ -221,7 +223,7 @@ void shearing_activity_actor::start( player_activity &act, Character &who )
     std::string pet_name_capitalized = mon->unique_name.empty() ? mon->disp_name( false,
                                        true ) : mon->unique_name;
 
-    if( !mon->shearable() ) {
+    if( !ccb::domains::creatures::shearable( *mon ) ) {
         ccb::sim::messages::push( who.world(),  _( "%1$s has nothing %2$s could shear." ),
                                   pet_name_capitalized, who.disp_name() );
         if( shearing_tie ) {

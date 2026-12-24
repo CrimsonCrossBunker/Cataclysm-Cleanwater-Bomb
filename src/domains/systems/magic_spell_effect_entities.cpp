@@ -77,6 +77,10 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/magic_spell_effect_internal.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_pet( "pet" );
 static const flag_id json_flag_FIT( "FIT" );
@@ -99,7 +103,8 @@ static const trait_id trait_PACIFIST( "PACIFIST" );
 void spell_effect::spawn_ethereal_item( const spell &sp, Creature &caster,
                                         const tripoint_bub_ms &center )
 {
-    Character *character_at_target = ( caster.world() != nullptr && caster.world()->creatures() != nullptr ) ?
+    Character *character_at_target = ( caster.world() != nullptr &&
+                                       caster.world()->creatures() != nullptr ) ?
                                      caster.world()->creatures()->creature_at<Character>( center ) :
                                      nullptr;
 
@@ -127,7 +132,8 @@ void spell_effect::spawn_ethereal_item( const spell &sp, Creature &caster,
 
             if( it.ethereal && character_at_target->is_wearing( it.typeId() ) ) {
                 // Ethereal equipment already exists so just update its duration
-                item *existing_item = ccb::domains::character::item_worn_with_id( *(character_at_target),  it.typeId() );
+                item *existing_item = ccb::domains::character::item_worn_with_id( *( character_at_target ),
+                                      it.typeId() );
                 existing_item->set_var( "ethereal", to_turns<int>( sp.duration_turns( caster ) ) );
             } else if( character_at_target->can_wear( it ).success() ) {
                 it.set_flag( json_flag_FIT );
@@ -176,7 +182,8 @@ void spell_effect::recover_energy( const spell &sp, Creature &caster,
         you->mod_sleepiness( -healing );
     } else if( energy_source == "BIONIC" ) {
         if( healing > 0 ) {
-            ccb::domains::character::mod_power_level( *(you),  units::from_kilojoule( static_cast<std::int64_t>( healing ) ) );
+            ccb::domains::character::mod_power_level( *( you ),
+                    units::from_kilojoule( static_cast<std::int64_t>( healing ) ) );
         } else {
             you->mod_stamina( healing );
         }
@@ -188,7 +195,7 @@ void spell_effect::recover_energy( const spell &sp, Creature &caster,
             you->mod_pain( -healing );
         }
     } else if( energy_source == "HEALTH" ) {
-        you->mod_livestyle( healing );
+        ccb::domains::character::mod_livestyle( *you,  healing );
     } else {
         debugmsg( "Invalid effect_str %s for spell %s", energy_source, sp.name() );
     }
@@ -270,7 +277,8 @@ static bool add_summoned_mon( const tripoint_bub_ms &pos, const time_duration &t
 void spell_effect::spawn_summoned_monster( const spell &sp, Creature &caster,
         const tripoint_bub_ms &target )
 {
-    std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp,
+                                     target, caster );
     // this should never be negative, but this'll keep problems from happening
     size_t num_mons = std::abs( sp.damage( caster ) );
     const time_duration summon_time = sp.duration_turns( caster );
@@ -302,7 +310,7 @@ void spell_effect::spawn_summoned_vehicle( const spell &sp, Creature &caster,
     }
     if( vehicle *veh = here.add_vehicle( sp.summon_vehicle_id(), target, -90_degrees,
                                          100, veh_spawn_status::PRISTINE, false, true ) ) {
-        ccb::domains::vehicles::interaction::unlock( *(veh) );
+        ccb::domains::vehicles::interaction::unlock( *( veh ) );
         veh->magic = true;
         if( !sp.has_flag( spell_flag::PERMANENT ) ) {
             veh->summon_time_limit = sp.duration_turns( caster );
@@ -332,7 +340,8 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
                                     const tripoint_bub_ms &target )
 {
 
-    std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp,
+                                     target, caster );
     ::map &here = ccb::internal::magic_spell_effect_split::target_map( &caster );
     Character *planter = caster.as_character();
     if( planter == nullptr ) {
@@ -361,9 +370,9 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
         }
         const float growth_multiplier = furn.plant->growth_multiplier;
         const float crop_growth_speed = ::options_manager::get_option<float>(
-                                              caster.world() != nullptr ? caster.world()->options() :
-                                              DynamicDataLoader::get_instance().options(),
-                                              "CROP_GROWTH_SPEED" );
+                                            caster.world() != nullptr ? caster.world()->options() :
+                                            DynamicDataLoader::get_instance().options(),
+                                            "CROP_GROWTH_SPEED" );
         const time_duration current_effective = iexamine::get_plant_effective_growth_time(
                 *synced_seed, growth_multiplier, calendar::now( here.world() ) );
 
@@ -400,7 +409,7 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
             };
             const std::map<std::string, double> num_ctx = {
                 { "reduction_turns", static_cast<double>( to_turns<int>( advance ) ) },
-                { "actor_is_npc", !( planter->world() != nullptr && planter->world()->controls() != nullptr ? planter->world()->controls()->controlled( *planter ) : planter->has_native_player_control() ) ? 1.0 : 0.0 }
+                { "actor_is_npc", !( planter->world() != nullptr &&planter->world()->controls() != nullptr ? planter->world()->controls()->controlled( *planter ) : planter->has_native_player_control() ) ? 1.0 : 0.0 }
             };
             iexamine::run_plant_lifecycle_event(
                 "fertilize", *planter, here, tile, *synced_seed,
@@ -412,7 +421,8 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
 
 void spell_effect::charm_monster( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     ccb::sim::WorldRuntime *const wr = caster.world();
     if( wr == nullptr || wr->creatures() == nullptr ) {
         return;
@@ -459,7 +469,8 @@ void spell_effect::add_trap( const spell &sp, Creature &caster, const tripoint_b
 
 void spell_effect::upgrade( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     ccb::sim::WorldRuntime *const wr = caster.world();
     if( wr == nullptr || wr->creatures() == nullptr ) {
         return;
@@ -476,7 +487,8 @@ void spell_effect::upgrade( const spell &sp, Creature &caster, const tripoint_bu
 
 void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     const std::optional<mtype_id> caster_mtype_id = caster.monster_type_id();
     if( !caster_mtype_id ) {
         // only monsters cause the guilt morale effect
@@ -495,7 +507,7 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
         }
         // there used to be a MAX_GUILT_DISTANCE here, but the spell's range will do this instead.
         const int kill_count = ccb::domains::character::get_kill_statistics( *
-            ( guilt_target ) ).guilt_kill_count( *caster_mtype_id );
+                               ( guilt_target ) ).guilt_kill_count( *caster_mtype_id );
         // this is when the player stops caring altogether.
         const int max_kills = sp.damage( caster );
         // this determines how strong the morale penalty will be
@@ -579,7 +591,8 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
 
 void spell_effect::fungalize( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     fungal_effects fe;
     ::map &here = ccb::internal::magic_spell_effect_split::target_map( &caster );
     for( const tripoint_bub_ms &aoe : area ) {
@@ -589,7 +602,8 @@ void spell_effect::fungalize( const spell &sp, Creature &caster, const tripoint_
 
 void spell_effect::mutate( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     ccb::sim::WorldRuntime *const wr = caster.world();
     if( wr == nullptr || wr->creatures() == nullptr ) {
         return;
@@ -615,7 +629,7 @@ void spell_effect::mutate( const spell &sp, Creature &caster, const tripoint_bub
             if( sp.has_flag( spell_flag::MUTATE_TRAIT ) ) {
                 guy->mutate_towards( trait_id( sp.effect_data() ) );
             } else {
-                guy->mutate_category( mutation_category_id( sp.effect_data() ) );
+                ccb::domains::character::mutate_category( *guy,  mutation_category_id( sp.effect_data() ) );
             }
         }
         sp.make_sound( potential_target, caster );
@@ -625,13 +639,15 @@ void spell_effect::mutate( const spell &sp, Creature &caster, const tripoint_bub
 void spell_effect::bash( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
     ::map &here = ccb::internal::magic_spell_effect_split::target_map( &caster );
-    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area( sp, target, caster );
+    const std::set<tripoint_bub_ms> area = ccb::internal::magic_spell_effect_split::spell_effect_area(
+            sp, target, caster );
     for( const tripoint_bub_ms &potential_target : area ) {
         if( !sp.is_valid_target( caster, potential_target ) ) {
             continue;
         }
         // the bash already makes noise, so no need for spell::make_sound()
-        ccb::domains::maps::bash( here,  potential_target, sp.damage( caster ), sp.has_flag( spell_flag::SILENT ) );
+        ccb::domains::maps::bash( here,  potential_target, sp.damage( caster ),
+                                  sp.has_flag( spell_flag::SILENT ) );
     }
 }
 

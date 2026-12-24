@@ -124,6 +124,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
         std::vector<game_message> cooldown_templates; // Message cooldown
         time_point curmes = calendar::turn_zero; // The last-seen message.
         bool active = true;
+        std::uint64_t revision = 0;
         const ccb::sim::WorldRuntime *world = nullptr;
         std::optional<std::mt19937> display_rng;
 
@@ -140,6 +141,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
         void clear() override {
             messages.clear();
             active = true;
+            ++revision;
         }
 
         void deactivate() override {
@@ -199,6 +201,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             last_msg.timestamp_in_turns = now;
             last_msg.timestamp_in_user_actions = world != nullptr ? world->user_action_counter() : 0;
             last_msg.type = m.type;
+            ++revision;
 
             return true;
         }
@@ -242,6 +245,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             }
 
             messages.emplace_back( m );
+            ++revision;
         }
 
         /** Check if the current message needs to be prevented (hidden) or not from being displayed in the side bar.
@@ -288,6 +292,40 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             }
         }
 
+        static bool is_smiley_skip_word( const std::string &msg, const size_t prev_space,
+                                         const size_t cur_space ) {
+            if( prev_space == cur_space - 1 ) {
+                return true;
+            }
+            const std::string word = msg.substr( prev_space, cur_space - prev_space );
+            static constexpr std::array<std::string_view, 6> forbidden_words = {
+                " that", " with", " this", " over", " your", " onto"
+            };
+            if( std::find( forbidden_words.begin(), forbidden_words.end(), word ) !=
+                forbidden_words.end() ) {
+                return true;
+            }
+            return word.size() > 1 && word.size() <= 4;
+        }
+
+        static std::vector<size_t> collect_smiley_locations( const std::string &msg ) {
+            std::vector<size_t> smiley_locations;
+            std::vector<size_t> space_locations;
+            smiley_locations.push_back( msg.size() );
+            for( size_t j = 0; j < msg.size(); j++ ) {
+                if( msg[j] != ' ' ) {
+                    continue;
+                }
+                const bool wordskip = space_locations.empty() ||
+                                      is_smiley_skip_word( msg, space_locations.back(), j );
+                space_locations.push_back( j );
+                if( !wordskip ) {
+                    smiley_locations.push_back( j );
+                }
+            }
+            return smiley_locations;
+        }
+
         void modify_msg_with_exclamations( std::string &msg, game_message_type const type ) {
             // add smileys to messages if the player is high on weed
             Character *p_char = world != nullptr ? world->primary_character() : nullptr;
@@ -297,10 +335,8 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
 
             const time_duration weed_dur = p_char->get_effect_dur( effect_weed_high );
             const float in_minutes = to_minutes<float>( weed_dur );
-            // we will now calculate how often smiley faces should appear in messages.
             // Slowly rises. 0 at 0, 1 at 22.5, 2 at 45 mins. Asymptote at 3.
             const float max_per_msg = 3 - 3 / ( 1 + 0.001 * in_minutes * in_minutes );
-            //possible values for smiles_for_this_msg are 0,1,2,3.
             if( !display_rng ) {
                 display_rng.emplace( static_cast<std::mt19937::result_type>(
                                          rng_visual( 0, std::numeric_limits<int>::max() ) ) );
@@ -312,60 +348,16 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             const double normal = max_per_msg > 0 ?
                                   std::normal_distribution<double>( max_per_msg / 2, max_per_msg / 4 )( rng ) : 0;
             int smiles_for_this_msg = static_cast<int>( round( std::clamp( normal, 0.0,
-                static_cast<double>( max_per_msg ) ) ) );
+                                      static_cast<double>( max_per_msg ) ) ) );
 
-            // now insert the smiley face somewhere in the msg string. We want to avoid breaking up words, so we will only replace spaces.
-            // find all suitable locations for smiley. That is, end of message + all spaces (except after certain words)
-            std::vector<size_t> smiley_locations;
-            // we also need to track space locations to extract words properly. Annoying but necessary.
-            std::vector<size_t> space_locations;
-
-            // end of msg
-            smiley_locations.push_back( msg.size() );
-            // now all spaces
-            for( size_t j = 0; j < msg.size(); j++ ) {
-                if( msg[j] == ' ' ) {
-                    bool wordskip = false;
-                    // fancy logic. It's weird if the smiley comes after "to" or "that" or "a". Let's try and skip words like those.
-                    // We skip all short words (<=3 letters), and all words in the forbidden_words array.
-                    if( !space_locations.empty() ) {
-                        const size_t prev_space = space_locations.back();
-                        // if prev_space is the previous char, skip
-                        if( prev_space == j - 1 ) {
-                            wordskip = true;
-                        }
-                        // check that smiley_locations.back() did not return none
-                        if( prev_space != std::string::npos ) {
-                            const std::string word = msg.substr( prev_space, j - prev_space );
-                            const std::array<std::string, 6> forbidden_words = { " that", " with", " this", " over", " your", " onto" };
-                            for( const std::string &forbidden_word : forbidden_words ) {
-                                if( word == forbidden_word ) {
-                                    wordskip = true;
-                                    break;
-                                }
-                            }
-                            if( word.size() > 1 && word.size() <= 4 ) {
-                                wordskip = true;
-                            }
-                        }
-                    } else {
-                        // skip very first word
-                        wordskip = true;
-                    }
-                    space_locations.push_back( j );
-                    if( !wordskip ) {
-                        smiley_locations.push_back( j );
-                    }
-                }
-            }
-            // first, check if smiles_for_this_msg == len(smiley_locations)
+            std::vector<size_t> smiley_locations = collect_smiley_locations( msg );
             if( smiles_for_this_msg >= static_cast<int>( smiley_locations.size() ) ) {
                 smiles_for_this_msg = static_cast<int>( smiley_locations.size() ) - 1;
             }
             // then pick one at random
             for( int i = 0; i < smiles_for_this_msg; i++ ) {
                 const size_t index = std::uniform_int_distribution<size_t>( 0,
-                    smiley_locations.size() - 1 )( rng );
+                                     smiley_locations.size() - 1 )( rng );
                 const size_t smiley_location = smiley_locations[index];
                 smiley_locations.erase( smiley_locations.begin() + index );
                 std::string smiley_string = " :)";
@@ -400,13 +392,13 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
                     };
                     if( type == m_good || type == m_critical || type == m_headshot ) {
                         msg += " " + good_exclamations[std::uniform_int_distribution<size_t>( 0,
-                            good_exclamations.size() - 1 )( rng )];
+                                                                                              good_exclamations.size() - 1 )( rng )];
                     } else if( type == m_bad || type == m_grazing ) {
                         msg += " " + bad_exclamations[std::uniform_int_distribution<size_t>( 0,
-                            bad_exclamations.size() - 1 )( rng )];
+                                                                                             bad_exclamations.size() - 1 )( rng )];
                     } else {
                         msg += " " + exclamations[std::uniform_int_distribution<size_t>( 0,
-                            exclamations.size() - 1 )( rng )];
+                                                                                         exclamations.size() - 1 )( rng )];
                     }
                 }
             }
@@ -414,7 +406,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
 
         std::vector<std::pair<std::string, std::string>> recent_messages( size_t count,
                 const bool with_formatting = false,
-                const std::optional<player_id> &recipient = std::nullopt ) const {
+        const std::optional<player_id> &recipient = std::nullopt ) const {
             count = std::min( count, messages.size() );
             std::vector<std::pair<std::string, std::string>> result;
             result.reserve( count );
@@ -567,6 +559,7 @@ void deserialize( const WorldRuntime *const world, const JsonObject &json )
     JsonObject obj = json.get_object( "player_messages" );
     obj.read( "messages", impl->messages );
     obj.read( "curmes", impl->curmes );
+    ++impl->revision;
 }
 
 void bind_world( const WorldRuntime *const world ) noexcept
@@ -632,6 +625,12 @@ size_t size( const WorldRuntime *const world )
 {
     const messages_impl *const impl = peek_impl( world );
     return impl != nullptr ? impl->size() : 0;
+}
+
+std::uint64_t revision( const WorldRuntime *const world )
+{
+    const messages_impl *const impl = peek_impl( world );
+    return impl != nullptr ? impl->revision : 0;
 }
 
 bool has_undisplayed( const WorldRuntime *const world )

@@ -466,30 +466,33 @@ std::optional<std::int64_t> read_character_recurring_due(
     return std::nullopt;
 }
 
-void process_hook_character_recurring(
+recurring_step_result process_hook_character_recurring(
     runtime &owner, const std::size_t reg_index,
     Character &character, const character_action_guard &lifetime,
     const std::int64_t now )
 {
+    const std::int64_t no_due = std::numeric_limits<std::int64_t>::max();
     if( reg_index >= owner.character_recurring_handlers.size() ) {
-        return;
+        return recurring_step_result{ false, 0 };
     }
-    const runtime::character_recurring_registration reg =
+    const runtime::character_recurring_registration &reg_ref =
         owner.character_recurring_handlers[reg_index];
-    if( reg.avatar_only && character.script_actor_kind() != "avatar" ) {
-        return;
+    if( reg_ref.avatar_only && character.script_actor_kind() != "avatar" ) {
+        return recurring_step_result{ true, no_due };
     }
-    if( is_deact_flag_set( owner, character, reg.deact_key ) ) {
-        return;
+    if( is_deact_flag_set( owner, character, reg_ref.deact_key ) ) {
+        return recurring_step_result{ true, no_due };
     }
-    const std::optional<std::int64_t> due = read_character_recurring_due( character, reg.due_variable );
+    const std::optional<std::int64_t> due =
+        read_character_recurring_due( character, reg_ref.due_variable );
     const bool first_schedule = !due.has_value();
     if( due && *due > now ) {
-        return;
+        return recurring_step_result{ true, *due };
     }
     if( owner.callback_depth >= 16 || !owner.hook_registry || !owner.hook_registry->is_frozen() ) {
-        return;
+        return recurring_step_result{ false, 0 };
     }
+    const runtime::character_recurring_registration reg = reg_ref;
     const game_handle actor_handle = detail::platform_creature_handle( owner, character );
     auto params_table = std::make_shared<HookTable>();
     params_table->entries.emplace_back(
@@ -508,16 +511,17 @@ void process_hook_character_recurring(
         }
     }
     if( !lifetime ) {
-        return;
+        return recurring_step_result{ false, 0 };
     }
     const std::optional<std::int64_t> interval_turns =
         resolve_character_recurring_interval( owner, reg, character, actor_handle );
     if( !lifetime ) {
-        return;
+        return recurring_step_result{ false, 0 };
     }
     write_character_recurring_due(
         character, reg.due_variable, now,
         interval_turns.value_or( maximum_character_recurrence_turns ) );
+    return recurring_step_result{ false, 0 };
 }
 
 void reactivate_character_recurring_hooks(
@@ -529,17 +533,19 @@ void reactivate_character_recurring_hooks(
     }
     const std::int64_t now = to_turn<std::int64_t>( calendar::now( character.world() ) );
     for( std::size_t idx = 0; idx < owner.character_recurring_handlers.size(); ++idx ) {
-        const runtime::character_recurring_registration reg =
+        const runtime::character_recurring_registration &reg_ref =
             owner.character_recurring_handlers[idx];
-        if( reg.hook_id.empty() || reg.deact_key.empty() ) {
+        if( reg_ref.hook_id.empty() || reg_ref.deact_key.empty() ) {
             continue;
         }
-        if( reg.avatar_only && character.script_actor_kind() != "avatar" ) {
+        if( reg_ref.avatar_only && character.script_actor_kind() != "avatar" ) {
             continue;
         }
-        if( !clear_deact_flag( owner, character, reg.deact_key ) ) {
+        if( !clear_deact_flag( owner, character, reg_ref.deact_key ) ) {
             continue;
         }
+        owner.char_recurring_schedule_cache.erase( &character );
+        const runtime::character_recurring_registration reg = reg_ref;
         if( reg.fixed_interval ) {
             write_character_recurring_due( character, reg.due_variable, now, *reg.fixed_interval );
             continue;

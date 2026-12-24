@@ -100,11 +100,12 @@ crafting_ui_impl::crafting_ui_impl( Character *crafter, const recipe_id &goto_re
         sync_crafting_ui_from_world_runtime( *crafter->world() );
     }
     reset_quality_cache();
-    crafting_group = ccb::domains::character::get_crafting_group( *(crafter) );
+    crafting_group = ccb::domains::character::get_crafting_group( *( crafter ) );
     crafter_i = std::find( crafting_group.begin(), crafting_group.end(),
                            crafter ) - crafting_group.begin();
 
-    available_recipes = &ccb::domains::character::get_group_available_recipes( *(crafter),  inventory_override );
+    available_recipes = &ccb::domains::character::get_group_available_recipes( *( crafter ),
+                        inventory_override );
     availability_cache = &guy_availability_cache[crafter->getID()];
 
     result_info = std::make_unique<recipe_result_info_cache>( *crafter );
@@ -237,7 +238,7 @@ void crafting_ui_impl::draw_controls()
         // Section 3: main content table (recipe list + info panels)
         float list_width = 28.f * char_w;
         float item_info_width = is_wide ? std::min( 40.f * char_w,
-            ( window_width - full_screen_width ) ) : 0.f;
+                                ( window_width - full_screen_width ) ) : 0.f;
 
         int num_columns = is_wide ? 3 : 2;
         ImGuiTableFlags main_flags = debug_layout
@@ -415,7 +416,7 @@ void crafting_ui_impl::draw_recipe_list()
     }
 
     if( ImGui::BeginChild( "##RECIPES", ImVec2( avail_width,
-            ImGui::GetContentRegionAvail().y ),
+                           ImGui::GetContentRegionAvail().y ),
                            ImGuiChildFlags_FrameStyle, ImGuiWindowFlags_NoNav ) ) {
         ImGuiListClipper clipper;
         clipper.Begin( static_cast<int>( current.size() ) );
@@ -641,8 +642,9 @@ std::pair<Character *, const recipe *> select_crafter_and_crafting_recipe( int &
         return { nullptr, nullptr };
     }
 
-    ccb::legacy_frontends::menus::crafting_detail::crafting_ui_impl impl( crafter, goto_recipe, std::move( filterstring ),
-                           camp_crafting, inventory_override );
+    ccb::legacy_frontends::menus::crafting_detail::crafting_ui_impl impl( crafter, goto_recipe,
+            std::move( filterstring ),
+            camp_crafting, inventory_override );
     input_context ctxt = ccb::legacy_frontends::menus::crafting_detail::make_crafting_context(
                              get_option<bool>( "HIGHLIGHT_UNREAD_RECIPES" ) );
     ctxt.set_timeout( 10 );

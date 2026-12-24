@@ -208,6 +208,7 @@ AUDITED_PROCESS_STATIC_ALLOWLIST: dict[str, int] = {
     "src/domains/systems/debug_capture.cpp": 1,
     "src/domains/systems/debug_messages.cpp": 1,
     "src/domains/systems/hsv_color.cpp": 1,
+    "src/domains/systems/string_id.cpp": 1,
     "src/scripting/lua_platform/handle/handle_identity.cpp": 1,
     "src/scripting/lua_platform/rt_hooks/hook_dispatch.cpp": 1,
     "src/session/thread_pool_game.cpp": 2,

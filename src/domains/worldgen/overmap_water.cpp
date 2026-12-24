@@ -25,7 +25,8 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
 {
     using north_america::terrain;
     constexpr int width = OMAPX + 2;
-    tiles = north_america::raster( global_base_point() - point::south_east, width, OMAPY + 2 );
+    tiles = north_america::cached_terrain_rect(
+                world(), global_base_point() - point::south_east, width, OMAPY + 2 );
     const auto at = [&]( const point & p ) {
         return tiles[( p.y + 1 ) * width + p.x + 1];
     };
@@ -41,6 +42,8 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
     const oter_id ocean_shore( "ocean_shore" );
     const oter_id ocean_water( "ocean_water_cube" );
     const oter_id ocean_bed( "ocean_bed" );
+    const oter_id lake_bed( "lake_bed" );
+    const oter_id lake_water_cube( "lake_water_cube" );
     const oter_id river( "river_center" );
     bool has_land = false;
     for( int y = 0; y < OMAPY; ++y ) {
@@ -55,7 +58,7 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
                                              world(), global_base_point() + p.xy().raw() ) ) {
                         for( int z = -1; z >= std::max( -OVERMAP_DEPTH, *bed ); --z ) {
                             ter_set( tripoint_om_omt( p.xy(), z ),
-                                     oter_str_id( z == *bed ? "lake_bed" : "lake_water_cube" ) );
+                                     z == *bed ? lake_bed : lake_water_cube );
                         }
                     }
                 }
@@ -245,7 +248,8 @@ float overmap::calculate_ocean_gradient( const point_om_omt &p, const point_abs_
 
 namespace
 {
-void connect_ocean_point_to_river( overmap &om, const std::vector<const overmap *> &neighbor_overmaps,
+void connect_ocean_point_to_river( overmap &om,
+                                   const std::vector<const overmap *> &neighbor_overmaps,
                                    const point_om_omt &lake_connection_point )
 {
     int closest_distance = -1;

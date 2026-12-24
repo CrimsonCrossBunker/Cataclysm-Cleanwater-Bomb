@@ -59,6 +59,8 @@
 #include "domains/map/map_world_ops.h"
 
 #include "domains/creatures/mattack_actors_internal.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_laserlocked( "laserlocked" );
 static const efftype_id effect_psi_stunned( "psi_stunned" );
@@ -102,7 +104,8 @@ void gun_actor::load_internal( const JsonObject &obj, const std::string & )
     }
 
     if( obj.has_member( "condition" ) ) {
-        obj.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
+        obj.throw_error_at( "condition",
+                            "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 
     obj.read( "max_ammo", max_ammo );
@@ -199,13 +202,15 @@ bool gun_actor::call( monster &z ) const
     } else {
         target = z.attack_target();
         aim_at = target ? target->pos_bub( here ) : tripoint_bub_ms::zero;
-        if( !target || !z.sees( here, *target ) || ( !target->monster_type_id().has_value() && !z.aggro_character ) ) {
+        if( !target || !z.sees( here, *target ) || ( !target->monster_type_id().has_value() &&
+                !z.aggro_character ) ) {
             if( !target_moving_vehicles ) {
                 return false;
             }
             untargeted = true; // no living targets, try to find moving car parts
-            const std::set<tripoint_bub_ms> moving_veh_parts = ccb::domains::maps::get_moving_vehicle_targets( here
-                ,  z, get_max_range() );
+            const std::set<tripoint_bub_ms> moving_veh_parts = ccb::domains::maps::get_moving_vehicle_targets(
+                        here
+                        ,  z, get_max_range() );
             if( moving_veh_parts.empty() ) {
                 return false;
             }
@@ -361,8 +366,9 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
     add_msg_debug( debugmode::DF_MATTACK,
                    "Temp NPC:\nSTR %d, DEX %d, INT %d, PER %d\nGun skill (%s) %d",
                    tmp.get_str(), tmp.get_dex(), tmp.get_int(), tmp.get_per(),
-                   ccb::domains::items::gun_skill( gun ).c_str(), static_cast<int>( tmp.get_skill_level( throwing ? skill_throw :
-                           skill_gun ) ) );
+                   ccb::domains::items::gun_skill( gun ).c_str(),
+                   static_cast<int>( tmp.get_skill_level( throwing ? skill_throw :
+                                     skill_gun ) ) );
 
     if( throwing ) {
         tmp.throw_item( target, item( ammo, calendar::now( z.world() ), 1 ) );
@@ -371,7 +377,7 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
         if( full_auto ) {
             z.set_value( firing_turn_key, second );
         }
-        const gun_mode active_mode = ccb::domains::items::gun_current_mode( *(tmp.get_wielded_item()) );
+        const gun_mode active_mode = ccb::domains::items::gun_current_mode( *( tmp.get_wielded_item() ) );
         const int fired = tmp.fire_gun( ccb::internal::mattack_actors_split::target_map( z ), target,
                                         active_mode, item_location(),
                                         active_mode.full_auto() ? short_firearm_burst_rounds : 0 );
@@ -394,7 +400,8 @@ void polymorph_special::load_internal( const JsonObject &jo, const std::string &
     optional( jo, was_loaded, "poly_keep_anger", keep_anger, true );
 
     if( jo.has_member( "condition" ) ) {
-        jo.throw_error_at( "condition", "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
+        jo.throw_error_at( "condition",
+                           "Monster attack JSON conditions are retired; use Lua monster attack predicates" );
     }
 }
 
@@ -453,8 +460,9 @@ void Character::on_grab_throw_pocket_spill( const monster &z )
         if( sturdiness < chance ) {
             float path_distance = rng_float( z.world(),  0, 1.0 );
             tripoint_rel_ms vector = pos_bub() - z.pos_bub();
-            vector = { vector.x() * path_distance, vector.y() * path_distance, vector.z() * path_distance };
-            pd[index]->spill_contents( &ccb::internal::mattack_actors_split::target_map( z ), z.pos_bub() + vector );
+            vector = { vector.x() *path_distance, vector.y() *path_distance, vector.z() *path_distance };
+            pd[index]->spill_contents( &ccb::internal::mattack_actors_split::target_map( z ),
+                                       z.pos_bub() + vector );
             ccb::sim::messages::push( z.world(),  m_bad,
                                       _( "As you hit the ground something comes loose and is knocked away from you!" ) );
         }

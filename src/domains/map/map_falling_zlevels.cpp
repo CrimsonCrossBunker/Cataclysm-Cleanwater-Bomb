@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -15,6 +16,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/systems/messages.h"
 #include "domains/systems/rng.h"
+#include "domains/vehicles/vehicle.h"
 static const damage_type_id damage_bash( "bash" );
 
 
@@ -85,6 +87,9 @@ void ccb::domains::maps::drop_everything( map &map_self,  const tripoint_bub_ms 
 
     // TODO: Should be more nuance here, only low density items/furniture should float on water etc
     if( !ccb::domains::maps::has_floor_or_water( map_self,  p ) ) {
+        if( map_self.supports_zlevels() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( map_self, p + tripoint_rel_ms::below );
+        }
         ccb::domains::maps::drop_furniture( map_self,  p );
         ccb::domains::maps::drop_items( map_self,  p );
         ccb::domains::maps::drop_vehicle( map_self,  p );
@@ -102,6 +107,7 @@ int drop_furniture_support_state( map &map_self, const tripoint_bub_ms &pt )
         return 3; // SS_FLOOR
     }
     const tripoint_bub_ms below_dest( pt.xy(), pt.z() - 1 );
+    ccb::domains::maps::materialize_deferred_at_bub( map_self, below_dest );
     if( ccb::domains::maps::supports_above( map_self, below_dest ) ) {
         return 2; // SS_GOOD_SUPPORT
     }
@@ -153,17 +159,17 @@ void smash_creature_under_furniture( map &map_self, const tripoint_bub_ms &below
         return;
     }
     critter->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
     critter->deal_damage( nullptr, bodypart_id( "head" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 3, dmg ), 0, 0.5f ) );
     critter->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
     critter->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
     critter->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
     critter->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_bash,
-            ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
+                          ccb::sim::random::range( map_self.world(), dmg / 2, dmg ), 0, 0.4f ) );
 }
 
 bool has_corner_diagonal_match( const map &map_self, const tripoint_bub_ms &diagonal,
@@ -334,6 +340,7 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
     int max_height_fallen = 0;
     while( !ccb::domains::maps::has_floor_or_water( map_self,  below ) ) {
         below.z()--;
+        ccb::domains::maps::materialize_deferred_at_bub( map_self, below );
         max_height_fallen++;
     }
 
@@ -371,7 +378,7 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
         }
 
         const int chance = static_cast<int>( 200 * ccb::domains::items::resist( i, damage_bash,
-            true ) / damage + 1 );
+                                             true ) / damage + 1 );
         if( ccb::sim::random::chance( map_self.world(), chance ) ) {
             ccb::domains::items::inc_damage( i );
         }
@@ -401,6 +408,9 @@ void ccb::domains::maps::drop_fields( map &map_self,  const tripoint_bub_ms &p )
     }
 
     const tripoint_bub_ms below = p + tripoint::below;
+    if( map_self.supports_zlevels() ) {
+        ccb::domains::maps::materialize_deferred_at_bub( map_self, below );
+    }
     for( const auto &iter : fld ) {
         const field_entry &entry = iter.second;
         // For now only drop cosmetic fields, which don't warrant per-turn check

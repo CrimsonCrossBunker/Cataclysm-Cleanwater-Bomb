@@ -14,7 +14,6 @@
 #include "domains/items/visitable.h"
 
 #include "domains/character/character.h"
-#include "domains/npc/npc.h"
 #include "domains/character/character_action_guard.h"
 #include "domains/character/player_session_state.h"
 #include "domains/items/item_activation.h"
@@ -31,7 +30,7 @@
 
 #include "domains/game/action.h"
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_tools_medical.h"
 #include "domains/character/addiction.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/avatar_action.h"
@@ -70,7 +69,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_session_hooks.h"
@@ -168,7 +166,7 @@ std::vector<ccb::protocol::ChoiceOption> build_mend_item_prompt_options(
     std::vector<mend_item_option> &mending_options,
     const std::vector<item_repair::tool_option> &repair_options )
 {
-    (void)inv;
+    ( void )inv;
     std::vector<ccb::protocol::ChoiceOption> prompt_opts;
     prompt_opts.reserve( mending_options.size() + repair_options.size() );
     for( mend_item_option &opt : mending_options ) {
@@ -188,7 +186,8 @@ std::vector<ccb::protocol::ChoiceOption> build_mend_item_prompt_options(
 
 } // namespace
 
-void ccb::domains::character::mend_item( Character &char_self,  item_location &&obj, bool interactive )
+void ccb::domains::character::mend_item( Character &char_self,  item_location &&obj,
+        bool interactive )
 {
     if( !obj ) {
         return;
@@ -288,10 +287,10 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
 
         const fault_fix &fix = opt.fix;
         if( remote && char_self.world() != nullptr && char_self.world()->mp_hooks() != nullptr ) {
-            char_self.world()->mp_hooks()->client_start_mending( *char_self.world(), obj,
-                    { item_repair::capture_target( char_self, obj ),
-                      opt.fault, fix.id
-                    } );
+            char_self.world()->mp_hooks()->client_start_mending( *char_self.world(), obj, {
+                item_repair::capture_target( char_self, obj ),
+                opt.fault, fix.id
+            } );
             return;
         }
         char_self.assign_activity( mend_item_activity_actor( opt.time_to_fix, obj, opt.fault, fix.id ) );

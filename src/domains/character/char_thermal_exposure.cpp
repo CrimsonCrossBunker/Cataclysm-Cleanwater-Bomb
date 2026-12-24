@@ -202,18 +202,15 @@ bool update_thermal_exposure( Character &who )
     std::optional<bool> burn_protected;
     std::map<bodypart_id, std::pair<bodypart_id, bool>> burn_requests;
     bool reset_applied = false;
-    for( const auto &entry : who.get_body() ) {
-        if( bodypart *part = who.get_part( entry.first ) ) {
-            sample_part_heat_exposure( who, entry.first, *part, now, burn_start,
-                                       temperature_paused, burn_protected,
-                                       burn_requests, reset_applied );
-        }
+    for( auto &[bp_id, part] : who.get_body_mutable() ) {
+        sample_part_heat_exposure( who, bp_id, part, now, burn_start,
+                                   temperature_paused, burn_protected,
+                                   burn_requests, reset_applied );
     }
     if( reset_applied ) {
-        for( const auto &entry : who.get_body() ) {
-            if( bodypart *part = who.get_part( entry.first ) ) {
-                part->acknowledge_heat_exposure_reset();
-            }
+        for( auto &[bp_id, part] : who.get_body_mutable() ) {
+            static_cast<void>( bp_id );
+            part.acknowledge_heat_exposure_reset();
         }
     }
     if( burn_requests.empty() ) {
@@ -268,28 +265,38 @@ bool npc::update_live_bodytemp( bool body_tick, bool consecutive_turn )
     }
 
     std::optional<bool> heat_immune;
-    bodypart_id bp = bodypart_str_id::NULL_ID().id();
-    while( true ) {
-        units::temperature temp;
-        {
-            const auto it = bp == bodypart_str_id::NULL_ID() ? body.begin() :
-                            body.upper_bound( bp.id() );
-            if( it == body.end() ) {
-                break;
-            }
-            bp = it->first.id();
-            if( bp->has_flag( json_flag_IGNORE_TEMP ) ) {
-                continue;
-            }
-            bodypart &part = it->second;
-            temp = ccb::domains::character::converged_bodytemp(
-                       part.get_temp_cur(), part.get_temp_conv() );
-            part.set_temp_cur( temp );
+    bool has_temp_effects = has_any_effects() &&
+                            ( has_effect( effect_cold ) || has_effect( effect_hot ) ||
+                              has_effect( effect_hot_speed ) );
+    auto it = body.begin();
+    while( it != body.end() ) {
+        if( it->first.obj().has_flag( json_flag_IGNORE_TEMP ) ) {
+            ++it;
+            continue;
         }
-        if( ccb::domains::character::update_bodytemp_effects(
-                *this, bp, temp, ccb::domains::character::bodytemp_tier( temp ), heat_immune ) ==
-            ccb::domains::character::bodytemp_effect_result::actor_invalidated ) {
+        bodypart &part = it->second;
+        const units::temperature temp = ccb::domains::character::converged_bodytemp(
+                                            part.get_temp_cur(), part.get_temp_conv() );
+        part.set_temp_cur( temp );
+        const int tier = ccb::domains::character::bodytemp_tier( temp );
+        if( tier == 0 && !has_temp_effects ) {
+            ++it;
+            continue;
+        }
+        const bodypart_id bp = it->first.id();
+        const ccb::domains::character::bodytemp_effect_result res =
+            ccb::domains::character::update_bodytemp_effects(
+                *this, bp, temp, tier, heat_immune );
+        if( res == ccb::domains::character::bodytemp_effect_result::actor_invalidated ) {
             return false;
+        }
+        if( tier != 0 ) {
+            has_temp_effects = true;
+        }
+        if( res == ccb::domains::character::bodytemp_effect_result::part_replaced ) {
+            it = body.upper_bound( bp.id() );
+        } else {
+            ++it;
         }
     }
     return ccb::domains::character::update_thermal_exposure( *this );

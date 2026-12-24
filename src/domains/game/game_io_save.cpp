@@ -27,6 +27,7 @@
 #include "domains/systems/achievement.h"
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_path.h"
@@ -83,6 +84,9 @@
 #include "sim/stats/modifier_stack.h"
 
 #include "domains/game/game_io_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -126,7 +130,7 @@ void finalize_loaded_world_entities( ccb::sim::WorldRuntime &wr, map &here )
         // The vehicle stores the IDs of the boarded players, so update it, too.
         if( sw.u.body_state().in_vehicle ) {
             if( const std::optional<vpart_reference> vp = here.veh_at(
-                    sw.u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+                        sw.u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
                 vp->part().passenger_id = sw.u.getID();
             }
         }
@@ -166,16 +170,16 @@ void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_
     // anything else, to ensure they pick up the correct value from the save's
     // worldoptions
     calendar::set_eternal_season( wr, options_manager::get_option<bool>( wr.options(),
-            "ETERNAL_SEASON" ) );
+                                  "ETERNAL_SEASON" ) );
     calendar::set_season_length( wr, options_manager::get_option<int>( wr.options(),
-            "SEASON_LENGTH" ) );
+                                 "SEASON_LENGTH" ) );
 
     calendar::set_eternal_night( wr,
-        options_manager::get_option<std::string>( wr.options(),
-                "ETERNAL_TIME_OF_DAY" ) == "night" );
+                                 options_manager::get_option<std::string>( wr.options(),
+                                         "ETERNAL_TIME_OF_DAY" ) == "night" );
     calendar::set_eternal_day( wr,
-        options_manager::get_option<std::string>( wr.options(),
-                "ETERNAL_TIME_OF_DAY" ) == "day" );
+                               options_manager::get_option<std::string>( wr.options(),
+                                       "ETERNAL_TIME_OF_DAY" ) == "day" );
 
     const saved_stat_bonuses saved_bonuses{
         sw.u.get_str_bonus(), sw.u.get_dex_bonus(),
@@ -266,7 +270,6 @@ bool run_save_component_writes( ccb::sim::WorldRuntime &wr,
     if( ( wr.mp_hooks() != nullptr && !wr.mp_hooks()->mp_save_remote_player( wr ) ) ||
         !save_player_data( wr ) ||
         !save_achievements( wr ) ||
-        !save_factions_missions_npcs( wr ) ||
         !save_external_options_record( wr ) ||
         !save_dimension_data( wr ) ||
         !save_maps( wr ) ||
@@ -275,7 +278,8 @@ bool run_save_component_writes( ccb::sim::WorldRuntime &wr,
         !get_safemode( wr ).save_character( &wr ) ||
         !wr.zones()->save_zones() ||
         ( wr.services().save_session_ui_state != nullptr &&
-          !wr.services().save_session_ui_state( wr ) ) ) {
+          !wr.services().save_session_ui_state( wr ) ) ||
+        !save_factions_missions_npcs( wr ) ) {
         debugmsg( "game not saved" );
         if( script_port.is_enabled() ) {
             script_port.after_save( false, "main game save failed" );
@@ -312,7 +316,7 @@ bool finalize_saved_world_state( ccb::sim::WorldRuntime &wr,
     const std::string save_id = ccb::domains::character::get_save_id( sw.u );
     cur->add_save( save_t::from_save_id( save_id ) );
     write_to_file( world_base_save_path( &wr ) / ( base64_encode(
-        save_id ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
+    save_id ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
         fout.imbue( std::locale::classic() );
         fout << total_time_played.count();
     } );
@@ -339,6 +343,9 @@ bool finalize_saved_world_state( ccb::sim::WorldRuntime &wr,
 
 bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before loading character save." );
+    }
     wr.transient_state().save_loading_failed = false;
     on_out_of_scope mark_failed( [&wr]() {
         wr.transient_state().save_loading_failed = true;
@@ -367,25 +374,47 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
 
     using named_entry = std::pair<std::string, std::function<void()>>;
     const std::vector<named_entry> entries = {{
-            { _( "Master save" ), [&]() { abort = !load_master( wr ); } },
-            { _( "Character save" ), [&]() { abort = !load_character_save_entry( wr, name, save_file_path ); } },
             {
-                _( "Map memory" ), [&]() {
+                _( "Master save" ), [&]()
+                {
+                    abort = !load_master( wr );
+                }
+            },
+            {
+                _( "Character save" ), [&]()
+                {
+                    abort = !load_character_save_entry( wr, name, save_file_path );
+                }
+            },
+            {
+                _( "Map memory" ), [&]()
+                {
                     if( wr.mp_hooks() == nullptr || !wr.mp_hooks()->is_client_mode( wr ) ) {
                         ccb::domains::character::load_map_memory( sw.u );
                     }
                 }
             },
-            { _( "Diary" ), [&]() { ccb::domains::character::get_avatar_diary( sw.u )->load(); } },
             {
-                _( "Memorial" ), [&]() {
+                _( "Diary" ), [&]()
+                {
+                    ccb::domains::character::get_avatar_diary( sw.u )->load();
+                }
+            },
+            {
+                _( "Memorial" ), [&]()
+                {
                     const cata_path log_filename = worldpath / ( name.base_path() + SAVE_EXTENSION_LOG );
                     read_from_file_optional( log_filename.get_unrelative_path(), [&wr]( std::istream & is ) {
                         wr.memorial()->load( is );
                     } );
                 }
             },
-            { _( "Finalizing" ), [&]() { finalize_loaded_character_session( wr, name, worldpath ); } },
+            {
+                _( "Finalizing" ), [&]()
+                {
+                    finalize_loaded_character_session( wr, name, worldpath );
+                }
+            },
         }
     };
 
@@ -399,6 +428,30 @@ bool load( ccb::sim::WorldRuntime &wr, const save_t &name )
     }
 
     ccb::sim::session::loading_ui_done();
+    {
+        ccb::domains::savegame::save_generation_state &gen_state =
+            ccb::domains::savegame::get_save_generation_state( &wr );
+        const std::uint64_t mg = gen_state.loaded_master_generation;
+        const std::uint64_t pg = gen_state.loaded_player_generation;
+        const std::uint64_t dg = gen_state.loaded_dimension_generation;
+        gen_state.current_generation = std::max( { mg, pg, dg } );
+        const bool mismatch =
+            ( mg > 0 && pg > 0 && mg != pg ) ||
+            ( mg > 0 && dg > 0 && mg != dg ) ||
+            ( pg > 0 && dg > 0 && pg != dg );
+        if( mismatch ) {
+            dbg( D_WARNING ) << "Save generation mismatch on load (master=" << mg
+                             << ", player=" << pg << ", dimension=" << dg << ")";
+            ccb::sim::messages::push(
+                here.world(), m_warning, "%s",
+                string_format(
+                    _( "Save files have mismatched generations (master=%llu, player=%llu, dimension=%llu); "
+                       "the previous save may have been interrupted before completing." ),
+                    static_cast<unsigned long long>( mg ),
+                    static_cast<unsigned long long>( pg ),
+                    static_cast<unsigned long long>( dg ) ) );
+        }
+    }
     if( recovering_transition ) {
         ccb::sim::messages::push( here.world(), m_warning,
                                   _( "Interrupted dimension travel was recovered from the pre-travel rollback save." ) );
@@ -433,23 +486,14 @@ bool save_maps( ccb::sim::WorldRuntime &wr )
     if( wr.transient_state().save_loading_failed ) {
         return false;
     }
+    const auto started = std::chrono::steady_clock::now();
+    on_out_of_scope record_save_io( [&]() {
+        wr.transient_state().turn_save_io_ms += std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - started ).count();
+    } );
     try {
-        map &primary = ccb::internal::game_split::sim_world_ref( wr ).m;
-        const auto *const mp_hooks = wr.mp_hooks();
-        std::vector<std::reference_wrapper<const map>> resident{ std::cref( primary ) };
-        if( mp_hooks != nullptr && mp_hooks->has_regions( wr ) ) {
-            mp_hooks->with_simulation_regions(
-            wr, primary, [&]( const map_simulation_regions * const regions ) {
-                for( const auto &entry : mp_hooks->active_maps( wr, primary ) ) {
-                    entry.get().save( regions );
-                    if( &entry.get() != &primary ) {
-                        resident.emplace_back( entry.get() );
-                    }
-                }
-            } );
-        } else {
-            primary.save();
-        }
+        const std::vector<std::reference_wrapper<const map>> resident =
+                    ccb::internal::game_io_split::save_and_collect_resident_maps( wr );
         wr.overmaps()->save(); // can throw
         wr.submaps()->save( false, resident ); // can throw
         return true;
@@ -466,6 +510,11 @@ bool save_player_data( ccb::sim::WorldRuntime &wr )
     if( wr.transient_state().save_loading_failed ) {
         return false;
     }
+    const auto started = std::chrono::steady_clock::now();
+    on_out_of_scope record_save_io( [&]() {
+        wr.transient_state().turn_save_io_ms += std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - started ).count();
+    } );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const cata_path playerfile = player_base_save_path( wr );
     WORLD *cur = wr.current_world();
@@ -551,7 +600,8 @@ bool save_achievements( ccb::sim::WorldRuntime &wr )
         !options_manager::get_option<bool>( wr.options(), "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale{ "C" };
-        std::replace_copy_if( std::begin( sw.u.identity().name ), std::begin( sw.u.identity().name ) + truncated_name_len,
+        std::replace_copy_if( std::begin( sw.u.identity().name ),
+                              std::begin( sw.u.identity().name ) + truncated_name_len,
                               std::ostream_iterator<char>( achievement_file_path ),
         [&]( const char c ) {
             return !std::isgraph( c, locale ) || !is_char_allowed( c );
@@ -646,7 +696,21 @@ bool save( ccb::sim::WorldRuntime &wr )
     }
     wr.events()->send<event_type::game_save>( time_since_load, total_time_played );
     try {
+        if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+            if( script_port.is_enabled() ) {
+                script_port.after_save( false, "previous background async save failed" );
+            }
+            return false;
+        }
+        ccb::internal::game_io_split::poll_async_save_completion( wr );
+        ++ccb::domains::savegame::get_save_generation_state( &wr ).current_generation;
         if( !run_save_component_writes( wr, script_port ) ) {
+            return false;
+        }
+        if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+            if( script_port.is_enabled() ) {
+                script_port.after_save( false, "background async save failed" );
+            }
             return false;
         }
         return finalize_saved_world_state( wr, total_time_played, script_port );
@@ -670,3 +734,28 @@ std::vector<std::string> list_active_saves( ccb::sim::WorldRuntime &wr )
 }
 
 } // namespace ccb::domains::game
+
+namespace ccb::internal::game_io_split
+{
+std::vector<std::reference_wrapper<const map>> save_and_collect_resident_maps(
+            ccb::sim::WorldRuntime &wr )
+{
+    map &primary = ccb::internal::game_split::sim_world_ref( wr ).m;
+    const auto *const mp_hooks = wr.mp_hooks();
+    std::vector<std::reference_wrapper<const map>> resident{ std::cref( primary ) };
+    if( mp_hooks != nullptr && mp_hooks->has_regions( wr ) ) {
+        mp_hooks->with_simulation_regions(
+        wr, primary, [&]( const map_simulation_regions * const regions ) {
+            for( const auto &entry : mp_hooks->active_maps( wr, primary ) ) {
+                entry.get().save( regions );
+                if( &entry.get() != &primary ) {
+                    resident.emplace_back( entry.get() );
+                }
+            }
+        } );
+    } else {
+        primary.save();
+    }
+    return resident;
+}
+} // namespace ccb::internal::game_io_split

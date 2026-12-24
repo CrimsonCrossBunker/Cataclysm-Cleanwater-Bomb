@@ -1,6 +1,8 @@
 #include "activities/activity_actor.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_sort_mount.h"
+#include "activities/actor_defs_zone_multi.h"
 
 #include <climits>
 #include <cstddef>
@@ -29,6 +31,9 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {

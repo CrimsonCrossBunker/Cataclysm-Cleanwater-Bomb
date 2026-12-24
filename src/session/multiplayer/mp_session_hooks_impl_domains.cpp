@@ -5,10 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "domains/character/character.h"
 #include "domains/character/character_id.h"
 #include "domains/systems/coordinates.h"
-#include "domains/map/map.h"
 #include "domains/map/map_simulation_regions.h"
 #include "session/multiplayer/mp_actor_binding.h"
 #include "session/multiplayer/mp_client_conn.h"
@@ -163,7 +161,7 @@ std::vector<sim::session::PlayerLight> MpSessionHooksImpl::player_lights(
 }
 
 std::vector<std::reference_wrapper<map>> MpSessionHooksImpl::active_maps(
-    const sim::WorldRuntime &rt, map &primary ) const
+        const sim::WorldRuntime &rt, map &primary ) const
 {
     if( rt.multiplayer_session() == nullptr ) {
         return { std::ref( primary ) };

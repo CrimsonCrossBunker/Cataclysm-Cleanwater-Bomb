@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -57,7 +58,7 @@ std::optional<game_handle_error> resolve_trade_source_holder(
     }
     resolved_item_holder owner;
     if( const auto error = resolve_item_holder( owner_descriptor, runtime, world_generation,
-        nullptr, owner ) ) {
+                           nullptr, owner ) ) {
         return error;
     }
     item_holder_descriptor pocket_descriptor;
@@ -65,7 +66,7 @@ std::optional<game_handle_error> resolve_trade_source_holder(
     pocket_descriptor.container = holder.container;
     pocket_descriptor.pocket_index = holder.pocket_index;
     if( const auto error = resolve_item_holder( pocket_descriptor, runtime, world_generation,
-        target, result ) ) {
+                           target, result ) ) {
         return error;
     }
     if( owner.character == nullptr || result.container == nullptr ||
@@ -313,7 +314,7 @@ std::optional<game_handle_error> prepare_single_trade_entry(
     destination_descriptor.slot = request.destination_holder.slot;
 
     const native_handle_result<item> resolved = request.item_handle.resolve_item(
-            current_runtime, current_world_generation );
+                current_runtime, current_world_generation );
     if( !resolved ) {
         return resolved.error;
     }
@@ -327,14 +328,14 @@ std::optional<game_handle_error> prepare_single_trade_entry(
 
     resolved_item_holder source;
     if( const std::optional<game_handle_error> error = resolve_trade_source_holder(
-            request.source_holder, current_runtime, current_world_generation,
-            resolved.value, source ) ) {
+                request.source_holder, current_runtime, current_world_generation,
+                resolved.value, source ) ) {
         return error;
     }
     resolved_item_holder destination;
     if( const std::optional<game_handle_error> error = resolve_item_holder(
-            destination_descriptor, current_runtime, current_world_generation,
-            nullptr, destination ) ) {
+                destination_descriptor, current_runtime, current_world_generation,
+                nullptr, destination ) ) {
         return error;
     }
     if( source.character == nullptr || destination.character == nullptr ||
@@ -411,8 +412,8 @@ std::optional<game_handle_error> prepare_trade_entries(
     for( const platform_trade_item_request &request : requests ) {
         prepared_trade_item entry;
         if( const std::optional<game_handle_error> error = prepare_single_trade_entry(
-                request, current_runtime, current_world_generation,
-                target_pointers, target_uids, entry ) ) {
+                    request, current_runtime, current_world_generation,
+                    target_pointers, target_uids, entry ) ) {
             return error;
         }
         prepared.push_back( std::move( entry ) );
@@ -453,7 +454,7 @@ std::optional<game_handle_error> preflight_trade_reservations(
         }
         trade_item_insertion reservation;
         if( const std::optional<game_handle_error> error = insert_owned_trade_item(
-                destination, probe, reservation ) ) {
+                    destination, probe, reservation ) ) {
             const bool released = release_trade_reservations( reservations );
             if( !released ) {
                 bump_item_query_mutation_epoch();
@@ -482,7 +483,7 @@ std::optional<game_handle_error> preflight_trade_reservations(
         const std::size_t index = &request - requests.data();
         prepared_trade_item &entry = prepared[index];
         const native_handle_result<item> resolved = request.item_handle.resolve_item(
-                current_runtime, current_world_generation );
+                    current_runtime, current_world_generation );
         if( !resolved || resolved.value != entry.source_item ||
             resolved.value->uid().get_value() != entry.source_uid ||
             ( resolved.value->count_by_charges() ? resolved.value->charges : 1 ) !=
@@ -493,8 +494,8 @@ std::optional<game_handle_error> preflight_trade_reservations(
         }
         resolved_item_holder source;
         if( const std::optional<game_handle_error> error = resolve_trade_source_holder(
-                request.source_holder, current_runtime, current_world_generation,
-                resolved.value, source ) ) {
+                    request.source_holder, current_runtime, current_world_generation,
+                    resolved.value, source ) ) {
             return error;
         }
         if( source.character != entry.source || source.pocket != entry.source_pocket ) {
@@ -508,8 +509,8 @@ std::optional<game_handle_error> preflight_trade_reservations(
         destination_descriptor.slot = request.destination_holder.slot;
         resolved_item_holder destination;
         if( const std::optional<game_handle_error> error = resolve_item_holder(
-                destination_descriptor, current_runtime, current_world_generation,
-                nullptr, destination ) ) {
+                    destination_descriptor, current_runtime, current_world_generation,
+                    nullptr, destination ) ) {
             return error;
         }
         if( destination.character != entry.destination ) {
@@ -634,7 +635,7 @@ std::optional<game_handle_error> insert_staged_trade_items(
         const std::int64_t destination_uid = entry.escrow.uid().get_value();
         trade_item_insertion inserted;
         if( const std::optional<game_handle_error> error = insert_owned_trade_item(
-                destination, entry.escrow, inserted ) ) {
+                    destination, entry.escrow, inserted ) ) {
             return rollback_trade_failure( result, transaction, error->code, error->message );
         }
         if( inserted.value == nullptr ||
@@ -690,12 +691,12 @@ std::optional<game_handle_error> stage_platform_trade_items(
     prepared.reserve( requests.size() );
     result.reserve( requests.size() );
     if( const std::optional<game_handle_error> error = prepare_trade_entries(
-            requests, current_runtime, current_world_generation, prepared ) ) {
+                requests, current_runtime, current_world_generation, prepared ) ) {
         return error;
     }
     if( const std::optional<game_handle_error> error = preflight_trade_reservations(
-            requests, current_runtime, current_world_generation,
-            expected_holder_mutation_generation, prepared ) ) {
+                requests, current_runtime, current_world_generation,
+                expected_holder_mutation_generation, prepared ) ) {
         return error;
     }
 
@@ -703,7 +704,7 @@ std::optional<game_handle_error> stage_platform_trade_items(
     // vectors have already been sized and all callback storage is allocated
     // before extraction can make the transaction observable.
     const std::shared_ptr<std::vector<prepared_trade_item>> prepared_state =
-        std::make_shared<std::vector<prepared_trade_item>>( std::move( prepared ) );
+                std::make_shared<std::vector<prepared_trade_item>>( std::move( prepared ) );
     transaction.rollback = [prepared_state]() mutable {
         const bool restored = restore_prepared_trade_items( *prepared_state );
         bump_item_query_mutation_epoch();
@@ -711,12 +712,12 @@ std::optional<game_handle_error> stage_platform_trade_items(
     };
     std::vector<prepared_trade_item> &staged = *prepared_state;
     if( const std::optional<game_handle_error> error = extract_staged_trade_items(
-            requests, current_runtime, current_world_generation,
-            expected_holder_mutation_generation, staged, result, transaction ) ) {
+                requests, current_runtime, current_world_generation,
+                expected_holder_mutation_generation, staged, result, transaction ) ) {
         return error;
     }
     if( const std::optional<game_handle_error> error = insert_staged_trade_items(
-            expected_holder_mutation_generation, staged, result, transaction ) ) {
+                expected_holder_mutation_generation, staged, result, transaction ) ) {
         return error;
     }
     bump_item_query_mutation_epoch();

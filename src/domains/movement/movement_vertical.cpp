@@ -57,6 +57,10 @@
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/character/player_control.h"
 #include "domains/systems/rng.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/creatures/monster_ops.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/npc/npc.h"
 
 namespace ccb::domains::movement
 {
@@ -147,7 +151,7 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
     }
     const bool wall_cling = who.has_flag( json_flag_WALL_CLING );
     const bool climb_flying = who.has_flag( json_flag_CLIMB_FLYING );
-    if( !climb_flying && who.get_working_arm_count() < 1 &&
+    if( !climb_flying && ccb::domains::character::get_working_arm_count( who ) < 1 &&
         !here.has_flag( ter_furn_flag::TFLAG_LADDER, pos ) ) {
         who.add_msg_if_player( m_info,
                                _( "You can't climb because your arms are too damaged or encumbered." ) );
@@ -363,7 +367,8 @@ std::vector<shared_ptr_fast<monster>> collect_vertical_followers( const Characte
         // Do not query vision caches for an unloaded observer or target.
         Creature *target = here.inbounds( critter.get_dest() ) ? critter.attack_target() : nullptr;
         if( ( target == &who ) || ( !critter.has_effect( effect_ridden ) &&
-                                    ( critter.is_pet_follow() || critter.has_effect( effect_led_by_leash ) ) &&
+                                    ( ccb::domains::creatures::is_pet_follow( critter ) ||
+                                      critter.has_effect( effect_led_by_leash ) ) &&
                                     !critter.has_effect( effect_tied ) && critter.sees( here, who ) ) ) {
             monsters_following.push_back( critter_ptr );
         }
@@ -457,7 +462,8 @@ bool check_vertical_move_allowed( Character &who, map &here, const int movez,
     }
     if( who.is_mounted() ) {
         monster *mons = who.body_state().mounted_creature.get();
-        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) &&
+            !ccb::domains::creatures::check_mech_powered( *mons ) ) {
             who.add_msg_if_player( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
                                    mons->get_name() );
             return false;
@@ -506,7 +512,8 @@ void spend_vertical_move_cost( Character &who, const int move_cost )
     if( who.is_mounted() ) {
         monster *crit = who.body_state().mounted_creature.get();
         if( crit->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            crit->use_mech_power( who.current_movement_mode()->mech_power_use() + 1_kJ );
+            ccb::domains::creatures::use_mech_power( *crit,
+                    who.current_movement_mode()->mech_power_use() + 1_kJ );
         }
     } else if( !who.body_state().in_vehicle ) {
         who.mod_moves( -move_cost );

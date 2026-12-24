@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #if defined(__ANDROID__)
     #include "legacy_frontends/menus/android_native_ui.h"
     #include "core/android_ui_mode.h"
@@ -93,14 +92,12 @@
 #include "domains/map/map_selector.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_equipment.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
 #include "session/multiplayer/mp_unload.h"
 #include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
 #include "domains/npc/npctrade.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
@@ -325,10 +322,10 @@ void show_auto_pickup_rule_matches_ui(
         iContentWidth = FULL_SCREEN_WIDTH - 30;
 
         w_test_rule_border = catacurses::newwin( iContentHeight + 2, iContentWidth,
-            iOffset );
+                             iOffset );
         w_test_rule_content = catacurses::newwin( iContentHeight,
-            iContentWidth - 2,
-            iOffset + point::south_east );
+                              iContentWidth - 2,
+                              iOffset + point::south_east );
 
         ui.position_from_window( w_test_rule_border );
     };
@@ -337,8 +334,8 @@ void show_auto_pickup_rule_matches_ui(
 
     int nmatch = matching_items.size();
     const std::string buf = string_format( n_gettext( "%1$d item matches: %2$s",
-        "%1$d items match: %2$s",
-        nmatch ), nmatch, rule_str );
+                                           "%1$d items match: %2$s",
+                                           nmatch ), nmatch, rule_str );
 
     int iLine = 0;
 

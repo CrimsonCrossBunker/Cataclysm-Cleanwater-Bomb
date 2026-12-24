@@ -9,6 +9,10 @@
 #include "sim/world/world_runtime.h"
 #include "domains/map/clzones.h"
 #include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_wait_service.h"
 
 namespace
 {
@@ -107,7 +111,7 @@ static int vehicle_part_repair_service_cost( const vehicle_part &part,
                                 ( 1.0 - damage_ratio ) * ( 1.0 - fault_value_multiplier );
     const double calculated_cost = std::ceil( pristine_value * repair_ratio * price_multiplier );
     return std::max( 1, static_cast<int>( std::min<double>( calculated_cost,
-            std::numeric_limits<int>::max() ) ) );
+                                          std::numeric_limits<int>::max() ) ) );
 }
 
 static int add_vehicle_repair_service_cost( const int total, const int cost )
@@ -208,7 +212,7 @@ static int vehicle_full_repair_service_cost( const vehicle &veh,
     int result = 0;
     for( const int index : part_indices ) {
         result = add_vehicle_repair_service_cost( result,
-            vehicle_part_repair_service_cost( veh.part( index ), price_multiplier ) );
+                 vehicle_part_repair_service_cost( veh.part( index ), price_multiplier ) );
     }
     return result;
 }
@@ -269,7 +273,7 @@ void talk_function::quote_vehicle_full_repair( npc &p )
     }
 
     const int cost = vehicle_full_repair_service_cost( *veh, part_indices,
-        vehicle_part_repair_multiplier( p ) );
+                     vehicle_part_repair_multiplier( p ) );
     if( cost <= 0 ) {
         p.set_value( vehicle_full_repair_status, "no_value" );
         return;
@@ -280,7 +284,7 @@ void talk_function::quote_vehicle_full_repair( npc &p )
     for( const int index : part_indices ) {
         repair_time = std::min( maximum_repair_time,
                                 repair_time + std::min( maximum_repair_time,
-                                    vehicle_part_repair_service_time( veh->part( index ), p ) ) );
+                                        vehicle_part_repair_service_time( veh->part( index ), p ) ) );
     }
     veh->set_value( vehicle_full_repair_snapshot,
                     talk_function::vehicle_service_state_snapshot( *veh ) );
@@ -299,15 +303,16 @@ void talk_function::start_vehicle_full_repair( npc &p )
     if( !order || time_value == nullptr || !time_value->is_dbl() || time_value->dbl() <= 0 ) {
         refund_vehicle_full_repair( p, "invalidated" );
         ccb::sim::messages::push( p.world(),  m_bad,
-                 _( "The vehicle changed before refurbishment could begin.  %s credits you for the payment." ),
-                 p.get_name() );
+                                  _( "The vehicle changed before refurbishment could begin.  %s credits you for the payment." ),
+                                  p.get_name() );
         return;
     }
     const time_duration repair_time = time_duration::from_turns( static_cast<int>
-        ( time_value->dbl() ) );
-    ( p.world() != nullptr && p.world()->primary_avatar() != nullptr ? p.world()->player() : p ).assign_activity(
-        vehicle_part_repair_service_activity_actor(
-            repair_time, p.getID(), true ) );
+                                      ( time_value->dbl() ) );
+    ( p.world() != nullptr &&
+      p.world()->primary_avatar() != nullptr ? p.world()->player() : p ).assign_activity(
+          vehicle_part_repair_service_activity_actor(
+              repair_time, p.getID(), true ) );
     p.add_effect( effect_currently_busy, repair_time );
     p.set_value( vehicle_full_repair_status, "repairing" );
     ccb::sim::messages::push( p.world(),  m_info, _( "%s begins refurbishing the entire vehicle." ),
@@ -320,8 +325,8 @@ void talk_function::finish_vehicle_full_repair( npc &p )
     if( !order ) {
         refund_vehicle_full_repair( p, "invalidated" );
         ccb::sim::messages::push( p.world(),  m_bad,
-                 _( "The vehicle changed while refurbishment was underway.  %s credits you for the payment." ),
-                 p.get_name() );
+                                  _( "The vehicle changed while refurbishment was underway.  %s credits you for the payment." ),
+                                  p.get_name() );
         return;
     }
 
@@ -344,8 +349,8 @@ void talk_function::cancel_vehicle_full_repair( npc &p )
 {
     refund_vehicle_full_repair( p, "cancelled" );
     ccb::sim::messages::push( p.world(),  m_info,
-             _( "%s stops refurbishing the vehicle and credits you for the payment." ),
-             p.get_name() );
+                              _( "%s stops refurbishing the vehicle and credits you for the payment." ),
+                              p.get_name() );
 }
 
 static double vehicle_part_install_multiplier( const npc &mechanic )
@@ -400,7 +405,7 @@ static std::vector<vehicle_part_install_candidate> vehicle_part_sources(
                 continue;
             }
             const int item_cost = supplied_by_mechanic ? std::max( 0,
-                npc_trading::trading_price( player_character, mechanic,
+                                  npc_trading::trading_price( player_character, mechanic,
             { location, 1 } ) ) : 0;
             candidates.push_back( { location, supplied_by_mechanic, item_cost, labor_cost,
                                     add_vehicle_repair_service_cost( item_cost, labor_cost ) } );
@@ -417,7 +422,8 @@ static std::optional<tripoint_abs_ms> vehicle_service_output_position( map &here
     ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : mechanic.world();
     cata_assert( rt != nullptr && rt->zones() != nullptr );
     const std::unordered_set<tripoint_abs_ms> candidates = rt->zones()->get_near(
-        zone_type_VEHICLE_SERVICE_OUTPUT, mechanic.pos_abs(), MAX_VIEW_DISTANCE, nullptr, mechanic.get_fac_id() );
+                zone_type_VEHICLE_SERVICE_OUTPUT, mechanic.pos_abs(), MAX_VIEW_DISTANCE, nullptr,
+                mechanic.get_fac_id() );
     std::optional<tripoint_abs_ms> result;
     size_t result_item_count = std::numeric_limits<size_t>::max();
     for( const tripoint_abs_ms &candidate : candidates ) {
@@ -477,7 +483,7 @@ void execute_vehicle_part_repair_service( map &here, npc &p, Character &player_c
     }
     const vehicle_part &part = veh.part( part_index );
     const int cost = vehicle_part_repair_service_cost( part,
-        vehicle_part_repair_multiplier( p ) );
+                     vehicle_part_repair_multiplier( p ) );
     if( cost <= 0 ) {
         p.set_value( vehicle_part_service_status, "no_value" );
         notify_or_popup_funcs( here.world(), "npctalk_funcs::select_vehicle_part_service",
@@ -486,12 +492,12 @@ void execute_vehicle_part_repair_service( map &here, npc &p, Character &player_c
     }
     const time_duration repair_time = vehicle_part_repair_service_time( part, p );
     const ccb::protocol::ChoiceAnswer *const repair_ans = ccb::sim::ChoiceSession::query_active( (
-            here.world() ),
-        ccb::protocol::ChoiceSpec::confirm(
-            "npctalk_funcs::repair_vehicle_part",
-            string_format( _( "Repair the %1$s's %2$s to pristine condition for %3$s?  "
-                              "Estimated time: %4$s." ), veh.name, part.name(), format_money( cost ),
-                           to_string_approx( here.world(), repair_time ) ) ) );
+                here.world() ),
+            ccb::protocol::ChoiceSpec::confirm(
+                "npctalk_funcs::repair_vehicle_part",
+                string_format( _( "Repair the %1$s's %2$s to pristine condition for %3$s?  "
+                                  "Estimated time: %4$s." ), veh.name, part.name(), format_money( cost ),
+                               to_string_approx( here.world(), repair_time ) ) ) );
     if( !repair_ans || repair_ans->cancelled || !repair_ans->confirmed ) {
         return;
     }
@@ -504,7 +510,7 @@ void execute_vehicle_part_repair_service( map &here, npc &p, Character &player_c
                              part_index < veh.part_count() &&
                              vehicle_part_repair_is_selectable( veh.part( part_index ) ) &&
                              vehicle_part_repair_service_cost( veh.part( part_index ),
-                                 vehicle_part_repair_multiplier( p ) ) == cost;
+                                     vehicle_part_repair_multiplier( p ) ) == cost;
     if( !order_valid ) {
         p.op_of_u.owed += cost;
         p.set_value( vehicle_part_service_status, "invalidated" );
@@ -546,35 +552,36 @@ void execute_vehicle_part_remove_service( map &here, npc &p, Character &player_c
     const int cost = vehicle_part_service_labor_cost(
                          part_info.removal_skills, removal_time,
                          vehicle_part_install_multiplier( p ) );
-    const bool disable_flyable = ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( veh,  part, player_character );
+    const bool disable_flyable = ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( veh,
+                                 part, player_character );
     if( disable_flyable ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                here.world() ),
-            ccb::protocol::ChoiceSpec::confirm(
-                "npctalk_funcs::remove_vehicle_part_flyable",
-                _( "Removing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
+                    here.world() ),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "npctalk_funcs::remove_vehicle_part_flyable",
+                    _( "Removing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return;
         }
     }
     if( veh.part_count_real() <= 1 ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                here.world() ),
-            ccb::protocol::ChoiceSpec::confirm(
-                "npctalk_funcs::remove_vehicle_part_final",
-                _( "Removing this final part will completely dismantle the vehicle.  Continue?" ) ) );
+                    here.world() ),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "npctalk_funcs::remove_vehicle_part_final",
+                    _( "Removing this final part will completely dismantle the vehicle.  Continue?" ) ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return;
         }
     }
     const ccb::protocol::ChoiceAnswer *const remove_ans = ccb::sim::ChoiceSession::query_active( (
-            here.world() ),
-        ccb::protocol::ChoiceSpec::confirm(
-            "npctalk_funcs::remove_vehicle_part",
-            string_format( _( "Remove the %1$s from the %2$s for %3$s?  All recovered items will be "
-                              "placed on the front counter.  Estimated time: %4$s." ),
-                           part.name(), veh.name, format_money( cost ),
-                           to_string_approx( here.world(), removal_time ) ) ) );
+                here.world() ),
+            ccb::protocol::ChoiceSpec::confirm(
+                "npctalk_funcs::remove_vehicle_part",
+                string_format( _( "Remove the %1$s from the %2$s for %3$s?  All recovered items will be "
+                                  "placed on the front counter.  Estimated time: %4$s." ),
+                               part.name(), veh.name, format_money( cost ),
+                               to_string_approx( here.world(), removal_time ) ) ) );
     if( !remove_ans || remove_ans->cancelled || !remove_ans->confirmed ) {
         return;
     }
@@ -651,9 +658,9 @@ static bool confirm_vehicle_part_install_warnings(
 {
     if( ccb::domains::vehicles::topology::is_foldable( veh ) && !part.folded_volume ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-    player_character.world() ),             ccb::protocol::ChoiceSpec::confirm(
-                "npctalk_funcs::install_vehicle_part_unfoldable",
-                _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) );
+                    player_character.world() ),             ccb::protocol::ChoiceSpec::confirm(
+                    "npctalk_funcs::install_vehicle_part_unfoldable",
+                    _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return false;
         }
@@ -662,9 +669,9 @@ static bool confirm_vehicle_part_install_warnings(
                           veh, part, player_character );
     if( disable_flyable ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-    player_character.world() ),             ccb::protocol::ChoiceSpec::confirm(
-                "npctalk_funcs::install_vehicle_part_flyable",
-                _( "Installing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
+                    player_character.world() ),             ccb::protocol::ChoiceSpec::confirm(
+                    "npctalk_funcs::install_vehicle_part_flyable",
+                    _( "Installing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return false;
         }
@@ -773,11 +780,10 @@ void execute_vehicle_part_install_service( map &here, npc &p, Character &player_
         }
         p.set_value( vehicle_part_service_status, "invalidated" );
         ccb::sim::messages::push( player_character.world(),  m_bad,
-                 _( "The installation order changed during checkout.  %s credits the full payment." ),
-                 p.get_name() );
+                                  _( "The installation order changed during checkout.  %s credits the full payment." ),
+                                  p.get_name() );
         return;
     }
-
     for( size_t index = 0; index < candidates.size(); ++index ) {
         item &reserved_part = entries[index].reserved_part;
         reserved_part = *candidates[index].location;
@@ -786,14 +792,12 @@ void execute_vehicle_part_install_service( map &here, npc &p, Character &player_
         reserved_part.set_owner( player_character );
     }
     player_character.assign_activity( vehicle_part_install_service_activity_actor(
-                                          total_time, p.getID(), veh.pos_abs(), vehicle_snapshot,
-                                          part_id, std::move( entries ),
+                                          total_time, p.getID(), veh.pos_abs(), vehicle_snapshot, part_id, std::move( entries ),
                                           *variant, *direction, disable_flyable ) );
     p.add_effect( effect_currently_busy, total_time );
     p.set_value( vehicle_part_service_status, "installing" );
-    ccb::sim::messages::push( player_character.world(),  m_info,
+    ccb::sim::messages::push( player_character.world(), m_info,
                               _( "%1$s begins installing %2$d × %3$s into the %4$s." ),
                               p.get_name(), candidates.size(), part.name(), veh.name );
 }
-
 } // namespace ccb::internal::dialogue_split

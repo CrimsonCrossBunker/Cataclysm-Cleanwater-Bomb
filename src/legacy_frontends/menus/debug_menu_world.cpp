@@ -1,4 +1,7 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
+#include "domains/map/map.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/npc/npc.h"
 
 namespace debug_menu
 {
@@ -132,7 +135,7 @@ void gen_sound()
     }
 
     sounds::sound( *where, volume, sounds::sound_t::order, string_format( _( "DEBUG SOUND ( %d )" ),
-            volume ) );
+                   volume ) );
 }
 
 void vfx_preview()
@@ -213,7 +216,7 @@ void import_folower()
 {
     cata_path export_dir{ cata_path::root_path::user,  "export_dir" };
     std::vector<cata_path> npc_files = get_files_from_path( ".npc",
-        export_dir, /* recursive_search */ false, /* match_extension */ true );
+                                       export_dir, /* recursive_search */ false, /* match_extension */ true );
     if( npc_files.empty() ) {
         popup( _( "There's no NPCs to import!" ) );
         return;
@@ -253,7 +256,7 @@ void kill_area()
 
     tripoint_bub_ms initial_pos = get_avatar().pos_bub();
     const look_around_result first = g->look_around( false, initial_pos, initial_pos,
-        false, true, false );
+                                     false, true, false );
 
     if( !first.position ) {
         return;
@@ -261,14 +264,14 @@ void kill_area()
 
     popup.message( "%s", _( "Select second point." ) );
     const look_around_result second = g->look_around( false, initial_pos, *first.position,
-        true, true, false );
+                                      true, true, false );
 
     if( !second.position ) {
         return;
     }
 
     const tripoint_range<tripoint_bub_ms> points = here.points_in_rectangle(
-            tripoint_bub_ms( first.position.value() ), tripoint_bub_ms( second.position.value() ) );
+                tripoint_bub_ms( first.position.value() ), tripoint_bub_ms( second.position.value() ) );
 
     std::vector<Creature *> creatures = g->get_creatures_if(
     [&points]( const Creature & critter ) -> bool {
@@ -371,7 +374,7 @@ void set_automove()
     }
 
     std::vector<tripoint_bub_ms> rt = ccb::domains::maps::route( get_map(),  player_character,
-        pathfinding_target::point( *dest ) );
+                                      pathfinding_target::point( *dest ) );
     if( !rt.empty() ) {
         ccb::domains::character::set_destination( player_character,  rt );
     } else {
@@ -391,13 +394,13 @@ void spawn_npc()
     temp->form_opinion( player_character );
     temp->mission = NPC_MISSION_NULL;
     temp->add_new_mission( get_missions().reserve_random( ORIGIN_ANY_NPC, temp->pos_abs_omt(),
-            temp->getID() ) );
+                           temp->getID() ) );
     std::string new_fac_id = "solo_";
     new_fac_id += temp->identity().name;
     new_fac_id += std::to_string( temp->getID().get_value() );
     // create a new "lone wolf" faction for this one NPC
     faction *new_solo_fac = g->sim_world().faction_manager_ptr->add_new_faction( temp->identity().name,
-        faction_id( new_fac_id ), faction_no_faction );
+                            faction_id( new_fac_id ), faction_no_faction );
     temp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     g->load_npcs();
     cata::lua_platform::dispatch_native_npc_spawn( *temp, "debug" );
@@ -418,7 +421,7 @@ void spawn_npc_follower()
     g->add_npc_follower( temp->getID() );
     temp->mission = NPC_MISSION_NULL;
     temp->add_new_mission( get_missions().reserve_random( ORIGIN_ANY_NPC, temp->pos_abs_omt(),
-            temp->getID() ) );
+                           temp->getID() ) );
     g->load_npcs();
     cata::lua_platform::dispatch_native_npc_spawn(
         *temp, "debug_follower" );
@@ -643,7 +646,7 @@ void print_overmaps()
                 for( int col = 0; col <= diff.x(); col++ ) {
 
                     const overmap *current_om = overmap_buffer.get_existing( point_abs_om( p1_om.x() + col,
-                        p1_om.y() + row ) );
+                                                p1_om.y() + row ) );
                     std::vector<std::string> om_lines;
                     for( int j = 0; j < OMAPY; j++ ) {
                         std::string om_row;

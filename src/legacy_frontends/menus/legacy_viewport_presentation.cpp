@@ -1,11 +1,13 @@
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 
 #include <chrono>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -30,16 +32,17 @@
 #include "legacy_frontends/tileset_bridge.h"
 #include "domains/systems/loading_ui.h"
 #include "domains/systems/memory_fast.h"
-#include "domains/creatures/monster.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "legacy_frontends/output.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "legacy_frontends/audio/sdlsound.h"
+#include "legacy_frontends/sdl/frame_clock.h"
 #include "legacy_frontends/sdl/screen_shake.h"
 #include "legacy_frontends/sdl/smooth_camera.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "session/input_replay.h"
 #include "domains/systems/debug.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "domains/systems/string_formatter.h"
 #include "domains/systems/translations.h"
@@ -162,6 +165,13 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         bool take_screenshot() override {
             return g ? g->take_screenshot() : false;
         }
+        bool take_screenshot_to_path( const std::string_view path ) override {
+            if( !g || path.empty() ) {
+                return false;
+            }
+            ui_manager::redraw();
+            return g->take_screenshot( path );
+        }
         void set_window_title( const std::string &title ) override {
             ::set_title( title );
         }
@@ -193,24 +203,32 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             return g ? g->get_zoom() : 16;
         }
         void set_zoom( const int level ) override {
-            if( g ) {
-                g->set_zoom( level );
-            }
+            ss::marshal_to_ui_if_on_sim( [level]() {
+                if( g ) {
+                    g->set_zoom( level );
+                }
+            } );
         }
         void zoom_in() override {
-            if( g ) {
-                g->zoom_in();
-            }
+            ss::marshal_to_ui_if_on_sim( []() {
+                if( g ) {
+                    g->zoom_in();
+                }
+            } );
         }
         void zoom_out() override {
-            if( g ) {
-                g->zoom_out();
-            }
+            ss::marshal_to_ui_if_on_sim( []() {
+                if( g ) {
+                    g->zoom_out();
+                }
+            } );
         }
         void set_overmap_zoom( const int level ) override {
-            if( g ) {
-                g->set_overmap_zoom( level );
-            }
+            ss::marshal_to_ui_if_on_sim( [level]() {
+                if( g ) {
+                    g->set_overmap_zoom( level );
+                }
+            } );
         }
         bool is_tileset_isometric() override {
             return g ? g->is_tileset_isometric() : false;
@@ -465,10 +483,10 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             }
             return enumerate_as_string(
                        keys.begin(), keys.end(),
-                       []( const input_event & k ) {
+            []( const input_event & k ) {
                 return colorize( '\'' + k.long_description() + '\'', c_yellow );
             },
-                       enumeration_conjunction::or_ );
+            enumeration_conjunction::or_ );
         }
         bool is_key_bound_in_spell_menu( const char key ) override {
             input_context ctxt( "SPELL_MENU", keyboard_mode::keychar );
@@ -531,13 +549,33 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             } else if( now - substep_pacing_start_ >= std::chrono::milliseconds( 96 ) ) {
                 return false;
             }
+            int64_t target_ms = ccb::frame_clock::target_frame_period_ms();
+            if( target_ms <= 0 ) {
+                const double hz = ccb::frame_clock::display_refresh_hz();
+                target_ms = ( hz >= 24.0 && hz <= 240.0 )
+                            ? std::max<int64_t>( 8, static_cast<int64_t>( std::lround( 1000.0 / hz ) ) )
+                            : 16;
+            }
+            if( ccb::sim::session::on_sim_thread() ) {
+                if( !ccb::legacy_frontends::is_tileset_render_active() ) {
+                    return false;
+                }
+                g->publish_gameplay_render_snapshot( false, step_index == 0 );
+                ccb::sim::session::request_viewport_invalidation_from_sim();
+                const auto pace_until = now + std::chrono::milliseconds( target_ms );
+                while( std::chrono::steady_clock::now() < pace_until &&
+                       !ccb::sim::session::peek_key_interrupt_from_sim() ) {
+                    std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+                }
+                return true;
+            }
             g->invalidate_main_ui_adaptor();
             ui_manager::redraw();
             inp_mngr.pump_events();
             const auto spent_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                       std::chrono::steady_clock::now() - now ).count();
-            if( spent_ms < 16 ) {
-                SDL_Delay( static_cast<Uint32>( 16 - spent_ms ) );
+            if( spent_ms < target_ms ) {
+                SDL_Delay( static_cast<Uint32>( target_ms - spent_ms ) );
             }
             return true;
 #else

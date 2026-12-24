@@ -19,6 +19,7 @@
 #include "scripting/lua_platform/lua_platform_bindings_values.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "domains/character/vitamin.h"
+#include "domains/character/char_health_ops.h"
 
 namespace cata::lua_platform
 {
@@ -254,12 +255,12 @@ sol::table snapshot_state(
     result["maximum"] = definition.max();
     result["severity"] = definition.severity( amount );
     result["daily_actual"] =
-        character.get_daily_vitamin( id, true );
+        ccb::domains::character::get_daily_vitamin( character,  id, true );
     result["daily_estimated"] =
-        character.get_daily_vitamin( id, false );
+        ccb::domains::character::get_daily_vitamin( character,  id, false );
     result["rate"] =
         script_time_duration::from_native(
-            character.vitamin_rate( id ) );
+            ccb::domains::character::vitamin_rate( character,  id ) );
     return result;
 }
 
@@ -399,7 +400,7 @@ sol::table set_state(
     const vitamin &definition = id.obj();
     sol::table before =
         snapshot_state( state, *character, definition );
-    character->vitamin_set( id, requested_amount );
+    ccb::domains::character::vitamin_set( *character,  id, requested_amount );
     const int stored = character->vitamin_get( id );
     sol::table value = state.create_table();
     value["requested"] = requested_amount;
@@ -474,7 +475,7 @@ sol::table reset_daily_state(
     const vitamin &definition = id.obj();
     sol::table before =
         snapshot_state( state, *character, definition );
-    character->reset_daily_vitamin( id );
+    ccb::domains::character::reset_daily_vitamin( *character,  id );
     sol::table value = state.create_table();
     value["before"] = std::move( before );
     value["after"] =

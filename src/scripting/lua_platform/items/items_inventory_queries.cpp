@@ -2,6 +2,11 @@
 #include "domains/items/item_reload.h"
 #include "domains/combat/ranged.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -157,7 +162,7 @@ sol::table inventory_has_items_sum(
         return make_game_error_result( state, *error );
     }
     temp_crafting_inventory available_inventory = character->crafting_inventory(
-            character->pos_bub(), pickup_range );
+                character->pos_bub(), pickup_range );
     ccb::sim::WorldRuntime *const rt =
         character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
     if( rt == nullptr || rt->active_map_context() == nullptr ) {
@@ -225,9 +230,9 @@ sol::table inventory_has_software(
     const itype_id device = requested_device ?
                             itype_id( requested_device->value() ) :
                             itype_id::NULL_ID();
-    const bool present = character->has_software(
-                             itype_id( software.value() ),
-                             static_cast<int>( minimum_charges ), device );
+    const bool present = ccb::domains::character::has_software( *character,
+                         itype_id( software.value() ),
+                         static_cast<int>( minimum_charges ), device );
     return make_game_value_result(
                state, sol::make_object( state, present ) );
 }
@@ -514,7 +519,7 @@ sol::table inventory_has_stolen_from(
     const bool present = std::any_of(
                              items.begin(), items.end(),
     [owner]( const item * entry ) {
-        return entry != nullptr && ccb::domains::items::is_old_owner( *(entry),  *owner, true );
+        return entry != nullptr && ccb::domains::items::is_old_owner( *( entry ),  *owner, true );
     } );
     return make_game_value_result(
                state, sol::make_object( state, present ) );
@@ -540,10 +545,10 @@ sol::table inventory_weapon_state(
     if( armed ) {
         const std::optional<bionic *> bionic_weapon =
             character->find_bionic_by_uid(
-                character->get_weapon_bionic_uid() );
+                ccb::domains::character::get_weapon_bionic_uid( *character ) );
         can_stow = bionic_weapon &&
-                   character->can_deactivate_bionic(
-                       **bionic_weapon ).success();
+                   ccb::domains::character::can_deactivate_bionic( *character,
+                           **bionic_weapon ).success();
         if( !can_stow ) {
             can_stow = character->can_pickVolume( *wielded );
         }

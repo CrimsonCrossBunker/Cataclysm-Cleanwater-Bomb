@@ -55,6 +55,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 namespace
 {
@@ -142,8 +143,8 @@ void open_tile_activity_actor::start( player_activity &act, Character &who )
     if( !tile_location ) {
         if( const std::optional<ccb::protocol::world_coord> wc =
                 ccb::sim::prompts::choose_adjacent_highlight_action( here, _( "Open where?" ),
-                    pgettext( "no door, gate, curtain, etc.", "There is nothing that can be opened nearby." ),
-                    ACTION_OPEN, false ) ) {
+                        pgettext( "no door, gate, curtain, etc.", "There is nothing that can be opened nearby." ),
+                        ACTION_OPEN, false ) ) {
             tile_location = tripoint_bub_ms( wc->x, wc->y, wc->z );
         }
     }

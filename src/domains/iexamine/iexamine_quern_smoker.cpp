@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/crafting/arc_furnace.h"
 #include "domains/crafting/autoclave.h"
 #include "domains/camp/basecamp.h"
@@ -105,6 +104,7 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/character.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -124,7 +124,7 @@ using ccb::internal::iexamine_split::pick_firestarter_and_fire;
 using ccb::internal::iexamine_split::submit_smoking_rack_choice;
 
 static std::optional<comp_selection<item_comp>> choose_mill_input(
-    Character &who, map &here, units::volume remaining )
+            Character &who, map &here, units::volume remaining )
 {
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
@@ -152,7 +152,7 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
         }
         const int available = entry->count_by_charges() ? combined.charges_of( type ) :
                               combined.amount_of( type );
-        const units::volume unit_volume = ccb::domains::items::base_volume( *(entry) );
+        const units::volume unit_volume = ccb::domains::items::base_volume( *( entry ) );
         const int fitting = unit_volume > 0_ml ? std::min<int>( available, remaining / unit_volume ) :
                             available;
         choice_labels.push_back( string_format( "%d %s", available, item::nname( type, available ) ) );
@@ -180,10 +180,10 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
     item_comp choice = choices[menu_ret];
     int amount = choice.count;
     const std::string qty_prompt = string_format( _( "Insert how many %s into the mill?" ),
-        item::nname( choice.type, choice.count ) );
+                                   item::nname( choice.type, choice.count ) );
     const ccb::protocol::ChoiceAnswer *const got_amount = ccb::sim::ChoiceSession::query_active(
-            who.world(), ccb::protocol::ChoiceSpec::integer_input(
-                "iexamine::mill_amount", qty_prompt, true, amount ) );
+                who.world(), ccb::protocol::ChoiceSpec::integer_input(
+                    "iexamine::mill_amount", qty_prompt, true, amount ) );
     if( got_amount == nullptr || got_amount->cancelled || !got_amount->int_value ||
         !lifetime || !context || who.pos_abs() != origin || *got_amount->int_value <= 0 ) {
         return std::nullopt;
@@ -196,7 +196,8 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
     choice.count = amount;
     temp_crafting_inventory nearby;
     nearby.form_from_map( who.pos_bub( here ), pickup_range, &who );
-    const auto selected = ccb::domains::character::select_item_component( who,  { choice }, 1, nearby, true, filter );
+    const auto selected = ccb::domains::character::select_item_component( who,  { choice }, 1, nearby,
+                          true, filter );
     if( selected.use_from == usage_from::cancel || !lifetime || !context || who.pos_abs() != origin ) {
         return std::nullopt;
     }
@@ -256,7 +257,7 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
         entries.push_back( {
             1, !empty, 'r', "start", _( "Remove brake and start milling" ),
             string_format( _( "Remove brake and start milling, milling will take about %s." ),
-            to_string( who.world(), mill::duration ) )
+                           to_string( who.world(), mill::duration ) )
         } );
         entries.push_back( {
             2, remaining > 0_ml, 'p', "load",
@@ -343,7 +344,7 @@ std::vector<ccb::protocol::ChoiceOption> build_smoker_menu_options(
                 _( "Light up and smoke food… need extra %d charges of charcoal" ),
                 need_charges - coal_charges ) :
             ( grain_dryer ? _( "Light up and dry food" ) : _( "Light up and smoke food" ) );
-        options.push_back( { "light", light_label, !empty && has_enough_coal } );
+        options.push_back( { "light", light_label, !empty &&has_enough_coal } );
 
         const std::string load_label =
             full ? ( grain_dryer ?
@@ -372,7 +373,7 @@ std::vector<ccb::protocol::ChoiceOption> build_smoker_menu_options(
                 _( "Reload with charcoal… at maximum capacity" ) ) :
               ( grain_dryer ? _( "Reload with charcoal or coal" ) : _( "Reload with charcoal" ) ) );
         options.push_back( {
-            "load_fuel", fuel_label, has_coal_in_inventory && coal_charges < max_charges
+            "load_fuel", fuel_label, has_coal_in_inventory &&coal_charges < max_charges
         } );
     } else {
         options.push_back( { "quench",
@@ -478,8 +479,8 @@ void smoker_load_fuel_prompt( Character &you, map &here, const furn_id &f,
                                            _( "Put how many of the %s into the %s?" ),
                                            selected.ammo->typeId()->nname( maximum ), f->name() );
         const ccb::protocol::ChoiceAnswer *const got_qty = ccb::sim::ChoiceSession::query_active(
-                you.world(), ccb::protocol::ChoiceSpec::integer_input(
-                    "iexamine::smoker_charcoal_qty", qty_prompt, true, quantity ) );
+                    you.world(), ccb::protocol::ChoiceSpec::integer_input(
+                        "iexamine::smoker_charcoal_qty", qty_prompt, true, quantity ) );
         if( got_qty != nullptr && !got_qty->cancelled && got_qty->int_value &&
             still_at_rack() && *got_qty->int_value > 0 && *got_qty->int_value <= maximum ) {
             auto command = observed;

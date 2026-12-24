@@ -1,4 +1,5 @@
 #include "domains/crafting/butchery.h"
+#include "domains/crafting/butchery_submenu.h"
 #include "domains/crafting/butchery_internal.h"
 #include "domains/items/item_location.h"
 #include "domains/systems/type_id.h"
@@ -51,6 +52,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/items/inventory_transaction.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const harvest_drop_type_id harvest_drop_blood( "blood" );
 static const harvest_drop_type_id harvest_drop_offal( "offal" );

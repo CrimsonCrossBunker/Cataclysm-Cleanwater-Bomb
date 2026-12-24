@@ -42,6 +42,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/character.h"
 
 static const efftype_id effect_bandaged( "bandaged" );
 static const efftype_id effect_bite( "bite" );
@@ -367,7 +368,8 @@ void ccb::domains::character::update_stomach( Character &char_self,  const time_
             if( vitamin_type == vitamin_type::DRUG ) {
                 drug_vitamins[vitamin.first] = vitamin.second;
             }
-            ccb::domains::character::vitamins_mod( char_self,  char_self.effect_vitamin_mod( drug_vitamins ) );
+            ccb::domains::character::vitamins_mod( char_self,
+                                                   ccb::domains::character::effect_vitamin_mod( char_self,  drug_vitamins ) );
         }
 
         const time_point now = calendar::now( char_self.world() );
@@ -375,7 +377,7 @@ void ccb::domains::character::update_stomach( Character &char_self,  const time_
 
         char_self.mod_stored_kcal( digested_to_body.nutr.kcal() );
         ccb::domains::character::vitamins_mod( char_self,
-                                               char_self.effect_vitamin_mod( digested_to_body.nutr.vitamins() ) );
+                                               ccb::domains::character::effect_vitamin_mod( char_self,  digested_to_body.nutr.vitamins() ) );
         char_self.log_activity_level( char_self.metabolism().activity_history.average_activity( now ) );
 
         if( !foodless && rates.hunger > 0.0f ) {

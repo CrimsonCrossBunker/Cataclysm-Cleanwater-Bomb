@@ -12,7 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_study_loot.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/character/character.h"
 #include "domains/character/character_action_guard.h"
@@ -53,6 +54,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/vehicles/vehicle.h"
 
 using ItemCount = std::pair<item, int>;
 using PickupMap = std::map<std::string, ItemCount>;
@@ -65,7 +67,8 @@ static void show_pickup_message( const ccb::sim::WorldRuntime *const world,
                                  const PickupMap &mapPickup )
 {
     for( const auto &entry : mapPickup ) {
-        const std::string name = ccb::domains::items::display_name_with_count( entry.second.first,  entry.second.second );
+        const std::string name = ccb::domains::items::display_name_with_count( entry.second.first,
+                                 entry.second.second );
         if( entry.second.first.invlet != 0 ) {
             ccb::sim::messages::push( world, _( "You pick up: %s [%c]" ),
                                       name, entry.second.first.invlet );
@@ -97,7 +100,8 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
 {
     item empty_it( it );
     empty_it.get_contents().clear_items();
-    const bool can_pickup = ccb::domains::character::can_stash( u,  empty_it ) && ccb::domains::character::can_pickWeight( u,  empty_it );
+    const bool can_pickup = ccb::domains::character::can_stash( u,  empty_it ) &&
+                            ccb::domains::character::can_pickWeight( u,  empty_it );
 
     std::vector<ccb::protocol::ChoiceOption> options;
     std::vector<int> retvals;
@@ -114,9 +118,9 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
         retvals.push_back( SPILL );
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            u.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "pickup::problematic_pickup", explain, std::move( options ) ) );
+                u.world(),
+                ccb::protocol::ChoiceSpec::select_one(
+                    "pickup::problematic_pickup", explain, std::move( options ) ) );
     int choice = CANCEL;
     if( ans != nullptr && !ans->cancelled && ans->selected_index &&
         *ans->selected_index >= 0 &&
@@ -143,7 +147,7 @@ static bool query_thief_for_world( ccb::sim::WorldRuntime *const wr, const item 
         { "NEVER", _( "Never" ), true }
     };
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            wr, ccb::protocol::ChoiceSpec::select_one( "pickup::query_thief", stealing_prompt, opts ) );
+                wr, ccb::protocol::ChoiceSpec::select_one( "pickup::query_thief", stealing_prompt, opts ) );
     if( ans == nullptr ) {
         const ccb::sim::ChoiceSession *const cs = ccb::sim::active_choice_session( wr );
         if( cs != nullptr && cs->has_pending_choice() ) {
@@ -358,7 +362,8 @@ static bool is_locked_vehicle_cargo_pickup( Character &player_character, map &he
     return true;
 }
 
-static bool stash_picked_up_item( Character &player_character, const character_action_guard &lifetime,
+static bool stash_picked_up_item( Character &player_character,
+                                  const character_action_guard &lifetime,
                                   const safe_reference<map> &context, item_location &loc, item &newit,
                                   item &it, PickupMap &mapPickup, bool &stash_successful,
                                   Pickup::pick_info &info, bool &picked_up )

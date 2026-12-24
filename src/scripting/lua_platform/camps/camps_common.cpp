@@ -1,6 +1,7 @@
 #include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/camps/camps_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -35,7 +36,7 @@ basecamp *resolve_camp( const game_handle &handle,
                         std::optional<game_handle_error> &error )
 {
     const native_handle_result<basecamp> resolved = handle.resolve_camp(
-            runtime, world_generation );
+                runtime, world_generation );
     if( !resolved ) {
         error = resolved.error;
         return nullptr;

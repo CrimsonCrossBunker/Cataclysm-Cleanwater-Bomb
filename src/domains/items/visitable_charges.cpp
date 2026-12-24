@@ -45,6 +45,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 
@@ -97,7 +98,8 @@ static tool_stock_entry build_multimag_entry( const item &e )
             continue;
         }
         if( ccb::domains::items::pocket_accepts_battery( e,  pkt ) ) {
-            out.battery.emplace_back( ccb::domains::items::ammo_remaining_in_pocket( e,  pce.pocket ), pce.qty );
+            out.battery.emplace_back( ccb::domains::items::ammo_remaining_in_pocket( e,  pce.pocket ),
+                                      pce.qty );
         }
     }
     return out;
@@ -174,11 +176,11 @@ static int apply_external_pools_legacy( const M &main, const ccb::sim::WorldRunt
     if( wr != nullptr && any_ups && qty < limit &&
         ccb::domains::character::has_active_bionic( wr->player(), bio_ups ) ) {
         qty = visitable_sum_no_wrap( qty, static_cast<int>( units::to_kilojoule(
-                wr->player().get_power_level() ) ) );
+                                         wr->player().get_power_level() ) ) );
     }
     if( wr != nullptr && any_bionic ) {
         qty = visitable_sum_no_wrap( qty, static_cast<int>( units::to_kilojoule(
-                wr->player().get_power_level() ) ) );
+                                         wr->player().get_power_level() ) ) );
     }
     if( qty < limit && any_ups ) {
         const int used_ups = main.charges_of( itype_UPS, limit - qty );
@@ -205,12 +207,12 @@ static int apply_external_pools_multimag( const M &main, const ccb::sim::WorldRu
     int external = 0;
     if( wr != nullptr && any_bionic ) {
         external = visitable_sum_no_wrap( external, static_cast<int>( units::to_kilojoule(
-                wr->player().get_power_level() ) ) );
+                                              wr->player().get_power_level() ) ) );
     }
     if( any_ups ) {
         if( wr != nullptr && ccb::domains::character::has_active_bionic( wr->player(), bio_ups ) ) {
             external = visitable_sum_no_wrap( external, static_cast<int>( units::to_kilojoule(
-                    wr->player().get_power_level() ) ) );
+                                                  wr->player().get_power_level() ) ) );
         }
         external = visitable_sum_no_wrap( external, main.charges_of( itype_UPS, INT_MAX ) );
     }
@@ -271,10 +273,12 @@ static int apply_external_pools( const M &main, const ccb::sim::WorldRuntime *co
     }
     int total = 0;
     if( !legacy.empty() ) {
-        total = visitable_sum_no_wrap( total, apply_external_pools_legacy( main, wr, legacy, limit, visitor ) );
+        total = visitable_sum_no_wrap( total, apply_external_pools_legacy( main, wr, legacy, limit,
+                                       visitor ) );
     }
     if( !multi.empty() && total < limit ) {
-        total = visitable_sum_no_wrap( total, apply_external_pools_multimag( main, wr, multi, limit - total ) );
+        total = visitable_sum_no_wrap( total, apply_external_pools_multimag( main, wr, multi,
+                                       limit - total ) );
     }
     return std::min( total, limit );
 }
@@ -323,7 +327,8 @@ std::pair<int, int> inventory::kcal_range( const itype_id &id,
     return kcal_range_of_internal( *this, id, filter, player_character );
 }
 
-std::pair<int, int> ccb::domains::character::kcal_range( const Character &char_self,  const itype_id &id,
+std::pair<int, int> ccb::domains::character::kcal_range( const Character &char_self,
+        const itype_id &id,
         const std::function<bool( const item & )> &filter, Character &player_character )
 {
     return kcal_range_of_internal( char_self, id, filter, player_character );
@@ -493,7 +498,7 @@ int Character::amount_of( const itype_id &what, bool pseudo, int limit,
     if( what == itype_apparatus && pseudo ) {
         int qty = 0;
         visit_items( [&qty, &limit, &filter]( const item * e, item * ) {
-            if( ccb::domains::items::get_quality( *(e),  qual_SMOKE_PIPE ) >= 1 && filter( *e ) ) {
+            if( ccb::domains::items::get_quality( *( e ),  qual_SMOKE_PIPE ) >= 1 && filter( *e ) ) {
                 qty = visitable_sum_no_wrap( qty, 1 );
             }
             return qty < limit ? VisitResponse::SKIP : VisitResponse::ABORT;

@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "activities/player_activity.h"
 #include "avatar.h"
 #include "domains/character/pimpl.h"
@@ -24,7 +24,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/itype.h"
 #include "item.h"
-#include "domains/map/map.h"
 #include "domains/map/point.h"
 #include "domains/npc/faction.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -57,6 +56,7 @@
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
+#include "domains/character/skill.h"
 
 namespace
 {
@@ -225,7 +225,7 @@ std::optional<vpart_reference> veh_interact::select_part( map &here, const vehic
         res = vpart_reference( const_cast<vehicle &>( veh ), veh.index_of_part( &pt ) );
     };
     std::function<bool( const vpart_reference & )> sel_wrapper = [sel,
-        &here]( const vpart_reference & vpr ) {
+    &here]( const vpart_reference & vpr ) {
         return sel( here, vpr.part() );
     };
 
@@ -348,7 +348,7 @@ void veh_interact::allocate_windows()
     w_stats_1 = catacurses::newwin( stats_h, disp_w - 2, point( grid.x + 1, stats_y ) );
     w_stats_2 = catacurses::newwin( stats_h, pane_w - 2, point( grid.x + disp_w + 2, stats_y ) );
     w_stats_3 = catacurses::newwin( stats_h, pane_w - 2, point( grid.x + disp_w + pane_w + 3,
-        stats_y ) );
+                                    stats_y ) );
 }
 
 bool veh_interact::format_reqs( std::string &msg, const requirement_data &reqs,
@@ -383,7 +383,7 @@ bool veh_interact::format_reqs( std::string &msg, const requirement_data &reqs,
     }
 
     auto comps = reqs.get_folded_components_list( &player_character, getmaxx( w_msg ) - 2, c_white, inv,
-        component_filter );
+                 component_filter );
     for( const std::string &line : comps ) {
         msg += line + "\n";
     }
@@ -516,9 +516,9 @@ void veh_interact::do_main_loop( map &here )
         } else if( action == "UNLOAD" ) {
             if( cata_mp::is_client_mode() || veh->handle_potential_theft( player_character ) ) {
                 finish = ccb::legacy_frontends::menus::run_with_interactive_choices(
-                    g->runtime(), [&]() {
-                        return do_unload( here );
-                    } );
+                g->runtime(), [&]() {
+                    return do_unload( here );
+                } );
             }
         } else if( action == "CHANGE_SHAPE" ) {
             sel_cmd = VEHICLE_SHAPE;

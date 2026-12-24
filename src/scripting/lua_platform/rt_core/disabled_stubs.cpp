@@ -129,6 +129,10 @@ bool content_transaction::find_overmap_special_handler(
     handler_id.clear();
     return false;
 }
+bool content_transaction::has_overmap_special_handlers() const
+{
+    return false;
+}
 bool content_transaction::find_vehicle_part_handler(
     std::string_view, std::string_view, std::string &handler_id ) const
 {
@@ -176,6 +180,11 @@ void invoke_overmap_terrain_handler(
     const oter_t &, std::string_view, const tripoint_abs_omt &,
     const tripoint_abs_omt &, const Character & )
 {
+}
+
+bool has_overmap_special_handlers()
+{
+    return false;
 }
 
 std::optional<bool> invoke_overmap_special_condition_handler(

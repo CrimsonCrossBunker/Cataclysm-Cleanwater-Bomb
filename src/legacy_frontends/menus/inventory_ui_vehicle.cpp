@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "domains/character/character.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 #include "item.h"
 #include "domains/items/item_category.h"
 #include "domains/items/item_location.h"

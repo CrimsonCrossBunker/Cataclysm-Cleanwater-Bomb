@@ -57,16 +57,16 @@ struct dem_world_cache {
     lru_cache<point, int> land_lru;
 };
 
-std::shared_ptr<dem_world_cache> get_dem_cache( const ccb::sim::WorldRuntime *world )
+dem_world_cache *get_dem_cache( const ccb::sim::WorldRuntime *world )
 {
     if( world == nullptr ) {
         return nullptr;
     }
-    return std::static_pointer_cast<dem_world_cache>(
-               world->get_or_init_cache_slot( ccb::sim::WorldDomainSlot::na_elevation_dem,
+    return world->get_or_init_cache_ptr<dem_world_cache>(
+               ccb::sim::WorldDomainSlot::na_elevation_dem,
     []() -> std::shared_ptr<void> {
         return std::make_shared<dem_world_cache>();
-    } ) );
+    } );
 }
 
 bool read_compressed_grid( std::istream &input, std::vector<std::uint8_t> &bytes )
@@ -186,7 +186,7 @@ struct depression_result {
     std::optional<int> min_nonneg;
 };
 
-void scan_depression_neighbors( const elevation_grid &data, const point &cur,
+void scan_depression_neighbors( const elevation_grid &data, const point cur,
                                 depression_result &res, std::size_t max_small_component )
 {
     for( int dy = -1; dy <= 1 && !res.exceeded; ++dy ) {
@@ -221,7 +221,7 @@ int land_elevation_at( const ccb::sim::WorldRuntime *world, const elevation_grid
     if( raw >= 0 ) {
         return raw;
     }
-    const std::shared_ptr<dem_world_cache> cache = get_dem_cache( world );
+    dem_world_cache *const cache = get_dem_cache( world );
     constexpr int uncached = std::numeric_limits<int>::min();
     if( cache ) {
         ccb::sim::OpaqueLock lock( cache->mutex );
@@ -238,6 +238,7 @@ int land_elevation_at( const ccb::sim::WorldRuntime *world, const elevation_grid
     }
     constexpr std::size_t max_small_component = 12;
     depression_result res{ { position }, false, false, std::nullopt };
+    res.comp.reserve( max_small_component + 1 );
     for( std::size_t head = 0; head < res.comp.size() && !res.exceeded; ++head ) {
         scan_depression_neighbors( data, res.comp[head], res, max_small_component );
     }

@@ -13,14 +13,13 @@
 #include <tuple>
 #include <unordered_set>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/character/avatar_action.h"
 #include "domains/camp/basecamp.h"
 #include "domains/systems/cached_options.h"
 #include "domains/systems/cata_assert.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/systems/catacharset.h"
-#include "domains/character/character.h"
 #include "domains/character/character_attire.h"
 #include "domains/items/contents_change_handler.h"
 #include "domains/map/cuboid_rectangle.h"
@@ -47,7 +46,6 @@
 #include "domains/map/line.h"
 #include "domains/systems/localized_comparator.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/map/map_selector.h"
 #include "domains/systems/memory_fast.h"
 #include "domains/systems/messages.h"
@@ -73,7 +71,6 @@
 #include "legacy_frontends/uistate.h"
 #include "domains/systems/units.h"
 #include "domains/systems/units_utility.h"
-#include "domains/vehicles/vehicle.h"
 #include "domains/vehicles/vehicle_selector.h"
 #include "domains/vehicles/vpart_position.h"
 #include "domains/vehicles/vpart_range.h"
@@ -282,7 +279,7 @@ inventory_selector::header_stats pickup_selector::get_raw_stats() const
 
 bool inventory_examiner::check_parent_item()
 {
-    return !( ccb::domains::items::is_container_empty( *(parent_item) ) || empty() );
+    return !( ccb::domains::items::is_container_empty( *( parent_item ) ) || empty() );
 }
 
 int inventory_examiner::cleanup() const
@@ -299,7 +296,7 @@ void inventory_examiner::draw_item_details( const item_location &sitem )
     std::vector<iteminfo> vThisItem;
     std::vector<iteminfo> vDummy;
 
-    ccb::domains::items::info( *(sitem), true, vThisItem, u.world() );
+    ccb::domains::items::info( *( sitem ), true, vThisItem, u.world() );
 
     item_info_data data( sitem->tname( 1, tname::unprefixed_tname, true ), sitem->type_name(),
                          vThisItem, vDummy,
@@ -470,7 +467,7 @@ std::pair<item_location, bool> unload_selector::execute()
             if( const std::optional<std::pair<item_location, bool>> res = handle_unload_entry_input(
                         input, u, drag_enabled, dragActive, startDragItem,
             [this]() {
-                clear_items();
+            clear_items();
             },
             [this]( Character & ch ) {
                 add_character_items( ch );

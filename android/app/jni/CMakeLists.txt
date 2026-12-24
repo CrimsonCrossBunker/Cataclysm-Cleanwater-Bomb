@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.22)
 
 option(CATA_ANDROID_CCACHE
        "Use ccache for Android native builds when available" ON)
+option(CATA_ANDROID_THINLTO
+       "Enable ThinLTO for Android Release builds" OFF)
 if(CATA_ANDROID_CCACHE)
   find_program(CCACHE_FOUND ccache)
   if(CCACHE_FOUND)
@@ -64,6 +66,14 @@ list(REMOVE_DUPLICATES _sdl3_subdir_inc)
 
 include_directories(${CATA_REPO_ROOT}/src/domains/systems)
 add_subdirectory(${CATA_REPO_ROOT}/src/third-party third-party)
+if(CATA_ANDROID_THINLTO)
+  foreach(_tp_tgt flatbuffers fmt imgui zstd)
+    if(TARGET ${_tp_tgt})
+      target_compile_options(
+        ${_tp_tgt} PRIVATE $<$<CONFIG:Release>:-flto=thin>)
+    endif()
+  endforeach()
+endif()
 
 file(GLOB CATA_SOURCES CONFIGURE_DEPENDS ${CATA_REPO_ROOT}/src/*.cpp
      ${CATA_REPO_ROOT}/src/core/cata_allocator_c.c)
@@ -139,6 +149,9 @@ set(
   ${CATA_REPO_ROOT}/src/scripting/lua_platform/rt_hooks/platform_event_dispatch.cpp)
 if(CATA_ENABLE_LUA_PLATFORM)
   add_subdirectory(${CATA_REPO_ROOT}/src/lua lua)
+  if(CATA_ANDROID_THINLTO AND TARGET liblua)
+    target_compile_options(liblua PRIVATE $<$<CONFIG:Release>:-flto=thin>)
+  endif()
   add_subdirectory(${CATA_REPO_ROOT}/src/sol sol)
   list(REMOVE_ITEM CATA_LUA_PLATFORM_SOURCES
        ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_disabled.cpp)
@@ -170,7 +183,8 @@ target_compile_definitions(
 target_compile_options(
   ccb_lua_platform
   PRIVATE -fsigned-char -Wall -Wextra
-          $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Os>)
+          $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-Os>
+          $<$<AND:$<BOOL:${CATA_ANDROID_THINLTO}>,$<CONFIG:Release>>:-flto=thin>)
 target_link_libraries(ccb_lua_platform PRIVATE third-party libsol)
 
 add_library(main SHARED ${CATA_SOURCES})
@@ -233,8 +247,15 @@ target_compile_definitions(
           ZSTD_STATIC_LINKING_ONLY
           ZSTD_DISABLE_ASM)
 
-target_compile_options(main PRIVATE -fsigned-char -Wall -Wextra)
-target_link_options(main PRIVATE "LINKER:--gc-sections" "LINKER:--icf=safe")
+target_compile_options(
+  main
+  PRIVATE -fsigned-char -Wall -Wextra
+          $<$<AND:$<BOOL:${CATA_ANDROID_THINLTO}>,$<CONFIG:Release>>:-flto=thin>)
+target_link_options(
+  main
+  PRIVATE "LINKER:--gc-sections" "LINKER:--icf=safe"
+          $<$<AND:$<BOOL:${CATA_ANDROID_THINLTO}>,$<CONFIG:Release>>:-flto=thin>
+          $<$<AND:$<BOOL:${CATA_ANDROID_THINLTO}>,$<CONFIG:Release>>:LINKER:--thinlto-jobs=all>)
 
 target_link_libraries(
   main

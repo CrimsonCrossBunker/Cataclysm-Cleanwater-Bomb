@@ -5,6 +5,10 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 
 namespace
 {
@@ -105,8 +109,10 @@ void talk_function::start_training_seminar( npc &p )
     cata_assert( p.world() != nullptr && p.world()->creatures() != nullptr &&
                  p.world()->primary_avatar() != nullptr );
     std::vector<npc *> followers =
-        p.world()->creatures()->get_npcs_if( [&p]( const npc & n ) {
-        return n.is_player_ally() && n.is_following() && ccb::domains::character::can_hear( n,  p.pos_bub(), ccb::domains::character::get_shout_volume( p ) );
+    p.world()->creatures()->get_npcs_if( [&p]( const npc & n ) {
+        return n.is_player_ally() && n.is_following() &&
+               ccb::domains::character::can_hear( n,  p.pos_bub(),
+                       ccb::domains::character::get_shout_volume( p ) );
     } );
     std::vector<Character *> students;
     for( npc *n : followers ) {
@@ -202,16 +208,16 @@ bool course_is_offered( const Character &teacher, const Character &student,
         return std::find( list.begin(), list.end(), id ) != list.end();
     };
     if( domain.skill != skill_id() ) {
-        return contains( teacher.skills_offered_to( &student ), domain.skill );
+        return contains( ccb::domains::character::skills_offered_to( teacher,  &student ), domain.skill );
     }
     if( domain.style != matype_id() ) {
-        return contains( teacher.styles_offered_to( &student ), domain.style );
+        return contains( ccb::domains::character::styles_offered_to( teacher,  &student ), domain.style );
     }
     if( domain.spell != spell_id() ) {
-        return contains( teacher.spells_offered_to( &student ), domain.spell );
+        return contains( ccb::domains::character::spells_offered_to( teacher,  &student ), domain.spell );
     }
     return domain.prof != proficiency_id() &&
-           contains( teacher.proficiencies_offered_to( &student ), domain.prof );
+           contains( ccb::domains::character::proficiencies_offered_to( teacher,  &student ), domain.prof );
 }
 
 bool within_training_range( const Character &teacher, const Character &student, const map &here )
@@ -227,7 +233,8 @@ bool is_seminar_follower( const Character &teacher, const Character &student, co
     return follower && &student != &teacher && roster.count( follower->getID() ) != 0 &&
            !is_player_proxy_npc( *follower ) && !follower->has_native_player_control() &&
            follower->is_player_ally() && follower->is_following() &&
-           ccb::domains::character::can_hear( *(follower),  teacher.pos_bub( here ), ccb::domains::character::get_shout_volume( teacher ) );
+           ccb::domains::character::can_hear( *( follower ),  teacher.pos_bub( here ),
+                   ccb::domains::character::get_shout_volume( teacher ) );
 }
 
 class training_group

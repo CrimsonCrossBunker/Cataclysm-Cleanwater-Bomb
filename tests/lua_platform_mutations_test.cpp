@@ -1,4 +1,5 @@
 #include "lua_platform_mutations_helpers.h"
+#include "domains/character/char_mutations_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 static const trait_id trait_FELINE_EARS( "FELINE_EARS" );
@@ -151,7 +152,7 @@ TEST_CASE( "lua_platform_mutations_character_queries_match_legacy_conditions",
             const trait_id tid( trait );
             const bool native_visible = target.has_trait( tid ) &&
                                         tid->visibility > 0 &&
-                                        tid->visibility >= observer_char.get_mutation_visibility_cap( &target );
+                                        tid->visibility >= ccb::domains::character::get_mutation_visibility_cap( observer_char,  &target );
             CHECK( result["value"].get<bool>() == native_visible );
         }
     }

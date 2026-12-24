@@ -53,6 +53,7 @@ extern "C" {
 #include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/rt_dialogue/rt_dialogue_internal.h"
+#include "item.h"
 
 namespace cata::lua_platform::rt_dialogue_detail
 {

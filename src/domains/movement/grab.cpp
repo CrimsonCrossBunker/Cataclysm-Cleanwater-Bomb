@@ -20,7 +20,6 @@
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/map/point.h"
 #include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
@@ -39,6 +38,7 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/character.h"
 
 namespace
 {

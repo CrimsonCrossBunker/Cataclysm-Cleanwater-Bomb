@@ -124,7 +124,7 @@ static void apply_prefixed_recipe_filter(
     }
     if( prefix == 'm' ) {
         // get_learned_recipes lists NO nested_recipes
-        const recipe_subset &learned = crafter.get_learned_recipes();
+        const recipe_subset &learned = ccb::domains::character::get_learned_recipes( crafter );
         recipe_subset temp_subset;
         if( query_is_yes( qry_filter_str ) ) {
             temp_subset = available_recipes.intersection( learned );
@@ -219,7 +219,7 @@ static void insert_block_separator( std::vector<iteminfo> &info_vec,
 {
     info_vec.emplace_back( "DESCRIPTION", "--" );
     info_vec.emplace_back( "DESCRIPTION", std::string( center_text_pos( title, 0,
-            panel_width ), ' ' ) +
+                           panel_width ), ' ' ) +
                            "<bold>" + title + "</bold>" );
     info_vec.emplace_back( "DESCRIPTION", "--" );
 }
@@ -466,7 +466,7 @@ static void recursively_expand_recipes( std::vector<const recipe *> &current,
     const crafting_cost_context sort_ctx{ ccb::domains::character::book_bonuses_nearby( crafter ), {} };
     std::unordered_map<const recipe *, std::string> sort_name_cache;
     std::stable_sort( tmp.begin(), tmp.end(), [
-                          &crafter, &availability_cache, want_unread, ui, &sort_ctx, &sort_name_cache
+                       &crafter, &availability_cache, want_unread, ui, &sort_ctx, &sort_name_cache
     ]( const recipe * const a, const recipe * const b ) {
         const bool a_read = !want_unread || ( ui != nullptr && ui->read_recipes.count( a->ident() ) );
         const bool b_read = !want_unread || ( ui != nullptr && ui->read_recipes.count( b->ident() ) );
@@ -575,7 +575,7 @@ recipe_list_data build_recipe_list(
         const crafting_cost_context sort_ctx{ ccb::domains::character::book_bonuses_nearby( crafter ), {} };
         std::unordered_map<const recipe *, std::string> sort_name_cache;
         std::stable_sort( result.entries.begin(), result.entries.end(), [
-                              &crafter, &availability_cache, want_unread, ui, &sort_ctx, &sort_name_cache
+                       &crafter, &availability_cache, want_unread, ui, &sort_ctx, &sort_name_cache
         ]( const recipe * const a, const recipe * const b ) {
             const bool a_read = !want_unread || ( ui != nullptr && ui->read_recipes.count( a->ident() ) );
             const bool b_read = !want_unread || ( ui != nullptr && ui->read_recipes.count( b->ident() ) );

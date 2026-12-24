@@ -66,6 +66,7 @@ std::uint64_t submap::next_geometry_identity() noexcept
     return 0;
 }
 
+submap::submap() = default;
 submap::submap( submap && ) noexcept( map_is_noexcept ) = default;
 submap::~submap() = default;
 
@@ -79,6 +80,7 @@ void submap::clear_fields( const point_sm_ms &p )
     field &f = get_field( p );
     field_count -= f.field_count();
     f.clear();
+    mark_dirty();
 }
 
 static const std::string COSMETICS_GRAFFITI( "GRAFFITI" );
@@ -127,6 +129,7 @@ const std::string &submap::get_graffiti( const point_sm_ms &p ) const
 
 void submap::set_graffiti( const point_sm_ms &p, const std::string &new_graffiti )
 {
+    mark_dirty();
     ensure_nonuniform();
     // Find signage at p if available
     const cosmetic_find_result fresult = find_cosmetic( cosmetics, p, COSMETICS_GRAFFITI );
@@ -141,6 +144,7 @@ void submap::delete_graffiti( const point_sm_ms &p )
 {
     const cosmetic_find_result fresult = find_cosmetic( cosmetics, p, COSMETICS_GRAFFITI );
     if( fresult.result ) {
+        mark_dirty();
         ensure_nonuniform();
         cosmetics[ fresult.ndx ] = cosmetics.back();
         cosmetics.pop_back();
@@ -167,6 +171,7 @@ std::string submap::get_signage( const point_sm_ms &p ) const
 }
 void submap::set_signage( const point_sm_ms &p, const std::string &s )
 {
+    mark_dirty();
     ensure_nonuniform();
     // Find signage at p if available
     const cosmetic_find_result fresult = find_cosmetic( cosmetics, p, COSMETICS_SIGNAGE );
@@ -180,6 +185,7 @@ void submap::delete_signage( const point_sm_ms &p )
 {
     const cosmetic_find_result fresult = find_cosmetic( cosmetics, p, COSMETICS_SIGNAGE );
     if( fresult.result ) {
+        mark_dirty();
         ensure_nonuniform();
         cosmetics[ fresult.ndx ] = cosmetics.back();
         cosmetics.pop_back();
@@ -206,6 +212,7 @@ computer *submap::get_computer( const point_sm_ms &p )
 {
     const auto it = computers.find( p );
     if( it != computers.end() ) {
+        mark_dirty();
         return &it->second;
     }
     return nullptr;
@@ -213,6 +220,7 @@ computer *submap::get_computer( const point_sm_ms &p )
 
 void submap::set_computer( const point_sm_ms &p, const computer &c )
 {
+    mark_dirty();
     const auto it = computers.find( p );
     if( it != computers.end() ) {
         it->second = c;
@@ -223,7 +231,9 @@ void submap::set_computer( const point_sm_ms &p, const computer &c )
 
 void submap::delete_computer( const point_sm_ms &p )
 {
-    computers.erase( p );
+    if( computers.erase( p ) != 0 ) {
+        mark_dirty();
+    }
 }
 
 bool submap::contains_vehicle( vehicle *veh )
@@ -252,6 +262,7 @@ void submap::rotate( int turns )
         return;
     }
 
+    mark_dirty();
     geometry_version_.changed();
 
     const auto rotate_point = [turns]( const point_sm_ms & p ) {
@@ -307,10 +318,11 @@ void submap::rotate( int turns )
         elem->pos = new_pos;
         // turn the steering wheel, vehicle::turn does not actually
         // move the vehicle.
-        ccb::domains::vehicles::kinematics::turn( *(elem),  turns * 90_degrees );
+        ccb::domains::vehicles::kinematics::turn( *( elem ),  turns * 90_degrees );
         // The facing direction and recalculate the positions of the parts
         elem->face = tileray( elem->turn_dir );
-        ccb::domains::vehicles::topology::precalc_mounts( *(elem),  0, elem->turn_dir, elem->pivot_anchor[0] );
+        ccb::domains::vehicles::topology::precalc_mounts( *( elem ),  0, elem->turn_dir,
+                elem->pivot_anchor[0] );
     }
 
     std::map<point_sm_ms, computer> rot_comp;
@@ -343,6 +355,7 @@ void submap::mirror( bool horizontally )
     if( is_uniform() ) {
         return;
     }
+    mark_dirty();
     geometry_version_.changed();
     std::map<point_sm_ms, computer> mirror_comp;
 
@@ -425,7 +438,10 @@ void submap::mirror( bool horizontally )
 
 void submap::revert_submap( submap &sr )
 {
+    mark_dirty();
     geometry_version_.changed();
+    invalidate_actualize_feature_mask();
+    deferred_mapgen_ = false;
     reverted = true;
     if( sr.is_uniform() ) {
         m.reset();
@@ -478,6 +494,7 @@ submap submap::get_revert_submap() const
 
 void submap::update_lum_rem( const point_sm_ms &p, const item &i )
 {
+    mark_dirty();
     ensure_nonuniform();
     if( !i.is_emissive() ) {
         return;
@@ -503,7 +520,7 @@ void submap::update_lum_rem( const point_sm_ms &p, const item &i )
 namespace
 {
 void merge_submap_tiles( submap &dst, maptile_soa &dst_m, const submap &src,
-                       const maptile_soa &src_m, bool copy_from_is_overlay )
+                         const maptile_soa &src_m, bool copy_from_is_overlay )
 {
     for( int x = 0; x < SEEX; x++ ) {
         for( int y = 0; y < SEEY; y++ ) {
@@ -541,7 +558,7 @@ void merge_submap_tiles( submap &dst, maptile_soa &dst_m, const submap &src,
             }
 
             if( src_m.trp[x][y] != tr_null && ( copy_from_is_overlay ||
-                                               dst_m.trp[x][y] == tr_null ) ) {
+                                                dst_m.trp[x][y] == tr_null ) ) {
                 dst_m.trp[x][y] = src_m.trp[x][y];
             }
 
@@ -555,7 +572,10 @@ void merge_submap_tiles( submap &dst, maptile_soa &dst_m, const submap &src,
 
 void submap::merge_submaps( submap *copy_from, bool copy_from_is_overlay )
 {
+    mark_dirty();
     geometry_version_.changed();
+    invalidate_actualize_feature_mask();
+    deferred_mapgen_ = false;
     this->field_count = 0;
 
     merge_submap_tiles( *this, *this->m, *copy_from, *copy_from->m, copy_from_is_overlay );
@@ -648,10 +668,40 @@ ter_id submap::get_original_ter( const point_sm_ms &p ) const
 
 void submap::set_original_ter( const point_sm_ms &p, const ter_id &t )
 {
+    mark_dirty();
     original_terrain[p] = t;
 }
 
 void submap::clear_original_ter( const point_sm_ms &p )
 {
-    original_terrain.erase( p );
+    if( original_terrain.erase( p ) != 0 ) {
+        mark_dirty();
+    }
+}
+
+std::uint16_t submap::get_actualize_feature_mask() const
+{
+    if( actualize_feature_mask_valid_ ) {
+        return actualize_feature_mask_;
+    }
+    std::uint16_t mask = 0;
+    if( is_uniform() ) {
+        mask = uniform_ter.obj().actualize_feature_mask;
+    } else {
+        for( int x = 0; x < SEEX; ++x ) {
+            for( int y = 0; y < SEEY; ++y ) {
+                mask |= m->ter[x][y].obj().actualize_feature_mask;
+                mask |= m->frn[x][y].obj().actualize_feature_mask;
+                if( m->trp[x][y] != tr_null ) {
+                    mask |= ccb::domains::maps::SMF_TILE_TRAP;
+                }
+                if( m->rad[x][y] > 0 ) {
+                    mask |= ccb::domains::maps::SMF_RADIATION;
+                }
+            }
+        }
+    }
+    actualize_feature_mask_ = mask;
+    actualize_feature_mask_valid_ = true;
+    return mask;
 }

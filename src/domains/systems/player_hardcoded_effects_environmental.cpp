@@ -46,6 +46,9 @@
 #include "domains/character/char_movement_ops.h"
 
 #include "domains/systems/player_hardcoded_effects_internal.h"
+#include "domains/character/char_mutations_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const damage_type_id damage_heat( "heat" );
@@ -338,10 +341,10 @@ void eff_fun_rat( Character &u, effect &it )
     it.set_intensity( dur / 10 );
     if( ccb::sim::random::range( u.world(),  0, 100 ) < dur / 10 ) {
         if( !ccb::sim::random::chance( u.world(),  5 ) ) {
-            u.mutate_category( mutation_category_RAT, false, true );
+            ccb::domains::character::mutate_category( u,  mutation_category_RAT, false, true );
             it.mult_duration( .2 );
         } else {
-            u.mutate_category( mutation_category_TROGLOBITE, false, true );
+            ccb::domains::character::mutate_category( u,  mutation_category_TROGLOBITE, false, true );
             it.mult_duration( .33 );
         }
     } else if( ccb::sim::random::range( u.world(),  0, 100 ) < dur / 8 ) {

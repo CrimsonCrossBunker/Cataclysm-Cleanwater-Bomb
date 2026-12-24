@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "activities/actor_defs_combat_tech.h"
+#include "activities/actor_defs_common.h"
 #include "activities/activity_actor.h"
 #include "activities/activity_actor_definitions.h"
 #include "activities/player_activity.h"
@@ -25,6 +27,7 @@
 #include "domains/game/game_types.h"
 #include "domains/game/sim_world.h"
 #include "domains/items/game_inventory.h"
+#include "domains/items/game_inventory_ammo.h"
 #include "domains/items/gun_mode.h"
 #include "domains/items/handle_liquid.h"
 #include "domains/items/item_firearm_ops.h"

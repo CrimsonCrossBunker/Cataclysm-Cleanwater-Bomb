@@ -1,4 +1,7 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/map/map.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -7,6 +10,7 @@
 #include "domains/systems/profession.h"
 #include "domains/systems/scenario.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
 
 namespace cata::lua_platform
 {
@@ -205,6 +209,18 @@ sol::table overmap_special_handler_payload(
 
 } // namespace
 
+bool has_overmap_special_handlers()
+{
+    for( auto iterator = detail::active_runtime_values().rbegin();
+         iterator != detail::active_runtime_values().rend(); ++iterator ) {
+        const std::shared_ptr<runtime> &owner = *iterator;
+        if( owner && owner->content.has_overmap_special_handlers() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::optional<bool> invoke_overmap_special_condition_handler(
     const std::string_view special_id, const tripoint_abs_omt &position,
     const int rotation, const std::string_view city_name, const int city_size,
@@ -369,7 +385,7 @@ void invoke_character_start_handler(
     payload["definition_id"] = std::string( definition_id );
     payload["character"] = platform_creature_handle( *owner, character );
     payload["is_avatar"] = character.script_actor_kind() == "avatar";
-    if( const profession *selected = character.get_profession() ) {
+    if( const profession *selected = ccb::domains::character::get_profession( character ) ) {
         payload["profession_id"] = selected->ident().str();
     } else {
         payload["profession_id"] = sol::lua_nil;

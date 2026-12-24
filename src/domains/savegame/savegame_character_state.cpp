@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
 #include "activities/activity_type.h"
 #include "domains/character/addiction.h"
 #include "domains/items/auto_pickup.h"
@@ -70,6 +69,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
 
 // Current character state crosses a player boundary; savegame world links do not.
 // Keep the native writer, but deliberately avoid the save loader's migrations,
@@ -728,12 +728,13 @@ void Character::load_player_state( const JsonObject &snapshot )
             }
         }
         values = std::move( restored_values );
+        bump_values_revision();
         load_player_queues_and_inventory( *this, data );
 
         ccb::domains::character::invalidate_pseudo_items( *this );
         ccb::domains::character::invalidate_leak_level_cache( *this );
         invalidate_weight_carried_cache();
-        invalidate_inventory_validity_cache();
+        ccb::domains::character::invalidate_inventory_validity_cache( *this );
         invalidate_crafting_inventory();
         recalculate_enchantment_cache( false );
         body_state_.my_mutations_dirty.clear();

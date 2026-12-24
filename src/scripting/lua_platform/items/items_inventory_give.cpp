@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "domains/items/item_reload.h"
+#include "domains/character/character.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -180,7 +181,7 @@ sol::table receive_inventory_items(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     Character *character = resolve_exact_character( character_handle, runtime_generation,
-        world_generation, error );
+                           world_generation, error );
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }

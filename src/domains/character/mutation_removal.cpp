@@ -15,7 +15,6 @@
 #include "domains/character/bionics.h"
 #include "domains/systems/cata_utility.h"
 #include "domains/character/character.h"
-#include "item.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/dialogue/dialogue.h"
@@ -30,7 +29,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/omdata.h"
 #include "domains/systems/output_text.h"
 #include "domains/map/pathfinding.h"
@@ -47,6 +45,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_mutation_internal_damage( "mutation_internal_damage" );
 static const mutation_category_id mutation_category_ANY( "ANY" );
@@ -55,13 +54,17 @@ static const std::string trait_type_facial_hair( "facial_hair" );
 static const std::string trait_type_hair_style( "hair_style" );
 static const std::string trait_type_skin_tone( "skin_tone" );
 
-bool ccb::domains::character::has_conflicting_trait( const Character &char_self,  const trait_id &flag )
+bool ccb::domains::character::has_conflicting_trait( const Character &char_self,
+        const trait_id &flag )
 {
-    return ccb::domains::character::has_opposite_trait( char_self,  flag ) || ccb::domains::character::has_lower_trait( char_self,  flag ) || ccb::domains::character::has_replacement_trait( char_self,  flag ) ||
+    return ccb::domains::character::has_opposite_trait( char_self,  flag ) ||
+           ccb::domains::character::has_lower_trait( char_self,  flag ) ||
+           ccb::domains::character::has_replacement_trait( char_self,  flag ) ||
            ccb::domains::character::has_same_type_trait( char_self,  flag );
 }
 
-std::unordered_set<trait_id> ccb::domains::character::get_conflicting_traits( const Character &char_self,  const trait_id &flag )
+std::unordered_set<trait_id> ccb::domains::character::get_conflicting_traits(
+    const Character &char_self,  const trait_id &flag )
 {
     std::unordered_set<trait_id> traits;
     return traits
@@ -76,17 +79,18 @@ bool ccb::domains::character::has_lower_trait( const Character &char_self,  cons
     return !ccb::domains::character::get_lower_traits( char_self,  flag ).empty();
 }
 
-std::unordered_set<trait_id> ccb::domains::character::get_lower_traits( const Character &char_self,  const trait_id &flag )
+std::unordered_set<trait_id> ccb::domains::character::get_lower_traits( const Character &char_self,
+        const trait_id &flag )
 {
     std::unordered_set<trait_id> traits;
     for( const trait_id &i : flag->prereqs ) {
-        if( char_self.has_permanent_trait( i ) ) {
+        if( ccb::domains::character::has_permanent_trait( char_self,  i ) ) {
             traits.insert( i );
         }
         traits = traits << ( ccb::domains::character::get_lower_traits( char_self,  i ) );
     }
     for( const trait_id &i : flag->prereqs2 ) {
-        if( char_self.has_permanent_trait( i ) ) {
+        if( ccb::domains::character::has_permanent_trait( char_self,  i ) ) {
             traits.insert( i );
         }
         traits = traits << ( ccb::domains::character::get_lower_traits( char_self,  i ) );
@@ -94,16 +98,18 @@ std::unordered_set<trait_id> ccb::domains::character::get_lower_traits( const Ch
     return traits;
 }
 
-bool ccb::domains::character::has_replacement_trait( const Character &char_self,  const trait_id &flag )
+bool ccb::domains::character::has_replacement_trait( const Character &char_self,
+        const trait_id &flag )
 {
     return !ccb::domains::character::get_replacement_traits( char_self,  flag ).empty();
 }
 
-std::unordered_set<trait_id> ccb::domains::character::get_replacement_traits( const Character &char_self,  const trait_id &flag )
+std::unordered_set<trait_id> ccb::domains::character::get_replacement_traits(
+    const Character &char_self,  const trait_id &flag )
 {
     std::unordered_set<trait_id> traits;
     for( const trait_id &i : flag->replacements ) {
-        if( char_self.has_permanent_trait( i ) ) {
+        if( ccb::domains::character::has_permanent_trait( char_self,  i ) ) {
             traits.insert( i );
         } else {
             traits = traits << ( ccb::domains::character::get_replacement_traits( char_self,  i ) );
@@ -112,16 +118,18 @@ std::unordered_set<trait_id> ccb::domains::character::get_replacement_traits( co
     return traits;
 }
 
-bool ccb::domains::character::has_addition_trait( const Character &char_self,  const trait_id &flag )
+bool ccb::domains::character::has_addition_trait( const Character &char_self,
+        const trait_id &flag )
 {
     return !ccb::domains::character::get_addition_traits( char_self,  flag ).empty();
 }
 
-std::unordered_set<trait_id> ccb::domains::character::get_addition_traits( const Character &char_self,  const trait_id &flag )
+std::unordered_set<trait_id> ccb::domains::character::get_addition_traits(
+    const Character &char_self,  const trait_id &flag )
 {
     std::unordered_set<trait_id> traits;
     for( const trait_id &i : flag->additions ) {
-        if( char_self.has_permanent_trait( i ) ) {
+        if( ccb::domains::character::has_permanent_trait( char_self,  i ) ) {
             traits.insert( i );
         } else {
             traits = traits << ( ccb::domains::character::get_addition_traits( char_self,  i ) );
@@ -130,16 +138,18 @@ std::unordered_set<trait_id> ccb::domains::character::get_addition_traits( const
     return traits;
 }
 
-bool ccb::domains::character::has_same_type_trait( const Character &char_self,  const trait_id &flag )
+bool ccb::domains::character::has_same_type_trait( const Character &char_self,
+        const trait_id &flag )
 {
     return !ccb::domains::character::get_same_type_traits( char_self,  flag ).empty();
 }
 
-std::unordered_set<trait_id> ccb::domains::character::get_same_type_traits( const Character &char_self,  const trait_id &flag )
+std::unordered_set<trait_id> ccb::domains::character::get_same_type_traits(
+    const Character &char_self,  const trait_id &flag )
 {
     std::unordered_set<trait_id> traits;
     for( auto &i : get_mutations_in_types( flag->types ) ) {
-        if( char_self.has_permanent_trait( i ) && flag != i ) {
+        if( ccb::domains::character::has_permanent_trait( char_self,  i ) && flag != i ) {
             traits.insert( i );
         }
     }
@@ -176,7 +186,8 @@ std::string ccb::domains::character::get_category_dream( const Character &char_s
     return random_entry( char_self.world(),  selected_dream.messages() );
 }
 
-namespace {
+namespace
+{
 
 trait_id find_shrink_prereq( const trait_id &mut, const std::vector<trait_id> &originals )
 {
@@ -200,7 +211,8 @@ trait_id find_revert_base_trait( const Character &char_self, const trait_id &mut
     //Check each mutation until we reach the end or find a trait to revert to
     for( const mutation_branch &iter : mutation_branch::get_all() ) {
         //See if it's in our list of base traits but not active
-        if( char_self.has_base_trait( iter.id ) && !char_self.has_permanent_trait( iter.id ) ) {
+        if( char_self.has_base_trait( iter.id ) &&
+            !ccb::domains::character::has_permanent_trait( char_self,  iter.id ) ) {
             //See if that base trait cancels the mutation we are using
             std::vector<trait_id> traitcheck = iter.cancels;
             for( size_t j = 0; !replacing && j < traitcheck.size(); j++ ) {
@@ -243,23 +255,23 @@ void apply_removed_mutation_replacement(
         // Both visible
         if( mdata.player_display && replace_mdata.player_display ) {
             char_self.add_msg_player_or_npc( rating,
-                                   _( "Your %1$s mutation turns into %2$s!" ),
-                                   _( "<npcname>'s %1$s mutation turns into %2$s!" ),
-                                   lost_name, replace_name );
+                                             _( "Your %1$s mutation turns into %2$s!" ),
+                                             _( "<npcname>'s %1$s mutation turns into %2$s!" ),
+                                             lost_name, replace_name );
         }
         // Old trait invisible, new visible
         if( !mdata.player_display && replace_mdata.player_display ) {
             char_self.add_msg_player_or_npc( rating,
-                                   _( "You gain a mutation called %s!" ),
-                                   _( "<npcname> gains a mutation called %s!" ),
-                                   replace_name );
+                                             _( "You gain a mutation called %s!" ),
+                                             _( "<npcname> gains a mutation called %s!" ),
+                                             replace_name );
         }
         // Old trait visible, new invisible
         if( mdata.player_display && !replace_mdata.player_display ) {
             char_self.add_msg_player_or_npc( rating,
-                                   _( "You lose your %s mutation." ),
-                                   _( "<npcname> loses their %s mutation." ),
-                                   lost_name );
+                                             _( "You lose your %s mutation." ),
+                                             _( "<npcname> loses their %s mutation." ),
+                                             lost_name );
         }
     }
     char_self.set_mutation( replacing, chosen_var );
@@ -268,7 +280,8 @@ void apply_removed_mutation_replacement(
 
 } // namespace
 
-void ccb::domains::character::remove_mutation( Character &char_self,  const trait_id &mut, bool silent )
+void ccb::domains::character::remove_mutation( Character &char_self,  const trait_id &mut,
+        bool silent )
 {
     add_msg_debug( debugmode::DF_MUTATION, "remove_mutation: removing trait %s", mut.c_str() );
     const mutation_branch &mdata = mut.obj();
@@ -345,7 +358,8 @@ bool ccb::domains::character::has_child_flag( const Character &char_self,  const
 {
     for( const trait_id &elem : flag->replacements ) {
         const trait_id &tmp = elem;
-        if( char_self.has_permanent_trait( tmp ) || ccb::domains::character::has_child_flag( char_self,  tmp ) ) {
+        if( ccb::domains::character::has_permanent_trait( char_self,  tmp ) ||
+            ccb::domains::character::has_child_flag( char_self,  tmp ) ) {
             return true;
         }
     }
@@ -356,7 +370,7 @@ void ccb::domains::character::remove_child_flag( Character &char_self,  const tr
 {
     for( const auto &elem : flag->replacements ) {
         const trait_id &tmp = elem;
-        if( char_self.has_permanent_trait( tmp ) ) {
+        if( ccb::domains::character::has_permanent_trait( char_self,  tmp ) ) {
             ccb::domains::character::remove_mutation( char_self,  tmp );
             return;
         } else if( ccb::domains::character::has_child_flag( char_self,  tmp ) ) {
@@ -366,7 +380,8 @@ void ccb::domains::character::remove_child_flag( Character &char_self,  const tr
     }
 }
 
-void ccb::domains::character::try_crossing_threshold( Character &char_self,  const mutation_category_id &mutation_category )
+void ccb::domains::character::try_crossing_threshold( Character &char_self,
+        const mutation_category_id &mutation_category )
 {
     if( ccb::domains::character::can_cross_threshold( char_self,  mutation_category ) ) {
         int breach_power = char_self.body_state().mutation_category_level[mutation_category];
@@ -376,7 +391,8 @@ void ccb::domains::character::try_crossing_threshold( Character &char_self,  con
     }
 }
 
-bool ccb::domains::character::can_cross_threshold( Character &char_self,  const mutation_category_id &mutation_category )
+bool ccb::domains::character::can_cross_threshold( Character &char_self,
+        const mutation_category_id &mutation_category )
 {
     // Threshold-check.  You only get to cross once!
     if( char_self.crossed_threshold() ) {
@@ -391,7 +407,7 @@ bool ccb::domains::character::can_cross_threshold( Character &char_self,  const 
     }
 
     const mutation_category_trait &m_category = mutation_category_trait::get_category(
-            mutation_category );
+                mutation_category );
 
     // If there is no threshold for this category, don't check it
     const trait_id &mutation_thresh = m_category.threshold_mut;
@@ -412,19 +428,20 @@ bool ccb::domains::character::can_cross_threshold( Character &char_self,  const 
     return false;
 }
 
-void ccb::domains::character::cross_threshold( Character &char_self,  const mutation_category_id &mutation_category )
+void ccb::domains::character::cross_threshold( Character &char_self,
+        const mutation_category_id &mutation_category )
 {
     if( !ccb::domains::character::can_cross_threshold( char_self,  mutation_category ) ) {
         return;
     }
     const mutation_category_trait &m_category = mutation_category_trait::get_category(
-            mutation_category );
+                mutation_category );
     const trait_id &mutation_thresh = m_category.threshold_mut;
 
     const mutation_branch &thrdata = mutation_thresh.obj();
     char_self.vitamin_mod( m_category.vitamin, -thrdata.vitamin_cost );
     char_self.add_msg_if_player( m_good,
-                       _( "Something strains mightily for a moment… and then… you're… FREE!" ) );
+                                 _( "Something strains mightily for a moment… and then… you're… FREE!" ) );
     // Thresholds can cancel unpurifiable traits
     for( const trait_id &canceled : thrdata.cancels ) {
         if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
@@ -455,7 +472,8 @@ static void fail_mutation_wounds( Character &guy, const bionic_id &bio, bool cat
     }
 }
 
-bool ccb::domains::character::handle_bio_mut_conflict( Character &char_self,  const bionic_id &bio, const trait_id &mut )
+bool ccb::domains::character::handle_bio_mut_conflict( Character &char_self,  const bionic_id &bio,
+        const trait_id &mut )
 {
     int bio_slots = 0;
     std::set<bodypart_str_id> bio_parts;
@@ -527,8 +545,9 @@ bool contains_trait( std::vector<string_id<mutation_branch>> traits, const trait
     return std::find( traits.begin(), traits.end(), trait ) != traits.end();
 }
 
-void ccb::domains::character::give_all_mutations( Character &char_self,  const mutation_category_trait &category,
-                                    const bool include_postthresh )
+void ccb::domains::character::give_all_mutations( Character &char_self,
+        const mutation_category_trait &category,
+        const bool include_postthresh )
 {
     const std::vector<trait_id> category_mutations = mutations_category[category.id];
 
@@ -543,17 +562,18 @@ void ccb::domains::character::give_all_mutations( Character &char_self,  const m
     for( const trait_id &mut : category_mutations ) {
         const mutation_branch &mut_data = *mut;
         if( !mut_data.threshold ) {
-            char_self.vitamin_set( category.vitamin, INT_MAX );
+            ccb::domains::character::vitamin_set( char_self,  category.vitamin, INT_MAX );
 
             // Try up to 10 times to mutate towards this trait
             int mutation_attempts = 10;
-            while( mutation_attempts > 0 && ccb::domains::character::mutation_ok( char_self,  mut, true, true, true ) ) {
+            while( mutation_attempts > 0 &&
+                   ccb::domains::character::mutation_ok( char_self,  mut, true, true, true ) ) {
                 char_self.mutate_towards( mut, category.id );
                 --mutation_attempts;
             }
         }
     }
-    char_self.vitamin_set( category.vitamin, v_store );
+    ccb::domains::character::vitamin_set( char_self,  category.vitamin, v_store );
 }
 
 void ccb::domains::character::unset_all_mutations( Character &char_self )
@@ -591,13 +611,15 @@ std::string Character::mutation_desc( const trait_id &mut ) const
     return description;
 }
 
-void ccb::domains::character::customize_appearance( Character &char_self,  customize_appearance_choice choice )
+void ccb::domains::character::customize_appearance( Character &char_self,
+        customize_appearance_choice choice )
 {
     std::string prompt_text;
     trait_id current_trait;
     std::vector<ccb::protocol::ChoiceOption> menu_opts;
 
-    auto make_entries = [&char_self, &menu_opts, &current_trait]( const std::vector<trait_id> &traits ) {
+    auto make_entries = [&char_self, &menu_opts,
+                &current_trait]( const std::vector<trait_id> &traits ) {
         menu_opts.reserve( traits.size() );
         for( const trait_id &trait : traits ) {
             bool char_has_trait = false;
@@ -668,7 +690,7 @@ void ccb::domains::character::customize_appearance( Character &char_self,  custo
                 return;
             }
         }
-        if( char_self.has_permanent_trait( current_trait ) ) {
+        if( ccb::domains::character::has_permanent_trait( char_self,  current_trait ) ) {
             ccb::domains::character::remove_mutation( char_self,  current_trait );
         }
         char_self.set_mutation( trait_selected, variant );
@@ -678,9 +700,11 @@ void ccb::domains::character::customize_appearance( Character &char_self,  custo
     }
 }
 
-std::string ccb::domains::character::visible_mutations( const Character &char_self,  const int visibility_cap )
+std::string ccb::domains::character::visible_mutations( const Character &char_self,
+        const int visibility_cap )
 {
-    const std::vector<trait_id> &my_muts = ccb::domains::character::get_functioning_mutations( char_self );
+    const std::vector<trait_id> &my_muts = ccb::domains::character::get_functioning_mutations(
+            char_self );
     return enumerate_as_string( my_muts.begin(), my_muts.end(),
     [&char_self, visibility_cap ]( const trait_id & pr ) -> std::string {
         const mutation_branch &mut_branch = pr.obj();

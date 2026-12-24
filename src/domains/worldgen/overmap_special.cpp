@@ -78,7 +78,7 @@ ccb::domains::registries::overmap_special_migration_registry()
 }
 
 std::vector<std::pair<std::string, std::string>>
-ccb::domains::registries::overmap_special_migration_snapshot()
+        ccb::domains::registries::overmap_special_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
     result.reserve( migrations.size() );
@@ -117,13 +117,21 @@ void overmap_specials::finalize_mapgen_parameters()
         // This cast is ugly, but safe.
         const_cast<overmap_special &>( elem ).finalize_mapgen_parameters();
     }
+    finalize_placement_caches();
+}
+
+void overmap_specials::finalize_placement_caches()
+{
+    for( const overmap_special &elem : specials.get_all() ) {
+        const_cast<overmap_special &>( elem ).finalize_placement_cache();
+    }
 }
 
 void overmap_specials::check_consistency()
 {
     const size_t max_count = ( OMAPX / OMSPEC_FREQ ) * ( OMAPY / OMSPEC_FREQ );
     const size_t actual_count = std::accumulate( specials.get_all().begin(), specials.get_all().end(),
-        static_cast< size_t >( 0 ),
+                                static_cast< size_t >( 0 ),
     []( size_t sum, const overmap_special & elem ) {
         size_t min_occur = static_cast<size_t>( std::max( elem.get_constraints().occurrences.min, 0 ) );
         const bool unique = elem.has_flag( "OVERMAP_UNIQUE" ) || elem.has_flag( "GLOBALLY_UNIQUE" );
@@ -274,6 +282,9 @@ bool overmap_special::has_flag( const std::string &flag ) const
 
 int overmap_special::longest_side() const
 {
+    if( placement_cache_.valid ) {
+        return placement_cache_.longest_side;
+    }
     // Figure out the longest side of the special for purposes of determining our sector size
     // when attempting placements.
     std::vector<overmap_special_locations> req_locations = required_locations();
@@ -309,6 +320,9 @@ std::vector<oter_type_id> overmap_special::get_terrain_type_ids() const
 
 std::vector<overmap_special_locations> overmap_special::required_locations() const
 {
+    if( placement_cache_.valid ) {
+        return placement_cache_.req_locations;
+    }
     return data_->required_locations();
 }
 
@@ -322,12 +336,14 @@ special_placement_result overmap_special::place(
     overmap &om, const tripoint_om_omt &origin, om_direction::type dir,
     const city &cit, bool must_be_unexplored ) const
 {
-    const tripoint_abs_omt absolute_position =
-        tripoint_abs_omt{ om.global_base_point(), origin.z() } +
-        point_rel_omt{ origin.x(), origin.y() };
-    ccb::sim::scripting::domain_script_port( om.world() ).invoke_overmap_special_placement_handler(
-        id.str(), ccb::sim::scripting::to_domain_point3( absolute_position ),
-        static_cast<int>( dir ), cit.name, cit.size, cit.population );
+    if( om.speculative_ctx() == nullptr ) {
+        const tripoint_abs_omt absolute_position =
+            tripoint_abs_omt{ om.global_base_point(), origin.z() } +
+            point_rel_omt{ origin.x(), origin.y() };
+        ccb::sim::scripting::domain_script_port( om.world() ).invoke_overmap_special_placement_handler(
+            id.str(), ccb::sim::scripting::to_domain_point3( absolute_position ),
+            static_cast<int>( dir ), cit.name, cit.size, cit.population );
+    }
     const bool blob = has_flag( "BLOB" );
     return data_->place( om, origin, dir, blob, cit, must_be_unexplored );
 }
@@ -358,8 +374,8 @@ void overmap_special::load( const JsonObject &jo, const std::string_view )
                 std::dynamic_pointer_cast<const fixed_overmap_special_data>( data_ ).get();
             // then initialize loaded data correctly
             shared_ptr_fast<fixed_overmap_special_data> fixed_data = !!existing ?
-                make_shared_fast<fixed_overmap_special_data>( *existing ) :
-                make_shared_fast<fixed_overmap_special_data>();
+                    make_shared_fast<fixed_overmap_special_data>( *existing ) :
+                    make_shared_fast<fixed_overmap_special_data>();
             optional( jo, was_loaded, "overmaps", fixed_data->terrains );
             optional( jo, was_loaded, "connections", fixed_data->connections );
             data_ = std::move( fixed_data );
@@ -371,8 +387,8 @@ void overmap_special::load( const JsonObject &jo, const std::string_view )
                 std::dynamic_pointer_cast<const mutable_overmap_special_data>( data_ ).get();
             // then initialize loaded data correctly
             shared_ptr_fast<mutable_overmap_special_data> mutable_data = !!existing ?
-                make_shared_fast<mutable_overmap_special_data>( *existing ) :
-                make_shared_fast<mutable_overmap_special_data>( id );
+                    make_shared_fast<mutable_overmap_special_data>( *existing ) :
+                    make_shared_fast<mutable_overmap_special_data>( id );
             // If existing, then id may have changed on this load
             mutable_data->parent_id = id;
             mutable_data->load( jo, was_loaded );
@@ -412,6 +428,91 @@ void overmap_special::finalize_mapgen_parameters()
     data_->finalize_mapgen_parameters( mapgen_params_, context );
 }
 
+namespace
+{
+special_rural_tier classify_special_rural_tier( const overmap_special &special )
+{
+    if( special.has_flag( "GLOBALLY_UNIQUE" ) || special.has_flag( "EXODII" ) ||
+        special.has_flag( "URBAN" ) ) {
+        return special_rural_tier::none;
+    }
+    const std::string &sid = special.id.str();
+    if( sid == "tree farm" || sid == "Sugar House" || sid == "Isherwood Farm Mutable" ||
+        sid == "quiet_farm" || sid == "farm_abandoned" || sid == "ranch_camp" ) {
+        return special_rural_tier::none;
+    }
+    if( special.has_flag( "FARM" ) || sid == "Farm Supply Store" ||
+        sid == "Farm Supply Store Looted" ) {
+        return special_rural_tier::agricultural_estate;
+    }
+    if( sid == "desolate barn" || sid == "rural_house" || sid == "rural_house_turn" ||
+        sid == "rural_house_yard" || sid == "church_rural" || sid == "Rural Gas Station" ) {
+        return special_rural_tier::rural_homestead;
+    }
+    return special_rural_tier::none;
+}
+} // namespace
+
+void overmap_special::finalize_placement_cache()
+{
+    overmap_special_placement_cache cache;
+    cache.globally_unique = has_flag( "GLOBALLY_UNIQUE" );
+    cache.overmap_unique = has_flag( "OVERMAP_UNIQUE" );
+    cache.wilderness = has_flag( "WILDERNESS" );
+    cache.safe_at_worldgen = has_flag( "SAFE_AT_WORLDGEN" );
+    cache.is_mil_base = id.str() == "mil_base";
+    cache.is_farm_mutable = id.str() == "Farm Mutable" || id.str() == "Horse Farm Mutable";
+    cache.exclude_urban = cache.wilderness ||
+                          ( constraints_.city_distance.min >= 5 &&
+                            constraints_.city_distance.max > std::max( OMAPX, OMAPY ) );
+    cache.urban_clearance = cache.wilderness ?
+                            std::clamp( constraints_.city_distance.min, 2, 6 ) : 4;
+    cache.rural_tier = classify_special_rural_tier( *this );
+    cache.req_locations = data_->required_locations();
+    if( !cache.req_locations.empty() ) {
+        auto min_max_x = std::minmax_element( cache.req_locations.begin(), cache.req_locations.end(),
+        []( const overmap_special_locations & lhs, const overmap_special_locations & rhs ) {
+            return lhs.p.x() < rhs.p.x();
+        } );
+        auto min_max_y = std::minmax_element( cache.req_locations.begin(), cache.req_locations.end(),
+        []( const overmap_special_locations & lhs, const overmap_special_locations & rhs ) {
+            return lhs.p.y() < rhs.p.y();
+        } );
+        const int w = min_max_x.second->p.x() - min_max_x.first->p.x();
+        const int h = min_max_y.second->p.y() - min_max_y.first->p.y();
+        cache.longest_side = std::max( w, h ) + 1;
+    }
+    const oter_str_id id_river( "river_center" );
+    const oter_str_id id_lake_shore( "lake_shore" );
+    const oter_str_id id_lake_surface( "lake_surface" );
+    const oter_str_id id_ocean_shore( "ocean_shore" );
+    const oter_str_id id_ocean_surface( "ocean_surface" );
+    const oter_str_id id_road( "road_nesw" );
+    const bool ids_ready = id_river.is_valid() && id_lake_shore.is_valid() &&
+                           id_lake_surface.is_valid() && id_ocean_shore.is_valid() &&
+                           id_ocean_surface.is_valid() && id_road.is_valid();
+    cache.loc_allows_road.resize( cache.req_locations.size(), 0 );
+    cache.loc_is_z0.resize( cache.req_locations.size(), 0 );
+    for( std::size_t i = 0; i < cache.req_locations.size(); ++i ) {
+        const overmap_special_locations &elem = cache.req_locations[i];
+        const bool is_z0 = elem.p.z() == 0;
+        cache.loc_is_z0[i] = is_z0 ? 1U : 0U;
+        if( !ids_ready ) {
+            continue;
+        }
+        cache.loc_allows_road[i] = elem.can_be_placed_on( id_road.id() ) ? 1U : 0U;
+        if( is_z0 && ( elem.can_be_placed_on( id_river.id() ) ||
+                       elem.can_be_placed_on( id_lake_shore.id() ) ||
+                       elem.can_be_placed_on( id_lake_surface.id() ) ||
+                       elem.can_be_placed_on( id_ocean_shore.id() ) ||
+                       elem.can_be_placed_on( id_ocean_surface.id() ) ) ) {
+            cache.dry_footprint = false;
+        }
+    }
+    cache.valid = ids_ready;
+    placement_cache_ = std::move( cache );
+}
+
 void overmap_special::check() const
 {
     data_->check( string_format( "overmap special %s", id.str() ) );
@@ -428,6 +529,7 @@ overmap_special_id overmap_specials::create_building_from( const string_id<oter_
     overmap_special_id new_id( "FakeSpecial_" + base.str() );
     overmap_special new_special( new_id, ter );
     mod_tracker::assign_src( new_special, base->src.back().second.str() );
+    new_special.finalize_placement_cache();
 
     return specials.insert( new_special ).id;
 }

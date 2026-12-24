@@ -29,6 +29,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/character/char_crafting_ops.h"
 
 class recipe;
 
@@ -178,8 +179,10 @@ TEST_CASE( "craft_placement_checks_ground_and_vehicle_destinations", "[crafting]
         here.ter_set( origin, ter_t_pavement );
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, origin, 0_degrees, 0 );
         REQUIRE( veh != nullptr );
-        REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_frame ) >= 0 );
-        const int cargo = ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_cargo_space );
+        REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+                 vpart_frame ) >= 0 );
+        const int cargo = ccb::domains::vehicles::topology::install_part( *( veh ),  here,
+                          point_rel_ms::zero, vpart_cargo_space );
         REQUIRE( cargo >= 0 );
         ccb::domains::maps::add_vehicle_to_cache( here,  veh );
         here.ter_set( origin, ter_t_rock );
@@ -244,7 +247,7 @@ TEST_CASE( "perishable_craft_on_workbench_uses_current_world_time",
     you.i_add( item( itype_test_rot_b, day61, 1 ) );
     you.learn_recipe( &recipe_test_rot_result_short_rot_auto_gate.obj() );
 
-    you.make_craft( recipe_test_rot_result_short_rot_auto_gate, 1 );
+    ccb::domains::character::make_craft( you,  recipe_test_rot_result_short_rot_auto_gate, 1 );
     REQUIRE( you.mind().activity.id() == ACT_CRAFT );
     REQUIRE( here.i_at( bench ).size() == 1 );
     const item &placed_craft = here.i_at( bench ).only_item();

@@ -22,6 +22,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "domains/map/line.h"
+#include "domains/items/item_types.h"
 #include "domains/systems/options.h"
 #include "domains/map/point.h"
 #include "legacy_frontends/menus/popup.h"
@@ -44,7 +45,7 @@ bool query_yn( const std::string &text )
         jobject activity = ( jobject )GetAndroidActivity();
         jclass clazz( env->GetObjectClass( activity ) );
         jmethodID get_nativeui_method_id = env->GetMethodID( clazz, "getNativeUI",
-            "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
+                                           "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
         jobject native_ui_obj = env->CallObjectMethod( activity, get_nativeui_method_id );
         jclass native_ui_cls( env->GetObjectClass( native_ui_obj ) );
         jmethodID queryYN_method_id = env->GetMethodID( native_ui_cls, "queryYN", "(Ljava/lang/String;)Z" );
@@ -163,7 +164,7 @@ int popup( const std::string &text, PopupFlags flags )
         jobject activity = ( jobject )GetAndroidActivity();
         jclass clazz( env->GetObjectClass( activity ) );
         jmethodID get_nativeui_method_id = env->GetMethodID( clazz, "getNativeUI",
-            "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
+                                           "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
         jobject native_ui_obj = env->CallObjectMethod( activity, get_nativeui_method_id );
         jclass native_ui_cls( env->GetObjectClass( native_ui_obj ) );
         jmethodID queryYN_method_id = env->GetMethodID( native_ui_cls, "popup", "(Ljava/lang/String;)V" );
@@ -360,7 +361,7 @@ void display_item_info( const std::vector<iteminfo> &vItemDisplay,
                 std::optional<cataimgui::Segment> value = std::nullopt;
                 if( i.sValue != "-999" ) {
                     value = std::make_optional( cataimgui::Segment( i.sValue, get_comparison_color( i,
-                        vItemCompare ) ) );
+                                                vItemCompare ) ) );
                 }
                 cataimgui::TextColoredParagraph( c_light_gray, i.sFmt, value );
                 bAlreadyHasNewLine = false;
@@ -445,11 +446,11 @@ input_event draw_item_info( const std::function<catacurses::window()> &init_wind
             }
         }
         item_info_bar.offset_x( data.scrollbar_left ? 0 : getmaxx( win ) - 1 )
-                     .offset_y( data.without_border && data.use_full_win ? 0 : 1 )
-                     .content_size( folded.size() ).viewport_size( height )
-                     .viewport_pos( *data.ptr_selected )
-                     .scroll_to_last( false )
-                     .apply( win );
+        .offset_y( data.without_border && data.use_full_win ? 0 : 1 )
+        .content_size( folded.size() ).viewport_size( height )
+        .viewport_pos( *data.ptr_selected )
+        .scroll_to_last( false )
+        .apply( win );
         if( !data.without_border ) {
             draw_custom_border( win, buffer.empty() );
         }

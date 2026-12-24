@@ -4,10 +4,12 @@
 
 #include "domains/map/coords_fwd.h"
 #include "core/world_services_fwd.h"
+#include "domains/combat/damage.h"
 #include "domains/character/effect.h"
-#include "item.h"
+#include "core/item_fwd.h"
 #include "domains/systems/math_parser_diag_value.h"
 #include "domains/systems/messages.h"
+#include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/systems/units_fwd.h"

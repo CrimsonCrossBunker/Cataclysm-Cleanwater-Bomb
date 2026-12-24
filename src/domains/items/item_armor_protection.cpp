@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "domains/character/bodypart.h"
-#include "domains/character/character.h"
 #include "item.h"
 #include "domains/crafting/clothing_mod.h"
 #include "domains/combat/damage.h"
@@ -57,7 +56,8 @@ std::string ccb::domains::items::get_pet_armor_bodytype( const item &item_self )
     return ccb::domains::items::is_pet_armor( item_self ) ? item_self.type->pet_armor->bodytype : "";
 }
 
-float ccb::domains::items::get_clothing_mod_val_for_damage_type( const item &item_self,  const damage_type_id &dmg_type )
+float ccb::domains::items::get_clothing_mod_val_for_damage_type( const item &item_self,
+        const damage_type_id &dmg_type )
 {
     // FIXME: Hardcoded damage types
     if( dmg_type == damage_bash ) {
@@ -122,11 +122,13 @@ int ccb::domains::items::breathability( const item &item_self )
     return breathability;
 }
 
-int ccb::domains::items::chip_resistance( const item &item_self,  bool worst, const bodypart_id &bp )
+int ccb::domains::items::chip_resistance( const item &item_self,  bool worst,
+        const bodypart_id &bp )
 {
     int res = worst ? INT_MAX : INT_MIN;
     if( bp != bodypart_id() ) {
-        const std::vector<const part_material *> &armor_mats = ccb::domains::items::armor_made_of( item_self,  bp );
+        const std::vector<const part_material *> &armor_mats = ccb::domains::items::armor_made_of(
+                    item_self,  bp );
         // If we have armour portion materials for this body part, use that instead
         if( !armor_mats.empty() ) {
             for( const part_material *m : armor_mats ) {
@@ -161,7 +163,8 @@ int ccb::domains::items::chip_resistance( const item &item_self,  bool worst, co
     return res;
 }
 
-void ccb::domains::items::mitigate_damage( const item &item_self,  damage_unit &du, const bodypart_id &bp, int roll )
+void ccb::domains::items::mitigate_damage( const item &item_self,  damage_unit &du,
+        const bodypart_id &bp, int roll )
 {
     const resistances res = resistances( item_self, false, roll, bp );
     const float mitigation = res.get_effective_resist( du );
@@ -173,7 +176,8 @@ void ccb::domains::items::mitigate_damage( const item &item_self,  damage_unit &
     du.amount = std::max( 0.0f, du.amount );
 }
 
-void ccb::domains::items::mitigate_damage( const item &item_self,  damage_unit &du, const sub_bodypart_id &bp, int roll )
+void ccb::domains::items::mitigate_damage( const item &item_self,  damage_unit &du,
+        const sub_bodypart_id &bp, int roll )
 {
     const resistances res = resistances( item_self, false, roll, bp );
     const float mitigation = res.get_effective_resist( du );
@@ -185,7 +189,8 @@ void ccb::domains::items::mitigate_damage( const item &item_self,  damage_unit &
     du.amount = std::max( 0.0f, du.amount );
 }
 
-std::vector<const part_material *> ccb::domains::items::armor_made_of( const item &item_self,  const bodypart_id &bp )
+std::vector<const part_material *> ccb::domains::items::armor_made_of( const item &item_self,
+        const bodypart_id &bp )
 {
     std::vector<const part_material *> matlist;
     const islot_armor *a = ccb::domains::items::find_armor_data( item_self );
@@ -231,7 +236,8 @@ std::vector<const part_material *> ccb::domains::items::armor_made_of( const ite
     return matlist;
 }
 
-std::vector<const part_material *> ccb::domains::items::armor_made_of( const item &item_self,  const sub_bodypart_id &bp )
+std::vector<const part_material *> ccb::domains::items::armor_made_of( const item &item_self,
+        const sub_bodypart_id &bp )
 {
     std::vector<const part_material *> matlist;
     const islot_armor *a = ccb::domains::items::find_armor_data( item_self );
@@ -381,7 +387,8 @@ bool ccb::domains::items::is_comfortable( const item &item_self )
 {
     // overrides for the item overall
     // NO_WEAR_EFFECT is there for jewelry and the like which is too small to be considered
-    if( item_self.has_flag( flag_SOFT ) || item_self.has_flag( flag_PADDED ) || item_self.has_flag( flag_NO_WEAR_EFFECT ) ) {
+    if( item_self.has_flag( flag_SOFT ) || item_self.has_flag( flag_PADDED ) ||
+        item_self.has_flag( flag_NO_WEAR_EFFECT ) ) {
         return true;
     } else if( item_self.has_flag( flag_HARD ) ) {
         return false;
@@ -435,9 +442,11 @@ bool ccb::domains::items::is_bp_rigid( const item &item_self,  const T &bp )
 }
 
 // initialize for sub_bodyparts and body parts
-template bool ccb::domains::items::is_bp_rigid<sub_bodypart_id>( const item &item_self, const sub_bodypart_id &bp );
+template bool ccb::domains::items::is_bp_rigid<sub_bodypart_id>( const item &item_self,
+        const sub_bodypart_id &bp );
 
-template bool ccb::domains::items::is_bp_rigid<bodypart_id>( const item &item_self, const bodypart_id &bp );
+template bool ccb::domains::items::is_bp_rigid<bodypart_id>( const item &item_self,
+        const bodypart_id &bp );
 
 template <typename T>
 bool ccb::domains::items::is_bp_rigid_selective( const item &item_self,  const T &bp )
@@ -463,16 +472,19 @@ bool ccb::domains::items::is_bp_rigid_selective( const item &item_self,  const T
 }
 
 // initialize for sub_bodyparts and body parts
-template bool ccb::domains::items::is_bp_rigid_selective<sub_bodypart_id>( const item &item_self, const sub_bodypart_id &bp );
+template bool ccb::domains::items::is_bp_rigid_selective<sub_bodypart_id>( const item &item_self,
+        const sub_bodypart_id &bp );
 
-template bool ccb::domains::items::is_bp_rigid_selective<bodypart_id>( const item &item_self, const bodypart_id &bp );
+template bool ccb::domains::items::is_bp_rigid_selective<bodypart_id>( const item &item_self,
+        const bodypart_id &bp );
 
 template <typename T>
 bool ccb::domains::items::is_bp_comfortable( const item &item_self,  const T &bp )
 {
     // overrides for the item overall
     // NO_WEAR_EFFECT is there for jewelry and the like which is too small to be considered
-    if( item_self.has_flag( flag_SOFT ) || item_self.has_flag( flag_PADDED ) || item_self.has_flag( flag_NO_WEAR_EFFECT ) ) {
+    if( item_self.has_flag( flag_SOFT ) || item_self.has_flag( flag_PADDED ) ||
+        item_self.has_flag( flag_NO_WEAR_EFFECT ) ) {
         return true;
     } else if( item_self.has_flag( flag_HARD ) ) {
         return false;
@@ -488,9 +500,11 @@ bool ccb::domains::items::is_bp_comfortable( const item &item_self,  const T &bp
 }
 
 // initialize for sub_bodyparts and body parts
-template bool ccb::domains::items::is_bp_comfortable<sub_bodypart_id>( const item &item_self, const sub_bodypart_id &bp );
+template bool ccb::domains::items::is_bp_comfortable<sub_bodypart_id>( const item &item_self,
+        const sub_bodypart_id &bp );
 
-template bool ccb::domains::items::is_bp_comfortable<bodypart_id>( const item &item_self, const bodypart_id &bp );
+template bool ccb::domains::items::is_bp_comfortable<bodypart_id>( const item &item_self,
+        const bodypart_id &bp );
 
 bool ccb::domains::items::has_clothing_mod( const item &item_self )
 {

@@ -3,6 +3,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -165,12 +166,55 @@ static void process_mismatched_pockets(
                 uninserted_items.push_back( std::move( it ) );
                 DebugLog( D_WARNING, D_GAME ) << "Preserving item " <<
                                               uninserted_items.back().typeId().str() <<
-                " in a migration pocket: " << inserted.str();
+                                              " in a migration pocket: " << inserted.str();
             }
         }
         pocket->clear_items();
     }
 }
+
+namespace
+{
+
+bool migrate_integral_ammo_into_wells( std::list<item_pocket> &contents, item &ammo,
+                                       const bool restack_charges )
+{
+    for( item_pocket &well : contents ) {
+        if( !well.is_type( pocket_type::MAGAZINE_WELL ) ) {
+            continue;
+        }
+        if( !well.empty() ) {
+            // A failed containment check leaves ammo intact for the next well.
+            // NOLINTNEXTLINE(bugprone-use-after-move)
+            if( well.front().get_contents().insert_item( std::move( ammo ), pocket_type::MAGAZINE,
+                    false, false, restack_charges ).success() ) {
+                return true;
+            }
+            continue;
+        }
+        const itype_id magazine_type = well.magazine_default();
+        if( magazine_type.is_null() ) {
+            continue;
+        }
+        item magazine( magazine_type );
+        ccb::domains::items::ammo_unset( magazine );
+        // Check the loaded magazine fits before moving any saved contents.
+        const ret_val<item *> staged = magazine.get_contents().insert_item( ammo,
+                                       pocket_type::MAGAZINE );
+        if( !staged.success() || !well.can_contain( magazine ).success() ) {
+            continue;
+        }
+        *staged.value() = std::move( ammo );
+        if( well.insert_item( std::move( magazine ) ).success() ) {
+            return true;
+        }
+        // A failed insertion leaves the staged magazine intact.
+        ammo = std::move( *staged.value() );
+    }
+    return false;
+}
+
+} // namespace
 
 void item_contents::combine( item_contents &&read_input, const bool convert,
                              const bool into_bottom, bool restack_charges, bool ignore_contents )
@@ -231,7 +275,7 @@ void item_contents::combine( item_contents &&read_input, const bool convert,
             std::list<item> &items = pocket.edit_contents();
             for( auto it = items.begin(); it != items.end(); ) {
                 const ret_val<item *> inserted = current_pocket_iter->insert_item( std::move( *it ),
-                    into_bottom, restack_charges, ignore_contents );
+                                                 into_bottom, restack_charges, ignore_contents );
                 if( inserted.success() ) {
                     it = items.erase( it );
                 } else {
@@ -256,39 +300,7 @@ void item_contents::combine( item_contents &&read_input, const bool convert,
     }
 
     const auto migrate_integral_ammo = [this, restack_charges]( item & ammo ) {
-        for( item_pocket &well : contents ) {
-            if( !well.is_type( pocket_type::MAGAZINE_WELL ) ) {
-                continue;
-            }
-            if( !well.empty() ) {
-                // A failed containment check leaves ammo intact for the next well.
-                // NOLINTNEXTLINE(bugprone-use-after-move)
-                if( well.front().get_contents().insert_item( std::move( ammo ), pocket_type::MAGAZINE,
-                        false, false, restack_charges ).success() ) {
-                    return true;
-                }
-                continue;
-            }
-            const itype_id magazine_type = well.magazine_default();
-            if( magazine_type.is_null() ) {
-                continue;
-            }
-            item magazine( magazine_type );
-            ccb::domains::items::ammo_unset( magazine );
-            // Check the loaded magazine fits before moving any saved contents.
-            const ret_val<item *> staged = magazine.get_contents().insert_item( ammo,
-                pocket_type::MAGAZINE );
-            if( !staged.success() || !well.can_contain( magazine ).success() ) {
-                continue;
-            }
-            *staged.value() = std::move( ammo );
-            if( well.insert_item( std::move( magazine ) ).success() ) {
-                return true;
-            }
-            // A failed insertion leaves the staged magazine intact.
-            ammo = std::move( *staged.value() );
-        }
-        return false;
+        return migrate_integral_ammo_into_wells( contents, ammo, restack_charges );
     };
 
     process_mismatched_pockets( *this, mismatched_pockets, uninserted_items, convert,
@@ -401,7 +413,12 @@ ret_val<item *> item_contents::insert_item( const item &it,
         return ret_val<item *>::make_failure( nullptr, pocket.str() );
     }
 
-    ret_val<item *> inserted = pocket.value()->insert_item( it, false, true, ignore_contents );
+    const bool already_checked = !ignore_contents &&
+                                 ( pk_type == pocket_type::CONTAINER ||
+                                   pk_type == pocket_type::MAGAZINE ||
+                                   pk_type == pocket_type::MAGAZINE_WELL );
+    ret_val<item *> inserted = pocket.value()->insert_item( it, false, true, ignore_contents,
+                               already_checked );
     if( inserted.success() ) {
         if( unseal_pockets ) {
             pocket.value()->unseal();
@@ -425,8 +442,12 @@ ret_val<item *> item_contents::insert_item( item &&it,
         return ret_val<item *>::make_failure( nullptr, pocket.str() );
     }
 
+    const bool already_checked = !ignore_contents &&
+                                 ( pk_type == pocket_type::CONTAINER ||
+                                   pk_type == pocket_type::MAGAZINE ||
+                                   pk_type == pocket_type::MAGAZINE_WELL );
     ret_val<item *> inserted = pocket.value()->insert_item( std::move( it ), false, restack_charges,
-        ignore_contents );
+                               ignore_contents, already_checked );
     if( inserted.success() ) {
         if( unseal_pockets ) {
             pocket.value()->unseal();
@@ -462,7 +483,8 @@ std::pair<item_location, item_pocket *> item_contents::best_pocket( const item &
             continue;
         }
         if( !pocket.is_type( pocket_type::CONTAINER ) &&
-            !( pocket.is_type( pocket_type::E_FILE_STORAGE ) && ccb::domains::items::is_estorable_exclusive( it ) ) ) {
+            !( pocket.is_type( pocket_type::E_FILE_STORAGE ) &&
+               ccb::domains::items::is_estorable_exclusive( it ) ) ) {
             // best pocket is for picking stuff up.
             // containers are the only pockets that are available for such...
             // unless it's an e-device spawning with contents; we can do this here because

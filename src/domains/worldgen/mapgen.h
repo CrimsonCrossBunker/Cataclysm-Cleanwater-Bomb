@@ -416,6 +416,9 @@ struct jmapgen_objects {
         bool check_bounds( const jmapgen_place &place, const JsonObject &jso );
 
         void add( const jmapgen_place &place, const shared_ptr_fast<const jmapgen_piece> &piece );
+        void reserve( std::size_t count ) {
+            objects.reserve( count );
+        }
 
         /**
          * PieceType must be inheriting from jmapgen_piece. It must have constructor that accepts a

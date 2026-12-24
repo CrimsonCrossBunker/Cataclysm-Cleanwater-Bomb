@@ -1615,7 +1615,7 @@ TEST_CASE( "activated_mutation_flags_belong_to_the_queried_player",
     avatar &local = get_avatar();
     local.set_mutation( mutation );
     remote.set_mutation( mutation );
-    REQUIRE( remote.can_power_mutation( mutation ) );
+    REQUIRE( ccb::domains::character::can_power_mutation( remote,  mutation ) );
     remote.activate_mutation( mutation );
     REQUIRE( remote.has_active_mutation( mutation ) );
     REQUIRE_FALSE( local.has_active_mutation( mutation ) );

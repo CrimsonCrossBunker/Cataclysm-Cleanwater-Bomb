@@ -28,9 +28,12 @@ class SubmapGridView
               min_z_( min_z ),
               max_z_( max_z ),
               seex_( seex ),
-              seey_( seey ) {
+              seey_( seey ),
+              layer_count_( zlevels ? std::max( 1, max_z - min_z + 1 ) : 1 ),
+              tile_width_( std::max( 0, mapsize ) * seex ),
+              tile_height_( std::max( 0, mapsize ) * seey ) {
             const std::size_t dim = static_cast<std::size_t>( std::max( 0, mapsize_ ) );
-            const std::size_t layers = static_cast<std::size_t>( layer_count() );
+            const std::size_t layers = static_cast<std::size_t>( layer_count_ );
             grid_.assign( dim * dim * layers, nullptr );
         }
 
@@ -56,7 +59,13 @@ class SubmapGridView
             return seey_;
         }
         int layer_count() const noexcept {
-            return zlevels_ ? std::max( 1, max_z_ - min_z_ + 1 ) : 1;
+            return layer_count_;
+        }
+        int tile_width() const noexcept {
+            return tile_width_;
+        }
+        int tile_height() const noexcept {
+            return tile_height_;
         }
         std::size_t grid_size() const noexcept {
             return grid_.size();
@@ -88,10 +97,14 @@ class SubmapGridView
             return z >= min_z_ && z <= max_z_;
         }
         bool inbounds_tile( int x, int y, int z ) const noexcept {
-            return x >= 0 && x < mapsize_ * seex_ && y >= 0 && y < mapsize_ * seey_ && inbounds_z( z );
+            return static_cast<unsigned>( x ) < static_cast<unsigned>( tile_width_ ) &&
+                   static_cast<unsigned>( y ) < static_cast<unsigned>( tile_height_ ) &&
+                   inbounds_z( z );
         }
         bool inbounds_grid( int gx, int gy, int gz ) const noexcept {
-            return gx >= 0 && gx < mapsize_ && gy >= 0 && gy < mapsize_ && inbounds_z( gz );
+            return static_cast<unsigned>( gx ) < static_cast<unsigned>( mapsize_ ) &&
+                   static_cast<unsigned>( gy ) < static_cast<unsigned>( mapsize_ ) &&
+                   inbounds_z( gz );
         }
 
         std::size_t index( int gx, int gy, int gz ) const noexcept {
@@ -103,7 +116,7 @@ class SubmapGridView
                 static_cast<std::size_t>( gy ) * static_cast<std::size_t>( mapsize_ );
             if( zlevels_ ) {
                 return static_cast<std::size_t>( gz - min_z_ ) +
-                       linear_xy * static_cast<std::size_t>( layer_count() );
+                       linear_xy * static_cast<std::size_t>( layer_count_ );
             }
             return linear_xy;
         }
@@ -126,13 +139,27 @@ class SubmapGridView
             if( !inbounds_grid( gx, gy, gz ) ) {
                 return nullptr;
             }
-            return at( index( gx, gy, gz ) );
+            const std::size_t linear_xy =
+                static_cast<std::size_t>( gx ) +
+                static_cast<std::size_t>( gy ) * static_cast<std::size_t>( mapsize_ );
+            const std::size_t idx = zlevels_
+                                    ? static_cast<std::size_t>( gz - min_z_ ) +
+                                    linear_xy * static_cast<std::size_t>( layer_count_ )
+                                    : linear_xy;
+            return idx < grid_.size() ? grid_[idx] : nullptr;
         }
         const SubmapT *submap_at_grid( int gx, int gy, int gz ) const noexcept {
             if( !inbounds_grid( gx, gy, gz ) ) {
                 return nullptr;
             }
-            return at( index( gx, gy, gz ) );
+            const std::size_t linear_xy =
+                static_cast<std::size_t>( gx ) +
+                static_cast<std::size_t>( gy ) * static_cast<std::size_t>( mapsize_ );
+            const std::size_t idx = zlevels_
+                                    ? static_cast<std::size_t>( gz - min_z_ ) +
+                                    linear_xy * static_cast<std::size_t>( layer_count_ )
+                                    : linear_xy;
+            return idx < grid_.size() ? grid_[idx] : nullptr;
         }
 
         SubmapT *submap_at_tile( int tx, int ty, int tz ) noexcept {
@@ -162,6 +189,9 @@ class SubmapGridView
         int max_z_ = 0;
         int seex_ = 12;
         int seey_ = 12;
+        int layer_count_ = 1;
+        int tile_width_ = 0;
+        int tile_height_ = 0;
         int abs_sub_x_ = 0;
         int abs_sub_y_ = 0;
         int abs_sub_z_ = 0;

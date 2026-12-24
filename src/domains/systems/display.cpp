@@ -39,6 +39,10 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 
 static const flag_id json_flag_THERMOMETER( "THERMOMETER" );
@@ -132,7 +136,7 @@ std::string display::date_string( const ccb::sim::WorldRuntime &world, const tim
 std::string display::time_string( const Character &u )
 {
     // Return exact time if character has a watch, or approximate time if can see the sky
-    if( u.has_watch() ) {
+    if( ccb::domains::character::has_watch( u ) ) {
         return to_string_time_of_day( calendar::now( u.world() ) );
     } else if( can_creature_see_sky( u ) ) {
         return display::time_approx( u.world(), calendar::now( u.world() ) );
@@ -145,7 +149,7 @@ std::string display::time_string( const Character &u )
 std::string display::sundial_time_text_color( const Character &u, int width )
 {
     // Return exact time if character has a watch, or approximate time if can see the sky
-    if( u.has_watch() ) {
+    if( ccb::domains::character::has_watch( u ) ) {
         return to_string_time_of_day( calendar::now( u.world() ) );
     } else if( can_creature_see_sky( u ) ) {
         return display::sundial_text_color( u, width );
@@ -188,7 +192,8 @@ std::string display::sundial_text_color( const Character &u, int width )
     width -= 2;
 
     std::string ret = "[";
-    const int range_day = std::min( u.sight_range( default_daylight_level() ), u.unimpaired_range() );
+    const int range_day = std::min( u.sight_range( default_daylight_level() ),
+                                    ccb::domains::character::unimpaired_range( u ) );
     if( !can_creature_see_sky( u ) || range_day <= 0 ) {
         ret += ( width > 0 ? std::string( width, '?' ) : "" );
         return ret + "]";
@@ -388,7 +393,7 @@ std::pair<std::string, nc_color> display::power_text_color( const Character &u )
 {
     nc_color c_pwr = c_red;
     std::string s_pwr;
-    if( !u.has_max_power() ) {
+    if( !ccb::domains::character::has_max_power( u ) ) {
         s_pwr = "--";
         c_pwr = c_light_gray;
     } else {

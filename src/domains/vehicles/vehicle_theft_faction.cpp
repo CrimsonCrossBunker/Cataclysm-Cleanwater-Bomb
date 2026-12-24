@@ -38,7 +38,6 @@
 #include "domains/map/mapbuffer.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
 #include "activities/player_activity.h"
@@ -64,10 +63,14 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/character/character.h"
+#include "domains/npc/npc.h"
 
 using namespace ccb::internal::vehicle_split;
 
-bool ccb::domains::vehicles::interaction::has_security_working( const vehicle &veh_self,  map &here )
+bool ccb::domains::vehicles::interaction::has_security_working( const vehicle &veh_self,
+        map &here )
 {
     if( veh_self.fuel_left( here, fuel_type_battery ) > 0 ) {
         for( const int s : veh_self.speciality ) {
@@ -158,8 +161,8 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
         return true;
     }
     std::vector < Creature * > witnesses = ( world() != nullptr && world()->creatures() != nullptr ) ?
-    world()->creatures()->get_creatures_if( [&you, this,
-    &here]( Creature const & cr ) {
+                                           world()->creatures()->get_creatures_if( [&you, this,
+          &here]( Creature const & cr ) {
         Character const *const elem = cr.as_character();
         return elem != nullptr && you.getID() != elem->getID() && is_owned_by( *elem ) &&
                rl_dist( elem->pos_bub( here ), you.pos_bub( here ) ) < MAX_VIEW_DISTANCE &&
@@ -197,7 +200,8 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
     }
     // set old owner so that we can restore ownership if there are witnesses.
     set_old_owner( get_owner() );
-    bool const make_angry = !witnesses.empty() && ccb::domains::character::add_faction_warning( you,  get_owner() );
+    bool const make_angry = !witnesses.empty() &&
+                            ccb::domains::character::add_faction_warning( you,  get_owner() );
     for( Creature *elem : witnesses ) {
         if( npc *n_ptr = elem->as_npc() ) {
             npc &n = *n_ptr;

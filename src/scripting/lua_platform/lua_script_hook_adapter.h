@@ -146,6 +146,7 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
             ccb::sim::scripting::DomainPoint3 old_abs_omt,
             ccb::sim::scripting::DomainPoint3 new_abs_omt,
             const Character &character ) override;
+        bool has_overmap_special_handlers() const override;
         std::optional<bool> invoke_overmap_special_condition_handler(
             std::string_view special_id,
             ccb::sim::scripting::DomainPoint3 abs_omt, int rotation,
@@ -241,6 +242,7 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
                                     std::string &error ) override;
         void after_save( bool success, std::string_view error ) override;
         void on_turn() override;
+        bool has_mapgen_postprocess_for( std::string_view terrain_id, int zlevel ) const override;
         void dispatch_mapgen_postprocess( mapgendata &data ) override;
         bool dispatch_mapgen_generate( mapgendata &data ) override;
         std::vector<ccb::sim::scripting::NativeMenuEntry> collect_native_hook_menu_entries(

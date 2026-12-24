@@ -7,11 +7,13 @@
 #include "domains/systems/translations.h"
 #include "domains/systems/type_id.h"
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <functional>
 #include <iostream>
 #include <memory>
 #include <queue>
+#include <string_view>
 
 #include "domains/systems/builtin_mods.h" // IWYU pragma: keep
 #include "domains/systems/cata_utility.h"
@@ -20,6 +22,7 @@
 #include "domains/systems/filesystem.h"
 #include "domains/systems/flexbuffer_json.h"
 #include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/systems/localized_comparator.h"
@@ -27,31 +30,38 @@
 #include "domains/systems/string_formatter.h"
 #include "domains/game/worldfactory.h"
 
+struct ccb::domains::registries::mod_migrations_state {
+    std::map<mod_id, mod_id> migrated_mods;
+    std::map<mod_id, translation> removed_mods;
+};
+
 static const mod_id MOD_INFORMATION_dev_default( "dev:default" );
 static const mod_id MOD_INFORMATION_user_default( "user:default" );
 
 static const std::string MOD_SEARCH_FILE( "modinfo.json" );
 
-static std::map<mod_id, mod_id> migrated_mods;
-static std::map<mod_id, translation> removed_mods;
-
 void mod_migrations::load( const JsonObject &jo )
 {
+    ccb::domains::registries::mod_migrations_state &state =
+        DynamicDataLoader::get_instance().domain_state<ccb::domains::registries::mod_migrations_state>();
     const mod_id old_id( jo.get_string( "id" ) );
     if( jo.has_string( "new_id" ) ) {
         const mod_id new_id( jo.get_string( "new_id" ) );
-        migrated_mods[ old_id ] = new_id;
+        state.migrated_mods[ old_id ] = new_id;
     } else {
         translation removal_reason;
         jo.read( "removal_reason", removal_reason );
-        removed_mods[ old_id ] = removal_reason;
+        state.removed_mods[ old_id ] = removal_reason;
     }
 }
 
 void mod_migrations::reset()
 {
-    migrated_mods.clear();
-    removed_mods.clear();
+    if( ccb::domains::registries::mod_migrations_state *state =
+            DynamicDataLoader::get_instance().find_domain_state<ccb::domains::registries::mod_migrations_state>() ) {
+        state->migrated_mods.clear();
+        state->removed_mods.clear();
+    }
 }
 
 void mod_migrations::check( const mod_manager *mman )
@@ -59,7 +69,12 @@ void mod_migrations::check( const mod_manager *mman )
     if( mman == nullptr ) {
         return;
     }
-    for( const auto &migration : migrated_mods ) {
+    const ccb::domains::registries::mod_migrations_state *state =
+        DynamicDataLoader::get_instance().find_domain_state<ccb::domains::registries::mod_migrations_state>();
+    if( state == nullptr ) {
+        return;
+    }
+    for( const auto &migration : state->migrated_mods ) {
         if( !mman->has_mod( migration.second ) ) {
             debugmsg( "mod_migration from '%s' specifies invalid new_id '%s'", migration.first.c_str(),
                       migration.second.c_str() );
@@ -77,8 +92,7 @@ void mod_manager::clear()
     tree->clear();
     mod_map.clear();
     default_mods.clear();
-    migrated_mods.clear();
-    removed_mods.clear();
+    mod_migrations::reset();
 }
 
 void mod_manager::refresh_mod_list()
@@ -130,18 +144,60 @@ bool mod_manager::set_default_mods( const mod_id &ident )
     return true;
 }
 
+namespace
+{
+bool should_skip_mod_subdir( const std::filesystem::path &dir_path )
+{
+    const std::string name = dir_path.filename().generic_u8string();
+    static constexpr std::array<std::string_view, 13> skipped = {
+        ".git", ".hg", ".svn", "gfx", "sound", "sounds", "fonts",
+        "lang", "locale", "locales", "node_modules", "__pycache__", "obj-lua"
+    };
+    return std::find( skipped.begin(), skipped.end(), name ) != skipped.end();
+}
+
+void collect_mod_dirs( const cata_path &dir, const int depth,
+                       std::vector<cata_path> &json_modinfos,
+                       std::vector<cata_path> &lua_mod_dirs )
+{
+    constexpr int max_mod_scan_depth = 6;
+    const bool has_modinfo = file_exist( dir / MOD_SEARCH_FILE );
+    if( has_modinfo ) {
+        json_modinfos.push_back( dir / MOD_SEARCH_FILE );
+    }
+    const bool has_lua_mod =
+        depth > 0 && ( file_exist( dir / "main.lua" ) || file_exist( dir / "mod.lua" ) );
+    if( has_lua_mod ) {
+        lua_mod_dirs.push_back( dir );
+    }
+    if( has_modinfo || has_lua_mod || depth >= max_mod_scan_depth ) {
+        return;
+    }
+    std::vector<cata_path> subdirs = get_directories( dir, false );
+    std::sort( subdirs.begin(), subdirs.end(), []( const cata_path & a, const cata_path & b ) {
+        return a.get_unrelative_path() < b.get_unrelative_path();
+    } );
+    for( const cata_path &sub : subdirs ) {
+        if( !should_skip_mod_subdir( sub.get_unrelative_path() ) ) {
+            collect_mod_dirs( sub, depth + 1, json_modinfos, lua_mod_dirs );
+        }
+    }
+}
+} // namespace
+
 void mod_manager::load_mods_from( const cata_path &path )
 {
     if( !dir_exist( path.get_unrelative_path() ) ) {
         return; // don't try to enumerate non-existing directories
     }
-    for( cata_path &mod_file : get_files_from_path( MOD_SEARCH_FILE, path, true ) ) {
-        load_mod_info( mod_file );
+    std::vector<cata_path> json_modinfos;
+    std::vector<cata_path> lua_mod_dirs;
+    collect_mod_dirs( path, 0, json_modinfos, lua_mod_dirs );
+    for( const cata_path &modinfo : json_modinfos ) {
+        load_mod_info( modinfo );
     }
-    for( const cata_path &root : get_directories( path, false ) ) {
-        if( file_exist( root / "main.lua" ) || file_exist( root / "mod.lua" ) ) {
-            load_lua_platform_mod( root );
-        }
+    for( const cata_path &lua_dir : lua_mod_dirs ) {
+        load_lua_platform_mod( lua_dir );
     }
 }
 
@@ -395,6 +451,96 @@ void mod_manager::load_mods_list( WORLD *world ) const
     } );
 }
 
+namespace
+{
+
+bool is_virtual_mod_id( const mod_id &mod )
+{
+    return mod.str().find( '#' ) != std::string::npos;
+}
+
+bool handle_misplaced_builtin_mods( const mod_manager &mman, WORLD *world,
+                                    std::vector<mod_id> &amo )
+{
+    std::set<std::string> mods_to_remove;
+    std::vector<mod_id> incorrectly_installed_mods;
+    for( const mod_id &mod : amo ) {
+        const MOD_INFORMATION *const info = mman.has_mod( mod ) ? mman.find_mod( mod ) : nullptr;
+        if( !is_virtual_mod_id( mod ) && info != nullptr && is_unexpected_builtin_mod( *info ) ) {
+            mods_to_remove.emplace( mod.str() );
+            incorrectly_installed_mods.emplace_back( mod );
+        }
+    }
+    if( mods_to_remove.empty() ) {
+        return true;
+    }
+    bool added_dependent;
+    do {
+        added_dependent = false;
+        for( const mod_id &mod : amo ) {
+            const MOD_INFORMATION *const info = mman.has_mod( mod ) ? mman.find_mod( mod ) : nullptr;
+            if( is_virtual_mod_id( mod ) || info == nullptr || mods_to_remove.count( mod.str() ) > 0 ) {
+                continue;
+            }
+            for( const mod_id &dependency : info->dependencies ) {
+                if( mods_to_remove.count( get_mod_base_id_from_src( dependency ).str() ) > 0 ) {
+                    mods_to_remove.emplace( mod.str() );
+                    added_dependent = true;
+                    break;
+                }
+            }
+        }
+    } while( added_dependent );
+
+#if defined(RELEASE)
+    std::vector<std::string> descriptions;
+    descriptions.reserve( incorrectly_installed_mods.size() );
+    for( const mod_id &mod : incorrectly_installed_mods ) {
+        const MOD_INFORMATION *const info = mman.find_mod( mod );
+        if( info == nullptr ) {
+            continue;
+        }
+        std::string description = string_format( "%s [%s]", info->name(), mod.str() );
+        if( !info->version.empty() ) {
+            description += string_format( " (%s)", info->version );
+        }
+        description += string_format( "\n%s", info->path.generic_u8string() );
+        descriptions.emplace_back( std::move( description ) );
+    }
+    const std::string warning = string_format(
+                                    _( "<color_red>Third-party mods were installed in the built-in mod directory.</color>\n\n"
+                                       "The following mods are not distributed with this game:\n%s\n\n"
+                                       "Move them to %s and restart the game.\n\n"
+                                       "Some resources loaded from the built-in mod directory do not support "
+                                       "third-party mods.  This may cause parts of them to stop working.\n\n"
+                                       "Choose Yes only to ignore this warning, permanently remove the listed mods "
+                                       "and their dependents from this world's mod list, and continue loading." ),
+                                    string_join( descriptions, "\n\n" ), PATH_INFO::user_moddir() );
+    if( !ccb::sim::prompts::confirm_gameplay_yn(
+            "mod_manager::remove_misplaced_mods", warning ) ) {
+        return false;
+    }
+    amo.erase( std::remove_if( amo.begin(), amo.end(),
+    [&mods_to_remove]( const mod_id & mod ) {
+        return !is_virtual_mod_id( mod ) && mods_to_remove.count( mod.str() ) > 0;
+    } ), amo.end() );
+    mman.save_mods_list( world );
+#else
+    for( const mod_id &mod : incorrectly_installed_mods ) {
+        const MOD_INFORMATION *const info = mman.find_mod( mod );
+        if( info == nullptr ) {
+            continue;
+        }
+        DebugLog( D_WARNING, D_MAIN ) << "Third-party mod '" << mod.str()
+                                      << "' is installed in the built-in mod directory: "
+                                      << info->path.generic_u8string();
+    }
+#endif
+    return true;
+}
+
+} // namespace
+
 bool mod_manager::check_mods_list( WORLD *world ) const
 {
     if( world == nullptr ) {
@@ -405,88 +551,20 @@ bool mod_manager::check_mods_list( WORLD *world ) const
     canonicalize_mod_list( amo );
     bool changed = amo != original_mods;
 
-    const auto is_virtual_mod = []( const mod_id & mod ) {
-        return mod.str().find( '#' ) != std::string::npos;
-    };
-    std::set<std::string> mods_to_remove;
-    std::vector<mod_id> incorrectly_installed_mods;
-    for( const mod_id &mod : amo ) {
-        const MOD_INFORMATION *const info = has_mod( mod ) ? find_mod( mod ) : nullptr;
-        if( !is_virtual_mod( mod ) && info != nullptr && is_unexpected_builtin_mod( *info ) ) {
-            mods_to_remove.emplace( mod.str() );
-            incorrectly_installed_mods.emplace_back( mod );
-        }
+    if( !handle_misplaced_builtin_mods( *this, world, amo ) ) {
+        return false;
     }
 
-    if( !mods_to_remove.empty() ) {
-        bool added_dependent;
-        do {
-            added_dependent = false;
-            for( const mod_id &mod : amo ) {
-                const MOD_INFORMATION *const info = has_mod( mod ) ? find_mod( mod ) : nullptr;
-                if( is_virtual_mod( mod ) || info == nullptr || mods_to_remove.count( mod.str() ) > 0 ) {
-                    continue;
-                }
-                for( const mod_id &dependency : info->dependencies ) {
-                    if( mods_to_remove.count( get_mod_base_id_from_src( dependency ).str() ) > 0 ) {
-                        mods_to_remove.emplace( mod.str() );
-                        added_dependent = true;
-                        break;
-                    }
-                }
-            }
-        } while( added_dependent );
-
-#if defined(RELEASE)
-        std::vector<std::string> descriptions;
-        descriptions.reserve( incorrectly_installed_mods.size() );
-        for( const mod_id &mod : incorrectly_installed_mods ) {
-            const MOD_INFORMATION *const info = find_mod( mod );
-            if( info == nullptr ) {
-                continue;
-            }
-            std::string description = string_format( "%s [%s]", info->name(), mod.str() );
-            if( !info->version.empty() ) {
-                description += string_format( " (%s)", info->version );
-            }
-            description += string_format( "\n%s", info->path.generic_u8string() );
-            descriptions.emplace_back( std::move( description ) );
-        }
-        const std::string warning = string_format(
-                                        _( "<color_red>Third-party mods were installed in the built-in mod directory.</color>\n\n"
-                                           "The following mods are not distributed with this game:\n%s\n\n"
-                                           "Move them to %s and restart the game.\n\n"
-                                           "Some resources loaded from the built-in mod directory do not support "
-                                           "third-party mods.  This may cause parts of them to stop working.\n\n"
-                                           "Choose Yes only to ignore this warning, permanently remove the listed mods "
-                                           "and their dependents from this world's mod list, and continue loading." ),
-                                        string_join( descriptions, "\n\n" ), PATH_INFO::user_moddir() );
-        if( !ccb::sim::prompts::confirm_gameplay_yn(
-                "mod_manager::remove_misplaced_mods", warning ) ) {
-            return false;
-        }
-        amo.erase( std::remove_if( amo.begin(), amo.end(),
-        [&mods_to_remove, &is_virtual_mod]( const mod_id & mod ) {
-            return !is_virtual_mod( mod ) && mods_to_remove.count( mod.str() ) > 0;
-        } ), amo.end() );
-        save_mods_list( world );
-#else
-        for( const mod_id &mod : incorrectly_installed_mods ) {
-            const MOD_INFORMATION *const info = find_mod( mod );
-            if( info == nullptr ) {
-                continue;
-            }
-            DebugLog( D_WARNING, D_MAIN ) << "Third-party mod '" << mod.str()
-                                          << "' is installed in the built-in mod directory: "
-                                          << info->path.generic_u8string();
-        }
-#endif
-    }
-
+    const ccb::domains::registries::mod_migrations_state *migrations =
+        DynamicDataLoader::get_instance().find_domain_state<ccb::domains::registries::mod_migrations_state>();
     for( auto check_it = amo.begin(); check_it != amo.end(); ) {
-        if( !has_mod( *check_it ) ) {
-            if( const auto replace_it = migrated_mods.find( *check_it );
-                replace_it != migrated_mods.end() ) {
+        if( has_mod( *check_it ) ) {
+            ++check_it;
+            continue;
+        }
+        if( migrations != nullptr ) {
+            if( const auto replace_it = migrations->migrated_mods.find( *check_it );
+                replace_it != migrations->migrated_mods.end() ) {
                 const mod_id &new_id = replace_it->second;
                 if( !has_mod( new_id ) ) {
                     debugmsg( "mod_migration from '%s' specifies invalid new_id '%s'", check_it->c_str(),
@@ -502,10 +580,13 @@ bool mod_manager::check_mods_list( WORLD *world ) const
                     continue;
                 }
             }
-            const std::string cancel_option_name =
-                ccb::sim::session::get_keybind_action_name( "YESNOQUIT", "QUIT" );
-            int res = 1;
-            if( const auto it = removed_mods.find( *check_it ); it != removed_mods.end() ) {
+        }
+        const std::string cancel_option_name =
+            ccb::sim::session::get_keybind_action_name( "YESNOQUIT", "QUIT" );
+        int res = 1;
+        if( migrations != nullptr ) {
+            if( const auto it = migrations->removed_mods.find( *check_it );
+                it != migrations->removed_mods.end() ) {
                 res = ccb::sim::prompts::confirm_gameplay_ynq(
                           "mod_manager::removed_mod",
                           string_format(
@@ -518,21 +599,25 @@ bool mod_manager::check_mods_list( WORLD *world ) const
                               _( "Mod %s not found in mods folder, remove it from this world's active mods?  (%s aborts load)" ),
                               check_it->c_str(), cancel_option_name ) );
             }
-            switch( res ) {
-                case 2:
-                    return false;
-                case 1:
-                    ++check_it;
-                    break;
-                case 0:
-                    check_it = amo.erase( check_it );
-                    changed = true;
-                    break;
-                default:
-                    return false;
-            }
         } else {
-            ++check_it;
+            res = ccb::sim::prompts::confirm_gameplay_ynq(
+                      "mod_manager::missing_mod",
+                      string_format(
+                          _( "Mod %s not found in mods folder, remove it from this world's active mods?  (%s aborts load)" ),
+                          check_it->c_str(), cancel_option_name ) );
+        }
+        switch( res ) {
+            case 2:
+                return false;
+            case 1:
+                ++check_it;
+                break;
+            case 0:
+                check_it = amo.erase( check_it );
+                changed = true;
+                break;
+            default:
+                return false;
         }
     }
     // If we migrated or the player chose to remove a mod, overwrite the mod list.

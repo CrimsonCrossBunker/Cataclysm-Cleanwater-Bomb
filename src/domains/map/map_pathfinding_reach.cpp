@@ -1,4 +1,6 @@
 #include "map_internal.h"
+#include "domains/character/character.h"
+#include "domains/vehicles/vehicle.h"
 
 
 namespace

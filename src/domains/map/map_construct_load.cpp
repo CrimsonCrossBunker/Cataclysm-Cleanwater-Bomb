@@ -2,14 +2,18 @@
 #include <chrono>
 #include <cstdlib>
 #include "domains/map/tinymap.h"
+#include "domains/map/map_lazy_z.h"
 #include "domains/systems/overmapbuffer.h"
 #include "domains/worldgen/north_america_elevation.h"
 #include "domains/worldgen/omdata.h"
+#include "sim/session/sim_ui_marshal_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/opaque_sync.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/game/world_ops.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 static const ter_str_id ter_t_open_air( "t_open_air" );
 static const ter_str_id ter_t_rock( "t_rock" );
@@ -251,6 +255,9 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
                 ccb::sim::session::pump_input_events();
             }
         }
+        if( is_reality_bubble() && ccb::sim::session::on_sim_thread() ) {
+            ccb::sim::session::update_loading_progress_if_active( gridx + 1, grid_view_.mapsize() );
+        }
     }
     ccb::domains::maps::rebuild_vehicle_level_caches( *this );
 
@@ -319,7 +326,7 @@ void reconcile_loaded_craft_location( item_location &loc,
 
 void apply_loaded_submap_phase_changes( map &here, const submap &sm, const tripoint_abs_sm &pos_sm )
 {
-    if( sm.is_uniform() && sm.get_ter( point_sm_ms::zero ).obj().phase_method.empty() ) {
+    if( ( sm.get_actualize_feature_mask() & ccb::domains::maps::SMF_TER_PHASE_CHANGE ) == 0 ) {
         return;
     }
     if( here.world() == nullptr || here.world()->weather() == nullptr ) {
@@ -456,7 +463,8 @@ bool ccb::internal::map_split::omt_submaps_complete(
 
 bool ccb::internal::map_split::generate_incomplete_omt(
     map &here, mapbuffer &mb, const tripoint_abs_omt &grid_abs_omt,
-    const bool main_inbounds, bool &main_requires_cleanup )
+    const bool main_inbounds, bool &main_requires_cleanup,
+    const std::optional<int> lazy_focus_z )
 {
     smallmap tmp_map( here.world() );
     swap_map swap( *tmp_map.cast_to_map() );
@@ -466,7 +474,8 @@ bool ccb::internal::map_split::generate_incomplete_omt(
     const double slow_ms = slow_turn_threshold_ms();
     const auto gen_t0 = slow_ms > 0.0 ? std::chrono::steady_clock::now()
                         : std::chrono::steady_clock::time_point{};
-    tmp_map.generate( generation_point, calendar::now( here.world() ), true );
+    tmp_map.cast_to_map()->generate(
+        generation_point, calendar::now( here.world() ), true, true, lazy_focus_z );
     if( slow_ms > 0.0 ) {
         const double gen_ms = std::chrono::duration<double, std::milli>(
                                   std::chrono::steady_clock::now() - gen_t0 ).count();
@@ -592,8 +601,6 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
 
     const tripoint_abs_sm grid_abs_sub = abs_sub + rebase_rel( grid );
     const tripoint_abs_omt grid_abs_omt = project_to<coords::omt>( grid_abs_sub );
-    // Get the base submap "grid" is an offset from.
-    const tripoint_abs_sm grid_sm_base = project_to<coords::sm>( grid_abs_omt );
     const int start_z = grid_view_.zlevels() ? min_z() : abs_sub.z();
     const int stop_z = grid_view_.zlevels() ? max_z() : abs_sub.z();
 
@@ -612,13 +619,20 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
 
     mapbuffer &mb = submaps();
     const bool replica = ccb::internal::map_split::is_replica_window( *this );
+    const std::optional<int> lazy_focus_z =
+        ( is_reality_bubble() && grid_view_.zlevels() && !regions && !replica )
+        ? std::optional<int>( abs_sub.z() ) : std::nullopt;
     const bool intersects_original_levels = start_z <= OVERMAP_HEIGHT && stop_z >= -OVERMAP_DEPTH;
     const bool map_incomplete = intersects_original_levels &&
-                                !ccb::internal::map_split::omt_submaps_complete( mb, grid_sm_base );
+                                !ccb::domains::maps::restore_saved_omt_missing_levels_without_mapgen(
+                                    *this, mb, grid_abs_omt, lazy_focus_z );
     if( map_incomplete &&
         !ccb::internal::map_split::generate_incomplete_omt( *this, mb, grid_abs_omt, main_inbounds,
-                cache_state_._main_requires_cleanup ) ) {
+                cache_state_._main_requires_cleanup, lazy_focus_z ) ) {
         return;
+    }
+    if( intersects_original_levels && !is_reality_bubble() ) {
+        ccb::domains::maps::materialize_deferred_omt_all_z( *this, grid_abs_omt );
     }
 
     for( int z = start_z; z <= stop_z; z++ ) {
@@ -628,7 +642,9 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         set_seen_cache_dirty( z );
         set_outside_cache_dirty( z );
         set_floor_cache_dirty( z );
+        ccb::domains::maps::set_lightmap_cache_dirty_below( *this, z );
         set_pathfinding_cache_dirty( z );
+        cache_state_.bump_memory_dirty_revision();
         if( ( z < -OVERMAP_DEPTH || z > OVERMAP_HEIGHT ) && !mb.submap_exists( pos ) ) {
             const tripoint_abs_omt omt( grid_abs_omt.xy(), z );
             const oter_id terrain = overmaps().ter_existing( omt );
@@ -641,42 +657,58 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
                 mb.generate_uniform( pos, z < 0 ? ter_t_rock : ter_t_open_air );
             }
         }
-        submap *const tmpsub = mb.lookup_submap( pos );
+        submap *tmpsub = mb.lookup_submap( pos );
+        if( !tmpsub && z >= -OVERMAP_DEPTH && z <= OVERMAP_HEIGHT ) {
+            if( ccb::internal::map_split::generate_incomplete_omt( *this, mb, grid_abs_omt,
+                    main_inbounds, cache_state_._main_requires_cleanup, lazy_focus_z ) ) {
+                tmpsub = mb.lookup_submap( pos );
+            }
+        }
         const size_t index = get_nonant( tripoint_rel_sm( grid.x(), grid.y(), z ) );
         if( !tmpsub ) {
             debugmsg( "Failed to load submap at %s", pos.to_string() );
             continue;
         }
         setsubmap( index, tmpsub );
-        if( !tmpsub->active_items.empty() ) {
-            indices_.submaps_with_active_items_dirty.emplace( pos );
-        }
         const bool already_active = regions && regions->loaded_elsewhere( *this, pos );
+        ccb::internal::map_split::attach_loaded_submap_at_grid(
+            *this, grid, z, tmpsub, update_vehicles, already_active, replica, main_inbounds,
+            cache_state_._main_requires_cleanup );
+    }
+}
 
-        if( !already_active ) {
-            cleanup_loaded_submap_vehicles( *this, *tmpsub, abs_sub, grid, z, main_inbounds,
-                                            cache_state_._main_requires_cleanup );
-        }
-
-        // Update vehicle data
-        if( update_vehicles ) {
-            level_cache &map_cache = get_cache( z );
-            for( const auto &veh : tmpsub->vehicles ) {
-                if( veh->part_count() > 0 ) {
-                    ccb::internal::map_split::add_vehicle_to_list( map_cache, veh.get() );
-                }
+void ccb::internal::map_split::attach_loaded_submap_at_grid(
+    map &m, const point_bub_sm &grid, const int z, submap *const tmpsub,
+    const bool update_vehicles, const bool already_active, const bool replica,
+    const bool main_inbounds, bool &main_requires_cleanup )
+{
+    const tripoint_abs_sm grid_abs_sub = m.get_abs_sub() + rebase_rel( grid );
+    const tripoint_abs_sm pos = { grid_abs_sub.xy(), z };
+    if( !tmpsub->active_items.empty() ) {
+        m.indices().submaps_with_active_items_dirty.emplace( pos );
+    }
+    if( !already_active ) {
+        cleanup_loaded_submap_vehicles( m, *tmpsub, m.get_abs_sub(), grid, z, main_inbounds,
+                                        main_requires_cleanup );
+    }
+    if( update_vehicles && !tmpsub->vehicles.empty() ) {
+        level_cache &map_cache = m.get_cache( z );
+        for( const auto &veh : tmpsub->vehicles ) {
+            if( veh->part_count() > 0 ) {
+                veh->sim_sleeping = false;
+                veh->support_check_dirty = true;
+                ccb::internal::map_split::add_vehicle_to_list( map_cache, veh.get() );
             }
         }
-
-        if( already_active || replica ) {
-            continue;
-        }
-        if( grid_view_.zlevels() ) {
-            ccb::domains::maps::add_tree_tops( *this,  { grid.x(), grid.y(), z } );
-        }
-        // When a submap is loaded into the reality bubble, apply
-        // temperature-based phase changes
-        apply_loaded_submap_phase_changes( *this, *tmpsub, { grid_abs_sub.xy(), z } );
+    }
+    if( already_active || replica ) {
+        return;
+    }
+    if( m.supports_zlevels() ) {
+        ccb::domains::maps::add_tree_tops( m, { grid.x(), grid.y(), z } );
+    }
+    if( !tmpsub->is_deferred_mapgen() ) {
+        apply_loaded_submap_phase_changes( m, *tmpsub, pos );
     }
 }
 

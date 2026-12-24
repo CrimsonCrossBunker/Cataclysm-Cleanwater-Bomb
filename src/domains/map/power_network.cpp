@@ -69,12 +69,16 @@ void power_network_manager::deserialize( const JsonObject &data )
         net.deserialize( net_json );
         networks_[net.id] = std::move( net );
     }
+    topology_dirty_ = true;
+    has_off_map_renewables_ = true;
 }
 
 void power_network_manager::clear()
 {
     networks_.clear();
     next_id_ = 1;
+    topology_dirty_ = true;
+    has_off_map_renewables_ = false;
 }
 
 static power_network_node make_node_from_vehicle( const vehicle &veh )
@@ -147,11 +151,20 @@ void power_network_manager::finish_rebuild()
 {
     networks_ = std::move( pending_networks_ );
     next_id_ = rebuild_next_id_;
+    topology_dirty_ = false;
 
     // Clean up temporary state
     old_pos_to_id_.clear();
     claimed_ids_.clear();
     pending_networks_.clear();
+}
+
+void power_network_manager::touch_last_resolved( const time_point &now )
+{
+    for( auto &[net_id, net] : networks_ ) {
+        ( void )net_id;
+        net.last_resolved = now;
+    }
 }
 
 const power_network *power_network_manager::find_network_at(

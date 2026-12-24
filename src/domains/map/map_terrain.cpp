@@ -1,9 +1,12 @@
 #include "map_internal.h"
+#include "domains/map/map_lazy_z.h"
+#include "domains/vehicles/vehicle_sleep.h"
 #include "domains/character/player_session_state.h"
 #include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
 
 #include "domains/systems/rng.h"
+#include "domains/character/character.h"
 static const flag_id json_flag_DIGGABLE( "DIGGABLE" );
 static const flag_id json_flag_EASY_DECONSTRUCT( "EASY_DECONSTRUCT" );
 static const flag_id json_flag_FLAT( "FLAT" );
@@ -230,7 +233,7 @@ const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,
         const tripoint_bub_ms &pos )
 {
     const harvest_id &furn_harvest = map_self.furn( pos )->get_harvest( calendar::now(
-            map_self.world() ), map_self.world() );
+                                         map_self.world() ), map_self.world() );
     if( !furn_harvest.is_null() ) {
         return furn_harvest;
     }
@@ -311,7 +314,7 @@ void update_finite_liquid_on_ter_set( submap *current_submap, const point_sm_ms 
                                           old_t.liquid_source_count != std::make_pair( 0, 0 ) &&
                                           !old_t.dries_to.is_empty() && !old_t.dries_to.is_null();
     const bool phase_transition = std::find( old_t.phase_targets.begin(), old_t.phase_targets.end(),
-        new_t.id ) != old_t.phase_targets.end();
+                                  new_t.id ) != old_t.phase_targets.end();
     if( old_hidden_finite_source && !hidden_finite_source && !phase_transition ) {
         // Covering or replacing a finite water surface must not leave hidden
         // water that can reappear later. Freezing is the exception: ice
@@ -335,7 +338,7 @@ void update_finite_liquid_on_ter_set( submap *current_submap, const point_sm_ms 
             const int initial = legacy_charges > 0 ?
                                 std::min( legacy_charges, new_t.liquid_source_count.second ) :
                                 ccb::sim::random::range( world, new_t.liquid_source_count.first,
-                                    new_t.liquid_source_count.second );
+                                        new_t.liquid_source_count.second );
             current_submap->set_finite_liquid( l, initial );
         }
     } else if( !new_t.liquid_source_item_id.is_null() &&
@@ -356,7 +359,7 @@ void update_finite_liquid_on_ter_set( submap *current_submap, const point_sm_ms 
         if( !has_liquid ) {
             item water( new_t.liquid_source_item_id, calendar::start_of_cataclysm_for( world ) );
             water.charges = ccb::sim::random::range( world, new_t.liquid_source_count.first,
-                new_t.liquid_source_count.second );
+                            new_t.liquid_source_count.second );
             add_water( std::move( water ) );
         }
     }
@@ -378,6 +381,12 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         }
     }
 
+    if( !cache_state_.mapgen_in_progress ) {
+        if( const submap *const probe_sm = unsafe_get_submap_at( p );
+            probe_sm != nullptr && probe_sm->is_deferred_mapgen() ) {
+            ccb::domains::maps::materialize_deferred_at_bub( *this, p );
+        }
+    }
     point_sm_ms l;
     submap *const current_submap = unsafe_get_submap_at( tripoint_bub_ms( p ), l );
     if( current_submap == nullptr ) {
@@ -415,17 +424,29 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
 
     const trap_id placed_trap = current_submap->get_trap( l );
     ccb::internal::map_split::visit_tile_views( *this, p, [&]( map & view,
-            const tripoint_bub_ms & local ) {
+    const tripoint_bub_ms & local ) {
         ccb::domains::maps::refresh_terrain_cache( view,  local, old_t, new_t, placed_trap );
     } );
     if( new_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) !=
         old_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
         ccb::domains::maps::support_dirty( *this,  p );
     }
+    if( new_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) !=
+        old_t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
+        new_t.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) !=
+        old_t.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ||
+        new_t.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) !=
+        old_t.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ) {
+        if( const optional_vpart_position vp = veh_at( p ) ) {
+            ccb::domains::vehicles::sleep::wake_vehicle( *this, vp->vehicle(), true );
+        }
+    }
 
     update_finite_liquid_on_ter_set(
         current_submap, l, old_t, new_t, world(),
-        [&]( item water ) { add_item_impl( p, std::move( water ), 1, true ); } );
+    [&]( item water ) {
+        add_item_impl( p, std::move( water ), 1, true );
+    } );
 
     if( Character *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
         if( player_character->sees( *this, p ) ) {
@@ -508,10 +529,10 @@ void ccb::domains::maps::kill_creature( map &map_self,  const tripoint_bub_ms &p
     creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() :
                                         nullptr;
     Creature *tmp_critter = creatures != nullptr ? creatures->creature_at( map_self.get_abs( p ),
-        true ) : nullptr;
+                            true ) : nullptr;
     if( tmp_critter != nullptr ) {
         const ccb::sim::WorldRuntime *const rt = tmp_critter->world() != nullptr ? tmp_critter->world() :
-            map_self.world();
+                map_self.world();
         const bool controlled = rt != nullptr && rt->controls() != nullptr ?
                                 rt->controls()->controlled( *tmp_critter ) :
                                 ( rt != nullptr && rt->primary_avatar() == tmp_critter );

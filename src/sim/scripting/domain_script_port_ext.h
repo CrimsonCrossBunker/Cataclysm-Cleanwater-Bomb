@@ -109,6 +109,7 @@ class IDomainScriptPortExt
         virtual void on_turn();
 
         // Mapgen & native menu hooks
+        virtual bool has_mapgen_postprocess_for( std::string_view terrain_id, int zlevel ) const;
         virtual void dispatch_mapgen_postprocess( mapgendata &data );
         virtual bool dispatch_mapgen_generate( mapgendata &data );
         virtual std::vector<NativeMenuEntry> collect_native_hook_menu_entries(

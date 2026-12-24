@@ -1,5 +1,6 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "domains/worldgen/north_america_soil.h"
+#include "domains/worldgen/overmap_speculative_prefetch.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
@@ -58,19 +59,27 @@ om_direction::type overmap::random_special_rotation( const overmap_special &spec
     const bool mapped_roads = settings->place_roads || settings->overmap_highway.has_value();
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
     const point_abs_omt base = coords::project_to<coords::omt>( pos() );
-    const std::vector<overmap_special_locations> fixed = special.required_locations();
-    const oter_id sample_road = oter_type_road->get_linear( 5 );
+    const overmap_special_placement_cache &cache = special.placement_cache();
+    std::vector<overmap_special_locations> fallback_locs;
+    const std::vector<overmap_special_locations> &fixed =
+        cache.valid ? cache.req_locations : ( fallback_locs = special.required_locations() );
+    const oter_id sample_road = cache.valid ? oter_id() : oter_type_road->get_linear( 5 );
     const auto rotation = std::find_if( first, last, [&]( om_direction::type elem ) {
-        if( check_road_overlap && std::any_of( fixed.begin(), fixed.end(),
-                                               [&]( const overmap_special_locations & loc ) {
-            if( loc.p.z() != 0 || loc.can_be_placed_on( sample_road ) ) {
-                return false;
+        if( check_road_overlap ) {
+            for( std::size_t i = 0; i < fixed.size(); ++i ) {
+                const overmap_special_locations &loc = fixed[i];
+                const bool is_z0 = cache.valid ? ( cache.loc_is_z0[i] != 0 ) : ( loc.p.z() == 0 );
+                const bool allows_road = cache.valid ? ( cache.loc_allows_road[i] != 0 ) :
+                                         loc.can_be_placed_on( sample_road );
+                if( !is_z0 || allows_road ) {
+                    continue;
+                }
+                const tripoint_om_omt tile = p + om_direction::rotate( loc.p, elem );
+                if( cached_building_blocked_road( base + tile.xy().raw(),
+                                                  mapped_roads, city_streets ) ) {
+                    return false;
+                }
             }
-            const tripoint_om_omt tile = p + om_direction::rotate( loc.p, elem );
-            return north_america::building_blocked_road_at( world(), base + tile.xy().raw(),
-                    mapped_roads, city_streets );
-        } ) ) {
-            return false;
         }
         return can_place_special( special, p, elem, must_be_unexplored );
     } );
@@ -83,15 +92,20 @@ void overmap::log_unique_special( const overmap_special_id &id )
     if( contains_unique_special( id ) ) {
         debugmsg( "Overmap unique overmap special placed more than once: %s", id.str() );
     }
-    if( world() != nullptr && world()->overmaps() != nullptr ) {
+    if( spec_ctx_ != nullptr ) {
+        spec_ctx_->log_unique_special( id );
+    } else if( world() != nullptr && world()->overmaps() != nullptr ) {
         world()->overmaps()->log_unique_special( id );
     }
 }
 
 bool overmap::contains_unique_special( const overmap_special_id &id ) const
 {
+    if( gen_scratch_ != nullptr && gen_scratch_->placed_specials_valid ) {
+        return gen_scratch_->placed_special_ids.count( id ) != 0;
+    }
     return std::find_if( overmap_special_placements.begin(),
-                         overmap_special_placements.end(), [&id]( const auto & it ) {
+    overmap_special_placements.end(), [&id]( const auto & it ) {
         return it.second == id;
     } ) != overmap_special_placements.end();
 }
@@ -115,10 +129,12 @@ bool can_place_on_atlas_wilderness_lot( const overmap &om,
     }
     const std::string &type_id = tid->get_type_id().str();
     if( type_id == "farmland_straight" ) {
-        return elem.can_be_placed_on( oter_id( "field" ) );
+        static const oter_str_id oter_field( "field" );
+        return elem.can_be_placed_on( oter_field.id() );
     }
     if( type_id == "special_forest_thick" ) {
-        return elem.can_be_placed_on( oter_id( "forest_thick" ) );
+        static const oter_str_id oter_forest_thick( "forest_thick" );
+        return elem.can_be_placed_on( oter_forest_thick.id() );
     }
     return false;
 }
@@ -134,9 +150,42 @@ bool overlaps_safe_worldgen_zone( const overmap &om, overmapbuffer *omb,
                                   const point_abs_omt &base, const tripoint_om_omt &p,
                                   int spawn_radius )
 {
+    const overmap_gen_scratch *const scratch = om.gen_scratch();
+    const bool use_safe_set = scratch != nullptr;
+    if( use_safe_set ) {
+        const int z_idx = p.z() + OVERMAP_DEPTH;
+        if( z_idx >= 0 && z_idx < OVERMAP_LAYERS &&
+            ( scratch->safe_worldgen_z_mask & ( 1U << static_cast<unsigned>( z_idx ) ) ) != 0 &&
+            scratch->safe_worldgen_bits[z_idx] ) {
+            const auto &bits = *scratch->safe_worldgen_bits[z_idx];
+            const int x0 = std::max( 0, p.x() - spawn_radius );
+            const int x1 = std::min( OMAPX - 1, p.x() + spawn_radius );
+            const int y0 = std::max( 0, p.y() - spawn_radius );
+            const int y1 = std::min( OMAPY - 1, p.y() + spawn_radius );
+            for( int y = y0; y <= y1; ++y ) {
+                const int row = y * OMAPX;
+                for( int x = x0; x <= x1; ++x ) {
+                    if( bits.test( static_cast<std::size_t>( row + x ) ) ) {
+                        return true;
+                    }
+                }
+            }
+        }
+        if( p.x() - spawn_radius >= 0 && p.x() + spawn_radius < OMAPX &&
+            p.y() - spawn_radius >= 0 && p.y() + spawn_radius < OMAPY ) {
+            return false;
+        }
+        if( om.speculative_ctx() != nullptr &&
+            om.speculative_ctx()->neighbor_safe_worldgen_tiles.empty() ) {
+            return false;
+        }
+    }
     for( int x = p.x() - spawn_radius; x <= p.x() + spawn_radius; x++ ) {
         for( int y = p.y() - spawn_radius; y <= p.y() + spawn_radius; y++ ) {
             if( x >= 0 && x < OMAPX && y >= 0 && y < OMAPY ) {
+                if( use_safe_set ) {
+                    continue;
+                }
                 const auto it = om.overmap_special_placements.find( tripoint_om_omt{ x, y, p.z() } );
                 if( it != om.overmap_special_placements.end() &&
                     it->second.obj().has_flag( "SAFE_AT_WORLDGEN" ) ) {
@@ -145,6 +194,12 @@ bool overlaps_safe_worldgen_zone( const overmap &om, overmapbuffer *omb,
                 continue;
             }
             const tripoint_abs_omt target = tripoint_abs_omt{ base, p.z() } + point_rel_omt{ x, y };
+            if( om.speculative_ctx() != nullptr ) {
+                if( om.speculative_ctx()->is_neighbor_safe_worldgen_tile( target ) ) {
+                    return true;
+                }
+                continue;
+            }
             if( omb == nullptr ||
                 !omb->get_existing( coords::project_to<coords::om>( target.xy() ) ) ) {
                 continue;
@@ -158,6 +213,64 @@ bool overlaps_safe_worldgen_zone( const overmap &om, overmapbuffer *omb,
     return false;
 }
 
+bool can_place_special_loc( const overmap &om, point_abs_omt base,
+                            const tripoint_om_omt &p, om_direction::type dir,
+                            bool must_be_unexplored, int margin, bool na_active,
+                            bool dry_footprint, bool exclude_urban, int urban_clearance,
+                            const overmap_special_locations &elem, bool allows_road,
+                            bool is_z0 )
+{
+    const tripoint_om_omt rp = p + om_direction::rotate( elem.p, dir );
+    if( !overmap::inbounds( rp, margin ) ) {
+        return false;
+    }
+    if( must_be_unexplored &&
+        ( om.is_omt_generated( rp ) || om.overmap_special_placements.count( rp ) != 0 ) ) {
+        return false;
+    }
+    const oter_id &tid = om.ter( rp );
+    if( om.is_atlas_road_reserved( rp ) && !allows_road ) {
+        return false;
+    }
+    if( exclude_urban && is_z0 &&
+        north_america::in_urban_footprint( base + rp.xy().raw(), urban_clearance ) ) {
+        return false;
+    }
+    if( dry_footprint && is_z0 &&
+        !north_america::dry_building_site( om.world(), base + rp.xy().raw() ) ) {
+        return false;
+    }
+    // Only fall back to default off-surface terrain when a fixed special tile inherited
+    // surface defaults rather than declaring an explicit z-level constraint (e.g. ocean_bed).
+    if( elem.can_be_placed_on( tid ) ||
+        can_place_on_atlas_wilderness_lot( om, elem, rp, tid ) ||
+        ( elem.allow_default_terrain && rp.z() != 0 &&
+          tid == om.get_settings().default_oter[OVERMAP_DEPTH + rp.z()].id() ) ) {
+        return true;
+    }
+    if( rp.z() == 0 && na_active && !om.overmap_special_placements.count( rp ) ) {
+        const oter_id canon = north_america::canonical_wilderness_terrain( tid );
+        return canon != tid && canon.is_valid() && elem.can_be_placed_on( canon );
+    }
+    return false;
+}
+
+bool compute_dry_footprint_fallback( const std::vector<overmap_special_locations> &locs )
+{
+    static const oter_str_id oter_river_center( "river_center" );
+    static const oter_str_id oter_lake_shore( "lake_shore" );
+    static const oter_str_id oter_lake_surface( "lake_surface" );
+    static const oter_str_id oter_ocean_shore( "ocean_shore" );
+    static const oter_str_id oter_ocean_surface( "ocean_surface" );
+    return std::none_of( locs.begin(), locs.end(), []( const overmap_special_locations & elem ) {
+        return elem.p.z() == 0 && ( elem.can_be_placed_on( oter_river_center.id() ) ||
+                                    elem.can_be_placed_on( oter_lake_shore.id() ) ||
+                                    elem.can_be_placed_on( oter_lake_surface.id() ) ||
+                                    elem.can_be_placed_on( oter_ocean_shore.id() ) ||
+                                    elem.can_be_placed_on( oter_ocean_surface.id() ) );
+    } );
+}
+
 } // namespace
 
 bool overmap::can_place_special( const overmap_special &special, const tripoint_om_omt &p,
@@ -168,101 +281,73 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
     if( !special.id ) {
         return false;
     }
-    overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
-    if( ( special.has_flag( "GLOBALLY_UNIQUE" ) &&
-          !ccb::internal::overmap_split::allows_atlas_military_base( world(), special ) &&
-          omb != nullptr && omb->contains_unique_special( special.id ) ) ||
-        ( special.has_flag( "OVERMAP_UNIQUE" ) && contains_unique_special( special.id ) ) ) {
+    const overmap_special_placement_cache &cache = special.placement_cache();
+    const bool globally_unique = cache.valid ? cache.globally_unique :
+                                 special.has_flag( "GLOBALLY_UNIQUE" );
+    const bool overmap_unique = cache.valid ? cache.overmap_unique :
+                                special.has_flag( "OVERMAP_UNIQUE" );
+    const bool allows_mil = north_america::active( world() ) &&
+                            ( cache.valid ? cache.is_mil_base : special.id.str() == "mil_base" );
+    overmapbuffer *const omb =
+        ( spec_ctx_ == nullptr && world() != nullptr ) ? world()->overmaps() : nullptr;
+    const bool globally_placed = spec_ctx_ != nullptr ?
+                                 spec_ctx_->contains_unique_special( special.id ) :
+                                 ( omb != nullptr && omb->contains_unique_special( special.id ) );
+    if( ( globally_unique && !allows_mil && globally_placed ) ||
+        ( overmap_unique && contains_unique_special( special.id ) ) ) {
         return false;
     }
 
     const point_abs_omt base = coords::project_to<coords::omt>( this->pos() );
-    const std::vector<overmap_special_locations> fixed_terrains = special.required_locations();
+    const bool na_active = north_america::active( world() );
+    std::vector<overmap_special_locations> fallback_locs;
+    const std::vector<overmap_special_locations> &fixed_terrains =
+        cache.valid ? cache.req_locations : ( fallback_locs = special.required_locations() );
+    // Explicit waterfront locations opt into shoreline overlap (docks, marinas, etc.).
+    const bool dry_footprint = na_active &&
+                               ( cache.valid ? cache.dry_footprint :
+                                 compute_dry_footprint_fallback( fixed_terrains ) );
+    const overmap_special_placement_constraints &constraints = special.get_constraints();
+    // Keep wilderness/exurban specials (and their outer spawns) clear of North American cities,
+    // since place_specials() runs before build_atlas_neighborhoods() fills urban blocks.
+    const bool exclude_urban = dry_footprint &&
+                               ( cache.valid ? cache.exclude_urban :
+                                 ( special.has_flag( "WILDERNESS" ) ||
+                                   ( constraints.city_distance.min >= 5 &&
+                                     constraints.city_distance.max > std::max( OMAPX, OMAPY ) ) ) );
+    const int urban_clearance = cache.valid ? cache.urban_clearance :
+                                ( special.has_flag( "WILDERNESS" ) ?
+                                  std::clamp( constraints.city_distance.min, 2, 6 ) : 4 );
+    static const oter_str_id oter_road_nesw( "road_nesw" );
+    for( std::size_t i = 0; i < fixed_terrains.size(); ++i ) {
+        const overmap_special_locations &elem = fixed_terrains[i];
+        const bool allows_road = cache.valid ? ( cache.loc_allows_road[i] != 0 ) :
+                                 elem.can_be_placed_on( oter_road_nesw.id() );
+        const bool is_z0 = cache.valid ? ( cache.loc_is_z0[i] != 0 ) : ( elem.p.z() == 0 );
+        if( !can_place_special_loc( *this, base, p, dir, must_be_unexplored, margin, na_active,
+                                    dry_footprint, exclude_urban, urban_clearance, elem,
+                                    allows_road, is_z0 ) ) {
+            return false;
+        }
+    }
     if( !ccb::internal::overmap_split::rural_special_site_suitable(
             *this, special, base, p, dir ) ) {
         return false;
     }
-    // Explicit waterfront locations opt into shoreline overlap (docks, marinas, etc.).
-    const bool dry_footprint = north_america::active( world() ) &&
-                               std::none_of( fixed_terrains.begin(), fixed_terrains.end(),
-    []( const overmap_special_locations & elem ) {
-        return elem.p.z() == 0 && ( elem.can_be_placed_on( oter_id( "river_center" ) ) ||
-                                    elem.can_be_placed_on( oter_id( "lake_shore" ) ) ||
-                                    elem.can_be_placed_on( oter_id( "lake_surface" ) ) ||
-                                    elem.can_be_placed_on( oter_id( "ocean_shore" ) ) ||
-                                    elem.can_be_placed_on( oter_id( "ocean_surface" ) ) );
-    } );
-    // Keep wilderness/exurban specials (and their outer spawns) clear of North American cities,
-    // since place_specials() runs before build_atlas_neighborhoods() fills urban blocks.
-    const overmap_special_placement_constraints &constraints = special.get_constraints();
-    const bool exclude_urban = dry_footprint &&
-                               ( special.has_flag( "WILDERNESS" ) ||
-                                 ( constraints.city_distance.min >= 5 &&
-                                   constraints.city_distance.max > std::max( OMAPX, OMAPY ) ) );
-    const int urban_clearance = special.has_flag( "WILDERNESS" ) ?
-                                std::clamp( constraints.city_distance.min, 2, 6 ) : 4;
 
-    const bool terrain_ok = std::all_of( fixed_terrains.begin(), fixed_terrains.end(),
-                                         [&]( const overmap_special_locations & elem ) {
-        const tripoint_om_omt rp = p + om_direction::rotate( elem.p, dir );
-
-        if( !inbounds( rp, margin ) ) {
+    if( spec_ctx_ == nullptr ) {
+        const tripoint_abs_omt absolute_position =
+            tripoint_abs_omt{ base, p.z() } + point_rel_omt{ p.x(), p.y() };
+        const city &nearest_city = get_nearest_city( p );
+        const std::optional<bool> lua_condition =
+            ccb::sim::scripting::domain_script_port( world() )
+            .invoke_overmap_special_condition_handler(
+                special.id.str(), ccb::sim::scripting::to_domain_point3( absolute_position ),
+                static_cast<int>( dir ),
+                nearest_city.name, nearest_city.size, nearest_city.population );
+        if( lua_condition && !*lua_condition ) {
             return false;
         }
-
-        if( must_be_unexplored ) {
-            // If this must be unexplored, check if we've already got a submap generated
-            // or an existing overmap special placed on this tile.
-            if( is_omt_generated( rp ) || overmap_special_placements.count( rp ) != 0 ) {
-                return false;
-            }
-        }
-
-        const oter_id &tid = ter( rp );
-
-        if( is_atlas_road_reserved( rp ) && !elem.can_be_placed_on( oter_id( "road_nesw" ) ) ) {
-            return false;
-        }
-
-        if( exclude_urban && rp.z() == 0 &&
-            north_america::in_urban_footprint( base + rp.xy().raw(), urban_clearance ) ) {
-            return false;
-        }
-
-        if( dry_footprint && rp.z() == 0 &&
-            !north_america::dry_building_site( world(), base + rp.xy().raw() ) ) {
-            return false;
-        }
-
-        // Only fall back to default off-surface terrain when a fixed special tile inherited
-        // surface defaults rather than declaring an explicit z-level constraint (e.g. ocean_bed).
-        if( elem.can_be_placed_on( tid ) ||
-            can_place_on_atlas_wilderness_lot( *this, elem, rp, tid ) ||
-            ( elem.allow_default_terrain && rp.z() != 0 &&
-              tid == get_default_terrain( rp.z() ) ) ) {
-            return true;
-        }
-        if( rp.z() == 0 && north_america::active( world() ) &&
-            !overmap_special_placements.count( rp ) ) {
-            const oter_id base = north_america::canonical_wilderness_terrain( tid );
-            return base != tid && base.is_valid() && elem.can_be_placed_on( base );
-        }
-        return false;
-    } );
-    if( !terrain_ok ) {
-        return false;
-    }
-
-    const tripoint_abs_omt absolute_position =
-        tripoint_abs_omt{ base, p.z() } + point_rel_omt{ p.x(), p.y() };
-    const city &nearest_city = get_nearest_city( p );
-    const std::optional<bool> lua_condition =
-        ccb::sim::scripting::domain_script_port( world() )
-        .invoke_overmap_special_condition_handler(
-            special.id.str(), ccb::sim::scripting::to_domain_point3( absolute_position ), static_cast<int>( dir ),
-            nearest_city.name, nearest_city.size, nearest_city.population );
-    if( lua_condition && !*lua_condition ) {
-        return false;
     }
 
     // Don't spawn monster areas over locations designated as safe.
@@ -288,7 +373,9 @@ std::vector<tripoint_om_omt> overmap::place_special(
 
     if( special.has_flag( "GLOBALLY_UNIQUE" ) &&
         !ccb::internal::overmap_split::allows_atlas_military_base( world(), special ) ) {
-        if( world() != nullptr && world()->overmaps() != nullptr ) {
+        if( spec_ctx_ != nullptr ) {
+            spec_ctx_->add_unique_special( special.id );
+        } else if( world() != nullptr && world()->overmaps() != nullptr ) {
             world()->overmaps()->add_unique_special( special.id );
         }
         // Debug output if you want to know where all globally unique locations are
@@ -306,11 +393,17 @@ std::vector<tripoint_om_omt> overmap::place_special(
     for( const std::pair<om_pos_dir, std::string> &join : result.joins_used ) {
         joins_used[join.first] = join.second;
     }
+    if( gen_scratch_ != nullptr && gen_scratch_->placed_specials_valid ) {
+        gen_scratch_->placed_special_ids.insert( special.id );
+    }
     for( const tripoint_om_omt &location : result.omts_used ) {
         overmap_special_placements[location] = special.id;
         mapgen_args_index[location] = mapgen_args_p;
         if( is_safe_zone ) {
             safe_at_worldgen.emplace( location );
+            if( gen_scratch_ != nullptr ) {
+                gen_scratch_->mark_safe_worldgen( location );
+            }
         }
     }
 
@@ -368,11 +461,13 @@ std::vector<tripoint_om_omt> overmap::place_special(
             tripoint_om_omt pos = project_to<coords::omt>( it->second.rel_pos() );
             if( safe_at_worldgen.find( pos ) != safe_at_worldgen.end() ) {
                 zg.erase( it++ );
+                mark_mongroups_dirty();
             } else {
                 ++it;
             }
         }
     }
 
+    mark_static_meta_dirty();
     return result.omts_used;
 }

@@ -1,4 +1,5 @@
 #include "lua_platform_mutations_helpers.h"
+#include "domains/character/char_mutations_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 static const activity_id ACT_TREE_COMMUNION( "ACT_TREE_COMMUNION" );
@@ -159,8 +160,8 @@ TEST_CASE( "lua_platform_mutation_replace_matches_native_global_val_effect",
                 platform.handle( false ), cata::lua_platform::script_game_id( "mutation", id ) );
     REQUIRE( call.valid() );
     REQUIRE( call.get<sol::table>()["ok"].get<bool>() );
-    CHECK( legacy.player.has_permanent_trait( trait_QUICK ) );
-    CHECK( platform.player.has_permanent_trait( trait_QUICK ) );
+    CHECK( ccb::domains::character::has_permanent_trait( legacy.player,  trait_QUICK ) );
+    CHECK( ccb::domains::character::has_permanent_trait( platform.player,  trait_QUICK ) );
     CHECK_FALSE( legacy.other.has_trait( trait_QUICK ) );
     CHECK_FALSE( platform.other.has_trait( trait_QUICK ) );
 }
@@ -191,8 +192,8 @@ TEST_CASE( "lua_platform_mutation_replace_matches_native_u_val_effect_for_alpha_
                 platform.handle( true ), cata::lua_platform::script_game_id( "mutation", id ) );
     REQUIRE( call.valid() );
     REQUIRE( call.get<sol::table>()["ok"].get<bool>() );
-    CHECK( legacy.other.has_permanent_trait( trait_QUICK ) );
-    CHECK( platform.other.has_permanent_trait( trait_QUICK ) );
+    CHECK( ccb::domains::character::has_permanent_trait( legacy.other,  trait_QUICK ) );
+    CHECK( ccb::domains::character::has_permanent_trait( platform.other,  trait_QUICK ) );
     CHECK_FALSE( legacy.player.has_trait( trait_QUICK ) );
     CHECK_FALSE( platform.player.has_trait( trait_QUICK ) );
 }
@@ -272,12 +273,13 @@ TEST_CASE( "lua_platform_mutation_replace_matches_legacy_context_values_for_alph
         REQUIRE( call.get<sol::table>()["ok"].get<bool>() );
         CHECK( legacy.other.has_trait( trait_artificial_hair_buzzcut ) == platform.other.has_trait(
                    trait_artificial_hair_buzzcut ) );
-        CHECK( legacy.other.get_mutations_variants() == platform.other.get_mutations_variants() );
+        CHECK( ccb::domains::character::get_mutations_variants( legacy.other ) ==
+               ccb::domains::character::get_mutations_variants( platform.other ) );
         CHECK( legacy.other.has_trait( trait_artificial_hair_buzzcut ) );
-        REQUIRE( legacy.other.get_mutations_variants().size() == 1 );
-        REQUIRE( platform.other.get_mutations_variants().size() == 1 );
-        CHECK( legacy.other.get_mutations_variants().front().variant == "red" );
-        CHECK( platform.other.get_mutations_variants().front().variant == "red" );
+        REQUIRE( ccb::domains::character::get_mutations_variants( legacy.other ).size() == 1 );
+        REQUIRE( ccb::domains::character::get_mutations_variants( platform.other ).size() == 1 );
+        CHECK( ccb::domains::character::get_mutations_variants( legacy.other ).front().variant == "red" );
+        CHECK( ccb::domains::character::get_mutations_variants( platform.other ).front().variant == "red" );
         CHECK_FALSE( platform.player.has_trait( trait_artificial_hair_buzzcut ) );
     }
 
@@ -306,12 +308,15 @@ TEST_CASE( "lua_platform_mutation_replace_matches_legacy_context_values_for_alph
                                               cata::lua_platform::script_game_id( "mutation", trait_artificial_hair_buzzcut.str() ), variant );
         REQUIRE( call.valid() );
         REQUIRE( call.get<sol::table>()["ok"].get<bool>() );
-        CHECK( legacy.other.get_mutations_variants() == platform.other.get_mutations_variants() );
-        REQUIRE( platform.other.get_mutations_variants().size() == 1 );
-        CHECK( platform.other.get_mutations_variants().front().trait == trait_artificial_hair_buzzcut );
+        CHECK( ccb::domains::character::get_mutations_variants( legacy.other ) ==
+               ccb::domains::character::get_mutations_variants( platform.other ) );
+        REQUIRE( ccb::domains::character::get_mutations_variants( platform.other ).size() == 1 );
+        CHECK( ccb::domains::character::get_mutations_variants( platform.other ).front().trait ==
+               trait_artificial_hair_buzzcut );
         // Re-granting an existing mutation preserves its variant in the
         // native effect even though the requested context variant is white.
-        CHECK( platform.other.get_mutations_variants().front().variant == black_variant->id );
+        CHECK( ccb::domains::character::get_mutations_variants( platform.other ).front().variant ==
+               black_variant->id );
         CHECK_FALSE( platform.player.has_trait( trait_artificial_hair_buzzcut ) );
     }
 }
@@ -333,7 +338,7 @@ TEST_CASE( "lua_platform_mutation_replace_matches_empty_eoc_topic_item_variant",
     rng_set_engine_seed( 4903 );
     dialogue_action::replace_mutation(
         false, str_or_var( "artificial_hair_buzzcut" ), str_or_var( "" ) )( d );
-    const auto native_variants = legacy.player.get_mutations_variants();
+    const auto native_variants = ccb::domains::character::get_mutations_variants( legacy.player );
 
     rng_set_engine_seed( 4903 );
     const sol::protected_function_result call = platform.services["mutations"]["replace"](
@@ -341,7 +346,7 @@ TEST_CASE( "lua_platform_mutation_replace_matches_empty_eoc_topic_item_variant",
                         trait_artificial_hair_buzzcut.str() ), "" );
     REQUIRE( call.valid() );
     REQUIRE( call.get<sol::table>()["ok"].get<bool>() );
-    CHECK( platform.player.get_mutations_variants() == native_variants );
+    CHECK( ccb::domains::character::get_mutations_variants( platform.player ) == native_variants );
     REQUIRE( native_variants.size() == 1 );
     CHECK( native_variants.front().trait == trait_artificial_hair_buzzcut );
 }

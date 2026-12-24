@@ -77,7 +77,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/character/morale.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
@@ -256,23 +255,24 @@ void Character::set_gender( const bool is_male, const bool notify )
     const bool previous_gender = get_gender();
     identity_.male = is_male;
     if( notify ) {
-        notify_gender_change( previous_gender );
+        ccb::domains::character::notify_gender_change( *this,  previous_gender );
     }
 }
 
-void Character::notify_gender_change( const bool previous_gender )
+void ccb::domains::character::notify_gender_change( Character &char_self,
+        const bool previous_gender )
 {
-    const ccb::sim::WorldRuntime *const rt = world();
-    if( previous_gender == get_gender() || rt == nullptr ) {
+    const ccb::sim::WorldRuntime *const rt = char_self.world();
+    if( previous_gender == char_self.get_gender() || rt == nullptr ) {
         return;
     }
-    const bool in_world = ( !is_npc() && rt->primary_character() == this ) ||
-                          ( rt->creatures() != nullptr && rt->creatures()->shared_from( *this ) );
+    const bool in_world = ( !char_self.is_npc() && rt->primary_character() == ( &char_self ) ) ||
+                          ( rt->creatures() != nullptr && rt->creatures()->shared_from( char_self ) );
     if( !in_world ) {
         return;
     }
     ccb::sim::scripting::domain_script_port( rt ).dispatch_character_gender_changed(
-        *this, previous_gender, get_gender() );
+        char_self, previous_gender, char_self.get_gender() );
 }
 
 void Character::bind_world( ccb::sim::WorldRuntime *const w ) noexcept
@@ -304,7 +304,8 @@ void Character::bind_world( ccb::sim::WorldRuntime *const w ) noexcept
 void ccb::domains::character::setID( Character &char_self,  character_id i, bool force )
 {
     if( char_self.identity().id.is_valid() && !force ) {
-        debugmsg( "tried to set id of an npc/player, but has already a id: %d", char_self.identity().id.get_value() );
+        debugmsg( "tried to set id of an npc/player, but has already a id: %d",
+                  char_self.identity().id.get_value() );
     } else if( !i.is_valid() && !force ) {
         debugmsg( "tried to set invalid id of an npc/player: %d", i.get_value() );
     } else {
@@ -317,19 +318,19 @@ character_id Character::getID() const
     return this->identity().id;
 }
 
-void Character::swap_character( Character &other )
+void ccb::domains::character::swap_character( Character &char_self,  Character &other )
 {
     std::unique_ptr<ccb::domains::character::PlayerSessionState> self_ps =
-        std::move( mind_.player_session );
+        std::move( char_self.mind().player_session );
     std::unique_ptr<ccb::domains::character::PlayerSessionState> other_ps =
-        std::move( other.mind_.player_session );
+        std::move( other.mind().player_session );
     npc tmp_npc;
     Character &tmp = tmp_npc;
     tmp = std::move( other );
-    other = std::move( *this );
-    *this = std::move( tmp );
-    mind_.player_session = std::move( self_ps );
-    other.mind_.player_session = std::move( other_ps );
+    other = std::move( char_self );
+    char_self = std::move( tmp );
+    char_self.mind().player_session = std::move( self_ps );
+    other.mind().player_session = std::move( other_ps );
 }
 
 
@@ -347,7 +348,8 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
         size_t step = 0;
         while( remaining != static_cast<int>( tmp.size() ) && remaining > 0 && !tmp.empty() ) {
             //~ Select components from inventory to consume. %d = number of components left to consume.
-            const std::string title = string_format( _( "Select which component to use (%d left)" ), remaining );
+            const std::string title = string_format( _( "Select which component to use (%d left)" ),
+                                      remaining );
             std::vector<ccb::protocol::ChoiceOption> opts;
             opts.reserve( tmp.size() );
             for( size_t i = 0; i < tmp.size(); ++i ) {
@@ -396,7 +398,8 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
     return ret;
 }
 
-bool ccb::domains::character::use_charges_if_avail( Character &char_self,  const itype_id &it, int quantity )
+bool ccb::domains::character::use_charges_if_avail( Character &char_self,  const itype_id &it,
+        int quantity )
 {
     if( char_self.has_charges( it, quantity ) ) {
         char_self.use_charges( it, quantity );
@@ -451,7 +454,8 @@ bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_
         ccb::sim::random::chance( who.world(),  1 + who.get_dex() / 4 ) ) {
         const item &hammer = ccb::domains::character::best_item_with_quality( who,  qual_HAMMER );
         who.add_msg_if_player( colorize( _( "You swing your %s wildly!" ), c_red ), hammer.tname() );
-        const int smashskill = ccb::domains::character::get_arm_str( who ) + ccb::domains::items::damage_melee( hammer,  damage_bash );
+        const int smashskill = ccb::domains::character::get_arm_str( who ) +
+                               ccb::domains::items::damage_melee( hammer,  damage_bash );
         ccb::sim::WorldRuntime *const wr = who.world();
         cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
         map &here = wr->current_map();
@@ -486,12 +490,13 @@ uint64_t ccb::domains::character::grab_generation( const Character &char_self )
     return char_self.body_state().grab_generation_;
 }
 
-const ccb::sim::ModifierStack &ccb::domains::character::get_stat_modifiers( const Character &char_self )
+const ccb::sim::ModifierStack &ccb::domains::character::get_stat_modifiers(
+    const Character &char_self )
 {
     return char_self.body_state().stat_modifiers;
 }
 
-int Character::worn_position_to_index( int position )
+int ccb::domains::character::worn_position_to_index( int position )
 {
     return -2 - position;
 }
@@ -518,7 +523,8 @@ void ccb::domains::character::set_time_died( Character &char_self,  const time_p
     }
 }
 
-const std::bitset<NUM_VISION_MODES> &ccb::domains::character::get_vision_modes( const Character &char_self )
+const std::bitset<NUM_VISION_MODES> &ccb::domains::character::get_vision_modes(
+    const Character &char_self )
 {
     return char_self.body_state().vision_mode_cache;
 }
@@ -577,7 +583,7 @@ void Character::hurt_all_parts( const int dam, Creature *const source )
 
 units::volume Character::get_volume() const
 {
-    return get_total_volume();
+    return ccb::domains::character::get_total_volume( *this );
 }
 
 bool Character::wields_gun_item() const
@@ -594,4 +600,105 @@ bool Character::is_boarded_in_vehicle() const
 bool Character::is_npc_dead_state() const
 {
     return is_dead_state();
+}
+
+bool Character::simulates_stamina_and_cardio() const
+{
+    return true;
+}
+
+bool Character::respects_npc_needs_option() const
+{
+    return false;
+}
+
+bool Character::tracks_activity_output_items() const
+{
+    return false;
+}
+
+bool Character::uses_zone_npc_rules() const
+{
+    return false;
+}
+
+bool Character::rejects_marloss_food() const
+{
+    return false;
+}
+
+bool Character::allows_ai_molotov_fire_source() const
+{
+    return false;
+}
+
+bool Character::uses_npc_chargen_tables() const
+{
+    return false;
+}
+
+bool Character::counts_as_npc_for_missions() const
+{
+    return false;
+}
+
+bool Character::uses_npc_activity_catchup() const
+{
+    return false;
+}
+
+bool Character::allows_unwitnessed_vehicle_theft() const
+{
+    return false;
+}
+
+bool Character::is_player_ally_character() const
+{
+    return true;
+}
+
+const faction_price_rule *Character::find_trade_price_rules(
+    const item &, const Character * ) const
+{
+    return nullptr;
+}
+
+std::string Character::get_zeus_faction_id() const
+{
+    return std::string();
+}
+
+bool Character::has_npc_class_title() const
+{
+    return false;
+}
+
+bool Character::can_provide_npc_trade_services() const
+{
+    return false;
+}
+
+std::string_view Character::trade_party_kind() const
+{
+    return "character";
+}
+
+uint64_t Character::platform_identity_gen() const
+{
+    return 0;
+}
+
+bool Character::is_in_safe_space() const
+{
+    return true;
+}
+
+bool Character::is_mp_player_proxy() const
+{
+    return false;
+}
+
+bool Character::is_harvest_self_care_goal() const
+{
+    return false;
 }

@@ -1,5 +1,7 @@
 #include "activities/activity_actor.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_tools_medical.h"
+#include "activities/actor_defs_zone_multi.h"
 
 #include <cmath>
 #include <cstddef>
@@ -40,6 +42,7 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 static const item_group_id
 Item_spawn_data_SUS_trash_forest_no_manmade( "SUS_trash_forest_no_manmade" );
@@ -202,7 +205,7 @@ void notify_fertilized_plant( map &here, Character &who, const tool_activity_tar
     const furn_str_id furniture = here.furn( fertilized_position ).id();
     const itype_id seed_id = fertilized_seed->typeId();
     const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( here,
-        fertilized_position );
+                          fertilized_position );
     const std::string stage = stage_idx >= 0 ?
                               fertilized_seed->type->seed->get_growth_stages()[stage_idx].first.str() : "";
     if( here.world() != nullptr && here.world()->events() != nullptr ) {
@@ -222,7 +225,7 @@ void notify_fertilized_plant( map &here, Character &who, const tool_activity_tar
             { "reduction_turns", static_cast<double>( to_turns<int>( reduction ) ) },
             {
                 "actor_is_npc",
-                !( who.world() != nullptr && who.world()->controls() != nullptr ?
+                !( who.world() != nullptr &&who.world()->controls() != nullptr ?
                    who.world()->controls()->controlled( who ) : who.has_native_player_control() ) ? 1.0 : 0.0
             }
         } );
@@ -251,7 +254,7 @@ void fertilize_seeded_plant_tile( map &here, Character &who, const tripoint_bub_
         return;
     }
     const time_duration mature_threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
-        mature_stage_idx );
+                                           mature_stage_idx );
     const float crop_growth_speed = ::options_manager::get_option<float>(
                                         who.world() != nullptr ? who.world()->options() : nullptr,
                                         "CROP_GROWTH_SPEED" );
@@ -398,7 +401,8 @@ std::unique_ptr<activity_actor> fertilize_plant_activity_actor::deserialize( Jso
 
 std::optional<itype_id> multi_farm_activity_actor::query_fertilizer( Character &you )
 {
-    std::vector<item_location> f_inv = ccb::domains::character::cache_get_items_with( you,  flag_FERTILIZER );
+    std::vector<item_location> f_inv = ccb::domains::character::cache_get_items_with( you,
+                                       flag_FERTILIZER );
     if( f_inv.empty() ) {
         ccb::sim::messages::push( you.world(),  m_info, _( "You have no fertilizer." ) );
         return std::nullopt;
@@ -513,7 +517,8 @@ bool forage_activity_actor::continue_work( player_activity &act, Character &who 
         return false;
     }
     map &here = target_map( who );
-    const int current_season = static_cast<int>( season_of_year( who.world(), calendar::now( who.world() ) ) );
+    const int current_season = static_cast<int>( season_of_year( who.world(),
+                               calendar::now( who.world() ) ) );
     if( who.is_mounted() ||
         !here.ter( here.get_bub( *target ) )->has_examine( iexamine::shrub_wildveggies ) ||
         ( season >= 0 && current_season != season ) ) {
@@ -609,7 +614,8 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     }
     std::vector<item_location> products;
     for( item &value : generated ) {
-        item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ), std::move( value ) );
+        item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ),
+                       std::move( value ) );
         if( !stored.is_null() ) {
             products.emplace_back( map_cursor( here, origin ), &stored );
         }

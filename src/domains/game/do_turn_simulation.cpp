@@ -37,6 +37,7 @@
 #include "domains/map/field.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/game_io_internal.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "domains/systems/game_constants.h"
@@ -50,7 +51,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/options.h"
 #include "domains/worldgen/overmap_ui.h"
 #include "domains/systems/overmapbuffer.h"
@@ -78,6 +78,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 class Creature;
 #include "domains/game/do_turn_internal.h"
@@ -403,11 +405,17 @@ void finish_suffix_world_and_avatar( ccb::sim::WorldRuntime &wr, ccb::sim::SimWo
     }
     timings.env_ms = timed_phase_ms( slow_ms, [&]() {
         const bool actor_valid = update_character_environment( sw.u, wr );
-        if( calendar::once_every( wr, 1_minutes ) ) {
-            for( npc &guy : all_npcs( wr ) ) {
-                if( !guy.has_native_player_control() ) {
+        constexpr int64_t kMoralePeriod = to_turns<int64_t>( 1_minutes );
+        const int64_t turn_bucket =
+            to_turns<int64_t>( calendar::now( wr ) - calendar::turn_zero ) % kMoralePeriod;
+        for( npc &guy : all_npcs( wr ) ) {
+            if( !guy.has_native_player_control() ) {
+                const int64_t npc_slot =
+                    ( static_cast<int64_t>( guy.getID().get_value() ) % kMoralePeriod +
+                      kMoralePeriod ) % kMoralePeriod;
+                if( npc_slot == turn_bucket ) {
                     ccb::domains::character::update_morale( guy );
-                    guy.check_and_recover_morale();
+                    ccb::domains::character::check_and_recover_morale( guy );
                 }
             }
         }
@@ -468,6 +476,10 @@ void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
     }
     sw.debug_hour_timer.print_time( &wr );
     sw.local_player_control_ptr->update_body();
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
+    if( mapbuffer *const mb = wr.submaps() ) {
+        mb->drain_retired_submaps( 256U );
+    }
     const double autosave_ms = ( !is_client &&
                                  options_manager::get_option<bool>( wr.options(), "AUTOSAVE" ) &&
                                  !sw.u.is_dead_state() )

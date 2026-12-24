@@ -2,7 +2,6 @@
 #ifndef CATA_SRC_DOMAINS_NPC_NPC_INTERNAL_H
 #define CATA_SRC_DOMAINS_NPC_NPC_INTERNAL_H
 
-#include "domains/npc/npc.h" // IWYU pragma: export
 #include "domains/npc/npc_lifetime.h" // IWYU pragma: export
 #include "domains/items/item_disposition.h" // IWYU pragma: export
 
@@ -36,7 +35,6 @@
 #include <vector> // IWYU pragma: export
 
 #include "domains/items/active_item_cache.h" // IWYU pragma: export
-#include "activities/activity_actor_definitions.h" // IWYU pragma: export
 #include "activities/activity_type.h" // IWYU pragma: export
 #include "domains/items/auto_pickup.h" // IWYU pragma: export
 #include "domains/camp/basecamp.h" // IWYU pragma: export
@@ -48,7 +46,6 @@
 #include "domains/systems/cata_algo.h" // IWYU pragma: export
 #include "domains/systems/cata_assert.h" // IWYU pragma: export
 #include "domains/systems/catacharset.h" // IWYU pragma: export
-#include "domains/character/character.h" // IWYU pragma: export
 #include "domains/character/character_action_guard.h" // IWYU pragma: export
 #include "domains/character/character_attire.h" // IWYU pragma: export
 #include "domains/character/character_id.h" // IWYU pragma: export
@@ -87,7 +84,6 @@
 #include "domains/items/harvest.h" // IWYU pragma: export
 #include "domains/iexamine/iexamine.h" // IWYU pragma: export
 #include "domains/items/inventory.h" // IWYU pragma: export
-#include "item.h" // IWYU pragma: export
 #include "domains/items/item_group.h" // IWYU pragma: export
 #include "domains/items/item_location.h" // IWYU pragma: export
 #include "domains/items/item_transformation.h" // IWYU pragma: export
@@ -97,7 +93,6 @@
 #include "domains/map/line.h" // IWYU pragma: export
 #include "domains/systems/lru_cache.h" // IWYU pragma: export
 #include "domains/systems/magic.h" // IWYU pragma: export
-#include "domains/map/map.h" // IWYU pragma: export
 #include "domains/map/map_iterator.h" // IWYU pragma: export
 #include "domains/map/map_scale_constants.h" // IWYU pragma: export
 #include "domains/map/map_selector.h" // IWYU pragma: export
@@ -107,7 +102,6 @@
 #include "domains/systems/messages.h" // IWYU pragma: export
 #include "domains/missions/mission.h" // IWYU pragma: export
 #include "domains/missions/mission_companion.h" // IWYU pragma: export
-#include "domains/creatures/monster.h" // IWYU pragma: export
 #include "domains/creatures/mtype.h" // IWYU pragma: export
 #include "domains/character/mutation.h" // IWYU pragma: export
 #include "domains/npc/npc_attack.h" // IWYU pragma: export
@@ -151,7 +145,6 @@
 #include "domains/systems/units.h" // IWYU pragma: export
 #include "domains/systems/value_ptr.h" // IWYU pragma: export
 #include "domains/vehicles/veh_type.h" // IWYU pragma: export
-#include "domains/vehicles/vehicle.h" // IWYU pragma: export
 #include "domains/vehicles/vehicle_selector.h" // IWYU pragma: export
 #include "domains/game/viewer.h" // IWYU pragma: export
 #include "domains/items/visitable.h" // IWYU pragma: export

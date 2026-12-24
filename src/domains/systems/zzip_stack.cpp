@@ -17,9 +17,11 @@ static constexpr std::string_view kWarmSuffix = ".warm.zzip";
 static constexpr std::string_view kHotSuffix = ".hot.zzip";
 
 zzip_stack::zzip_stack( std::filesystem::path const &path,
-                        std::filesystem::path const &dictionary ) noexcept :
+                        std::filesystem::path const &dictionary,
+                        zzip_rw_context *const rw_ctx ) noexcept :
     path_{ path },
-       dictionary_{ dictionary }
+       dictionary_{ dictionary },
+       rw_ctx_{ rw_ctx }
 {}
 
 zzip_stack::~zzip_stack() noexcept = default;
@@ -32,6 +34,16 @@ std::shared_ptr<zzip_stack> zzip_stack::load( std::filesystem::path const &path,
     }
     // We lazily load and populate entries to avoid unnecessary overhead on short reads.
     return std::shared_ptr<zzip_stack>( new zzip_stack{ path, dictionary_path } );
+}
+
+std::shared_ptr<zzip_stack> zzip_stack::load_with_context( std::filesystem::path const &path,
+        std::filesystem::path const &dictionary_path,
+        zzip_rw_context &rw_ctx )
+{
+    if( !assure_dir_exist( path ) ) {
+        return nullptr;
+    }
+    return std::shared_ptr<zzip_stack>( new zzip_stack{ path, dictionary_path, &rw_ctx } );
 }
 
 bool zzip_stack::add_file( std::filesystem::path const &zzip_relative_path,
@@ -340,7 +352,9 @@ std::optional<zzip> zzip_stack::load_temp( file_temp temp ) const
 
     std::filesystem::path zzip_path = filename_of_temp( path_, temp );
 
-    std::optional<zzip> z = zzip::load( path_ / zzip_path, dictionary_ );
+    std::optional<zzip> z = rw_ctx_ != nullptr
+                            ? zzip::load_with_context( path_ / zzip_path, dictionary_, *rw_ctx_ )
+                            : zzip::load( path_ / zzip_path, dictionary_ );
     if( !z ) {
         throw std::runtime_error( "Cannot open compressed save archive: " +
                                   ( path_ / zzip_path ).generic_u8string() );

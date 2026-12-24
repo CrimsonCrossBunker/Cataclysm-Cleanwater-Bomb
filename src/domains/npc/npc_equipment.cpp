@@ -12,6 +12,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
+#include "activities/actor_defs_study_loot.h"
 
 static const efftype_id effect_mending( "mending" );
 static const item_group_id Item_spawn_data_guns_pistol_common( "guns_pistol_common" );
@@ -139,7 +142,7 @@ void npc::starting_weapon( const npc_class_id &type )
     item_location weapon = get_wielded_item();
     if( weapon ) {
         if( weapon->is_gun() ) {
-            const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *(weapon) );
+            const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *( weapon ) );
             const bool is_multi_well = well_defaults.size() > 1;
             bool any_well_default = false;
             for( const itype_id &mag_id : well_defaults ) {
@@ -149,9 +152,10 @@ void npc::starting_weapon( const npc_class_id &type )
                 }
             }
             if( is_multi_well && any_well_default ) {
-                ccb::domains::items::dress_magazine_wells( *(weapon),  /*insert_default_mag=*/true, /*fill_with_default_ammo=*/true );
-            } else if( !ccb::domains::items::magazine_default( *(weapon) ).is_null() ) {
-                weapon->ammo_set( ccb::domains::items::magazine_default( *(weapon) )->magazine->default_ammo );
+                ccb::domains::items::dress_magazine_wells( *
+                        ( weapon ),  /*insert_default_mag=*/true, /*fill_with_default_ammo=*/true );
+            } else if( !ccb::domains::items::magazine_default( *( weapon ) ).is_null() ) {
+                weapon->ammo_set( ccb::domains::items::magazine_default( *( weapon ) )->magazine->default_ammo );
             } else if( !weapon->ammo_default().is_null() ) {
                 weapon->ammo_set( weapon->ammo_default() );
             } else {
@@ -223,7 +227,8 @@ time_duration npc::time_to_read( const item &book, const Character &reader ) con
     // Reading speed is assumed to be how well you learn from books (as opposed to hands-on experience)
     const bool try_understand = ccb::domains::character::fun_to_read( reader,  book ) ||
                                 reader.get_knowledge_level( skill ) < type->level;
-    int reading_speed = try_understand ? std::max( ccb::domains::character::read_speed( reader ), ccb::domains::character::read_speed( *this ) ) : ccb::domains::character::read_speed( *this );
+    int reading_speed = try_understand ? std::max( ccb::domains::character::read_speed( reader ),
+                        ccb::domains::character::read_speed( *this ) ) : ccb::domains::character::read_speed( *this );
 
     time_duration retval = type->time * reading_speed / 100;
     const bool ignore_light = book.has_flag( flag_CAN_USE_IN_DARK );
@@ -289,7 +294,7 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
     const character_action_guard wearer( *this );
     Character *donor = offered && *offered ? offered->carrier() : nullptr;
     const std::optional<character_action_guard> giver = donor ?
-        std::optional<character_action_guard>( std::in_place, *donor ) : std::nullopt;
+            std::optional<character_action_guard>( std::in_place, *donor ) : std::nullopt;
     std::set<int64_t> replaceable;
     if( offered ) {
         std::vector<item *> garments;
@@ -303,7 +308,8 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
     const auto put_on = [&]() {
         return offered ? ( giver && *giver && *offered &&
                            ( *offered )->typeId() == it.typeId() &&
-                           ( *offered )->count() == it.count() && ccb::domains::character::wear_transferred_item( *this,  *offered, *donor ) ) :
+                           ( *offered )->count() == it.count() &&
+                           ccb::domains::character::wear_transferred_item( *this,  *offered, *donor ) ) :
                !!wear_item( it, false );
     };
 
@@ -408,7 +414,7 @@ static void choose_best_MA_style( npc *you )
     // Evaluate either the weapon we have, or fake weapon(fists)
     item_location wpn_location = you->get_wielded_item();
     const item &weapon = wpn_location ? *wpn_location : null_item_reference();
-    double best_wpn_value = ccb::domains::character::evaluate_weapon( *(you),  weapon );
+    double best_wpn_value = ccb::domains::character::evaluate_weapon( *( you ),  weapon );
 
     // And then see if switching style will improve our evaluation
     const pimpl<character_martial_arts> &MA_data = you->progression().martial_arts_data;
@@ -420,7 +426,7 @@ static void choose_best_MA_style( npc *you )
         MA_data->ma_static_effects( *you );
         // We need to reset weapon_value before each comparison or else it will return the same stale value
         you->mind().cached_info.erase( "weapon_value" );
-        const double compared_wpn_value = ccb::domains::character::evaluate_weapon( *(you),  weapon );
+        const double compared_wpn_value = ccb::domains::character::evaluate_weapon( *( you ),  weapon );
         if( compared_wpn_value > best_wpn_value ) {
             best_wpn_value = compared_wpn_value;
             best_style = style;
@@ -525,7 +531,7 @@ bool npc::wield_offered_item( item_location &source, Character &donor )
     const int offered_count = source->count();
     if( has_wield_conflicts( *source ) ) {
         item_location old = get_wielded_item();
-        if( !old || !can_unwield( *old ).success() ||
+        if( !old || !ccb::domains::character::can_unwield( *this,  *old ).success() ||
             craft_reservation::contains_reserved_or_live_craft( world(), *old ) ) {
             return false;
         }
@@ -539,7 +545,8 @@ bool npc::wield_offered_item( item_location &source, Character &donor )
                     mod_moves( -wear_cost );
                 }
             } else {
-                const bool can_stash_old = ccb::domains::character::can_stash( *this,  *old ) && !ccb::domains::items::will_spill( *(old) );
+                const bool can_stash_old = ccb::domains::character::can_stash( *this,  *old ) &&
+                                           !ccb::domains::items::will_spill( *( old ) );
                 const item_disposition disposition{ can_stash_old ? "inventory" : "drop", 0, 0 };
                 if( !execute_item_disposition( *this, old, disposition ) ) {
                     return false;
@@ -548,7 +555,8 @@ bool npc::wield_offered_item( item_location &source, Character &donor )
         }
     }
     if( !receiver || !giver || !source || source->typeId() != offered_type ||
-        source->count() != offered_count || !ccb::domains::character::wield_transferred_item( *this,  source, donor ) ) {
+        source->count() != offered_count ||
+        !ccb::domains::character::wield_transferred_item( *this,  source, donor ) ) {
         return false;
     }
     if( receiver ) {
@@ -579,9 +587,9 @@ void npc::invalidate_range_cache()
         confident_range_cache = 1;
     } else if( weapon->is_gun() ) {
         confident_range_cache = confident_shoot_range( *weapon,
-            ccb::domains::character::most_accurate_aiming_method_limit( *this,  *weapon ) );
+                                ccb::domains::character::most_accurate_aiming_method_limit( *this,  *weapon ) );
     } else {
-        confident_range_cache = ccb::domains::items::reach_range( *(weapon),  *this ).first;
+        confident_range_cache = ccb::domains::items::reach_range( *( weapon ),  *this ).first;
     }
 }
 

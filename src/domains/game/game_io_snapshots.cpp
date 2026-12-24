@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "domains/savegame/async_save_writer.h"
 #include "domains/systems/auto_note.h"
 #include "domains/items/auto_pickup.h"
 #include "domains/systems/calendar.h"
@@ -63,6 +64,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 #if defined(_WIN32)
     #if 1 // HACK: Hack to prevent reordering of #include "platform_win.h" by IWYU
@@ -82,7 +85,7 @@ void write_memorial_file( ccb::sim::WorldRuntime &wr, std::string sLastWords )
     WORLD *cur = wr.current_world();
     const std::string &memorial_dir = PATH_INFO::memorialdir();
     const std::string &memorial_active_world_dir = memorial_dir +
-        cur->world_name + "/";
+            cur->world_name + "/";
 
     //Check if both dirs exist. Nested assure_dir_exist fails if the first dir of the nested dir does not exist.
     if( !assure_dir_exist( memorial_dir ) ) {
@@ -93,7 +96,7 @@ void write_memorial_file( ccb::sim::WorldRuntime &wr, std::string sLastWords )
 
     if( !assure_dir_exist( memorial_active_world_dir ) ) {
         dbg( D_ERROR ) <<
-        "game:write_memorial_file: Unable to make active world directory in memorial directory.";
+                       "game:write_memorial_file: Unable to make active world directory in memorial directory.";
         debugmsg( "Could not make '%s' directory", memorial_active_world_dir );
         return;
     }
@@ -114,7 +117,8 @@ void write_memorial_file( ccb::sim::WorldRuntime &wr, std::string sLastWords )
         !options_manager::get_option<bool>( wr.options(), "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale {"C"};
-        std::replace_copy_if( std::begin( sw.u.identity().name ), std::begin( sw.u.identity().name ) + truncated_name_len,
+        std::replace_copy_if( std::begin( sw.u.identity().name ),
+                              std::begin( sw.u.identity().name ) + truncated_name_len,
                               std::ostream_iterator<char>( memorial_file_path ),
         [&]( const char c ) {
             return !std::isgraph( c, locale ) || !is_char_allowed( c );
@@ -170,6 +174,25 @@ void init_autosave( ccb::sim::WorldRuntime &wr )
     sw.last_save_timestamp = std::time( nullptr );
 }
 
+namespace
+{
+void mark_pending_manual_quicksave(
+    ccb::domains::savegame::save_generation_state &gen_state,
+    const cata_path &world_folder )
+{
+    gen_state.pending_manual_quicksave = true;
+    if( !gen_state.pending_async_saves.empty() ) {
+        gen_state.pending_async_saves.back().manual_quicksave = true;
+    }
+    if( save_snapshot::dimension_rollback_exists( world_folder ) ) {
+        gen_state.pending_discard_dimension_rollback = true;
+        if( !gen_state.pending_async_saves.empty() ) {
+            gen_state.pending_async_saves.back().discard_dimension_rollback = true;
+        }
+    }
+}
+} // namespace
+
 void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
@@ -192,38 +215,70 @@ void quicksave( ccb::sim::WorldRuntime &wr, bool automatic )
         return;
     }
     const bool finishing_dimension_rollback = !automatic &&
-        save_snapshot::dimension_transition_pending( cur->folder_path() );
-    //Don't autosave if the player hasn't done anything since the last autosave/quicksave,
-    if( !sw.moves_since_last_save && !sw.dimension_checkpoint_pending &&
+            save_snapshot::dimension_transition_pending( cur->folder_path() );
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
+    ccb::domains::savegame::save_generation_state &gen_state =
+        ccb::domains::savegame::get_save_generation_state( &wr );
+    // Don't autosave if the player hasn't done anything since the last autosave/quicksave;
+    // manual quicksaves always persist 0-move changes (notes, zones, autopickup, diary, Lua state).
+    if( automatic && !sw.moves_since_last_save && !sw.dimension_checkpoint_pending &&
         !cur->world_saves.empty() && !finishing_dimension_rollback ) {
         return;
     }
-    ccb::sim::messages::push( &wr,  m_info, _( "Saving game, this may take a while." ) );
+    // Avoid re-serializing identical state when an autosave for the same turn is already queued.
+    if( automatic && gen_state.pending_async_gen != 0 &&
+        sw.moves_since_last_save <= gen_state.pending_moves_snapshot &&
+        !sw.dimension_checkpoint_pending &&
+        !finishing_dimension_rollback ) {
+        ccb::internal::game_io_split::poll_async_save_completion( wr );
+        return;
+    }
 
     time_t now = std::time( nullptr ); //timestamp for start of saving procedure
 
     //perform save
     bool saved = false;
-    ccb::sim::prompts::with_gameplay_static_popup(
-        _( "Saving game, this may take a while." ),
-    [&]() {
-        ccb::sim::session::redraw_viewport();
-        ccb::sim::session::refresh_display();
-        saved = save( wr );
-    } );
+    const bool use_async_pipeline =
+        !sw.dimension_checkpoint_pending &&
+        ccb::domains::savegame::get_async_save_writer_or_null( wr ) != nullptr;
+    if( use_async_pipeline ) {
+        ccb::sim::messages::push( &wr, m_info,
+                                  automatic ? _( "Saving game, this may take a while." )
+                                  : _( "Saving game in background…" ) );
+        saved = save_async_background( wr );
+        if( saved ) {
+            if( !automatic ) {
+                mark_pending_manual_quicksave( gen_state, cur->folder_path() );
+            }
+            // Poll immediately in case the worker already drained or fell back synchronously.
+            ccb::internal::game_io_split::poll_async_save_completion( wr );
+        }
+    } else {
+        ccb::sim::messages::push( &wr, m_info, _( "Saving game, this may take a while." ) );
+        ccb::sim::prompts::with_gameplay_static_popup(
+            _( "Saving game, this may take a while." ),
+        [&]() {
+            ccb::sim::session::redraw_viewport();
+            ccb::sim::session::refresh_display();
+            saved = save( wr );
+        } );
+        if( saved && !automatic ) {
+            discard_dimension_rollback_snapshot( wr );
+            sw.moves_since_last_save = 0;
+        }
+    }
     if( !saved ) {
         return;
     }
-    if( !automatic ) {
-        discard_dimension_rollback_snapshot( wr );
-    }
-    //Now reset counters for autosaving, so we don't immediately autosave after a quicksave or autosave.
-    sw.moves_since_last_save = 0;
     sw.last_save_timestamp = now;
 }
 
 void quickload( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before quickload." );
+    }
+    ccb::internal::game_io_split::poll_async_save_completion( wr );
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
         return;
@@ -295,7 +350,8 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
         }
 
         if( sel.action == save_snapshot::menu_action::create ) {
-            // Persist current progress, then snapshot the whole world directory.
+            // Persist current progress (save() drains pending async saves), then
+            // snapshot the whole world directory.
             if( !save( wr ) ) {
                 ccb::sim::messages::push(
                     &wr, m_info, "%s",
@@ -317,6 +373,12 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
             if( ccb::sim::prompts::confirm_gameplay_yn(
                     "game_io::snapshot_delete",
                     string_format( _( "Permanently delete snapshot \"%s\"?" ), sel.chosen.name ) ) ) {
+                if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+                    ccb::sim::messages::push(
+                        &wr, m_warning, "%s",
+                        _( "Background save failed while flushing before deleting snapshot." ) );
+                    continue;
+                }
                 save_snapshot::delete_snapshot( world_dir, sel.chosen.dir_name );
             }
             continue;
@@ -330,6 +392,9 @@ void snapshot_menu( ccb::sim::WorldRuntime &wr )
             continue;
         }
 
+        if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+            debugmsg( "Failed to flush pending async saves before restoring snapshot." );
+        }
         // Drop in-memory map/overmap buffers BEFORE touching the files on disk.
         // On Windows the prefetcher can hold mmap handles on maps/*.zzip, which
         // would make the restore's deletes fail; clearing here releases them.
@@ -381,16 +446,19 @@ void quit_to_last_snapshot( ccb::sim::WorldRuntime &wr )
     const save_snapshot::snapshot_info &latest = snaps.front();
 
     const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
-            &wr,
-            ccb::protocol::ChoiceSpec::confirm(
-                "game_io::quit_snapshot_confirm",
-                string_format(
-                    _( "Quit to the most recent snapshot \"%s\"?  Progress since then will be lost." ),
-                    latest.name ), false ) );
+                &wr,
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game_io::quit_snapshot_confirm",
+                    string_format(
+                        _( "Quit to the most recent snapshot \"%s\"?  Progress since then will be lost." ),
+                        latest.name ), false ) );
     if( confirm_ans == nullptr || confirm_ans->cancelled || !confirm_ans->confirmed ) {
         return;
     }
 
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        debugmsg( "Failed to flush pending async saves before quitting to snapshot." );
+    }
     // Drop in-memory buffers and the live map BEFORE touching files: it releases
     // any mmap handles (so the restore's deletes succeed on Windows) and avoids
     // leaving the map holding freed submap pointers.
@@ -433,6 +501,12 @@ void save_pending_dimension_checkpoint( ccb::sim::WorldRuntime &wr )
 
 void ensure_dimension_rollback_snapshot( ccb::sim::WorldRuntime &wr )
 {
+    if( !ccb::domains::savegame::flush_async_saves( &wr ) ) {
+        ccb::sim::messages::push(
+            &wr, m_warning,
+            _( "Background save failed before creating the dimension rollback snapshot." ) );
+        return;
+    }
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     WORLD *cur = wr.current_world();
     if( cur == nullptr || cur->world_saves.empty() ) {

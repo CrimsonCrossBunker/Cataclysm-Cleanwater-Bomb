@@ -21,7 +21,7 @@
 #include "domains/missions/mission.h"
 #include "domains/movement/move_mode.h"
 #include "domains/creatures/mtype.h"
-#include "domains/npc/npc.h"
+#include "domains/npc/npc_types.h"
 #include "domains/character/vitamin.h"
 
 namespace cata::lua_platform

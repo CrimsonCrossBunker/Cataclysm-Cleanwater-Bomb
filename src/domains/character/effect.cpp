@@ -10,7 +10,6 @@
 
 #include "domains/character/bodypart.h"
 #include "domains/systems/cata_assert.h"
-#include "domains/character/character.h"
 #include "domains/systems/color.h"
 #include "domains/systems/debug.h"
 #include "domains/character/effect_source.h"
@@ -205,7 +204,7 @@ void effect_type::load_mod_data( const JsonObject &j )
     to_extract[1] = j.has_object( MOD_TYPE_STRINGS[1] ) ?
                     std::optional<JsonObject>( j.get_object( MOD_TYPE_STRINGS[1] ) ) : std::nullopt;
 
-    const auto extract_periodic = [&]( const char *effect_name, const std::string &prefix,
+    const auto extract_periodic = [&]( const char *effect_name, const std::string & prefix,
     const bool has_min_val, const bool has_max_val ) {
         std::vector<std::pair<std::string, mod_action>> keys = {
             { prefix + "_amount", mod_action::AMOUNT },
@@ -225,11 +224,12 @@ void effect_type::load_mod_data( const JsonObject &j )
     };
 
     for( const auto &[name, key] : std::array<std::pair<const char *, const char *>, 10> {{
-            { "STR", "str_mod" }, { "DEX", "dex_mod" }, { "PER", "per_mod" },
-            { "INT", "int_mod" }, { "SPEED", "speed_mod" }, { "DODGE", "dodge_mod" },
-            { "HIT", "hit_mod" }, { "BASH", "bash_mod" }, { "CUT", "cut_mod" },
-            { "SIZE", "size_mod" }
-        }} ) {
+        { "STR", "str_mod" }, { "DEX", "dex_mod" }, { "PER", "per_mod" },
+        { "INT", "int_mod" }, { "SPEED", "speed_mod" }, { "DODGE", "dodge_mod" },
+        { "HIT", "hit_mod" }, { "BASH", "bash_mod" }, { "CUT", "cut_mod" },
+        { "SIZE", "size_mod" }
+    }
+} ) {
         extract_effect( to_extract, name, { { key, mod_action::MIN } } );
     }
 
@@ -240,33 +240,35 @@ void effect_type::load_mod_data( const JsonObject &j )
         bool has_max_val;
     };
     static constexpr std::array<periodic_spec, 19> periodic_specs = {{
-        { "PAIN", "pain", false, true },
-        { "HURT", "hurt", false, false },
-        { "SLEEP", "sleep", false, false },
-        { "PKILL", "pkill", false, true },
-        { "STIM", "stim", true, true },
-        { "FOCUS", "focus", true, true },
-        { "HEALTH", "health", true, true },
-        { "H_MOD", "h_mod", true, true },
-        { "SENSITIVE", "sensitive", true, true },
-        { "SEN_MOD", "sen_mod", true, true },
-        { "RAD", "rad", false, true },
-        { "HUNGER", "hunger", true, true },
-        { "THIRST", "thirst", true, true },
-        { "PERSPIRATION", "perspiration", true, true },
-        { "SLEEPINESS", "sleepiness", true, true },
-        { "STAMINA", "stamina", false, true },
-        { "BLOOD_PRESSURE", "blood_pressure", true, true },
-        { "HEART_RATE", "heart_rate", true, true },
-        { "RESPIRATORY_RATE", "respiratory_rate", true, true },
-    }};
+            { "PAIN", "pain", false, true },
+            { "HURT", "hurt", false, false },
+            { "SLEEP", "sleep", false, false },
+            { "PKILL", "pkill", false, true },
+            { "STIM", "stim", true, true },
+            { "FOCUS", "focus", true, true },
+            { "HEALTH", "health", true, true },
+            { "H_MOD", "h_mod", true, true },
+            { "SENSITIVE", "sensitive", true, true },
+            { "SEN_MOD", "sen_mod", true, true },
+            { "RAD", "rad", false, true },
+            { "HUNGER", "hunger", true, true },
+            { "THIRST", "thirst", true, true },
+            { "PERSPIRATION", "perspiration", true, true },
+            { "SLEEPINESS", "sleepiness", true, true },
+            { "STAMINA", "stamina", false, true },
+            { "BLOOD_PRESSURE", "blood_pressure", true, true },
+            { "HEART_RATE", "heart_rate", true, true },
+            { "RESPIRATORY_RATE", "respiratory_rate", true, true },
+        }
+    };
     for( const periodic_spec &spec : periodic_specs ) {
         extract_periodic( spec.name, spec.prefix, spec.has_min_val, spec.has_max_val );
     }
 
     for( const auto &[name, prefix] : std::array<std::pair<const char *, std::string>, 2> {{
-            { "COUGH", "cough" }, { "VOMIT", "vomit" }
-        }} ) {
+        { "COUGH", "cough" }, { "VOMIT", "vomit" }
+    }
+} ) {
         extract_effect( to_extract, name, {
             { prefix + "_chance", mod_action::CHANCE_TOP },
             { prefix + "_chance_bot", mod_action::CHANCE_BOT },

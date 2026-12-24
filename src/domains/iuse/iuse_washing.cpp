@@ -21,7 +21,7 @@
 #include <vector>
 
 #include "domains/game/action.h"
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -65,7 +65,6 @@
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/worldgen/omdata.h"
@@ -104,6 +103,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 namespace
 {
@@ -135,7 +137,7 @@ static const morale_type morale_wet( "morale_wet" );
 
 std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     item_location obj;
@@ -167,9 +169,9 @@ std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            here.world(),
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::water_purifier", _( "Purify what?" ), std::move( opts ) ) );
+                    here.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::water_purifier", _( "Purify what?" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
             static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
             obj = candidates[*ans->selected_index];
@@ -188,7 +190,7 @@ std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_
     for( const item *water : liquids ) {
         charges_of_water += water->charges;
     }
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p, charges_of_water ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *( it ),  p, charges_of_water ) ) {
         p->add_msg_if_player( m_info, _( "That volume of water is too large to purify." ) );
         return std::nullopt;
     }
@@ -258,7 +260,7 @@ std::optional<int> iuse::purify_water( Character *p, item *purifier, item_locati
 
 std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     map &here = target_map( p );
@@ -279,14 +281,14 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
         return std::nullopt;
     }
     const ccb::protocol::ChoiceAnswer *const mop_ans = ccb::sim::ChoiceSession::query_active(
-        p != nullptr ? p->world() : nullptr,
-        ccb::protocol::ChoiceSpec::target_coord( "iuse::mop", _( "Mop where?" ),
-            std::move( mop_hints ) ) );
+                p != nullptr ? p->world() : nullptr,
+                ccb::protocol::ChoiceSpec::target_coord( "iuse::mop", _( "Mop where?" ),
+                        std::move( mop_hints ) ) );
     if( !mop_ans || mop_ans->cancelled || !mop_ans->target_coord ) {
         return std::nullopt;
     }
     const std::optional<tripoint_bub_ms> pnt_ = here.get_bub( tripoint_abs_ms(
-        mop_ans->target_coord->x, mop_ans->target_coord->y, mop_ans->target_coord->z ) );
+                mop_ans->target_coord->x, mop_ans->target_coord->y, mop_ans->target_coord->z ) );
 
     if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad,
@@ -362,7 +364,7 @@ int iuse::towel_common( Character *p, item *it, bool )
 
         // dry off from being wet
     } else if( p->has_atleast_one_wet_part() ) {
-        p->rem_morale( morale_wet );
+        ccb::domains::character::rem_morale( *p,  morale_wet );
         p->set_all_parts_wetness( 0 );
         p->add_msg_if_player( _( "You use the %s to dry off, saturating it with water!" ),
                               name );
@@ -408,12 +410,12 @@ std::optional<int> iuse::wash_soft_items( Character *p, item *, const tripoint_b
         p->add_msg_if_player( _( "You can't see to do that!" ) );
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     // Check that player isn't over volume limit as this might cause it to break... this is a hack.
     // TODO: find a better solution.
-    if( ccb::domains::character::free_space( *(p) ) <= 0_ml ) {
+    if( ccb::domains::character::free_space( *( p ) ) <= 0_ml ) {
         p->add_msg_if_player( _( "You're carrying too much to clean anything." ) );
         return std::nullopt;
     }
@@ -428,12 +430,12 @@ std::optional<int> iuse::wash_hard_items( Character *p, item *, const tripoint_b
         p->add_msg_if_player( _( "You can't see to do that!" ) );
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     // Check that player isn't over volume limit as this might cause it to break... this is a hack.
     // TODO: find a better solution.
-    if( ccb::domains::character::free_space( *(p) ) <= 0_ml ) {
+    if( ccb::domains::character::free_space( *( p ) ) <= 0_ml ) {
         p->add_msg_if_player( _( "You're carrying too much to clean anything." ) );
         return std::nullopt;
     }
@@ -451,7 +453,7 @@ std::optional<int> iuse::wash_all_items( Character *p, item *, const tripoint_bu
 
     // Check that player isn't over volume limit as this might cause it to break... this is a hack.
     // TODO: find a better solution.
-    if( ccb::domains::character::free_space( *(p) ) <= 0_ml ) {
+    if( ccb::domains::character::free_space( *( p ) ) <= 0_ml ) {
         p->add_msg_if_player( _( "You're carrying too much to clean anything." ) );
         return std::nullopt;
     }
@@ -462,7 +464,7 @@ std::optional<int> iuse::wash_all_items( Character *p, item *, const tripoint_bu
 
 std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_items )
 {
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
     p->inventory_state().inv->restack( *p );
@@ -483,7 +485,8 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
 
     const auto filter = [soft_items, hard_items]( const item_location & location ) {
         return location->has_flag( flag_FILTHY ) && !location->has_flag( flag_NO_CLEAN ) &&
-               ( ( soft_items && ccb::domains::items::is_soft( *(location) ) ) || ( hard_items && !ccb::domains::items::is_soft( *(location) ) ) );
+               ( ( soft_items && ccb::domains::items::is_soft( *( location ) ) ) || ( hard_items &&
+                       !ccb::domains::items::is_soft( *( location ) ) ) );
     };
     drop_locations to_clean;
     {
@@ -510,12 +513,12 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            here.world(),
-            ccb::protocol::ChoiceSpec::select_many(
-                "iuse::wash_items",
-                string_format( _( "Items to clean (water: %d, cleanser: %d):" ),
-                               available_water, available_cleanser ),
-                std::move( clean_opts ) ) );
+                    here.world(),
+                    ccb::protocol::ChoiceSpec::select_many(
+                        "iuse::wash_items",
+                        string_format( _( "Items to clean (water: %d, cleanser: %d):" ),
+                                       available_water, available_cleanser ),
+                        std::move( clean_opts ) ) );
         if( ans && !ans->cancelled ) {
             for( const int idx : ans->selected_indices ) {
                 if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
@@ -551,8 +554,8 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
                               required.cleanser );
         return std::nullopt;
     }
-    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( *(p) );
-    const std::size_t helpersize = ccb::domains::character::get_num_crafting_helpers( *(p),  3 );
+    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( *( p ) );
+    const std::size_t helpersize = ccb::domains::character::get_num_crafting_helpers( *( p ),  3 );
     required.time *= ( 1.0f - ( helpersize / 10.0f ) );
     for( std::size_t i = 0; i < helpersize; i++ ) {
         ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,

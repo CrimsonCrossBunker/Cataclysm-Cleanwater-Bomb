@@ -10,6 +10,8 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "domains/systems/rng.h"
+#include "domains/npc/npc.h"
 #include "sim/world/world_session_hooks.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );

@@ -25,7 +25,6 @@
 #include "domains/map/map_visibility.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/systems/profiling.h"
 #include "domains/map/point.h"
 #include "sim/world/world_runtime.h"
@@ -46,6 +45,8 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/game/init.h"
+#include "domains/character/character.h"
+#include "domains/map/map.h"
 
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );
@@ -60,12 +61,15 @@ std::string four_quadrants::to_string() const
 
 
 void ccb::domains::maps::add_item_light_recursive( map &map_self,  const tripoint_bub_ms &p,
-        const item &it )
+        const item &it, bool *emitted )
 {
     float ilum = 0.0f; // brightness
     units::angle iwidth = 0_degrees; // 0-360 degrees. 0 is a circular light_source
     units::angle idir = 0_degrees;   // otherwise, it's a light_arc pointed in this direction
     if( ccb::domains::items::getlight( it, map_self, ilum, iwidth, idir ) ) {
+        if( emitted != nullptr ) {
+            *emitted = true;
+        }
         if( iwidth > 0_degrees ) {
             ccb::domains::maps::apply_light_arc( map_self,  p, idir, ilum, iwidth );
         } else {
@@ -76,17 +80,17 @@ void ccb::domains::maps::add_item_light_recursive( map &map_self,  const tripoin
     for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( it ) ) {
         if( pkt->transparent() ) {
             for( const item *cont : pkt->all_items_top() ) {
-                ccb::domains::maps::add_item_light_recursive( map_self,  p, *cont );
+                ccb::domains::maps::add_item_light_recursive( map_self,  p, *cont, emitted );
             }
         }
     }
 }
 
 void ccb::domains::maps::add_light_from_items( map &map_self,  const tripoint_bub_ms &p,
-        const item_stack &items )
+        const item_stack &items, bool *emitted )
 {
     for( const item &it : items ) {
-        ccb::domains::maps::add_item_light_recursive( map_self,  p, it );
+        ccb::domains::maps::add_item_light_recursive( map_self,  p, it, emitted );
     }
 }
 
@@ -242,7 +246,7 @@ bool ccb::domains::maps::build_vision_transparency_cache( map &map_self,  int zl
                                ( player_character.has_effect( effect_quadruped_full ) &&
                                  player_character.is_running() ) );
     const std::optional<tripoint_bub_ms> override_origin = is_player_z ?
-        std::make_optional( p ) : std::nullopt;
+            std::make_optional( p ) : std::nullopt;
     const bool observer_changed = override_origin != map_cache.vision_transparency_override_origin ||
                                   low_profile != map_cache.vision_transparency_low_profile;
     if( map_cache.transparency_cache_dirty.none() && !observer_changed ) {

@@ -5,6 +5,8 @@
 #include "domains/items/itype.h" // IWYU pragma: keep
 #include "domains/systems/translations.h"
 #include "domains/vehicles/veh_type.h" // IWYU pragma: keep
+#include "domains/npc/npc.h"
+#include "domains/map/map.h"
 
 #if defined(SDL_SOUND)
 #include <algorithm>
@@ -436,10 +438,10 @@ void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *const world,
 
     if( rpm > 0 ) {
         ccb::sim::session::queue_gunshot(
-            ccb::sim::session::QueuedSoundSpec{
-                std::move( id ), std::move( variant ), seas_str, indoors, night,
-                heard_volume, to_degrees( angle ), 0
-            }, burst_start, rpm, shot_index );
+        ccb::sim::session::QueuedSoundSpec{
+            std::move( id ), std::move( variant ), seas_str, indoors, night,
+            heard_volume, to_degrees( angle ), 0
+        }, burst_start, rpm, shot_index );
     } else {
         ccb::sim::session::play_positional_variant_sound(
             id, variant, seas_str, indoors, night, heard_volume, to_degrees( angle ), 0.8, 1.2 );

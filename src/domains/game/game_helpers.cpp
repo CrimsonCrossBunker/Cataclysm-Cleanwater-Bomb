@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <string>
 
-#include "activities/activity_actor_definitions.h"
 #include "domains/character/avatar_action.h"
 #include "domains/character/character_attire.h"
 #include "domains/movement/climbing.h"
@@ -28,7 +27,6 @@
 #include "domains/map/map_viewpoint.h"
 #include "domains/systems/messages.h"
 #include "domains/missions/mission.h"
-#include "domains/creatures/monster.h"
 #include "domains/map/pathfinding.h"
 #include "activities/player_activity.h"
 #include "domains/worldgen/start_location.h"
@@ -48,8 +46,9 @@
 #include "domains/items/item_pockets_ops.h"
 #include "protocol/command.h"
 #include "sim/world/choice_session.h"
+#include "domains/character/character.h"
 #ifdef MP_ENABLED
-#include "domains/game/sim_world.h"
+    #include "domains/game/sim_world.h"
 #endif
 
 namespace ccb::internal::game_split
@@ -61,10 +60,10 @@ bool cancel_auto_move( Character &you, const std::string &text )
     }
     ccb::sim::session::invalidate_main_ui();
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            you.world(),
-            ccb::protocol::ChoiceSpec::confirm(
-                "game::cancel_auto_move",
-                string_format( _( "%s Cancel auto move?" ), text ), false ) );
+                you.world(),
+                ccb::protocol::ChoiceSpec::confirm(
+                    "game::cancel_auto_move",
+                    string_format( _( "%s Cancel auto move?" ), text ), false ) );
     if( ans != nullptr && !ans->cancelled && ans->confirmed ) {
         ccb::sim::messages::push( you.world(),  m_warning, _( "%s Auto move canceled." ), text );
         ccb::domains::character::abort_automove( you );
@@ -76,7 +75,7 @@ static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
 
 hint_rating rate_action_insert( const Character &you, const item_location &loc )
 {
-    if( ccb::domains::items::will_spill_if_unsealed( *(loc) )
+    if( ccb::domains::items::will_spill_if_unsealed( *( loc ) )
         && loc.where() != item_location::type::map
         && !you.is_wielding( *loc ) ) {
 

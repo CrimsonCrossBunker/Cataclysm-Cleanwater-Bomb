@@ -2,6 +2,8 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include "domains/creatures/monster.h"
+
 static const material_id material_flesh( "flesh" );
 
 namespace cata::lua_platform
@@ -370,6 +372,28 @@ bool creatures_content_transaction::apply_phase( const creatures_content_apply_p
     }
 }
 
+
+namespace creatures_detail
+{
+
+bool lua_monster_attack_actor::call( monster &attacker ) const
+{
+    return invoke_monster_attack_handler(
+               owner_, id, handler_, attacker, attacker.attack_target() ).value_or( false );
+}
+
+bool lua_monster_attack_result_actor::call( monster &attacker ) const
+{
+    Creature *target = attacker.attack_target();
+    if( !inner_->call( attacker ) ) {
+        return false;
+    }
+    invoke_monster_attack_result_handler(
+        monster_type_, id, owner_, handler_, attacker, target, -1 );
+    return true;
+}
+
+} // namespace creatures_detail
 
 } // namespace cata::lua_platform
 

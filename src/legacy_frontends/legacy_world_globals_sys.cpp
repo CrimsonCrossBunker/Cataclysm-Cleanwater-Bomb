@@ -13,7 +13,6 @@
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/systems/magic.h"
-#include "domains/map/map.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_player_identity.h"

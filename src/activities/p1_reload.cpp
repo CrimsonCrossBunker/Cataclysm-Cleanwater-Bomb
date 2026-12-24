@@ -65,6 +65,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+#include "domains/character/character.h"
 
 namespace
 {
@@ -120,7 +121,8 @@ bool reload_activity_actor::prepare_owned_turn( Character &who )
     }
     // Move the original item only after finding a pocket that fits its loaded
     // form. Ammunition remains untouched until the native activity advances.
-    auto destination = ccb::domains::character::best_pocket( who,  *loaded, target_loc.get_item(), false );
+    auto destination = ccb::domains::character::best_pocket( who,  *loaded, target_loc.get_item(),
+                       false );
     if( !destination.second ) {
         return false;
     }
@@ -137,7 +139,7 @@ bool reload_activity_actor::prepare_owned_turn( Character &who )
     }
     destination.first.on_contents_changed();
     destination.second->on_contents_changed();
-    who.invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_inventory_validity_cache( who );
     return true;
 }
 
@@ -239,10 +241,10 @@ void reload_activity_actor::resolve_reload_overflow( Character &who )
     // Build prompt
     const bool wield_check = who.can_wield( reloadable ).success();
     const std::string prompt_text = string_format( _( "The %s no longer fits in your inventory" ),
-        reloadable_name );
+                                    reloadable_name );
     const std::string wield_label = who.has_wield_conflicts( reloadable )
                                     ? string_format( _( "Dispose of %s and wield %s" ),
-                                        who.get_wielded_item()->display_name(), reloadable_name )
+                                            who.get_wielded_item()->display_name(), reloadable_name )
                                     : string_format( _( "Wield %s" ), reloadable_name );
     const std::string drop_label = string_format( _( "Drop %s" ), reloadable_name );
 
@@ -259,8 +261,8 @@ void reload_activity_actor::resolve_reload_overflow( Character &who )
         options.push_back( { "drop", drop_label, true } );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
             ccb::sim::ChoiceSession::consume_active( who.world(),
-                ccb::protocol::ChoiceSpec::select_one(
-                    "activity::reload_overflow", prompt_text, std::move( options ) ) );
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "activity::reload_overflow", prompt_text, std::move( options ) ) );
         if( !ans &&
             ccb::sim::active_choice_session( who.world() ) != nullptr &&
             ccb::sim::active_choice_session( who.world() )->has_pending_choice() ) {
@@ -401,7 +403,7 @@ void reload_activity_actor::finish( player_activity &act, Character &who )
     // Auto-chain sibling wells so the player is not prompted once per well.
     // Inventory only - map items were not part of the player's original pick
     // and walking them can surface debugmsgs on unrelated nearby items.
-    if( !target_loc || !ccb::domains::items::uses_firing_requirements( *(target_loc) ) ) {
+    if( !target_loc || !ccb::domains::items::uses_firing_requirements( *( target_loc ) ) ) {
         return;
     }
     const std::vector<item_location> candidates =
@@ -412,7 +414,8 @@ void reload_activity_actor::finish( player_activity &act, Character &who )
     int chain_pocket = -1;
     item_location chain_ammo;
     int idx = 0;
-    for( const item_pocket *p : ccb::domains::items::get_pockets( *(target_loc),  []( const item_pocket & ) {
+    for( const item_pocket *p : ccb::domains::items::get_pockets( *( target_loc ),  [](
+    const item_pocket & ) {
     return true;
 } ) ) {
         if( p->is_type( pocket_type::MAGAZINE_WELL ) && p->magazine_current() == nullptr ) {

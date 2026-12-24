@@ -22,7 +22,6 @@
 #include "domains/dialogue/talker_furniture.h"
 #include "domains/systems/global_vars.h"
 #include "domains/map/map.h"
-#include "domains/vehicles/vehicle.h"
 #include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include "scripting/lua_platform/lua_platform_handle.h"
 #include "scripting/lua_platform/lua_platform_values.h"
@@ -135,8 +134,8 @@ std::optional<game_handle> try_extract_variable_handle(
         return std::nullopt;
     }
     return game_handle::from_computer(
-    *comp, { "computer", 0, pos.x(), pos.y(), pos.z(), {} },
-    runtime_generation, world_generation );
+               *comp, { "computer", 0, pos.x(), pos.y(), pos.z(), {} },
+               runtime_generation, world_generation );
 }
 
 game_handle require_variable_handle(

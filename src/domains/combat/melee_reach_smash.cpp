@@ -14,7 +14,8 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_common.h"
+#include "activities/actor_defs_wait_service.h"
 #include "domains/character/anatomy.h"
 #include "domains/character/bionics.h"
 #include "domains/character/bodypart.h"
@@ -76,6 +77,10 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_pet_ops.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/vehicles/vehicle.h"
 
 namespace
 {
@@ -210,7 +215,8 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
     const tripoint_abs_ms origin = char_self.pos_abs();
     if( char_self.is_mounted() ) {
         auto *mons = char_self.body_state().mounted_creature.get();
-        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) &&
+            !ccb::domains::creatures::check_mech_powered( *mons ) ) {
             ccb::sim::messages::push( char_self.world(),  m_bad,
                                       _( "Your %s refuses to move as its batteries have been drained." ),
                                       mons->get_name() );
@@ -240,7 +246,7 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
     if( char_self.is_mounted() ) {
         monster *crit = char_self.body_state().mounted_creature.get();
         if( crit->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            crit->use_mech_power( 3_kJ );
+            ccb::domains::creatures::use_mech_power( *crit,  3_kJ );
         }
     }
     std::map<damage_type_id, int> smash_damage = char_self.smash_ability();

@@ -1,6 +1,7 @@
 #if defined(TILES)
 
 #include "legacy_frontends/sdl/cata_tiles_internal.h"
+#include "session/render_snapshot_types.h"
 
 #include <algorithm>
 #include <chrono>
@@ -9,7 +10,6 @@
 #include <string>
 
 #include "domains/items/itype.h"
-#include "domains/map/map.h"
 #include "domains/map/mapdata.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_scope_helpers.h"
@@ -18,6 +18,8 @@
 #include "domains/systems/debug.h"
 #include "domains/systems/type_id.h"
 #include "item.h"
+#include "legacy_frontends/sdl/frame_clock.h"
+#include "legacy_frontends/sdl/render_world_snapshot.h"
 #include "legacy_frontends/sdl/smooth_entities.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
 
@@ -50,7 +52,7 @@ half_open_rectangle<point> cata_tiles::get_window_any_tile_range(
         const int col_end = divide_round_up( ( size.x - max_tile_extent.p_min.x ) * 2,
                                              tile_width ) + 1;
         const int row_beg = divide_round_down( ( z_height + tile_height
-            - max_tile_extent.p_max.y ) * 4,
+                                               - max_tile_extent.p_max.y ) * 4,
                                                tile_width );
         const int row_end = divide_round_up( ( size.y + z_height
                                                - max_tile_extent.p_min.y + tile_height ) * 4,
@@ -157,15 +159,15 @@ effect_handle cata_tiles_effects::start_creature_move_anim( const tripoint_abs_m
     return h;
 }
 
-void cata_tiles_effects::advance_creature_move_anims()
+void cata_tiles_effects::advance_creature_move_anims(
+    const ccb::session::RenderFrameHeader *const hdr )
 {
     if( m_creature_anims.empty() && m_creature_hit_anims.empty() &&
         m_creature_attack_anims.empty() ) {
         m_creature_anim_last_ms.reset();
         return;
     }
-    const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                               std::chrono::steady_clock::now().time_since_epoch() ).count();
+    const int64_t now_ms = ccb::frame_clock::now_ms();
     if( !m_creature_anim_last_ms ) {
         m_creature_anim_last_ms = now_ms;
         return;
@@ -177,12 +179,11 @@ void cata_tiles_effects::advance_creature_move_anims()
     }
     constexpr int64_t max_step_ms = 1000 / 15;
     const int64_t dt = std::min( dt_raw, max_step_ms );
-    map &here = get_map();
     auto advance_map = [&]( auto & anim_map ) {
         for( auto it = anim_map.begin(); it != anim_map.end(); ) {
             it->second.progress += it->second.per_ms * static_cast<float>( dt );
             bool erase_this = it->second.progress >= 1.0f;
-            if( !erase_this && !here.inbounds( here.get_bub( it->first ) ) ) {
+            if( !erase_this && hdr != nullptr && !hdr->in_bubble( hdr->bub_pos( it->first ) ) ) {
                 erase_this = true;
             }
             if( erase_this ) {
@@ -371,7 +372,8 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, const trip
 std::optional<tile_lookup_res>
 cata_tiles::find_tile_with_season( const std::string &id ) const
 {
-    const season_type season = season_of_year( calendar::turn );
+    const season_type season = active_snapshot_ != nullptr ? active_snapshot_->header.season
+                               : season_of_year( calendar::turn );
     return tileset_ptr->find_tile_type_by_season( id, season );
 }
 
@@ -389,8 +391,11 @@ cata_tiles::find_tile_looks_like( const std::string &id, TILE_CATEGORY category,
     if( lookup_frame_ ) {
         return lookup_frame_->find( id, category, variant, looks_like_jumps_limit );
     }
-    tile_lookup_frame query( tileset_ptr, season_of_year( calendar::turn ), false,
-                             foliage_season_of_year( calendar::turn ) );
+    const season_type season = active_snapshot_ != nullptr ? active_snapshot_->header.season
+                               : season_of_year( calendar::turn );
+    const season_type foliage = active_snapshot_ != nullptr ? active_snapshot_->header.foliage_season
+                                : foliage_season_of_year( calendar::turn );
+    tile_lookup_frame query( tileset_ptr, season, false, foliage );
     return query.find( id, category, variant, looks_like_jumps_limit );
 }
 

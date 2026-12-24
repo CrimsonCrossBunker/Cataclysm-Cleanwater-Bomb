@@ -21,6 +21,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/creatures/monster_pet_ops.h"
 
 namespace cata_mp
 {
@@ -65,7 +66,7 @@ bool can_prepare_throw( Character &who, const item_location &source )
         return false;
     }
     if( throwing_in_mech( who ) ) {
-        return who.body_state().mounted_creature->check_mech_powered();
+        return ccb::domains::creatures::check_mech_powered( *who.body_state().mounted_creature );
     }
     return throw_keeps_wielded( who, source ) || who.can_wield( *source ).success();
 }
@@ -101,7 +102,8 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
         if( round.count_by_charges() ) {
             round.charges = 1;
         }
-        if( rl_dist( intent.origin, *intent.target ) > ccb::domains::character::throw_range( who,  round ) ) {
+        if( rl_dist( intent.origin, *intent.target ) > ccb::domains::character::throw_range( who,
+                round ) ) {
             return false;
         }
         const tripoint_bub_ms target = here.get_bub( *intent.target );
@@ -124,7 +126,8 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
             ( !paid_peek && rl_dist( intent.origin, *intent.blind_from ) > 1 ) ||
             here.impassable( here.get_bub( *intent.blind_from ) ) ||
             ( !paid_peek && *intent.blind_from != intent.origin &&
-              !ccb::domains::maps::valid_move( here,  who.pos_bub(), here.get_bub( *intent.blind_from ), false, true ) ) ) {
+              !ccb::domains::maps::valid_move( here,  who.pos_bub(), here.get_bub( *intent.blind_from ), false,
+                                               true ) ) ) {
             return false;
         }
         blind = here.get_bub( *intent.blind_from );
@@ -143,8 +146,9 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
     if( blind && !paid_peek ) {
         who.mod_moves( -who.get_speed() * 2 );
     }
-    if( !ccb::domains::character::try_break_relax_gas( who,  _( "You concentrate mightily, and your body obeys!" ),
-                                  _( "You can't muster up the effort to throw anything…" ) ) ) {
+    if( !ccb::domains::character::try_break_relax_gas( who,
+            _( "You concentrate mightily, and your body obeys!" ),
+            _( "You can't muster up the effort to throw anything…" ) ) ) {
         return false;
     }
     if( !in_mech && !keep_wielded && !who.is_wielding( *source ) ) {
@@ -152,7 +156,8 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
             if( wielded->has_item( *source ) ) {
                 return false;
             }
-            const bool disposed = wielded->has_flag( flag_NO_UNWIELD ) ? ccb::domains::character::unwield( who ) :
+            const bool disposed = wielded->has_flag( flag_NO_UNWIELD ) ? ccb::domains::character::unwield(
+                                      who ) :
                                   intent.disposition && execute_item_disposition( who, wielded, *intent.disposition );
             if( !disposed || !actor ) {
                 return false;
@@ -194,13 +199,13 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
     if( keep_wielded ) {
         who.mod_moves( -source.obtain_cost( who ) );
         if( source->count_by_charges() && source->charges > 1 ) {
-            ccb::domains::items::mod_charges( *(source),  -1 );
+            ccb::domains::items::mod_charges( *( source ),  -1 );
             thrown.charges = 1;
         } else {
             source.remove_item();
         }
     } else if( weapon->count_by_charges() && weapon->charges > 1 ) {
-        ccb::domains::items::mod_charges( *(weapon),  -1 );
+        ccb::domains::items::mod_charges( *( weapon ),  -1 );
         thrown.charges = 1;
     } else if( in_mech ) {
         source.remove_item();

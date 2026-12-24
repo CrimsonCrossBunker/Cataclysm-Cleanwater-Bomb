@@ -39,7 +39,6 @@
 #include "domains/systems/magic_enchantment.h"
 #include "domains/systems/messages.h"
 #include "domains/creatures/mongroup.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/npc/npc_attack.h"
@@ -58,6 +57,7 @@
 #include "domains/systems/translations.h"
 #include "domains/character/vitamin.h"
 #include "domains/vehicles/vpart_position.h"
+#include "domains/character/character.h"
 
 struct species_type;
 
@@ -375,7 +375,7 @@ namespace
 
 void load_spell_effect_and_conditions( spell_type &sp, const JsonObject &jo, std::string_view src
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-                                       , const JsonObject &callbacks
+    , const JsonObject &callbacks
 #endif
                                      )
 {
@@ -457,7 +457,7 @@ void load_spell_effect_and_conditions( spell_type &sp, const JsonObject &jo, std
     const auto bind_condition = [&]( const char *phase, auto & condition, bool & present ) {
         if( callbacks.has_string( phase ) ) {
             condition = [owner = std::string( src ), spell_name = sp.id.str(), phase,
-                         handler = callbacks.get_string( phase )]( const const_dialogue & d ) {
+                  handler = callbacks.get_string( phase )]( const const_dialogue & d ) {
                 return ccb::sim::scripting::domain_script_port( d.world() ).invoke_spell_condition_handler(
                            owner, spell_name, phase, handler, d ).value_or( false );
             };
@@ -565,10 +565,10 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
             const double fallback = jo.get_float( stat_name );
             stat.min.val = runtime_dbl_provider{
                 [owner = std::string( src ), spell_name = id.str(), stat_name,
-                 handler = stat_handlers.get_string( stat_name ), fallback]( const const_dialogue & d )
+                       handler = stat_handlers.get_string( stat_name ), fallback]( const const_dialogue & d )
                 {
                     return ccb::sim::scripting::domain_script_port( d.world() ).invoke_spell_stat_handler(
-                               owner, spell_name, stat_name, handler, d ).value_or( fallback );
+                        owner, spell_name, stat_name, handler, d ).value_or( fallback );
                 }
             };
         }

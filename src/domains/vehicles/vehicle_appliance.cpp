@@ -34,6 +34,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "domains/vehicles/vehicle_sleep.h"
 
 namespace
 {
@@ -352,7 +353,8 @@ std::optional<vehicle_control_selection> query_vehicle_appliance( Character &who
             }
             temp_crafting_inventory nearby;
             nearby.form_from_map( who.pos_bub(), pickup_range, &who );
-            choice.detergent = ccb::domains::character::select_item_component( who,  { item_comp( types[selected], 5 ) }, 1,
+            choice.detergent = ccb::domains::character::select_item_component( who,  { item_comp( types[selected], 5 ) },
+                               1,
                                nearby, true, is_crafting_component );
             if( choice.detergent->use_from == usage_from::cancel ) {
                 return std::nullopt;
@@ -380,6 +382,8 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
     }
     if( !choice.enabled ) {
         initial_part.enabled = false;
+        target.enchantment_cache_dirty = true;
+        ccb::domains::vehicles::sleep::wake_vehicle_grid( here, target, false );
         if( kind == "AUTOCLAVE" ) {
             who.add_msg_if_player( m_bad,
                                    _( "You turn the autoclave off before it's finished the program, and open its door." ) );
@@ -418,7 +422,8 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
     if( kind == "NL_BOILER" ) {
         ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() : ccb::sim::map_world( here );
         if( wr == nullptr ||
-            ccb::domains::game::get_dimension_prefix( *wr ) != dimension_id( "netherum_labyrinth_safehouse" ) ) {
+            ccb::domains::game::get_dimension_prefix( *wr ) !=
+            dimension_id( "netherum_labyrinth_safehouse" ) ) {
             who.add_msg_if_player( m_bad, _( "You turn the crank and nothing happens." ) );
             return false;
         }
@@ -449,9 +454,12 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
     }
     if( kind == "AUTOCLAVE" || needs_detergent( kind ) ) {
         const int amount = kind == "AUTOCLAVE" ? 8 : 24;
-        ccb::domains::vehicles::fuel::drain( target,  here, target.fuel_left( here, water ) >= amount ? water : clean_water, amount );
+        ccb::domains::vehicles::fuel::drain( target,  here, target.fuel_left( here,
+                                             water ) >= amount ? water : clean_water, amount );
     }
     part.enabled = true;
+    target.enchantment_cache_dirty = true;
+    ccb::domains::vehicles::sleep::wake_vehicle_grid( here, target, false );
     if( kind == "AUTOCLAVE" ) {
         who.add_msg_if_player( m_good, _( "You turn the autoclave on and it starts its cycle." ) );
     } else if( kind == "WASHING_MACHINE" ) {
@@ -522,13 +530,15 @@ void add_vehicle_appliance_menu( veh_menu &menu, map &here, vehicle &target,
                     return;
                 }
                 ccb::sim::WorldRuntime *wr = current->world() != nullptr ? current->world() : ccb::sim::map_world( here );
-                if( wr == nullptr ) {
+                if( wr == nullptr )
+                {
                     return;
                 }
                 Character &who = wr->player();
                 const auto request = query_vehicle_appliance( who, here, *current, position, part_id );
                 if( request && !( wr->mp_hooks() != nullptr &&
-                                  wr->mp_hooks()->client_vehicle_control( *wr, *request ) ) ) {
+                                  wr->mp_hooks()->client_vehicle_control( *wr, *request ) ) )
+                {
                     execute_vehicle_control( who, here, *request );
                 }
             } );

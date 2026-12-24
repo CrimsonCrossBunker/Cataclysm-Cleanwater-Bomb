@@ -387,8 +387,8 @@ class input_context
         std::optional<tripoint_bub_ms> get_coordinates( const catacurses::window &capture_win_,
                 const point &offset = point::zero, bool center_cursor = false ) const;
         std::optional<std::pair<tripoint_bub_ms, point>> get_subtile_coordinates(
-            const catacurses::window &capture_win_,
-            const point &offset = point::zero, bool center_cursor = false ) const;
+                    const catacurses::window &capture_win_,
+                    const point &offset = point::zero, bool center_cursor = false ) const;
         std::optional<point> get_raw_coordinate() const;
         std::optional<tripoint_rel_omt> get_coordinates_rel_omt( const catacurses::window &capture_win_,
                 const point &offset = point::zero, bool center_cursor = false ) const;
@@ -436,6 +436,12 @@ class input_context
          * keybindings.json yet.
          */
         input_event get_raw_input();
+
+        void set_raw_input( const input_event &evt ) {
+            next_action = evt;
+            coordinate_input_received = ( evt.type == input_event_t::mouse );
+            coordinate = evt.mouse_pos;
+        }
 
         /**
          * Get coordinate of text level from mouse input, difference between this and get_coordinates is that one is getting pixel level coordinate.

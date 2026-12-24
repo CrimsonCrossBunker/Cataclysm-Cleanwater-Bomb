@@ -37,7 +37,6 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context_actions.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "domains/map/map.h"
 #include "domains/systems/options.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
@@ -233,7 +232,7 @@ std::vector<input_event> input_context::keys_bound_to( const std::string &action
 {
     std::vector<input_event> result;
     const std::vector<input_event> &events = inp_mngr.get_input_for_action( action_descriptor,
-        category );
+            category );
     for( const input_event &events_event : events ) {
         // Ignore non-keyboard input
         if( ( !restrict_to_keyboard || ( events_event.type == input_event_t::keyboard_char
@@ -257,7 +256,7 @@ std::string input_context::get_available_single_char_hotkeys( std::string reques
     for( const auto &registered_action : registered_actions ) {
 
         const std::vector<input_event> &events = inp_mngr.get_input_for_action( registered_action,
-            category );
+                category );
         for( const input_event &events_event : events ) {
             // Only consider keyboard events without modifiers
             if( events_event.type == input_event_t::keyboard_char && events_event.modifiers.empty() ) {
@@ -302,7 +301,7 @@ std::string input_context::get_desc( const std::string &action_descriptor,
 
     bool is_local = false;
     const std::vector<input_event> &events = inp_mngr.get_input_for_action( action_descriptor,
-        category, &is_local );
+            category, &is_local );
 
     if( events.empty() ) {
         if( is_local ) {
@@ -362,7 +361,7 @@ std::string input_context::get_button_text( const std::string &action_descriptor
 
     bool is_local = false;
     const std::vector<input_event> &events = inp_mngr.get_input_for_action( action_descriptor,
-        category, &is_local );
+            category, &is_local );
     if( events.empty() ) {
         return action_text;
     }
@@ -428,14 +427,15 @@ std::string input_context::get_desc(
     const auto &events = inp_mngr.get_input_for_action( action_descriptor, category );
     bool any_enabled = false;
     if( const std::optional<std::string> match = find_inline_desc_replacement(
-            *this, events, evt_filter, text, inline_fmt, any_enabled ) ) {
+                *this, events, evt_filter, text, inline_fmt, any_enabled ) ) {
         return *match;
     }
     if( !any_enabled ) {
         //~ keybinding description for unbound or non-applicable keys
         return string_format( separate_fmt.translated(), pgettext( "keybinding", "n/a" ), text );
     }
-    return string_format( separate_fmt.translated(), get_desc( action_descriptor, 1, evt_filter ), text );
+    return string_format( separate_fmt.translated(), get_desc( action_descriptor, 1, evt_filter ),
+                          text );
 }
 
 std::string input_context::get_desc(
@@ -642,7 +642,7 @@ static void rotate_direction_cw( int &dx, int &dy )
 // See src/coords_fwd.h and src/coordinates.h
 template<typename Point, coords::scale Scale>
 static std::optional<coords::coord_point<Point, coords::origin::relative, Scale>>
-get_direction( const std::string &action, bool iso_mode )
+        get_direction( const std::string &action, bool iso_mode )
 {
     using CoordPoint = coords::coord_point<Point, coords::origin::relative, Scale>;
     CoordPoint p;

@@ -53,7 +53,6 @@
 #include "domains/map/mapdata.h"
 #include "domains/character/martialarts.h"
 #include "domains/systems/messages.h"
-#include "domains/creatures/monster.h"
 #include "domains/creatures/mtype.h"
 #include "domains/character/mutation.h"
 #include "domains/systems/options.h"
@@ -116,6 +115,25 @@ item::item()
     ccb::domains::items::select_itype_variant( *this );
 }
 
+static void collapse_default_pockets( item &it )
+{
+    if( it.type->pockets.empty() ) {
+        return;
+    }
+    if( it.has_flag( flag_COLLAPSE_CONTENTS ) ) {
+        for( item_pocket *pocket : it.get_contents().get_standard_pockets() ) {
+            pocket->settings.set_collapse( true );
+        }
+        return;
+    }
+    auto const mag_filter = []( item_pocket const & pck ) {
+        return pck.is_type( pocket_type::MAGAZINE ) || pck.is_type( pocket_type::MAGAZINE_WELL );
+    };
+    for( item_pocket *pocket : it.get_contents().get_pockets( mag_filter ) ) {
+        pocket->settings.set_collapse( true );
+    }
+}
+
 item::item( const itype *type, time_point turn, int qty,
             const ccb::sim::WorldRuntime *const world ) : type( type )
 {
@@ -160,19 +178,7 @@ item::item( const itype *type, time_point turn, int qty,
         set_var( "ENERGY_SHIELD_HP", sh->max_energy_shield_hp );
     }
 
-    if( has_flag( flag_COLLAPSE_CONTENTS ) ) {
-        for( item_pocket *pocket : contents.get_standard_pockets() ) {
-            pocket->settings.set_collapse( true );
-        }
-    } else {
-        auto const mag_filter = []( item_pocket const & pck ) {
-            return pck.is_type( pocket_type::MAGAZINE ) ||
-                   pck.is_type( pocket_type::MAGAZINE_WELL );
-        };
-        for( item_pocket *pocket : contents.get_pockets( mag_filter ) ) {
-            pocket->settings.set_collapse( true );
-        }
-    }
+    collapse_default_pockets( *this );
 
     if( has_flag( flag_NANOFAB_TEMPLATE ) ) {
         itype_id nanofab_recipe =
@@ -225,7 +231,8 @@ item::item( const itype *type, time_point turn, int qty,
         set_var( "description", SNIPPET.expand( type->description.translated(), world ) );
     }
 
-    if( ccb::domains::items::has_itype_variant( *this ) && ccb::domains::items::itype_variant( *this ).expand_snippets ) {
+    if( ccb::domains::items::has_itype_variant( *this ) &&
+        ccb::domains::items::itype_variant( *this ).expand_snippets ) {
         set_var( "description", SNIPPET.expand( ccb::domains::items::variant_description( *this ),
                                                 world ) );
     }
@@ -446,7 +453,7 @@ item &item::convert( const itype_id &new_type, Character *carrier )
         active = true;
     }
     if( carrier && carrier->has_item( *this ) ) {
-        ccb::domains::character::on_item_acquire( *(carrier),  *this );
+        ccb::domains::character::on_item_acquire( *( carrier ),  *this );
     }
 
     item_counter = 0;
@@ -470,7 +477,7 @@ item &item::deactivate( Character *ch, bool alert )
         active = false;
 
         if( ch ) {
-            ccb::domains::character::clear_inventory_search_cache( *(ch) );
+            ccb::domains::character::clear_inventory_search_cache( *( ch ) );
         }
     }
     return *this;
@@ -525,7 +532,8 @@ bool ccb::domains::items::is_frozen_liquid( const item &item_self )
     return item_self.made_of( phase_id::SOLID ) && item_self.made_of_from_type( phase_id::LIQUID );
 }
 
-int ccb::domains::items::charges_per_volume( const item &item_self,  const units::volume &vol, bool suppress_warning )
+int ccb::domains::items::charges_per_volume( const item &item_self,  const units::volume &vol,
+        bool suppress_warning )
 {
     int64_t ret;
     if( item_self.count_by_charges() ) {
@@ -551,7 +559,8 @@ int ccb::domains::items::charges_per_volume( const item &item_self,  const units
     return std::min( ret, static_cast<int64_t>( item::INFINITE_CHARGES ) );
 }
 
-int ccb::domains::items::charges_per_weight( const item &item_self,  const units::mass &m, bool suppress_warning )
+int ccb::domains::items::charges_per_weight( const item &item_self,  const units::mass &m,
+        bool suppress_warning )
 {
     int64_t ret;
     units::mass my_weight = item_self.count_by_charges() ? item_self.type->weight : item_self.weight();
@@ -613,6 +622,93 @@ void remove_old_owner( const item &item_self )
 void remove_owner( const item &item_self )
 {
     item_self.runtime_state().owner = faction_id::NULL_ID();
+}
+
+ItemRuntimeState::ItemRuntimeState() = default;
+ItemRuntimeState::~ItemRuntimeState() = default;
+
+ItemRuntimeState::ItemRuntimeState( const ItemRuntimeState &other )
+    : _itype_variant( other._itype_variant ),
+      color_grading_override( other.color_grading_override ),
+      craft_data_( other.craft_data_ ),
+      corpse_data_( other.corpse_data_ ),
+      link_( other.link_ ),
+      rot( other.rot ),
+      last_temp_check( other.last_temp_check ),
+      bday( other.bday ),
+      current_phase( other.current_phase ),
+      owner( other.owner ),
+      old_owner( other.old_owner ),
+      damage_( other.damage_ ),
+      degradation_( other.degradation_ ),
+      light( other.light ),
+      cached_relative_encumbrance( other.cached_relative_encumbrance ),
+      cached_category( other.cached_category ),
+      browsed( other.browsed ),
+      additional_encumbrance( other.additional_encumbrance ),
+      uid_( generate_next_item_uid( other.world ) ),
+      world( other.world ) {}
+
+ItemRuntimeState &ItemRuntimeState::operator=( const ItemRuntimeState &other )
+{
+    if( this == &other ) {
+        return *this;
+    }
+    _itype_variant = other._itype_variant;
+    color_grading_override = other.color_grading_override;
+    craft_data_ = other.craft_data_;
+    corpse_data_ = other.corpse_data_;
+    link_ = other.link_;
+    rot = other.rot;
+    last_temp_check = other.last_temp_check;
+    bday = other.bday;
+    current_phase = other.current_phase;
+    owner = other.owner;
+    old_owner = other.old_owner;
+    damage_ = other.damage_;
+    degradation_ = other.degradation_;
+    light = other.light;
+    cached_relative_encumbrance = other.cached_relative_encumbrance;
+    cached_category = other.cached_category;
+    browsed = other.browsed;
+    additional_encumbrance = other.additional_encumbrance;
+    if( other.world != nullptr ) {
+        world = other.world;
+    }
+    uid_.deserialize( generate_next_item_uid( world ) );
+    return *this;
+}
+
+ItemRuntimeState::ItemRuntimeState( ItemRuntimeState &&other ) noexcept = default;
+
+ItemRuntimeState &ItemRuntimeState::operator=( ItemRuntimeState &&other ) noexcept
+{
+    if( this == &other ) {
+        return *this;
+    }
+    _itype_variant = other._itype_variant;
+    color_grading_override = std::move( other.color_grading_override );
+    craft_data_ = std::move( other.craft_data_ );
+    corpse_data_ = std::move( other.corpse_data_ );
+    link_ = std::move( other.link_ );
+    rot = other.rot;
+    last_temp_check = other.last_temp_check;
+    bday = other.bday;
+    current_phase = other.current_phase;
+    owner = other.owner;
+    old_owner = other.old_owner;
+    damage_ = other.damage_;
+    degradation_ = other.degradation_;
+    light = other.light;
+    cached_relative_encumbrance = std::move( other.cached_relative_encumbrance );
+    cached_category = std::move( other.cached_category );
+    browsed = other.browsed;
+    additional_encumbrance = other.additional_encumbrance;
+    uid_ = std::move( other.uid_ );
+    if( other.world != nullptr ) {
+        world = other.world;
+    }
+    return *this;
 }
 
 } // namespace ccb::domains::items

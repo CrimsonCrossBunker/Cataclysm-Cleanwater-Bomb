@@ -35,6 +35,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/creatures/monster_ops.h"
 
 namespace
 {
@@ -98,8 +99,8 @@ action_state run_action( int scenario, bool new_boundary )
     } else {
         acted = ( !pacified && source.attack_at( step ) ) ||
                 ( !pacified && here.open_door( source, step, !here.is_outside( source.pos_bub() ) ) ) ||
-                ( !pacified && source.bash_at( step ) ) ||
-                ( !pacified && source.push_to( step, 0, 0 ) ) ||
+                ( !pacified && ccb::domains::creatures::bash_at( source,  step ) ) ||
+                ( !pacified && ccb::domains::creatures::push_to( source,  step, 0, 0 ) ) ||
                 source.move_to( step, false, false, original_adjustment( source.pos_bub(), goal, step ) );
     }
     return { source.pos_abs(), source.get_moves(), source.get_hp(), source.anger, source.morale,
@@ -334,8 +335,10 @@ TEST_CASE( "map_movement_query_reacquires_vehicle_facts_after_removal",
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), target, 0_degrees, 0,
                                      veh_spawn_status::PRISTINE, false, true );
     REQUIRE( veh );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "frame" ) ) >= 0 );
-    REQUIRE( ccb::domains::vehicles::topology::install_part( *(veh),  here, point_rel_ms::zero, vpart_id( "seat" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+             vpart_id( "frame" ) ) >= 0 );
+    REQUIRE( ccb::domains::vehicles::topology::install_part( *( veh ),  here, point_rel_ms::zero,
+             vpart_id( "seat" ) ) >= 0 );
     veh->refresh();
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
     {

@@ -50,6 +50,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/crafting/craft_command_internal.h"
+#include "domains/character/char_inventory_ops.h"
+#include "domains/character/character.h"
 
 static const itype_id itype_candle( "candle" );
 
@@ -152,7 +154,8 @@ bool resolve_craft_filter_flags( Character &crafter, const recipe *rec, int batc
                                  recipe_filter_flags &flags )
 {
     if( !crafter.can_make( rec, batch_size ) ) {
-        if( crafter.can_start_craft( rec, recipe_filter_flags::none, batch_size ) ) {
+        if( ccb::domains::character::can_start_craft( crafter,  rec, recipe_filter_flags::none,
+                batch_size ) ) {
             const ccb::protocol::ChoiceAnswer *const charges_ans = ccb::sim::ChoiceSession::query_active(
                         crafter.world(),
                         ccb::protocol::ChoiceSpec::confirm(
@@ -175,7 +178,7 @@ bool resolve_craft_filter_flags( Character &crafter, const recipe *rec, int batc
 
     flags = recipe_filter_flags::no_rotten;
 
-    if( !crafter.can_start_craft( rec, flags, batch_size ) ) {
+    if( !ccb::domains::character::can_start_craft( crafter,  rec, flags, batch_size ) ) {
         const ccb::protocol::ChoiceAnswer *const rotten_ans = ccb::sim::ChoiceSession::query_active(
                     crafter.world(),
                     ccb::protocol::ChoiceSpec::confirm(
@@ -189,7 +192,7 @@ bool resolve_craft_filter_flags( Character &crafter, const recipe *rec, int batc
     }
 
     flags |= recipe_filter_flags::no_favorite;
-    if( !crafter.can_start_craft( rec, flags, batch_size ) ) {
+    if( !ccb::domains::character::can_start_craft( crafter,  rec, flags, batch_size ) ) {
         const ccb::protocol::ChoiceAnswer *const fav_ans = ccb::sim::ChoiceSession::query_active(
                     crafter.world(),
                     ccb::protocol::ChoiceSpec::confirm(
@@ -244,7 +247,8 @@ bool craft_command::select_components( bool only_cache_comps )
 
         for( const auto &it : needs->get_components() ) {
             comp_selection<item_comp> is =
-                ccb::domains::character::select_item_component( *(crafter),  it, batch_size, map_inv, true, filter, true, true, rec );
+                ccb::domains::character::select_item_component( *( crafter ),  it, batch_size, map_inv, true,
+                        filter, true, true, rec );
             if( is.use_from == usage_from::cancel ) {
                 return false;
             }
@@ -257,7 +261,7 @@ bool craft_command::select_components( bool only_cache_comps )
         tool_selections.clear();
         if( !rec->has_steps() ) {
             for( const auto &it : needs->get_tools() ) {
-                comp_selection<tool_comp> ts = ccb::domains::character::select_tool_component( *(crafter), 
+                comp_selection<tool_comp> ts = ccb::domains::character::select_tool_component( *( crafter ),
                 it, batch_size, map_inv, true, true, true, []( int charges ) {
                     return charges / 20 + charges % 20;
                 } );
@@ -431,7 +435,7 @@ bool craft_command::validate_owned_start() const
         map &here = wr->current_map();
         const item_location weapon = resolve_item_source( *crafter, here, start_weapon );
         return disposition && weapon && weapon == crafter->get_wielded_item() &&
-               crafter->can_unwield( *weapon ).success();
+               ccb::domains::character::can_unwield( *crafter,  *weapon ).success();
     }
     return !disposition;
 }
@@ -465,7 +469,7 @@ void craft_command::execute_prepared()
             return;
         }
     }
-    ccb::domains::character::start_craft( *(crafter),  *this, loc, std::move( plans ) );
+    ccb::domains::character::start_craft( *( crafter ),  *this, loc, std::move( plans ) );
     record_selection();
 }
 
@@ -541,7 +545,8 @@ bool craft_command::continue_prompt_liquids( const std::function<bool( const ite
             containers.push_back( selection );
         }
     }
-    const std::optional<item_components> preview = ccb::domains::character::preview_crafting_components( *(crafter), 
+    const std::optional<item_components> preview = ccb::domains::character::preview_crafting_components(
+                *( crafter ),
                 containers, batch_size, filter );
     if( !preview ) {
         return false;
@@ -610,9 +615,9 @@ bool craft_command::safe_to_unload_comp( const item &it )
 namespace ccb::internal::craft_command_split
 {
 std::vector<std::vector<step_tool_alloc>> allocate_step_tools(
-            Character &crafter, const recipe &rec, int batch,
-            const std::function<comp_selection<tool_comp>( const std::vector<tool_comp> & ) > &select_group,
-            bool &cancelled, int reselect_step )
+        Character &crafter, const recipe &rec, int batch,
+        const std::function<comp_selection<tool_comp>( const std::vector<tool_comp> & ) > &select_group,
+        bool &cancelled, int reselect_step )
 {
     cancelled = false;
     const std::vector<recipe_step> &steps = rec.steps();
@@ -723,8 +728,8 @@ std::vector<std::vector<step_tool_alloc>> select_step_tool_allocs(
                 return r.second;
             }
         }
-        comp_selection<tool_comp> ts = ccb::domains::character::select_tool_component( crafter, 
-                                           group, batch, map_inv, true, true, true, start_charges );
+        comp_selection<tool_comp> ts = ccb::domains::character::select_tool_component( crafter,
+                                       group, batch, map_inv, true, true, true, start_charges );
         if( ts.use_from != usage_from::cancel )
         {
             replay.emplace_back( key, ts );
@@ -739,5 +744,6 @@ std::vector<std::vector<step_tool_alloc>> select_step_tool_allocs(
         }
         return selected;
     };
-    return ccb::internal::craft_command_split::allocate_step_tools( crafter, rec, batch, remember, cancelled, reselect_step );
+    return ccb::internal::craft_command_split::allocate_step_tools( crafter, rec, batch, remember,
+            cancelled, reselect_step );
 }

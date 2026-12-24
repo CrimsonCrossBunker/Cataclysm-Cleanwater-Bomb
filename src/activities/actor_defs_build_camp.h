@@ -3,6 +3,7 @@
 #define CATA_SRC_ACTIVITIES_ACTOR_DEFS_BUILD_CAMP_H
 
 #include "activities/actor_defs_common.h"
+#include "item.h"
 
 
 class disassemble_activity_actor : public activity_actor
@@ -519,7 +520,7 @@ class reel_cable_activity_actor : public activity_actor
         bool can_resume_with_internal( const activity_actor &other,
                                        const Character &/*who*/ ) const override {
             const reel_cable_activity_actor &actor = static_cast<const reel_cable_activity_actor &>
-                ( other );
+                    ( other );
             if( owned_cable || actor.owned_cable ) {
                 return owned_cable && actor.owned_cable && operator_id == actor.operator_id &&
                        owned_cable->path == actor.owned_cable->path && cable == actor.cable;

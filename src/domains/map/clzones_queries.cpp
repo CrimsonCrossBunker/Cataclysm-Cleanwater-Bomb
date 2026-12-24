@@ -39,6 +39,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "domains/map/clzones_internal.h"
+#include "domains/map/map.h"
 
 static const flag_id json_flag_FIREWOOD( "FIREWOOD" );
 static const item_category_id item_category_food( "food" );
@@ -124,7 +125,7 @@ std::unordered_set<tripoint_bub_ms> zone_manager::get_point_set_loot( const trip
             const auto bounds = zone.query_bounds( *query );
             const auto offset = []( int value, int64_t amount ) {
                 return static_cast<int>( std::clamp<int64_t>( static_cast<int64_t>( value ) + amount,
-                    INT_MIN, INT_MAX ) );
+                                         INT_MIN, INT_MAX ) );
             };
             const tripoint_abs_ms low( std::max( bounds.first.x(), offset( where.x(), -int64_t( radius ) ) ),
                                        std::max( bounds.first.y(), offset( where.y(), -int64_t( radius ) ) ),
@@ -372,7 +373,7 @@ bool zone_manager::custom_loot_has( const tripoint_abs_ms &where, const item *it
     if( zones.empty() || !it ) {
         return false;
     }
-    item const *const check_it = ccb::domains::items::this_or_single_content( *(it) );
+    item const *const check_it = ccb::domains::items::this_or_single_content( *( it ) );
     for( zone_data const *zone : zones ) {
         if( !zone->get_enabled() ) {
             continue;
@@ -400,7 +401,7 @@ bool zone_manager::custom_loot_has( const tripoint_abs_ms &where, const item *it
                                                    check_it->typeId() ) ||
                   ( check_it != it &&
                     item_group::group_contains_item( item_group_id( filter_string ),
-                        it->typeId() ) );
+                            it->typeId() ) );
         }
         if( memo ) {
             memo->emplace( zone, has );
@@ -423,7 +424,7 @@ std::unordered_set<tripoint_abs_ms> zone_manager::get_near( const zone_type_id &
         // global avatar cache or expanding a distant personal rectangle.
         const auto offset = []( int value, int64_t amount ) {
             return static_cast<int>( std::clamp<int64_t>( static_cast<int64_t>( value ) + amount,
-                INT_MIN, INT_MAX ) );
+                                     INT_MIN, INT_MAX ) );
         };
         for( const zone_data &zone : zones ) {
             if( zone.get_type() != type || zone.get_faction() != fac ||

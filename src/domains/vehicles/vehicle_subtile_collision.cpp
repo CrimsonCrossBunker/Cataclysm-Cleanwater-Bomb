@@ -98,8 +98,8 @@ std::optional<ccb::domains::vehicles::subtile::obb_2d> compute_deck_hull_obb(
     const double cos_a = units::cos( veh.pivot_rotation[idir] );
     const double sin_a = units::sin( veh.pivot_rotation[idir] );
     return ccb::domains::vehicles::subtile::obb_2d {
-        static_cast<double>( veh.pos_abs().x() + dp.x() ) + local_cx * cos_a - local_cy * sin_a,
-        static_cast<double>( veh.pos_abs().y() + dp.y() ) + local_cx * sin_a + local_cy * cos_a,
+        static_cast<double>( veh.pos_abs().x() + dp.x() ) + local_cx *cos_a - local_cy * sin_a,
+        static_cast<double>( veh.pos_abs().y() + dp.y() ) + local_cx *sin_a + local_cy * cos_a,
         cos_a, sin_a, -sin_a, cos_a,
         0.5 * ( max_x - min_x ),
         0.5 * ( max_y - min_y )
@@ -172,7 +172,8 @@ bool box_overlaps_other_vehicle( const ccb::domains::vehicles::subtile::obb_2d &
 {
     if( other.is_subtile() ) {
         bool other_empty = true;
-        const std::vector<deck_collision_data> other_decks = collect_hull_decks( other, 0, nullptr, other_empty );
+        const std::vector<deck_collision_data> other_decks = collect_hull_decks( other, 0, nullptr,
+                other_empty );
         for( const deck_collision_data &deck_b : other_decks ) {
             if( other.pos_abs().z() + deck_b.precalc_z != za ) {
                 continue;
@@ -428,7 +429,8 @@ void collect_subtile_vehicle_collisions( const vehicle &self, map &here,
         }
     }
     bool self_empty = true;
-    const std::vector<deck_collision_data> self_decks = collect_hull_decks( self, 1, nullptr, self_empty );
+    const std::vector<deck_collision_data> self_decks = collect_hull_decks( self, 1, nullptr,
+            self_empty );
     if( self_decks.empty() ) {
         return;
     }
@@ -537,7 +539,8 @@ bool vehicle::subtile_overlaps_vehicle( const vehicle &other, const tripoint_rel
     }
     if( is_subtile() ) {
         bool self_empty = true;
-        const std::vector<deck_collision_data> self_decks = collect_hull_decks( *this, 1, nullptr, self_empty );
+        const std::vector<deck_collision_data> self_decks = collect_hull_decks( *this, 1, nullptr,
+                self_empty );
         for( const deck_collision_data &deck_a : self_decks ) {
             const auto box_a = compute_deck_hull_obb( *this, 1, dp_this, deck_a.mount_level );
             const int za = pos_abs().z() + dp_this.z() + deck_a.precalc_z;
@@ -654,7 +657,7 @@ bool is_subtile_structure_connected( const vehicle &self, const vehicle_part &to
 }
 
 std::vector<std::vector<int>> find_subtile_split_components( const vehicle &self,
-        const std::set<int> &exclude )
+                           const std::set<int> &exclude )
 {
     std::vector<std::vector<int>> components;
     std::unordered_set<int> checked_parts;

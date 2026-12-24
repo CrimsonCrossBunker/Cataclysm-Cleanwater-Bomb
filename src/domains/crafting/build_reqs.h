@@ -3,6 +3,7 @@
 #define CATA_SRC_BUILD_REQS_H
 
 #include <map>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -10,6 +11,14 @@
 #include "domains/systems/mapgendata.h"
 #include "domains/crafting/requirements.h"
 #include "domains/systems/type_id.h"
+
+struct construction;
+
+struct build_reqs_lookup_cache {
+    std::unordered_multimap<std::string, const construction *> construction_map;
+    std::unordered_map<std::string, std::vector<construction_id>> sequence_cache;
+    bool initialized = false;
+};
 
 struct build_reqs {
     std::map<skill_id, int> skills;
@@ -39,6 +48,7 @@ struct parameterized_build_reqs {
 };
 
 build_reqs get_build_reqs_for_furn_ter_ids(
-    const std::pair<std::map<ter_id, int>, std::map<furn_id, int>> &changed_ids );
+    const std::pair<std::map<ter_id, int>, std::map<furn_id, int>> &changed_ids,
+    build_reqs_lookup_cache *cache = nullptr );
 
 #endif // CATA_SRC_BUILD_REQS_H

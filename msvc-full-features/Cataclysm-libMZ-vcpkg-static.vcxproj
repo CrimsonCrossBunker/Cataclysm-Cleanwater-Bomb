@@ -217,6 +217,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_price.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_remove_part_handler.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_selector.h" />
+    <ClInclude Include="..\src\domains\vehicles\vehicle_sleep.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_subtile.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_tool_use.h" />
     <ClInclude Include="..\src\domains\vehicles\vehicle_toolstation.h" />
@@ -231,6 +232,7 @@
     <ClInclude Include="..\src\domains\vehicles\vehicle_work_types.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_position.h" />
     <ClInclude Include="..\src\domains\vehicles\vpart_range.h" />
+    <ClInclude Include="..\src\domains\vehicles\vpart_tool_source.h" />
     <ClInclude Include="..\src\domains\worldgen\ascii_art.h" />
     <ClInclude Include="..\src\domains\worldgen\city.h" />
     <ClInclude Include="..\src\domains\worldgen\climate_seasons.h" />
@@ -270,6 +272,7 @@
     <ClInclude Include="..\src\domains\worldgen\overmap_location.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_map_data_cache.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_noise.h" />
+    <ClInclude Include="..\src\domains\worldgen\overmap_speculative_prefetch.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_structures.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_terrain_internal.h" />
     <ClInclude Include="..\src\domains\worldgen\overmap_types.h" />
@@ -317,6 +320,7 @@
     <ClInclude Include="..\src\legacy_frontends\input\input_subtile.h" />
     <ClInclude Include="..\src\legacy_frontends\input\input_wait.h" />
     <ClInclude Include="..\src\legacy_frontends\input\mouse_button_capture.h" />
+    <ClInclude Include="..\src\legacy_frontends\input\pending_teleport.h" />
     <ClInclude Include="..\src\legacy_frontends\legacy_world_globals.h" />
     <ClInclude Include="..\src\legacy_frontends\map_draw_ui.h" />
     <ClInclude Include="..\src\legacy_frontends\menus\advanced_inv.h" />
@@ -436,12 +440,18 @@
     <ClInclude Include="..\src\legacy_frontends\sdl\dynamic_tile_capture.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\dynamic_tile_view.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\font_loader.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\frame_clock.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\frame_profiler.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\frame_profiler_overlay.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\map_view_cache_state.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\overmap_render_snapshot.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\pixel_minimap.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\pixel_minimap_geometry.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\pixel_minimap_projectors.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\render_backend.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\render_command_order.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\render_world_snapshot.h" />
+    <ClInclude Include="..\src\legacy_frontends\sdl\render_world_snapshot_tiles.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\screen_shake.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\sdl_allocator.h" />
     <ClInclude Include="..\src\legacy_frontends\sdl\sdl_font.h" />
@@ -477,6 +487,7 @@
     <ClInclude Include="..\src\legacy_frontends\sdl\view_snapshot.h" />
     <ClInclude Include="..\src\legacy_frontends\talker_avatar.h" />
     <ClInclude Include="..\src\legacy_frontends\tileset_bridge.h" />
+    <ClInclude Include="..\src\legacy_frontends\turn_timing.h" />
     <ClInclude Include="..\src\legacy_frontends\ui_prompt_hook.h" />
     <ClInclude Include="..\src\legacy_frontends\uistate.h" />
     <ClInclude Include="..\src\legacy_frontends\worldfactory_ui.h" />
@@ -637,6 +648,9 @@
     <ClInclude Include="..\src\scripting\lua_platform\worldgen\types.h" />
     <ClInclude Include="..\src\scripting\lua_platform\worldgen\types_common.h" />
     <ClInclude Include="..\src\scripting\lua_platform\zones\zones_internal.h" />
+    <ClInclude Include="..\src\session\async_save_internal.h" />
+    <ClInclude Include="..\src\session\async_save_writer_backend.h" />
+    <ClInclude Include="..\src\session\async_save_writer_test_hooks.h" />
     <ClInclude Include="..\src\session\command_router.h" />
     <ClInclude Include="..\src\session\dev_bridge.h" />
     <ClInclude Include="..\src\session\dev_bridge_internal.h" />
@@ -680,6 +694,11 @@
     <ClInclude Include="..\src\session\multiplayer\mp_unload.h" />
     <ClInclude Include="..\src\session\multiplayer\mp_world_session.h" />
     <ClInclude Include="..\src\session\multiplayer\mp_world_state.h" />
+    <ClInclude Include="..\src\session\render_snapshot_channel.h" />
+    <ClInclude Include="..\src\session\render_snapshot_types.h" />
+    <ClInclude Include="..\src\session\sim_thread_bridge.h" />
+    <ClInclude Include="..\src\session\sim_thread_runner.h" />
+    <ClInclude Include="..\src\session\spsc_event_ring.h" />
     <ClInclude Include="..\src\session\thread_pool.h" />
   </ItemGroup>
   <ItemGroup>
@@ -744,6 +763,7 @@
     <ClCompile Include="..\src\domains\vehicles\vehicle_security_locks.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_selector.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_shell_armor.cpp" />
+    <ClCompile Include="..\src\domains\vehicles\vehicle_sleep.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_splitting.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_collision.cpp" />
     <ClCompile Include="..\src\domains\vehicles\vehicle_subtile_geom.cpp" />
@@ -806,6 +826,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_elevation_surface.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_elevation_terrace.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_habitats.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_prefetch.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_shore_hydrology.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_soil.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_surface_rock.cpp" />
@@ -830,6 +851,7 @@
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_components.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_crossings.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_transport_water_spans.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\north_america_urban.cpp" />
     <ClCompile Include="..\src\domains\worldgen\north_america_water_raster.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_atlas_connections.cpp" />
@@ -856,6 +878,8 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_mongroups.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_noise.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_notes_extras.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_save_io.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_save_sync.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_special.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_special_fixed.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_special_mutable.cpp" />
@@ -863,6 +887,7 @@
     <ClCompile Include="..\src\domains\worldgen\overmap_specials_place.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_specials_place_batch.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_specials_placement_helpers.cpp" />
+    <ClCompile Include="..\src\domains\worldgen\overmap_speculative_prefetch.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain_match.cpp" />
     <ClCompile Include="..\src\domains\worldgen\overmap_terrain_types.cpp" />
@@ -948,10 +973,12 @@
     <ClCompile Include="..\src\legacy_frontends\input\input_queries.cpp" />
     <ClCompile Include="..\src\legacy_frontends\input\input_subtile.cpp" />
     <ClCompile Include="..\src\legacy_frontends\input\input_wait.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\input\pending_teleport.cpp" />
     <ClCompile Include="..\src\legacy_frontends\inventory_ui.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_game_app.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_game_delegates.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_game_turn_ui.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\legacy_turn_render_step.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_world_globals.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_world_globals_calendar.cpp" />
     <ClCompile Include="..\src\legacy_frontends\legacy_world_globals_items.cpp" />
@@ -1172,6 +1199,7 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_items_vehicles.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_lifecycle_lighting.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_loading_report.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_snapshot_capture.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_snow_water.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_sprite_resolve.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_static_layers.cpp" />
@@ -1180,13 +1208,20 @@
     <ClCompile Include="..\src\legacy_frontends\sdl\cata_tiles_zlevel_rows.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\dynamic_tile_capture.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\font_loader.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\frame_clock.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\frame_profiler.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\frame_profiler_overlay.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\map_view_cache_state.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\null_render_backend.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\overmap_render_snapshot.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\pixel_minimap.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\pixel_minimap_geometry.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\pixel_minimap_projectors.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\render_world_snapshot.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\render_world_snapshot_tiles.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\screen_shake.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_font.cpp" />
+    <ClCompile Include="..\src\legacy_frontends\sdl\sdl_font_prewarm.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_gamepad.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_geometry.cpp" />
     <ClCompile Include="..\src\legacy_frontends\sdl\sdl_gpu_options.cpp" />
@@ -3024,6 +3059,9 @@
       <PrecompiledHeader Condition="$(Configuration.StartsWith(Release))">NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\src\session\ai_reachability.cpp" />
+    <ClCompile Include="..\src\session\async_save_io.cpp" />
+    <ClCompile Include="..\src\session\async_save_queue.cpp" />
+    <ClCompile Include="..\src\session\async_save_worker.cpp" />
     <ClCompile Include="..\src\session\command_router.cpp" />
     <ClCompile Include="..\src\session\compute_budget.cpp" />
     <ClCompile Include="..\src\session\dev_bridge.cpp" />
@@ -3094,6 +3132,8 @@
     <ClCompile Include="..\src\session\multiplayer\mp_unload.cpp" />
     <ClCompile Include="..\src\session\multiplayer\mp_world_session.cpp" />
     <ClCompile Include="..\src\session\opaque_sync.cpp" />
+    <ClCompile Include="..\src\session\sim_thread_bridge.cpp" />
+    <ClCompile Include="..\src\session\sim_thread_runner.cpp" />
     <ClCompile Include="..\src\session\submap_prefetch.cpp" />
     <ClCompile Include="..\src\session\thread_pool.cpp" />
     <ClCompile Include="..\src\session\thread_pool_game.cpp" />

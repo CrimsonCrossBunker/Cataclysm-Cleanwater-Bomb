@@ -1,4 +1,7 @@
 #include "legacy_frontends/menus/debug_menu_internal.h"
+#include "domains/map/map.h"
+#include "domains/npc/npc.h"
+#include "domains/creatures/monster.h"
 
 #include <cstddef>
 

@@ -5,6 +5,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
+#include "domains/npc/npc.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -116,15 +117,15 @@ void append_brew_and_compost_info( const item &item_self, std::vector<iteminfo> 
                 btime_i = to_hours<int>( btime );
                 info.emplace_back( "DESCRIPTION",
                                    string_format( n_gettext( "* Once set in a vat, this "
-                                           "will ferment in around %d hour.",
-                                           "* Once set in a vat, this will ferment in "
-                                           "around %d hours.", btime_i ), btime_i ) );
+                                                  "will ferment in around %d hour.",
+                                                  "* Once set in a vat, this will ferment in "
+                                                  "around %d hours.", btime_i ), btime_i ) );
             } else {
                 info.emplace_back( "DESCRIPTION",
                                    string_format( n_gettext( "* Once set in a vat, this "
-                                           "will ferment in around %d day.",
-                                           "* Once set in a vat, this will ferment in "
-                                           "around %d days.", btime_i ), btime_i ) );
+                                                  "will ferment in around %d day.",
+                                                  "* Once set in a vat, this will ferment in "
+                                                  "around %d days.", btime_i ), btime_i ) );
             }
         }
         if( parts->test( iteminfo_parts::DESCRIPTION_BREWABLE_PRODUCTS ) ) {
@@ -147,15 +148,15 @@ void append_brew_and_compost_info( const item &item_self, std::vector<iteminfo> 
                 btime_i = to_hours<int>( btime );
                 info.emplace_back( "DESCRIPTION",
                                    string_format( n_gettext( "* Once set in an anaerobic digester, this "
-                                           "will ferment in around %d hour.",
-                                           "* Once set in an anaerobic digester, this will ferment in "
-                                           "around %d hours.", btime_i ), btime_i ) );
+                                                  "will ferment in around %d hour.",
+                                                  "* Once set in an anaerobic digester, this will ferment in "
+                                                  "around %d hours.", btime_i ), btime_i ) );
             } else {
                 info.emplace_back( "DESCRIPTION",
                                    string_format( n_gettext( "* Once set in an anaerobic digester, this "
-                                           "will ferment in around %d day.",
-                                           "* Once set in an anaerobic digester, this will ferment in "
-                                           "around %d days.", btime_i ), btime_i ) );
+                                                  "will ferment in around %d day.",
+                                                  "* Once set in an anaerobic digester, this will ferment in "
+                                                  "around %d days.", btime_i ), btime_i ) );
             }
         }
         if( parts->test( iteminfo_parts::DESCRIPTION_COMPOSTABLE_PRODUCTS ) ) {
@@ -240,7 +241,8 @@ void append_transform_and_notes_info( const item &item_self, std::vector<iteminf
 
     auto const item_note = item_self.tags_state().item_vars.find( "item_note" );
 
-    if( item_note != item_self.tags_state().item_vars.end() && parts->test( iteminfo_parts::DESCRIPTION_NOTES ) ) {
+    if( item_note != item_self.tags_state().item_vars.end() &&
+        parts->test( iteminfo_parts::DESCRIPTION_NOTES ) ) {
         insert_separation_line( info );
         std::string ntext;
         auto const item_note_tool = item_self.tags_state().item_vars.find( "item_note_tool" );
@@ -272,7 +274,8 @@ void append_recipes_and_vparts_info( const item &item_self, std::vector<iteminfo
         // with the inventory display allowing you to select items, showing the things you could make with contained items could be confusing.
         const itype_id &tid = item_self.typeId();
         const temp_crafting_inventory &crafting_inv = player_character.crafting_inventory();
-        const recipe_subset &available_recipe_subset = ccb::domains::character::get_group_available_recipes( player_character );
+        const recipe_subset &available_recipe_subset = ccb::domains::character::get_group_available_recipes(
+                    player_character );
         const std::set<const recipe *> &item_recipes = available_recipe_subset.of_component( tid );
 
         insert_separation_line( info );
@@ -375,7 +378,8 @@ void ccb::domains::items::final_info( const item &item_self, std::vector<iteminf
 
     Character &player_character = world->u();
 
-    if( item_self.has_flag( flag_LEAK_DAM ) && item_self.has_flag( flag_RADIOACTIVE ) && item_self.damage() > 0
+    if( item_self.has_flag( flag_LEAK_DAM ) && item_self.has_flag( flag_RADIOACTIVE ) &&
+        item_self.damage() > 0
         && parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_DAMAGED ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* The casing of this item has <neutral>cracked</neutral>, "

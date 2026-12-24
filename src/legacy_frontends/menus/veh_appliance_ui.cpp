@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_actor_definitions.h"
+#include "activities/actor_defs_vehicle_leisure.h"
 #include "activities/player_activity.h"
 #include "avatar.h"
 #include "domains/character/char_movement_ops.h"
@@ -99,18 +99,19 @@ void draw_appliance_connections( vehicle *veh )
     const point mid_tile_offset( tilecontext->get_tile_width() / 2,
                                  tilecontext->get_tile_height() / 2 );
     point start = tilecontext->player_to_screen( veh->bub_part_pos( here,
-        veh->part( 0 ) ).xy() ) + mid_tile_offset;
+                  veh->part( 0 ) ).xy() ) + mid_tile_offset;
 
-    for( const auto &other_vehicle : ccb::domains::vehicles::power_grid::search_connected_vehicles( *(veh),  here ) ) {
+    for( const auto &other_vehicle : ccb::domains::vehicles::power_grid::search_connected_vehicles( *
+            ( veh ),  here ) ) {
         vehicle *that_veh = other_vehicle.first;
         point end = tilecontext->player_to_screen( that_veh->bub_part_pos( here,
-            that_veh->part( 0 ) ).xy() ) + mid_tile_offset;
+                    that_veh->part( 0 ) ).xy() ) + mid_tile_offset;
         draw_connection_lines( start, end );
     }
 
     for( vpart_reference some_part : veh->get_all_parts() ) {
         point end = tilecontext->player_to_screen( veh->bub_part_pos( here,
-            some_part.part() ).xy() ) + mid_tile_offset;
+                    some_part.part() ).xy() ) + mid_tile_offset;
         draw_connection_lines( start, end );
     }
 }
@@ -123,7 +124,7 @@ void toggle_connections_visibility()
 
 bool has_battery_in_grid( map &here, vehicle *veh )
 {
-    return !ccb::domains::vehicles::power_grid::search_connected_batteries( *(veh),  here ).empty();
+    return !ccb::domains::vehicles::power_grid::search_connected_batteries( *( veh ),  here ).empty();
 }
 
 vehicle_part *app_pick_part( const std::vector<vehicle_part *> &parts,
@@ -188,7 +189,8 @@ void veh_app_interact::init_ui_windows( map &here )
     imenu.reset();
     populate_app_actions( here );
 
-    int height_info = ccb::domains::vehicles::fuel::get_printable_fuel_types( *(veh),  here ).size() + 2;
+    int height_info = ccb::domains::vehicles::fuel::get_printable_fuel_types( *( veh ),
+                      here ).size() + 2;
 
     if( !has_battery_in_grid( here, veh ) ) {
         height_info++;
@@ -240,10 +242,10 @@ std::string veh_app_interact::draw_info_imgui_header( map &here )
         return colorize( _( "Appliance has no connection to a battery." ), c_light_red );
     }
 
-    std::string ret = ccb::domains::vehicles::fuel::print_fuel_indicators( *(veh),  here, 0 );
+    std::string ret = ccb::domains::vehicles::fuel::print_fuel_indicators( *( veh ),  here, 0 );
 
     if( !veh->batteries.empty() ) {
-        std::pair<int, int> battery = ccb::domains::vehicles::power_grid::battery_power_level( *(veh)  );
+        std::pair<int, int> battery = ccb::domains::vehicles::power_grid::battery_power_level( *( veh ) );
         nc_color batt_col = c_yellow;
         if( battery.second > 0 ) {
             batt_col = battery.first == 0 ? c_light_red :
@@ -268,34 +270,37 @@ std::string veh_app_interact::draw_info_imgui_header( map &here )
     };
 
     units::power grid_flow = 0_W;
-    for( const std::pair<vehicle *const, float> &pair : ccb::domains::vehicles::power_grid::search_connected_vehicles( *(veh),  here ) ) {
+    for( const std::pair<vehicle *const, float> &pair :
+         ccb::domains::vehicles::power_grid::search_connected_vehicles( *( veh ),  here ) ) {
         grid_flow += pair.first->net_battery_charge_rate( here, /* include_reactors = */ true );
     }
     ret += "\n";
     print_charge( _( "Grid battery power flow: " ), grid_flow, ret );
 
     if( !veh->reactors.empty() ) {
-        const units::power rate = ccb::domains::vehicles::power_grid::active_reactor_epower( *(veh),  here );
+        const units::power rate = ccb::domains::vehicles::power_grid::active_reactor_epower( *( veh ),
+                                  here );
         print_charge( _( "Reactor power output: " ), rate, ret );
     }
     if( !veh->wind_turbines.empty() ) {
-        units::power rate = ccb::domains::vehicles::power_grid::total_wind_epower( *(veh),  here );
+        units::power rate = ccb::domains::vehicles::power_grid::total_wind_epower( *( veh ),  here );
         print_charge( _( "Wind power output: " ), rate, ret );
     }
     if( !veh->solar_panels.empty() ) {
-        units::power rate = ccb::domains::vehicles::power_grid::total_solar_epower( *(veh),  here );
+        units::power rate = ccb::domains::vehicles::power_grid::total_solar_epower( *( veh ),  here );
         print_charge( _( "Solar power output: " ), rate, ret );
     }
     if( !veh->water_wheels.empty() ) {
-        units::power rate = ccb::domains::vehicles::power_grid::total_water_wheel_epower( *(veh),  here );
+        units::power rate = ccb::domains::vehicles::power_grid::total_water_wheel_epower( *( veh ),  here );
         print_charge( _( "Water power output: " ), rate, ret );
     }
     if( !veh->alternators.empty() ) {
-        units::power rate = ccb::domains::vehicles::power_grid::total_alternator_epower( *(veh),  here );
+        units::power rate = ccb::domains::vehicles::power_grid::total_alternator_epower( *( veh ),  here );
         print_charge( _( "Alternator power output: " ), rate, ret );
     }
     if( !veh->accessories.empty() || veh->has_part( "RECHARGE" ) ) {
-        units::power rate = ccb::domains::vehicles::power_grid::total_accessory_epower( *(veh) ) + veh->recharge_epower_this_turn;
+        units::power rate = ccb::domains::vehicles::power_grid::total_accessory_epower( *
+                            ( veh ) ) + veh->recharge_epower_this_turn;
         print_charge( _( "Appliance power consumption: " ), rate, ret );
     }
 
@@ -342,7 +347,7 @@ void veh_app_interact::refill( )
     };
 
     item_location target = g->inv_map_splice( validate, string_format( _( "Refill %s" ), pt->name() ),
-        1 );
+                           1 );
     if( target ) {
         if( cata_mp::is_client_mode() ) {
             ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
@@ -351,7 +356,7 @@ void veh_app_interact::refill( )
             } );
             return;
         }
-        const point_rel_ms q = ccb::domains::vehicles::topology::coord_translate( *(veh),  pt->mount );
+        const point_rel_ms q = ccb::domains::vehicles::topology::coord_translate( *( veh ),  pt->mount );
         tripoint_abs_ms mount_adjusted = veh->pos_abs() + q;
         Character &you = get_player_character();
         you.set_moves( 0 );
@@ -377,7 +382,7 @@ void veh_app_interact::siphon( map &here )
     }
 
     if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-        return cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, *pt );
+    return cata_mp::client_siphon_vehicle( get_player_character(), here, *veh, *pt );
     } ) ) {
         return;
     }
@@ -389,10 +394,10 @@ void veh_app_interact::siphon( map &here )
     liquid_dest_opt liquid_target;
 
     if( ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
-        return liquid_handler::handle_liquid(
-            get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx );
+    return liquid_handler::handle_liquid(
+               get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx );
     } ) ) {
-        ccb::domains::vehicles::fuel::drain( *(veh),  here, idx, liq_charges - liquid.charges );
+        ccb::domains::vehicles::fuel::drain( *( veh ),  here, idx, liq_charges - liquid.charges );
     }
 }
 
@@ -414,13 +419,15 @@ void veh_app_interact::rename()
 
 void veh_app_interact::remove( map &here )
 {
-    const tripoint_abs_ms a_point_abs( ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(veh),  a_point ) );
+    const tripoint_abs_ms a_point_abs( ccb::domains::vehicles::topology::mount_to_tripoint_abs( *
+                                       ( veh ),  a_point ) );
 
     vehicle_part *vp;
     if( auto sel_part = here.veh_at( a_point_abs ).part_with_feature( VPFLAG_APPLIANCE, false ) ) {
         vp = &sel_part->part();
     } else {
-        int const part = veh->part_at( ccb::domains::vehicles::topology::coord_translate( *(veh),  a_point ) );
+        int const part = veh->part_at( ccb::domains::vehicles::topology::coord_translate( *( veh ),
+                                       a_point ) );
         vp = &veh->part( part >= 0 ? part : 0 );
     }
     const vpart_info &vpinfo = vp->info();
@@ -452,13 +459,13 @@ void veh_app_interact::remove( map &here )
         }
         you.set_moves( 0 );
         you.assign_activity( vehicle_activity_actor( VEHICLE_REMOVE_APPLIANCE, time, veh,
-                a_point_abs, tripoint_rel_ms( a_point, 0 ), veh->index_of_part( vp ), vpinfo.id ) );
+                             a_point_abs, tripoint_rel_ms( a_point, 0 ), veh->index_of_part( vp ), vpinfo.id ) );
     }
 }
 
 bool veh_app_interact::can_disconnect()
 {
-    return ccb::domains::vehicles::topology::can_separate_from_grid( *(veh),  a_point );
+    return ccb::domains::vehicles::topology::can_separate_from_grid( *( veh ),  a_point );
 }
 
 void veh_app_interact::disconnect( map &here )
@@ -471,7 +478,7 @@ void veh_app_interact::disconnect( map &here )
     vehicle_management_selection choice;
     choice.operation = "disconnect_grid";
     if( !cata_mp::client_manage_vehicle( who, here, *veh, choice, &veh->part( index ) ) ) {
-        ccb::domains::vehicles::topology::separate_from_grid( *(veh),  here, a_point, who );
+        ccb::domains::vehicles::topology::separate_from_grid( *( veh ),  here, a_point, who );
         ccb::domains::character::pause( who );
     }
 }
@@ -487,7 +494,8 @@ void veh_app_interact::plug( map &here )
         }
         return;
     }
-    const int part = veh->part_at( ccb::domains::vehicles::topology::coord_translate( *(veh),  a_point ) );
+    const int part = veh->part_at( ccb::domains::vehicles::topology::coord_translate( *( veh ),
+                                   a_point ) );
     if( part < 0 ) {
         return;
     }
@@ -521,11 +529,13 @@ void veh_app_interact::hide()
 void veh_app_interact::populate_app_actions( map &here )
 {
     vehicle_part *vp;
-    const tripoint_abs_ms a_point_abs( ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(veh),  a_point ) );
+    const tripoint_abs_ms a_point_abs( ccb::domains::vehicles::topology::mount_to_tripoint_abs( *
+                                       ( veh ),  a_point ) );
     if( auto sel_part = here.veh_at( a_point_abs ).part_with_feature( VPFLAG_APPLIANCE, false ) ) {
         vp = &sel_part->part();
     } else {
-        const int part = veh->part_at( ccb::domains::vehicles::topology::coord_translate( *(veh),  a_point ) );
+        const int part = veh->part_at( ccb::domains::vehicles::topology::coord_translate( *( veh ),
+                                       a_point ) );
         vp = &veh->part( part >= 0 ? part : 0 );
     }
 
@@ -553,7 +563,8 @@ void veh_app_interact::populate_app_actions( map &here )
     app_actions.emplace_back( [&here, this]() {
         remove( here );
     } );
-    imenu.addentry( -1, ccb::domains::vehicles::topology::can_unmount( *(veh),  *vp, true ).success(), ctxt.keys_bound_to( "REMOVE" ).front(),
+    imenu.addentry( -1, ccb::domains::vehicles::topology::can_unmount( *( veh ),  *vp, true ).success(),
+                    ctxt.keys_bound_to( "REMOVE" ).front(),
                     ctxt.get_action_name( "REMOVE" ) );
     app_actions.emplace_back( [&here, this]() {
         plug( here );
@@ -587,7 +598,8 @@ void veh_app_interact::populate_app_actions( map &here )
     }
 
     veh_menu menu( veh, "IF YOU SEE THIS IT IS A BUG" );
-    ccb::domains::vehicles::interaction::build_interact_menu( *(veh),  menu, &here, ccb::domains::vehicles::topology::mount_to_tripoint( *(veh),  &here, a_point ), false );
+    ccb::domains::vehicles::interaction::build_interact_menu( *( veh ),  menu, &here,
+            ccb::domains::vehicles::topology::mount_to_tripoint( *( veh ),  &here, a_point ), false );
     const std::vector<veh_menu_item> items = menu.get_items();
     for( size_t i = 0; i < items.size(); i++ ) {
         const veh_menu_item &it = items[i];

@@ -132,7 +132,7 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
     }
     std::uint64_t state = fnv1a( content_fingerprint );
     const auto hash_variations = [&state](
-                                     const std::vector<mod_tileset_sprite_variation> &variations ) {
+    const std::vector<mod_tileset_sprite_variation> &variations ) {
         hash_part( state, std::to_string( variations.size() ) );
         for( const mod_tileset_sprite_variation &variation : variations ) {
             hash_part( state, std::to_string( variation.weight ) );
@@ -144,7 +144,7 @@ std::string runtime_fingerprint( const std::shared_ptr<runtime> &value )
     };
     std::function<void( const mod_tileset_tile_definition & )> hash_tile;
     hash_tile = [&state, &hash_variations, &hash_tile](
-                    const mod_tileset_tile_definition & tile ) {
+    const mod_tileset_tile_definition & tile ) {
         hash_part( state, std::to_string( tile.ids.size() ) );
         for( const std::string &id : tile.ids ) {
             hash_part( state, id );
@@ -384,6 +384,7 @@ void clear_active_runtimes()
         const std::shared_ptr<runtime> &value = *owner;
         if( detail::is_protected_test_baseline_runtime( value ) ) {
             if( value ) {
+                value->char_recurring_schedule_cache.clear();
                 value->world_is_ready = false;
             }
             continue;
@@ -393,6 +394,7 @@ void clear_active_runtimes()
             value->world_is_ready = false;
         }
         if( value ) {
+            value->char_recurring_schedule_cache.clear();
             value->game_handle_owner->retire();
         }
         if( value && value->tileset_registry_generation ) {

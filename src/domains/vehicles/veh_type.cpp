@@ -237,7 +237,7 @@ static bool mountable_gun_filter( const itype &guntype )
 }
 
 static bool ammo_restriction_has_phase( const std::map<ammotype, int> &ammo_restriction,
-        phase_id phase )
+                                        phase_id phase )
 {
     for( const std::pair<const ammotype, int> &res : ammo_restriction ) {
         if( res.first->default_ammotype()->phase == phase ) {
@@ -549,7 +549,8 @@ void vpart_info::finalize()
     if( !fuel_type.is_null() ) {
         const item base_item_as_container( base_item, calendar::turn_zero );
         const item fuel_containee( fuel_type, calendar::turn_zero );
-        if( !ccb::domains::items::is_fuel( fuel_containee ) && !ccb::domains::items::can_contain( base_item_as_container,  fuel_containee ).success() ) {
+        if( !ccb::domains::items::is_fuel( fuel_containee ) &&
+            !ccb::domains::items::can_contain( base_item_as_container,  fuel_containee ).success() ) {
             // HACK: Tanks are allowed to specify non-fuel "fuel",
             // because currently legacy blazemod uses it as a hack to restrict content types
             debugmsg( "non-tank vehicle part %s uses non-fuel item %s as fuel, setting to null",
