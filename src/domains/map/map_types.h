@@ -298,6 +298,20 @@ struct MapCacheState {
     submap &oob_submap() const;
     level_cache &oob_cache() const;
 
+    level_cache &cache_for_layer( int layer ) const {
+        if( layer < 0 || layer >= OVERMAP_LAYERS ) {
+            return oob_cache();
+        }
+        auto &cache = caches[layer];
+        if( !cache ) {
+            cache = alloc_cache();
+        }
+        return *cache;
+    }
+    level_cache *cache_lazy_for_layer( int layer ) const {
+        return layer >= 0 && layer < OVERMAP_LAYERS ? caches[layer].get() : nullptr;
+    }
+
     mutable std::unique_ptr<MapOobScratch> oob_scratch_;
 
     /**

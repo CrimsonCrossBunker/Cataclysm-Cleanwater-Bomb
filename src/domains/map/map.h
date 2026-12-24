@@ -489,14 +489,10 @@ class map
         void setsubmap( size_t grididx, submap *smap );
         const map_viewpoint *viewpoint_for( const Creature &observer ) const;
         level_cache &get_cache( int zlev ) const {
-            auto &cache = cache_state_.caches[layer_for_z( zlev )];
-            if( !cache ) {
-                cache = ccb::domains::maps::MapCacheState::alloc_cache();
-            }
-            return *cache;
+            return cache_state_.cache_for_layer( layer_for_z( zlev ) );
         }
         level_cache *get_cache_lazy( int zlev ) const {
-            return cache_state_.caches[layer_for_z( zlev )].get();
+            return cache_state_.cache_lazy_for_layer( layer_for_z( zlev ) );
         }
         pathfinding_cache &get_pathfinding_cache( int zlev ) const;
         int supports_zlevels() const {

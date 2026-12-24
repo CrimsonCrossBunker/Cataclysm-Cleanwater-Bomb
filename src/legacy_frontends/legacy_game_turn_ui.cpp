@@ -32,7 +32,6 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "domains/map/map.h"
-#include "domains/map/map_scale_constants.h"
 #include "session/multiplayer/mp_client_conn.h"
 #include "session/multiplayer/mp_gamestate.h"
 #include "session/multiplayer/mp_inventory_activity.h"
@@ -267,7 +266,7 @@ bool game::do_turn()
             runtime().weather()->clear_local_temp_cache();
             runtime().weather()->update_weather();
             reset_light_level();
-            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+            for( int z = here.min_z(); z <= here.max_z(); ++z ) {
                 ccb::domains::maps::set_lightmap_cache_dirty( here, z );
             }
             const bool sleeping = sim_world().u.has_effect( effect_sleep );

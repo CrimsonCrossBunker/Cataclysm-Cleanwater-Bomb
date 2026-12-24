@@ -368,7 +368,8 @@ pathfinding_cache::pathfinding_cache()
 
 pathfinding_cache &map::get_pathfinding_cache( int zlev ) const
 {
-    std::unique_ptr<pathfinding_cache> &slot = cache_state_.pathfinding_caches[layer_for_z( zlev )];
+    const int layer = inbounds_z( zlev ) ? layer_for_z( zlev ) : layer_for_z( z_origin() );
+    std::unique_ptr<pathfinding_cache> &slot = cache_state_.pathfinding_caches[layer];
     if( !slot ) {
         slot = std::make_unique<pathfinding_cache>();
     }
@@ -404,7 +405,7 @@ const pathfinding_cache &map::get_pathfinding_cache_ref( int zlev ) const
 {
     if( !inbounds_z( zlev ) ) {
         debugmsg( "Tried to get pathfinding cache for out of bounds z-level %d", zlev );
-        return get_pathfinding_cache( 0 );
+        return get_pathfinding_cache( z_origin() );
     }
     pathfinding_cache &cache = get_pathfinding_cache( zlev );
     if( cache.dirty || !cache.dirty_points.empty() ) {

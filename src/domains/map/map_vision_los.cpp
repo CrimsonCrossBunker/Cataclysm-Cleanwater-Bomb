@@ -10,7 +10,7 @@ static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
 void map::update_visibility_cache( const int zlev )
 {
     CATA_PROFILE_SCOPE();
-    if( world() == nullptr || world()->primary_character() == nullptr ) {
+    if( world() == nullptr || world()->primary_character() == nullptr || !inbounds_z( zlev ) ) {
         return;
     }
     Character &player_character = world()->player();

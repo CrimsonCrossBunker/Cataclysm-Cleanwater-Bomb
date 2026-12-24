@@ -406,7 +406,9 @@ void game::draw( ui_adaptor &ui )
                                                here );
     }
 
-    ter_view_p.z() = ( sim_world().u.pos_bub() + sim_world().u.mind().view_offset ).z();
+    ter_view_p.z() = std::clamp(
+                         ( sim_world().u.pos_bub() + sim_world().u.mind().view_offset ).z(),
+                         here.min_z(), here.max_z() );
     ccb::domains::maps::build_map_cache( here,  ter_view_p.z() );
     here.update_visibility_cache( ter_view_p.z() );
 
