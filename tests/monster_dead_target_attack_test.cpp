@@ -18,7 +18,6 @@
 #include "map_helpers_tests.h"
 #include "player_helpers.h"
 
-static const bodypart_id bodypart_head( "head" );
 static const efftype_id effect_grabbed( "grabbed" );
 static const efftype_id effect_grabbing( "grabbing" );
 static constexpr tripoint_bub_ms test_attacker_pos{ 65, 65, 0 };
@@ -42,7 +41,7 @@ TEST_CASE( "monster_skips_dead_target_and_dead_attacker_for_lua_attacks",
     you.add_effect( effect_grabbed, 1_days );
 
     SECTION( "dead_target_is_not_targeted_or_evaluated_by_lua" ) {
-        you.set_part_hp_cur( bodypart_head, 0 );
+        you.set_part_hp_cur( bodypart_id( "head" ), 0 );
         REQUIRE( you.is_dead_state() );
 
         CHECK( brute.attack_target() == nullptr );
