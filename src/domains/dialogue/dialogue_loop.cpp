@@ -244,7 +244,7 @@ std::optional < talk_topic > dialogue::select_response( const std::size_t index,
     }
     if( chosen.lua_response_id ) {
         ccb::sim::scripting::domain_script_port( world() ).apply_lua_dialogue_response(
-                    *this, *chosen.lua_response_id, ret_topic, success, ret_topic );
+            *this, *chosen.lua_response_id, ret_topic, success, ret_topic );
     }
     if( !mission_dialogue::participants_live( *this ) ) {
         return talk_topic( "TALK_DONE" );
@@ -349,8 +349,8 @@ std::vector < std::string > dialogue::build_debug_info( const dialogue_debug_fla
         if( flags.show_response_conditionals ) {
             if( actual_response.condition && debug_info.find( "condition" ) != debug_info.end() ) {
                 debug_output.emplace_back( std::string( "Conditional: [" ) + ( actual_response.condition(
-                            *this ) ? colorize( "true", c_light_green ) : colorize( "false",
-                                    c_light_red ) ) + std::string( "] - " ) + debug_info["condition"] );
+                                               *this ) ? colorize( "true", c_light_green ) : colorize( "false",
+                                                       c_light_red ) ) + std::string( "] - " ) + debug_info["condition"] );
             } else {
                 debug_output.emplace_back( "No conditionals" );
             }
@@ -359,8 +359,8 @@ std::vector < std::string > dialogue::build_debug_info( const dialogue_debug_fla
             if( flags.show_response_conditionals ) {
                 if( actual_response.trial.condition ) {
                     debug_output.emplace_back( std::string( "Trial: [" ) + ( actual_response.trial.condition(
-                                *this ) ? colorize( "true", c_light_green ) : colorize( "false",
-                                        c_light_red ) ) + std::string( "] - " ) + debug_info["trial"] );
+                                                   *this ) ? colorize( "true", c_light_green ) : colorize( "false",
+                                                           c_light_red ) ) + std::string( "] - " ) + debug_info["trial"] );
                 } else {
                     debug_output.emplace_back( "Trial: " + debug_info["trial"] );
                 }

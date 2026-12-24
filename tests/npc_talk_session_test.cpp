@@ -619,7 +619,7 @@ TEST_CASE( "dialogue_choice_flags_and_special_id_helpers_propagate", "[npc_talk]
     avatar &you = get_avatar();
     std::string seen_flags;
     const ccb::sim::ScopedInteractiveChoiceHandler handler(
-        g->runtime(), [&]( const ccb::protocol::ChoiceSpec & spec ) {
+    g->runtime(), [&]( const ccb::protocol::ChoiceSpec & spec ) {
         seen_flags = spec.default_text;
         ccb::protocol::ChoiceAnswer ans;
         ans.choice_id = spec.choice_id;
