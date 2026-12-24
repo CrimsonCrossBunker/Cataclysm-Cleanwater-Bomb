@@ -291,7 +291,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_EXODII_MERCHANT_AskedRestock",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_NONE",
         },
         {
@@ -621,7 +621,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_EXODII_MERCHANT_Talk",
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -889,7 +889,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.set_actor_value("speaker", "dictionary_known_fussily", "yes"), actions.handler("dlg_act_exodii_merchant_talk_intro5_exodii_merchant_talk_intro6") },
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
         },
         {
@@ -1108,7 +1108,7 @@ ccb.content.define_dialogue_topic {
     },
     replies = {
         {
-            text = ccb.content.text("<fcl_exodii_cyborg_question>"),
+            text = ccb.content.text_without_extraction("<fcl_exodii_cyborg_question>"),
             false_text = ccb.content.text("[INT 9] So you're a cyborg of some kind?  That's awesome.  How do I become a cyborg?"),
             text_when = predicates.handler("dlg_cond_shared_text_when_catalegacy_future"),
             next_topic = "TALK_EXODII_MERCHANT_Exodize",
@@ -1128,7 +1128,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_EXODII_MERCHANT_Dialect",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_NONE",
         },
         {
@@ -1638,7 +1638,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_EXODII_MERCHANT_Talk_CataclysmCause",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
         },
         {
@@ -2002,7 +2002,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.handler("dlg_act_exodii_merchant_you_buy_riot_gear_on_credit"), actions.assign_mission("MISSION_EXODII_PAY_BACK_RIOT_GEAR"), actions.set_actor_value("interlocutor", "npc_dialogue_exodii_npc_bought_riot_gear", "yes") },
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
         },
         {
@@ -2038,7 +2038,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_EXODII_MERCHANT_You_Buy_Riot_Gear_On_Credit",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
         },
         {
@@ -2058,7 +2058,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.handler("dlg_act_exodii_merchant_you_buy_riot_gear_exodii_merchant_talk") },
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
         },
         {

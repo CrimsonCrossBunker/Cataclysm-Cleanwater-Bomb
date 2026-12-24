@@ -1062,9 +1062,9 @@ return function(add_snippets)
     })
     add_snippets("<greet>", {
         -- TRANSLATORS: NO_I18N
-        ccb.content.text("<hello>"),
+        ccb.content.text_without_extraction("<hello>"),
         -- TRANSLATORS: NO_I18N
-        ccb.content.text("<whats_up>"),
+        ccb.content.text_without_extraction("<whats_up>"),
         -- TRANSLATORS: NO_I18N
         ccb.content.text("<hello>  <whats_up>"),
     })

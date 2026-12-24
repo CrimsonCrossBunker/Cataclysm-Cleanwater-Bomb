@@ -94,7 +94,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_LEAVE",
         },
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -143,7 +143,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_NONE",
         },
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -244,7 +244,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_CAMP",
         },
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -533,7 +533,7 @@ ccb.content.define_dialogue_topic {
             actions = { "basecamp_mission" },
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_NONE",
         },
     },
@@ -549,7 +549,7 @@ ccb.content.define_dialogue_topic {
             actions = { "abandon_camp" },
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_NONE",
         },
     },
@@ -638,7 +638,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_TRAIN_SEMINAR",
         },
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_NONE",
         },
     },

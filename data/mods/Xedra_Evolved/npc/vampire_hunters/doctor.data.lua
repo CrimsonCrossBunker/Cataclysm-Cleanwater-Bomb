@@ -127,7 +127,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_NONE",
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -368,7 +368,7 @@ ccb.content.define_dialogue_topic {
             actions = { "start_trade", actions.handler("dlg_act_hunter_doctor_vampire_hunters_owed_help_5") },
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },

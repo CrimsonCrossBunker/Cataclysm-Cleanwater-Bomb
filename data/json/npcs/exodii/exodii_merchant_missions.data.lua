@@ -446,7 +446,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_EXODII_MERCHANT_mission_2_clarify",
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
         },
         {
@@ -508,7 +508,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.handler("dlg_act_exodii_merchant_mission_2_intro1_know_jaryi") },
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_EXODII_MERCHANT_Talk",
         },
         {

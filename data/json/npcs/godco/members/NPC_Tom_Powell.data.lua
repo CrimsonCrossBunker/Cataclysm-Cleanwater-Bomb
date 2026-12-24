@@ -244,7 +244,7 @@ ccb.content.define_dialogue_topic {
     line = ccb.content.text("Olwen's a bright girl; she's fiddled with electronics and computers since she was in high school.  She got a master's in it from the University of Rhode Island.  Felicity's been a good mother for her, always been there for us.  Olwen might be able to teach you a few things, she should be around here somewhere."),
     replies = {
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_NONE",
         },
         {
@@ -263,7 +263,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_godco_godco_julian_wedding"),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },

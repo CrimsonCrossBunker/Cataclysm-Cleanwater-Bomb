@@ -36,9 +36,9 @@ return function(add_snippets)
     })
     add_snippets("<weed_smoke>", {
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<weed_smoke_positive>"), 77 },
+        { ccb.content.text_without_extraction("<weed_smoke_positive>"), 77 },
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<weed_smoke_negative>"), 92 },
+        { ccb.content.text_without_extraction("<weed_smoke_negative>"), 92 },
         ccb.content.text("Are you getting stoned right now?"),
         ccb.content.text("Are you sure it's a good idea to smoke that now?"),
         ccb.content.text("I can smell that from here."),
@@ -295,7 +295,7 @@ return function(add_snippets)
     })
     add_snippets("<crack_smoke>", {
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<meth_smoke>"), 70 },
+        { ccb.content.text_without_extraction("<meth_smoke>"), 70 },
         ccb.content.text("Are you seriously going to be a crackhead around me?"),
         ccb.content.text("Crack cocaine smells awful!"),
         ccb.content.text("Crack is a dead end."),
@@ -608,8 +608,8 @@ return function(add_snippets)
         { id = "artist_identifying_info_0004", text = ccb.content.text("The artist's name is signed in ink, \"<given_name>\"") },
     })
     add_snippets("<random_shape_any>", {
-        { id = "random_shape_any_0001", text = ccb.content.text("<random_shape_2d>") },
-        { id = "random_shape_any_0002", text = ccb.content.text("<random_shape_3d>") },
+        { id = "random_shape_any_0001", text = ccb.content.text_without_extraction("<random_shape_2d>") },
+        { id = "random_shape_any_0002", text = ccb.content.text_without_extraction("<random_shape_3d>") },
     })
     add_snippets("<random_shape_2d>", {
         { id = "random_shape_2d_0001", text = ccb.content.text("square", "random_shape_2d") },
@@ -671,9 +671,9 @@ return function(add_snippets)
         ccb.content.text("You remember the bustling streets and grand buildings, did you ever call one home?"),
     })
     add_snippets("<meta_adjective>", {
-        { id = "<esoteric_adjective>", text = ccb.content.text("<esoteric_adjective>") },
-        { id = "<junk_adjective>", text = ccb.content.text("<junk_adjective>") },
-        { id = "<archeological_adjective>", text = ccb.content.text("<archeological_adjective>") },
+        { id = "<esoteric_adjective>", text = ccb.content.text_without_extraction("<esoteric_adjective>") },
+        { id = "<junk_adjective>", text = ccb.content.text_without_extraction("<junk_adjective>") },
+        { id = "<archeological_adjective>", text = ccb.content.text_without_extraction("<archeological_adjective>") },
     })
     add_snippets("<esoteric_adjective>", {
         { id = "arcane", text = ccb.content.text("arcane") },
@@ -742,9 +742,9 @@ return function(add_snippets)
         { id = "protohistoric", text = ccb.content.text("protohistoric") },
     })
     add_snippets("<meta_noun>", {
-        { id = "<object_noun>", text = ccb.content.text("<object_noun>") },
-        { id = "<trash_object>", text = ccb.content.text("<trash_object>") },
-        { id = "<nl_scrap_object>", text = ccb.content.text("<nl_scrap_object>") },
+        { id = "<object_noun>", text = ccb.content.text_without_extraction("<object_noun>") },
+        { id = "<trash_object>", text = ccb.content.text_without_extraction("<trash_object>") },
+        { id = "<nl_scrap_object>", text = ccb.content.text_without_extraction("<nl_scrap_object>") },
     })
     add_snippets("<object_noun>", {
         { id = "relic", text = ccb.content.text("relic") },
@@ -815,8 +815,8 @@ return function(add_snippets)
         { id = "nl_crumpledmass", text = ccb.content.text("crumpled mass") },
     })
     add_snippets("<meta_ownership_noun>", {
-        { id = "<ancient_ruler_misname>", text = ccb.content.text("<ancient_ruler_misname>") },
-        { id = "<corporate_misname>", text = ccb.content.text("<corporate_misname>") },
+        { id = "<ancient_ruler_misname>", text = ccb.content.text_without_extraction("<ancient_ruler_misname>") },
+        { id = "<corporate_misname>", text = ccb.content.text_without_extraction("<corporate_misname>") },
     })
     add_snippets("<ancient_ruler_misname>", {
         { id = "pharaonex", text = ccb.content.text("Pharaonex") },
@@ -864,8 +864,8 @@ return function(add_snippets)
         { id = "pentax", text = ccb.content.text("Pentax") },
     })
     add_snippets("<meta_colors>", {
-        { id = "<made_up_colors>", text = ccb.content.text("<made_up_colors>") },
-        { id = "<nl_real_colors>", text = ccb.content.text("<nl_real_colors>") },
+        { id = "<made_up_colors>", text = ccb.content.text_without_extraction("<made_up_colors>") },
+        { id = "<nl_real_colors>", text = ccb.content.text_without_extraction("<nl_real_colors>") },
     })
     add_snippets("<made_up_colors>", {
         { id = "voidteal", text = ccb.content.text("void teal") },
@@ -960,7 +960,7 @@ return function(add_snippets)
         { id = "sketch_concept_description_0002", text = ccb.content.text("<physical_build_adjective>, <physical_appearance_adjective> <character_gender_adjective>") },
         { id = "sketch_concept_description_0003", text = ccb.content.text("<physical_appearance_adjective> <character_gender_adjective>") },
         { id = "sketch_concept_description_0004", text = ccb.content.text("<physical_appearance_adjective> anthropomorphic <nonhuman_species_noun> <character_gender_adjective>") },
-        { id = "sketch_concept_description_0005", text = ccb.content.text("<nonhuman_species_noun>") },
+        { id = "sketch_concept_description_0005", text = ccb.content.text_without_extraction("<nonhuman_species_noun>") },
         { id = "sketch_concept_description_0006", text = ccb.content.text("<physical_appearance_adjective> <humanoid_species_noun> <character_gender_adjective>") },
     })
     add_snippets("<physical_build_adjective>", {
@@ -1059,7 +1059,7 @@ return function(add_snippets)
         { id = "random_character_pose_0010", text = ccb.content.text("kissing a <sketch_concept_description>") },
         { id = "random_character_pose_0011", text = ccb.content.text("staring at the viewer with a blank expression") },
         { id = "random_character_pose_0012", text = ccb.content.text("at a business meeting, dressed in a suit") },
-        { id = "random_character_pose_0013", text = ccb.content.text("<random_character_pose_dark>") },
+        { id = "random_character_pose_0013", text = ccb.content.text_without_extraction("<random_character_pose_dark>") },
     })
     add_snippets("<random_character_pose_painting>", {
         { id = "random_character_pose_painting_0001", text = ccb.content.text("standing proudly, with head held high") },
@@ -1076,7 +1076,7 @@ return function(add_snippets)
         { id = "random_character_pose_painting_0012", text = ccb.content.text("kissing a <sketch_concept_description>") },
         { id = "random_character_pose_painting_0013", text = ccb.content.text("staring at the viewer with a blank expression") },
         { id = "random_character_pose_painting_0014", text = ccb.content.text("at a business meeting, dressed in a suit") },
-        { id = "random_character_pose_painting_0015", text = ccb.content.text("<random_character_pose_dark>") },
+        { id = "random_character_pose_painting_0015", text = ccb.content.text_without_extraction("<random_character_pose_dark>") },
     })
     add_snippets("<random_character_pose_dark>", {
         { id = "random_character_pose_dark_0001", text = ccb.content.text("angrily shouting at an unknown subject") },

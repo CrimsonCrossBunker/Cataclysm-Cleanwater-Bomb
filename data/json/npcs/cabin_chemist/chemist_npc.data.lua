@@ -174,7 +174,7 @@ ccb.content.define_dialogue_topic {
     },
     replies = {
         {
-            text = ccb.content.text("<end_talking_nevermind>"),
+            text = ccb.content.text_without_extraction("<end_talking_nevermind>"),
             next_topic = "TALK_NONE",
         },
         {

@@ -237,11 +237,11 @@ ccb.content.define_dialogue_topic {
     },
     replies = {
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_NONE",
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -271,7 +271,7 @@ ccb.content.define_dialogue_topic {
     line = ccb.content.text("Sure, I'll come.  I hate staying here, and you've gone out of your way to help me.  I appreciate that, <name_g>."),
     replies = {
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
             actions = { "follow", actions.handler("dlg_act_shared_success_agree_follow") },
         },

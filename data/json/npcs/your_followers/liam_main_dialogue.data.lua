@@ -53,7 +53,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_LEAVE",
         },
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -159,7 +159,7 @@ ccb.content.define_dialogue_topic {
             next_topic = "TALK_CAMP",
         },
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
         },
     },

@@ -161,7 +161,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.all({ predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_2" } }), predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_2" } }), predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_3" } }), predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_portal_sm_1" } }), predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_lixa_sm_1" } }), predicates.any({ predicates.any_equal({ "yes", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_robot_sm_1" } }), predicates.any_equal({ "no", { scope = "speaker", key = "dialogue_intercom_completed_robofac_intercom_robot_sm_1" } }) }) }),
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_ROBOFAC_INTERCOM_SERVICES",
         },
     },

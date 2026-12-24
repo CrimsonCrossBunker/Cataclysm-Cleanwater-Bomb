@@ -218,7 +218,7 @@ return function(add_snippets)
         ccb.content.text("Well, I'm feeling pretty sick… but sure."),
     })
     add_snippets("<neutralchitchat>", {
-        ccb.content.text("<thoughtfulchitchat>"),
+        ccb.content.text_without_extraction("<thoughtfulchitchat>"),
         ccb.content.text("Alright, you got something to get off your chest?"),
         ccb.content.text("Always ready for a good chat!  But why, you OK?"),
         ccb.content.text("Any new discoveries?"),
@@ -387,8 +387,8 @@ return function(add_snippets)
         ccb.content.text("You think the Earth itself is reacting to all this?  Like, on a geological level?  Earthquakes, weather patterns, everything seems more intense."),
     })
     add_snippets("<neutralchitchat_later>", {
-        ccb.content.text("<neutralchitchat>"),
-        ccb.content.text("<thoughtfulchitchat>"),
+        ccb.content.text_without_extraction("<neutralchitchat>"),
+        ccb.content.text_without_extraction("<thoughtfulchitchat>"),
         ccb.content.text("Do you think any of those doomsday preppers made it?  Bet they're feeling pretty smug right about now."),
         ccb.content.text("Do you think it's weird how we'll, like, open a locked building and find a lone zombie inside?  How'd it even get there?"),
         ccb.content.text("Do you think there are still places untouched by all this?  Like some remote island or hidden valley where people are just living normal lives?"),
@@ -505,7 +505,7 @@ return function(add_snippets)
     })
     add_snippets("<general_danger_h>", {
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<general_danger>"), 20 },
+        { ccb.content.text_without_extraction("<general_danger>"), 20 },
         -- TRANSLATORS: NO_I18N
         { ccb.content.text("<swear!>  <general_danger>"), 20 },
         ccb.content.text("Fuck me gently, we're in deep now."),
@@ -600,7 +600,7 @@ return function(add_snippets)
     })
     add_snippets("<its_safe_h>", {
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<its_safe>"), 10 },
+        { ccb.content.text_without_extraction("<its_safe>"), 10 },
         -- TRANSLATORS: NO_I18N
         { ccb.content.text("<swear!>  <its_safe>"), 50 },
         ccb.content.text("<swear!>  I win again!"),
@@ -658,7 +658,7 @@ return function(add_snippets)
     })
     add_snippets("<monster_warning_h>", {
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<monster_warning>"), 40 },
+        { ccb.content.text_without_extraction("<monster_warning>"), 40 },
         ccb.content.text("<swear!>  I'm doomed!  There's a <freaking>"),
         ccb.content.text("Better grab your <freaking> pants, we're facing a"),
         ccb.content.text("Get ready to dance with the <freaking> devil, it's a"),
@@ -847,9 +847,9 @@ return function(add_snippets)
     })
     add_snippets("<kill_npc_h>", {
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<kill_npc>"), 40 },
+        { ccb.content.text_without_extraction("<kill_npc>"), 40 },
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<kill_generic_h>"), 60 },
+        { ccb.content.text_without_extraction("<kill_generic_h>"), 60 },
         -- TRANSLATORS: NO_I18N
         { ccb.content.text("<kill_npc>  <kill_generic_h_flavor>"), 30 },
         -- TRANSLATORS: NO_I18N
@@ -865,7 +865,7 @@ return function(add_snippets)
     })
     add_snippets("<kill_player_h>", {
         -- TRANSLATORS: NO_I18N
-        ccb.content.text("<kill_npc_h>"),
+        ccb.content.text_without_extraction("<kill_npc_h>"),
     })
     add_snippets("<fire_in_the_hole>", {
         ccb.content.text("<swear!>  Fire in the hole!"),
@@ -902,7 +902,7 @@ return function(add_snippets)
     })
     add_snippets("<fire_in_the_hole_h>", {
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<fire_in_the_hole>"), 30 },
+        { ccb.content.text_without_extraction("<fire_in_the_hole>"), 30 },
         ccb.content.text("Fire in the <freaking> hole, motherfuckers!"),
         ccb.content.text("Fire in the hole, motherfuckers!"),
         ccb.content.text("Heads up, <name_b>!"),
@@ -916,7 +916,7 @@ return function(add_snippets)
     })
     add_snippets("<heal_self>", {
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<heal_self_warning>"), 10 },
+        { ccb.content.text_without_extraction("<heal_self_warning>"), 10 },
         -- TRANSLATORS: NO_I18N
         { ccb.content.text("<heal_self_warning>  <heal_self_flavor>"), 15 },
         ccb.content.text("Patch, bandage, move on.  That's the survival mantra in this godforsaken world."),
@@ -1150,7 +1150,7 @@ return function(add_snippets)
         -- TRANSLATORS: NO_I18N
         { ccb.content.text("<general_noise_warning>  <movement_noise_i_heard>"), 15 },
         -- TRANSLATORS: NO_I18N
-        { ccb.content.text("<movement_noise_i_heard>"), 10 },
+        { ccb.content.text_without_extraction("<movement_noise_i_heard>"), 10 },
         -- TRANSLATORS: NO_I18N
         { ccb.content.text("<swear!>  <movement_noise_i_heard>"), 5 },
         ccb.content.text("Better be on our guard.  <movement_noise_i_heard>"),

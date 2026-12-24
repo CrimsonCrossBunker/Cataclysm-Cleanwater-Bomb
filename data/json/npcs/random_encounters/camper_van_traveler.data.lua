@@ -154,7 +154,7 @@ ccb.content.define_dialogue_topic {
             default = true,
         },
         {
-            text = ccb.content.text("<end_talking>"),
+            text = ccb.content.text_without_extraction("<end_talking>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -287,7 +287,7 @@ ccb.content.define_dialogue_topic {
     id = "TALK_NPC_CAMPER_VAN_TRAVELER",
     line = {
         when = predicates.any_equal({ "yes", { scope = "interlocutor", key = "dialogue_first_meeting_knows_u" } }),
-        yes = ccb.content.text("<greet>"),
+        yes = ccb.content.text_without_extraction("<greet>"),
         no = ccb.content.gendered_line("I didn't think anyone was around here.  Pleased to meet you, I'm <npc_name>.", { "interlocutor" }),
     },
     on_enter = {
@@ -307,7 +307,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.negate(predicates.any_equal({ "yes", { scope = "interlocutor", key = "dialogue_first_meeting_knows_u" } })),
         },
         {
-            text = ccb.content.text("<end_talking>"),
+            text = ccb.content.text_without_extraction("<end_talking>"),
             next_topic = "TALK_DONE",
         },
     },

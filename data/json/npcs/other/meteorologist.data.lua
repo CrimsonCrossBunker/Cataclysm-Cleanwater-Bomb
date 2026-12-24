@@ -62,7 +62,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.assigned_missions(1, 1),
         },
         {
-            text = ccb.content.text("<BGSS_intro_question>"),
+            text = ccb.content.text_without_extraction("<BGSS_intro_question>"),
             next_topic = "TALK_meteorologist_Background",
         },
         {
@@ -79,7 +79,7 @@ ccb.content.define_dialogue_topic {
             failure = { next_topic = "TALK_meteorologist_wait" },
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },
@@ -129,7 +129,7 @@ ccb.content.define_dialogue_topic {
     line = ccb.content.text("Thank you.  I will never forget your kindness, <name_g>.  Take this book as token of my gratitude."),
     replies = {
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
             actions = { actions.handler("dlg_act_meteorologist_safety_done"), "stop_following", actions.set_first_topic("TALK_meteorologist_safe") },
         },

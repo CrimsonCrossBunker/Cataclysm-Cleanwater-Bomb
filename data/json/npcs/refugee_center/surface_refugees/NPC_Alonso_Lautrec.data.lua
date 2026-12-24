@@ -236,7 +236,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.set_actor_value("interlocutor", "general_none_Alonso_accent", "accepted"), actions.handler("dlg_act_refugee_alonso_calledout2_refugee_alonso_calledout3") },
         },
         {
-            text = ccb.content.text("<done_conversation_section>"),
+            text = ccb.content.text_without_extraction("<done_conversation_section>"),
             next_topic = "TALK_NONE",
         },
         {

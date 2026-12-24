@@ -1149,7 +1149,7 @@ ccb.content.define_item {
             id = "mixed",
             name = ccb.content.plural_text("all-mixed chips", "all-mixed chips"),
             expand_snippets = true,
-            description = ccb.content.text("<mixed_chips_flavor>"),
+            description = ccb.content.text_without_extraction("<mixed_chips_flavor>"),
             weight = 5,
         },
     },

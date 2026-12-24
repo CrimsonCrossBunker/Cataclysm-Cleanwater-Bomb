@@ -67,7 +67,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_godco_theresa_1_godco_theresa_anger"),
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
             when = predicates.handler("dlg_cond_godco_3"),
         },
@@ -123,7 +123,7 @@ ccb.content.define_dialogue_topic {
             actions = { actions.handler("dlg_act_godco_theresa_2_godco_theresa_knit_done_2") },
         },
         {
-            text = ccb.content.text("<end_talking_leave>"),
+            text = ccb.content.text_without_extraction("<end_talking_leave>"),
             next_topic = "TALK_DONE",
         },
     },

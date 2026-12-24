@@ -33,7 +33,7 @@ ccb.content.define_dialogue_topic {
             actions = { "mission_success", "clear_mission", "stop_following", actions.set_first_topic("TALK_lighthouse_woman_safe"), actions.set_actor_value("speaker", "flag_safe_lighthouse_woman", "yes") },
         },
         {
-            text = ccb.content.text("<lets_go>"),
+            text = ccb.content.text_without_extraction("<lets_go>"),
             next_topic = "TALK_DONE",
         },
     },

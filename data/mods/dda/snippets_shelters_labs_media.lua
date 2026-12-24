@@ -39,7 +39,7 @@ return function(add_snippets)
         ccb.content.text("an almost human voice saying \"The breach must be contained.\""),
     })
     add_snippets("AMBIENT_LAB_SUBWAY", {
-        ccb.content.text("<AMBIENT_SUBWAY>"),
+        ccb.content.text_without_extraction("<AMBIENT_SUBWAY>"),
         ccb.content.text("These tunnels look even more utilitarian than those of the normal line, with barely any emergency lights - not that they'd help you without power, of course."),
         ccb.content.text("Do you still know where you're going?  Did you ever?"),
         ccb.content.text("You could swear you already saw this spot already.  Did you get turned around, or did the tunnels shift with you?"),
@@ -345,8 +345,8 @@ return function(add_snippets)
         ccb.content.text("The fibers you find inside the creature are more akin to plant fibers than anything found in animals or terrestrial fungi."),
         ccb.content.text("You narrowly dodge a puff of spores when you accidentally cut into the spore sac."),
         ccb.content.text("The fungaloid has a number of rather primitive looking eyes, but they're distributed all over the body."),
-        ccb.content.text("<fungaloid_harvest>"),
-        ccb.content.text("<fungaloid_harvest_deeper>"),
+        ccb.content.text_without_extraction("<fungaloid_harvest>"),
+        ccb.content.text_without_extraction("<fungaloid_harvest_deeper>"),
         ccb.content.text("<fungaloid_harvest>  <fungaloid_harvest_deeper>"),
     })
     add_snippets("<fungaloid_harvest_deeper>", {
@@ -378,7 +378,7 @@ return function(add_snippets)
         { id = "general_graffiti_18", text = ccb.content.text("FOLLOW THE CHEMTRAILS") },
         { id = "general_graffiti_19", text = ccb.content.text("This is a curious drawing of a roll of toilet paper dissolving into a rainbow.") },
         { id = "general_graffiti_20", text = ccb.content.text("All we wanna do is eat yer brains") },
-        { id = "general_graffiti_21", text = ccb.content.text("<given_name>") },
+        { id = "general_graffiti_21", text = ccb.content.text_without_extraction("<given_name>") },
         { id = "general_graffiti_22", text = ccb.content.text("don't drink the water") },
         { id = "general_graffiti_23", text = ccb.content.text("And they walked upon His Earth, and there was a RECKONING, and only the worthy survived") },
         { id = "general_graffiti_24", text = ccb.content.text("This is a drawing of a zombie with a bullet hole in its head.") },
@@ -1003,8 +1003,8 @@ return function(add_snippets)
         ccb.content.text("Nothing seems right with this creature.  The texture of the muscles is off.  Are these even muscles, or are they long stringy organs of some kind?"),
         ccb.content.text("You note that what pass for bones in this body have alien shapes and are joined up in ways unlike anything from Earth.  A few times you see intricate interlocking patterns that hold a strange beauty, though it's somewhat lessened by the incredibly terrible smell."),
         ccb.content.text("What should go for tendons in this creature aren't joined to the bones in any way you've seen before.  Instead of a single tendon connecting two end points, there are instead a range of smaller connections between slightly different locations.  On further study you wonder if these are indeed tendons, or perhaps some kind of nerve or signalling structure.  Later, you find similar things wrapped around what you think might be a sensory organ."),
-        ccb.content.text("<mi-go_harvest>"),
-        ccb.content.text("<mi-go_harvest_deeper>"),
+        ccb.content.text_without_extraction("<mi-go_harvest>"),
+        ccb.content.text_without_extraction("<mi-go_harvest_deeper>"),
         ccb.content.text("<mi-go_harvest>  <mi-go_harvest_deeper>"),
     })
     add_snippets("<mi-go_harvest_deeper>", {
@@ -1019,19 +1019,19 @@ return function(add_snippets)
         ccb.content.text("The mi-go's antennae seem to be of different types, but you can't determine what the purpose of any of them is."),
     })
     add_snippets("<microscope_water_murky>", {
-        ccb.content.text("<protozoa>"),
-        ccb.content.text("<diatom>"),
-        ccb.content.text("<algae>"),
-        ccb.content.text("<rotifer>"),
-        ccb.content.text("<cyanobacteria>"),
-        ccb.content.text("<larvae>"),
-        ccb.content.text("<crustacean>"),
+        ccb.content.text_without_extraction("<protozoa>"),
+        ccb.content.text_without_extraction("<diatom>"),
+        ccb.content.text_without_extraction("<algae>"),
+        ccb.content.text_without_extraction("<rotifer>"),
+        ccb.content.text_without_extraction("<cyanobacteria>"),
+        ccb.content.text_without_extraction("<larvae>"),
+        ccb.content.text_without_extraction("<crustacean>"),
     })
     add_snippets("<microscope_soil>", {
-        ccb.content.text("<protozoa>"),
-        ccb.content.text("<nematode>"),
-        ccb.content.text("<mite>"),
-        ccb.content.text("<fungi>"),
+        ccb.content.text_without_extraction("<protozoa>"),
+        ccb.content.text_without_extraction("<nematode>"),
+        ccb.content.text_without_extraction("<mite>"),
+        ccb.content.text_without_extraction("<fungi>"),
     })
     add_snippets("<rotifer>", {
         ccb.content.text("a barrel-shaped animal, with a pulsating organ at its end, fringed by spinning appendage.  Its jaws closing upon a drifting speck of algae, swallowing it whole."),

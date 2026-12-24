@@ -126,7 +126,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_STRANGER_AGGRESSIVE",
-    line = { when = predicates.actor_state("speaker", "has_weapon"), yes = ccb.content.text("<drop_it>"), no = ccb.content.text("This is my territory, <name_b>.") },
+    line = { when = predicates.actor_state("speaker", "has_weapon"), yes = ccb.content.text_without_extraction("<drop_it>"), no = ccb.content.text("This is my territory, <name_b>.") },
     replies = {
         {
             text = ccb.content.text("[Drop weapon.]"),
@@ -151,7 +151,7 @@ ccb.content.define_dialogue_topic {
 
 ccb.content.define_dialogue_topic {
     id = "TALK_MUG",
-    line = { when = predicates.actor_state("speaker", "has_weapon"), yes = ccb.content.text("<drop_it>"), no = ccb.content.text("<hands_up>") },
+    line = { when = predicates.actor_state("speaker", "has_weapon"), yes = ccb.content.text_without_extraction("<drop_it>"), no = ccb.content.text_without_extraction("<hands_up>") },
     replies = {
         {
             text = ccb.content.text("Calm down.  I'm not going to hurt you."),

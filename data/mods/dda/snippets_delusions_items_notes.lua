@@ -996,8 +996,8 @@ return function(add_snippets)
         { id = "norelpref", text = ccb.content.text("NORELPREF"), weight = 7 },
     })
     add_snippets("<given_name_army>", {
-        { ccb.content.text("<male_given_name>"), 84 },
-        { ccb.content.text("<female_given_name>"), 16 },
+        { ccb.content.text_without_extraction("<male_given_name>"), 84 },
+        { ccb.content.text_without_extraction("<female_given_name>"), 16 },
     })
     add_snippets("<color>", {
         { id = "random_color_pink", text = ccb.content.text("pink", "<color>") },

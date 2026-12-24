@@ -37,8 +37,8 @@ return function(add_snippets)
         ccb.content.text("%s commends the speed at which you ready your weapon, while noting subtle redundancies in your moves."),
     })
     add_snippets("<card_tarot_any>", {
-        { ccb.content.text("<card_major_arcana>"), 22 },
-        { ccb.content.text("<card_minor_arcana>"), 56 },
+        { ccb.content.text_without_extraction("<card_major_arcana>"), 22 },
+        { ccb.content.text_without_extraction("<card_minor_arcana>"), 56 },
     })
     add_snippets("<card_major_arcana>", {
         ccb.content.text("The Fool"),
@@ -96,8 +96,8 @@ return function(add_snippets)
         ccb.content.text("While outwardly plant like, the creature's muscles look surprisingly similar to those of normal animals."),
         ccb.content.text("Thick fibers are found throughout the body of the creature.  Perhaps they serve a scaffolding purpose similar to that of (very flexible) bones."),
         ccb.content.text("The creature's whip like sting drips from poison.  You take extra care not to accidentally scratch yourself on it."),
-        ccb.content.text("<triffid_harvest>"),
-        ccb.content.text("<triffid_harvest_deeper>"),
+        ccb.content.text_without_extraction("<triffid_harvest>"),
+        ccb.content.text_without_extraction("<triffid_harvest_deeper>"),
         ccb.content.text("<triffid_harvest>  <triffid_harvest_deeper>"),
     })
     add_snippets("<triffid_harvest_deeper>", {
@@ -560,102 +560,102 @@ return function(add_snippets)
         ccb.content.text("You are almost certain this zombie was pregnant before its undeath, the fetus within the womb having been twisted into the abomination it was carrying."),
     })
     add_snippets("<zombie_humanoid_generic_harvest>", {
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
-        ccb.content.text("<zombie_humanoid_harvest_general_deeper>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general_deeper>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_humanoid_headless_harvest>", {
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
-        ccb.content.text("<zombie_humanoid_harvest_headless_deeper>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_headless_deeper>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_headless_deeper>"),
     })
     add_snippets("<zombie_animal_generic_harvest>", {
-        ccb.content.text("<zombie_animal_harvest_general>"),
-        ccb.content.text("<zombie_animal_harvest_general_deeper>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_general_deeper>"),
         ccb.content.text("<zombie_animal_harvest_general>  <zombie_animal_harvest_general_deeper>"),
     })
     add_snippets("<zombie_screamer_harvest>", {
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
-        ccb.content.text("<zombie_harvest_screamer_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_screamer_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
         ccb.content.text("<zombie_harvest_screamer_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_humanoid_bone_harvest>", {
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
-        ccb.content.text("<zombie_humanoid_harvest_bone_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_bone_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
         ccb.content.text("<zombie_humanoid_harvest_bone_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_animal_bone_harvest>", {
-        ccb.content.text("<zombie_animal_harvest_general>"),
-        ccb.content.text("<zombie_animal_harvest_bone_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_bone_general>"),
         ccb.content.text("<zombie_animal_harvest_general>  <zombie_animal_harvest_general_deeper>"),
         ccb.content.text("<zombie_animal_harvest_bone_general>  <zombie_animal_harvest_general_deeper>"),
     })
     add_snippets("<zombie_humanoid_acid_harvest>", {
-        ccb.content.text("<zombie_humanoid_harvest_acid_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_acid_general>"),
         ccb.content.text("<zombie_humanoid_harvest_acid_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_animal_acid_harvest>", {
-        ccb.content.text("<zombie_animal_harvest_acid_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_acid_general>"),
         ccb.content.text("<zombie_animal_harvest_acid_general>  <zombie_animal_harvest_general_deeper>"),
-        ccb.content.text("<zombie_animal_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_general>"),
         ccb.content.text("<zombie_animal_harvest_general>  <zombie_animal_harvest_general_deeper>"),
     })
     add_snippets("<zombie_humanoid_shadow_harvest>", {
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_shadow_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_shadow_general>"),
         ccb.content.text("<zombie_humanoid_harvest_shadow_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_animal_shadow_harvest>", {
-        ccb.content.text("<zombie_animal_harvest_general>"),
-        ccb.content.text("<zombie_animal_harvest_shadow_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_shadow_general>"),
         ccb.content.text("<zombie_animal_harvest_general>  <zombie_animal_harvest_general_deeper>"),
         ccb.content.text("<zombie_animal_harvest_shadow_general>  <zombie_animal_harvest_general_deeper>"),
     })
     add_snippets("<zombie_hulk_harvest>", {
-        ccb.content.text("<zombie_harvest_hulk_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_hulk_general>"),
         ccb.content.text("<zombie_harvest_hulk_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_bone_hulk_harvest>", {
-        ccb.content.text("<zombie_harvest_hulk_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_hulk_general>"),
         ccb.content.text("<zombie_harvest_hulk_general>  <zombie_humanoid_harvest_bone_general>"),
         ccb.content.text("<zombie_harvest_hulk_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_bone_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_bone_general>"),
         ccb.content.text("<zombie_humanoid_harvest_bone_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_humanoid_kevlar_harvest>", {
-        ccb.content.text("<zombie_harvest_kevlar_general>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_kevlar_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general_deeper> <zombie_harvest_kevlar_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_harvest_kevlar_general>"),
     })
     add_snippets("<zombie_kevlar_hulk_harvest>", {
-        ccb.content.text("<zombie_harvest_hulk_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_hulk_general>"),
         ccb.content.text("<zombie_harvest_hulk_general>  <zombie_harvest_kevlar_general>"),
         ccb.content.text("<zombie_harvest_hulk_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_harvest_kevlar_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_kevlar_general>"),
         ccb.content.text("<zombie_harvest_kevlar_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_grabber_harvest>", {
-        ccb.content.text("<zombie_harvest_grabber_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_grabber_general>"),
         ccb.content.text("<zombie_harvest_grabber_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_dog_harvest>", {
-        ccb.content.text("<zombie_animal_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_general>"),
         ccb.content.text("<zombie_animal_harvest_general>  <zombie_animal_harvest_general_deeper>"),
-        ccb.content.text("<zombie_harvest_dog_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_dog_general>"),
         ccb.content.text("<zombie_harvest_dog_general>  <zombie_animal_harvest_general_deeper>"),
     })
     add_snippets("<zombie_bone_dog_harvest>", {
@@ -672,28 +672,28 @@ return function(add_snippets)
         ccb.content.text("<zombie_harvest_dog_general>  <zombie_animal_harvest_general_deeper>"),
     })
     add_snippets("<zombie_humanoid_electric_harvest>", {
-        ccb.content.text("<zombie_harvest_electric_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_electric_general>"),
         ccb.content.text("<zombie_harvest_electric_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_animal_electric_harvest>", {
-        ccb.content.text("<zombie_animal_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_general>"),
         ccb.content.text("<zombie_animal_harvest_general>  <zombie_animal_harvest_general_deeper>"),
-        ccb.content.text("<zombie_harvest_electric_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_electric_general>"),
         ccb.content.text("<zombie_harvest_electric_general>  <zombie_animal_harvest_general_deeper>"),
     })
     add_snippets("<zombie_humanoid_mushroom_harvest>", {
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_mushroom_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_mushroom_general>"),
         ccb.content.text("<zombie_humanoid_harvest_mushroom_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_animal_mushroom_harvest>", {
         ccb.content.text("<zombie_animal_harvest_general>  <zombie_animal_harvest_general_deeper>"),
-        ccb.content.text("<zombie_animal_harvest_mushroom_general>"),
+        ccb.content.text_without_extraction("<zombie_animal_harvest_mushroom_general>"),
         ccb.content.text("<zombie_animal_harvest_mushroom_general>  <zombie_animal_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
     })
     add_snippets("<zombie_humanoid_moldy_bone_harvest>", {
         ccb.content.text("<zombie_humanoid_harvest_bone_general>  <zombie_humanoid_harvest_general_deeper>"),
@@ -702,9 +702,9 @@ return function(add_snippets)
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_pupating_harvest>", {
-        ccb.content.text("<zombie_harvest_pupating_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_pupating_general>"),
         ccb.content.text("<zombie_harvest_pupating_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_pupating_shadow_harvest>", {
@@ -714,11 +714,11 @@ return function(add_snippets)
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<zombie_pupating_hulk_harvest>", {
-        ccb.content.text("<zombie_harvest_hulk_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_hulk_general>"),
         ccb.content.text("<zombie_harvest_hulk_general>  <zombie_harvest_pupating_general>"),
         ccb.content.text("<zombie_harvest_hulk_general>  <zombie_humanoid_harvest_general_deeper>"),
-        ccb.content.text("<zombie_harvest_pupating_general>"),
-        ccb.content.text("<zombie_humanoid_harvest_general>"),
+        ccb.content.text_without_extraction("<zombie_harvest_pupating_general>"),
+        ccb.content.text_without_extraction("<zombie_humanoid_harvest_general>"),
         ccb.content.text("<zombie_humanoid_harvest_general>  <zombie_humanoid_harvest_general_deeper>"),
     })
     add_snippets("<CHANGING_FAILED>", {
@@ -1213,9 +1213,9 @@ return function(add_snippets)
     })
     add_snippets("<end_talking>", {
         -- TRANSLATORS: NO_I18N
-        ccb.content.text("<end_talking_bye>"),
+        ccb.content.text_without_extraction("<end_talking_bye>"),
         -- TRANSLATORS: NO_I18N
-        ccb.content.text("<end_talking_leave>"),
+        ccb.content.text_without_extraction("<end_talking_leave>"),
         -- TRANSLATORS: NO_I18N
         ccb.content.text("<end_talking_leave>  <end_talking_bye>"),
         -- TRANSLATORS: NO_I18N

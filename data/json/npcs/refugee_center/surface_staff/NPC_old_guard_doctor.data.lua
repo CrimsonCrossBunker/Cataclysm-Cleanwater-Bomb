@@ -70,7 +70,7 @@ ccb.content.define_dialogue_topic {
             when = predicates.handler("dlg_cond_science_rep_fm_exodii_autodoc_placed"),
         },
         {
-            text = ccb.content.text("<end_talking_bye>"),
+            text = ccb.content.text_without_extraction("<end_talking_bye>"),
             next_topic = "TALK_DONE",
         },
     },
