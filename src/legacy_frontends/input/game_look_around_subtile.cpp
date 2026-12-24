@@ -46,9 +46,13 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "legacy_frontends/uistate.h"
 #include "legacy_frontends/zone_manager_ui.h"
+#if defined(TILES)
+    #include "legacy_frontends/sdl/frame_clock.h"
+#endif
 
 namespace ccb::legacy_frontends::input_subtile
 {
@@ -454,13 +458,34 @@ std::string run_look_around_loop( game &g_inst, look_around_state &st, bool show
         const tripoint_rel_ms edge_scroll = g_inst.mouse_edge_scrolling_terrain( st.ctxt );
         const int scroll_timeout = get_option<int>( "EDGE_SCROLL" );
         const bool edge_scrolling = edge_scroll != tripoint_rel_ms::zero && scroll_timeout >= 0;
-        action = edge_scrolling ? st.ctxt.handle_input( scroll_timeout ) : st.ctxt.handle_input();
+        const bool camera_animating = ccb::legacy_frontends::has_gliding_or_shake_anim_bridge();
+        if( camera_animating ) {
+#if defined(TILES)
+            const int anim_wait = std::max( 1, ccb::frame_clock::next_frame_wait_ms() );
+#else
+            const int anim_wait = 16;
+#endif
+            int wait_ms = anim_wait;
+            if( edge_scrolling ) {
+                wait_ms = std::min( scroll_timeout, anim_wait );
+            }
+            action = st.ctxt.handle_input( wait_ms );
+        } else {
+#if defined(TILES)
+            ccb::frame_clock::instance().reset_anim_pacing();
+#endif
+            if( edge_scrolling ) {
+                action = st.ctxt.handle_input( scroll_timeout );
+            } else {
+                action = st.ctxt.handle_input();
+            }
+        }
 
         if( ( action == "LEVEL_UP" || action == "LEVEL_DOWN" || action == "MOUSE_MOVE" ||
               st.ctxt.get_direction_rel_ms( action ) ) &&
             ( ( st.select_zone && st.has_first_point ) || st.is_moving_zone ) ) {
             st.blink = true;
-        } else if( action == "TIMEOUT" ) {
+        } else if( action == "TIMEOUT" && !camera_animating ) {
             st.blink = !st.blink;
         }
         const look_around_step step = handle_look_around_action(

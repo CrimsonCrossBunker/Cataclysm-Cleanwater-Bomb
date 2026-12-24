@@ -416,8 +416,10 @@ void draw_terrain_tiled_window( const cata_cursesport::WINDOW *const win )
     const point dest( win->pos.x * fontwidth, win->pos.y * fontheight );
     const int width = TERRAIN_WINDOW_TERM_WIDTH * font->width;
     const int height = TERRAIN_WINDOW_TERM_HEIGHT * font->height;
-    const auto hdr = tilecontext->latest_snapshot_header();
-    const tripoint_bub_ms view_p = hdr.has_value() ? hdr->ter_view_p : g->ter_view_p;
+    // draw_terrain_tiled_window runs synchronously right after game::draw_ter()
+    // updates g->ter_view_p; reading the previous published snapshot header here
+    // lags camera shifts (e.g. first-aim SNAP_TO_TARGET) by one frame.
+    const tripoint_bub_ms view_p = g->ter_view_p;
 
     if( get_option<bool>( "RENDER3D_EXPERIMENTAL" ) ) {
         const SDL_FRect dest3d{

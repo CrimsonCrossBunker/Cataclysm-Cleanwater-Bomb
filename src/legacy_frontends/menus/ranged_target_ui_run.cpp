@@ -1,7 +1,36 @@
 #include "legacy_frontends/menus/ranged_target_ui_internal.h"
+
+#include <algorithm>
+
 #include "domains/map/map.h"
 #include "domains/vehicles/vehicle.h"
 #include "activities/actor_defs_combat_tech.h"
+#include "legacy_frontends/tileset_bridge.h"
+#if defined(TILES)
+    #include "legacy_frontends/sdl/frame_clock.h"
+#endif
+
+namespace
+{
+
+int target_ui_input_timeout()
+{
+    const int edge_scroll = get_option<int>( "EDGE_SCROLL" );
+    if( ccb::legacy_frontends::has_gliding_or_shake_anim_bridge() ) {
+#if defined(TILES)
+        const int anim_wait = std::max( 1, ccb::frame_clock::next_frame_wait_ms() );
+#else
+        const int anim_wait = 16;
+#endif
+        return edge_scroll >= 0 ? std::min( edge_scroll, anim_wait ) : anim_wait;
+    }
+#if defined(TILES)
+    ccb::frame_clock::instance().reset_anim_pacing();
+#endif
+    return edge_scroll;
+}
+
+} // namespace
 
 namespace ccb::internal::combat_split
 {
@@ -166,7 +195,7 @@ target_ui::ExitCode target_ui::run_target_event_loop( std::string &action,
         skip_redraw = false;
         if( action.empty() ) {
             requested_burst = 0;
-            action = ctxt.handle_input( get_option<int>( "EDGE_SCROLL" ) );
+            action = ctxt.handle_input( target_ui_input_timeout() );
         }
         const bool attempted_shot = action == "FIRE" || action == "AIMED_SHOT" ||
                                     action == "CAREFUL_SHOT" || action == "PRECISE_SHOT";

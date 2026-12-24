@@ -3,6 +3,7 @@
 #include "domains/vehicles/vehicle.h"
 #include "domains/npc/npc.h"
 #include "activities/actor_defs_combat_tech.h"
+#include "legacy_frontends/tileset_bridge.h"
 
 static const trap_str_id tr_practice_target( "tr_practice_target" );
 static const trap_str_id tr_target_spinner( "tr_target_spinner" );
@@ -131,7 +132,7 @@ bool target_ui::handle_cursor_movement( const std::string &action, bool &skip_re
         // Shift pos and/or view via edge scrolling
         tripoint_rel_ms edge_scroll = g->mouse_edge_scrolling_terrain( ctxt );
         if( edge_scroll == tripoint_rel_ms::zero ) {
-            skip_redraw = true;
+            skip_redraw = !ccb::legacy_frontends::has_gliding_or_shake_anim_bridge();
         } else {
             if( action == "MOUSE_MOVE" ) {
                 edge_scroll.raw() *= 2; // TODO: Make *= etc. available to relative coordinates.
