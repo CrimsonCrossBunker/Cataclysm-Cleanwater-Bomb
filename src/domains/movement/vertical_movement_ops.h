@@ -31,7 +31,7 @@ namespace ccb::domains::movement::detail
 bool prepare_vertical_descent_or_reject( Character &who, map &here, const tripoint_bub_ms &pos,
         int movez, bool force, bool has_vehicle_stairs, bool wall_cling,
         bool &climbing, climbing_aid_id &climbing_aid, int &move_cost );
-bool apply_vertical_destination( Character &who, map &here,
+bool apply_vertical_destination( Character &who,
                                  const tripoint_abs_ms &old_abs_pos,
                                  const tripoint_abs_ms &destination, bool force,
                                  ccb::sim::WorldMutationLog *log );

@@ -162,7 +162,7 @@ bool prepare_vertical_descent_or_reject( Character &who, map &here, const tripoi
     return true;
 }
 
-bool apply_vertical_destination( Character &who, map &here,
+bool apply_vertical_destination( Character &who,
                                  const tripoint_abs_ms &old_abs_pos,
                                  const tripoint_abs_ms &destination, const bool force,
                                  ccb::sim::WorldMutationLog *log )
