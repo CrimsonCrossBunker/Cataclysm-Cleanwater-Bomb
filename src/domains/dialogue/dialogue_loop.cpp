@@ -2,6 +2,73 @@
 #include "sim/scripting/domain_script_port.h"
 #include "domains/systems/rng.h"
 
+namespace ccb::domains::dialogue_choice
+{
+namespace
+{
+constexpr std::string_view special_choice_prefix = "special::";
+} // namespace
+
+bool is_special_talk_action( const std::string_view action ) noexcept
+{
+    return action == "LOOK_AT" || action == "SIZE_UP_STATS" ||
+           action == "ASSESS_PERSONALITY" || action == "YELL" ||
+           action == "CHECK_OPINION";
+}
+
+std::string encode_ui_flags( const ui_flags &flags )
+{
+    std::string out;
+    if( flags.is_computer ) {
+        out.push_back( 'c' );
+    }
+    if( flags.is_not_conversation ) {
+        out.push_back( 'n' );
+    }
+    if( flags.is_remote ) {
+        out.push_back( 'r' );
+    }
+    return out;
+}
+
+ui_flags decode_ui_flags( const std::string_view encoded ) noexcept
+{
+    ui_flags flags;
+    for( const char ch : encoded ) {
+        if( ch == 'c' ) {
+            flags.is_computer = true;
+        } else if( ch == 'n' ) {
+            flags.is_not_conversation = true;
+        } else if( ch == 'r' ) {
+            flags.is_remote = true;
+        }
+    }
+    return flags;
+}
+
+std::string make_special_choice_id( const std::string_view action )
+{
+    std::string out;
+    out.reserve( special_choice_prefix.size() + action.size() );
+    out.append( special_choice_prefix );
+    out.append( action );
+    return out;
+}
+
+std::optional<std::string> parse_special_choice_id( const std::string_view selected_id )
+{
+    if( selected_id.size() <= special_choice_prefix.size() ||
+        selected_id.compare( 0, special_choice_prefix.size(), special_choice_prefix ) != 0 ) {
+        return std::nullopt;
+    }
+    const std::string_view action = selected_id.substr( special_choice_prefix.size() );
+    if( !is_special_talk_action( action ) ) {
+        return std::nullopt;
+    }
+    return std::string( action );
+}
+} // namespace ccb::domains::dialogue_choice
+
 using namespace ccb::internal::dialogue_split;
 
 dialogue_option_line talk_response::create_option_line( dialogue &d,

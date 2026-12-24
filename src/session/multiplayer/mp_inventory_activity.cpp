@@ -71,11 +71,26 @@ static void query_client_dialogue_prompt( ccb::sim::WorldRuntime &rt,
         } );
     }
     const std::string title = !prompt.speaker_name.empty() ? prompt.speaker_name : prompt.remote_name;
+    ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_one(
+                                         "mp::dialogue_choice", title, std::move( ui_options ) );
+    spec.default_text = ccb::domains::dialogue_choice::encode_ui_flags( {
+        prompt.is_computer, prompt.is_not_conversation, prompt.is_remote
+    } );
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
-        ccb::protocol::ChoiceSpec::select_one(
-            "mp::dialogue_choice", title, std::move( ui_options ) ) );
-    if( ans == nullptr || ans->cancelled || !ans->selected_index ||
-        *ans->selected_index < 0 ||
+            std::move( spec ) );
+    if( ans == nullptr || ans->cancelled ) {
+        inventory_activity_client_state &view =
+            rt.multiplayer_session()->client_inventory_activity;
+        view.cancel_requested = true;
+        send_inventory_activity( rt, "cancel" );
+        return;
+    }
+    if( const std::optional<std::string> special =
+            ccb::domains::dialogue_choice::parse_special_choice_id( ans->selected_id ) ) {
+        client_dialogue_special_action( rt, prompt.session_id, prompt.response_revision, *special );
+        return;
+    }
+    if( !ans->selected_index || *ans->selected_index < 0 ||
         static_cast<std::size_t>( *ans->selected_index ) >= prompt.options.size() ) {
         inventory_activity_client_state &view =
             rt.multiplayer_session()->client_inventory_activity;

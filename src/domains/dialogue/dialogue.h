@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -525,6 +526,21 @@ struct dialogue:
         std::vector<std::string> build_debug_info( const dialogue_debug_flags &flags,
                 const talk_topic &topic, int do_response = -1 );
 };
+
+namespace ccb::domains::dialogue_choice
+{
+struct ui_flags {
+    bool is_computer = false;
+    bool is_not_conversation = false;
+    bool is_remote = false;
+};
+
+bool is_special_talk_action( std::string_view action ) noexcept;
+std::string encode_ui_flags( const ui_flags &flags );
+ui_flags decode_ui_flags( std::string_view encoded ) noexcept;
+std::string make_special_choice_id( std::string_view action );
+std::optional<std::string> parse_special_choice_id( std::string_view selected_id );
+} // namespace ccb::domains::dialogue_choice
 
 #include "domains/dialogue/talk_topic.h"
 

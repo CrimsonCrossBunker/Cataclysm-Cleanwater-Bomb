@@ -1064,6 +1064,11 @@ void clear_active_mp_dialogue_window()
     g_active_mp_dialogue_win.reset();
 }
 
+std::shared_ptr<dialogue_window> active_mp_dialogue_window()
+{
+    return g_active_mp_dialogue_win;
+}
+
 sp::MpDialoguePromptResult run_active_mp_dialogue_prompt_ui(
     const bool is_computer,
     const bool is_not_conversation,

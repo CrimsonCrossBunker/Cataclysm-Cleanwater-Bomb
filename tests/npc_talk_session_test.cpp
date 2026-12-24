@@ -590,3 +590,48 @@ TEST_CASE( "npc_dialogue_special_talk_actions_via_choice_spec", "[npc_talk][dial
     };
     CHECK( run_sequence( false, "intercom", remote_inputs ) == remote_expected );
 }
+
+TEST_CASE( "dialogue_choice_flags_and_special_id_helpers_propagate", "[npc_talk][dialogue]" )
+{
+    namespace dc = ccb::domains::dialogue_choice;
+    CHECK( dc::parse_special_choice_id( dc::make_special_choice_id( "LOOK_AT" ) ) == "LOOK_AT" );
+    CHECK( dc::parse_special_choice_id( dc::make_special_choice_id( "SIZE_UP_STATS" ) ) ==
+           "SIZE_UP_STATS" );
+    CHECK( dc::parse_special_choice_id( dc::make_special_choice_id( "ASSESS_PERSONALITY" ) ) ==
+           "ASSESS_PERSONALITY" );
+    CHECK( dc::parse_special_choice_id( dc::make_special_choice_id( "YELL" ) ) == "YELL" );
+    CHECK( dc::parse_special_choice_id( dc::make_special_choice_id( "CHECK_OPINION" ) ) ==
+           "CHECK_OPINION" );
+    CHECK_FALSE( dc::parse_special_choice_id( "special::" ).has_value() );
+    CHECK_FALSE( dc::parse_special_choice_id( "special::UNKNOWN" ).has_value() );
+    CHECK_FALSE( dc::parse_special_choice_id( "0" ).has_value() );
+
+    const dc::ui_flags flags = dc::decode_ui_flags( dc::encode_ui_flags( { true, false, true } ) );
+    CHECK( flags.is_computer );
+    CHECK_FALSE( flags.is_not_conversation );
+    CHECK( flags.is_remote );
+
+    dialogue setup_d;
+    npc &partner = prep_test( setup_d );
+    const on_out_of_scope cleanup( []() {
+        clear_npcs();
+    } );
+    avatar &you = get_avatar();
+    std::string seen_flags;
+    const ccb::sim::ScopedInteractiveChoiceHandler handler(
+        g->runtime(), [&]( const ccb::protocol::ChoiceSpec & spec ) {
+        seen_flags = spec.default_text;
+        ccb::protocol::ChoiceAnswer ans;
+        ans.choice_id = spec.choice_id;
+        ans.cancelled = true;
+        return ans;
+    } );
+    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
+        return ccb::domains::character::talk_to(
+                   you, get_talker_for( partner ), true, true, true, "TALK_DONE", "intercom", true );
+    } );
+    const dc::ui_flags decoded = dc::decode_ui_flags( seen_flags );
+    CHECK( decoded.is_computer );
+    CHECK( decoded.is_not_conversation );
+    CHECK( decoded.is_remote );
+}
