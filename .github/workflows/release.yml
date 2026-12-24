@@ -497,7 +497,7 @@ jobs:
           apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30
                        -o Acquire::https::Timeout=30)
           sudo apt-get "${apt_options[@]}" update --error-on=any
-          sudo apt-get "${apt_options[@]}" install -y libpulse-dev ccache gettext parallel clang-18 lld-18 llvm-18 ninja-build
+          sudo apt-get "${apt_options[@]}" install -y libpulse-dev ccache gettext parallel clang-18 lld-18 llvm-18 ninja-build patchelf
       - name: Setup SDL3 stack (Linux)
         if: runner.os == 'Linux' && matrix.android == 'none' && matrix.tiles == 1
         uses: ./.github/actions/setup-sdl3-stack
@@ -585,6 +585,7 @@ jobs:
             --extra-targets zzip \
             --coop-runtime \
             --warn-stale-data \
+            --prebuilt-shaders \
             --libbacktrace \
             --bundle-languages "${BUNDLED_LANGUAGES}" \
             --bindist-archive "ccb-${{ matrix.artifact }}-${{ needs.release.outputs.timestamp }}.tar.gz"
@@ -654,7 +655,9 @@ jobs:
           CDDA_RELEASE_BUILD: 1
           VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}\.github\vcpkg_triplets
         run: |
-          msbuild -m -p:Configuration=Release -p:Platform=${{ matrix.arch }} -p:UseSDL3=true -p:CDDA_LTO=true -p:VcpkgManifestInstall=false "-target:Cataclysm-vcpkg-static;zzip" msvc-full-features\Cataclysm-vcpkg-static.sln
+          # Keep /GL (CDDA_LTO) off for the 2-lib MSVC solution: /GL IR pushes
+          # both libAL and libMZ past the 4 GiB COFF .lib limit (LNK1248).
+          msbuild -m -p:Configuration=Release -p:Platform=${{ matrix.arch }} -p:UseSDL3=true -p:VcpkgManifestInstall=false "-target:Cataclysm-vcpkg-static;zzip" msvc-full-features\Cataclysm-vcpkg-static.sln
       - name: Build Windows co-op runtime
         if: runner.os == 'Windows' && matrix.sdl3 == 1
         run: python build-scripts/build-coop-runtime.py --target x86_64-pc-windows-msvc --target-dir coop-rust --library-dir .

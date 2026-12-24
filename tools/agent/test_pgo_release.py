@@ -118,7 +118,13 @@ class ReleasePresetsContractTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("build-scripts/pgo-release.py", text)
-        self.assertIn("-p:CDDA_LTO=true", text)
+        self.assertIn("--prebuilt-shaders", text)
+        self.assertIn("patchelf", text)
+        self.assertNotIn("-p:CDDA_LTO=true", text)
+        props = (ROOT / "msvc-full-features/Cataclysm-common.props").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("CDDA_LTO", props)
         self.assertIn("-Pthinlto=true", text)
         android_gradle = (ROOT / "android/app/build.gradle").read_text(
             encoding="utf-8"
@@ -190,6 +196,32 @@ class PgoReleaseScriptTest(unittest.TestCase):
             for _, env in recorded:
                 assert env is not None
                 self.assertEqual(env.get("CCACHE_DISABLE"), "1")
+
+    def test_prebuilt_shaders_flag_forwarded_to_cmake(self) -> None:
+        recorded: list[str] = []
+
+        def fake_run(cmd, *, cwd, env=None, dry_run=False):
+            recorded.append(" ".join(cmd))
+
+        with mock.patch.object(pgo_release, "_run_cmd", side_effect=fake_run):
+            rc = pgo_release.main(
+                ["--prebuilt-shaders", "--skip-bindist", "--dry-run"]
+            )
+            self.assertEqual(rc, 0)
+            self.assertTrue(
+                any(
+                    "--preset release-pgo-gen" in c
+                    and "-DCATA_PREBUILT_SHADERS=ON" in c
+                    for c in recorded
+                )
+            )
+            self.assertTrue(
+                any(
+                    "--preset release-pgo " in c
+                    and "-DCATA_PREBUILT_SHADERS=ON" in c
+                    for c in recorded
+                )
+            )
 
     def test_fallback_to_release_lto_for_tiles_and_headless(self) -> None:
         presets_built: list[str] = []
