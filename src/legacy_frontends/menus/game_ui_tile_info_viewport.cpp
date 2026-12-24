@@ -320,11 +320,11 @@ shared_ptr_fast<ui_adaptor> game::create_or_get_main_ui_adaptor()
 
             game_frontend_windows &wins = game_windows( *this );
             wins.w_terrain = wins.w_terrain_ptr = catacurses::newwin( TERRAIN_WINDOW_HEIGHT,
-                TERRAIN_WINDOW_WIDTH,
-                point( sidebar_left, 0 ) );
+                                                  TERRAIN_WINDOW_WIDTH,
+                                                  point( sidebar_left, 0 ) );
 
             wins.w_minimap = wins.w_minimap_ptr = catacurses::newwin( MINIMAP_HEIGHT, MINIMAP_WIDTH,
-                point::zero );
+                                                  point::zero );
 
             wins.w_pixel_minimap = catacurses::newwin( 1, 1, point::zero );
 
@@ -374,10 +374,10 @@ void game::add_draw_callback( const shared_ptr_fast<draw_callback_t> &cb )
 {
     draw_callbacks.erase(
         std::remove_if( draw_callbacks.begin(), draw_callbacks.end(),
-                        []( const weak_ptr_fast<draw_callback_t> &cbw ) {
+    []( const weak_ptr_fast<draw_callback_t> &cbw ) {
         return cbw.expired();
     } ),
-        draw_callbacks.end()
+    draw_callbacks.end()
     );
     draw_callbacks.emplace_back( cb );
     cb->set_added( true );
@@ -604,7 +604,7 @@ bool game::take_screenshot() const
 
     // NOLINTNEXTLINE(cata-translate-string-literal)
     const std::string tmp_file_name = string_format( "[%s]_%s.png", get_player_character().get_name(),
-        timestamp_now() );
+                                      timestamp_now() );
 
     std::string file_name = ensure_valid_file_name( tmp_file_name );
     cata_path current_file_path = map_directory / file_name;

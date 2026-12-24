@@ -525,7 +525,8 @@ bool upload_scene_light( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here 
     bool any_update = false;
     for( int z = here.min_z(); z <= here.max_z(); ++z ) {
         const level_cache &cache = here.get_cache_ref( z );
-        any_update = any_update || slot.light_generations[here.layer_for_z( z )] != cache.lightmap_generation;
+        any_update = any_update ||
+                     slot.light_generations[here.layer_for_z( z )] != cache.lightmap_generation;
     }
     if( !any_update ) {
         return true;

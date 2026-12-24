@@ -69,7 +69,8 @@ double slow_turn_threshold_ms()
         char *end = nullptr;
         const double val = std::strtod( raw, &end );
         return ( end != raw && val > 0.0 ) ? val : 0.0;
-    }();
+    }
+    ();
     return threshold;
 }
 
@@ -455,8 +456,8 @@ bool game::do_avatar_action_loop()
         for( std::pair<const distraction_type, std::string> &dist :
              sim_world().u.mind().activity.get_distractions( sim_world().u ) ) {
             if( ccb::legacy_frontends::menus::run_with_interactive_choices(
-                    runtime(), [&]() {
-                return cancel_activity_or_ignore_query( dist.first, dist.second );
+            runtime(), [&]() {
+            return cancel_activity_or_ignore_query( dist.first, dist.second );
             } ) ) {
                 break;
             }
@@ -503,7 +504,7 @@ void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorize
     if( !skip_mid_step_render ) {
         wait_popup_reset();
         const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
-            "ANIMATIONS" ) &&
+                                       "ANIMATIONS" ) &&
                                        !u.has_destination() && !u.has_destination_activity() &&
                                        !uistate.open_menu &&
                                        !cata_mp::is_hosting( *runtime().multiplayer_session() ) &&
