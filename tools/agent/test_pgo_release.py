@@ -120,7 +120,11 @@ class ReleasePresetsContractTest(unittest.TestCase):
         self.assertIn("build-scripts/pgo-release.py", text)
         self.assertIn("--prebuilt-shaders", text)
         self.assertIn("patchelf", text)
-        self.assertIn("-p:CDDA_LTO=true", text)
+        self.assertNotIn("-p:CDDA_LTO=true", text)
+        props = (ROOT / "msvc-full-features/Cataclysm-common.props").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("CDDA_LTO", props)
         self.assertIn("-Pthinlto=true", text)
         android_gradle = (ROOT / "android/app/build.gradle").read_text(
             encoding="utf-8"
