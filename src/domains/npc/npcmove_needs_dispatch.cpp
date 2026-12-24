@@ -10,6 +10,7 @@
 #include "domains/map/map.h"
 #include "activities/actor_defs_wait_service.h"
 
+static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const bionic_id bio_nanobots( "bio_nanobots" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -118,6 +119,9 @@ static bool try_find_ally_to_heal( npc &who, npc_short_term_cache &ai_cache,
 static npc_action address_npc_medical_and_reload( npc &who, npc_short_term_cache &ai_cache,
         const map &here )
 {
+    if( who.Character::has_activity( ACT_FIRSTAID ) ) {
+        return npc_player_activity;
+    }
     if( who.is_player_ally() || ccb::sim::random::chance( who.world(),  3 ) ) {
         const healing_options try_to_fix_me = who.patient_assessment( who );
         if( try_to_fix_me.any_true() ) {
