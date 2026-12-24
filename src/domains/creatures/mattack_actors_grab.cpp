@@ -206,13 +206,14 @@ Creature *melee_actor::find_target( monster &z ) const
 {
     const map &here = ccb::internal::mattack_actors_split::target_map( z );
 
-    if( !z.can_act() ) {
+    if( z.is_dead_state() || !z.can_act() ) {
         return nullptr;
     }
 
     Creature *target = z.attack_target();
 
-    if( target == nullptr || ( no_adjacent && z.is_adjacent( target, false ) ) ) {
+    if( target == nullptr || target->is_dead_state() ||
+        ( no_adjacent && z.is_adjacent( target, false ) ) ) {
         return nullptr;
     }
 

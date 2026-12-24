@@ -397,7 +397,7 @@ bool melee_actor::call( monster &z ) const
     map &here = ccb::internal::mattack_actors_split::target_map( z );
 
     Creature *target = find_target( z );
-    if( target == nullptr ) {
+    if( z.is_dead_state() || target == nullptr || target->is_dead_state() ) {
         return false;
     }
     if( z.is_underwater() && !target->is_underwater() &&
