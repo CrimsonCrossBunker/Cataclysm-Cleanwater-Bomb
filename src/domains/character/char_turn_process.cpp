@@ -38,6 +38,7 @@
 #include "domains/combat/bonuses.h"
 #include "domains/systems/calendar.h"
 #include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
 #include "domains/character/character_attire.h"
 #include "domains/character/character_martial_arts.h"
 #include "domains/worldgen/city.h"
@@ -294,7 +295,7 @@ bool Character::process_turn()
     if( !ccb::domains::character::suffer( *this ) ) {
         return false;
     }
-    recalc_speed_bonus();
+    ccb::domains::character::recalc_speed_bonus( *this );
     //
     if( !has_effect( effect_ridden ) ) {
         moves += get_speed();

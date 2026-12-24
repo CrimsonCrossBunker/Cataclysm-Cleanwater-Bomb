@@ -370,7 +370,7 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
         // Every attempt burns some stamina - maybe some moves?
         ccb::domains::character::burn_energy_arms( char_self,  -5 * eff.get_intensity() );
         if( ccb::sim::random::ratio( char_self.world(),  escape_chance, grabber_roll ) ) {
-            grabber->remove_grab( eff.get_bp().id() );
+            ccb::domains::creatures::remove_grab( *grabber, eff.get_bp().id() );
             add_msg_debug( debugmode::DF_MATTACK, "Removed grab effect %s from monster %s",
                            eff.get_bp()->name, grabber->name() );
 
