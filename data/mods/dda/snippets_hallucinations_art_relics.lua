@@ -35,9 +35,7 @@ return function(add_snippets)
         ccb.content.text("One man wolf pack, <name_g>."),
     })
     add_snippets("<weed_smoke>", {
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<weed_smoke_positive>"), 77 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<weed_smoke_negative>"), 92 },
         ccb.content.text("Are you getting stoned right now?"),
         ccb.content.text("Are you sure it's a good idea to smoke that now?"),
@@ -294,7 +292,6 @@ return function(add_snippets)
         ccb.content.text("You're throwing your life away."),
     })
     add_snippets("<crack_smoke>", {
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<meth_smoke>"), 70 },
         ccb.content.text("Are you seriously going to be a crackhead around me?"),
         ccb.content.text("Crack cocaine smells awful!"),

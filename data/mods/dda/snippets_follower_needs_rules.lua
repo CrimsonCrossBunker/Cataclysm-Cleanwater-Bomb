@@ -1061,11 +1061,8 @@ return function(add_snippets)
         ccb.content.text("You okay, <name_g>?"),
     })
     add_snippets("<greet>", {
-        -- TRANSLATORS: NO_I18N
         ccb.content.text_without_extraction("<hello>"),
-        -- TRANSLATORS: NO_I18N
         ccb.content.text_without_extraction("<whats_up>"),
-        -- TRANSLATORS: NO_I18N
         ccb.content.text("<hello>  <whats_up>"),
     })
     add_snippets("<swear!>", {

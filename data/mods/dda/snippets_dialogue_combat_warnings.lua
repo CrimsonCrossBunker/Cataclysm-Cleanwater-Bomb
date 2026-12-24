@@ -504,9 +504,7 @@ return function(add_snippets)
         ccb.content.text("Who's there?"),
     })
     add_snippets("<general_danger_h>", {
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<general_danger>"), 20 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text("<swear!>  <general_danger>"), 20 },
         ccb.content.text("Fuck me gently, we're in deep now."),
         ccb.content.text("Fuck me sideways, we're in for a <freaking> time."),
@@ -599,9 +597,7 @@ return function(add_snippets)
         ccb.content.text("Who's still standing?  Me."),
     })
     add_snippets("<its_safe_h>", {
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<its_safe>"), 10 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text("<swear!>  <its_safe>"), 50 },
         ccb.content.text("<swear!>  I win again!"),
         ccb.content.text("<swear!>  What a shitty day."),
@@ -657,7 +653,6 @@ return function(add_snippets)
         ccb.content.text("You see that"),
     })
     add_snippets("<monster_warning_h>", {
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<monster_warning>"), 40 },
         ccb.content.text("<swear!>  I'm doomed!  There's a <freaking>"),
         ccb.content.text("Better grab your <freaking> pants, we're facing a"),
@@ -846,17 +841,11 @@ return function(add_snippets)
         ccb.content.text("You're on borrowed time now!  And I'm the one collecting the debt, you FUCK!"),
     })
     add_snippets("<kill_npc_h>", {
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<kill_npc>"), 40 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<kill_generic_h>"), 60 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text("<kill_npc>  <kill_generic_h_flavor>"), 30 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text("<kill_generic_h>  <kill_generic_h_flavor>"), 30 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text("<swear!>  <kill_npc>"), 10 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text("<swear!>  <kill_generic_h>"), 10 },
         ccb.content.text("I'm going to fuck you up!  And I'll enjoy every goddamn moment of it, you sorry excuse for a survivor!"),
         ccb.content.text("Is this Reno?  Because I need to watch you die!  And I'm gonna enjoy every goddamn moment of it!"),
@@ -864,7 +853,6 @@ return function(add_snippets)
         ccb.content.text("You're going to pay for that, <name_b>!  And the price?  Your sorry excuse for a life!"),
     })
     add_snippets("<kill_player_h>", {
-        -- TRANSLATORS: NO_I18N
         ccb.content.text_without_extraction("<kill_npc_h>"),
     })
     add_snippets("<fire_in_the_hole>", {
@@ -901,7 +889,6 @@ return function(add_snippets)
         ccb.content.text("Watch out for shrapnel!"),
     })
     add_snippets("<fire_in_the_hole_h>", {
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<fire_in_the_hole>"), 30 },
         ccb.content.text("Fire in the <freaking> hole, motherfuckers!"),
         ccb.content.text("Fire in the hole, motherfuckers!"),
@@ -915,9 +902,7 @@ return function(add_snippets)
         ccb.content.text("Whoever's toying with explosives, stop it before it's too late!"),
     })
     add_snippets("<heal_self>", {
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<heal_self_warning>"), 10 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text("<heal_self_warning>  <heal_self_flavor>"), 15 },
         ccb.content.text("Patch, bandage, move on.  That's the survival mantra in this godforsaken world."),
         ccb.content.text("I think I need to see a doctor.  They're all dead, I hope these work.  Just me and my luck now."),
@@ -1147,11 +1132,8 @@ return function(add_snippets)
         ccb.content.text("We've got trouble on our doorstep.  Better prepare for the worst."),
     })
     add_snippets("<movement_noise_warning>", {
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text("<general_noise_warning>  <movement_noise_i_heard>"), 15 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text_without_extraction("<movement_noise_i_heard>"), 10 },
-        -- TRANSLATORS: NO_I18N
         { ccb.content.text("<swear!>  <movement_noise_i_heard>"), 5 },
         ccb.content.text("Better be on our guard.  <movement_noise_i_heard>"),
         ccb.content.text("Better watch our backs.  <movement_noise_i_heard>"),

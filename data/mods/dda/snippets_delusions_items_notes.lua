@@ -490,12 +490,10 @@ return function(add_snippets)
         ccb.content.text(".", "punctuation"),
     })
     add_snippets("<lt>", {
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("<", "less than symbol"),
+        ccb.content.text_without_extraction("<"),
     })
     add_snippets("<gt>", {
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text(">", "greater than symbol"),
+        ccb.content.text_without_extraction(">"),
     })
     add_snippets("<number>", {
         ccb.content.text("0"),

@@ -743,26 +743,16 @@ return function(add_snippets)
         ccb.content.text("Your mutation abruptly ends from a lack of nutrients.  Back to Earth for now."),
     })
     add_snippets("<radiation_category>", {
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("URSINE"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("CHIROPTERAN"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("LUPINE"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("RAT"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("MOUSE"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("HUMAN"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("RABBIT"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("FELINE"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("CATTLE"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("TROGLOBITE"),
+        "URSINE",
+        "CHIROPTERAN",
+        "LUPINE",
+        "RAT",
+        "MOUSE",
+        "HUMAN",
+        "RABBIT",
+        "FELINE",
+        "CATTLE",
+        "TROGLOBITE",
     })
     add_snippets("<end_talking_bye_portal_person>", {
         ccb.content.text("Pfum."),
@@ -1208,17 +1198,12 @@ return function(add_snippets)
         ccb.content.text("You know what?  Never mind."),
     })
     add_snippets("<end_talking_later_follower>", {
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("<end_talking_later>  <lets_go>"),
+        ccb.content.text_without_extraction("<end_talking_later>  <lets_go>"),
     })
     add_snippets("<end_talking>", {
-        -- TRANSLATORS: NO_I18N
         ccb.content.text_without_extraction("<end_talking_bye>"),
-        -- TRANSLATORS: NO_I18N
         ccb.content.text_without_extraction("<end_talking_leave>"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("<end_talking_leave>  <end_talking_bye>"),
-        -- TRANSLATORS: NO_I18N
-        ccb.content.text("<end_talking_later>  <end_talking_bye>"),
+        ccb.content.text_without_extraction("<end_talking_leave>  <end_talking_bye>"),
+        ccb.content.text_without_extraction("<end_talking_later>  <end_talking_bye>"),
     })
 end

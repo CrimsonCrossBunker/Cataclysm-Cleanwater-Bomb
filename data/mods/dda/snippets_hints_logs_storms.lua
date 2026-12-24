@@ -203,7 +203,6 @@ return function(add_snippets)
         ccb.content.text("fuck you"),
     })
     add_snippets("<swear>", {
-        -- TRANSLATORS: NO_I18N
         ccb.content.text_without_extraction("<freaking>"),
     })
     add_snippets("<shitty>", {
