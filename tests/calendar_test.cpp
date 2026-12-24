@@ -244,12 +244,22 @@ TEST_CASE( "calendar_ui_day_hour_and_min_bound_behavior", "[calendar]" )
     override_option months_on( "SHOW_MONTHS", "true" );
     REQUIRE( calendar_ui::uses_civil_months() );
 
-    // March has 31 days in the 364-day calendar; setting every day and hour keeps exact values.
+    // In the 364-day calendar, March has 30 days and Year 1 cannot go before turn_zero (Mar 21).
     const time_point march_21 = calendar::turn_zero + 8_hours;
-    for( int day = 1; day <= 31; ++day ) {
+    for( int day = 1; day <= 30; ++day ) {
         const time_point picked = calendar_ui::set_day_value( march_21, day, 0 );
         const auto [m, d] = month_and_day( picked );
         CHECK( m == month::MARCH );
+        CHECK( d == ( day < 21 ? 21 : day ) );
+        CHECK( hour_of_day<int>( picked ) == 8 );
+    }
+    // April has 31 days and lies entirely after turn_zero; every day keeps exact day and hour.
+    const time_point april_15 = calendar::turn_zero + 24_days + 8_hours;
+    REQUIRE( month_and_day( april_15 ) == std::make_pair( month::APRIL, 15 ) );
+    for( int day = 1; day <= 31; ++day ) {
+        const time_point picked = calendar_ui::set_day_value( april_15, day, 0 );
+        const auto [m, d] = month_and_day( picked );
+        CHECK( m == month::APRIL );
         CHECK( d == day );
         CHECK( hour_of_day<int>( picked ) == 8 );
     }
